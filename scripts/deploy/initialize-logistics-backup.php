@@ -29,6 +29,27 @@ $_ENV['BACKUP_ENCRYPTION_KEY'] = $encoded;
 $_SERVER['BACKUP_ENCRYPTION_KEY'] = $encoded;
 Illuminate\Support\Facades\Artisan::call('config:cache');
 config(['airmius_backup.encryption_key' => $encoded]);
-$exit = Illuminate\Support\Facades\Artisan::call('airmius:backup-database');
+$backupPath = 'backups/database/logistics-preflight-'.gmdate('Ymd-His').'.sql';
+$exit = Illuminate\Support\Facades\Artisan::call('airmius:backup-database', ['--path' => $backupPath]);
 echo Illuminate\Support\Facades\Artisan::output();
+if ($exit === 0) {
+    $disk = Illuminate\Support\Facades\Storage::disk(config('airmius_backup.disk'));
+    $manifest = json_decode($disk->get($backupPath.'.enc.json'), true, flags: JSON_THROW_ON_ERROR);
+    $encrypted = tempnam(sys_get_temp_dir(), 'logistics-backup-check-');
+    $plaintext = tempnam(sys_get_temp_dir(), 'logistics-backup-plain-');
+    try {
+        file_put_contents($encrypted, $disk->get($backupPath.'.enc'));
+        if (!hash_equals($manifest['backup']['sha256'], hash_file('sha256', $encrypted))) {
+            throw new RuntimeException('Stored backup checksum mismatch.');
+        }
+        app(App\Services\BackupEncryptionService::class)->decrypt($encrypted, $plaintext);
+        if (!hash_equals($manifest['backup']['plaintext_sha256'], hash_file('sha256', $plaintext))) {
+            throw new RuntimeException('Decrypted backup checksum mismatch.');
+        }
+        echo "Encrypted backup readback and decryption verified.\n";
+    } finally {
+        @unlink($encrypted);
+        @unlink($plaintext);
+    }
+}
 exit($exit);
