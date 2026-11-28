@@ -173,6 +173,18 @@ class AdminCommerceController extends Controller
             ->setStatusCode(201);
     }
 
+    public function uploadProductImage(Request $request, \App\Services\MediaOptimizer $mediaOptimizer)
+    {
+        $this->authorizeCommerceAdmin($request);
+        $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+        ]);
+
+        $stored = $mediaOptimizer->store($request->file('image'), 'marketplace/products');
+
+        return response()->json(['data' => ['url' => UploadStorage::url($stored['path'])]], 201);
+    }
+
     public function updateProduct(Request $request, MarketplaceProduct $product)
     {
         $this->authorizeCommerceAdmin($request);

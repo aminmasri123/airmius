@@ -1,4 +1,8 @@
 import 'dart:convert';
+import '../core/commerce_product_draft.dart';
+import '../core/commerce_product_image_upload.dart';
+import '../widgets/commerce_product_image.dart';
+import '../widgets/commerce_product_variants_editor.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -748,6 +752,11 @@ class _AdminCommerceOperationsScreenState
                     _text(product['title'], fallback: t('adminHub.product')),
                     _text(product['status'], fallback: 'draft'),
                   ),
+                ),
+                const SizedBox(width: 8),
+                CommerceProductImage(
+                  key: ValueKey('commerce-product-image-$productId'),
+                  url: _text(product['image_url']),
                 ),
               ],
             ),
@@ -1617,7 +1626,7 @@ class _AdminCommerceOperationsScreenState
         .toList();
     final creating = product == null;
     final category = _text(product?['category'], fallback: 'product');
-    final values = await _form(
+    final saved = await _productForm(
       creating ? t('commerceOps.createProduct') : t('commerceOps.editProduct'),
       [
         _Field.text(
@@ -1660,7 +1669,12 @@ class _AdminCommerceOperationsScreenState
           t('commerceOps.productType'),
           initial: _text(product?['product_type'], fallback: 'single'),
           choices: const ['single', 'variable', 'digital', 'teamwear'],
-          choiceLabels: const {'teamwear': 'Teamwear'},
+          choiceLabels: const {
+            'single': 'Einzelprodukt',
+            'variable': 'Produkt mit Varianten',
+            'digital': 'Digitales Produkt',
+            'teamwear': 'Teamwear',
+          },
         ),
         _Field.choice(
           'club_id',
@@ -1765,44 +1779,84 @@ class _AdminCommerceOperationsScreenState
         ),
       ],
       classification: MarketplaceClassification.fromProduct(product),
+      draft: CommerceProductDraft.fromProduct(product),
+      onSave: (values) async {
+        final payload = <String, dynamic>{
+          'title': values['title'],
+          'description': _nullable(values['description']),
+          'features_text': values['features'],
+          'attributes_text': _attributesText(product?['product_attributes']),
+          'attribute_options': values['attribute_options'],
+          'variants': values['variants'],
+          'image_url': _nullable(values['image_url']),
+          'image_urls_text': values['gallery'],
+          'category': values['category'],
+          'catalog_group': values['catalog_group'],
+          'catalog_subcategory': values['catalog_subcategory'],
+          'sports': values['sports'],
+          'product_type': values['product_type'],
+          'club_id': int.tryParse('${values['club_id']}'),
+          'teamwear_supplier': _nullable(values['teamwear_supplier']),
+          'sku': _nullable(values['sku']),
+          'is_shippable': values['is_shippable'],
+          'manages_stock': values['manages_stock'],
+          'stock_quantity': _parseInt(values['stock_quantity']),
+          'low_stock_threshold': _parseInt(values['low_stock_threshold']),
+          'tax_class': _nullable(values['tax_class']),
+          'return_policy_type': values['return_policy_type'],
+          'return_window_days': _parseInt(values['return_window_days']),
+          'price_cents': _cents(values['price']),
+          'currency': values['currency'].toString().toUpperCase(),
+          'status': values['status'],
+          'commission_percent': _parseInt(values['commission_percent']),
+        };
+        await (creating
+            ? _client.adminCreateCommerceProduct(payload)
+            : _client.adminEditCommerceProduct(_int(product['id']), payload));
+      },
     );
-    if (values == null) return;
-    final payload = <String, dynamic>{
-      'title': values['title'],
-      'description': _nullable(values['description']),
-      'features_text': values['features'],
-      'attributes_text': _attributesText(product?['product_attributes']),
-      'attribute_options': product?['attribute_options'] ?? const [],
-      'variants': product?['variants'] ?? const [],
-      'image_url': _nullable(values['image_url']),
-      'image_urls_text': values['gallery'],
-      'category': values['category'],
-      'catalog_group': values['catalog_group'],
-      'catalog_subcategory': values['catalog_subcategory'],
-      'sports': values['sports'],
-      'product_type': values['product_type'],
-      'club_id': int.tryParse('${values['club_id']}'),
-      'teamwear_supplier': _nullable(values['teamwear_supplier']),
-      'sku': _nullable(values['sku']),
-      'is_shippable': values['is_shippable'],
-      'manages_stock': values['manages_stock'],
-      'stock_quantity': _parseInt(values['stock_quantity']),
-      'low_stock_threshold': _parseInt(values['low_stock_threshold']),
-      'tax_class': _nullable(values['tax_class']),
-      'return_policy_type': values['return_policy_type'],
-      'return_window_days': _parseInt(values['return_window_days']),
-      'price_cents': _cents(values['price']),
-      'currency': values['currency'].toString().toUpperCase(),
-      'status': values['status'],
-      'commission_percent': _parseInt(values['commission_percent']),
-    };
-    await _run(
-      () => creating
-          ? _client.adminCreateCommerceProduct(payload)
-          : _client.adminEditCommerceProduct(_int(product['id']), payload),
-      success: t('commerceOps.productSaved'),
-    );
+    if (saved == true && mounted) {
+      _reload();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(t('commerceOps.productSaved'))));
+    }
   }
+
+  Future<bool?> _productForm(
+    String title,
+    List<_Field> fields, {
+    required MarketplaceClassification classification,
+    required CommerceProductDraft draft,
+    required Future<void> Function(Map<String, dynamic>) onSave,
+  }) => Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => _CommerceFormDialog(
+        title: title,
+        fields: fields,
+        classification: classification,
+        productDraft: draft,
+        onSave: onSave,
+        onPickImage: () async {
+          final selected = await FilePicker.platform.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+            withData: true,
+          );
+          if (selected == null) return null;
+          final file = selected.files.single;
+          if (file.bytes == null) {
+            throw StateError('Bild konnte nicht gelesen werden.');
+          }
+          return uploadCommerceProductImage(
+            api: _client,
+            bytes: file.bytes!,
+            filename: file.name,
+          );
+        },
+      ),
+    ),
+  );
 
   Future<void> _adjustStock(Map<String, dynamic> product) async {
     final values = await _form(t('commerceOps.adjustStock'), [
@@ -2978,12 +3032,18 @@ class _CommerceFormDialog extends StatefulWidget {
     required this.title,
     required this.fields,
     this.classification,
+    this.productDraft,
+    this.onSave,
+    this.onPickImage,
   });
 
   final MarketplaceClassification? classification;
 
   final String title;
   final List<_Field> fields;
+  final CommerceProductDraft? productDraft;
+  final Future<void> Function(Map<String, dynamic>)? onSave;
+  final Future<String?> Function()? onPickImage;
 
   @override
   State<_CommerceFormDialog> createState() => _CommerceFormDialogState();
@@ -2995,6 +3055,107 @@ class _CommerceFormDialogState extends State<_CommerceFormDialog> {
   final Map<String, bool> _toggles = {};
   final Map<String, String> _choices = {};
   late MarketplaceClassification? _classification = widget.classification;
+  bool _saving = false;
+  int _uploads = 0;
+  String? _error;
+
+  void _uploading(bool value) {
+    if (mounted) setState(() => _uploads += value ? 1 : -1);
+  }
+
+  Future<void> _save() async {
+    if (_saving || _uploads > 0) return;
+    if (widget.productDraft != null) {
+      final invalid = _formKey.currentState!.validateGranularly();
+      if (invalid.isNotEmpty) {
+        setState(() => _error = formMessage(context, 'check'));
+        await Scrollable.ensureVisible(invalid.first.context, alignment: .15);
+        return;
+      }
+    } else if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+    if (_showClassification && !_classification!.complete) {
+      if (widget.productDraft != null) {
+        setState(() => _error = 'Bitte Unterkategorie wählen');
+      } else {
+        showFormFeedback(context, 'Bitte Unterkategorie wählen');
+      }
+      return;
+    }
+    final draft = widget.productDraft;
+    if (draft != null) {
+      String? error = draft.validate();
+      if (commercePriceCents(_controllers['price']!.text) == null) {
+        error =
+            'Bitte einen Produktpreis ab 0 mit höchstens zwei Nachkommastellen eingeben.';
+      }
+      for (final key in [
+        'stock_quantity',
+        'low_stock_threshold',
+        'return_window_days',
+        'commission_percent',
+      ]) {
+        final value = _controllers[key]!.text.trim();
+        if (value.isNotEmpty && !RegExp(r'^\d{1,9}$').hasMatch(value)) {
+          error =
+              'Bestände, Rückgabefrist und Provision müssen ganze Zahlen ab 0 sein.';
+        }
+      }
+      if (!commerceImageUrlValid(_controllers['image_url']!.text)) {
+        error =
+            'Bitte eine gültige HTTP(S)-Adresse für das Hauptbild eingeben.';
+      }
+      if (_choices['product_type'] == 'variable' && draft.variants.isEmpty) {
+        error = 'Bitte mindestens eine Variante anlegen.';
+      }
+      if (_choices['product_type'] != 'variable' && draft.variants.isNotEmpty) {
+        error =
+            'Bitte „Produkt mit Varianten“ wählen oder die Varianten ausdrücklich entfernen. So gehen keine Varianten verloren.';
+      }
+      if (error != null) {
+        setState(() => _error = error);
+        return;
+      }
+    }
+    final values = <String, dynamic>{
+      if (_classification != null)
+        ...(_showClassification
+                ? _classification!
+                : const MarketplaceClassification())
+            .toJson(),
+      for (final entry in _controllers.entries)
+        entry.key: entry.value.text.trim(),
+      ..._toggles,
+      ..._choices,
+      if (draft != null) ...draft.toJson(),
+    };
+    if (widget.onSave == null) {
+      Navigator.pop(context, values);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave!(values);
+      if (mounted) {
+        setState(() => _saving = false);
+        Navigator.pop(context, true);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error is AirmiusApiException
+              ? error.userMessage
+              : formMessage(context, 'network'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   bool get _showClassification =>
       _classification != null &&
@@ -3025,183 +3186,248 @@ class _CommerceFormDialogState extends State<_CommerceFormDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.productDraft == null)
+            Text(
+              widget.title,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+            ),
+          const SizedBox(height: 14),
+          Expanded(
+            child: AirmiusForm(
+              key: _formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children:
+                      List.generate(widget.fields.length, (index) {
+                            final field = widget.fields[index];
+                            if (widget.productDraft != null &&
+                                field.key == 'image_url') {
+                              return CommerceProductImageField(
+                                label: 'Hauptbild-URL',
+                                value: _controllers[field.key]!.text,
+                                onChanged: (v) =>
+                                    _controllers[field.key]!.text = v,
+                                onPickImage: widget.onPickImage!,
+                                onUploading: _uploading,
+                              );
+                            }
+                            if (field.kind == _FieldKind.toggle) {
+                              return SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  field.label,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                value: _toggles[field.key] ?? false,
+                                onChanged: (value) =>
+                                    setState(() => _toggles[field.key] = value),
+                              );
+                            }
+                            if (field.kind == _FieldKind.choice) {
+                              final dropdown = DropdownButtonFormField<String>(
+                                initialValue: _choices[field.key],
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  labelText: field.label,
+                                ),
+                                items: field.choices
+                                    .map(
+                                      (value) => DropdownMenuItem(
+                                        value: value,
+                                        child: Text(
+                                          value.isEmpty
+                                              ? t('commerceOps.noChange')
+                                              : field.choiceLabels[value] ??
+                                                    value.replaceAll('_', ' '),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) => setState(
+                                  () => _choices[field.key] = value ?? '',
+                                ),
+                              );
+                              if (field.key == 'product_type' &&
+                                  widget.productDraft != null &&
+                                  (_choices['product_type'] == 'variable' ||
+                                      widget.productDraft!.options.isNotEmpty ||
+                                      widget
+                                          .productDraft!
+                                          .variants
+                                          .isNotEmpty)) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    dropdown,
+                                    const SizedBox(height: 16),
+                                    CommerceProductVariantsEditor(
+                                      draft: widget.productDraft!,
+                                      onPickImage: widget.onPickImage!,
+                                      onUploading: _uploading,
+                                    ),
+                                  ],
+                                );
+                              }
+                              if (field.key != 'category' ||
+                                  !_showClassification) {
+                                return dropdown;
+                              }
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  dropdown,
+                                  const SizedBox(height: 12),
+                                  MarketplaceTaxonomyFields(
+                                    value: _classification!,
+                                    onChanged: (value) =>
+                                        setState(() => _classification = value),
+                                  ),
+                                ],
+                              );
+                            }
+                            if (field.kind == _FieldKind.date) {
+                              final controller = _controllers[field.key]!;
+                              return TextFormField(
+                                controller: controller,
+                                readOnly: true,
+                                decoration: InputDecoration(
+                                  labelText: field.label,
+                                  prefixIcon: const Icon(
+                                    Icons.calendar_today_outlined,
+                                  ),
+                                  suffixIcon: controller.text.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          tooltip: t('commerceOps.clearDate'),
+                                          icon: const Icon(Icons.clear),
+                                          onPressed: () =>
+                                              setState(controller.clear),
+                                        ),
+                                ),
+                                onTap: () async {
+                                  final firstDate = DateTime(1900);
+                                  final lastDate = DateTime(2100, 12, 31);
+                                  final current = DateTime.tryParse(
+                                    controller.text,
+                                  );
+                                  final date = await showDatePicker(
+                                    context: context,
+                                    firstDate: firstDate,
+                                    lastDate: lastDate,
+                                    initialDate:
+                                        current != null &&
+                                            !current.isBefore(firstDate) &&
+                                            !current.isAfter(lastDate)
+                                        ? current
+                                        : DateTime.now(),
+                                  );
+                                  if (date != null && mounted) {
+                                    setState(() {
+                                      controller.text = DateFormat(
+                                        'yyyy-MM-dd',
+                                      ).format(date);
+                                    });
+                                  }
+                                },
+                              );
+                            }
+                            return TextFormField(
+                              controller: _controllers[field.key],
+                              minLines: field.kind == _FieldKind.multiline
+                                  ? 3
+                                  : 1,
+                              maxLines: field.kind == _FieldKind.multiline
+                                  ? 7
+                                  : 1,
+                              keyboardType: field.kind == _FieldKind.number
+                                  ? const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    )
+                                  : TextInputType.text,
+                              decoration: InputDecoration(
+                                labelText: field.label,
+                              ),
+                              validator: field.required
+                                  ? (value) =>
+                                        value == null || value.trim().isEmpty
+                                        ? t('commerceOps.required')
+                                        : null
+                                  : null,
+                            );
+                          })
+                          .expand(
+                            (field) => [field, const SizedBox(height: 12)],
+                          )
+                          .toList(),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_error != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 88),
+              child: SingleChildScrollView(
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            spacing: 8,
+            overflowSpacing: 8,
+            children: [
+              TextButton(
+                onPressed: _saving || _uploads > 0
+                    ? null
+                    : () => Navigator.pop(context),
+                child: Text(t('common.cancel')),
+              ),
+              FilledButton.icon(
+                onPressed: _saving || _uploads > 0 ? null : _save,
+                icon: Icon(
+                  _saving ? Icons.hourglass_empty : Icons.save_outlined,
+                ),
+                label: Text(t('common.save')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (widget.productDraft != null) {
+      return PopScope(
+        canPop: !_saving && _uploads == 0,
+        child: Scaffold(
+          key: const ValueKey('commerce-product-editor-page'),
+          appBar: AppBar(title: Text(widget.title)),
+          body: SafeArea(
+            child: AbsorbPointer(
+              absorbing: _saving || _uploads > 0,
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620, maxHeight: 720),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.title,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 14),
-              Expanded(
-                child: AirmiusForm(
-                  key: _formKey,
-                  child: ListView.separated(
-                    itemCount: widget.fields.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final field = widget.fields[index];
-                      if (field.kind == _FieldKind.toggle) {
-                        return SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            field.label,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          value: _toggles[field.key] ?? false,
-                          onChanged: (value) =>
-                              setState(() => _toggles[field.key] = value),
-                        );
-                      }
-                      if (field.kind == _FieldKind.choice) {
-                        final dropdown = DropdownButtonFormField<String>(
-                          initialValue: _choices[field.key],
-                          isExpanded: true,
-                          decoration: InputDecoration(labelText: field.label),
-                          items: field.choices
-                              .map(
-                                (value) => DropdownMenuItem(
-                                  value: value,
-                                  child: Text(
-                                    value.isEmpty
-                                        ? t('commerceOps.noChange')
-                                        : field.choiceLabels[value] ??
-                                              value.replaceAll('_', ' '),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) =>
-                              setState(() => _choices[field.key] = value ?? ''),
-                        );
-                        if (field.key != 'category' || !_showClassification) {
-                          return dropdown;
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            dropdown,
-                            const SizedBox(height: 12),
-                            MarketplaceTaxonomyFields(
-                              value: _classification!,
-                              onChanged: (value) =>
-                                  setState(() => _classification = value),
-                            ),
-                          ],
-                        );
-                      }
-                      if (field.kind == _FieldKind.date) {
-                        final controller = _controllers[field.key]!;
-                        return TextFormField(
-                          controller: controller,
-                          readOnly: true,
-                          decoration: InputDecoration(
-                            labelText: field.label,
-                            prefixIcon: const Icon(
-                              Icons.calendar_today_outlined,
-                            ),
-                            suffixIcon: controller.text.isEmpty
-                                ? null
-                                : IconButton(
-                                    tooltip: t('commerceOps.clearDate'),
-                                    icon: const Icon(Icons.clear),
-                                    onPressed: () => setState(controller.clear),
-                                  ),
-                          ),
-                          onTap: () async {
-                            final firstDate = DateTime(1900);
-                            final lastDate = DateTime(2100, 12, 31);
-                            final current = DateTime.tryParse(controller.text);
-                            final date = await showDatePicker(
-                              context: context,
-                              firstDate: firstDate,
-                              lastDate: lastDate,
-                              initialDate:
-                                  current != null &&
-                                      !current.isBefore(firstDate) &&
-                                      !current.isAfter(lastDate)
-                                  ? current
-                                  : DateTime.now(),
-                            );
-                            if (date != null && mounted) {
-                              setState(() {
-                                controller.text = DateFormat(
-                                  'yyyy-MM-dd',
-                                ).format(date);
-                              });
-                            }
-                          },
-                        );
-                      }
-                      return TextFormField(
-                        controller: _controllers[field.key],
-                        minLines: field.kind == _FieldKind.multiline ? 3 : 1,
-                        maxLines: field.kind == _FieldKind.multiline ? 7 : 1,
-                        keyboardType: field.kind == _FieldKind.number
-                            ? const TextInputType.numberWithOptions(
-                                decimal: true,
-                              )
-                            : TextInputType.text,
-                        decoration: InputDecoration(labelText: field.label),
-                        validator: field.required
-                            ? (value) => value == null || value.trim().isEmpty
-                                  ? t('commerceOps.required')
-                                  : null
-                            : null,
-                      );
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              OverflowBar(
-                alignment: MainAxisAlignment.end,
-                spacing: 8,
-                overflowSpacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text(t('common.cancel')),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () {
-                      if (!(_formKey.currentState?.validate() ?? false)) return;
-                      if (_showClassification && !_classification!.complete) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Bitte Unterkategorie wählen'),
-                          ),
-                        );
-                        return;
-                      }
-                      Navigator.pop(context, {
-                        if (_classification != null)
-                          ...(_showClassification
-                                  ? _classification!
-                                  : const MarketplaceClassification())
-                              .toJson(),
-                        for (final entry in _controllers.entries)
-                          entry.key: entry.value.text.trim(),
-                        ..._toggles,
-                        ..._choices,
-                      });
-                    },
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text(t('common.save')),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        child: content,
       ),
     );
   }
@@ -3476,6 +3702,12 @@ List<String> _stringList(Object? value) =>
     value is List ? value.map((item) => '$item').toList() : const [];
 
 String _attributesText(Object? value) {
+  if (value is List) {
+    return value
+        .whereType<Map>()
+        .map((entry) => '${entry['name']}: ${entry['value']}')
+        .join('\n');
+  }
   if (value is! Map) return '';
   return value.entries
       .map((entry) {

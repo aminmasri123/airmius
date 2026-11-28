@@ -1366,7 +1366,9 @@ final _sellerAr = {
 };
 
 const _commerceAdvDe = {
+  'commerceAdv.clubArea': 'Shop & Werbung',
   'commerceAdv.ads': 'Werbung',
+  'commerceAdv.campaigns': 'Werbekampagnen',
   'commerceAdv.websites': 'Website',
   'commerceAdv.createCampaign': 'Kampagne erstellen',
   'commerceAdv.editCampaign': 'Kampagne bearbeiten',
@@ -1462,7 +1464,9 @@ const _commerceAdvDe = {
 
 final _commerceAdvEn = {
   ..._commerceAdvDe,
+  'commerceAdv.clubArea': 'Shop & advertising',
   'commerceAdv.ads': 'Advertising',
+  'commerceAdv.campaigns': 'Ad campaigns',
   'commerceAdv.websites': 'Website',
   'commerceAdv.createCampaign': 'Create campaign',
   'commerceAdv.editCampaign': 'Edit campaign',
@@ -1557,7 +1561,9 @@ final _commerceAdvEn = {
 
 final _commerceAdvFr = {
   ..._commerceAdvEn,
+  'commerceAdv.clubArea': 'Boutique et publicité',
   'commerceAdv.ads': 'Publicité',
+  'commerceAdv.campaigns': 'Campagnes publicitaires',
   'commerceAdv.websites': 'Site web',
   'commerceAdv.createCampaign': 'Créer une campagne',
   'commerceAdv.editCampaign': 'Modifier la campagne',
@@ -1655,7 +1661,9 @@ final _commerceAdvFr = {
 
 final _commerceAdvAr = {
   ..._commerceAdvEn,
+  'commerceAdv.clubArea': 'المتجر والإعلانات',
   'commerceAdv.ads': 'الإعلانات',
+  'commerceAdv.campaigns': 'الحملات الإعلانية',
   'commerceAdv.websites': 'الموقع',
   'commerceAdv.createCampaign': 'إنشاء حملة',
   'commerceAdv.editCampaign': 'تعديل الحملة',
@@ -10576,7 +10584,8 @@ const _membershipActionsDe = {
   'membership.importAction.import': 'Import',
   'membership.bankPreviewTitle': 'Bankdatei prüfen',
   'membership.bankMap.title': 'Bankspalten zuordnen',
-  'membership.bankMap.body': 'Wähle mindestens Datum und eingegangenen Betrag. Prüfe die weiteren Spalten für passende Rechnungsvorschläge.',
+  'membership.bankMap.body':
+      'Wähle mindestens Datum und eingegangenen Betrag. Prüfe die weiteren Spalten für passende Rechnungsvorschläge.',
   'membership.bankMap.noColumns': 'Keine CSV-Spalten erkannt.',
   'membership.bankMap.none': 'Nicht zuordnen',
   'membership.bankMap.date': 'Buchungsdatum',
@@ -11082,7 +11091,8 @@ final _membershipActionsEn = {
   'membership.importAction.import': 'Import',
   'membership.bankPreviewTitle': 'Review bank file',
   'membership.bankMap.title': 'Map bank columns',
-  'membership.bankMap.body': 'Select at least the booking date and incoming amount. Check the other columns for invoice suggestions.',
+  'membership.bankMap.body':
+      'Select at least the booking date and incoming amount. Check the other columns for invoice suggestions.',
   'membership.bankMap.noColumns': 'No CSV columns found.',
   'membership.bankMap.none': 'Do not map',
   'membership.bankMap.date': 'Booking date',
@@ -11586,7 +11596,8 @@ final _membershipActionsFr = {
   'membership.importAction.import': 'Import',
   'membership.bankPreviewTitle': 'Vérifier le fichier bancaire',
   'membership.bankMap.title': 'Associer les colonnes bancaires',
-  'membership.bankMap.body': 'Choisissez au moins la date et le montant reçu. Vérifiez les autres colonnes pour les suggestions de factures.',
+  'membership.bankMap.body':
+      'Choisissez au moins la date et le montant reçu. Vérifiez les autres colonnes pour les suggestions de factures.',
   'membership.bankMap.noColumns': 'Aucune colonne CSV trouvée.',
   'membership.bankMap.none': 'Ne pas associer',
   'membership.bankMap.date': 'Date de comptabilisation',
@@ -12086,7 +12097,8 @@ final _membershipActionsAr = {
   'membership.importAction.import': 'استيراد',
   'membership.bankPreviewTitle': 'مراجعة الملف البنكي',
   'membership.bankMap.title': 'ربط أعمدة البنك',
-  'membership.bankMap.body': 'اختر تاريخ القيد والمبلغ الوارد على الأقل. راجع الأعمدة الأخرى لاقتراحات الفواتير.',
+  'membership.bankMap.body':
+      'اختر تاريخ القيد والمبلغ الوارد على الأقل. راجع الأعمدة الأخرى لاقتراحات الفواتير.',
   'membership.bankMap.noColumns': 'لم يتم العثور على أعمدة CSV.',
   'membership.bankMap.none': 'عدم الربط',
   'membership.bankMap.date': 'تاريخ القيد',
@@ -12540,6 +12552,14 @@ const _membershipDe = {
   'membership.tab.invite': 'Einladen',
   'membership.tab.finance': 'Beiträge & Zahlungen',
   'membership.tab.financeShort': 'Finanzen',
+  'membership.financeNav.overview': 'Übersicht',
+  'membership.financeNav.invoices': 'Beiträge & Rechnungen',
+  'membership.financeNav.bookings': 'Buchungen',
+  'membership.financeNav.accounts': 'Konten & Kassen',
+  'membership.financeNav.bank': 'Bankabgleich',
+  'membership.financeNav.receivables': 'Offene Beiträge',
+  'membership.financeNav.notCash': 'Noch nicht eingegangen',
+  'membership.financeNav.help': 'Weitere Finanzfunktionen',
   'membership.tab.schedule': 'Fälligkeiten',
   'membership.tab.export': 'Export',
   'membership.tab.audit': 'Änderungen',
@@ -12905,6 +12925,14 @@ final _membershipEn = {
   'membership.tab.invite': 'Invite',
   'membership.tab.finance': 'Dues & payments',
   'membership.tab.financeShort': 'Finances',
+  'membership.financeNav.overview': 'Overview',
+  'membership.financeNav.invoices': 'Contributions & invoices',
+  'membership.financeNav.bookings': 'Transactions',
+  'membership.financeNav.accounts': 'Accounts & cash',
+  'membership.financeNav.bank': 'Bank reconciliation',
+  'membership.financeNav.receivables': 'Outstanding contributions',
+  'membership.financeNav.notCash': 'Not yet received',
+  'membership.financeNav.help': 'More finance tools',
   'membership.tab.schedule': 'Due dates',
   'membership.tab.export': 'Export',
   'membership.tab.audit': 'Changes',
@@ -13252,6 +13280,14 @@ final _membershipFr = {
   'membership.tab.invite': 'Inviter',
   'membership.tab.finance': 'Cotisations et paiements',
   'membership.tab.financeShort': 'Finances',
+  'membership.financeNav.overview': 'Vue d’ensemble',
+  'membership.financeNav.invoices': 'Cotisations et factures',
+  'membership.financeNav.bookings': 'Écritures',
+  'membership.financeNav.accounts': 'Comptes et caisses',
+  'membership.financeNav.bank': 'Rapprochement bancaire',
+  'membership.financeNav.receivables': 'Cotisations à recevoir',
+  'membership.financeNav.notCash': 'Pas encore encaissé',
+  'membership.financeNav.help': 'Autres outils financiers',
   'membership.tab.schedule': 'Échéances',
   'membership.tab.export': 'Export',
   'membership.tab.audit': 'Modifications',
@@ -13587,6 +13623,14 @@ final _membershipAr = {
   'membership.tab.invite': 'دعوة',
   'membership.tab.finance': 'الاشتراكات والمدفوعات',
   'membership.tab.financeShort': 'المالية',
+  'membership.financeNav.overview': 'نظرة عامة',
+  'membership.financeNav.invoices': 'الاشتراكات والفواتير',
+  'membership.financeNav.bookings': 'المعاملات',
+  'membership.financeNav.accounts': 'الحسابات والصناديق',
+  'membership.financeNav.bank': 'التسوية البنكية',
+  'membership.financeNav.receivables': 'الاشتراكات المستحقة',
+  'membership.financeNav.notCash': 'لم يتم استلامها بعد',
+  'membership.financeNav.help': 'أدوات مالية إضافية',
   'membership.tab.schedule': 'الاستحقاقات',
   'membership.tab.export': 'تصدير',
   'membership.tab.audit': 'التغييرات',
@@ -26865,6 +26909,11 @@ final _strings = {
     'trainingHub.sendPlan': 'Plan senden',
     'trainingHub.planSent':
         'Der Trainingsplan wurde zugewiesen und veröffentlicht.',
+    'trainingHub.completedTrainings': 'Abgeschlossene Trainings ansehen',
+    'trainingHub.completedTrainingsHint':
+        'Hier siehst du die abgeschlossenen Einheiten der betreuten Sportler, die zu diesem Plan gehören und für Trainer freigegeben wurden.',
+    'trainingHub.noCompletedTrainings':
+        'Für diesen Plan wurden noch keine freigegebenen Trainings abgeschlossen.',
     'trainingHub.emptyLogs': 'Noch keine Trainingseinheiten dokumentiert.',
     'trainingHub.loadError': 'Die Trainingsdaten konnten nicht geladen werden.',
     'trainingHub.retry': 'Erneut laden',
@@ -29600,6 +29649,11 @@ final _strings = {
     'trainingHub.manageRecipients': 'Manage recipients',
     'trainingHub.sendPlan': 'Send plan',
     'trainingHub.planSent': 'The training plan was assigned and published.',
+    'trainingHub.completedTrainings': 'View completed training sessions',
+    'trainingHub.completedTrainingsHint':
+        'See completed sessions from coached athletes that belong to this plan and were shared with coaches.',
+    'trainingHub.noCompletedTrainings':
+        'No shared training sessions have been completed for this plan yet.',
     'trainingHub.emptyLogs': 'No training sessions recorded yet.',
     'trainingHub.loadError': 'The training data could not be loaded.',
     'trainingHub.retry': 'Load again',
@@ -32257,6 +32311,11 @@ final _strings = {
     'trainingHub.manageRecipients': 'Gérer les destinataires',
     'trainingHub.sendPlan': 'Envoyer le plan',
     'trainingHub.planSent': 'Le plan a été attribué et publié.',
+    'trainingHub.completedTrainings': 'Voir les entraînements terminés',
+    'trainingHub.completedTrainingsHint':
+        'Consultez les séances terminées des sportifs suivis qui appartiennent à ce plan et sont partagées avec les entraîneurs.',
+    'trainingHub.noCompletedTrainings':
+        'Aucun entraînement partagé n’a encore été terminé pour ce plan.',
     'trainingHub.emptyLogs': 'Aucune séance enregistrée pour le moment.',
     'trainingHub.loadError':
         'Les données d’entraînement ne peuvent pas être chargées.',
@@ -34851,6 +34910,11 @@ final _strings = {
     'trainingHub.manageRecipients': 'إدارة المستلمين',
     'trainingHub.sendPlan': 'إرسال الخطة',
     'trainingHub.planSent': 'تم تعيين خطة التدريب ونشرها.',
+    'trainingHub.completedTrainings': 'عرض التدريبات المكتملة',
+    'trainingHub.completedTrainingsHint':
+        'اعرض الحصص المكتملة للرياضيين الذين تشرف عليهم والمرتبطة بهذه الخطة والمشاركة مع المدربين.',
+    'trainingHub.noCompletedTrainings':
+        'لا توجد تدريبات مشتركة مكتملة لهذه الخطة حتى الآن.',
     'trainingHub.emptyLogs': 'لم يتم تسجيل جلسات تدريب حتى الآن.',
     'trainingHub.loadError': 'تعذر تحميل بيانات التدريب.',
     'trainingHub.retry': 'إعادة التحميل',

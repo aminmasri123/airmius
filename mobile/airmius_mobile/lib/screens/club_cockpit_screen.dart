@@ -1424,15 +1424,29 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
     final permissions = club.management?.permissions['effective'];
     final website =
         permissions is JsonMap && permissions['website_request.create'] == true;
+    final advertising =
+        permissions is JsonMap && permissions['advertising.edit'] == true;
     final shop = subscription?['can_open_shop'] == true;
     final booking = subscription?['can_book_shop'] == true;
-    if (!website && !shop && !booking) return const SizedBox.shrink();
-    return Card(
+    if (!website && !advertising && !shop && !booking) {
+      return const SizedBox.shrink();
+    }
+    return AirmiusPanel(
+      padding: EdgeInsets.zero,
+      borderColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
       child: ExpansionTile(
         key: ValueKey('club-commerce-${club.id}'),
         leading: const Icon(Icons.storefront_outlined),
-        title: const Text('Commerce'),
+        title: Text(t('commerceAdv.clubArea')),
         children: [
+          if (advertising)
+            ListTile(
+              leading: const Icon(Icons.campaign_outlined),
+              title: Text(t('commerceAdv.campaigns')),
+              onTap: () => _open(
+                const CommerceCenterScreen(initialSection: 'ads'),
+              ),
+            ),
           if (shop)
             ListTile(
               title: Text(t('seller.title')),
