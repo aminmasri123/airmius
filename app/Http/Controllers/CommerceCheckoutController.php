@@ -2838,7 +2838,7 @@ class CommerceCheckoutController extends Controller
         $creative = ! empty($delivery['creative']) ? $campaign->creatives()->findOrFail($delivery['creative']) : null;
         // Return the destination instead of redirecting the authenticated API
         // request: the bearer token must never be forwarded to the advertiser.
-        $this->recordAdEvent($request, $campaign, 'click', 0, [], $creative);
+        $this->recordAdEvent($request, $campaign, 'click', 0, ['delivery' => $delivery['nonce'] ?? null], $creative);
 
         return response()->json([
             'target_url' => $this->safeAdTargetUrl($creative?->target_url ?: $campaign->target_url),
@@ -2958,11 +2958,14 @@ class CommerceCheckoutController extends Controller
 
     private function recordAdEvent(Request $request, AdCampaign $campaign, string $eventType, int $valueCents = 0, array $metadata = [], ?AdCreative $creative = null): ?AdEvent
     {
-        if (! $this->allowsAdMeasurement($request)) {
+        $hasMeasurementConsent = $this->allowsAdMeasurement($request);
+        $isAggregateCampaignMetric = in_array($eventType, ['impression', 'click'], true);
+
+        if (! $hasMeasurementConsent && ! $isAggregateCampaignMetric) {
             return null;
         }
 
-        return DB::transaction(function () use ($request, $campaign, $eventType, $valueCents, $metadata, $creative): ?AdEvent {
+        return DB::transaction(function () use ($request, $campaign, $eventType, $valueCents, $metadata, $creative, $hasMeasurementConsent): ?AdEvent {
             $campaign = AdCampaign::query()->lockForUpdate()->find($campaign->id);
             if (! $campaign || $campaign->status !== 'active'
                 || ($campaign->starts_at && $campaign->starts_at->isFuture())
@@ -2970,8 +2973,16 @@ class CommerceCheckoutController extends Controller
                 return null;
             }
 
-            if ($this->isDuplicateAdEvent($request, $campaign, $eventType, $creative, $metadata)
-                || $this->isSuspiciousAdTraffic($request, $campaign, $eventType)) {
+            $deliveryNonce = $metadata['delivery'] ?? null;
+            $isDuplicateAggregateDelivery = ! $hasMeasurementConsent && $deliveryNonce
+                && AdEvent::query()
+                    ->where('ad_campaign_id', $campaign->id)
+                    ->where('event_type', $eventType)
+                    ->where('metadata->delivery', $deliveryNonce)
+                    ->exists();
+            if ($isDuplicateAggregateDelivery || ($hasMeasurementConsent
+                && ($this->isDuplicateAdEvent($request, $campaign, $eventType, $creative, $metadata)
+                    || $this->isSuspiciousAdTraffic($request, $campaign, $eventType)))) {
                 return null;
             }
 
@@ -2980,20 +2991,26 @@ class CommerceCheckoutController extends Controller
                 return null;
             }
 
+            $eventMetadata = $hasMeasurementConsent
+                ? $metadata
+                : array_filter([
+                    'aggregate_only' => true,
+                    'delivery' => $deliveryNonce,
+                ], fn ($value) => $value !== null);
             $event = AdEvent::create([
             'ad_campaign_id' => $campaign->id,
             'ad_creative_id' => $creative?->id,
-            'user_id' => $request->user()?->id,
+            'user_id' => $hasMeasurementConsent ? $request->user()?->id : null,
             'event_type' => $eventType,
             'objective' => $campaign->objective,
             'placement' => $campaign->placement,
             'cost_cents' => $costCents,
             'value_cents' => $valueCents,
             'currency' => 'EUR',
-            'session_hash' => $this->adViewerSessionHash($request),
-            'ip_hash' => $this->adHash($request->ip()),
-            'user_agent_hash' => $this->adHash((string) $request->userAgent()),
-            'metadata' => $metadata,
+            'session_hash' => $hasMeasurementConsent ? $this->adViewerSessionHash($request) : null,
+            'ip_hash' => $hasMeasurementConsent ? $this->adHash($request->ip()) : null,
+            'user_agent_hash' => $hasMeasurementConsent ? $this->adHash((string) $request->userAgent()) : null,
+            'metadata' => $eventMetadata,
             'occurred_at' => now(),
             ]);
 

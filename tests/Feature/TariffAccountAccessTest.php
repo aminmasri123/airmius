@@ -2134,15 +2134,16 @@ class TariffAccountAccessTest extends TestCase
         $campaign = \App\Models\AdCampaign::create(['name' => 'Messung', 'objective' => 'traffic', 'placement' => 'feed',
             'creative_format' => 'feed_square', 'target_url' => 'https://example.test/sport', 'budget_cents' => 10000,
             'billing_event' => 'click', 'status' => 'active']);
-        foreach ([false, true, true] as $consent) {
+        foreach ([false, true, true] as $index => $consent) {
             $viewer->forceFill(['ads_measurement_consent' => $consent])->save();
             $this->actingAs($viewer);
             $this->getJson(route('ads.active', ['placement' => 'feed']))->assertOk()->assertJsonPath('id', $campaign->id);
             $this->get(route('ads.click', $campaign))->assertRedirect('https://example.test/sport');
             $campaign->refresh();
-            $this->assertSame((int) $consent, (int) $campaign->impressions);
-            $this->assertSame((int) $consent, (int) $campaign->clicks);
-            $this->assertSame($consent ? 2 : 0, \App\Models\AdEvent::where('ad_campaign_id', $campaign->id)->count());
+            $expected = $index === 0 ? 1 : 2;
+            $this->assertSame($expected, (int) $campaign->impressions);
+            $this->assertSame($expected, (int) $campaign->clicks);
+            $this->assertSame($expected * 2, \App\Models\AdEvent::where('ad_campaign_id', $campaign->id)->count());
         }
     }
 

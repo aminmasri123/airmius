@@ -55,8 +55,17 @@ class AdDeliveryPlacementTest extends TestCase
         $headers = ['Authorization' => 'Bearer '.$user->createToken('click')->plainTextToken];
         $token = $this->getJson('/api/v1/ads/active?placement=feed&defer_impression=1', $headers)->assertOk()->json('impression_token');
         $this->postJson('/api/v1/ads/click', ['token' => $token], $headers)->assertOk()->assertJsonPath('target_url', $campaign->target_url);
-        $this->assertSame(0, (int) $campaign->fresh()->clicks);
-        $this->assertDatabaseCount('ad_events', 0);
+        $this->assertSame(1, (int) $campaign->fresh()->clicks);
+        $this->assertDatabaseHas('ad_events', [
+            'ad_campaign_id' => $campaign->id,
+            'user_id' => null,
+            'session_hash' => null,
+            'ip_hash' => null,
+            'user_agent_hash' => null,
+            'event_type' => 'click',
+        ]);
+        $this->postJson('/api/v1/ads/click', ['token' => $token], $headers)->assertOk();
+        $this->assertSame(1, (int) $campaign->fresh()->clicks);
         // A token signed for a different viewer must not count for this user.
         $foreign = \Illuminate\Support\Facades\Crypt::encryptString(json_encode(['campaign' => $campaign->id, 'viewer' => $user->id + 1, 'expires' => now()->addHour()->timestamp]));
         $this->postJson('/api/v1/ads/click', ['token' => $foreign], $headers)->assertForbidden();
@@ -72,7 +81,7 @@ class AdDeliveryPlacementTest extends TestCase
             foreach (['feed_square', 'feed_portrait', 'story_vertical', 'banner_wide'] as $format) {
                 $campaign->update(['creative_format' => $format]);
                 foreach (['/ads/active', '/api/v1/public/ads/active'] as $endpoint) {
-                    $response = $this->getJson($endpoint.'?placement='.$placement)
+                    $response = $this->getJson($endpoint.'?placement='.$placement.'&defer_impression=1')
                         ->assertOk()
                         ->assertJsonPath('id', $campaign->id)
                         ->assertJsonPath('placement', $placement)
@@ -84,8 +93,14 @@ class AdDeliveryPlacementTest extends TestCase
             }
             $campaign->delete();
         }
-        // Delivery without consent displays contextual ads without recording personal events.
-        $this->assertDatabaseCount('ad_events', 0);
+        $aggregateCampaign = $this->campaign();
+        $this->getJson('/ads/active?placement=feed')->assertJsonPath('id', $aggregateCampaign->id);
+        // Delivery without consent records campaign totals without viewer identifiers.
+        $this->assertDatabaseCount('ad_events', 1);
+        $this->assertFalse(\App\Models\AdEvent::query()->whereNotNull('user_id')->exists());
+        $this->assertFalse(\App\Models\AdEvent::query()->whereNotNull('session_hash')->exists());
+        $this->assertFalse(\App\Models\AdEvent::query()->whereNotNull('ip_hash')->exists());
+        $this->assertFalse(\App\Models\AdEvent::query()->whereNotNull('user_agent_hash')->exists());
     }
 
     public function test_ineligible_campaigns_are_excluded_at_every_placement(): void
