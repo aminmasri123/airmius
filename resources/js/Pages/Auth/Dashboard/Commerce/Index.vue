@@ -11,7 +11,7 @@ import commerceCampaignCopy from "./commerceCampaignCopy.json"
 import commerceCriticalCheckoutCopy from "./commerceCriticalCheckoutCopy.json"
 import { Head, Link } from "@inertiajs/vue3"
 import { useI18n } from "vue-i18n"
-import { ref } from "vue"
+import { computed, ref } from "vue"
 
 defineOptions({ layout: AppLayout })
 
@@ -284,17 +284,20 @@ const {
     openPurchaseDetails,
     cancelOrder,
 } = useCommerceWorkspace(props)
+const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || '').split('?')[1] || '').get('workspace') === 'club')
 </script>
 
 <template>
-    <Head :title="tx('commerce.page_title', 'Shop & Rechnungen')" />
+    <Head :title="clubGrowthContext ? t('Kampagnen & Aufträge') : tx('commerce.page_title', 'Shop & Rechnungen')" />
 
     <div class="space-y-6">
         <section class="surface-card p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('commerce.eyebrow', 'Käufe & Abos') }}</p>
-            <h1 class="mt-1 text-2xl font-bold text-primary">{{ tx('commerce.title', 'Shop, Rechnungen und Angebote') }}</h1>
+            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ clubGrowthContext ? t('Vereins-Marketing') : tx('commerce.eyebrow', 'Käufe & Abos') }}</p>
+            <h1 class="mt-1 text-2xl font-bold text-primary">{{ clubGrowthContext ? t('Kampagnen & Aufträge') : tx('commerce.title', 'Shop, Rechnungen und Angebote') }}</h1>
             <p class="mt-2 max-w-3xl text-sm text-secondary">
-                {{ tx('commerce.intro', 'Verwalte Marketplace-Käufe, Kurse, Ads, Outfit-Abos, Konto-Abos, Warenkorb und Rechnungen an einem Ort.') }}
+                {{ clubGrowthContext
+                    ? t('Erstelle Vereinswerbung und beauftrage Websites, Design oder Druckmaterial.')
+                    : tx('commerce.intro', 'Verwalte Marketplace-Käufe, Kurse, Ads, Outfit-Abos, Konto-Abos, Warenkorb und Rechnungen an einem Ort.') }}
             </p>
             <div v-if="page.props.flash?.success" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
                 {{ page.props.flash.success }}

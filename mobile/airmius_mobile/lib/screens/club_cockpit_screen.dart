@@ -1356,14 +1356,6 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
         color: theme.colorScheme.secondary,
         onTap: () => _open(ClubReportsAnalyticsScreen(club: club)),
       ),
-      if (club.canManageAdvertising)
-        _ClubArea(
-          icon: Icons.campaign_outlined,
-          title: t('clubHub.advertising'),
-          body: '',
-          color: theme.colorScheme.primary,
-          onTap: () => _open(CommerceCenterScreen(advertisingClubId: club.id)),
-        ),
       _ClubArea(
         icon: Icons.tune_outlined,
         title: 'Vereinseinstellungen',
@@ -1394,9 +1386,7 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
           title: t('clubHub.newsletterManagement'),
           body: t('clubHub.newsletterManagementBody'),
           color: theme.colorScheme.tertiary,
-          onTap: () => _open(
-            ClubNewsletterSubscribersScreen(clubId: club.id),
-          ),
+          onTap: () => _open(ClubNewsletterSubscribersScreen(clubId: club.id)),
         ),
       if (club.canViewRecruiting || club.canEditJobs)
         _ClubArea(
@@ -1450,12 +1440,17 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
         leading: const Icon(Icons.storefront_outlined),
         title: Text(t('commerceAdv.clubArea')),
         children: [
-          if (advertising)
+          if (advertising || website)
             ListTile(
               leading: const Icon(Icons.campaign_outlined),
-              title: Text(t('commerceAdv.campaigns')),
+              title: const Text('Kampagnen & Aufträge'),
+              subtitle: const Text('Werbung, Website, Design und Druck'),
               onTap: () => _open(
-                const CommerceCenterScreen(initialSection: 'ads'),
+                CommerceCenterScreen(
+                  initialSection: advertising ? 'ads' : 'websites',
+                  preferredWebsiteClubId: club.id,
+                  clubGrowthWorkspace: true,
+                ),
               ),
             ),
           if (shop)
@@ -1473,16 +1468,6 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
               title: const Text('Verein Komplett · 39 € / Monat'),
               onTap: () =>
                   _open(SubscriptionCenterScreen(initialClubId: club.id)),
-            ),
-          if (website)
-            ListTile(
-              title: Text(t('commerceAdv.requestWebsite')),
-              onTap: () => _open(
-                CommerceCenterScreen(
-                  initialSection: 'websites',
-                  preferredWebsiteClubId: club.id,
-                ),
-              ),
             ),
         ],
       ),
