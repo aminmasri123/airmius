@@ -47,6 +47,12 @@ if ($exit === 0) {
             throw new RuntimeException('Decrypted backup checksum mismatch.');
         }
         echo "Encrypted backup readback and decryption verified.\n";
+        foreach (['marketplace_product_inventories', 'commerce_cart_items'] as $table) {
+            $indexes = Illuminate\Support\Facades\DB::select('SHOW INDEX FROM '.$table);
+            foreach ($indexes as $index) {
+                echo $table.' index '.$index->Key_name.' column '.$index->Column_name.PHP_EOL;
+            }
+        }
     } finally {
         @unlink($encrypted);
         @unlink($plaintext);
