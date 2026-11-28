@@ -25,6 +25,8 @@ $decoded = base64_decode($encoded, true);
 if ($decoded === false || strlen($decoded) !== 32) {
     throw new RuntimeException('Existing nonempty backup key is invalid; it was preserved.');
 }
+$_ENV['BACKUP_ENCRYPTION_KEY'] = $encoded;
+$_SERVER['BACKUP_ENCRYPTION_KEY'] = $encoded;
 Illuminate\Support\Facades\Artisan::call('config:cache');
 config(['airmius_backup.encryption_key' => $encoded]);
 $exit = Illuminate\Support\Facades\Artisan::call('airmius:backup-database');
