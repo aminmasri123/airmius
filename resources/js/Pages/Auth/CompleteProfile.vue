@@ -117,7 +117,7 @@ const submit = () => {
             <div class="mt-4">
                 <div>
                     <InputLabel for="country" :value="$t('Land')" />
-                    <CountrySelect v-model="form.country" label="Land" required />
+                    <CountrySelect v-model="form.country" label="Land" native required />
                     <InputError class="mt-2" :message="form.errors.country" />
                 </div>
             </div>

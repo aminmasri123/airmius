@@ -22,6 +22,9 @@ class ProfileCompletionWebTest extends TestCase
 
         $this->assertStringContainsString("form.country = String(form.country || 'DE').trim().toUpperCase()", $source);
         $this->assertStringContainsString('<select v-model="model"', $countrySelect);
+        $this->assertStringContainsString("native ? 'mt-1 block w-full", $countrySelect);
+        $this->assertStringContainsString('<CountrySelect v-model="form.country" label="Land" native required />', $source);
+        $this->assertStringContainsString('<CountrySelect v-model="form.country" label="Land" native required />', $register);
         $this->assertStringContainsString('sm:max-w-md mt-6 px-6 py-5 overflow-visible', $authenticationCard);
         $this->assertStringContainsString('max-w-2xl overflow-visible', $register);
     }

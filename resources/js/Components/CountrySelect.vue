@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import defaults from '../../data/countries.json'
 
-const props = defineProps({ modelValue: String, label: { type: String, default: 'Land' }, required: Boolean, disabled: Boolean })
+const props = defineProps({ modelValue: String, label: { type: String, default: 'Land' }, required: Boolean, disabled: Boolean, native: Boolean })
 const emit = defineEmits(['update:modelValue'])
 const { locale } = useI18n()
 const id = useId()
@@ -70,16 +70,16 @@ onMounted(async () => {
 
 <template>
     <div class="relative min-w-0" @keydown.esc.stop.prevent="open = false" @focusout="event => { if (!event.currentTarget.contains(event.relatedTarget)) open = false }">
-        <select v-model="model" class="sr-only" tabindex="-1" :aria-label="label" :required="required" :disabled="disabled" @invalid.prevent="focusTrigger">
+        <select v-model="model" :class="native ? 'mt-1 block w-full rounded-lg border-border bg-inputBg px-3 py-2 text-primary' : 'sr-only'" :tabindex="native ? 0 : -1" :aria-label="label" :required="required" :disabled="disabled" @invalid.prevent="native ? undefined : focusTrigger()">
             <option value=""></option>
             <option v-if="modelValue && !selected" :value="modelValue.toUpperCase()">{{ modelValue }}</option>
             <option v-for="row in rows" :key="row.code" :value="row.code">{{ name(row) }}</option>
         </select>
-        <button :id="`${id}-trigger`" :disabled="disabled" type="button" class="mt-1 flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-inputBg px-3 py-2 text-left text-primary disabled:opacity-60" :aria-label="label" aria-haspopup="listbox" :aria-expanded="open" @click="toggle">
+        <button v-if="!native" :id="`${id}-trigger`" :disabled="disabled" type="button" class="mt-1 flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-inputBg px-3 py-2 text-left text-primary disabled:opacity-60" :aria-label="label" aria-haspopup="listbox" :aria-expanded="open" @click="toggle">
             <span class="break-words">{{ selected ? name(selected) : (modelValue || text('Land auswählen', 'Select country')) }}</span>
             <i class="las la-angle-down shrink-0" aria-hidden="true" />
         </button>
-        <div v-if="open" class="absolute z-50 mt-1 w-full min-w-0 rounded-lg border border-border bg-inputBg p-2 shadow-lg">
+        <div v-if="!native && open" class="absolute z-50 mt-1 w-full min-w-0 rounded-lg border border-border bg-inputBg p-2 shadow-lg">
             <input ref="search" v-model="query" class="w-full rounded border-border bg-inputBg text-primary" :placeholder="text('Land oder Kürzel suchen', 'Search country or code')" :aria-label="text('Land suchen', 'Search country')" role="combobox" :aria-controls="`${id}-list`" aria-expanded="true" :aria-activedescendant="filtered.length ? `${id}-${active}` : undefined" autocomplete="off" @input="active = 0" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="filtered[active] && choose(filtered[active])" />
             <ul :id="`${id}-list`" role="listbox" :aria-label="label" class="mt-2 max-h-60 overflow-y-auto">
                 <li v-for="(row, index) in filtered" :id="`${id}-${index}`" :key="row.code" role="option" :aria-selected="row.code === modelValue" class="cursor-pointer rounded px-3 py-2 text-primary" :class="index === active ? 'bg-buttonPrimary/15' : ''" @mousedown.prevent @click="choose(row)">
