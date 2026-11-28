@@ -24,6 +24,7 @@ class CommerceCenterScreen extends StatefulWidget {
     this.clubId,
     this.preferredWebsiteClubId,
     this.advertisingClubId,
+    this.clubGrowthWorkspace = false,
   });
 
   final String initialSection;
@@ -33,6 +34,7 @@ class CommerceCenterScreen extends StatefulWidget {
   final int? clubId;
   final int? preferredWebsiteClubId;
   final int? advertisingClubId;
+  final bool clubGrowthWorkspace;
 
   @override
   State<CommerceCenterScreen> createState() => _CommerceCenterScreenState();
@@ -44,12 +46,14 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
   bool _busy = false;
   bool _campaignComposerScheduled = false;
 
-  bool get _clubWebsiteOnly => widget.preferredWebsiteClubId != null;
+  bool get _clubWebsiteOnly =>
+      widget.preferredWebsiteClubId != null && !widget.clubGrowthWorkspace;
 
   bool get _sponsorTools =>
       widget.sponsorId != null ||
       widget.initialSection == 'ads' ||
-      widget.initialSection == 'websites';
+      widget.initialSection == 'websites' ||
+      widget.clubGrowthWorkspace;
 
   @override
   void initState() {
@@ -236,6 +240,8 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
                       '${_map(data['club'])['name']}',
                       style: Theme.of(context).textTheme.titleLarge,
                     )
+                  else if (widget.clubGrowthWorkspace)
+                    const _ClubGrowthToolsHeader()
                   else if (_sponsorTools)
                     const _SponsorToolsHeader()
                   else
@@ -279,6 +285,7 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
       'provider' => _provider(data),
       'ads' => _campaigns(data),
       'websites' => _websiteRequests(data),
+      'design' => _websiteRequests(data),
       _ => _overview(data),
     };
   }
@@ -796,7 +803,14 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
 
   Widget _websiteRequests(Map<String, dynamic> data) {
     final t = AirmiusScope.of(context).t;
-    final requests = _maps(data['website_requests']);
+    final design = _section == 'design';
+    final requests = _maps(data['website_requests'])
+        .where(
+          (request) => design
+              ? _text(request['request_type']) != 'website'
+              : ['website', ''].contains(_text(request['request_type'])),
+        )
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -805,10 +819,16 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Eyebrow(t('commerceAdv.websiteEyebrow')),
+              Eyebrow(
+                design
+                    ? websiteText(context, 'designTab')
+                    : t('commerceAdv.websiteEyebrow'),
+              ),
               const SizedBox(height: 7),
               Text(
-                t('commerceAdv.websiteHeadline'),
+                design
+                    ? websiteText(context, 'designHeadline')
+                    : t('commerceAdv.websiteHeadline'),
                 style: TextStyle(
                   color: airmiusTextColor(context),
                   fontSize: 21,
@@ -817,7 +837,9 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                t('commerceAdv.websiteBody'),
+                design
+                    ? websiteText(context, 'designBody')
+                    : t('commerceAdv.websiteBody'),
                 style: TextStyle(
                   color: airmiusMutedColor(context),
                   height: 1.4,
@@ -825,7 +847,9 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
               ),
               const SizedBox(height: 12),
               AirmiusButton(
-                label: t('commerceAdv.requestWebsite'),
+                label: design
+                    ? websiteText(context, 'designRequest')
+                    : t('commerceAdv.requestWebsite'),
                 icon: Icons.language_outlined,
                 onPressed: () => _showWebsiteRequest(data),
               ),
@@ -994,7 +1018,8 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
       builder: (_) => _CampaignSheet(
         campaign: campaign,
         promotedPostId: campaign == null ? widget.promotedPostId : null,
-        preferredClubId: widget.advertisingClubId,
+        preferredClubId:
+            widget.advertisingClubId ?? widget.preferredWebsiteClubId,
         clubs: _maps(data['clubs']).where((club) {
           if (club['can_manage_advertising'] == true) return true;
           return campaign != null &&
@@ -1048,11 +1073,14 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
         builder: (_) => Scaffold(
           appBar: AppBar(
             title: Text(
-              websiteText(context, 'agencyRequest'),
+              _section == 'design'
+                  ? websiteText(context, 'designRequest')
+                  : AirmiusScope.of(context).t('commerceAdv.requestWebsite'),
             ),
           ),
           body: SafeArea(
             child: _WebsiteRequestSheet(
+              design: _section == 'design',
               clubs: _maps(
                 data['clubs'],
               ).where((club) => club['can_request_website'] == true).toList(),
@@ -1356,6 +1384,36 @@ class _SponsorToolsHeader extends StatelessWidget {
   }
 }
 
+class _ClubGrowthToolsHeader extends StatelessWidget {
+  const _ClubGrowthToolsHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return AirmiusPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Eyebrow('VEREINS-MARKETING'),
+          const SizedBox(height: 8),
+          Text(
+            'Kampagnenmaterial und Aufträge',
+            style: TextStyle(
+              color: airmiusTextColor(context),
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Erstelle Vereinswerbung und beauftrage Websites, Design oder Druckmaterial.',
+            style: TextStyle(color: airmiusMutedColor(context), height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SectionPicker extends StatelessWidget {
   const _SectionPicker({
     required this.selected,
@@ -1379,7 +1437,11 @@ class _SectionPicker extends StatelessWidget {
             'provider': t('seller.provider'),
           }
         : sponsorTools
-        ? {'ads': t('commerceAdv.ads'), 'websites': t('commerceAdv.websites')}
+        ? {
+            'ads': t('commerceAdv.ads'),
+            'websites': t('commerceAdv.websites'),
+            'design': websiteText(context, 'designTab'),
+          }
         : {
             'overview': t('seller.overview'),
             'products': t('seller.products'),
@@ -1388,6 +1450,7 @@ class _SectionPicker extends StatelessWidget {
             'provider': t('seller.provider'),
             'ads': t('commerceAdv.ads'),
             'websites': t('commerceAdv.websites'),
+            'design': websiteText(context, 'designTab'),
           };
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -1398,6 +1461,7 @@ class _SectionPicker extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.only(end: 8),
                 child: ChoiceChip(
                   selected: selected == entry.key,
+                  showCheckmark: false,
                   label: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 7),
                     child: Text(entry.value),
@@ -2846,9 +2910,14 @@ class _CampaignSheetState extends State<_CampaignSheet> {
 }
 
 class _WebsiteRequestSheet extends StatefulWidget {
-  const _WebsiteRequestSheet({required this.clubs, this.preferredClubId});
+  const _WebsiteRequestSheet({
+    required this.clubs,
+    required this.design,
+    this.preferredClubId,
+  });
 
   final List<Map<String, dynamic>> clubs;
+  final bool design;
   final int? preferredClubId;
 
   @override
@@ -2866,6 +2935,7 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
   final _budget = TextEditingController();
   final _deadline = TextEditingController();
   final _brandGuidelines = TextEditingController();
+  final _quoteDetails = <String, TextEditingController>{};
   String _requestType = 'campaign';
   String _contactPreference = 'app';
   final Set<String> _deliverables = {};
@@ -2878,6 +2948,7 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
   @override
   void initState() {
     super.initState();
+    _requestType = widget.design ? 'print' : 'website';
     if (widget.clubs.any(
       (club) => _int(club['id']) == widget.preferredClubId,
     )) {
@@ -2896,6 +2967,9 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
     _budget.dispose();
     _deadline.dispose();
     _brandGuidelines.dispose();
+    for (final controller in _quoteDetails.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -2913,21 +2987,59 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
             const SizedBox(height: 16),
             Text(websiteText(context, 'noCharge')),
             const SizedBox(height: 24),
-            DropdownButtonFormField<String>(
-              initialValue: _requestType,
-              decoration: InputDecoration(
-                labelText: websiteText(context, 'requestType'),
+            if (widget.design)
+              DropdownButtonFormField<String>(
+                initialValue: _requestType,
+                decoration: InputDecoration(
+                  labelText: websiteText(context, 'requestType'),
+                ),
+                items:
+                    const ['print', 'logo_branding', 'video', 'photo', 'other']
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(websiteText(context, 'type.$value')),
+                          ),
+                        )
+                        .toList(),
+                onChanged: (value) =>
+                    setState(() => _requestType = value ?? 'other'),
               ),
-              items: const [
-                'campaign', 'social_media', 'print', 'logo_branding',
-                'video', 'photo', 'website', 'other',
-              ].map((value) => DropdownMenuItem(
-                value: value,
-                child: Text(websiteText(context, 'type.$value')),
-              )).toList(),
-              onChanged: (value) => setState(() => _requestType = value ?? 'other'),
-            ),
             const SizedBox(height: 20),
+            for (final entry
+                in (widget.design
+                        ? {
+                            'product':
+                                'Produkt (Flyer, Visitenkarten, Kleidung …)',
+                            'service': 'Nur Gestaltung, nur Druck oder beides?',
+                            'quantity': 'Stückzahl und Größenverteilung',
+                            'dimensions': 'Maße, Format und Material',
+                            'finish': 'Farben, Druckseiten und Veredelung',
+                            'delivery': 'Lieferort und benötigter Liefertermin',
+                          }
+                        : {
+                            'existing_site': 'Bestehende Website und Domain',
+                            'pages': 'Gewünschte Seiten und Sprachen',
+                            'features':
+                                'Shop, Buchung, Mitgliederbereich und weitere Funktionen',
+                            'content': 'Vorhandene Texte, Bilder und Logo',
+                            'hosting': 'Hosting, E-Mail und spätere Betreuung',
+                            'integrations':
+                                'Schnittstellen und besondere Anforderungen',
+                          })
+                    .entries) ...[
+              TextFormField(
+                controller: _quoteDetails.putIfAbsent(
+                  entry.key,
+                  () => TextEditingController(),
+                ),
+                maxLength: 1000,
+                minLines: 1,
+                maxLines: 4,
+                decoration: InputDecoration(labelText: entry.value),
+              ),
+              const SizedBox(height: 12),
+            ],
             TextFormField(
               controller: _title,
               maxLength: 255,
@@ -2973,13 +3085,34 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: const ['strategy', 'copy', 'design', 'banner', 'social_post', 'print_file', 'logo', 'photo', 'video', 'landing_page', 'other'].map((value) =>
-                FilterChip(
-                  label: Text(websiteText(context, 'deliverable.$value')),
-                  selected: _deliverables.contains(value),
-                  onSelected: (selected) => setState(() => selected ? _deliverables.add(value) : _deliverables.remove(value)),
-                ),
-              ).toList(),
+              children:
+                  const [
+                        'strategy',
+                        'copy',
+                        'design',
+                        'banner',
+                        'social_post',
+                        'print_file',
+                        'logo',
+                        'photo',
+                        'video',
+                        'landing_page',
+                        'other',
+                      ]
+                      .map(
+                        (value) => FilterChip(
+                          label: Text(
+                            websiteText(context, 'deliverable.$value'),
+                          ),
+                          selected: _deliverables.contains(value),
+                          onSelected: (selected) => setState(
+                            () => selected
+                                ? _deliverables.add(value)
+                                : _deliverables.remove(value),
+                          ),
+                        ),
+                      )
+                      .toList(),
             ),
             const SizedBox(height: 20),
             Text(
@@ -2990,19 +3123,40 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: const ['website', 'app', 'instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'email', 'print', 'outdoor', 'other'].map((value) =>
-                FilterChip(
-                  label: Text(websiteText(context, 'channel.$value')),
-                  selected: _channels.contains(value),
-                  onSelected: (selected) => setState(() => selected ? _channels.add(value) : _channels.remove(value)),
-                ),
-              ).toList(),
+              children:
+                  const [
+                        'website',
+                        'app',
+                        'instagram',
+                        'facebook',
+                        'linkedin',
+                        'tiktok',
+                        'youtube',
+                        'email',
+                        'print',
+                        'outdoor',
+                        'other',
+                      ]
+                      .map(
+                        (value) => FilterChip(
+                          label: Text(websiteText(context, 'channel.$value')),
+                          selected: _channels.contains(value),
+                          onSelected: (selected) => setState(
+                            () => selected
+                                ? _channels.add(value)
+                                : _channels.remove(value),
+                          ),
+                        ),
+                      )
+                      .toList(),
             ),
             const SizedBox(height: 20),
             TextFormField(
               controller: _budget,
               maxLength: 80,
-              decoration: InputDecoration(labelText: websiteText(context, 'budget')),
+              decoration: InputDecoration(
+                labelText: websiteText(context, 'budget'),
+              ),
             ),
             const SizedBox(height: 20),
             TextFormField(
@@ -3019,7 +3173,9 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
                   firstDate: DateTime(now.year, now.month, now.day),
                   lastDate: DateTime(now.year + 5),
                 );
-                if (value != null) _deadline.text = value.toIso8601String().split('T').first;
+                if (value != null) {
+                  _deadline.text = value.toIso8601String().split('T').first;
+                }
               },
             ),
             const SizedBox(height: 20),
@@ -3028,17 +3184,26 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
               minLines: 2,
               maxLines: 5,
               maxLength: 2000,
-              decoration: InputDecoration(labelText: websiteText(context, 'brandGuidelines')),
+              decoration: InputDecoration(
+                labelText: websiteText(context, 'brandGuidelines'),
+              ),
             ),
             const SizedBox(height: 20),
             DropdownButtonFormField<String>(
               initialValue: _contactPreference,
-              decoration: InputDecoration(labelText: websiteText(context, 'contactPreference')),
-              items: const ['app', 'email', 'phone'].map((value) => DropdownMenuItem(
-                value: value,
-                child: Text(websiteText(context, 'contact.$value')),
-              )).toList(),
-              onChanged: (value) => setState(() => _contactPreference = value ?? 'app'),
+              decoration: InputDecoration(
+                labelText: websiteText(context, 'contactPreference'),
+              ),
+              items: const ['app', 'email', 'phone']
+                  .map(
+                    (value) => DropdownMenuItem(
+                      value: value,
+                      child: Text(websiteText(context, 'contact.$value')),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) =>
+                  setState(() => _contactPreference = value ?? 'app'),
             ),
             const SizedBox(height: 20),
             TextFormField(
@@ -3133,6 +3298,9 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
                 }
                 Navigator.pop(context, {
                   'request_type': _requestType,
+                  'quote_details': _quoteDetails.map(
+                    (key, value) => MapEntry(key, value.text.trim()),
+                  ),
                   'club_id': _clubId,
                   'project_title': _title.text.trim(),
                   'target_audience': _audience.text.trim(),
@@ -3146,7 +3314,9 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
                   'deliverables': _deliverables.toList(),
                   'channels': _channels.toList(),
                   'budget_range': _budget.text.trim(),
-                  'desired_deadline': _deadline.text.trim().isEmpty ? null : _deadline.text.trim(),
+                  'desired_deadline': _deadline.text.trim().isEmpty
+                      ? null
+                      : _deadline.text.trim(),
                   'brand_guidelines': _brandGuidelines.text.trim(),
                   'contact_preference': _contactPreference,
                   'notes': _notes.text.trim(),

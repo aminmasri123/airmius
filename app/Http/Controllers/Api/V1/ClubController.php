@@ -761,23 +761,42 @@ class ClubController extends Controller
         $payment = app(ClubInvoicePaymentService::class)->record($invoice, $data, $request->user());
 
         if ($invoice->user_id) {
-            try {
-                AppNotification::sendLocalized(
-                    (int) $invoice->user_id,
-                    $invoice->status === 'paid' ? 'invoice.paid' : 'invoice.payment_received',
-                    'organization.notifications.payment_title',
-                    'organization.notifications.payment_body',
-                    ['invoice' => $invoice->number],
-                    [
-                        'url' => '/club-memberships?tab=payments&club_id='.$club->id.'&invoice_id='.$invoice->id,
-                        'invoice_id' => $invoice->id,
-                        'club_id' => $club->id,
+            defer(function () use ($invoice, $club, $payment): void {
+                try {
+                    AppNotification::sendLocalized(
+                        (int) $invoice->user_id,
+                        $invoice->status === 'paid' ? 'invoice.paid' : 'invoice.payment_received',
+                        'organization.notifications.payment_title',
+                        'organization.notifications.payment_body',
+                        ['invoice' => $invoice->number],
+                        [
+                            'url' => '/club-memberships?tab=payments&club_id='.$club->id.'&invoice_id='.$invoice->id,
+                            'invoice_id' => $invoice->id,
+                            'club_id' => $club->id,
+                        ],
+                        ['dedupe_key' => 'invoice-payment-'.$payment->id],
+                    );
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
+            });
+        }
+
+        if ($request->boolean('compact_response')) {
+            return response()->json([
+                'message' => __('organization.club.payment_recorded'),
+                'data' => [
+                    'payment' => [
+                        'id' => $payment->id,
+                        'amount' => $payment->amount,
+                        'paid_at' => $payment->paid_at?->toJSON(),
                     ],
-                    ['dedupe_key' => 'invoice-payment-'.$payment->id],
-                );
-            } catch (Throwable $exception) {
-                report($exception);
-            }
+                    'invoice' => [
+                        'id' => $invoice->id,
+                        'status' => $invoice->fresh()->status,
+                    ],
+                ],
+            ]);
         }
 
         return response()->json([
@@ -1465,11 +1484,7 @@ class ClubController extends Controller
             'contribution_interval' => ['nullable', Rule::in(self::CONTRIBUTION_INTERVALS)],
             'payment_method' => ['nullable', Rule::in(collect(ClubMembershipApplication::paymentMethods())->pluck('value')->all())],
             'contribution_next_invoice_on' => ['nullable', 'date'],
-            'sepa_iban' => ['nullable', 'string', 'max:40'],
-            'sepa_bic' => ['nullable', 'string', 'max:20'],
-            'sepa_mandate_reference' => ['nullable', 'string', 'max:255'],
-            'sepa_mandate_signed_on' => ['nullable', 'date'],
-            'sepa_mandate_active' => ['boolean'],
+            ...\App\Support\SepaData::mandateRules(''),
             'joined_on' => ['nullable', 'date'],
             'membership_ends_on' => ['nullable', 'date'],
             'membership_notes' => ['nullable', 'string', 'max:2000'],
@@ -1692,6 +1707,16 @@ class ClubController extends Controller
         abort_unless($this->canManageFinance($request, $club), 403);
         app(WebClubMembershipController::class)->storeInvoice($request, $club, $user);
 
+        if ($request->boolean('compact_response')) {
+            /** @var Invoice|null $invoice */
+            $invoice = $request->attributes->get('created_membership_invoice');
+
+            return response()->json([
+                'message' => __('organization.club.invoice_created_short'),
+                'data' => ['invoice' => $this->compactInvoicePayload($invoice)],
+            ], 201);
+        }
+
         return $this->membershipManagementResponse($request, $club, __('organization.club.invoice_created_short'), 201);
     }
 
@@ -1702,7 +1727,35 @@ class ClubController extends Controller
         abort_unless((int) $externalMember->club_id === (int) $club->id, 404);
         app(WebClubMembershipController::class)->storeExternalMemberInvoice($request, $club, $externalMember);
 
+        if ($request->boolean('compact_response')) {
+            /** @var Invoice|null $invoice */
+            $invoice = $request->attributes->get('created_membership_invoice');
+
+            return response()->json([
+                'message' => __('organization.club.invoice_created_short'),
+                'data' => ['invoice' => $this->compactInvoicePayload($invoice)],
+            ], 201);
+        }
+
         return $this->membershipManagementResponse($request, $club, __('organization.club.invoice_created_short'), 201);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function compactInvoicePayload(?Invoice $invoice): ?array
+    {
+        if (! $invoice) {
+            return null;
+        }
+
+        return [
+            'id' => $invoice->id,
+            'number' => $invoice->number,
+            'title' => $invoice->title,
+            'amount' => $invoice->amount,
+            'status' => $invoice->status,
+            'due_date' => $invoice->due_date?->toJSON(),
+            'created_at' => $invoice->created_at?->toJSON(),
+        ];
     }
 
     public function previewContributionInvoiceRun(Request $request, Club $club, ClubContributionInvoiceRunService $invoiceRuns)
@@ -2457,8 +2510,10 @@ class ClubController extends Controller
                 'next_event_title' => $nextEvent?->title,
                 'next_event_starts_at' => $nextEvent?->start_time?->toJSON(),
                 'unread_announcements_count' => $unreadAnnouncementsCount,
-                'sepa_ready_members_count' => $club->users->filter(fn (User $member) => (bool) ($member->pivot?->sepa_mandate_active ?? false))->count()
-                    + $club->externalMembers->where('sepa_mandate_active', true)->count(),
+                'sepa_ready_members_count' => $club->users->filter(fn (User $member) => \App\Support\SepaData::mandateReady($member->pivot?->toArray() ?? []))->count()
+                    + $club->externalMembers->filter(fn (ClubExternalMember $member) => \App\Support\SepaData::mandateReady([
+                        ...$member->toArray(), 'sepa_mandate_signed_on' => $member->sepa_mandate_signed_on?->toDateString(),
+                    ]))->count(),
                 'recurring_contribution_total' => (float) $club->users->sum(fn (User $member) => (float) ($member->pivot?->contribution_amount ?? 0))
                     + (float) $club->externalMembers->sum(fn (ClubExternalMember $member) => (float) ($member->contribution_amount ?? 0)),
                 ...$financeSummary,

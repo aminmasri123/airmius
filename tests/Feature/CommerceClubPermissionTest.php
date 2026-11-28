@@ -21,6 +21,23 @@ class CommerceClubPermissionTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_mobile_club_growth_workspace_is_shared_and_tabs_do_not_use_checkmarks(): void
+    {
+        $clubCockpit = file_get_contents(base_path('mobile/airmius_mobile/lib/screens/club_cockpit_screen.dart'));
+        $commerceCenter = file_get_contents(base_path('mobile/airmius_mobile/lib/screens/commerce_center_screen.dart'));
+        $webClubCockpit = file_get_contents(resource_path('js/Pages/Auth/Dashboard/ClubCockpit/Index.vue'));
+        $webCommerce = file_get_contents(resource_path('js/Pages/Auth/Dashboard/Commerce/Index.vue'));
+        $webWorkspace = file_get_contents(resource_path('js/composables/useCommerceWorkspace.js'));
+
+        $this->assertStringContainsString("title: const Text('Kampagnen & Aufträge')", $clubCockpit);
+        $this->assertStringContainsString('clubGrowthWorkspace: true', $clubCockpit);
+        $this->assertStringContainsString("'VEREINS-MARKETING'", $commerceCenter);
+        $this->assertStringContainsString('showCheckmark: false', $commerceCenter);
+        $this->assertStringContainsString("workspace: 'club'", $webClubCockpit);
+        $this->assertStringContainsString("t('Kampagnen & Aufträge')", $webCommerce);
+        $this->assertStringContainsString("query.get('club_id')", $webWorkspace);
+    }
+
     public function test_commerce_club_capabilities_and_actions_are_independent(): void
     {
         $owner = User::factory()->create();

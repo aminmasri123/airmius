@@ -16,6 +16,7 @@ use App\Models\ClubProcurementReceipt;
 use App\Models\ClubSepaBatch;
 use App\Models\ClubSepaFeeCorrection;
 use App\Models\ClubSepaFeeRecharge;
+use App\Models\ClubSepaFeeRechargeCredit;
 use App\Models\ClubSepaSettlement;
 use App\Models\ClubYearPeriod;
 use App\Models\Folder;
@@ -591,11 +592,7 @@ class ClubMembershipController extends Controller
             'contribution_interval' => ['nullable', Rule::in(self::CONTRIBUTION_INTERVALS)],
             'payment_method' => ['nullable', Rule::in(collect(ClubMembershipApplication::paymentMethods())->pluck('value')->all())],
             'contribution_next_invoice_on' => ['nullable', 'date'],
-            'sepa_iban' => ['nullable', 'string', 'max:40'],
-            'sepa_bic' => ['nullable', 'string', 'max:20'],
-            'sepa_mandate_reference' => ['nullable', 'string', 'max:255'],
-            'sepa_mandate_signed_on' => ['nullable', 'date'],
-            'sepa_mandate_active' => ['boolean'],
+            ...\App\Support\SepaData::mandateRules(''),
             'joined_on' => ['nullable', 'date'],
             'membership_ends_on' => ['nullable', 'date'],
             'membership_notes' => ['nullable', 'string', 'max:2000'],
@@ -1295,11 +1292,7 @@ class ClubMembershipController extends Controller
                 'members.*.contribution_interval' => ['nullable', Rule::in(self::CONTRIBUTION_INTERVALS)],
                 'members.*.payment_method' => ['nullable', Rule::in(collect(ClubMembershipApplication::paymentMethods())->pluck('value')->all())],
                 'members.*.contribution_next_invoice_on' => ['nullable', 'date'],
-                'members.*.sepa_iban' => ['nullable', 'string', 'max:40'],
-                'members.*.sepa_bic' => ['nullable', 'string', 'max:20'],
-                'members.*.sepa_mandate_reference' => ['nullable', 'string', 'max:255'],
-                'members.*.sepa_mandate_signed_on' => ['nullable', 'date'],
-                'members.*.sepa_mandate_active' => ['boolean'],
+                ...\App\Support\SepaData::mandateRules('members.*.'),
                 'members.*.membership_ends_on' => ['nullable', 'date'],
             ]);
 
@@ -1350,11 +1343,7 @@ class ClubMembershipController extends Controller
             'contribution_interval' => ['nullable', Rule::in(self::CONTRIBUTION_INTERVALS)],
             'payment_method' => ['nullable', Rule::in(collect(ClubMembershipApplication::paymentMethods())->pluck('value')->all())],
             'contribution_next_invoice_on' => ['nullable', 'date'],
-            'sepa_iban' => ['nullable', 'string', 'max:40'],
-            'sepa_bic' => ['nullable', 'string', 'max:20'],
-            'sepa_mandate_reference' => ['nullable', 'string', 'max:255'],
-            'sepa_mandate_signed_on' => ['nullable', 'date'],
-            'sepa_mandate_active' => ['boolean'],
+            ...\App\Support\SepaData::mandateRules(''),
             'membership_ends_on' => ['nullable', 'date'],
         ]);
 
@@ -1447,6 +1436,10 @@ class ClubMembershipController extends Controller
                 'membership_notes' => trim((string) ($row['notiz'] ?? $row['membership_notes'] ?? '')) ?: null,
             ];
         }
+
+        \Illuminate\Support\Facades\Validator::make(
+            ['members' => $members], \App\Support\SepaData::mandateRules('members.*.'),
+        )->validate();
 
         if ($sendInvitation) {
             $this->planFeatures->ensureCanSendMemberInvitations($club, count($members));
@@ -1619,14 +1612,14 @@ class ClubMembershipController extends Controller
         $this->planFeatures->ensureAllows($club, 'sepa_export');
 
         $data = $request->validate([
-            'sepa_creditor_id' => ['nullable', 'string', 'max:80'],
+            'sepa_creditor_id' => ['nullable', 'string', \App\Support\SepaData::rule('creditor_id')],
             'sepa_account_holder' => ['nullable', 'string', 'max:120'],
-            'sepa_iban' => ['nullable', 'string', 'max:40'],
-            'sepa_bic' => ['nullable', 'string', 'max:20'],
+            'sepa_iban' => ['nullable', 'string', \App\Support\SepaData::rule('iban')],
+            'sepa_bic' => ['nullable', 'string', \App\Support\SepaData::rule('bic')],
         ]);
 
         $club->update([
-            'sepa_creditor_id' => $data['sepa_creditor_id'] ?? null,
+            'sepa_creditor_id' => ClubMembershipInput::normalizeIban($data['sepa_creditor_id'] ?? null),
             'sepa_account_holder' => $data['sepa_account_holder'] ?? null,
             'sepa_iban' => $this->normalizeIban($data['sepa_iban'] ?? null),
             'sepa_bic' => $this->normalizeBic($data['sepa_bic'] ?? null),
@@ -1683,7 +1676,10 @@ class ClubMembershipController extends Controller
 
         abort_if($exportable->isEmpty(), 422, __('organization.club.sepa_no_open_invoices'));
 
-        $xml = $this->buildSepaDebitXml($club, $exportable, $memberships);
+        foreach ($exportable as $invoice) {
+            app(\App\Services\ClubSepaMandateService::class)->debtor($club, $invoice);
+        }
+        $xml = app(\App\Services\ClubMembershipSepaService::class)->buildDebitXml($club, $exportable, $memberships);
         $fileName = 'airmius-sepa-'.$club->id.'-'.now()->format('Ymd-His').'.xml';
 
         return response($xml, 200, [
@@ -1889,33 +1885,59 @@ class ClubMembershipController extends Controller
             return $invoice;
         });
 
+        $request->attributes->set('created_membership_invoice', $invoice);
+
         if ($isWaived) {
             return back()->with('success', __('organization.club.invoice_created'));
         }
 
-        AppNotification::sendLocalized(
-            $payer,
-            'invoice.created',
-            'organization.notifications.invoice_created_title',
-            'organization.notifications.invoice_created_body',
-            [
-                'club' => $club->name,
-                'title' => $invoice->title,
-                'amount' => number_format((float) $invoice->amount, 2, ',', '.'),
-            ],
-            [
-                'url' => route('auth.club-memberships.index', [
-                    'tab' => 'payments',
-                    'club_id' => $club->id,
-                    'invoice_id' => $invoice->id,
-                ]),
-                'club_id' => $club->id,
-                'invoice_id' => $invoice->id,
-                'invoice_kind' => 'club_invoice',
-            ],
-        );
+        $actor = $request->user();
+        defer(function () use ($payer, $invoice, $actor, $club): void {
+            try {
+                AppNotification::sendLocalized(
+                    $payer,
+                    'invoice.created',
+                    'organization.notifications.invoice_created_title',
+                    'organization.notifications.invoice_created_body',
+                    [
+                        'club' => $club->name,
+                        'title' => $invoice->title,
+                        'amount' => number_format((float) $invoice->amount, 2, ',', '.'),
+                    ],
+                    [
+                        'url' => route('auth.club-memberships.index', [
+                            'tab' => 'payments',
+                            'club_id' => $club->id,
+                            'invoice_id' => $invoice->id,
+                        ]),
+                        'club_id' => $club->id,
+                        'invoice_id' => $invoice->id,
+                        'invoice_kind' => 'club_invoice',
+                    ],
+                );
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
 
-        $this->sendClubInvoiceCreatedEmail($payer, $invoice->loadMissing('club'));
+            if (! $this->sendClubInvoiceCreatedEmail($payer, $invoice->loadMissing('club'))) {
+                AppNotification::sendLocalized(
+                    $actor,
+                    'club.invoice.email_failed',
+                    'organization.notifications.invoice_email_failed_title',
+                    'organization.notifications.invoice_email_failed_body',
+                    ['invoice' => $invoice->number],
+                    [
+                        'url' => route('auth.club-memberships.index', [
+                            'tab' => 'payments',
+                            'club_id' => $invoice->club_id,
+                            'invoice_id' => $invoice->id,
+                        ]),
+                        'club_id' => $invoice->club_id,
+                        'invoice_id' => $invoice->id,
+                    ],
+                );
+            }
+        });
 
         return back()->with('success', __('organization.club.invoice_created'));
     }
@@ -1994,22 +2016,44 @@ class ClubMembershipController extends Controller
             return $invoice;
         });
 
+        $request->attributes->set('created_membership_invoice', $invoice);
+
         if (! $isWaived) {
-            $this->sendClubInvoiceCreatedEmailToExternalMember($externalMember, $invoice->loadMissing('club', 'externalMember'));
+            $actor = $request->user();
+            defer(function () use ($externalMember, $invoice, $actor): void {
+                if (! $this->sendClubInvoiceCreatedEmailToExternalMember($externalMember, $invoice->loadMissing('club', 'externalMember'))) {
+                    AppNotification::sendLocalized(
+                        $actor,
+                        'club.invoice.email_failed',
+                        'organization.notifications.invoice_email_failed_title',
+                        'organization.notifications.invoice_email_failed_body',
+                        ['invoice' => $invoice->number],
+                        [
+                            'url' => route('auth.club-memberships.index', [
+                                'tab' => 'payments',
+                                'club_id' => $invoice->club_id,
+                                'invoice_id' => $invoice->id,
+                            ]),
+                            'club_id' => $invoice->club_id,
+                            'invoice_id' => $invoice->id,
+                        ],
+                    );
+                }
+            });
         }
 
         return back()->with('success', __('organization.club.invoice_created'));
     }
 
-    private function sendClubInvoiceCreatedEmail(User $user, Invoice $invoice): void
+    private function sendClubInvoiceCreatedEmail(User $user, Invoice $invoice): bool
     {
         if (! $user->email) {
-            return;
+            return false;
         }
 
         $mailer = app(TransactionalMail::class);
 
-        $mailer->notifyWithFallback(
+        return $mailer->notifyWithFallback(
             $user,
             fn (array $transport) => new ClubInvoiceCreated(
                 $invoice,
@@ -2029,22 +2073,30 @@ class ClubMembershipController extends Controller
         );
     }
 
-    private function sendClubInvoiceCreatedEmailToExternalMember(ClubExternalMember $externalMember, Invoice $invoice): void
+    private function sendClubInvoiceCreatedEmailToExternalMember(ClubExternalMember $externalMember, Invoice $invoice): bool
     {
         if (! $externalMember->email) {
-            return;
+            return false;
         }
 
         $mailer = app(TransactionalMail::class);
         $transport = $mailer->transportFor($mailer->invoicePrimaryCategory());
 
-        Notification::route('mail', $externalMember->email)
-            ->notify(new ClubInvoiceCreated(
-                $invoice,
-                $transport['mailer'],
-                $transport['address'],
-                $transport['name'],
-            ));
+        try {
+            Notification::route('mail', $externalMember->email)
+                ->notify(new ClubInvoiceCreated(
+                    $invoice,
+                    $transport['mailer'],
+                    $transport['address'],
+                    $transport['name'],
+                ));
+
+            return true;
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
     }
 
     private function invoicePayload(Invoice $invoice): array
@@ -2545,13 +2597,19 @@ class ClubMembershipController extends Controller
         $this->planFeatures->ensureAllows($club, 'datev_export');
 
         $data = $request->validate([
-            'datev_consultant_number' => ['nullable', 'string', 'max:20'],
-            'datev_client_number' => ['nullable', 'string', 'max:20'],
-            'datev_revenue_account' => ['nullable', 'string', 'max:20'],
-            'datev_bank_account' => ['nullable', 'string', 'max:20'],
+            'datev_consultant_number' => ['nullable', 'string', 'regex:/^[0-9]{1,20}$/D'],
+            'datev_client_number' => ['nullable', 'string', 'regex:/^[0-9]{1,20}$/D'],
+            'datev_revenue_account' => ['nullable', 'string', 'regex:/^[0-9]{1,20}$/D'],
+            'datev_bank_account' => ['nullable', 'string', 'regex:/^[0-9]{1,20}$/D'],
             'datev_fee_account' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9]{1,20}$/D'],
         ]);
 
+        $this->validateDatevAccounts($data['datev_revenue_account'] ?? '2110', $data['datev_bank_account'] ?? '1200');
+        if (filled($data['datev_fee_account'] ?? null)
+            && (ltrim($data['datev_fee_account'], '0') === ''
+                || ltrim($data['datev_fee_account'], '0') === ltrim($data['datev_bank_account'] ?? '1200', '0'))) {
+            throw ValidationException::withMessages(['datev_fee_account' => __('sepa.fee_export_account_required')]);
+        }
         $feeSettings = [];
         if (array_key_exists('datev_fee_account', $data)) {
             if (Schema::hasColumn('clubs', 'datev_fee_account')) {
@@ -2571,31 +2629,47 @@ class ClubMembershipController extends Controller
         return back()->with('success', __('organization.club.datev_settings_saved'));
     }
 
+    private function validateDatevAccounts(string $revenue, string $bank): void
+    {
+        foreach (['datev_revenue_account' => $revenue, 'datev_bank_account' => $bank] as $field => $value) {
+            if (! preg_match('/^[0-9]{1,20}$/D', $value) || ltrim($value, '0') === '') {
+                throw ValidationException::withMessages([$field => 'Bitte eine gültige numerische Kontonummer angeben.']);
+            }
+        }
+        if (ltrim($revenue, '0') === ltrim($bank, '0')) {
+            throw ValidationException::withMessages(['datev_revenue_account' => 'Erlöskonto und Bankkonto müssen verschieden sein.']);
+        }
+    }
+
     public function exportDatev(Request $request, Club $club)
     {
         abort_unless(ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_EXPORT), 403);
         $this->planFeatures->ensureAllows($club, 'datev_export');
 
         $data = $request->validate([
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         $from = \Carbon\Carbon::parse($data['from'] ?? now()->startOfMonth())->startOfDay();
         $to = \Carbon\Carbon::parse($data['to'] ?? now())->endOfDay();
+        if ($to->lt($from)) {
+            throw ValidationException::withMessages(['to' => 'Das Ende des Exportzeitraums muss am oder nach dem Beginn liegen.']);
+        }
         $revenueAccount = $club->datev_revenue_account ?: '2110';
         $bankAccount = $club->datev_bank_account ?: '1200';
+        $this->validateDatevAccounts($revenueAccount, $bankAccount);
 
         $payments = Payment::query()
             ->where('club_id', $club->id)
             ->whereIn('status', ['paid', 'returned'])
             ->whereBetween('paid_at', [$from, $to])
             ->with([
-                'invoice:id,number,title,description,source,billing_period_start,billing_period_end,business_year_period_id,contribution_year_period_id',
+                'invoice:id,club_id,number,title,description,source,billing_period_start,billing_period_end,business_year_period_id,contribution_year_period_id',
                 'invoice.businessYearPeriod:id,name',
                 'invoice.contributionYearPeriod:id,name',
                 'user:id,name,email',
-                'externalMember:id,name,email',
+                'externalMember:id,club_id,name,email',
             ])
             ->orderBy('paid_at')
             ->get();
@@ -2604,14 +2678,22 @@ class ClubMembershipController extends Controller
             $returns = ClubSepaSettlement::where('club_id', $club->id)->where('status', 'returned')->whereNotNull('payment_id')
                 ->whereBetween('returned_on', [$from->toDateString(), $to->toDateString()])->with(['payment.invoice', 'payment.user', 'payment.externalMember'])->get();
             foreach ($returns as $returned) {
+                abort_unless($returned->payment && (int) $returned->payment->club_id === (int) $club->id, 422, 'Die Rücklastschrift enthält eine ungültige Vereinszuordnung.');
                 $entry = clone $returned->payment;
                 $entry->paid_at = $returned->returned_on;
                 $entry->sepa_return_reference = $returned->return_reference;
+                $entry->datev_is_return = true;
                 $payments->push($entry);
             }
             $payments = $payments->sortBy('paid_at')->values();
         }
         $payments->each(fn (Payment $payment) => $payment->invoice?->loadMissing(['businessYearPeriod:id,name', 'contributionYearPeriod:id,name']));
+        foreach ($payments as $payment) {
+            abort_if(($payment->invoice && (int) $payment->invoice->club_id !== (int) $club->id)
+                || ($payment->externalMember && (int) $payment->externalMember->club_id !== (int) $club->id),
+                422, 'Eine Zahlung enthält eine ungültige Vereinszuordnung.');
+            abort_if((float) $payment->amount <= 0, 422, 'Exportierte Zahlungen müssen einen positiven Betrag haben.');
+        }
 
         $fees = collect();
         if (Schema::hasColumn('club_sepa_settlements', 'fee_finance_entry_id')) {
@@ -2628,14 +2710,26 @@ class ClubMembershipController extends Controller
         }
         $feeAccount = $club->datev_fee_account;
         abort_if($fees->isNotEmpty() && (! preg_match('/^[0-9]{1,20}$/D', (string) $feeAccount)
+            || ltrim((string) $feeAccount, '0') === ''
             || ltrim($feeAccount, '0') === ltrim(trim($bankAccount), '0')), 422, __('sepa.fee_export_account_required'));
-        abort_if($payments->isEmpty() && $fees->isEmpty(), 422, __('organization.club.datev_no_payments'));
+        $refunds = Schema::hasTable('club_sepa_fee_recharge_credits')
+            ? ClubSepaFeeRechargeCredit::where('club_id', $club->id)->where('status', 'refunded')
+                ->whereBetween('refund_booked_on', [$from->toDateString(), $to->toDateString()])
+                ->with('recharge')->orderBy('refund_booked_on')->orderBy('id')->get()
+            : collect();
+        foreach ($refunds as $refund) {
+            $account = $refund->recharge?->revenue_account;
+            abort_unless($refund->recharge?->club_id === $club->id
+                && preg_match('/^[0-9]{1,20}$/D', (string) $account)
+                && ltrim($account, '0') !== ltrim(trim($bankAccount), '0'), 422, __('sepa.recharge_account'));
+        }
+        abort_if($payments->isEmpty() && $fees->isEmpty() && $refunds->isEmpty(), 422, __('organization.club.datev_no_payments'));
 
         $rechargeAccounts = collect();
         $rechargeInvoices = $payments->filter(fn ($payment) => $payment->invoice?->source === 'sepa_fee_recharge')->pluck('invoice_id')->unique();
         if ($rechargeInvoices->isNotEmpty()) {
             abort_unless(Schema::hasColumn('club_sepa_fee_recharges', 'invoice_id'), 422, __('sepa.recharge_account'));
-            $rechargeAccounts = ClubSepaFeeRecharge::where('club_id', $club->id)->where('status', 'approved')
+            $rechargeAccounts = ClubSepaFeeRecharge::where('club_id', $club->id)->whereIn('status', ['approved', 'credited'])
                 ->whereIn('invoice_id', $rechargeInvoices)->pluck('revenue_account', 'invoice_id');
             foreach ($rechargeInvoices as $invoiceId) {
                 $account = $rechargeAccounts->get($invoiceId);
@@ -2646,11 +2740,19 @@ class ClubMembershipController extends Controller
 
         $fileName = 'airmius-datev-'.$club->id.'-'.$from->format('Ymd').'-'.$to->format('Ymd').'.csv';
 
-        return response()->streamDownload(function () use ($club, $payments, $fees, $revenueAccount, $bankAccount, $feeAccount, $rechargeAccounts) {
+        return response()->streamDownload(function () use ($club, $payments, $fees, $refunds, $revenueAccount, $bankAccount, $feeAccount, $rechargeAccounts) {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
+            $writeRow = static function (array $row) use ($handle): void {
+                $row = array_map(static function ($value) {
+                    $value = (string) $value;
 
-            fputcsv($handle, [
+                    return preg_match('/^[\s]*[=+@-]/u', $value) ? "'".$value : $value;
+                }, $row);
+                fputcsv($handle, $row, ';', '"', '', "\r\n");
+            };
+
+            $writeRow([
                 'Umsatz (ohne Soll/Haben-Kz)',
                 'Soll/Haben-Kennzeichen',
                 'WKZ Umsatz',
@@ -2665,11 +2767,11 @@ class ClubMembershipController extends Controller
                 'KOST2',
                 'Mandant',
                 'Berater',
-            ], ';');
+            ]);
 
             foreach ($payments as $payment) {
                 $invoice = $payment->invoice;
-                $isReturn = $payment->sepa_return_reference !== null;
+                $isReturn = (bool) $payment->datev_is_return;
                 $businessYear = 'GJ '.($invoice?->businessYearPeriod?->name ?: 'unzugeordnet');
                 $contributionYear = in_array($invoice?->source, ['recurring_contribution', 'membership_contribution'], true)
                     ? 'BJ '.($invoice?->contributionYearPeriod?->name ?: 'unzugeordnet')
@@ -2683,7 +2785,7 @@ class ClubMembershipController extends Controller
                     $payment->user?->name ?: $payment->externalMember?->name,
                 ])));
 
-                fputcsv($handle, [
+                $writeRow([
                     number_format((float) $payment->amount, 2, ',', ''),
                     $isReturn ? 'H' : 'S',
                     'EUR',
@@ -2698,15 +2800,23 @@ class ClubMembershipController extends Controller
                     '',
                     $club->datev_client_number ?? '',
                     $club->datev_consultant_number ?? '',
-                ], ';');
+                ]);
             }
 
             foreach ($fees as $fee) {
                 $bookingText = 'GJ '.($fee->businessYearPeriod?->name ?: 'unzugeordnet').' Rücklastschriftgebühr';
-                fputcsv($handle, [
+                $writeRow([
                     number_format(abs((float) $fee->amount), 2, ',', ''), (float) $fee->amount < 0 ? 'S' : 'H', 'EUR',
                     $bankAccount, $feeAccount, '', $fee->booked_on->format('dm'),
                     $fee->reference, $fee->booked_on->format('Y'), mb_substr($bookingText, 0, 60),
+                    '', '', $club->datev_client_number ?? '', $club->datev_consultant_number ?? '',
+                ]);
+            }
+            foreach ($refunds as $refund) {
+                fputcsv($handle, [
+                    number_format($refund->refund_due_cents / 100, 2, ',', ''), 'H', 'EUR',
+                    $bankAccount, $refund->recharge->revenue_account, '', $refund->refund_booked_on->format('dm'),
+                    $refund->credit_note_number, $refund->refund_booked_on->format('Y'), 'Erstattung Gebührenweiterbelastung',
                     '', '', $club->datev_client_number ?? '', $club->datev_consultant_number ?? '',
                 ], ';');
             }
@@ -3426,7 +3536,7 @@ XML);
             ['Füllen Sie ab Zeile 5 die Mitglieder aus. Pflichtfeld ist E-Mail. Gleicher Familiengruppen-Schlüssel verbindet aktive Mitglieder für automatische Familienbeiträge. Mitgliedschaft: active, non_member, pending, paused, former. Intervall: none, monthly, quarterly, four_monthly, semi_yearly, yearly, once. SEPA aktiv: ja/nein.'],
             [],
             ['Name', 'E-Mail', 'Familiengruppe', 'Mitgliedschaft', 'Mitgliedsnummer', 'Lizenznummer', 'Lizenz_Gueltig_Bis', 'Beitrag', 'Intervall', 'Nächste_Rechnung', 'IBAN', 'BIC', 'Mandatsreferenz', 'Mandatsdatum', 'SEPA_Aktiv', 'Eintritt', 'Ende', 'Notiz'],
-            ['Max Mustermann', 'max@example.org', 'family-7', 'active', 'MV-1001', 'LIC-2026-001', '12,50', 'monthly', '2026-06-01', 'DE02120300000000202051', '', 'MANDAT-1001', '2026-05-02', 'ja', '2026-05-02', '2027-05-01', 'Beispielzeile entfernen'],
+            ['Max Mustermann', 'max@example.org', 'family-7', 'active', 'MV-1001', 'LIC-2026-001', '2026-12-31', '12,50', 'monthly', '2026-06-01', 'DE02120300000000202051', '', 'MANDAT-1001', '2026-05-02', 'ja', '2026-05-02', '2027-05-01', 'Beispielzeile entfernen'],
         ];
 
         $sheetXml = $this->buildTemplateSheetXml($sheetRows);
@@ -3604,135 +3714,6 @@ XML);
     private function normalizeBoolean(mixed $value): bool
     {
         return ClubMembershipInput::normalizeBoolean($value);
-    }
-
-    private function buildSepaDebitXml(Club $club, $invoices, $memberships): string
-    {
-        $messageId = 'AIRMIUS-'.$club->id.'-'.now()->format('YmdHis');
-        $paymentId = $messageId.'-PMT';
-        $controlSum = $invoices->sum(fn (Invoice $invoice) => ($invoice->outstandingCents() / 100));
-        $collectionDate = now()->addDays(3)->toDateString();
-        $creditorName = $club->sepa_account_holder ?: $club->name;
-
-        $xml = new \XMLWriter;
-        $xml->openMemory();
-        $xml->startDocument('1.0', 'UTF-8');
-        $xml->startElement('Document');
-        $xml->writeAttribute('xmlns', 'urn:iso:std:iso:20022:tech:xsd:pain.008.001.02');
-        $xml->writeAttribute('xmlns:xsi', 'http://www.w3.org/2001/XMLSchema-instance');
-        $xml->startElement('CstmrDrctDbtInitn');
-
-        $xml->startElement('GrpHdr');
-        $xml->writeElement('MsgId', $messageId);
-        $xml->writeElement('CreDtTm', now()->toIso8601String());
-        $xml->writeElement('NbOfTxs', (string) $invoices->count());
-        $xml->writeElement('CtrlSum', number_format($controlSum, 2, '.', ''));
-        $xml->startElement('InitgPty');
-        $xml->writeElement('Nm', $creditorName);
-        $xml->endElement();
-        $xml->endElement();
-
-        $xml->startElement('PmtInf');
-        $xml->writeElement('PmtInfId', $paymentId);
-        $xml->writeElement('PmtMtd', 'DD');
-        $xml->writeElement('BtchBookg', 'true');
-        $xml->writeElement('NbOfTxs', (string) $invoices->count());
-        $xml->writeElement('CtrlSum', number_format($controlSum, 2, '.', ''));
-        $xml->startElement('PmtTpInf');
-        $xml->startElement('SvcLvl');
-        $xml->writeElement('Cd', 'SEPA');
-        $xml->endElement();
-        $xml->startElement('LclInstrm');
-        $xml->writeElement('Cd', 'CORE');
-        $xml->endElement();
-        $xml->writeElement('SeqTp', 'RCUR');
-        $xml->endElement();
-        $xml->writeElement('ReqdColltnDt', $collectionDate);
-        $xml->startElement('Cdtr');
-        $xml->writeElement('Nm', $creditorName);
-        $xml->endElement();
-        $xml->startElement('CdtrAcct');
-        $xml->startElement('Id');
-        $xml->writeElement('IBAN', $this->normalizeIban($club->sepa_iban));
-        $xml->endElement();
-        $xml->endElement();
-        $xml->startElement('CdtrAgt');
-        $xml->startElement('FinInstnId');
-        $this->writeSepaFinancialInstitution($xml, $club->sepa_bic);
-        $xml->endElement();
-        $xml->endElement();
-        $xml->writeElement('ChrgBr', 'SLEV');
-        $xml->startElement('CdtrSchmeId');
-        $xml->startElement('Id');
-        $xml->startElement('PrvtId');
-        $xml->startElement('Othr');
-        $xml->writeElement('Id', $club->sepa_creditor_id);
-        $xml->startElement('SchmeNm');
-        $xml->writeElement('Prtry', 'SEPA');
-        $xml->endElement();
-        $xml->endElement();
-        $xml->endElement();
-        $xml->endElement();
-        $xml->endElement();
-
-        foreach ($invoices as $invoice) {
-            $membership = $memberships->get($invoice->user_id);
-            $debtorName = $invoice->user?->name ?: $invoice->user?->email ?: 'Mitglied '.$invoice->user_id;
-
-            $xml->startElement('DrctDbtTxInf');
-            $xml->startElement('PmtId');
-            $xml->writeElement('EndToEndId', $invoice->number);
-            $xml->endElement();
-            $xml->startElement('InstdAmt');
-            $xml->writeAttribute('Ccy', 'EUR');
-            $xml->text(number_format(($invoice->outstandingCents() / 100), 2, '.', ''));
-            $xml->endElement();
-            $xml->startElement('DrctDbtTx');
-            $xml->startElement('MndtRltdInf');
-            $xml->writeElement('MndtId', $membership->sepa_mandate_reference);
-            $xml->writeElement('DtOfSgntr', $membership->sepa_mandate_signed_on);
-            $xml->endElement();
-            $xml->endElement();
-            $xml->startElement('DbtrAgt');
-            $xml->startElement('FinInstnId');
-            $this->writeSepaFinancialInstitution($xml, $membership->sepa_bic);
-            $xml->endElement();
-            $xml->endElement();
-            $xml->startElement('Dbtr');
-            $xml->writeElement('Nm', $debtorName);
-            $xml->endElement();
-            $xml->startElement('DbtrAcct');
-            $xml->startElement('Id');
-            $xml->writeElement('IBAN', $this->normalizeIban($membership->sepa_iban));
-            $xml->endElement();
-            $xml->endElement();
-            $xml->startElement('RmtInf');
-            $xml->writeElement('Ustrd', trim($invoice->number.' '.$invoice->title));
-            $xml->endElement();
-            $xml->endElement();
-        }
-
-        $xml->endElement();
-        $xml->endElement();
-        $xml->endElement();
-        $xml->endDocument();
-
-        return $xml->outputMemory();
-    }
-
-    private function writeSepaFinancialInstitution(\XMLWriter $xml, mixed $bic): void
-    {
-        $bic = $this->normalizeBic($bic);
-
-        if ($bic) {
-            $xml->writeElement('BIC', $bic);
-
-            return;
-        }
-
-        $xml->startElement('Othr');
-        $xml->writeElement('Id', 'NOTPROVIDED');
-        $xml->endElement();
     }
 
     private function excelColumnIndex(string $column): int

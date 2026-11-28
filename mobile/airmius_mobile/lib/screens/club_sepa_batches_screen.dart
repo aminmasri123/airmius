@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
 import '../widgets/airmius_form.dart';
+
 import 'package:intl/intl.dart';
+
 import '../core/airmius_api_client.dart';
 import '../core/airmius_date_input.dart';
 import '../core/airmius_l10n.dart';
@@ -33,6 +37,8 @@ class ClubSepaBatchesScreen extends StatefulWidget {
 class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
   bool _started = false, _busy = false, _more = false;
   bool _canManage = false;
+  bool _canExport = false;
+  Set<int> _reservedInvoiceIds = {};
   bool _canApprove = false, _canConfigureApproval = false;
   String _approvalMode = 'dual';
   bool _noticesAvailable = false;
@@ -164,6 +170,10 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
     if (!mounted) return;
     setState(() {
       _canManage = response['can_manage'] == true;
+      _canExport = response['can_export'] == true;
+      _reservedInvoiceIds = (response['reserved_invoice_ids'] as List? ?? [])
+          .cast<int>()
+          .toSet();
       _canApprove = response['can_approve'] == true;
       _canConfigureApproval = response['can_configure_approval'] == true;
       _approvalMode = response['approval_mode'] == 'single' ? 'single' : 'dual';
@@ -236,13 +246,17 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      Text(c('selectionHelp')),
                       for (final invoice in _currentInvoices().where(
-                        (i) => ['open', 'overdue'].contains(i['status']),
+                        (i) => _eligibleInvoice(i, date.text),
                       ))
                         CheckboxListTile(
                           value: selected.contains(invoice['id']),
                           title: Text(
                             '${invoice['number'] ?? invoice['title']} · ${invoice['outstanding_amount'] ?? invoice['amount']} EUR',
+                          ),
+                          subtitle: Text(
+                            '${c('dueDate')}: ${invoice['due_date']?.toString().split('T').first ?? '—'}',
                           ),
                           onChanged: (value) => change(() {
                             if (value == true) {
@@ -254,6 +268,15 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                         ),
                       TextFormField(
                         controller: date,
+                        onChanged: (_) => change(
+                          () => selected.removeWhere(
+                            (id) => !_currentInvoices().any(
+                              (i) =>
+                                  i['id'] == id &&
+                                  _eligibleInvoice(i, date.text),
+                            ),
+                          ),
+                        ),
                         keyboardType: TextInputType.datetime,
                         inputFormatters: const [AirmiusDateInputFormatter()],
                         decoration: InputDecoration(
@@ -262,6 +285,13 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                         ),
                         validator: (v) =>
                             parseAirmiusDate(v) == null ? c('date') : null,
+                      ),
+                      if (!_currentInvoices().any(
+                        (i) => _eligibleInvoice(i, date.text),
+                      ))
+                        Text(c('noEligible')),
+                      Text(
+                        '${c('selectedCount')}: ${selected.length} / 200 · ${c('total')}: ${money(_currentInvoices().where((i) => selected.contains(i['id'])).fold<int>(0, (sum, i) => sum + ((num.tryParse('${i['outstanding_amount'] ?? i['amount']}') ?? 0) * 100).round()))}',
                       ),
                       TextFormField(
                         controller: days,
@@ -287,7 +317,7 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                 ),
               ),
               FilledButton(
-                onPressed: selected.isEmpty
+                onPressed: selected.isEmpty || selected.length > 200
                     ? null
                     : () {
                         if (form.currentState!.validate()) {
@@ -325,11 +355,26 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
       for (final item in (batch['items'] as List).cast<AirmiusJson>()) {
         if (item['invoice'] is AirmiusJson) {
           final invoice = item['invoice'] as AirmiusJson;
-          invoices[invoice['id']] = invoice;
+          invoices[invoice['id']] = {...?invoices[invoice['id']], ...invoice};
         }
       }
     }
     return invoices.values.toList();
+  }
+
+  bool _eligibleInvoice(AirmiusJson invoice, String date) {
+    final collection = parseAirmiusDate(date);
+    final due = DateTime.tryParse('${invoice['due_date']}');
+    return ['open', 'overdue'].contains(invoice['status']) &&
+        (num.tryParse(
+                  '${invoice['outstanding_amount'] ?? invoice['amount']}',
+                ) ??
+                0) >
+            0 &&
+        !_reservedInvoiceIds.contains(invoice['id']) &&
+        (collection == null ||
+            (due != null &&
+                !DateTime(due.year, due.month, due.day).isAfter(collection)));
   }
 
   Future<void> _bankResult(
@@ -426,11 +471,18 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                           maxLength: 2000,
                           decoration: InputDecoration(
                             labelText: c(
-                              action == 'return' ? 'returnReason' : 'reason',
+                              action == 'return'
+                                  ? 'returnReason'
+                                  : 'retryReason',
                             ),
                           ),
-                          validator: (value) =>
-                              (value ?? '').trim().isEmpty ? c('reason') : null,
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? c(
+                                  action == 'return'
+                                      ? 'returnReason'
+                                      : 'retryReason',
+                                )
+                              : null,
                         ),
                       if (action == 'return') ...[
                         TextFormField(
@@ -529,6 +581,12 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
 
   Widget _bankResults(AirmiusJson batch, AirmiusJson item) {
     final result = item['settlement'] as AirmiusJson?;
+    final invoice = item['invoice'] as AirmiusJson?;
+    final returnLabels =
+        sepaReturnLabels[AirmiusScope.of(
+          context,
+        ).language.locale.languageCode] ??
+        sepaReturnLabels['en']!;
     final fee = result?['fee_entry'] as AirmiusJson?;
     final labels =
         sepaFeeLabels[AirmiusScope.of(context).language.locale.languageCode] ??
@@ -539,6 +597,12 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (invoice?['outstanding_amount'] != null)
+            Text(
+              '${returnLabels['outstandingBefore']}: ${money((num.parse('${invoice!['outstanding_amount']}') * 100).round())}',
+            ),
+          if (result?['payment_id'] != null)
+            Text('${returnLabels['linked']} #${result!['payment_id']}'),
           if (result != null)
             Text(
               '${c('result_${result['status']}')} · ${result['settlement_reference'] ?? ''} · ${result['settled_on'] ?? ''}',
@@ -725,7 +789,7 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
       children: [
         if (batch['status'] == 'approved' && notices.isEmpty)
           OutlinedButton(
-            onPressed: _busy
+            onPressed: _busy || batch['notice_window_open'] == false
                 ? null
                 : () => _run(() async {
                     await _client.updateClubSepaBatch(
@@ -736,6 +800,15 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                     );
                   }),
             child: Text(c('prepareMessages')),
+          ),
+        if (notices.any(
+          (notice) =>
+              ['blocked', 'uncertain'].contains(notice['status']) ||
+              notice['provider_status'] == 'bounced',
+        ))
+          Text(
+            c('noticeAttention'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         if (notices.isNotEmpty)
           ExpansionTile(
@@ -777,13 +850,16 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
             ],
           ),
         if (notices.isNotEmpty) Text(c('sendNoticeHelp')),
+        if (notices.isNotEmpty) Text(c('retryNoticeHelp')),
         if (batch['status'] == 'approved' &&
             notices.any(
               (notice) =>
                   ['prepared', 'queued', 'blocked'].contains(notice['status']),
             ))
           OutlinedButton(
-            onPressed: _busy ? null : () => _sendNotices(batch),
+            onPressed: _busy || batch['notice_window_open'] == false
+                ? null
+                : () => _sendNotices(batch),
             child: Text(c('sendMessages')),
           ),
       ],
@@ -895,30 +971,48 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
 
   Future<void> _cancel(AirmiusJson batch) async {
     final reason = TextEditingController();
+    bool confirmed = false;
     try {
       final result = await _showDialog<String>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text(c('cancel')),
-          content: TextField(
-            controller: reason,
-            maxLength: 2000,
-            decoration: InputDecoration(labelText: c('reason')),
+        builder: (context) => StatefulBuilder(
+          builder: (context, change) => AlertDialog(
+            title: Text('${c('cancel')} · ${batch['reference']}'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(c('cancelHelp')),
+                  TextField(
+                    controller: reason,
+                    maxLength: 2000,
+                    onChanged: (_) => change(() {}),
+                    decoration: InputDecoration(labelText: c('reason')),
+                  ),
+                  CheckboxListTile(
+                    value: confirmed,
+                    title: Text(c('cancelConfirm')),
+                    onChanged: (value) =>
+                        change(() => confirmed = value == true),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  MaterialLocalizations.of(context).cancelButtonLabel,
+                ),
+              ),
+              FilledButton(
+                onPressed: confirmed && reason.text.trim().isNotEmpty
+                    ? () => Navigator.pop(context, reason.text.trim())
+                    : null,
+                child: Text(c('cancel')),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (reason.text.trim().isNotEmpty) {
-                  Navigator.pop(context, reason.text);
-                }
-              },
-              child: Text(c('cancel')),
-            ),
-          ],
         ),
       );
       if (result != null && mounted) {
@@ -927,7 +1021,7 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
             widget.clubId,
             batch['id'] as int,
             'cancel',
-            {'reason': result},
+            {'reason': result, 'confirmed': true},
           );
         });
       }
@@ -967,6 +1061,7 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(c(_approvalMode == 'single' ? 'introSingle' : 'intro')),
+          Text(c('exportHelp')),
           ListTile(
             title: Text(c('approvalMode')),
             subtitle: Text(
@@ -1007,9 +1102,29 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text('${batch['creditor_name']} · ${batch['creditor_id']}'),
+                    if (batch['status'] == 'cancelled') ...[
+                      Text(c('cancelledHelp')),
+                      Text(
+                        '${batch['cancelled_at'] ?? ''} · ${batch['cancellation_reason'] ?? ''}',
+                      ),
+                    ],
+                    if (batch['status'] == 'exported')
+                      Text(c('exportAgainHelp')),
                     Text(
                       '${c('date')}: ${batch['collection_date']} · ${c('total')}: ${money(batch['total_cents'])}',
                     ),
+                    if (batch['notice_deadline_on'] != null)
+                      Text(
+                        '${c('noticeDeadline')}: ${batch['notice_deadline_on']} · ${c('days')}: ${batch['notice_days']}',
+                      ),
+                    if (batch['status'] == 'approved' &&
+                        batch['notice_window_open'] == false)
+                      Text(
+                        c('noticeExpired'),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
                     for (final item
                         in (batch['items'] as List).cast<AirmiusJson>()) ...[
                       Text(
@@ -1034,17 +1149,17 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                         onPressed: _busy
                             ? null
                             : () async {
-                                final imported = await Navigator.of(context)
-                                    .push<bool>(
-                                      MaterialPageRoute(
-                                        builder: (_) => ClubSepaReturnImport(
-                                          client: _client,
-                                          clubId: widget.clubId,
-                                          batchId: batch['id'] as int,
-                                        ),
-                                      ),
-                                    );
-                                if (imported == true && mounted) {
+                                await Navigator.of(context).push<bool>(
+                                  MaterialPageRoute(
+                                    builder: (_) => ClubSepaReturnImport(
+                                      client: _client,
+                                      clubId: widget.clubId,
+                                      batchId: batch['id'] as int,
+                                    ),
+                                  ),
+                                );
+                                // A lost response may still have committed the import.
+                                if (mounted) {
                                   await _run(() async {});
                                 }
                               },
@@ -1055,7 +1170,7 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                               sepaReturnLabels['en']!)['title']!,
                         ),
                       ),
-                    if (_canManage || _canApprove)
+                    if (_canManage || _canApprove || _canExport)
                       Wrap(
                         spacing: 8,
                         children: [
@@ -1074,14 +1189,20 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
                               onPressed: _busy ? null : () => _notice(batch),
                               child: Text(c('record')),
                             ),
-                          if (_canManage &&
+                          if (_canExport &&
                               [
                                 'notified',
                                 'exported',
                               ].contains(batch['status']))
                             OutlinedButton(
                               onPressed: _busy ? null : () => _export(batch),
-                              child: Text(c('export')),
+                              child: Text(
+                                c(
+                                  batch['status'] == 'exported'
+                                      ? 'exportAgain'
+                                      : 'export',
+                                ),
+                              ),
                             ),
                           if (_canManage &&
                               [

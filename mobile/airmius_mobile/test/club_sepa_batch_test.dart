@@ -15,6 +15,9 @@ class _Transport implements AirmiusApiTransport {
   final requests = <AirmiusApiRequest>[];
   bool fail = false;
   bool canManage = true;
+  bool? canExport;
+  bool? canApprove;
+  List<int> reservedInvoiceIds = [];
   bool canConfigureApproval = false;
   String approvalMode = 'dual';
   bool enableNotices = false;
@@ -27,10 +30,12 @@ class _Transport implements AirmiusApiTransport {
   bool enableFeeRechargeCredits = false;
   AirmiusJson? settlement;
   bool preparedNotices = false;
+  bool noticeWindowOpen = true;
   String mailStatus = 'prepared';
   String? providerStatus;
   String? bounceType;
   String status = 'approved';
+  String? cancellationReason;
 
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
@@ -43,10 +48,18 @@ class _Transport implements AirmiusApiTransport {
       );
     }
     if (request.method == 'POST') {
-      if (request.path.endsWith('/sepa-approval-settings'))
+      if (request.path.endsWith('/sepa-approval-settings')) {
         approvalMode = request.body!['approval_mode'] as String;
+      }
       if (request.path.endsWith('/approve')) status = 'approved';
       if (request.path.endsWith('/notice')) status = 'notified';
+      if (request.path.endsWith('/cancel')) {
+        status = 'cancelled';
+        cancellationReason = request.body?['reason'] as String?;
+      }
+      if (request.path.endsWith('/retry')) {
+        settlement = {...?settlement, 'retry_authorized_at': '2026-10-11'};
+      }
       if (request.path.endsWith('/notices')) preparedNotices = true;
       if (request.path.endsWith('/notices/send')) mailStatus = 'queued';
       if (request.path.endsWith('/settle')) {
@@ -73,7 +86,9 @@ class _Transport implements AirmiusApiTransport {
       statusCode: 200,
       body: jsonEncode({
         'can_manage': canManage,
-        'can_approve': canManage,
+        'can_approve': canApprove ?? canManage,
+        'can_export': canExport ?? canManage,
+        'reserved_invoice_ids': reservedInvoiceIds,
         'can_configure_approval': canConfigureApproval,
         'approval_mode': approvalMode,
         'notices_available': enableNotices,
@@ -92,10 +107,15 @@ class _Transport implements AirmiusApiTransport {
               'id': 7,
               'reference': 'AIR-TEST',
               'status': status,
+              'cancelled_at': status == 'cancelled' ? '2026-10-11' : null,
+              'cancellation_reason': cancellationReason,
               'created_by': 9,
               'creditor_name': 'Testverein',
               'creditor_id': 'DE-TEST',
               'collection_date': '2026-10-10',
+              'notice_days': 14,
+              'notice_deadline_on': '2026-09-26',
+              'notice_window_open': noticeWindowOpen,
               'total_cents': 8000,
               'notices': preparedNotices
                   ? [
@@ -187,6 +207,7 @@ Future<void> _screen(
                 'status': 'open',
                 'amount': '100.00',
                 'outstanding_amount': '80.00',
+                'due_date': '2026-10-10',
               },
               {'id': 2, 'number': 'R-2', 'status': 'paid', 'amount': '100.00'},
             ],
@@ -199,6 +220,108 @@ Future<void> _screen(
 }
 
 void main() {
+  testWidgets('export-only role sees download without management actions', (
+    tester,
+  ) async {
+    await _screen(
+      tester,
+      _Transport()
+        ..canManage = false
+        ..canExport = true
+        ..status = 'notified',
+    );
+    await tester.scrollUntilVisible(find.text('Bankdatei herunterladen'), 200);
+    expect(find.text('Bankdatei herunterladen'), findsOneWidget);
+    expect(find.text('Lauf vorbereiten'), findsNothing);
+    expect(find.text('Lauf stornieren'), findsNothing);
+  });
+
+  testWidgets('management does not override denied export permission', (
+    tester,
+  ) async {
+    await _screen(
+      tester,
+      _Transport()
+        ..canExport = false
+        ..status = 'notified',
+    );
+    expect(find.text('Bankdatei herunterladen'), findsNothing);
+  });
+
+  testWidgets(
+    'reserved invoices are excluded even when their batch is on another page',
+    (tester) async {
+      await _screen(tester, _Transport()..reservedInvoiceIds = [1]);
+      await tester.tap(find.text('Lauf vorbereiten'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(find.text(sepaBatchLabels['de']!['noEligible']!), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'collection date excludes later due invoices and clears their selection',
+    (tester) async {
+      await _screen(tester, _Transport());
+      await tester.tap(find.text('Lauf vorbereiten'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.enterText(find.byType(TextFormField).first, '09.10.2026');
+      await tester.pumpAndSettle();
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(find.textContaining('Ausgewählt: 0 / 200'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).first, '10.10.2026');
+      await tester.pumpAndSettle();
+      expect(find.byType(CheckboxListTile), findsOneWidget);
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        false,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'leaving return import reloads bank results even without a success response',
+    (tester) async {
+      final transport = _Transport()
+        ..enableResults = true
+        ..status = 'exported';
+      await _screen(tester, transport);
+      final before = transport.requests
+          .where((request) => request.method == 'GET')
+          .length;
+      final open = find.text('Rücklastschriften importieren');
+      await tester.scrollUntilVisible(open, 300);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -160));
+      await tester.pumpAndSettle();
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      // The server may have committed even if the upload response was lost.
+      transport.settlement = {
+        'status': 'returned',
+        'payment_id': 55,
+        'returned_on': '2026-10-11',
+        'return_reference': 'BANK-RETURN',
+        'return_reason': 'MS03',
+      };
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(
+        transport.requests.where((request) => request.method == 'GET').length,
+        before + 1,
+      );
+      expect(find.textContaining('Rückgabe erfasst'), findsOneWidget);
+      expect(find.textContaining('Restbetrag aktuell: 80,00'), findsOneWidget);
+      expect(find.text('Zahlungseingang verknüpft #55'), findsOneWidget);
+      expect(
+        transport.requests.where((request) => request.method == 'POST'),
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test(
     'approval settings never retry or queue after a transport failure',
     () async {
@@ -285,6 +408,8 @@ void main() {
       '',
       '/7/approve',
       '/7/notice',
+      '/7/notices',
+      '/7/notices/send',
       '/7/cancel',
       '/7/export',
       '/7/items/8/fee',
@@ -412,6 +537,60 @@ void main() {
     },
   );
 
+  testWidgets(
+    'cancellation requires confirmation and leaves a terminal state',
+    (tester) async {
+      final transport = _Transport();
+      await _screen(tester, transport);
+      final label = sepaBatchLabels['de']!['cancel']!;
+      await tester.tap(find.widgetWithText(TextButton, label));
+      await tester.pumpAndSettle();
+      final submit = find.widgetWithText(FilledButton, label);
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), 'Neu planen');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(transport.requests.where((r) => r.method == 'POST'), isEmpty);
+      await tester.tap(find.widgetWithText(TextButton, label));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Neu planen');
+      await tester.ensureVisible(find.byType(Checkbox));
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      final post = transport.requests.singleWhere((r) => r.method == 'POST');
+      expect(post.path, '/api/v1/clubs/2/sepa-batches/7/cancel');
+      expect(post.body, {'confirmed': true, 'reason': 'Neu planen'});
+      expect(find.textContaining('Storniert'), findsOneWidget);
+      expect(find.textContaining('Neu planen'), findsOneWidget);
+      expect(
+        find.text(sepaBatchLabels['de']!['cancelledHelp']!),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TextButton, label), findsNothing);
+      expect(find.text(sepaBatchLabels['de']!['export']!), findsNothing);
+      expect(find.text(sepaBatchLabels['de']!['approve']!), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'exported run identifies the stored download and cannot be cancelled',
+    (tester) async {
+      await _screen(tester, _Transport()..status = 'exported');
+      expect(find.text(sepaBatchLabels['de']!['exportAgain']!), findsOneWidget);
+      expect(
+        find.text(sepaBatchLabels['de']!['exportAgainHelp']!),
+        findsOneWidget,
+      );
+      expect(find.text(sepaBatchLabels['de']!['cancel']!), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('Arabic batch list renders in RTL', (tester) async {
     await _screen(tester, _Transport(), language: AirmiusLanguage.ar);
     expect(find.text(sepaBatchLabels['ar']!['title']!), findsOneWidget);
@@ -425,6 +604,8 @@ void main() {
   testWidgets(
     'mail preview does not send until recipients are explicitly confirmed',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final transport = _Transport()..enableNotices = true;
       await _screen(tester, transport);
       final labels = sepaBatchLabels['de']!;
@@ -444,6 +625,7 @@ void main() {
       await tester.pumpAndSettle();
       final send = find.widgetWithText(OutlinedButton, labels['sendMessages']!);
       await tester.ensureVisible(send);
+      await tester.pumpAndSettle();
       await tester.tap(send);
       await tester.pumpAndSettle();
       final confirm = find.widgetWithText(
@@ -473,6 +655,7 @@ void main() {
       ..bounceType = 'HardBounce';
     await _screen(tester, transport);
     final labels = sepaBatchLabels['de']!;
+    expect(find.text(labels['noticeAttention']!), findsOneWidget);
     await tester.tap(find.text(labels['noticePreview']!));
     await tester.pumpAndSettle();
     expect(find.textContaining(labels['mail_sent']!), findsOneWidget);
@@ -480,6 +663,83 @@ void main() {
     expect(find.textContaining('HardBounce'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final prepared in [false, true]) {
+    testWidgets('expired notice window disables dispatch, prepared=$prepared', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final transport = _Transport()
+        ..enableNotices = true
+        ..preparedNotices = prepared
+        ..noticeWindowOpen = false;
+      await _screen(tester, transport);
+      final labels = sepaBatchLabels['de']!;
+      expect(
+        find.textContaining('${labels['noticeDeadline']}: 2026-09-26'),
+        findsOneWidget,
+      );
+      expect(find.text(labels['noticeExpired']!), findsOneWidget);
+      final button = find.widgetWithText(
+        OutlinedButton,
+        labels[prepared ? 'sendMessages' : 'prepareMessages']!,
+      );
+      expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+      expect(transport.requests.where((r) => r.method == 'POST'), isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final state in ['sent', 'uncertain', 'sending', 'cancelled']) {
+    testWidgets('non-retryable mail $state has no send action', (tester) async {
+      final transport = _Transport()
+        ..enableNotices = true
+        ..preparedNotices = true
+        ..mailStatus = state;
+      await _screen(tester, transport);
+      final labels = sepaBatchLabels['de']!;
+      expect(
+        find.widgetWithText(OutlinedButton, labels['sendMessages']!),
+        findsNothing,
+      );
+      expect(find.text(labels['retryNoticeHelp']!), findsOneWidget);
+      if (state == 'uncertain') {
+        expect(find.text(labels['noticeAttention']!), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'refresh updates queued delivery without submitting another send',
+    (tester) async {
+      final transport = _Transport()
+        ..enableNotices = true
+        ..preparedNotices = true
+        ..mailStatus = 'queued';
+      await _screen(tester, transport);
+      transport.mailStatus = 'sent';
+      transport.providerStatus = 'delivered';
+      transport.status = 'notified';
+      final labels = sepaBatchLabels['de']!;
+      await tester.tap(find.byTooltip(labels['refresh']!));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(labels['noticePreview']!));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(labels['mail_sent']!), findsOneWidget);
+      expect(
+        find.textContaining(labels['provider_delivered']!),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(OutlinedButton, labels['sendMessages']!),
+        findsNothing,
+      );
+      expect(transport.requests.where((r) => r.method == 'POST'), isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'return requires evidence and confirmation and submits fee in cents',
@@ -524,6 +784,54 @@ void main() {
         'fee_cents': 350,
       });
       expect(find.textContaining(labels['result_returned']!), findsOneWidget);
+      expect(find.textContaining('Restbetrag aktuell: 80,00'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'retry requires confirmation and releases only after submitting',
+    (tester) async {
+      final transport = _Transport()
+        ..enableResults = true
+        ..status = 'exported'
+        ..settlement = {
+          'status': 'returned',
+          'returned_by': 10,
+          'returned_on': '2026-10-11',
+          'return_reason': 'Bank reason',
+          'return_reference': 'RETURN',
+        };
+      await _screen(tester, transport);
+      final labels = sepaBatchLabels['de']!;
+      await tester.scrollUntilVisible(find.text(labels['retryItem']!), 300);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -160));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(labels['retryItem']!));
+      await tester.pumpAndSettle();
+      final submit = find.widgetWithText(FilledButton, labels['retryItem']!);
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      expect(find.text(labels['retryReason']!), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), 'Bank cause checked');
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(transport.requests.where((r) => r.method == 'POST'), isEmpty);
+      await tester.scrollUntilVisible(find.text(labels['retryItem']!), 300);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -160));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(labels['retryItem']!));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Bank cause checked');
+      await tester.ensureVisible(find.byType(Checkbox));
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      final post = transport.requests.singleWhere((r) => r.method == 'POST');
+      expect(post.path, '/api/v1/clubs/2/sepa-batches/7/items/1/retry');
+      expect(post.body, {'confirmed': true, 'reason': 'Bank cause checked'});
+      expect(find.text(labels['retryAllowed']!), findsOneWidget);
+      expect(find.text(labels['retryItem']!), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -605,7 +913,12 @@ void main() {
         expect(action, available ? findsOneWidget : findsNothing);
         if (available) {
           final before = transport.requests.length;
-          await tester.ensureVisible(action);
+          await tester.scrollUntilVisible(action, 300);
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -160),
+          );
+          await tester.pumpAndSettle();
           await tester.tap(action);
           await tester.pumpAndSettle();
           expect(find.byType(TextField), findsNWidgets(4));
@@ -668,7 +981,9 @@ void main() {
       );
       expect(action, findsOneWidget);
       final before = transport.requests.length;
-      await tester.ensureVisible(action);
+      await tester.scrollUntilVisible(action, 300);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -160));
+      await tester.pumpAndSettle();
       await tester.tap(action);
       await tester.pumpAndSettle();
       expect(find.text(sepaFeeRechargeLabels['de']!['help']!), findsOneWidget);
@@ -727,6 +1042,8 @@ void main() {
       expect(post.path, '/api/v1/clubs/2/sepa-batches/7/items/1/settle');
       expect(post.body?['payment_id'], 55);
       expect(post.body?['confirmed'], true);
+      expect(find.textContaining('Restbetrag aktuell: 0,00'), findsOneWidget);
+      expect(find.text('Zahlungseingang verknüpft #55'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

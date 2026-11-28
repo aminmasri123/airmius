@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,6 +9,7 @@ import 'package:airmius/core/airmius_service_container.dart';
 import 'package:airmius/core/airmius_services_scope.dart';
 import 'package:airmius/screens/admin_commerce_center_screen.dart';
 import 'package:airmius/screens/admin_commerce_operations_screen.dart';
+import 'package:airmius/widgets/airmius_widgets.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +22,7 @@ class _Transport extends AirmiusApiTransport {
   String contentType = 'text/csv; charset=UTF-8';
   bool failNetwork = false;
   bool rejectFilters = false;
+  Completer<void>? payoutFilterGate;
 
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
@@ -37,6 +40,10 @@ class _Transport extends AirmiusApiTransport {
         headers: {'Content-Type': contentType},
         body: exportStatus == 200 ? _csv : '{"message":"Export unavailable"}',
       );
+    }
+    if (request.path.endsWith('/commerce') &&
+        request.query['payouts_status'] == 'paid') {
+      await payoutFilterGate?.future;
     }
     final productsPage = int.parse(request.query['products_page'] ?? '1');
     final data = request.path.endsWith('/catalog')
@@ -314,6 +321,50 @@ void main() {
       }
     }
     expect(find.text('Stock checked'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('payout status filtering keeps the page visible while loading', (
+    tester,
+  ) async {
+    final transport = _Transport();
+    await _mount(tester, transport);
+    await _tap(tester, find.widgetWithText(ChoiceChip, 'Payouts'));
+    final prepare = find.widgetWithText(OutlinedButton, 'Prepare payout');
+    expect(prepare, findsOneWidget);
+    expect(tester.widget<OutlinedButton>(prepare).onPressed, isNull);
+
+    final status = _key('payouts-status-');
+    await tester.ensureVisible(status);
+    final scrollable = find
+        .descendant(
+          of: find.byType(PageFrame),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final scrollOffset = tester
+        .state<ScrollableState>(scrollable)
+        .position
+        .pixels;
+    await tester.tap(status);
+    await tester.pumpAndSettle();
+    transport.payoutFilterGate = Completer<void>();
+    await tester.tap(find.text('paid').last);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(PageFrame), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      tester.state<ScrollableState>(scrollable).position.pixels,
+      closeTo(scrollOffset, 1),
+    );
+    expect(transport.requests.last.query['payouts_status'], 'paid');
+
+    transport.payoutFilterGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(PageFrame), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -4965,7 +4965,7 @@ const _commerceOpsDe = {
       'Rücksendungen prüfen, genehmigen, erstatten und einlagern.',
   'commerceOps.payoutCandidates': 'Auszahlbare Anbieter',
   'commerceOps.payoutCandidatesBody':
-      'Nur abgeschlossene, konfliktfreie Verkäufe nach der Sicherheitsfrist werden angezeigt.',
+      'Nur abgeschlossene, konfliktfreie Verkäufe nach 14 Tagen Sicherheitsfrist werden angezeigt.',
   'commerceOps.payoutsBody':
       'Vorbereitete Auszahlungen prüfen und als bezahlt bestätigen.',
   'commerceOps.payoutProfiles': 'Auszahlungsprofile',
@@ -5175,7 +5175,7 @@ final _commerceOpsEn = {
       'Review, approve, refund and restock returned goods.',
   'commerceOps.payoutCandidates': 'Eligible sellers',
   'commerceOps.payoutCandidatesBody':
-      'Only completed, conflict-free sales past the safety period are shown.',
+      'Only completed, conflict-free sales past the 14-day safety period are shown.',
   'commerceOps.payoutsBody': 'Review prepared payouts and confirm payment.',
   'commerceOps.payoutProfiles': 'Payout profiles',
   'commerceOps.payoutProfilesBody':
@@ -5486,7 +5486,7 @@ final _commerceOpsFr = {
   'commerceOps.ordersShort': 'commandes',
   'commerceOps.originCountry': 'Pays d’origine',
   'commerceOps.payoutCandidatesBody':
-      'Seules les ventes terminées sans conflit après le délai de sécurité sont affichées.',
+      'Seules les ventes terminées sans conflit après le délai de sécurité de 14 jours sont affichées.',
   'commerceOps.payoutPaid': 'Le versement a été marqué comme payé.',
   'commerceOps.payoutPrepared': 'Le versement a été préparé.',
   'commerceOps.payoutProfile': 'Profil de versement',
@@ -5709,7 +5709,7 @@ final _commerceOpsAr = {
   'commerceOps.ordersShort': 'طلبات',
   'commerceOps.originCountry': 'بلد المنشأ',
   'commerceOps.payoutCandidatesBody':
-      'تظهر المبيعات المكتملة الخالية من النزاع بعد انتهاء فترة الأمان فقط.',
+      'تظهر المبيعات المكتملة الخالية من النزاع بعد فترة أمان مدتها 14 يومًا فقط.',
   'commerceOps.payoutPaid': 'تم تعيين الدفعة كمدفوعة.',
   'commerceOps.payoutPrepared': 'تم تجهيز الدفعة.',
   'commerceOps.payoutProfilesBody':
@@ -8602,8 +8602,8 @@ const _clubsWorkspaceDe = {
       'Mitglieder, Anfragen, Beiträge und Abrechnung wie im Web',
   'clubs.open': 'Offen',
   'clubs.invoices': 'Rechnungen',
-  'clubs.sepaReady': 'SEPA bereit',
-  'clubs.sepaReadyBody': 'Mandate mit IBAN und Referenz',
+  'clubs.sepaReady': 'Gültige Mandate',
+  'clubs.sepaReadyBody': 'Einzug wird vor dem Export erneut geprüft',
   'clubs.recurringContributions': 'Wiederkehrende Beiträge',
   'clubs.recurringContributionsBody': 'Summe aktiver Beitragssätze',
   'clubs.rules': 'Regeln',
@@ -9029,8 +9029,8 @@ const _clubsWorkspaceEn = {
       'Members, requests, contributions and billing as on the web',
   'clubs.open': 'Open',
   'clubs.invoices': 'invoices',
-  'clubs.sepaReady': 'SEPA ready',
-  'clubs.sepaReadyBody': 'Mandates with IBAN and reference',
+  'clubs.sepaReady': 'Valid mandates',
+  'clubs.sepaReadyBody': 'Collection is checked again before export',
   'clubs.recurringContributions': 'Recurring contributions',
   'clubs.recurringContributionsBody': 'Total active contribution rates',
   'clubs.rules': 'Rules',
@@ -9451,7 +9451,7 @@ const _clubsWorkspaceFr = {
   'clubs.open': 'Ouvert',
   'clubs.invoices': 'factures',
   'clubs.sepaReady': 'Prêt SEPA',
-  'clubs.sepaReadyBody': 'Mandats avec IBAN et référence',
+  'clubs.sepaReadyBody': 'Prélèvement vérifié à nouveau avant export',
   'clubs.recurringContributions': 'Cotisations récurrentes',
   'clubs.recurringContributionsBody': 'Total des cotisations actives',
   'clubs.rules': 'Règles',
@@ -10383,14 +10383,19 @@ const _membershipActionsDe = {
   'membership.permissionsFailed':
       'Berechtigungen konnten nicht gespeichert werden',
   'membership.access.title': 'Rollen und Zugriff',
-  'membership.access.templateIntro': 'Standardrollen für typische Vereinsaufgaben. Tippe auf eine Rolle, um Beispiel und Umfang zu sehen.',
+  'membership.access.templateIntro':
+      'Standardrollen für typische Vereinsaufgaben. Tippe auf eine Rolle, um Beispiel und Umfang zu sehen.',
   'membership.access.templateSearch': 'Standardrolle suchen',
-  'membership.access.templateRisk': 'Erweiterter Zugriff: nur bewusst an vertrauenswürdige Personen vergeben.',
+  'membership.access.templateRisk':
+      'Erweiterter Zugriff: nur bewusst an vertrauenswürdige Personen vergeben.',
   'membership.access.templateAssign': 'Diese Rolle zuweisen',
   'membership.access.templatePermissions': 'Enthaltene Rechte',
-  'membership.access.templateUnavailable': 'Du kannst nur Rechte vergeben, die du selbst besitzt.',
-  'membership.access.templateFirst': 'Noch keine Rolle vorhanden. Wähle unten eine Standardrolle.',
-  'membership.access.templateChanged': 'Diese Standardrolle wurde angepasst oder deaktiviert. Prüfe die vorhandene Rolle vor der Zuweisung.',
+  'membership.access.templateUnavailable':
+      'Du kannst nur Rechte vergeben, die du selbst besitzt.',
+  'membership.access.templateFirst':
+      'Noch keine Rolle vorhanden. Wähle unten eine Standardrolle.',
+  'membership.access.templateChanged':
+      'Diese Standardrolle wurde angepasst oder deaktiviert. Prüfe die vorhandene Rolle vor der Zuweisung.',
   'membership.access.permissions': 'Einzelrechte',
   'membership.access.roles': 'Rollen',
   'membership.access.delegations': 'Vertretungen',
@@ -10479,7 +10484,17 @@ const _membershipActionsDe = {
   'membership.invitationFailed': 'Einladung konnte nicht gesendet werden',
   'membership.invitationSent': 'Einladung wurde versendet.',
   'membership.invoice': 'Rechnung',
-  'membership.invoiceCreated': 'Rechnung wurde erstellt und versendet.',
+  'membership.invoiceCreated':
+      'Rechnung wurde erstellt. Die Zustellung läuft im Hintergrund.',
+  'membership.invoiceCreateFailed': 'Rechnung wurde nicht erstellt',
+  'membership.invoiceCreatedPaymentFailed':
+      'Rechnung erstellt – Zahlung nicht erfasst',
+  'membership.invoiceCreatedPaymentFailedBody':
+      'Die Rechnung wurde gespeichert, aber die Zahlung konnte nicht erfasst werden. Öffne die Rechnung und erfasse die Zahlung erneut.\n\nFehler: {error}',
+  'membership.invoiceCreatedPaymentMissing':
+      'Die Rechnung wurde gespeichert, konnte für die Zahlung aber nicht eindeutig ermittelt werden. Öffne die Rechnung und erfasse die Zahlung erneut.',
+  'membership.invoiceSavedRefreshFailed':
+      'Die Rechnung wurde gespeichert, aber die Ansicht konnte nicht aktualisiert werden. Lade die Seite neu. Fehler: {error}',
   'membership.invoicePayment': 'Rechnungszahlung',
   'membership.invoiceSearchHint': 'Titel, Mitglied oder Betrag suchen',
   'membership.invoiceStatusUpdated': 'Rechnungsstatus wurde aktualisiert.',
@@ -10891,14 +10906,19 @@ final _membershipActionsEn = {
   'membership.permissionsUpdated': 'Permissions updated.',
   'membership.permissionsFailed': 'Permissions could not be saved',
   'membership.access.title': 'Roles and access',
-  'membership.access.templateIntro': 'Standard roles for common club tasks. Open a role to see its example and scope.',
+  'membership.access.templateIntro':
+      'Standard roles for common club tasks. Open a role to see its example and scope.',
   'membership.access.templateSearch': 'Search standard roles',
-  'membership.access.templateRisk': 'Elevated access: assign only to trusted people deliberately.',
+  'membership.access.templateRisk':
+      'Elevated access: assign only to trusted people deliberately.',
   'membership.access.templateAssign': 'Assign this role',
   'membership.access.templatePermissions': 'Included permissions',
-  'membership.access.templateUnavailable': 'You can only grant permissions that you hold yourself.',
-  'membership.access.templateFirst': 'No role exists yet. Choose a standard role below.',
-  'membership.access.templateChanged': 'This standard role was changed or disabled. Review the existing role before assigning it.',
+  'membership.access.templateUnavailable':
+      'You can only grant permissions that you hold yourself.',
+  'membership.access.templateFirst':
+      'No role exists yet. Choose a standard role below.',
+  'membership.access.templateChanged':
+      'This standard role was changed or disabled. Review the existing role before assigning it.',
   'membership.access.permissions': 'Individual permissions',
   'membership.access.roles': 'Roles',
   'membership.access.delegations': 'Delegations',
@@ -10986,7 +11006,17 @@ final _membershipActionsEn = {
   'membership.invitationFailed': 'The invitation could not be sent',
   'membership.invitationSent': 'The invitation was sent.',
   'membership.invoice': 'Invoice',
-  'membership.invoiceCreated': 'The invoice was created and sent.',
+  'membership.invoiceCreated':
+      'The invoice was created. Delivery continues in the background.',
+  'membership.invoiceCreateFailed': 'Invoice was not created',
+  'membership.invoiceCreatedPaymentFailed':
+      'Invoice created – payment not recorded',
+  'membership.invoiceCreatedPaymentFailedBody':
+      'The invoice was saved, but the payment could not be recorded. Open the invoice and record the payment again.\n\nError: {error}',
+  'membership.invoiceCreatedPaymentMissing':
+      'The invoice was saved but could not be identified reliably for the payment. Open the invoice and record the payment again.',
+  'membership.invoiceSavedRefreshFailed':
+      'The invoice was saved, but the view could not be refreshed. Reload the page. Error: {error}',
   'membership.invoicePayment': 'Invoice payment',
   'membership.invoiceSearchHint': 'Search by title, member, or amount',
   'membership.invoiceStatusUpdated': 'The invoice status was updated.',
@@ -11396,14 +11426,19 @@ final _membershipActionsFr = {
   'membership.permissionsUpdated': 'Autorisations mises à jour.',
   'membership.permissionsFailed': 'Impossible d’enregistrer les autorisations',
   'membership.access.title': 'Rôles et accès',
-  'membership.access.templateIntro': 'Rôles types pour les tâches du club. Ouvrez un rôle pour voir un exemple et sa portée.',
+  'membership.access.templateIntro':
+      'Rôles types pour les tâches du club. Ouvrez un rôle pour voir un exemple et sa portée.',
   'membership.access.templateSearch': 'Rechercher un rôle type',
-  'membership.access.templateRisk': 'Accès étendu : à confier uniquement à une personne de confiance.',
+  'membership.access.templateRisk':
+      'Accès étendu : à confier uniquement à une personne de confiance.',
   'membership.access.templateAssign': 'Attribuer ce rôle',
   'membership.access.templatePermissions': 'Autorisations incluses',
-  'membership.access.templateUnavailable': 'Vous ne pouvez accorder que les droits que vous possédez.',
-  'membership.access.templateFirst': 'Aucun rôle disponible. Choisissez un rôle type ci-dessous.',
-  'membership.access.templateChanged': 'Ce rôle type a été modifié ou désactivé. Vérifiez le rôle existant avant de l’attribuer.',
+  'membership.access.templateUnavailable':
+      'Vous ne pouvez accorder que les droits que vous possédez.',
+  'membership.access.templateFirst':
+      'Aucun rôle disponible. Choisissez un rôle type ci-dessous.',
+  'membership.access.templateChanged':
+      'Ce rôle type a été modifié ou désactivé. Vérifiez le rôle existant avant de l’attribuer.',
   'membership.access.permissions': 'Droits individuels',
   'membership.access.roles': 'Rôles',
   'membership.access.delegations': 'Délégations',
@@ -11491,7 +11526,17 @@ final _membershipActionsFr = {
   'membership.invitationFailed': 'Impossible d’envoyer l’invitation',
   'membership.invitationSent': 'L’invitation a été envoyée.',
   'membership.invoice': 'Facture',
-  'membership.invoiceCreated': 'La facture a été créée et envoyée.',
+  'membership.invoiceCreated':
+      'La facture a été créée. L’envoi se poursuit en arrière-plan.',
+  'membership.invoiceCreateFailed': 'La facture n’a pas été créée',
+  'membership.invoiceCreatedPaymentFailed':
+      'Facture créée – paiement non enregistré',
+  'membership.invoiceCreatedPaymentFailedBody':
+      'La facture a été enregistrée, mais le paiement n’a pas pu l’être. Ouvrez la facture et enregistrez à nouveau le paiement.\n\nErreur : {error}',
+  'membership.invoiceCreatedPaymentMissing':
+      'La facture a été enregistrée, mais elle n’a pas pu être identifiée de manière fiable pour le paiement. Ouvrez-la et enregistrez à nouveau le paiement.',
+  'membership.invoiceSavedRefreshFailed':
+      'La facture a été enregistrée, mais la vue n’a pas pu être actualisée. Rechargez la page. Erreur : {error}',
   'membership.invoicePayment': 'Paiement de facture',
   'membership.invoiceSearchHint': 'Rechercher par titre, membre ou montant',
   'membership.invoiceStatusUpdated': 'Le statut de la facture a été actualisé.',
@@ -11899,14 +11944,19 @@ final _membershipActionsAr = {
   'membership.permissionsUpdated': 'تم تحديث الصلاحيات.',
   'membership.permissionsFailed': 'تعذر حفظ الصلاحيات',
   'membership.access.title': 'الأدوار والوصول',
-  'membership.access.templateIntro': 'أدوار جاهزة لمهام النادي المعتادة. افتح الدور لمعرفة المثال ونطاقه.',
+  'membership.access.templateIntro':
+      'أدوار جاهزة لمهام النادي المعتادة. افتح الدور لمعرفة المثال ونطاقه.',
   'membership.access.templateSearch': 'البحث عن دور جاهز',
-  'membership.access.templateRisk': 'صلاحيات واسعة: امنحها فقط لشخص موثوق بعد مراجعتها.',
+  'membership.access.templateRisk':
+      'صلاحيات واسعة: امنحها فقط لشخص موثوق بعد مراجعتها.',
   'membership.access.templateAssign': 'تعيين هذا الدور',
   'membership.access.templatePermissions': 'الصلاحيات المضمنة',
-  'membership.access.templateUnavailable': 'يمكنك منح الصلاحيات التي تملكها فقط.',
-  'membership.access.templateFirst': 'لا يوجد دور بعد. اختر دوراً جاهزاً أدناه.',
-  'membership.access.templateChanged': 'تم تعديل هذا الدور أو تعطيله. راجع الدور الحالي قبل تعيينه.',
+  'membership.access.templateUnavailable':
+      'يمكنك منح الصلاحيات التي تملكها فقط.',
+  'membership.access.templateFirst':
+      'لا يوجد دور بعد. اختر دوراً جاهزاً أدناه.',
+  'membership.access.templateChanged':
+      'تم تعديل هذا الدور أو تعطيله. راجع الدور الحالي قبل تعيينه.',
   'membership.access.permissions': 'الصلاحيات الفردية',
   'membership.access.roles': 'الأدوار',
   'membership.access.delegations': 'التفويضات',
@@ -11994,7 +12044,17 @@ final _membershipActionsAr = {
   'membership.invitationFailed': 'تعذر إرسال الدعوة',
   'membership.invitationSent': 'تم إرسال الدعوة.',
   'membership.invoice': 'فاتورة',
-  'membership.invoiceCreated': 'تم إنشاء الفاتورة وإرسالها.',
+  'membership.invoiceCreated':
+      'تم إنشاء الفاتورة. يستمر الإرسال في الخلفية.',
+  'membership.invoiceCreateFailed': 'لم يتم إنشاء الفاتورة',
+  'membership.invoiceCreatedPaymentFailed':
+      'تم إنشاء الفاتورة – لم يتم تسجيل الدفعة',
+  'membership.invoiceCreatedPaymentFailedBody':
+      'تم حفظ الفاتورة، ولكن تعذر تسجيل الدفعة. افتح الفاتورة وسجّل الدفعة مرة أخرى.\n\nالخطأ: {error}',
+  'membership.invoiceCreatedPaymentMissing':
+      'تم حفظ الفاتورة، ولكن تعذر تحديدها بشكل موثوق لتسجيل الدفعة. افتح الفاتورة وسجّل الدفعة مرة أخرى.',
+  'membership.invoiceSavedRefreshFailed':
+      'تم حفظ الفاتورة، ولكن تعذر تحديث العرض. أعد تحميل الصفحة. الخطأ: {error}',
   'membership.invoicePayment': 'دفع فاتورة',
   'membership.invoiceSearchHint': 'ابحث بالعنوان أو العضو أو المبلغ',
   'membership.invoiceStatusUpdated': 'تم تحديث حالة الفاتورة.',
@@ -12254,8 +12314,8 @@ const _membershipDe = {
   'membership.linkedPeopleAfter': 'verknüpften Personen',
   'membership.open': 'Offen',
   'membership.openInvoicesAfter': 'offene Rechnungen',
-  'membership.sepaReady': 'SEPA bereit',
-  'membership.sepaReadyBody': 'Mandate mit IBAN und Referenz',
+  'membership.sepaReady': 'Gültige Mandate',
+  'membership.sepaReadyBody': 'Einzug wird vor dem Export erneut geprüft',
   'membership.recurringContributions': 'Wiederkehrende Beiträge',
   'membership.recurringContributionsBody': 'Summe aktiver Beitragssätze',
   'membership.members': 'Mitglieder',
@@ -12630,8 +12690,8 @@ final _membershipEn = {
   'membership.linkedPeopleAfter': 'linked people',
   'membership.open': 'Open',
   'membership.openInvoicesAfter': 'open invoices',
-  'membership.sepaReady': 'SEPA ready',
-  'membership.sepaReadyBody': 'Mandates with IBAN and reference',
+  'membership.sepaReady': 'Valid mandates',
+  'membership.sepaReadyBody': 'Collection is checked again before export',
   'membership.recurringContributions': 'Recurring fees',
   'membership.recurringContributionsBody': 'Total of active fee rates',
   'membership.members': 'Members',
@@ -13003,8 +13063,8 @@ final _membershipFr = {
   'membership.linkedPeopleAfter': 'personnes liées',
   'membership.open': 'Ouvert',
   'membership.openInvoicesAfter': 'factures ouvertes',
-  'membership.sepaReady': 'SEPA prêt',
-  'membership.sepaReadyBody': 'Mandats avec IBAN et référence',
+  'membership.sepaReady': 'Mandats valides',
+  'membership.sepaReadyBody': 'Prélèvement vérifié à nouveau avant export',
   'membership.recurringContributions': 'Cotisations récurrentes',
   'membership.recurringContributionsBody': 'Total des tarifs actifs',
   'membership.members': 'Membres',
@@ -13356,8 +13416,8 @@ final _membershipAr = {
   'membership.linkedPeopleAfter': 'أشخاص مرتبطين',
   'membership.open': 'مفتوح',
   'membership.openInvoicesAfter': 'فواتير مفتوحة',
-  'membership.sepaReady': 'SEPA جاهز',
-  'membership.sepaReadyBody': 'تفويضات تحتوي على IBAN ومرجع',
+  'membership.sepaReady': 'تفويضات صالحة',
+  'membership.sepaReadyBody': 'يُتحقق من الخصم مجددًا قبل التصدير',
   'membership.recurringContributions': 'الاشتراكات المتكررة',
   'membership.recurringContributionsBody': 'مجموع رسوم الاشتراكات النشطة',
   'membership.members': 'الأعضاء',
@@ -16298,6 +16358,9 @@ const _clubHubDe = {
       'Aktuell sind keine erstellten Rechnungen offen.',
   'clubHub.communication': 'Chats',
   'clubHub.communicationBody': 'Mit Personen, Teams und Gruppen schreiben.',
+  'clubHub.newsletterManagement': 'Newsletter-Verwaltung',
+  'clubHub.newsletterManagementBody':
+      'Anmeldungen, Versand, Zustellfehler und Sperrliste verwalten.',
   'clubHub.events': 'Events & Training',
   'clubHub.eventsBody': 'Termine, Veranstaltungen und Einheiten planen.',
   'clubHub.management': 'Verwaltung',
@@ -16486,6 +16549,9 @@ final _clubHubEn = {
       'There are currently no created invoices open.',
   'clubHub.communication': 'Chats',
   'clubHub.communicationBody': 'Message people, teams and groups.',
+  'clubHub.newsletterManagement': 'Newsletter management',
+  'clubHub.newsletterManagementBody':
+      'Manage subscriptions, delivery, bounces and blocked addresses.',
   'clubHub.events': 'Events & training',
   'clubHub.eventsBody': 'Plan appointments, events and sessions.',
   'clubHub.management': 'Management',
@@ -16500,7 +16566,7 @@ final _clubHubEn = {
   'clubHub.balance': 'Balance',
   'clubHub.income': 'Income',
   'clubHub.expenses': 'Expenses',
-  'clubHub.sepaReady': 'SEPA ready',
+  'clubHub.sepaReady': 'Valid mandates',
   'clubHub.financeTermsHelp':
       'Balance: money movements recorded in the app. SEPA ready: members with an active direct debit mandate.',
   'clubHub.role.owner': 'Owner',
@@ -16629,6 +16695,9 @@ final _clubHubFr = {
       'Aucune facture créée n’est actuellement ouverte.',
   'clubHub.communication': 'Discussions',
   'clubHub.communicationBody': 'Écrivez aux personnes, équipes et groupes.',
+  'clubHub.newsletterManagement': 'Gestion de la newsletter',
+  'clubHub.newsletterManagementBody':
+      'Gérez les inscriptions, les envois, les erreurs et les adresses bloquées.',
   'clubHub.events': 'Événements et entraînement',
   'clubHub.eventsBody': 'Planifiez rendez-vous, événements et séances.',
   'clubHub.management': 'Gestion',
@@ -16767,6 +16836,9 @@ final _clubHubAr = {
   'clubReports.financeClearHelp': 'لا توجد حاليًا فواتير منشأة مفتوحة.',
   'clubHub.communication': 'المحادثات',
   'clubHub.communicationBody': 'راسل الأشخاص والفرق والمجموعات.',
+  'clubHub.newsletterManagement': 'إدارة النشرة الإخبارية',
+  'clubHub.newsletterManagementBody':
+      'إدارة الاشتراكات والإرسال وأخطاء التسليم والعناوين المحظورة.',
   'clubHub.events': 'الفعاليات والتدريب',
   'clubHub.eventsBody': 'تخطيط المواعيد والفعاليات والحصص.',
   'clubHub.management': 'الإدارة',
@@ -16945,6 +17017,12 @@ const _mailAdminDe = {
   'mailAdmin.noDeliveries': 'Keine Mail-Zustellungen vorhanden.',
   'mailAdmin.noSenders': 'Keine Postfächer konfiguriert.',
   'mailAdmin.noQueueErrors': 'Keine aktuellen Warteschlangenfehler.',
+  'mailAdmin.queueName': 'Warteschlange',
+  'mailAdmin.count': 'Anzahl',
+  'mailAdmin.oldest': 'Ältester Eintrag',
+  'mailAdmin.attempts': 'Versuche',
+  'mailAdmin.recentJobs': 'Neueste einzelne Aufgaben',
+  'mailAdmin.unknownJob': 'Unbekannte Aufgabe',
   'mailAdmin.resend': 'Erneut senden',
   'mailAdmin.resolve': 'Als erledigt markieren',
   'mailAdmin.resolveBody':
@@ -17293,6 +17371,12 @@ final _mailAdminEn = {
   'mailAdmin.noDeliveries': 'No mail deliveries available.',
   'mailAdmin.noSenders': 'No mailboxes configured.',
   'mailAdmin.noQueueErrors': 'No recent queue failures.',
+  'mailAdmin.queueName': 'Queue',
+  'mailAdmin.count': 'Count',
+  'mailAdmin.oldest': 'Oldest entry',
+  'mailAdmin.attempts': 'Attempts',
+  'mailAdmin.recentJobs': 'Latest individual tasks',
+  'mailAdmin.unknownJob': 'Unknown task',
   'mailAdmin.resend': 'Resend',
   'mailAdmin.resolve': 'Mark as resolved',
   'mailAdmin.resolveBody':

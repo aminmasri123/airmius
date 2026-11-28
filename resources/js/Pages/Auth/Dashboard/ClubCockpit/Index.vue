@@ -525,6 +525,18 @@ async function uploadClubTaskAttachments(task, event) {
                         class="rounded-lg border border-border px-4 py-2 font-bold"
                     >{{ t('Shop-Verwaltung') }}</Link>
                     <Link
+                        v-if="selectedClub.can_manage_advertising || selectedClub.can_request_website"
+                        :href="route('auth.commerce.index', {
+                            tab: selectedClub.can_manage_advertising ? 'ads' : 'websites',
+                            club_id: selectedClub.id,
+                            workspace: 'club',
+                        })"
+                        class="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-bold text-primary transition hover:border-borderHover"
+                    >
+                        <i class="las la-bullhorn"></i>
+                        {{ t('Kampagnen & Aufträge') }}
+                    </Link>
+                    <Link
                         :href="route('guest.pricing', { audience: 'verein', club_id: selectedClub.id })"
                         class="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-bold text-primary transition hover:border-borderHover"
                     >

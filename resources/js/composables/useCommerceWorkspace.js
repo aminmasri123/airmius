@@ -20,8 +20,12 @@ export function useCommerceWorkspace(props) {
         return translated === key ? fallback : translated
     }
     const page = usePage()
+    const query = new URLSearchParams(String(page.url || '').split('?')[1] || '')
+    const requestedClubId = Number(query.get('club_id') || 0)
     const addonClubs = computed(() => (props.clubs || []).filter((club) => club.can_purchase_addons))
-    const selectedClubId = ref(addonClubs.value[0]?.id || '')
+    const selectedClubId = ref(addonClubs.value.some((club) => Number(club.id) === requestedClubId)
+        ? requestedClubId
+        : (addonClubs.value[0]?.id || ''))
     const provider = ref('bank_transfer')
     const adProvider = ref('bank_transfer')
     const adStartPayment = ref(false)
@@ -35,8 +39,8 @@ export function useCommerceWorkspace(props) {
     const checkoutError = ref('')
     const cartCheckoutProcessing = ref(false)
     const cartCheckoutRequestId = ref(createCheckoutRequestId('commerce-cart'))
-    const queryTab = new URLSearchParams(String(page.url || '').split('?')[1] || '').get('tab')
-    const queryOrderId = new URLSearchParams(String(page.url || '').split('?')[1] || '').get('order')
+    const queryTab = query.get('tab')
+    const queryOrderId = query.get('order')
     const activeTab = ref(queryTab === 'marketplace' || !queryTab ? 'shop' : queryTab)
     const focusedOrderId = ref(queryOrderId || '')
     const shopView = ref('all')
@@ -107,10 +111,15 @@ export function useCommerceWorkspace(props) {
         pricingCountries: () => props.pricingCountries,
         sellerApplication: () => props.sellerApplication,
     })
+    if (websiteClubs.value.some((club) => Number(club.id) === requestedClubId)) {
+        websiteForm.club_id = requestedClubId
+    }
     const campaignForm = useForm({
         promoted_post_id: new URLSearchParams(String(page.url || '').split('?')[1] || '').get('boost_post') || null,
         sponsor_id: props.currentSponsor?.id || '',
-        club_id: '',
+        club_id: props.clubs.some((club) => Number(club.id) === requestedClubId && club.can_manage_advertising)
+            ? requestedClubId
+            : '',
         name: '',
         headline: '',
         description: '',
@@ -673,6 +682,8 @@ export function useCommerceWorkspace(props) {
         { key: 'bulk_orders', label: tx('commerce.tabs.bulk_orders', 'Sammelbestellungen'), icon: 'las la-users', count: 0 },
         { key: 'invoices', label: tx('commerce.tabs.invoices', 'Rechnungen'), icon: 'las la-file-invoice', count: props.purchaseHistory.length },
         { key: 'ads', label: tx('commerce.tabs.ads', 'Ads'), icon: 'las la-bullhorn', count: props.myCampaigns.length },
+        { key: 'websites', label: 'Webseite', icon: 'las la-globe', count: props.websiteRequests.filter(item => !item.request_type || item.request_type === 'website').length },
+        { key: 'design', label: 'Design & Druck', icon: 'las la-palette', count: props.websiteRequests.filter(item => item.request_type && item.request_type !== 'website').length },
         { key: 'create', label: tx('commerce.tabs.create', 'Verkaufen'), icon: 'las la-plus-circle', count: props.myProducts.length + props.websiteRequests.length },
         { key: 'provider', label: tx('commerce.tabs.provider', 'Anbieterprofil'), icon: 'las la-store', count: props.providerLocations.length },
         { key: 'payouts', label: tx('commerce.tabs.payouts', 'Auszahlung'), icon: 'las la-wallet', count: props.payoutSummary.pending_orders || 0 },

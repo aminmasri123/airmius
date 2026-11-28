@@ -37,6 +37,7 @@ class AdminCommerceOperationsScreen extends StatefulWidget {
 class _AdminCommerceOperationsScreenState
     extends State<AdminCommerceOperationsScreen> {
   Future<_CommerceOpsData>? _future;
+  _CommerceOpsData? _lastData;
   late String _section = widget.initialSection;
   final Map<String, String> _queries = {};
   final Map<String, TextEditingController> _searches = {};
@@ -357,10 +358,15 @@ class _AdminCommerceOperationsScreenState
       body: FutureBuilder<_CommerceOpsData>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+          if (snapshot.connectionState == ConnectionState.done &&
+              snapshot.hasData) {
+            _lastData = snapshot.data;
           }
-          if (snapshot.hasError) {
+          final data = snapshot.data ?? _lastData;
+          if (data == null) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
             final error = snapshot.error;
             return _Failure(
               message: error is AirmiusApiException
@@ -370,19 +376,27 @@ class _AdminCommerceOperationsScreenState
               onReset: _queries.isEmpty ? null : _resetFilters,
             );
           }
-          final data =
-              snapshot.data ??
-              const _CommerceOpsData(dashboard: {}, catalog: {});
           return PageFrame(
             title: t('commerceOps.title'),
             subtitle: t('commerceOps.subtitle'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (snapshot.hasError) ...[
+                  _Failure(
+                    message: snapshot.error is AirmiusApiException
+                        ? (snapshot.error as AirmiusApiException).userMessage
+                        : t('adminHub.loadFailed'),
+                    onRetry: _reload,
+                    onReset: _queries.isEmpty ? null : _resetFilters,
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 _hero(data),
                 const SizedBox(height: 14),
                 _sectionPicker(),
-                if (_busy) ...[
+                if (_busy ||
+                    snapshot.connectionState != ConnectionState.done) ...[
                   const SizedBox(height: 10),
                   const LinearProgressIndicator(minHeight: 3),
                 ],
@@ -996,7 +1010,18 @@ class _AdminCommerceOperationsScreenState
           icon: Icons.savings_outlined,
         ),
         if (candidates.isEmpty)
-          _empty(Icons.savings_outlined, t('commerceOps.noPayoutCandidates'))
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _empty(Icons.savings_outlined, t('commerceOps.noPayoutCandidates')),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: null,
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                label: Text(t('commerceOps.preparePayout')),
+              ),
+            ],
+          )
         else
           ...candidates.map(
             (item) => Padding(

@@ -16,6 +16,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/airmius_api_client.dart';
 import '../core/airmius_date_input.dart';
 import '../core/sepa_fee_labels.dart';
+import '../core/sepa_master_data.dart';
 import '../core/airmius_api_models.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
@@ -501,11 +502,7 @@ class _ClubMembershipManagementScreenState
                   member.membership['open_balance'] ??
                   0,
             ),
-            sepa: _boolFromAny(
-              member.membership['sepa_mandate_active'] ??
-                  member.membership['sepa_ready'] ??
-                  member.membership['has_sepa_mandate'],
-            ),
+            sepa: _sepaMandateReady(member.membership),
             teams: teamsByMemberId[member.id] ?? const [],
           ),
         )
@@ -573,7 +570,7 @@ class _ClubMembershipManagementScreenState
             balance: _moneyFromValue(
               member['balance'] ?? member['open_balance'] ?? 0,
             ),
-            sepa: _boolFromAny(member['sepa_mandate_active']),
+            sepa: _sepaMandateReady(membership),
             teams: _teamEntriesFromJson(
               member['teams'] ??
                   member['team_memberships'] ??
@@ -1539,6 +1536,25 @@ class _ClubMembershipManagementScreenState
     });
   }
 
+  Future<void> _refreshClubAfterInvoiceMutation() async {
+    try {
+      final refreshed = await _loadManagedClub();
+      if (!mounted || refreshed == null) return;
+      setState(() {
+        _currentData = refreshed;
+        _clubFuture = Future.value(refreshed);
+      });
+    } catch (error) {
+      if (mounted) {
+        _toast(
+          _tr(
+            'membership.invoiceSavedRefreshFailed',
+          ).replaceAll('{error}', _errorText(error)),
+        );
+      }
+    }
+  }
+
   void _applyManagement(AirmiusClubManagement management) {
     final current = _currentData;
     if (current == null) return;
@@ -1827,6 +1843,24 @@ class _ClubMembershipManagementScreenState
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _showInvoiceError({
+    required String title,
+    required String message,
+  }) => showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: const Icon(Icons.error_outline, color: AirmiusColors.red),
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(_tr('common.close')),
+        ),
+      ],
+    ),
+  );
+
   String _errorText(Object error) => error is AirmiusApiException
       ? error.userMessage
       : _tr('common.errorDetails');
@@ -1836,9 +1870,10 @@ class _ClubMembershipManagementScreenState
       AirmiusServicesScope.of(context).environment.apiBaseUrl,
     );
     final prefix = base.path.endsWith('/') ? base.path : '${base.path}/';
+    final resource = Uri.parse(path);
     return base.replace(
-      path: '$prefix${path.startsWith('/') ? path.substring(1) : path}',
-      query: null,
+      path: '$prefix${resource.path.startsWith('/') ? resource.path.substring(1) : resource.path}',
+      query: resource.hasQuery ? resource.query : null,
       fragment: null,
     );
   }
@@ -1852,6 +1887,27 @@ class _ClubMembershipManagementScreenState
       if (services.authState.session?.token.isNotEmpty == true)
         'Authorization': 'Bearer ${services.authState.session!.token}',
     };
+  }
+
+  Future<void> _exportDatev(int clubId) async {
+    final today = DateTime.now();
+    final period = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(today.year + 1, 12, 31),
+      initialDateRange: DateTimeRange(
+        start: DateTime(today.year, today.month),
+        end: today,
+      ),
+    );
+    if (period == null || !mounted) return;
+    final from = _dateOnly(period.start);
+    final to = _dateOnly(period.end);
+    await _downloadApiFile(
+      path: '/api/v1/clubs/$clubId/membership/datev-export?from=$from&to=$to',
+      fileName: 'airmius-datev-$clubId-$from-$to.csv',
+      extensions: const ['csv'],
+    );
   }
 
   Future<void> _downloadApiFile({
@@ -2979,13 +3035,20 @@ class _ClubMembershipManagementScreenState
                             maxLines: 3,
                           ),
                           const SizedBox(height: 16),
-                          Container(
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: airmiusSurfaceSoftColor(context),
+                              color: markPaid
+                                  ? Theme.of(context).colorScheme.primary
+                                        .withValues(alpha: 0.14)
+                                  : airmiusSurfaceSoftColor(context),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: airmiusBorderColor(context),
+                                color: markPaid
+                                    ? Theme.of(context).colorScheme.primary
+                                    : airmiusBorderColor(context),
+                                width: markPaid ? 2 : 1,
                               ),
                             ),
                             child: Column(
@@ -2994,7 +3057,19 @@ class _ClubMembershipManagementScreenState
                                 Material(
                                   type: MaterialType.transparency,
                                   child: SwitchListTile(
-                                    contentPadding: EdgeInsets.zero,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 4,
+                                    ),
+                                    secondary: Icon(
+                                      markPaid
+                                          ? Icons.check_circle
+                                          : Icons.payments_outlined,
+                                      color: markPaid
+                                          ? Theme.of(context).colorScheme.primary
+                                          : airmiusMutedColor(context),
+                                      size: 30,
+                                    ),
                                     title: Text(
                                       _tr('membership.markPaidNow'),
                                       style: TextStyle(
@@ -3010,6 +3085,53 @@ class _ClubMembershipManagementScreenState
                                       ),
                                     ),
                                     value: markPaid,
+                                    thumbIcon: WidgetStateProperty.resolveWith(
+                                      (states) => Icon(
+                                        states.contains(WidgetState.selected)
+                                            ? Icons.check
+                                            : Icons.close,
+                                        size: 17,
+                                      ),
+                                    ),
+                                    thumbColor: WidgetStateProperty.resolveWith(
+                                      (states) => states.contains(
+                                        WidgetState.disabled,
+                                      )
+                                          ? airmiusMutedColor(context)
+                                          : Colors.white,
+                                    ),
+                                    trackColor: WidgetStateProperty.resolveWith(
+                                      (states) {
+                                        if (states.contains(
+                                          WidgetState.disabled,
+                                        )) {
+                                          return airmiusMutedColor(
+                                            context,
+                                          ).withValues(alpha: 0.28);
+                                        }
+                                        return states.contains(
+                                              WidgetState.selected,
+                                            )
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.primary
+                                            : airmiusMutedColor(
+                                                context,
+                                              ).withValues(alpha: 0.55);
+                                      },
+                                    ),
+                                    trackOutlineColor:
+                                        WidgetStateProperty.resolveWith(
+                                          (states) => states.contains(
+                                            WidgetState.selected,
+                                          )
+                                              ? Theme.of(
+                                                  context,
+                                                ).colorScheme.primary
+                                              : airmiusTextColor(
+                                                  context,
+                                                ).withValues(alpha: 0.55),
+                                        ),
                                     onChanged: waived
                                         ? null
                                         : (value) => setSheetState(
@@ -3126,7 +3248,6 @@ class _ClubMembershipManagementScreenState
 
     if (payload != null && mounted) {
       try {
-        final repo = AirmiusServicesScope.of(context).repositories.clubs;
         final selectedMember = members.firstWhere(
           (entry) => entry.id == _intFromAny(payload['member_id']),
           orElse: () => members.first,
@@ -3140,42 +3261,81 @@ class _ClubMembershipManagementScreenState
           'description': payload['description'],
           'waived': payload['waived'],
           'waiver_reason': payload['waiver_reason'],
+          'compact_response': true,
         };
-        var management = selectedMember.isExternal
-            ? await repo.createClubExternalMemberInvoice(
-                club.id,
-                selectedMember.externalId!,
-                invoicePayload,
-              )
-            : await repo.createClubMemberInvoice(
-                club.id,
-                selectedMember.id,
-                invoicePayload,
-              );
+        JsonMap response;
+        try {
+          final services = AirmiusServicesScope.of(context);
+          final client = services.clientForSession(services.authState.session);
+          response = selectedMember.isExternal
+              ? await client.createClubExternalMemberInvoice(
+                  club.id,
+                  selectedMember.externalId!,
+                  invoicePayload,
+                )
+              : await client.createClubMemberInvoice(
+                  club.id,
+                  selectedMember.id,
+                  invoicePayload,
+                );
+        } catch (error) {
+          if (mounted) {
+            await _showInvoiceError(
+              title: _tr('membership.invoiceCreateFailed'),
+              message: _errorText(error),
+            );
+          }
+          return;
+        }
+
+        final responseData = response['data'];
+        final invoiceData = responseData is JsonMap
+            ? responseData['invoice']
+            : null;
+        final invoiceId = invoiceData is JsonMap
+            ? _intFromAny(invoiceData['id'])
+            : 0;
 
         if (payload['mark_paid'] == true) {
-          final invoiceId = _newInvoiceIdFromManagement(
-            management,
-            memberId: selectedMember.id,
-            title: '${payload['title'] ?? ''}',
-            amount: '${payload['amount'] ?? ''}',
-          );
           if (invoiceId > 0) {
-            management = await repo
-                .recordMembershipPayment(club.id, invoiceId, {
-                  'invoice_id': invoiceId,
-                  'amount': payload['amount'],
-                  'method': payload['payment_method'],
-                  'paid_at': payload['paid_at'],
-                  'reference': payload['payment_reference'],
-                  'notes': payload['payment_notes'],
-                });
+            try {
+              final services = AirmiusServicesScope.of(context);
+              await services
+                  .clientForSession(services.authState.session)
+                  .recordClubMembershipPayment(club.id, invoiceId, {
+                    'invoice_id': invoiceId,
+                    'amount': payload['amount'],
+                    'method': payload['payment_method'],
+                    'paid_at': payload['paid_at'],
+                    'reference': payload['payment_reference'],
+                    'notes': payload['payment_notes'],
+                    'compact_response': true,
+                  });
+            } catch (error) {
+              if (!mounted) return;
+              unawaited(_refreshClubAfterInvoiceMutation());
+              await _showInvoiceError(
+                title: _tr('membership.invoiceCreatedPaymentFailed'),
+                message: _tr(
+                  'membership.invoiceCreatedPaymentFailedBody',
+                ).replaceAll('{error}', _errorText(error)),
+              );
+              return;
+            }
+          } else {
+            if (!mounted) return;
+            unawaited(_refreshClubAfterInvoiceMutation());
+            await _showInvoiceError(
+              title: _tr('membership.invoiceCreatedPaymentFailed'),
+              message: _tr('membership.invoiceCreatedPaymentMissing'),
+            );
+            return;
           }
         }
 
         if (!mounted) return;
-        _applyManagement(management);
         _toast(_tr('membership.invoiceCreated'));
+        unawaited(_refreshClubAfterInvoiceMutation());
       } catch (error) {
         if (mounted) _toast(_errorText(error));
       }
@@ -4394,6 +4554,11 @@ class _ClubMembershipManagementScreenState
     var interval = _stringFromJson(member.membership, [
       'contribution_interval',
     ], fallback: 'none');
+    final sepaLabels =
+        sepaMasterDataLabels[AirmiusScope.of(
+          context,
+        ).language.locale.languageCode] ??
+        sepaMasterDataLabels['en']!;
     var sepaActive = _boolFromAny(member.membership['sepa_mandate_active']);
     var paymentMethod = _stringFromJson(member.membership, [
       'payment_method',
@@ -4926,10 +5091,14 @@ class _ClubMembershipManagementScreenState
                                           .toList(),
                                   onChanged: (value) => setDialogState(() {
                                     paymentMethod = value ?? 'bank_transfer';
-                                    sepaActive = paymentMethod == 'sepa_debit';
+                                    if (paymentMethod != 'sepa_debit') {
+                                      sepaActive = false;
+                                    }
                                   }),
                                 ),
                                 if (paymentMethod == 'sepa_debit') ...[
+                                  fieldGap(),
+                                  Text(sepaLabels['mandateHint']!),
                                   fieldGap(),
                                   SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
@@ -4953,6 +5122,7 @@ class _ClubMembershipManagementScreenState
                                     controller: bic,
                                     decoration: InputDecoration(
                                       labelText: _tr('membership.bic'),
+                                      helperText: sepaLabels['bicHint'],
                                     ),
                                   ),
                                   fieldGap(),
@@ -5070,6 +5240,25 @@ class _ClubMembershipManagementScreenState
                         onPressed: savingMetadata
                             ? null
                             : () async {
+                                final sepaError = SepaMasterData.mandateError(
+                                  iban: iban.text,
+                                  bic: bic.text,
+                                  reference: mandate.text.trim(),
+                                  signedOn: _membershipDateApi(
+                                    mandateDate.text,
+                                  ),
+                                  active: sepaActive,
+                                );
+                                if (sepaError != null) {
+                                  ScaffoldMessenger.of(
+                                    pageContext,
+                                  ).showSnackBar(
+                                    SnackBar(
+                                      content: Text(sepaLabels[sepaError]!),
+                                    ),
+                                  );
+                                  return;
+                                }
                                 setDialogState(() => savingMetadata = true);
                                 final saved =
                                     await (metadataKey.currentState
@@ -5242,42 +5431,105 @@ class _ClubMembershipManagementScreenState
             _tr('membership.revenueAccount'),
             _tr('membership.bankAccount'),
           ];
+    final sepaLabels =
+        sepaMasterDataLabels[AirmiusScope.of(
+          context,
+        ).language.locale.languageCode] ??
+        sepaMasterDataLabels['en']!;
+    String? sepaError;
+    var saving = false;
     final dialog = DialogRoute<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          sepa
-              ? _tr('membership.configureSepa')
-              : _tr('membership.configureDatev'),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            sepa
+                ? _tr('membership.configureSepa')
+                : _tr('membership.configureDatev'),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (sepa) ...[
+                  Text(sepaLabels['settingsHint']!),
+                  const SizedBox(height: 12),
+                  if (sepaError != null)
+                    Text(
+                      sepaError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                ],
+                for (final pair in [
+                  (first, labels[0]),
+                  (second, labels[1]),
+                  (third, labels[2]),
+                  (fourth, labels[3]),
+                  if (!sepa) (feeAccount, feeLabels['exportAccount']!),
+                ])
+                  TextField(
+                    controller: pair.$1,
+                    decoration: InputDecoration(labelText: pair.$2),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(context, false),
+              child: Text(_tr('membership.cancel')),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!sepa) {
+                        Navigator.pop(context, true);
+                        return;
+                      }
+                      final error = SepaMasterData.bankError(
+                        iban: third.text,
+                        bic: fourth.text,
+                        creditorId: first.text,
+                      );
+                      if (error != null) {
+                        setDialogState(() => sepaError = sepaLabels[error]);
+                        return;
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        sepaError = null;
+                      });
+                      try {
+                        final management =
+                            await AirmiusServicesScope.of(this.context)
+                                .repositories
+                                .clubs
+                                .updateClubSepaSettings(club.id, {
+                                  'sepa_creditor_id': first.text.trim(),
+                                  'sepa_account_holder': second.text.trim(),
+                                  'sepa_iban': third.text.trim(),
+                                  'sepa_bic': fourth.text.trim(),
+                                });
+                        if (!mounted || !context.mounted) return;
+                        _applyManagement(management);
+                        _toast('SEPA ${_tr('membership.settingsSavedAfter')}');
+                        Navigator.pop(context, false);
+                      } catch (error) {
+                        if (context.mounted) {
+                          setDialogState(() {
+                            saving = false;
+                            sepaError = _errorText(error);
+                          });
+                        }
+                      }
+                    },
+              child: Text(_tr('membership.save')),
+            ),
+          ],
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final pair in [
-                (first, labels[0]),
-                (second, labels[1]),
-                (third, labels[2]),
-                (fourth, labels[3]),
-                if (!sepa) (feeAccount, feeLabels['exportAccount']!),
-              ])
-                TextField(
-                  controller: pair.$1,
-                  decoration: InputDecoration(labelText: pair.$2),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(_tr('membership.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(_tr('membership.save')),
-          ),
-        ],
       ),
     );
     final confirmed = await Navigator.of(
@@ -9396,7 +9648,7 @@ class _ClubMembershipManagementScreenState
                           icon: Icons.account_balance_wallet_outlined,
                           title: t('membership.sepaBatch'),
                           subtitle: t('membership.sepaBatchBody'),
-                          status: t('membership.ready'),
+                          status: t('membership.configurable'),
                         ),
                         _ExportTile(
                           icon: Icons.fact_check_outlined,
@@ -9441,16 +9693,19 @@ class _ClubMembershipManagementScreenState
                             AirmiusButton(
                               label: t('membership.sepaBatch'),
                               icon: Icons.fact_check_outlined,
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => ClubSepaBatchesScreen(
-                                    clubId: club.id,
-                                    invoices:
-                                        management?.invoices ??
-                                        const <AirmiusJson>[],
+                              onPressed: () async {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ClubSepaBatchesScreen(
+                                      clubId: club.id,
+                                      invoices:
+                                          management?.invoices ??
+                                          const <AirmiusJson>[],
+                                    ),
                                   ),
-                                ),
-                              ),
+                                );
+                                if (mounted) _reloadClub();
+                              },
                             ),
                             AirmiusButton(
                               label: t('membership.configureDatev'),
@@ -9467,13 +9722,7 @@ class _ClubMembershipManagementScreenState
                             AirmiusButton(
                               label: t('membership.exportDatev'),
                               icon: Icons.ios_share_outlined,
-                              onPressed: () => _downloadApiFile(
-                                path:
-                                    '/api/v1/clubs/${club.id}/membership/datev-export',
-                                fileName:
-                                    'airmius-datev-${club.id}-${_dateOnly(DateTime.now())}.csv',
-                                extensions: const ['csv'],
-                              ),
+                              onPressed: () => _exportDatev(club.id),
                             ),
                             AirmiusButton(
                               label: t('membership.reloadRules'),
@@ -10233,6 +10482,20 @@ String _membershipDateDisplay(Object? value) {
   final day = parsed.day.toString().padLeft(2, '0');
   final month = parsed.month.toString().padLeft(2, '0');
   return '$day.$month.${parsed.year}';
+}
+
+bool _sepaMandateReady(JsonMap data) {
+  return const {true, 1, '1', 'true'}.contains(data['sepa_mandate_active']) &&
+      SepaMasterData.mandateError(
+            iban: data['sepa_iban']?.toString() ?? '',
+            bic: data['sepa_bic']?.toString() ?? '',
+            reference: data['sepa_mandate_reference']?.toString() ?? '',
+            signedOn: _membershipDateApi(
+              _membershipDateDisplay(data['sepa_mandate_signed_on']),
+            ),
+            active: true,
+          ) ==
+          null;
 }
 
 String _membershipDateApi(String value) {

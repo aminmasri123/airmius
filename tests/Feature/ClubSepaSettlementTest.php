@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\BankTransaction;
 use App\Models\Club;
 use App\Models\ClubFinanceEntry;
+use App\Models\ClubMoneyAccount;
 use App\Models\ClubSepaBatch;
 use App\Models\ClubSepaBatchItem;
 use App\Models\ClubSepaFeeCorrection;
@@ -82,7 +83,7 @@ class ClubSepaSettlementTest extends TestCase
 
     public function test_settlement_is_assigned_to_the_bank_account_matching_the_batch_iban(): void
     {
-        $bank = \App\Models\ClubMoneyAccount::create(['club_id' => $this->club->id, 'name' => 'SEPA bank', 'type' => 'bank',
+        $bank = ClubMoneyAccount::create(['club_id' => $this->club->id, 'name' => 'SEPA bank', 'type' => 'bank',
             'iban' => $this->batch->creditor_snapshot['sepa_iban'], 'is_active' => true]);
         $result = app(ClubSepaSettlementService::class)->settle($this->item, $this->reviewer, $this->receipt());
         $this->assertEquals($bank->id, Payment::findOrFail($result->payment_id)->club_money_account_id);
@@ -138,13 +139,31 @@ class ClubSepaSettlementTest extends TestCase
         $this->assertSame($invoice->id, $this->item->fresh()->reserved_invoice_id);
         $this->postJson($this->path('retry'), ['confirmed' => true, 'reason' => 'Bank cause checked'])->assertUnprocessable();
         Sanctum::actingAs($this->owner);
+        $this->postJson($this->path('retry'), ['reason' => 'Bank cause checked'])->assertUnprocessable();
+        $this->postJson($this->path('retry'), ['confirmed' => false, 'reason' => 'Bank cause checked'])->assertUnprocessable();
+        $this->assertSame($invoice->id, $this->item->fresh()->reserved_invoice_id);
         $this->postJson($this->path('retry'), ['confirmed' => true, 'reason' => 'Bank cause checked'])->assertOk();
         $this->assertNull($this->item->fresh()->reserved_invoice_id);
         $next = $this->postJson($this->base(), ['invoice_ids' => [$invoice->id], 'collection_date' => '2026-10-28', 'notice_days' => 14])->assertCreated()->json('data.id');
-        $this->postJson($this->path('retry'), ['confirmed' => true, 'reason' => 'Same request retried'])->assertOk();
+        $this->postJson($this->path('retry'), ['confirmed' => true, 'reason' => 'Bank cause checked'])->assertOk();
         $this->assertDatabaseHas('club_sepa_batch_items', ['club_sepa_batch_id' => $next, 'reserved_invoice_id' => $invoice->id]);
         $this->postJson($this->base()."/{$next}/export")->assertUnprocessable();
         $this->assertSame($xml, $this->postJson($this->base()."/{$this->batch->id}/export")->assertOk()->getContent());
+        $this->postJson($this->path('retry'), ['confirmed' => true, 'reason' => 'Different reason'])->assertUnprocessable();
+        $this->postJson($this->path('return'), $this->returned())->assertOk();
+        $this->postJson($this->base(), ['invoice_ids' => [$invoice->id], 'collection_date' => '2026-10-28', 'notice_days' => 14])->assertUnprocessable();
+        Sanctum::actingAs($this->reviewer);
+        $this->postJson($this->base()."/{$next}/approve")->assertOk();
+        $this->postJson($this->base()."/{$next}/export")->assertUnprocessable();
+        $this->postJson($this->base()."/{$next}/notice", ['confirmed' => true, 'sent_on' => '2026-10-11', 'channel' => 'letter', 'reference' => 'New postal proof'])->assertOk();
+        $newXml = $this->postJson($this->base()."/{$next}/export")->assertOk()->getContent();
+        $this->assertNotSame($xml, $newXml);
+        $this->assertSame($newXml, $this->postJson($this->base()."/{$next}/export")->assertOk()->getContent());
+        $this->postJson($this->base()."/{$next}/cancel", ['confirmed' => true, 'reason' => 'Too late'])->assertUnprocessable();
+        $this->postJson($this->path('retry'), ['confirmed' => true, 'reason' => 'Bank cause checked'])->assertOk();
+        $this->assertDatabaseHas('club_sepa_batch_items', ['club_sepa_batch_id' => $next, 'reserved_invoice_id' => $invoice->id]);
+        $this->assertSame(1, Activity::where('type', 'club.sepa.retry_authorized')->count());
+        $this->assertSame(1, Activity::where('type', 'club.sepa.returned')->count());
         $this->assertDatabaseCount('payments', 2);
     }
 
@@ -340,7 +359,11 @@ class ClubSepaSettlementTest extends TestCase
         $this->postJson($this->path('settle'), $this->receipt())->assertOk();
         $csv = $this->returnCsv();
         $preview = $this->previewReturns($csv)->assertOk()->assertJsonPath('data.can_import', true)
-            ->assertJsonPath('data.rows.0.amount_cents', -8000)->assertJsonPath('data.rows.0.has_linked_receipt', true);
+            ->assertJsonPath('data.rows.0.amount_cents', -8000)->assertJsonPath('data.rows.0.has_linked_receipt', true)
+            ->assertJsonPath('data.rows.0.invoice_status', 'paid')
+            ->assertJsonPath('data.rows.0.received_cents', 10000)
+            ->assertJsonPath('data.rows.0.outstanding_cents', 0)
+            ->assertJsonPath('data.rows.0.outstanding_after_return_cents', 8000);
         $this->assertSame('paid', $this->invoice->fresh()->status);
         $this->assertSame('settled', $this->item->settlement()->first()->status);
         $token = $preview->json('data.preview_token');
@@ -350,6 +373,57 @@ class ClubSepaSettlementTest extends TestCase
         $this->assertDatabaseCount('payments', 2);
         $this->importReturns($csv, $token)->assertOk()->assertJsonPath('data.imported', 0)->assertJsonPath('data.already_returned', 1);
         $this->assertDatabaseCount('club_sepa_settlements', 1);
+    }
+
+    public function test_return_preview_requires_review_after_an_unrelated_payment_changes_the_balance(): void
+    {
+        $this->postJson($this->path('settle'), $this->receipt())->assertOk();
+        $csv = $this->returnCsv();
+        $token = $this->previewReturns($csv)->assertOk()->json('data.preview_token');
+        app(ClubInvoicePaymentService::class)->record($this->invoice->fresh(), ['amount' => 30, 'method' => 'cash'], $this->owner, allowOverpayment: true);
+        $this->importReturns($csv, $token)->assertUnprocessable();
+        $this->assertSame('paid', $this->item->settlement()->firstOrFail()->payment->status);
+        $preview = $this->previewReturns($csv)->assertOk()
+            ->assertJsonPath('data.rows.0.received_cents', 13000)
+            ->assertJsonPath('data.rows.0.outstanding_after_return_cents', 5000);
+        $this->importReturns($csv, $preview->json('data.preview_token'))->assertOk();
+        $this->assertSame(5000, $this->invoice->fresh()->outstandingCents());
+        $this->assertSame(5000, $this->invoice->fresh()->receivedCents());
+        $this->assertDatabaseHas('club_sepa_settlements', [
+            'club_sepa_batch_item_id' => $this->item->id, 'status' => 'returned',
+            'return_reference' => 'BANK-RETURN-1', 'return_reason' => 'MS03',
+        ]);
+        $this->assertDatabaseCount('payments', 3);
+        $this->previewReturns($csv)->assertOk()->assertJsonPath('data.rows.0.status', 'already_returned')
+            ->assertJsonPath('data.rows.0.outstanding_after_return_cents', 5000);
+    }
+
+    public function test_return_preview_preserves_unlinked_and_cancelled_invoice_balances(): void
+    {
+        $this->previewReturns($this->returnCsv())->assertOk()
+            ->assertJsonPath('data.rows.0.outstanding_cents', 8000)
+            ->assertJsonPath('data.rows.0.outstanding_after_return_cents', 8000);
+        $this->postJson($this->path('settle'), $this->receipt())->assertOk();
+        $this->invoice->update(['status' => 'cancelled']);
+        $preview = $this->previewReturns($this->returnCsv())->assertOk()
+            ->assertJsonPath('data.rows.0.outstanding_after_return_cents', 0);
+        $this->importReturns($this->returnCsv(), $preview->json('data.preview_token'))->assertOk();
+        $this->assertSame('cancelled', $this->invoice->fresh()->status);
+        $this->assertSame(0, $this->invoice->fresh()->outstandingCents());
+    }
+
+    public function test_return_preview_does_not_expose_a_reassigned_invoice_balance(): void
+    {
+        $foreign = Club::factory()->create();
+        $this->invoice->update(['club_id' => $foreign->id]);
+        $preview = $this->previewReturns($this->returnCsv())->assertOk()
+            ->assertJsonPath('data.can_import', false)
+            ->assertJsonPath('data.rows.0.errors', ['invoice_changed'])
+            ->assertJsonPath('data.rows.0.received_cents', null)
+            ->assertJsonPath('data.rows.0.outstanding_cents', null)
+            ->assertJsonPath('data.rows.0.outstanding_after_return_cents', null);
+        $this->importReturns($this->returnCsv(), $preview->json('data.preview_token'), true)->assertUnprocessable();
+        $this->assertDatabaseCount('club_sepa_settlements', 0);
     }
 
     public function test_pain002_reject_preview_and_import_use_original_debit_evidence(): void
@@ -889,6 +963,10 @@ XML);
         $this->get($signedUrl)->assertOk()->assertHeader('Content-Type', 'application/pdf')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->get($signedUrl.'&tampered=1')->assertForbidden();
+        $documentTime = now();
+        $this->travel(6)->minutes();
+        $this->get($signedUrl)->assertForbidden();
+        $this->travelTo($documentTime);
         Sanctum::actingAs($this->invoice->user);
         $this->getJson($documentPath)->assertForbidden();
         $this->getJson("{$documentPath}-link")->assertForbidden();
@@ -950,6 +1028,63 @@ XML);
             'booked_on' => '2026-10-11', 'reference' => 'NO-REFUND'])->assertUnprocessable();
         $this->assertSame('cancelled', $invoice->fresh()->status);
         $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_pending_credit_blocks_void_even_when_bank_activity_is_removed(): void
+    {
+        [$id, $invoice, $voidPath] = $this->approvedRecharge();
+        $invoice->update(['sepa_exported_at' => now()]);
+        $path = $this->path("fee-recharges/{$id}/credit-requests");
+        $creditId = $this->postJson($path, $this->creditData())->assertOk()->json('data.id');
+        $invoice->update(['sepa_exported_at' => null]);
+        $this->postJson($voidPath, $this->voidData())->assertUnprocessable();
+        $this->assertDatabaseCount('club_sepa_fee_recharge_voids', 0);
+        $this->postJson("{$path}/{$creditId}/withdraw", ['confirmed' => true, 'reason' => 'Use ordinary void'])->assertOk();
+        $this->postJson($voidPath, $this->voidData())->assertOk();
+        $this->assertSame('open', $invoice->fresh()->status);
+    }
+
+    public function test_refund_audit_failure_rolls_back_bank_expense_and_can_be_retried(): void
+    {
+        [$id, $invoice] = $this->approvedRecharge();
+        app(ClubInvoicePaymentService::class)->record($invoice, ['amount' => 0.5], $this->owner);
+        $path = $this->path("fee-recharges/{$id}/credit-requests");
+        $creditId = $this->postJson($path, $this->creditData())->assertOk()->json('data.id');
+        Sanctum::actingAs($this->reviewer);
+        $this->postJson("{$path}/{$creditId}/approve", ['confirmed' => true])->assertOk();
+        $this->travelTo(now()->setDate(2026, 11, 1));
+        $body = ['confirmed' => true, 'request_id' => (string) Str::uuid(),
+            'booked_on' => '2026-11-01', 'reference' => 'REFUND-ROLLBACK'];
+        $count = ClubFinanceEntry::count();
+        $event = 'eloquent.creating: '.Activity::class;
+        Event::listen($event, function ($activity) {
+            if ($activity->type === 'club.sepa.fee_recharge_refunded') {
+                throw new \RuntimeException('Refund audit failure');
+            }
+        });
+        try {
+            app(ClubSepaFeeRechargeService::class)->recordRefund($this->item, ClubSepaFeeRecharge::findOrFail($id),
+                ClubSepaFeeRechargeCredit::findOrFail($creditId), $this->reviewer, $body);
+            $this->fail('Expected refund audit failure');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Refund audit failure', $exception->getMessage());
+        } finally {
+            Event::forget($event);
+        }
+        $this->assertSame($count, ClubFinanceEntry::count());
+        $this->assertDatabaseHas('club_sepa_fee_recharge_credits', ['id' => $creditId, 'status' => 'issued', 'refund_request_id' => null]);
+        $this->postJson("{$path}/{$creditId}/refund", array_replace($body, ['reference' => str_repeat('ß', 100)]))->assertUnprocessable();
+        $this->postJson("{$path}/{$creditId}/refund", $body)->assertOk();
+        $this->postJson("{$path}/{$creditId}/refund", $body)->assertOk();
+        $this->assertSame($count + 1, ClubFinanceEntry::count());
+        $this->assertSame(1, Activity::where('type', 'club.sepa.fee_recharge_refunded')->count());
+        $this->club->update(['datev_fee_account' => '6855']);
+        $october = $this->get("/api/v1/clubs/{$this->club->id}/membership/datev-export?from=2026-10-01&to=2026-10-31")->assertOk()->streamedContent();
+        $this->assertStringContainsString('0,50;S;EUR;1200;4990;', $october);
+        $this->assertStringNotContainsString('0,50;H;EUR;1200;4990;', $october);
+        $november = $this->get("/api/v1/clubs/{$this->club->id}/membership/datev-export?from=2026-11-01&to=2026-11-30")->assertOk()->streamedContent();
+        $this->assertSame(1, substr_count($november, '0,50;H;EUR;1200;4990;'));
+        $this->assertStringContainsString("AIR-GS-FEE-{$this->club->id}-{$creditId}", $november);
     }
 
     public function test_fee_recharge_refund_links_matching_bank_expense_without_copying_it(): void
@@ -1208,6 +1343,26 @@ XML);
         $this->postJson($this->path('fee-corrections'), $this->correctionData(['amount_cents' => 100]))->assertOk();
         $this->postJson($path, $this->approvalData())->assertUnprocessable();
         $this->assertSame(0, Invoice::where('source', 'sepa_fee_recharge')->count());
+    }
+
+    public function test_fee_recharge_cancelled_proposal_cannot_be_approved_and_replacement_creates_only_one_claim(): void
+    {
+        $id = $this->prepareRecharge();
+        $cancel = ['confirmed' => true, 'reason' => 'Prüfgrundlage korrigieren'];
+        $this->postJson($this->path("fee-recharges/{$id}/cancel"), $cancel)->assertOk();
+        Sanctum::actingAs($this->owner);
+        $this->postJson($this->path("fee-recharges/{$id}/approve"), $this->approvalData())->assertUnprocessable();
+        $this->assertSame(0, Invoice::where('source', 'sepa_fee_recharge')->count());
+        Sanctum::actingAs($this->reviewer);
+        $replacement = $this->postJson($this->path('fee-recharges'), $this->rechargeData())->assertOk()->json('data.id');
+        Sanctum::actingAs($this->owner);
+        $path = $this->path("fee-recharges/{$replacement}/approve");
+        $this->postJson($path, array_replace($this->approvalData(), ['revenue_account' => '1200']))->assertUnprocessable();
+        $this->assertSame(0, Invoice::where('source', 'sepa_fee_recharge')->count());
+        $invoiceId = $this->postJson($path, $this->approvalData())->assertOk()->json('data.invoice_id');
+        $this->postJson($path, $this->approvalData())->assertOk()->assertJsonPath('data.invoice_id', $invoiceId);
+        $this->assertSame(1, Invoice::where('source', 'sepa_fee_recharge')->count());
+        $this->assertDatabaseHas('club_sepa_fee_recharges', ['id' => $id, 'status' => 'cancelled', 'invoice_id' => null]);
     }
 
     public function test_approved_recharge_invoice_preserves_terms_accepts_partial_payments_and_exports_its_frozen_account(): void

@@ -93,6 +93,8 @@ class ClubCockpitController extends Controller
                 'can_delete' => false,
                 'can_view_finance' => false,
                 'can_manage_candidates' => false,
+                'can_manage_advertising' => false,
+                'can_request_website' => false,
                 'name' => $club->name,
                 'plan' => [
                     'name' => null,
@@ -187,6 +189,8 @@ class ClubCockpitController extends Controller
             'can_view_finance' => ClubPermissions::allowsAnyScope($club, request()->user(), ClubPermissions::FINANCE_VIEW),
             'can_manage_candidates' => ClubPermissions::editableBy($club, request()->user())
                 || ClubPermissions::allows($club, request()->user(), ClubPermissions::MEMBERS_MANAGE),
+            'can_manage_advertising' => ClubPermissions::allows($club, request()->user(), ClubPermissions::ADVERTISING_EDIT),
+            'can_request_website' => ClubPermissions::allows($club, request()->user(), ClubPermissions::WEBSITE_REQUEST_CREATE),
             'name' => $club->name,
             'plan' => [
                 'name' => $plan?->name,

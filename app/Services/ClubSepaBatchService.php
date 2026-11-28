@@ -9,7 +9,6 @@ use App\Models\Invoice;
 use App\Models\User;
 use App\Support\ClubAuditLog;
 use App\Support\ClubMembershipInput;
-use App\Support\EncryptedIbanValue;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,7 +20,6 @@ final class ClubSepaBatchService
         return DB::transaction(function () use ($club, $actor, $data) {
             $club = Club::query()->lockForUpdate()->findOrFail($club->id);
             $creditor = $this->creditor($club);
-            abort_unless($creditor['sepa_creditor_id'] && $creditor['sepa_iban'], 422, __('sepa.credentials'));
             $this->checkLeadTime($data['collection_date'], $data['notice_days'], today());
             $invoices = Invoice::query()->where('club_id', $club->id)
                 ->whereIn('id', $data['invoice_ids'])->orderBy('id')->lockForUpdate()->get();
@@ -35,6 +33,7 @@ final class ClubSepaBatchService
             foreach ($invoices as $invoice) {
                 abort_if(ClubSepaBatchItem::where('reserved_invoice_id', $invoice->id)->exists(), 422, __('sepa.reserved'));
                 abort_unless(in_array($invoice->status, ['open', 'overdue'], true) && $invoice->outstandingCents() > 0, 422, __('sepa.invoices'));
+                $this->assertDue($invoice, $data['collection_date']);
                 $batch->items()->create([
                     'invoice_id' => $invoice->id, 'reserved_invoice_id' => $invoice->id,
                     'amount_cents' => $invoice->outstandingCents(), 'debtor_snapshot' => $this->debtor($club, $invoice),
@@ -123,6 +122,12 @@ final class ClubSepaBatchService
     public function cancel(ClubSepaBatch $batch, User $actor, string $reason): ClubSepaBatch
     {
         return $this->change($batch, function ($locked) use ($actor, $reason) {
+            $reason = trim($reason);
+            if ($locked->status === 'cancelled') {
+                abort_unless($locked->cancellation_reason === $reason, 422, __('sepa.state'));
+
+                return;
+            }
             abort_unless(in_array($locked->status, ['draft', 'approved', 'notified'], true), 422, __('sepa.cancel_exported'));
             app(ClubSepaNoticeService::class)->stopPending($locked);
             $locked->items()->update(['reserved_invoice_id' => null]);
@@ -147,44 +152,63 @@ final class ClubSepaBatchService
         abort_unless($this->creditor($batch->club) === $batch->creditor_snapshot, 422, __('sepa.changed'));
         $batch->load(['items' => fn ($query) => $query->when($itemId !== null, fn ($query) => $query->whereKey($itemId))]);
         abort_if($itemId !== null && $batch->items->count() !== 1, 422, __('sepa.changed'));
-        $invoices = Invoice::whereIn('id', $batch->items->pluck('invoice_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $invoices = Invoice::where('club_id', $batch->club_id)->whereIn('id', $batch->items->pluck('invoice_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         foreach ($batch->items as $item) {
             $invoice = $invoices->get($item->invoice_id);
-            abort_unless($invoice && in_array($invoice->status, ['open', 'overdue'], true)
+            abort_unless($invoice && (int) $invoice->club_id === (int) $batch->club_id
+                && (int) $item->reserved_invoice_id === (int) $invoice->id
+                && $item->amount_cents > 0 && in_array($invoice->status, ['open', 'overdue'], true)
                 && $invoice->outstandingCents() === $item->amount_cents
                 && $this->debtor($batch->club, $invoice) === $item->debtor_snapshot, 422, __('sepa.changed'));
+            $this->assertDue($invoice, $batch->collection_date);
         }
     }
 
     private function creditor(Club $club): array
     {
-        return [
+        $creditor = [
             'name' => $club->name, 'sepa_account_holder' => $club->sepa_account_holder ?: $club->name,
-            'sepa_creditor_id' => $club->sepa_creditor_id,
+            'sepa_creditor_id' => ClubMembershipInput::normalizeIban($club->sepa_creditor_id),
             'sepa_iban' => ClubMembershipInput::normalizeIban($club->sepa_iban),
             'sepa_bic' => ClubMembershipInput::normalizeBic($club->sepa_bic),
         ];
+        \App\Support\SepaData::assertCreditor($creditor);
+
+        return $creditor;
     }
 
     private function debtor(Club $club, Invoice $invoice): array
     {
-        $member = DB::table('club_user')->where('club_id', $club->id)->where('user_id', $invoice->user_id)->lockForUpdate()->first();
-        abort_unless($member && $member->sepa_mandate_active && filled($member->sepa_iban)
-            && filled($member->sepa_mandate_reference) && filled($member->sepa_mandate_signed_on)
-            && Carbon::parse($member->sepa_mandate_signed_on)->lte(today()), 422, __('sepa.mandate'));
-
-        return [
-            'name' => $invoice->user?->name, 'number' => $invoice->number, 'title' => $invoice->title,
-            'sepa_iban' => ClubMembershipInput::normalizeIban(EncryptedIbanValue::decrypt($member->sepa_iban)),
-            'sepa_bic' => ClubMembershipInput::normalizeBic($member->sepa_bic),
-            'sepa_mandate_reference' => $member->sepa_mandate_reference,
-            'sepa_mandate_signed_on' => Carbon::parse($member->sepa_mandate_signed_on)->toDateString(),
-        ];
+        return app(ClubSepaMandateService::class)->debtor($club, $invoice);
     }
 
     private function checkLeadTime($date, int $days, $sent): void
     {
         abort_if(Carbon::parse($date)->startOfDay()->lt(Carbon::parse($sent)->startOfDay()->addDays($days)), 422, __('sepa.lead_time'));
+    }
+
+    private function assertDue(Invoice $invoice, $collectionDate): void
+    {
+        abort_unless($invoice->due_date && $invoice->due_date->copy()->startOfDay()
+            ->lte(Carbon::parse($collectionDate)->startOfDay()), 422, __('sepa.not_due'));
+    }
+
+    private function validBankAccount(?string $iban, ?string $bic): bool
+    {
+        $iban = ClubMembershipInput::normalizeIban($iban) ?? '';
+        $bic = ClubMembershipInput::normalizeBic($bic);
+        if (! preg_match('/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/D', $iban)
+            || ($bic !== null && ! preg_match('/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/D', $bic))) {
+            return false;
+        }
+        // Compute the IBAN checksum incrementally without integer overflow.
+        $remainder = 0;
+        foreach (str_split(substr($iban, 4).substr($iban, 0, 4)) as $character) {
+            $value = ctype_digit($character) ? $character : (string) (ord($character) - 55);
+            $remainder = (int) ($remainder.$value) % 97;
+        }
+
+        return $remainder === 1;
     }
 
     private function audit(ClubSepaBatch $batch, User $actor, string $event): void

@@ -72,6 +72,9 @@ class ClubSepaBatchController extends Controller
             'approval_mode' => $club->sepa_approval_mode === 'single' ? 'single' : 'dual',
             'can_configure_approval' => (int) $club->owner_id === (int) $request->user()->id,
             'can_approve' => ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_APPROVE),
+            'can_export' => ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_EXPORT),
+            'reserved_invoice_ids' => ClubSepaBatchItem::whereHas('batch', fn ($query) => $query->where('club_id', $club->id))
+                ->whereNotNull('reserved_invoice_id')->pluck('reserved_invoice_id'),
             'data' => ClubSepaBatch::where('club_id', $club->id)->with($relations)->latest('id')
                 ->paginate(25)->through(fn ($batch) => $this->payload($batch, $manage))])->header('Cache-Control', 'private, no-store');
     }
@@ -154,7 +157,10 @@ class ClubSepaBatchController extends Controller
     public function cancel(Request $request, Club $club, ClubSepaBatch $batch, ClubSepaBatchService $service)
     {
         $this->access($request, $club, true, $batch);
-        $data = $request->validate(['reason' => ['required', 'string', 'max:2000', 'regex:/\S/u']]);
+        $data = $request->validate([
+            'confirmed' => ['required', 'accepted'],
+            'reason' => ['required', 'string', 'max:2000', 'regex:/\S/u'],
+        ]);
 
         return response()->json(['data' => $this->payload($service->cancel($batch, $request->user(), $data['reason']))]);
     }
@@ -474,6 +480,8 @@ class ClubSepaBatchController extends Controller
             'id' => $batch->id, 'reference' => $batch->reference, 'status' => $batch->status,
             'created_by' => $batch->created_by, 'approved_by' => $batch->approved_by,
             'collection_date' => $batch->collection_date->toDateString(), 'notice_days' => $batch->notice_days,
+            'notice_deadline_on' => $batch->collection_date->copy()->subDays($batch->notice_days)->toDateString(),
+            'notice_window_open' => $batch->collection_date->gte(today()->addDays($batch->notice_days)),
             'approved_at' => $batch->approved_at?->toJSON(), 'notice_sent_on' => $batch->notice_sent_on?->toDateString(),
             'notice_channel' => $batch->notice_channel, 'notice_reference' => $batch->notice_reference,
             'exported_at' => $batch->exported_at?->toJSON(), 'cancelled_at' => $batch->cancelled_at?->toJSON(),
@@ -482,8 +490,9 @@ class ClubSepaBatchController extends Controller
             'creditor_name' => $batch->creditor_snapshot['sepa_account_holder'],
             'creditor_id' => $batch->creditor_snapshot['sepa_creditor_id'],
             'notices' => $batch->relationLoaded('notices') ? $batch->notices->map(fn ($notice) => [
-                'id' => $notice->id, 'status' => $notice->status,
-                'sent_at' => $notice->sent_at?->toJSON(), 'error_code' => $notice->error_code,
+                'id' => $notice->id, 'status' => $notice->hasInterruptedDispatch() ? 'uncertain' : $notice->status,
+                'sent_at' => $notice->sent_at?->toJSON(),
+                'error_code' => $notice->hasInterruptedDispatch() ? 'transport_uncertain' : $notice->error_code,
                 'message_id' => $notice->message_id,
                 'provider_status' => $notice->provider_status,
                 'delivered_at' => $notice->delivered_at?->toJSON(),
@@ -499,6 +508,7 @@ class ClubSepaBatchController extends Controller
                 'settlement' => $item->relationLoaded('settlement') ? $item->settlement : null,
                 'invoice' => $item->relationLoaded('invoice') && $item->invoice ? [
                     'id' => $item->invoice->id, 'number' => $item->invoice->number, 'amount' => $item->invoice->amount,
+                    'due_date' => $item->invoice->due_date?->toDateString(),
                     'status' => $item->invoice->status, ...$item->invoice->balancePayload(),
                 ] : null,
                 'payment_options' => $includeNoticeContent && $item->relationLoaded('invoice') && $item->invoice
