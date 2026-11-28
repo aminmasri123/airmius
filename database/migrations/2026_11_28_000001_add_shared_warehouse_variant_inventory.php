@@ -33,8 +33,9 @@ return new class extends Migration
         Schema::table('marketplace_product_inventories', fn (Blueprint $table) => $table->unique(['marketplace_product_id', 'commerce_warehouse_id', 'variant_key'], 'mpi_product_warehouse_variant_unique'));
         Schema::table('commerce_cart_items', function (Blueprint $table) {
             $table->string('variant_key', 64)->default('');
-            $table->dropUnique('commerce_cart_product_unique');
+            // InnoDB needs a cart-id index throughout the foreign-key lifetime.
             $table->unique(['commerce_cart_id', 'marketplace_product_id', 'variant_key'], 'commerce_cart_product_variant_unique');
+            $table->dropUnique('commerce_cart_product_unique');
         });
         Schema::table('commerce_order_items', function (Blueprint $table) {
             $table->string('variant_key', 64)->default('');

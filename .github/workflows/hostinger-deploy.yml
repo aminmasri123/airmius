@@ -13,7 +13,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  mysql-logistics:
+    if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: airmius_test
+          MARIADB_ROOT_PASSWORD: airmius_ci_only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql, intl, gd, zip
+          coverage: none
+      - name: Validate inventory migration and checkout on MariaDB
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: airmius_test
+          DB_USERNAME: root
+          DB_PASSWORD: airmius_ci_only
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate
+          vendor/bin/phpunit --filter 'MarketplaceLogisticsTest|MobileCommerceProductVariantsTest'
   release:
+    needs: mysql-logistics
     # Enable only after the production paths and SSH access have been verified.
     if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
