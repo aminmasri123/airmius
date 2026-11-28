@@ -119,6 +119,10 @@ jobs:
             rm -f ~/.ssh/deploy_key
           }
           trap cleanup EXIT
+          # Update only the schema-independent backup command before backing up the old release.
+          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            release/app/Console/Commands/CreateDatabaseBackup.php \
+            "$SSH_USER@$SSH_HOST:$WEB_ROOT/app/Console/Commands/CreateDatabaseBackup.php"
           "${SSH[@]}" "$SSH_USER@$SSH_HOST" "test -d '$DEPLOY_BASE' && test -f '$WEB_ROOT/artisan' && cd '$WEB_ROOT' && php artisan down --retry=30 && php artisan airmius:backup-database"
           # rsync compares both trees and transfers only changed/new files.
           # Production configuration and runtime data never come from GitHub.

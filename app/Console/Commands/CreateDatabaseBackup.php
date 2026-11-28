@@ -121,7 +121,7 @@ class CreateDatabaseBackup extends Command
                 (string) config('airmius_backup.mysqldump_binary', 'mysqldump'),
                 "--defaults-extra-file={$defaults}",
                 '--single-transaction', '--quick', '--routines', '--triggers', '--events',
-                '--hex-blob', '--set-gtid-purged=OFF', '--no-tablespaces',
+                '--hex-blob', '--loose-set-gtid-purged=OFF', '--no-tablespaces',
                 "--result-file={$target}", $database,
             ];
             $process = new Process($arguments);
