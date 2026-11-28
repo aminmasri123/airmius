@@ -29,5 +29,8 @@ jobs:
           scp -i ~/.ssh/deploy_key -P "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
             app/Console/Commands/CreateDatabaseBackup.php \
             "$SSH_USER@$SSH_HOST:$WEB_ROOT/app/Console/Commands/CreateDatabaseBackup.php"
+          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            scripts/deploy/initialize-logistics-backup.php \
+            "$SSH_USER@$SSH_HOST:$WEB_ROOT/storage/app/private/initialize-logistics-backup.php"
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "$SSH_USER@$SSH_HOST" "cd '$WEB_ROOT' && php artisan airmius:backup-database"
+            "$SSH_USER@$SSH_HOST" "cd '$WEB_ROOT' && php storage/app/private/initialize-logistics-backup.php '$WEB_ROOT'"
