@@ -28,6 +28,16 @@ const model = computed({
 })
 const selected = computed(() => rows.value.find(row => row.code === props.modelValue?.toUpperCase()))
 const filtered = computed(() => rows.value.filter(row => normalize([row.code, ...Object.values(row.names)].join(' ')).includes(normalize(query.value))).sort((a, b) => name(a).localeCompare(name(b), locale.value)))
+function mergeRows(remoteRows) {
+    const catalog = new Map(defaults.map(row => [row.code, row]))
+    for (const row of Array.isArray(remoteRows) ? remoteRows : []) {
+        const code = String(row?.code || '').trim().toUpperCase()
+        if (/^[A-Z]{2}$/.test(code) && row?.names && typeof row.names === 'object') {
+            catalog.set(code, { ...row, code })
+        }
+    }
+    return [...catalog.values()].sort((a, b) => a.code.localeCompare(b.code))
+}
 async function toggle() {
     open.value = !open.value
     query.value = ''
@@ -62,7 +72,7 @@ async function saveExtra() {
 onMounted(async () => {
     try {
         const response = await axios.get('/country-catalog')
-        rows.value = response.data.data
+        rows.value = mergeRows(response.data?.data)
         canManage.value = response.data.can_manage
     } catch { /* The bundled complete list remains available offline. */ }
 })
