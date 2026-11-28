@@ -1,3 +1,6 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:http/http.dart' as http;
+import '../core/sponsor_contract_client.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../widgets/airmius_form.dart';
@@ -59,10 +62,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
   Future<void> _openReview(JsonMap sponsor, bool canReview) async {
     final changed = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => SponsorProfileReviewScreen(
-        sponsor: sponsor,
-        canReview: canReview,
-      )),
+      MaterialPageRoute(
+        builder: (_) =>
+            SponsorProfileReviewScreen(sponsor: sponsor, canReview: canReview),
+      ),
     );
     if (changed == true && mounted) _reload();
   }
@@ -100,23 +103,29 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
     JsonMap? sponsor,
     bool allowGlobalScopes = false,
   }) async {
-    final payload = await showModalBottomSheet<JsonMap>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _SponsorEditorSheet(
-        clubs: clubs,
-        sponsor: sponsor,
-        allowGlobalScopes: allowGlobalScopes,
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _SponsorEditorScreen(
+          clubs: clubs,
+          sponsor: sponsor,
+          allowGlobalScopes: allowGlobalScopes,
+          client: _client,
+        ),
       ),
     );
-    if (payload == null || !mounted) return;
-    await _run(
-      () => sponsor == null
-          ? _client.createManagedSponsor(payload)
-          : _client.updateManagedSponsor(_adminInt(sponsor['id']), payload),
-      t(sponsor == null ? 'sponsorAdmin.created' : 'sponsorAdmin.updated'),
-    );
+    if (saved == true && mounted) {
+      _reload();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              sponsor == null ? 'sponsorAdmin.created' : 'sponsorAdmin.updated',
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _delete(JsonMap sponsor) async {
@@ -163,14 +172,21 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
     final budget = request['budget_cents'];
     final details = {
       'sponsorCockpit.packageName': _adminText(request['package_code']),
-      'sponsorCockpit.agreementMessage': _adminText(request['individual_offer_terms']),
-      'sponsorCockpit.rights': rights is List ? rights.whereType<String>().join('\n') : '',
+      'sponsorCockpit.agreementMessage': _adminText(
+        request['individual_offer_terms'],
+      ),
+      'sponsorCockpit.rights': rights is List
+          ? rights.whereType<String>().join('\n')
+          : '',
       'sponsorCockpit.start': date(request['starts_at']),
       'sponsorCockpit.end': date(request['ends_at']),
       'sponsorCockpit.renewalDeadline': date(request['renewal_deadline']),
       'outfitAdmin.noticeDays': _adminText(request['renewal_notice_days']),
       'sponsorCockpit.budget': budget is num
-          ? NumberFormat.currency(locale: locale, name: 'EUR').format(budget / 100)
+          ? NumberFormat.currency(
+              locale: locale,
+              name: 'EUR',
+            ).format(budget / 100)
           : '',
       'sponsorAdmin.contractVersion': _adminText(request['contract_version']),
     };
@@ -191,7 +207,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(t(entry.key), style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text(
+                        t(entry.key),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                       SelectableText(entry.value),
                     ],
                   ),
@@ -205,7 +224,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 10,
+                    ),
                   ),
                   onPressed: () => Navigator.pop(dialogContext, false),
                   child: Text(
@@ -219,7 +241,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 10,
+                    ),
                   ),
                   onPressed: () => Navigator.pop(dialogContext, true),
                   child: Text(
@@ -318,20 +343,23 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(
-                    snapshot.error is AirmiusApiException
-                        ? (snapshot.error as AirmiusApiException).userMessage
-                        : 'Sponsorverwaltung konnte nicht geladen werden.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  AirmiusButton(
-                    label: t('sponsorAdmin.retry'),
-                    icon: Icons.refresh_outlined,
-                    onPressed: _reload,
-                  ),
-                ]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      snapshot.error is AirmiusApiException
+                          ? (snapshot.error as AirmiusApiException).userMessage
+                          : 'Sponsorverwaltung konnte nicht geladen werden.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    AirmiusButton(
+                      label: t('sponsorAdmin.retry'),
+                      icon: Icons.refresh_outlined,
+                      onPressed: _reload,
+                    ),
+                  ],
+                ),
               ),
             );
           }
@@ -347,18 +375,24 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
           final partnershipRequests = _adminList(
             snapshot.data?['partnership_requests'],
           );
-          if (!_openedInitialPartnership && widget.initialPartnershipId != null) {
+          if (!_openedInitialPartnership &&
+              widget.initialPartnershipId != null) {
             _openedInitialPartnership = true;
-            final request = partnershipRequests.where(
-              (item) => _adminInt(item['id']) == widget.initialPartnershipId,
-            ).firstOrNull;
+            final request = partnershipRequests
+                .where(
+                  (item) =>
+                      _adminInt(item['id']) == widget.initialPartnershipId,
+                )
+                .firstOrNull;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
               if (request != null) {
                 _openPartnership(request);
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(t('sponsorAdmin.partnershipUnavailable'))),
+                  SnackBar(
+                    content: Text(t('sponsorAdmin.partnershipUnavailable')),
+                  ),
                 );
               }
             });
@@ -371,7 +405,11 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
           final canReview = _adminBool(capabilities['review']);
           if (!_openedInitialReview && widget.initialSponsorId != null) {
             _openedInitialReview = true;
-            final target = sponsors.where((item) => _adminInt(item['id']) == widget.initialSponsorId).firstOrNull;
+            final target = sponsors
+                .where(
+                  (item) => _adminInt(item['id']) == widget.initialSponsorId,
+                )
+                .firstOrNull;
             if (target != null) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) _openReview(target, canReview);
@@ -448,11 +486,16 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
                               onPressed: () => showDialog<void>(
                                 context: context,
                                 builder: (dialogContext) => AlertDialog(
-                                  title: Text(t('sponsorAdmin.partnershipHelpTitle')),
-                                  content: Text(t('sponsorAdmin.partnershipHelpBody')),
+                                  title: Text(
+                                    t('sponsorAdmin.partnershipHelpTitle'),
+                                  ),
+                                  content: Text(
+                                    t('sponsorAdmin.partnershipHelpBody'),
+                                  ),
                                   actions: [
                                     TextButton(
-                                      onPressed: () => Navigator.pop(dialogContext),
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext),
                                       child: Text(t('common.close')),
                                     ),
                                   ],
@@ -469,11 +512,17 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
                             child: ListTile(
                               title: Text(
                                 _partnershipTitle(request),
-                                style: const TextStyle(fontWeight: FontWeight.w900),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
-                              subtitle: Text(t('sponsorAdmin.partnershipDetails')),
+                              subtitle: Text(
+                                t('sponsorAdmin.partnershipDetails'),
+                              ),
                               trailing: const Icon(Icons.chevron_right),
-                              onTap: _busy ? null : () => _openPartnership(request),
+                              onTap: _busy
+                                  ? null
+                                  : () => _openPartnership(request),
                             ),
                           ),
                         ),
@@ -579,11 +628,16 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
                               spacing: 10,
                               runSpacing: 10,
                               children: [
-                                if (_adminText(sponsor['verification_status']) == 'pending_review')
+                                if (_adminText(
+                                      sponsor['verification_status'],
+                                    ) ==
+                                    'pending_review')
                                   AirmiusButton(
                                     label: 'Änderungen prüfen',
                                     icon: Icons.fact_check_outlined,
-                                    onPressed: _busy ? null : () => _openReview(sponsor, canReview),
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _openReview(sponsor, canReview),
                                   ),
                                 if (_adminBool(sponsor['can_edit']))
                                   AirmiusButton(
@@ -623,23 +677,28 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
   }
 }
 
-class _SponsorEditorSheet extends StatefulWidget {
-  const _SponsorEditorSheet({
+class _SponsorEditorScreen extends StatefulWidget {
+  const _SponsorEditorScreen({
     required this.clubs,
     required this.allowGlobalScopes,
+    required this.client,
     this.sponsor,
   });
 
   final List<JsonMap> clubs;
   final bool allowGlobalScopes;
+  final AirmiusApiClient client;
   final JsonMap? sponsor;
 
   @override
-  State<_SponsorEditorSheet> createState() => _SponsorEditorSheetState();
+  State<_SponsorEditorScreen> createState() => _SponsorEditorScreenState();
 }
 
-class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
+class _SponsorEditorScreenState extends State<_SponsorEditorScreen> {
   final _formKey = GlobalKey<FormState>();
+  bool _saving = false;
+  String? _saveError;
+  PlatformFile? _contractFile;
   late final TextEditingController _name;
   late final TextEditingController _legalName;
   late final TextEditingController _country;
@@ -664,8 +723,12 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
     final sponsor = widget.sponsor ?? const <String, dynamic>{};
     _name = TextEditingController(text: _adminText(sponsor['name']));
     _legalName = TextEditingController(text: _adminText(sponsor['legal_name']));
-    _country = TextEditingController(text: _adminText(sponsor['country_code'], fallback: 'DE'));
-    _registration = TextEditingController(text: _adminText(sponsor['registration_number']));
+    _country = TextEditingController(
+      text: _adminText(sponsor['country_code'], fallback: 'DE'),
+    );
+    _registration = TextEditingController(
+      text: _adminText(sponsor['registration_number']),
+    );
     _vat = TextEditingController(text: _adminText(sponsor['vat_id']));
     _contact = TextEditingController(text: _adminText(sponsor['contact_name']));
     _email = TextEditingController(text: _adminText(sponsor['email']));
@@ -673,7 +736,10 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
     _logoLight = TextEditingController(text: _adminText(sponsor['logo_light']));
     _logoDark = TextEditingController(text: _adminText(sponsor['logo_dark']));
     _amount = TextEditingController(text: _adminText(sponsor['amount']));
-    _scope = _adminText(sponsor['scope'], fallback: 'club');
+    _scope = _adminText(
+      sponsor['scope'],
+      fallback: widget.allowGlobalScopes ? 'platform' : 'club',
+    );
     _clubId = _adminNullableInt(sponsor['club_id']);
     _starts = DateTime.tryParse(_adminText(sponsor['starts_at']));
     _ends = DateTime.tryParse(_adminText(sponsor['ends_at']));
@@ -718,7 +784,66 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
     });
   }
 
-  void _submit() {
+  Future<void> _pickContract() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'doc', 'docx'],
+        withData: true,
+      );
+      if (result == null || !mounted) return;
+      if (result.files.single.size > 20 * 1024 * 1024) {
+        setState(
+          () => _saveError = 'Der Vertrag darf maximal 20 MB groß sein.',
+        );
+        return;
+      }
+      setState(() {
+        _contractFile = result.files.single;
+        _saveError = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saveError = 'Datei konnte nicht geöffnet werden.');
+      }
+    }
+  }
+
+  Future<void> _downloadContract() async {
+    try {
+      final api = widget.client;
+      final base = Uri.parse(api.baseUrl);
+      var prefix = base.path;
+      while (prefix.endsWith('/')) {
+        prefix = prefix.substring(0, prefix.length - 1);
+      }
+      if (prefix == '/api' || prefix == '/api/v1') prefix = '';
+      final path =
+          '$prefix/api/v1/sponsor-management/${widget.sponsor!['id']}/contract';
+      final response = await http
+          .get(
+            base.replace(path: path, query: '', fragment: ''),
+            headers: {
+              if (api.token != null) 'Authorization': 'Bearer ${api.token}',
+            },
+          )
+          .timeout(const Duration(seconds: 60));
+      if (response.statusCode != 200) throw StateError('Download failed');
+      await FilePicker.platform.saveFile(
+        fileName: widget.sponsor!['contract_file_name'].toString(),
+        bytes: response.bodyBytes,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _saveError = 'Vertrag konnte nicht heruntergeladen werden.',
+        );
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
     if (_scope == 'club' && _clubId == null) {
       ScaffoldMessenger.of(
@@ -726,7 +851,7 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
       ).showSnackBar(SnackBar(content: Text(t('sponsorAdmin.clubRequired'))));
       return;
     }
-    Navigator.pop(context, {
+    final payload = <String, dynamic>{
       'scope': _scope,
       'club_id': _scope == 'club' ? _clubId : null,
       'name': _name.text.trim(),
@@ -742,173 +867,259 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
       'amount': double.tryParse(_amount.text.replaceAll(',', '.')),
       'starts_at': _dateString(_starts),
       'ends_at': _dateString(_ends),
+    };
+    setState(() {
+      _saving = true;
+      _saveError = null;
     });
+    try {
+      final id = widget.sponsor == null
+          ? null
+          : _adminInt(widget.sponsor!['id']);
+      if (_contractFile != null) {
+        await saveSponsorWithContract(
+          widget.client,
+          payload,
+          id,
+          _contractFile!,
+        );
+      } else if (id == null) {
+        await widget.client.createManagedSponsor(payload);
+      } else {
+        await widget.client.updateManagedSponsor(id, payload);
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _saveError = error is AirmiusApiException
+              ? error.userMessage
+              : 'Speichern fehlgeschlagen. Bitte erneut versuchen.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.95,
-      minChildSize: 0.7,
-      maxChildSize: 0.98,
-      builder: (context, controller) => AirmiusForm(
-        key: _formKey,
-        child: SingleChildScrollView(
-          controller: controller,
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            24 + MediaQuery.viewInsetsOf(context).bottom,
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            t(
+              widget.sponsor == null
+                  ? 'sponsorAdmin.createTitle'
+                  : 'sponsorAdmin.editTitle',
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      t(
-                        widget.sponsor == null
-                            ? 'sponsorAdmin.createTitle'
-                            : 'sponsorAdmin.editTitle',
-                      ),
-                      style: TextStyle(
-                        color: airmiusTextColor(context),
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
+        ),
+        body: AirmiusForm(
+          key: _formKey,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              24 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t(
+                          widget.sponsor == null
+                              ? 'sponsorAdmin.createTitle'
+                              : 'sponsorAdmin.editTitle',
+                        ),
+                        style: TextStyle(
+                          color: airmiusTextColor(context),
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
+                    IconButton(
+                      tooltip: t('close'),
+                      onPressed: _saving ? null : () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _scope,
+                  decoration: InputDecoration(
+                    labelText: t('sponsorAdmin.scope'),
                   ),
-                  IconButton(
-                    tooltip: t('close'),
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _scope,
-                decoration: InputDecoration(labelText: t('sponsorAdmin.scope')),
-                items:
-                    (widget.allowGlobalScopes
-                            ? ['club', 'platform', 'outfit_subscription']
-                            : ['club'])
+                  items:
+                      (widget.allowGlobalScopes
+                              ? ['club', 'platform', 'outfit_subscription']
+                              : ['club'])
+                          .map(
+                            (scope) => DropdownMenuItem(
+                              value: scope,
+                              child: Text(t('sponsors.scope.$scope')),
+                            ),
+                          )
+                          .toList(),
+                  onChanged: (value) =>
+                      setState(() => _scope = value ?? 'club'),
+                ),
+                if (_scope == 'club') ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: _clubId,
+                    decoration: InputDecoration(
+                      labelText: t('sponsorAdmin.club'),
+                    ),
+                    items: widget.clubs
                         .map(
-                          (scope) => DropdownMenuItem(
-                            value: scope,
-                            child: Text(t('sponsors.scope.$scope')),
+                          (club) => DropdownMenuItem(
+                            value: _adminInt(club['id']),
+                            child: Text(_adminText(club['name'])),
                           ),
                         )
                         .toList(),
-                onChanged: (value) => setState(() => _scope = value ?? 'club'),
-              ),
-              if (_scope == 'club') ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  initialValue: _clubId,
-                  decoration: InputDecoration(
-                    labelText: t('sponsorAdmin.club'),
-                  ),
-                  items: widget.clubs
-                      .map(
-                        (club) => DropdownMenuItem(
-                          value: _adminInt(club['id']),
-                          child: Text(_adminText(club['name'])),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) => setState(() => _clubId = value),
-                ),
-              ],
-              const SizedBox(height: 12),
-              _SponsorField(
-                controller: _name,
-                label: t('sponsorAdmin.name'),
-                required: true,
-              ),
-              const SizedBox(height: 12),
-              _SponsorField(controller: _legalName, label: 'Rechtlicher Unternehmensname'),
-              const SizedBox(height: 12),
-              CountryField(controller: _country, label: 'Land', required: true),
-              const SizedBox(height: 12),
-              _SponsorField(controller: _registration, label: 'Registernummer'),
-              const SizedBox(height: 12),
-              _SponsorField(controller: _vat, label: 'USt-IdNr.'),
-              const SizedBox(height: 12),
-              _SponsorField(
-                controller: _contact,
-                label: t('sponsorAdmin.contact'),
-              ),
-              const SizedBox(height: 12),
-              _SponsorField(
-                controller: _email,
-                label: t('sponsorAdmin.email'),
-                keyboardType: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 12),
-              _SponsorField(
-                controller: _website,
-                label: t('sponsorAdmin.website'),
-                keyboardType: TextInputType.url,
-              ),
-              const SizedBox(height: 12),
-              _SponsorField(
-                controller: _amount,
-                label: t('sponsorAdmin.amount'),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _SponsorField(
-                controller: _logoLight,
-                label: t('sponsorAdmin.logoLight'),
-                keyboardType: TextInputType.url,
-              ),
-              const SizedBox(height: 12),
-              _SponsorField(
-                controller: _logoDark,
-                label: t('sponsorAdmin.logoDark'),
-                keyboardType: TextInputType.url,
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _pickDate(true),
-                      icon: const Icon(Icons.date_range_outlined),
-                      label: Text(
-                        _starts == null
-                            ? t('sponsorAdmin.start')
-                            : _dateString(_starts)!,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _pickDate(false),
-                      icon: const Icon(Icons.event_busy_outlined),
-                      label: Text(
-                        _ends == null
-                            ? t('sponsorAdmin.end')
-                            : _dateString(_ends)!,
-                      ),
-                    ),
+                    onChanged: (value) => setState(() => _clubId = value),
                   ),
                 ],
-              ),
-              const SizedBox(height: 18),
-              AirmiusButton(
-                label: t('save'),
-                icon: Icons.save_outlined,
-                onPressed: _submit,
-              ),
-            ],
+                const SizedBox(height: 12),
+                _SponsorField(
+                  controller: _name,
+                  label: t('sponsorAdmin.name'),
+                  required: true,
+                ),
+                const SizedBox(height: 12),
+                _SponsorField(
+                  controller: _legalName,
+                  label: 'Rechtlicher Unternehmensname',
+                ),
+                const SizedBox(height: 12),
+                CountryField(
+                  controller: _country,
+                  label: 'Land',
+                  required: true,
+                ),
+                const SizedBox(height: 12),
+                _SponsorField(
+                  controller: _registration,
+                  label: 'Registernummer',
+                ),
+                const SizedBox(height: 12),
+                _SponsorField(controller: _vat, label: 'USt-IdNr.'),
+                const SizedBox(height: 12),
+                _SponsorField(
+                  controller: _contact,
+                  label: t('sponsorAdmin.contact'),
+                ),
+                const SizedBox(height: 12),
+                _SponsorField(
+                  controller: _email,
+                  label: t('sponsorAdmin.email'),
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                const SizedBox(height: 12),
+                _SponsorField(
+                  controller: _website,
+                  label: t('sponsorAdmin.website'),
+                  keyboardType: TextInputType.url,
+                ),
+                const SizedBox(height: 12),
+                _SponsorField(
+                  controller: _amount,
+                  label: t('sponsorAdmin.amount'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _SponsorField(
+                  controller: _logoLight,
+                  label: t('sponsorAdmin.logoLight'),
+                  keyboardType: TextInputType.url,
+                ),
+                const SizedBox(height: 12),
+                _SponsorField(
+                  controller: _logoDark,
+                  label: t('sponsorAdmin.logoDark'),
+                  keyboardType: TextInputType.url,
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _pickDate(true),
+                        icon: const Icon(Icons.date_range_outlined),
+                        label: Text(
+                          _starts == null
+                              ? t('sponsorAdmin.start')
+                              : _dateString(_starts)!,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _pickDate(false),
+                        icon: const Icon(Icons.event_busy_outlined),
+                        label: Text(
+                          _ends == null
+                              ? t('sponsorAdmin.end')
+                              : _dateString(_ends)!,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _pickContract,
+                  icon: const Icon(Icons.attach_file),
+                  label: Text(
+                    _contractFile?.name ?? 'Partnerschaftsvertrag hochladen',
+                  ),
+                ),
+                const Text('PDF, DOC oder DOCX, maximal 20 MB.'),
+                if (_contractFile != null)
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() => _contractFile = null),
+                    child: const Text('Auswahl entfernen'),
+                  ),
+                if (widget.sponsor?['contract_file_name'] != null)
+                  TextButton.icon(
+                    onPressed: _saving ? null : _downloadContract,
+                    icon: const Icon(Icons.download),
+                    label: Text(
+                      widget.sponsor!['contract_file_name'].toString(),
+                    ),
+                  ),
+                if (_saveError != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      '$_saveError\nDeine Eingaben bleiben erhalten.',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                if (_saving) const LinearProgressIndicator(),
+                AirmiusButton(
+                  label: t('save'),
+                  icon: Icons.save_outlined,
+                  onPressed: _saving ? null : _submit,
+                ),
+              ],
+            ),
           ),
         ),
       ),

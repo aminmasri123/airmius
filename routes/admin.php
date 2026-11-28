@@ -209,6 +209,9 @@ Route::middleware([
 
     // SPONSORS
     Route::get('/admin/sponsors', [SponsorController::class, 'index'])->name('sponsors.index');
+    Route::get('/admin/sponsors/create', [SponsorController::class, 'create'])->name('sponsors.create');
+    Route::get('/admin/sponsors/{sponsor}/edit', [SponsorController::class, 'edit'])->name('sponsors.edit');
+    Route::get('/admin/sponsors/{sponsor}/contract', [SponsorController::class, 'downloadContract'])->name('sponsors.contract');
     Route::post('/admin/sponsors', [SponsorController::class, 'store'])->name('sponsors.store');
     Route::put('/admin/sponsors/{sponsor}', [SponsorController::class, 'update'])->name('sponsors.update');
     Route::post('/admin/sponsors/{sponsor}/review', [SponsorController::class, 'review'])->name('sponsors.review');

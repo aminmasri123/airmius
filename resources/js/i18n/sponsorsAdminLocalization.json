@@ -69,7 +69,11 @@
     "delete_title": "Sponsor löschen",
     "delete_body": "Dieser Sponsor wird dauerhaft gelöscht. Gib zur Bestätigung",
     "delete_placeholder": "delete",
-    "delete_confirm": "Endgültig löschen"
+    "delete_confirm": "Endgültig löschen",
+    "contract_title": "Partnerschaftsvertrag",
+    "contract_help": "PDF, DOC oder DOCX, maximal 20 MB.",
+    "contract_download": "{name} herunterladen",
+    "save_failed": "Speichern fehlgeschlagen. Deine Eingaben bleiben erhalten."
   },
   "en": {
     "page_title": "Sponsors",
@@ -141,7 +145,11 @@
     "delete_title": "Delete sponsor",
     "delete_body": "This sponsor will be permanently deleted. Enter",
     "delete_placeholder": "delete",
-    "delete_confirm": "Delete permanently"
+    "delete_confirm": "Delete permanently",
+    "contract_title": "Partnership agreement",
+    "contract_help": "PDF, DOC or DOCX, up to 20 MB.",
+    "contract_download": "Download {name}",
+    "save_failed": "Saving failed. Your entries have been kept."
   },
   "fr": {
     "page_title": "Sponsors",
@@ -213,7 +221,11 @@
     "delete_title": "Supprimer le sponsor",
     "delete_body": "Ce sponsor sera supprimé définitivement. Saisissez",
     "delete_placeholder": "delete",
-    "delete_confirm": "Supprimer définitivement"
+    "delete_confirm": "Supprimer définitivement",
+    "contract_title": "Contrat de partenariat",
+    "contract_help": "PDF, DOC ou DOCX, 20 Mo maximum.",
+    "contract_download": "Télécharger {name}",
+    "save_failed": "Échec de l’enregistrement. Vos saisies sont conservées."
   },
   "ar": {
     "page_title": "الرعاة",
@@ -285,6 +297,10 @@
     "delete_title": "حذف الراعي",
     "delete_body": "سيُحذف هذا الراعي نهائياً. أدخل",
     "delete_placeholder": "delete",
-    "delete_confirm": "حذف نهائي"
+    "delete_confirm": "حذف نهائي",
+    "contract_title": "عقد الشراكة",
+    "contract_help": "PDF أو DOC أو DOCX، بحد أقصى 20 ميغابايت.",
+    "contract_download": "تنزيل {name}",
+    "save_failed": "تعذر الحفظ. تم الاحتفاظ بإدخالاتك."
   }
 }

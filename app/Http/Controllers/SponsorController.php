@@ -7,6 +7,7 @@ use App\Models\Sponsor;
 use App\Models\SponsorPartnership;
 use App\Services\PlanFeatureService;
 use App\Services\RevenueTrustService;
+use App\Services\SponsorContractFileService;
 use App\Services\SponsorPartnershipService;
 use App\Services\SponsorProfileReviewNotifier;
 use App\Services\SponsorProfileReviewService;
@@ -83,6 +84,7 @@ class SponsorController extends Controller
                     'logo' => $sponsor->logo,
                     'logo_light' => $sponsor->logo_light,
                     'logo_dark' => $sponsor->logo_dark,
+                    'contract_file_name' => $sponsor->contract_file_name,
                     'logo_url' => UploadStorage::url($sponsor->logo),
                     'logo_light_url' => UploadStorage::url($sponsor->logo_light ?: $sponsor->logo),
                     'logo_dark_url' => UploadStorage::url($sponsor->logo_dark ?: $sponsor->logo_light ?: $sponsor->logo),
@@ -162,6 +164,39 @@ class SponsorController extends Controller
         return back()->with('success', __('sponsor.partnership.decided'));
     }
 
+    public function downloadContract(Request $request, Sponsor $sponsor)
+    {
+        abort_unless($this->canManageGlobal($request), 403);
+
+        return app(SponsorContractFileService::class)->download($sponsor);
+    }
+
+    public function create(Request $request)
+    {
+        return $this->editor($request);
+    }
+
+    public function edit(Request $request, Sponsor $sponsor)
+    {
+        return $this->editor($request, $sponsor);
+    }
+
+    private function editor(Request $request, ?Sponsor $sponsor = null)
+    {
+        abort_unless($this->canManageGlobal($request), 403);
+
+        return Inertia::render('Auth/Dashboard/Sponsors/Edit', [
+            'sponsor' => $sponsor ? array_merge($sponsor->only(['id', 'scope', 'club_id', 'name', 'legal_name', 'country_code', 'registration_number', 'vat_id', 'contact_name', 'email', 'website', 'logo', 'logo_light', 'logo_dark', 'amount', 'contract_file_name']), [
+                'starts_at' => $sponsor->starts_at?->toDateString(),
+                'ends_at' => $sponsor->ends_at?->toDateString(),
+            ]) : null,
+            'initialScope' => in_array($request->input('scope'), ['platform', 'outfit_subscription', 'club']) ? $request->input('scope') : 'platform',
+            'clubs' => Club::query()->with('currentSubscription.plan')->select(['id', 'name'])->orderBy('name')->get()->map(fn (Club $club) => [
+                'id' => $club->id, 'name' => $club->name, 'capabilities' => $this->planFeatures->capabilities($club),
+            ]),
+        ]);
+    }
+
     public function store(Request $request)
     {
         abort_unless($this->canManageGlobal($request), 403);
@@ -182,9 +217,9 @@ class SponsorController extends Controller
             $data['verified_at'] = now();
         }
 
-        Sponsor::create($data);
+        app(SponsorContractFileService::class)->save(new Sponsor, $data);
 
-        return back()->with('success', __('sponsor.flash.created'));
+        return to_route('sponsors.index')->with('success', __('sponsor.flash.created'));
     }
 
     public function update(Request $request, Sponsor $sponsor)
@@ -216,14 +251,14 @@ class SponsorController extends Controller
             $data['verified_at'] = null;
         }
 
-        $sponsor->update($data);
+        app(SponsorContractFileService::class)->save($sponsor, $data);
         $sponsor->refresh();
         if (in_array($sponsor->verification_status, ['verified', 'rejected'], true)
             && ($previousStatus !== $sponsor->verification_status || $previousNote !== $sponsor->verification_note)) {
             $this->profileReviewNotifier->reviewDecided($sponsor);
         }
 
-        return back()->with('success', __('sponsor.flash.updated'));
+        return to_route('sponsors.index')->with('success', __('sponsor.flash.updated'));
     }
 
     public function destroy(Request $request, Sponsor $sponsor)
@@ -268,6 +303,7 @@ class SponsorController extends Controller
             'amount' => ['nullable', 'numeric', 'min:0'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'contract_file' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:20480'],
         ]);
 
         if (filled($data['country_code'] ?? null)) {
@@ -290,11 +326,11 @@ class SponsorController extends Controller
 
     private function normalizeLogos(array $data): array
     {
-        $fallback = $data['logo'] ?: ($data['logo_light'] ?? null) ?: ($data['logo_dark'] ?? null);
+        $fallback = ($data['logo'] ?? null) ?: ($data['logo_light'] ?? null) ?: ($data['logo_dark'] ?? null);
 
         $data['logo'] = $fallback;
-        $data['logo_light'] = $data['logo_light'] ?: $fallback;
-        $data['logo_dark'] = $data['logo_dark'] ?: $data['logo_light'];
+        $data['logo_light'] = ($data['logo_light'] ?? null) ?: $fallback;
+        $data['logo_dark'] = ($data['logo_dark'] ?? null) ?: $data['logo_light'];
 
         return $data;
     }

@@ -594,6 +594,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/sponsor-inquiries/{inquiry}/respond', [SponsorInquiryController::class, 'respond'])->name('sponsor-inquiries.respond');
         Route::delete('/sponsor-inquiries/{inquiry}/recipient', [SponsorInquiryController::class, 'destroyForSponsor'])->name('sponsor-inquiries.recipient.destroy');
         Route::delete('/sponsor-inquiries/{inquiry}', [SponsorInquiryController::class, 'withdraw'])->name('sponsor-inquiries.withdraw');
+        Route::get('/sponsor-management/{sponsor}/contract', [SponsorManagementController::class, 'downloadContract'])->name('sponsor-management.contract');
         Route::post('/sponsor-management', [SponsorManagementController::class, 'store'])->name('sponsor-management.store');
         Route::put('/sponsor-management/{sponsor}', [SponsorManagementController::class, 'update'])->name('sponsor-management.update');
         Route::post('/sponsor-management/{sponsor}/review', [SponsorManagementController::class, 'review'])->name('sponsor-management.review');

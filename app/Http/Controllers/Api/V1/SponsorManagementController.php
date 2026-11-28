@@ -9,6 +9,7 @@ use App\Models\SponsorDeliverable;
 use App\Models\SponsorPartnership;
 use App\Services\PlanFeatureService;
 use App\Services\RevenueTrustService;
+use App\Services\SponsorContractFileService;
 use App\Services\SponsorPartnershipService;
 use App\Services\SponsorProfileReviewNotifier;
 use App\Services\SponsorProfileReviewService;
@@ -138,6 +139,13 @@ class SponsorManagementController extends Controller
         ]);
     }
 
+    public function downloadContract(Request $request, Sponsor $sponsor)
+    {
+        abort_unless($this->canEditSponsor($request, $sponsor), 403);
+
+        return app(SponsorContractFileService::class)->download($sponsor);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $this->authorizeManagement($request);
@@ -150,7 +158,7 @@ class SponsorManagementController extends Controller
             $data['verified_by'] = $request->user()->id;
             $data['verified_at'] = now();
         }
-        $sponsor = Sponsor::query()->create($data);
+        $sponsor = app(SponsorContractFileService::class)->save(new Sponsor, $data);
 
         return response()->json([
             'message' => __('sponsor.flash.created'),
@@ -181,7 +189,7 @@ class SponsorManagementController extends Controller
             $data['verified_by'] = null;
             $data['verified_at'] = null;
         }
-        $sponsor->update($data);
+        app(SponsorContractFileService::class)->save($sponsor, $data);
         $sponsor->refresh();
         if (in_array($sponsor->verification_status, ['verified', 'rejected'], true)
             && ($previousStatus !== $sponsor->verification_status || $previousNote !== $sponsor->verification_note)) {
@@ -246,6 +254,7 @@ class SponsorManagementController extends Controller
             'contract_approval_status' => ['nullable', Rule::in(['draft', 'pending_review', 'approved', 'rejected'])],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'contract_file' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:20480'],
         ]);
     }
 
@@ -343,6 +352,7 @@ class SponsorManagementController extends Controller
             'website' => $sponsor->website,
             'logo_light' => $sponsor->logo_light,
             'logo_dark' => $sponsor->logo_dark,
+            'contract_file_name' => $sponsor->contract_file_name,
             'logo_url' => UploadStorage::url($sponsor->logo),
             'amount' => $sponsor->amount,
             'package_code' => $sponsor->package_code,

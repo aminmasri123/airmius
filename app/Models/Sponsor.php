@@ -10,6 +10,8 @@ class Sponsor extends Model
 {
     use HasFactory;
 
+    protected $hidden = ['contract_file_path', 'contract_file_name'];
+
     protected $fillable = [
         'club_id',
         'owner_user_id',
@@ -38,6 +40,8 @@ class Sponsor extends Model
         'package_code',
         'rights_package',
         'individual_offer_terms',
+        'contract_file_path',
+        'contract_file_name',
         'contract_version',
         'renewal_notice_days',
         'renewal_deadline',
