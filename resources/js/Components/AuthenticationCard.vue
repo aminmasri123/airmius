@@ -9,7 +9,7 @@
                 <slot name="logo" />
             </div>
 
-            <div class="surface-card w-full sm:max-w-md mt-6 px-6 py-5 overflow-hidden">
+            <div class="surface-card w-full sm:max-w-md mt-6 px-6 py-5 overflow-visible">
                 <slot />
             </div>
         </div>

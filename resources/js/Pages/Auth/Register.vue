@@ -85,7 +85,7 @@ const goBack = () => {
 
     <div class="min-h-screen flex flex-col bg-bg text-primary md:flex-row">
         <div class="flex min-h-screen w-full items-start justify-center overflow-y-auto px-4 py-6 sm:px-8 md:w-1/2 lg:w-[46%] lg:px-8 xl:px-12">
-            <div class="surface-card my-2 w-full max-w-2xl overflow-hidden px-6 py-6 sm:px-8 lg:my-6 lg:px-10 lg:py-7">
+            <div class="surface-card my-2 w-full max-w-2xl overflow-visible px-6 py-6 sm:px-8 lg:my-6 lg:px-10 lg:py-7">
                 <div class="mx-auto h-28 w-44 sm:h-32 sm:w-52">
                     <AuthenticationCardLogo />
                 </div>

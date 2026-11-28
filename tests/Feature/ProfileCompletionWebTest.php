@@ -17,9 +17,13 @@ class ProfileCompletionWebTest extends TestCase
     {
         $source = file_get_contents(resource_path('js/Pages/Auth/CompleteProfile.vue'));
         $countrySelect = file_get_contents(resource_path('js/Components/CountrySelect.vue'));
+        $authenticationCard = file_get_contents(resource_path('js/Components/AuthenticationCard.vue'));
+        $register = file_get_contents(resource_path('js/Pages/Auth/Register.vue'));
 
         $this->assertStringContainsString("form.country = String(form.country || 'DE').trim().toUpperCase()", $source);
         $this->assertStringContainsString('<select v-model="model"', $countrySelect);
+        $this->assertStringContainsString('sm:max-w-md mt-6 px-6 py-5 overflow-visible', $authenticationCard);
+        $this->assertStringContainsString('max-w-2xl overflow-visible', $register);
     }
 
     public function test_pending_child_can_open_and_save_profile_then_reach_parental_consent(): void
