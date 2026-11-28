@@ -1,6 +1,6 @@
 ﻿<script setup>
 import { computed, ref } from 'vue'
-import { useForm } from '@inertiajs/vue3'
+import { Link, useForm } from '@inertiajs/vue3'
 
 const props = defineProps({
     products: { type: Array, default: () => [] },
@@ -182,6 +182,7 @@ const emit = defineEmits([
                         <option value="published">Freigegeben</option>
                         <option value="archived">Archiviert</option>
                     </select>
+                    <Link :href="route('auth.commerce.my-products.logistics', product.id)" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">Bestand und Versand</Link>
                     <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="emit('open-edit-product', product)">Bearbeiten</button>
                     <button type="button" class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="emit('update-product-status', product, 'rejected')">Ablehnen</button>
                     <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger/10" @click="emit('open-delete-product', product)">Löschen</button>

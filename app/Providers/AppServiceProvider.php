@@ -84,6 +84,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(\App\Services\Shipping\ShippingProvider::class, \App\Services\Shipping\ManualShippingProvider::class);
         $this->app->scoped(RequestPerformanceTracker::class);
     }
 

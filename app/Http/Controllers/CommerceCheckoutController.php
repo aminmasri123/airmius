@@ -867,6 +867,8 @@ class CommerceCheckoutController extends Controller
             'shipping_address_label' => ['nullable', 'string', 'max:80'],
             'coupon_code' => ['nullable', 'string', 'max:40'],
         ]);
+        $request->validate(['variant_key' => ['nullable', 'string', 'max:64']]);
+        $product = $product->forVariant($request->input('variant_key'));
         $quantity = (int) ($data['quantity'] ?? 1);
         $shippingAddress = $this->checkoutPayload->shippingAddressForAuthenticatedUser($request, $data);
         if (! $this->cartService->hasSellableStock($product, $shippingAddress['country'], $quantity)) {
@@ -883,6 +885,7 @@ class CommerceCheckoutController extends Controller
         ]);
         $quote = $this->cartService->quoteWithQuantity($quote, $quantity);
         $quote = $this->learningOrders->applyCoupon($product, $quote, $data['coupon_code'] ?? null);
+        $quote['variant_key'] = $product->getAttribute('selected_variant_key') ?? '';
         $quote['fulfillment_inventory'] = $fulfillmentInventory ? [
             'id' => $fulfillmentInventory->id,
             'commerce_warehouse_id' => $fulfillmentInventory->commerce_warehouse_id,
@@ -933,6 +936,8 @@ class CommerceCheckoutController extends Controller
             $product->status === 'published' && $product->moderation_status === 'approved',
             404,
         );
+        $request->validate(['variant_key' => ['nullable', 'string', 'max:64']]);
+        $product = $product->forVariant($request->input('variant_key'));
         $country = strtoupper((string) ($request->user()?->country ?: 'DE'));
         abort_unless($this->cartService->hasSellableStock($product, $country), 404);
 
@@ -942,7 +947,7 @@ class CommerceCheckoutController extends Controller
 
         $cart = $this->cartService->cartFor($request->user());
         $quantity = (int) ($data['quantity'] ?? 1);
-        $item = $cart->items()->firstOrNew(['marketplace_product_id' => $product->id]);
+        $item = $cart->items()->firstOrNew(['marketplace_product_id' => $product->id, 'variant_key' => $request->input('variant_key', '')]);
         $item->quantity = (int) $item->quantity + $quantity;
 
         if (! $this->cartService->hasSellableStock($product, $country, (int) $item->quantity)) {
@@ -1017,7 +1022,9 @@ class CommerceCheckoutController extends Controller
     {
         $data = $request->validate([
             'items' => ['present', 'array', 'max:50'],
-            'items.*.product_id' => ['required', 'integer', 'distinct'],
+            'items.*.product_id' => ['required', 'integer'],
+            'items.*.variant_key' => ['nullable', 'string', 'max:64'],
+            'items.*.cart_item_id' => ['nullable', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],
         ]);
         $products = MarketplaceProduct::query()->whereKey(collect($data['items'])->pluck('product_id'))
@@ -1033,14 +1040,14 @@ class CommerceCheckoutController extends Controller
         }
         $country = strtoupper($request->input('shipping_country', 'DE'));
         $items = collect($data['items'])->map(function ($entry) use ($products, $country) {
-            $product = $products->get($entry['product_id']);
+            $product = $products->get($entry['product_id'])?->forVariant($entry['variant_key'] ?? '');
             abort_unless($product && $product->status === 'published' && $product->moderation_status === 'approved'
                 && $this->cartService->hasSellableStock($product, $country, $entry['quantity']), 422, __('commerce.validation.product_unavailable', ['product' => $product?->title ?? '']));
             if ($product->learning_course_id) {
                 throw ValidationException::withMessages(['items' => 'Bitte melde dich für den Kauf eines Kurses an, damit er deinem Konto zugeordnet werden kann.']);
             }
-            $item = new CommerceCartItem(['marketplace_product_id' => $product->id, 'quantity' => $entry['quantity']]);
-            $item->id = $product->id;
+            $item = new CommerceCartItem(['marketplace_product_id' => $product->id, 'quantity' => $entry['quantity'], 'variant_key' => $entry['variant_key'] ?? '']);
+            $item->id = $entry['cart_item_id'] ?? $product->id;
             return $item->setRelation('product', $product);
         });
         return (new \App\Models\CommerceCart())->setRelation('items', $items);
@@ -1122,7 +1129,7 @@ class CommerceCheckoutController extends Controller
                 ->keyBy('id');
 
             foreach ($items as $item) {
-                $product = $products->get($item->marketplace_product_id);
+                $product = $products->get($item->marketplace_product_id)?->forVariant($item->variant_key);
                 abort_unless(
                     $product
                         && $product->status === 'published'
@@ -1465,6 +1472,8 @@ class CommerceCheckoutController extends Controller
             return;
         }
 
+        if ($product->shipping_rules !== null) return;
+
         $activeIds = [];
         $totalStock = 0;
         $countries = [];
@@ -1505,7 +1514,6 @@ class CommerceCheckoutController extends Controller
                 ],
                 [
                     'stock_quantity' => $stock,
-                    'reserved_quantity' => 0,
                     'low_stock_threshold' => max(0, (int) ($inventoryData['low_stock_threshold'] ?? 0)),
                     'lead_time_days' => ($inventoryData['lead_time_days'] ?? null) === null || $inventoryData['lead_time_days'] === ''
                         ? null
@@ -1882,7 +1890,7 @@ class CommerceCheckoutController extends Controller
         abort_unless($order->user_id === $request->user()->id, 403);
         abort_unless(in_array($order->type, ['marketplace_product', 'marketplace_cart'], true), 422, __('commerce.validation.marketplace_order_required'));
         abort_unless(in_array($order->status, ['pending', 'awaiting_transfer', 'completed'], true), 422, __('commerce.validation.order_not_cancellable'));
-        abort_if(in_array($order->shipping_status, ['shipped', 'delivered'], true), 422, __('commerce.validation.order_already_shipped'));
+        abort_if($order->items()->whereIn('shipping_status', ['shipped', 'delivered'])->exists() || in_array($order->shipping_status, ['shipped', 'delivered'], true), 422, __('commerce.validation.order_already_shipped'));
 
         $order->loadMissing(['items.orderable', 'orderable', 'user']);
         $hasShippableItems = $order->items->contains(fn (CommerceOrderItem $item) => (bool) $item->is_shippable);
@@ -4120,7 +4128,7 @@ class CommerceCheckoutController extends Controller
                         continue;
                     }
 
-                    abort_unless($this->cartService->hasSellableStock($product), 422, $product->title.' ist nicht mehr verfügbar.');
+                    abort_unless($item->stock_reserved || $this->cartService->hasSellableStock($product), 422, $product->title.' ist nicht mehr verfügbar.');
 
                     if (! (bool) $product->manages_stock) {
                         continue;
@@ -4131,13 +4139,22 @@ class CommerceCheckoutController extends Controller
                         $inventory = MarketplaceProductInventory::query()
                             ->where('marketplace_product_id', $product->id)
                             ->where('commerce_warehouse_id', $item->commerce_warehouse_id)
+                            ->where('variant_key', $item->variant_key ?? '')
                             ->lockForUpdate()
                             ->first();
 
-                        abort_unless($inventory && $inventory->availableQuantity() >= (int) $item->quantity, 422, $product->title.' ist nicht ausreichend im Zielland auf Lager.');
+                        abort_unless($inventory && ($item->stock_reserved ? $inventory->stock_quantity : $inventory->availableQuantity()) >= (int) $item->quantity, 422, $product->title.' ist nicht ausreichend im Zielland auf Lager.');
+                        if ($item->stock_reserved) {
+                            $inventory->decrement('reserved_quantity', (int) $item->quantity);
+                            $item->forceFill(['stock_reserved' => false])->save();
+                        }
                         $inventory->decrement('stock_quantity', (int) $item->quantity);
                         $inventory->refresh();
                         $stockAfter = $inventory->availableQuantity();
+                        $product->forceFill(['stock_quantity' => $product->inventories()->where('is_active', true)->sum('stock_quantity')])->save();
+                    } elseif ($item->variant_key) {
+                        $product->adjustLegacyVariantStock($item->variant_key, -1 * (int) $item->quantity);
+                        $stockAfter = $product->stock_quantity;
                     } else {
                         abort_if((int) $product->stock_quantity < (int) $item->quantity, 422, $product->title.' ist nicht ausreichend auf Lager.');
                         $product->decrement('stock_quantity', (int) $item->quantity);
@@ -4306,6 +4323,12 @@ class CommerceCheckoutController extends Controller
                 'title' => $item->title,
                 'sku' => $item->sku,
                 'quantity' => $item->quantity,
+                'variant_key' => $item->variant_key,
+                'warehouse_id' => $item->commerce_warehouse_id,
+                'shipping_status' => $item->shipping_status,
+                'shipping_carrier' => $item->shipping_carrier,
+                'tracking_number' => $item->tracking_number,
+                'tracking_url' => $item->tracking_url,
                 'total_cents' => $item->total_cents,
                 'currency' => $item->currency,
                 'is_shippable' => (bool) $item->is_shippable,
@@ -4433,6 +4456,7 @@ class CommerceCheckoutController extends Controller
 
         return [
             'key' => 'commerce-order-'.$order->id,
+            'shipments' => $order->items->where('is_shippable', true)->map(fn ($item) => $item->only(['id', 'title', 'shipping_status', 'shipping_carrier', 'tracking_number', 'tracking_url']))->values(),
             'category' => $category,
             'title' => $order->orderable?->name
                 ?: $order->orderable?->title
@@ -4468,6 +4492,64 @@ class CommerceCheckoutController extends Controller
     {
         return $product->category === 'course'
             || in_array($product->offer_type, ['online_course', 'training_plan'], true);
+    }
+
+    public function productLogistics(Request $request, MarketplaceProduct $product)
+    {
+        $this->authorizeProductLogistics($request, $product);
+        $product->load('inventories.warehouse');
+        $data = [
+            'product' => $product,
+            'shipments' => CommerceOrderItem::query()->where('orderable_type', MarketplaceProduct::class)->where('orderable_id', $product->id)->where('is_shippable', true)->whereHas('order', fn ($q) => $q->where('status', 'completed'))->with('order')->latest()->limit(100)->get()->map(fn ($item) => [
+                ...$item->only(['id', 'commerce_order_id', 'title', 'quantity', 'variant_key', 'commerce_warehouse_id', 'shipping_status', 'shipping_carrier', 'tracking_number', 'tracking_url']),
+                'shipping_address' => data_get($item->order->payload, 'shipping_address'),
+                'recipient' => $item->order->user?->name ?: $item->order->guest_name,
+            ]),
+            'warehouses' => CommerceWarehouse::query()->where('user_id', $product->user_id)->where('club_id', $product->club_id)->orderBy('name')->get(),
+        ];
+        return $request->expectsJson() ? response()->json(['data' => $data]) : Inertia::render('Auth/Dashboard/Commerce/Logistics', $data);
+    }
+
+    public function shipProductItem(Request $request, MarketplaceProduct $product, CommerceOrderItem $item)
+    {
+        $this->authorizeProductLogistics($request, $product);
+        abort_unless($item->orderable_type === MarketplaceProduct::class && (int) $item->orderable_id === (int) $product->id, 403);
+        $data = $request->validate([
+            'shipping_status' => ['required', Rule::in(['prepared', 'shipped', 'delivered'])],
+            'shipping_carrier' => ['required', 'string', 'max:80'],
+            'tracking_number' => ['nullable', 'string', 'max:120'],
+            'tracking_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'shipping_label_url' => ['nullable', 'url:http,https', 'max:2048'],
+        ]);
+        DB::transaction(function () use ($item, $data) {
+            $order = CommerceOrder::query()->lockForUpdate()->findOrFail($item->commerce_order_id);
+            abort_unless($order->status === 'completed' && $item->is_shippable, 422, 'Nur bezahlte physische Artikel können versendet werden.');
+            $item->refresh();
+            $rank = ['open' => 0, 'prepared' => 1, 'shipped' => 2, 'delivered' => 3];
+            abort_if(($rank[$data['shipping_status']] ?? 0) < ($rank[$item->shipping_status] ?? 0), 422, 'Versandstatus darf nicht zurückgesetzt werden.');
+            $item->update(app(\App\Services\Shipping\ShippingProvider::class)->shipment($order, $data));
+            $states = $order->items()->where('is_shippable', true)->pluck('shipping_status');
+            $status = $states->every(fn ($state) => $state === 'delivered') ? 'delivered'
+                : ($states->every(fn ($state) => in_array($state, ['shipped', 'delivered'], true)) ? 'shipped' : 'prepared');
+            $order->update(['shipping_status' => $status]);
+        });
+        return $request->expectsJson() ? response()->json(['data' => $item->fresh()]) : back()->with('success', 'Manueller Versand gespeichert.');
+    }
+
+    public function updateProductLogistics(Request $request, MarketplaceProduct $product)
+    {
+        $this->authorizeProductLogistics($request, $product);
+        abort_if($product->isDigitalDelivery(), 422);
+        $data = $request->validate(\App\Services\MarketplaceLogisticsService::rules());
+        app(\App\Services\MarketplaceLogisticsService::class)->save($product, $data);
+        return $request->expectsJson() ? response()->json(['data' => $product->fresh(['inventories.warehouse'])]) : back()->with('success', 'Bestand und Versand gespeichert.');
+    }
+
+    private function authorizeProductLogistics(Request $request, MarketplaceProduct $product): void
+    {
+        $user = $request->user();
+        if ($user->can('marketplace.manage') || $user->can('subscriptions.manage') || $user->can('system.manage') || $user->hasAnyRole(\App\Support\Roles::FULL_ACCESS)) return;
+        $this->authorizeOwnProduct($request, $product);
     }
 
     private function authorizeOwnProduct(Request $request, MarketplaceProduct $product): void
@@ -4730,6 +4812,12 @@ class CommerceCheckoutController extends Controller
                 'title' => $item->title,
                 'sku' => $item->sku,
                 'quantity' => $item->quantity,
+                'variant_key' => $item->variant_key,
+                'warehouse_id' => $item->commerce_warehouse_id,
+                'shipping_status' => $item->shipping_status,
+                'shipping_carrier' => $item->shipping_carrier,
+                'tracking_number' => $item->tracking_number,
+                'tracking_url' => $item->tracking_url,
                 'is_shippable' => $item->is_shippable,
                 'total_cents' => $item->total_cents,
                 'returnable' => $item->is_shippable && $this->orderSupport->itemStillReturnable($item),
@@ -4813,6 +4901,7 @@ class CommerceCheckoutController extends Controller
                 $inventory = MarketplaceProductInventory::query()
                     ->where('marketplace_product_id', $product->id)
                     ->where('commerce_warehouse_id', $item->commerce_warehouse_id)
+                            ->where('variant_key', $item->variant_key ?? '')
                     ->lockForUpdate()
                     ->first();
 
@@ -4823,6 +4912,9 @@ class CommerceCheckoutController extends Controller
                 $inventory->increment('stock_quantity', (int) $item->quantity);
                 $inventory->refresh();
                 $stockAfter = $inventory->availableQuantity();
+            } elseif ($item->variant_key) {
+                $product->adjustLegacyVariantStock($item->variant_key, (int) $item->quantity);
+                $stockAfter = $product->stock_quantity;
             } else {
                 $product->increment('stock_quantity', (int) $item->quantity);
                 $product->refresh();
@@ -4851,6 +4943,8 @@ class CommerceCheckoutController extends Controller
             'orderable_type' => $product::class,
             'orderable_id' => $product->id,
             'commerce_warehouse_id' => data_get($quote, 'fulfillment_inventory.commerce_warehouse_id'),
+            'marketplace_product_inventory_id' => data_get($quote, 'fulfillment_inventory.id'),
+            'variant_key' => $quote['variant_key'] ?? '',
             'title' => $product->title,
             'sku' => $product->sku,
             'quantity' => $quantity,

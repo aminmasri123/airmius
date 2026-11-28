@@ -349,18 +349,14 @@ class AdminCommerceController extends Controller
             'tracking_url' => ['nullable', 'url', 'max:2048'],
         ]);
 
-        $carrier = CarrierTracking::normalizeCarrier($data['shipping_carrier'] ?? null);
-        $trackingNumber = CarrierTracking::trackingNumber($data['tracking_number'] ?? null);
-
+        $shipment = app(\App\Services\Shipping\ShippingProvider::class)->shipment($order, $data);
         $order->update([
-            'shipping_status' => $data['shipping_status'],
-            'shipping_carrier' => $carrier,
-            'shipping_label_url' => $data['shipping_label_url'] ?? null,
-            'tracking_number' => $trackingNumber,
-            'tracking_url' => CarrierTracking::trackingUrl($carrier, $trackingNumber, $data['tracking_url'] ?? null),
+            ...$shipment,
             'shipped_at' => $data['shipping_status'] === 'shipped' && ! $order->shipped_at ? now() : $order->shipped_at,
             'delivered_at' => $data['shipping_status'] === 'delivered' && ! $order->delivered_at ? now() : $order->delivered_at,
         ]);
+
+        $order->items()->where('is_shippable', true)->update($shipment);
 
         return new CommerceOrderResource($order->fresh(['club', 'items', 'refunds']));
     }

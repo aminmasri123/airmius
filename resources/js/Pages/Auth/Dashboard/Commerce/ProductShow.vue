@@ -29,6 +29,7 @@ const checkoutError = ref('')
 const cartAdding = ref(false)
 const checkoutRequestId = ref(createCheckoutRequestId('commerce-product'))
 const form = useForm({
+    variant_key: '',
     provider: 'bank_transfer',
     accepted_terms: false,
     coupon_code: '',
@@ -86,7 +87,7 @@ const addToCart = () => {
     if (cartAdding.value) return
 
     cartAdding.value = true
-    router.post(route('auth.commerce.cart.items.store', props.product.id), { quantity: 1 }, {
+    router.post(route('auth.commerce.cart.items.store', props.product.id), { quantity: 1, variant_key: form.variant_key }, {
         preserveScroll: true,
         onFinish: () => {
             cartAdding.value = false
@@ -244,13 +245,14 @@ const attributeOptions = (value) => String(value || '')
                             {{ checkoutError }}
                         </p>
 
-                        <button class="w-full rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="checkoutProcessing || !form.accepted_terms">
+                        <label v-if="product.variants?.length">Variante<select v-model="form.variant_key" class="block w-full bg-inputBg"><option value="" disabled>Bitte auswählen</option><option v-for="variant in product.variants" :key="variant.key" :value="variant.key">{{ variant.attributes.map(x => x.value).join(' / ') }}</option></select></label>
+                        <button class="w-full rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="checkoutProcessing || !form.accepted_terms || (product.variants?.length && !form.variant_key)">
                             {{ checkoutProcessing ? $t('Checkout wird gestartet...') : $t("Kaufen") }}
                         </button>
                         <button
                             type="button"
                             class="w-full rounded-lg border border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-muted"
-                            :disabled="cartAdding"
+                            :disabled="cartAdding || (product.variants?.length && !form.variant_key)"
                             :class="{ 'cursor-wait opacity-60': cartAdding }"
                             @click="addToCart"
                         >

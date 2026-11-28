@@ -127,16 +127,9 @@ class MarketplaceProviderSummary
     {
         $country = strtoupper((string) $country);
 
-        if ($product->relationLoaded('inventories')) {
-            return $product->inventories
-                ->where('is_active', true)
-                ->when($country !== '', fn ($items) => $items->where('country_code', $country))
-                ->values();
-        }
-
         return $product->inventories()
             ->where('is_active', true)
-            ->when($country !== '', fn ($query) => $query->where('country_code', $country))
+            ->when($country !== '', fn ($query) => $query->servingCountry($country))
             ->get();
     }
 

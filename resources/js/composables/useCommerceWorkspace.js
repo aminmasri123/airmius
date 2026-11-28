@@ -620,6 +620,10 @@ export function useCommerceWorkspace(props) {
     }
 
     const addToCart = (product, quantity = 1) => {
+        if (product.product_type === 'variable' || product.variants?.length) {
+            router.visit(route('auth.commerce.products.show', product.id))
+            return
+        }
         router.post(route('auth.commerce.cart.items.store', product.id), { quantity }, { preserveScroll: true })
     }
 

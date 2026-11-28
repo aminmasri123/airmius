@@ -49,6 +49,7 @@ const emit = defineEmits(['open-purchase-details', 'open-issue-modal', 'cancel-o
                         <td class="px-5 py-3">
                             <p class="font-semibold text-primary">{{ purchase.title }}</p>
                             <p v-if="purchase.description" class="text-xs text-secondary">{{ purchase.description }}</p>
+                            <p v-for="shipment in purchase.shipments" :key="shipment.id" class="mt-1 text-xs text-secondary">{{ shipment.title }} · {{ shipment.shipping_status }} <a v-if="shipment.tracking_url && /^https?:\/\//i.test(shipment.tracking_url)" :href="shipment.tracking_url" target="_blank" rel="noopener noreferrer" class="text-air-blue">{{ shipment.shipping_carrier }} · {{ shipment.tracking_number }}</a></p>
                         </td>
                         <td class="px-5 py-3 text-secondary">{{ formatDateTime(purchase.ordered_at) }}</td>
                         <td class="px-5 py-3 text-secondary">{{ purchase.status_label }}</td>

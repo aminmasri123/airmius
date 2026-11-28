@@ -11,6 +11,7 @@ class MarketplaceProductInventory extends Model
     use HasFactory;
 
     protected $fillable = [
+        'variant_key',
         'marketplace_product_id',
         'commerce_warehouse_id',
         'country_code',
@@ -46,8 +47,18 @@ class MarketplaceProductInventory extends Model
     {
         return $query
             ->where('is_active', true)
-            ->where('country_code', strtoupper($country))
+            ->servingCountry($country)
             ->whereColumn('stock_quantity', '>', 'reserved_quantity');
+    }
+
+    public function scopeServingCountry(Builder $query, string $country): Builder
+    {
+        return $query->whereHas('warehouse', fn ($warehouse) => $warehouse->where('is_active', true))
+            ->where(function ($destinations) use ($country) {
+                $destinations->whereHas('warehouse', fn ($warehouse) => $warehouse->whereJsonContains('delivery_countries', strtoupper($country)))
+                    ->orWhere(fn ($legacy) => $legacy->where('country_code', strtoupper($country))
+                        ->whereHas('warehouse', fn ($warehouse) => $warehouse->whereNull('delivery_countries')));
+            });
     }
 
     public function availableQuantity(): int

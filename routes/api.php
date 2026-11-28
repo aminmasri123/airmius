@@ -1310,6 +1310,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/commerce/seller/payout-profile', [MobileCommerceCheckoutController::class, 'storePayoutProfile'])->name('commerce.seller.payout-profile.update');
         Route::post('/commerce/seller/payouts', [MobileCommerceCheckoutController::class, 'requestPayout'])->middleware('throttle:payment-actions')->name('commerce.seller.payouts.store');
         Route::post('/commerce/seller/products', [MobileCommerceCheckoutController::class, 'storeOwnProduct'])->middleware('throttle:file-uploads')->name('commerce.seller.products.store');
+        Route::patch('/commerce/seller/products/{product}/shipments/{item}', [MobileCommerceCheckoutController::class, 'shipProductItem'])->name('commerce.seller.products.shipments');
+        Route::get('/commerce/seller/products/{product}/logistics', [MobileCommerceCheckoutController::class, 'productLogistics'])->name('commerce.seller.products.logistics');
+        Route::put('/commerce/seller/products/{product}/logistics', [MobileCommerceCheckoutController::class, 'updateProductLogistics'])->name('commerce.seller.products.logistics.update');
         Route::put('/commerce/seller/products/{product}', [MobileCommerceCheckoutController::class, 'updateOwnProduct'])->middleware('throttle:file-uploads')->name('commerce.seller.products.update');
         Route::patch('/commerce/seller/products/{product}/status', [MobileCommerceCheckoutController::class, 'updateOwnProductStatus'])->name('commerce.seller.products.status');
         Route::delete('/commerce/seller/products/{product}', [MobileCommerceCheckoutController::class, 'destroyOwnProduct'])->name('commerce.seller.products.destroy');

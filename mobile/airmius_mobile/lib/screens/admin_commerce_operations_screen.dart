@@ -6,6 +6,7 @@ import '../widgets/commerce_product_variants_editor.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'product_logistics_screen.dart';
 import 'website_project_screen.dart';
 import '../core/website_project_copy.dart';
 import '../widgets/commerce_payment_confirmation.dart';
@@ -801,6 +802,21 @@ class _AdminCommerceOperationsScreenState
                   onPressed: _busy ? null : () => _editProduct(product),
                   icon: const Icon(Icons.edit_outlined),
                   label: Text(t('common.edit')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ProductLogisticsScreen(
+                          client: _client,
+                          productId: _int(product['id']),
+                        ),
+                      ),
+                    );
+                    if (mounted) _reload();
+                  },
+                  icon: const Icon(Icons.warehouse_outlined),
+                  label: const Text('Bestand und Versand'),
                 ),
                 if (_bool(product['manages_stock']))
                   OutlinedButton.icon(

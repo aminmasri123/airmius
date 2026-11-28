@@ -19,11 +19,14 @@ class CommerceWarehouse extends Model
         'address_line',
         'is_active',
         'sort_order',
+        'type',
+        'delivery_countries',
     ];
 
     protected function casts(): array
     {
         return [
+            'delivery_countries' => 'array',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];

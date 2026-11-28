@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\CommercePriceListItem;
 use App\Models\CommerceShippingRate;
 use App\Models\CommerceTaxRate;
-use App\Models\CommercePriceListItem;
 use App\Models\Event;
 use App\Models\EventCommerceAssortment;
 use App\Models\MarketplaceProduct;
@@ -13,6 +13,7 @@ use App\Support\EuVatId;
 use App\Support\VisitorCountry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 class MarketplacePricingService
 {
@@ -355,6 +356,17 @@ class MarketplacePricingService
         $country = strtoupper((string) ($country ?: 'DE'));
         $originCountry = strtoupper((string) $originCountry);
         $postalCode = preg_replace('/\s+/', '', (string) $postalCode);
+
+        if ($product->shipping_rules) {
+            $rule = collect($product->shipping_rules)
+                ->filter(fn ($rule) => in_array($country, $rule['countries'], true))
+                ->sortBy(fn ($rule) => count($rule['countries']))->first();
+            if (! $rule) {
+                throw ValidationException::withMessages(['shipping_country' => 'Dieser Artikel wird nicht in das gewählte Land geliefert.']);
+            }
+
+            return ['name' => $rule['name'], 'amount_cents' => $rule['amount_cents'], 'currency' => $product->currency ?: $currency];
+        }
 
         $rate = collect($this->shippingRates())
             ->first(function (array $rate) use ($country, $postalCode, $originCountry) {

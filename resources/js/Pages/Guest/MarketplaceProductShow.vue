@@ -62,6 +62,7 @@ const form = useForm({
     accepted_terms: false,
     coupon_code: '',
     quantity: 1,
+    variant_key: '',
     shipping_country: initialAddress.country || props.product.price?.country || 'DE',
     shipping_state: initialAddress.state || '',
     shipping_postal_code: initialAddress.postal_code || '',
@@ -149,6 +150,7 @@ const selectedVariant = computed(() => {
 
     return props.product.variants.find((variant) => (variant.attributes || []).every((attribute) => selectedAttributes.value[attribute.name] === attribute.value)) || null
 })
+watch(selectedVariant, value => { form.variant_key = value?.key || '' }, { immediate: true })
 const visiblePriceCents = computed(() => selectedVariant.value?.price_cents ?? unitGrossCents.value)
 const visibleStock = computed(() => selectedVariant.value?.stock_quantity ?? props.product.stock_quantity)
 const maxQuantity = computed(() => Math.max(1, Number(visibleStock.value || 1)))
@@ -396,7 +398,7 @@ const addToCart = () => {
     if (cartAdding.value) return
 
     cartAdding.value = true
-    router.post(route('auth.commerce.cart.items.store', props.product.id), { quantity: selectedQuantity.value }, {
+    router.post(route('auth.commerce.cart.items.store', props.product.id), { quantity: selectedQuantity.value, variant_key: selectedVariant.value?.key || '' }, {
         preserveScroll: true,
         onSuccess: (responsePage) => {
             cartFeedback.value = responsePage.props.flash?.success || cartAddedFallback.value

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'product_logistics_screen.dart';
 import 'website_project_screen.dart';
 import '../core/website_project_copy.dart';
 import '../widgets/marketplace_taxonomy_fields.dart';
@@ -463,6 +464,18 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
               child: _ProductCard(
                 product: product,
                 onEdit: () => _showProduct(product),
+                onLogistics: () async {
+                  final saved = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => ProductLogisticsScreen(
+                        client: _client,
+                        productId: _int(product['id']),
+                        clubId: widget.clubId,
+                      ),
+                    ),
+                  );
+                  if (saved == true && mounted) _reload();
+                },
                 onStatus: (status) => _run(() async {
                   await _client.updateCommerceSellerProductStatus(
                     _int(product['id']),
@@ -1568,10 +1581,12 @@ class _ProductCard extends StatelessWidget {
     required this.onEdit,
     required this.onStatus,
     required this.onDelete,
+    required this.onLogistics,
   });
 
   final Map<String, dynamic> product;
   final VoidCallback onEdit;
+  final VoidCallback onLogistics;
   final ValueChanged<String> onStatus;
   final VoidCallback onDelete;
 
@@ -1652,6 +1667,11 @@ class _ProductCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              OutlinedButton.icon(
+                onPressed: onLogistics,
+                icon: const Icon(Icons.warehouse_outlined),
+                label: const Text('Bestand und Versand'),
+              ),
               OutlinedButton.icon(
                 onPressed: onEdit,
                 icon: Icon(Icons.edit_outlined),

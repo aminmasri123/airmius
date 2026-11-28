@@ -119,7 +119,7 @@ jobs:
             rm -f ~/.ssh/deploy_key
           }
           trap cleanup EXIT
-          "${SSH[@]}" "$SSH_USER@$SSH_HOST" "test -d '$DEPLOY_BASE' && test -f '$WEB_ROOT/artisan' && cd '$WEB_ROOT' && php artisan down --retry=30"
+          "${SSH[@]}" "$SSH_USER@$SSH_HOST" "test -d '$DEPLOY_BASE' && test -f '$WEB_ROOT/artisan' && cd '$WEB_ROOT' && php artisan down --retry=30 && php artisan airmius:backup-database"
           # rsync compares both trees and transfers only changed/new files.
           # Production configuration and runtime data never come from GitHub.
           rsync -az --checksum --delete --delay-updates \

@@ -389,21 +389,35 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _marketBackground,
-      body: SafeArea(
-        child: FutureBuilder<_MarketplaceBundle>(
-          future: _bundleFuture,
-          builder: (context, snapshot) {
-            if (_bundle != null) return _buildContent(_bundle!);
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const _MarketLoading();
-            }
-            if (snapshot.hasError) {
-              return _MarketError(error: snapshot.error, onRetry: _reload);
-            }
-            return _buildContent(snapshot.data ?? const _MarketplaceBundle());
-          },
+    return PopScope(
+      canPop: _section == 'products',
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) setState(() => _section = 'products');
+      },
+      child: Scaffold(
+        backgroundColor: _marketBackground,
+        appBar: _section == 'products'
+            ? null
+            : AppBar(
+                leading: BackButton(
+                  onPressed: () => setState(() => _section = 'products'),
+                ),
+                title: Text(AirmiusScope.of(context).t('market.title')),
+              ),
+        body: SafeArea(
+          child: FutureBuilder<_MarketplaceBundle>(
+            future: _bundleFuture,
+            builder: (context, snapshot) {
+              if (_bundle != null) return _buildContent(_bundle!);
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const _MarketLoading();
+              }
+              if (snapshot.hasError) {
+                return _MarketError(error: snapshot.error, onRetry: _reload);
+              }
+              return _buildContent(snapshot.data ?? const _MarketplaceBundle());
+            },
+          ),
         ),
       ),
     );
@@ -778,13 +792,32 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     bool showSuccessMessage = true,
   }) async {
     final t = AirmiusScope.of(context).t;
-    return _runCart(
+    if (_marketMaps(product['variants']).isNotEmpty &&
+        _marketText(product['selected_variant_key']).isEmpty) {
+      await _openProduct(product);
+      return false;
+    }
+    final added = await _runCart(
       () => _client.addCommerceCartItem(
         _marketInt(product['id']),
         quantity: quantity,
+        variantKey: _marketText(product['selected_variant_key']),
       ),
-      successMessage: showSuccessMessage ? t('market.cartAdded') : null,
     );
+    if (added && mounted && showSuccessMessage) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(t('market.cartAdded')),
+            action: SnackBarAction(
+              label: t('market.cart'),
+              onPressed: () => setState(() => _section = 'cart'),
+            ),
+          ),
+        );
+    }
+    return added;
   }
 
   Future<void> _updateCartQuantity(int itemId, int quantity) async {
@@ -802,24 +835,37 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   Future<void> _openProduct(JsonMap product) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: airmiusSurfaceColor(context),
-      builder: (_) => _ProductDetailSheet(
-        client: _client,
-        initialProduct: product,
-        onAddToCart: (item, quantity) =>
-            _addToCart(item, quantity: quantity, showSuccessMessage: false),
-        onToggleWishlist: _toggleWishlist,
-        onChanged: _reload,
+    final openCart = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => _MarketplaceProductPage(
+          client: _client,
+          initialProduct: product,
+          onAddToCart: (item, quantity) =>
+              _addToCart(item, quantity: quantity, showSuccessMessage: false),
+          onToggleWishlist: _toggleWishlist,
+          onChanged: _reload,
+        ),
       ),
     );
+    if (openCart == true && mounted) setState(() => _section = 'cart');
   }
 
   Future<void> _openCheckout(_MarketplaceBundle bundle) async {
     if (_marketMaps(bundle.cart['items']).isEmpty) return;
+    JsonMap checkout;
+    try {
+      final response = await _client.commerceCart();
+      if (!mounted) return;
+      checkout = _marketMap(response['data']);
+      final current = _bundle;
+      if (current != null) _commitBundle(current.copyWith(checkout: checkout));
+    } on AirmiusApiException catch (error) {
+      if (mounted) _toast(error.userMessage);
+      return;
+    } catch (_) {
+      if (mounted) _toast(AirmiusScope.of(context).t('common.errorDetails'));
+      return;
+    }
     final order = await showModalBottomSheet<JsonMap>(
       context: context,
       isScrollControlled: true,
@@ -828,7 +874,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       builder: (_) => _CheckoutSheet(
         client: _client,
         cart: bundle.cart,
-        checkout: bundle.checkout,
+        checkout: checkout,
         guest: widget.guest,
       ),
     );
@@ -1756,8 +1802,8 @@ class _ProductImage extends StatelessWidget {
   }
 }
 
-class _ProductDetailSheet extends StatefulWidget {
-  const _ProductDetailSheet({
+class _MarketplaceProductPage extends StatefulWidget {
+  const _MarketplaceProductPage({
     required this.client,
     required this.initialProduct,
     required this.onAddToCart,
@@ -1772,14 +1818,16 @@ class _ProductDetailSheet extends StatefulWidget {
   final VoidCallback onChanged;
 
   @override
-  State<_ProductDetailSheet> createState() => _ProductDetailSheetState();
+  State<_MarketplaceProductPage> createState() =>
+      _MarketplaceProductPageState();
 }
 
-class _ProductDetailSheetState extends State<_ProductDetailSheet> {
+class _MarketplaceProductPageState extends State<_MarketplaceProductPage> {
   Future<_ProductBundle>? _future;
   int _quantity = 1;
   bool _busy = false;
   bool _cartAdded = false;
+  String? _variantKey;
   bool? _wishlistSaved;
   bool _reviewSaved = false;
 
@@ -1824,394 +1872,450 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: .92,
-      minChildSize: .55,
-      maxChildSize: .96,
-      builder: (context, controller) => FutureBuilder<_ProductBundle>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return _SheetError(error: snapshot.error, onRetry: _reload);
-          }
-          final bundle =
-              snapshot.data ??
-              _ProductBundle(product: widget.initialProduct, reviews: const []);
-          final product = bundle.product;
-          final saved = _wishlistSaved ?? _isWishlisted(product);
-          final availability = _marketMap(product['availability']);
-          final returnPolicy = _marketMap(product['return_policy']);
-          final fulfillment = _marketMap(product['fulfillment']);
-          final provider = _marketMap(product['provider_profile']);
-          final reviewSummary = _marketMap(product['review_summary']);
-          final variants = _marketMaps(product['variants']);
-          final gallery = <String>{
-            ..._marketStrings(product['gallery_images']),
-            ?_marketNullableText(product['image_url']),
-          }.map(resolveAirmiusImageUrl).whereType<String>().toList();
-          final available = _marketBool(availability['is_available']);
+    return Scaffold(
+      appBar: AppBar(title: Text(t('market.title'))),
+      body: SafeArea(
+        child: FutureBuilder<_ProductBundle>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return _SheetError(error: snapshot.error, onRetry: _reload);
+            }
+            final bundle =
+                snapshot.data ??
+                _ProductBundle(
+                  product: widget.initialProduct,
+                  reviews: const [],
+                );
+            final product = bundle.product;
+            final saved = _wishlistSaved ?? _isWishlisted(product);
+            final availability = _marketMap(product['availability']);
+            final returnPolicy = _marketMap(product['return_policy']);
+            final fulfillment = _marketMap(product['fulfillment']);
+            final provider = _marketMap(product['provider_profile']);
+            final reviewSummary = _marketMap(product['review_summary']);
+            final variants = _marketMaps(product['variants']);
+            final selectedVariant = variants
+                .where((v) => v['key'] == _variantKey)
+                .firstOrNull;
+            final gallery = <String>{
+              ..._marketStrings(product['gallery_images']),
+              ?_marketNullableText(product['image_url']),
+            }.map(resolveAirmiusImageUrl).whereType<String>().toList();
+            final available = _marketBool(availability['is_available']);
 
-          return ListView(
-            controller: controller,
-            padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _marketText(
-                        product['title'],
-                        fallback: t('market.untitledProduct'),
-                      ),
-                      style: TextStyle(
-                        color: airmiusTextColor(context),
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _marketText(
+                          product['title'],
+                          fallback: t('market.untitledProduct'),
+                        ),
+                        style: TextStyle(
+                          color: airmiusTextColor(context),
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                  ),
-                  _WishlistButton(
-                    saved: saved,
-                    onPressed: _busy
-                        ? null
-                        : () => _toggleWishlist(product, saved),
-                  ),
-                  IconButton(
-                    tooltip: t('close'),
-                    onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.close),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (gallery.isNotEmpty)
-                SizedBox(
-                  height: 220,
-                  child: PageView(
-                    children: [
-                      for (final image in gallery)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(22),
-                          child: Image.network(
-                            image,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => ColoredBox(
-                              color: airmiusSurfaceSoftColor(context),
-                              child: Icon(Icons.broken_image_outlined),
+                    _WishlistButton(
+                      saved: saved,
+                      onPressed: _busy
+                          ? null
+                          : () => _toggleWishlist(product, saved),
+                    ),
+                    IconButton(
+                      tooltip: t('close'),
+                      onPressed: () => Navigator.pop(context),
+                      icon: Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (gallery.isNotEmpty)
+                  SizedBox(
+                    height: 220,
+                    child: PageView(
+                      children: [
+                        for (final image in gallery)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: Image.network(
+                              image,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => ColoredBox(
+                                color: airmiusSurfaceSoftColor(context),
+                                child: Icon(Icons.broken_image_outlined),
+                              ),
                             ),
                           ),
+                      ],
+                    ),
+                  )
+                else
+                  Center(child: _ProductImage(url: null, size: 150)),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _price(
+                          context,
+                          _marketInt(
+                            selectedVariant?['price_cents'] ??
+                                product['price_cents'],
+                          ),
+                          _marketText(product['currency'], fallback: 'EUR'),
+                        ),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.secondary,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    if (_marketInt(reviewSummary['rating_count']) > 0)
+                      StatusPill(
+                        '★ ${reviewSummary['rating_avg']} (${reviewSummary['rating_count']})',
+                        color: Theme.of(context).colorScheme.tertiary,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                AirmiusPanel(
+                  child: Row(
+                    children: [
+                      Icon(Icons.storefront_outlined),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _marketText(
+                                provider['display_name'],
+                                fallback: t('market.provider'),
+                              ),
+                              style: TextStyle(
+                                color: airmiusTextColor(context),
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            Text(
+                              _marketText(
+                                provider['provider_type'],
+                                fallback: t('market.verifiedProvider'),
+                              ),
+                              style: TextStyle(
+                                color: airmiusMutedColor(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_marketBool(provider['verified']))
+                        Icon(
+                          Icons.verified,
+                          color: airmiusAccentColor(context),
                         ),
                     ],
                   ),
-                )
-              else
-                Center(child: _ProductImage(url: null, size: 150)),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _price(
-                        context,
-                        _marketInt(product['price_cents']),
-                        _marketText(product['currency'], fallback: 'EUR'),
-                      ),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.secondary,
-                        fontSize: 23,
-                        fontWeight: FontWeight.w900,
-                      ),
+                ),
+                if (_marketText(product['description']).isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    t('market.description'),
+                    style: TextStyle(
+                      color: airmiusTextColor(context),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
-                  if (_marketInt(reviewSummary['rating_count']) > 0)
-                    StatusPill(
-                      '★ ${reviewSummary['rating_avg']} (${reviewSummary['rating_count']})',
-                      color: Theme.of(context).colorScheme.tertiary,
+                  const SizedBox(height: 7),
+                  Text(
+                    _marketText(product['description']),
+                    style: TextStyle(
+                      color: airmiusMutedColor(context),
+                      height: 1.5,
                     ),
+                  ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              AirmiusPanel(
-                child: Row(
-                  children: [
-                    Icon(Icons.storefront_outlined),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _marketText(
-                              provider['display_name'],
-                              fallback: t('market.provider'),
-                            ),
-                            style: TextStyle(
-                              color: airmiusTextColor(context),
-                              fontWeight: FontWeight.w900,
+                if (variants.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Text(
+                    t('market.variants'),
+                    style: TextStyle(
+                      color: airmiusTextColor(context),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  AirmiusPanel(
+                    child: Column(
+                      children: [
+                        for (
+                          var index = 0;
+                          index < variants.length;
+                          index++
+                        ) ...[
+                          _ProductVariantRow(
+                            variant: variants[index],
+                            currency: _marketText(
+                              product['currency'],
+                              fallback: 'EUR',
                             ),
                           ),
-                          Text(
-                            _marketText(
-                              provider['provider_type'],
-                              fallback: t('market.verifiedProvider'),
+                          if (index < variants.length - 1) const Divider(),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    StatusPill(
+                      available
+                          ? t('market.available')
+                          : t('market.unavailable'),
+                      color: available
+                          ? Theme.of(context).colorScheme.secondary
+                          : Theme.of(context).colorScheme.error,
+                    ),
+                    if (_marketBool(returnPolicy['returns_available']))
+                      StatusPill(
+                        '${_marketInt(returnPolicy['window_days'])} ${t('market.returnDays')}',
+                      ),
+                    if (_marketText(fulfillment['delivery_mode']).isNotEmpty)
+                      StatusPill(
+                        _marketText(fulfillment['delivery_mode']),
+                        color: airmiusAccentColor(context),
+                      ),
+                    if (_marketBool(fulfillment['pickup_available']))
+                      StatusPill(
+                        t('market.pickup'),
+                        color: Theme.of(context).colorScheme.secondary,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                AirmiusPanel(
+                  borderColor: Theme.of(
+                    context,
+                  ).colorScheme.secondary.withValues(alpha: .45),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (variants.isNotEmpty) ...[
+                        DropdownButtonFormField<String>(
+                          initialValue: _variantKey,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Variante auswählen',
+                          ),
+                          items: [
+                            for (final variant in variants)
+                              DropdownMenuItem(
+                                value: _marketText(variant['key']),
+                                child: Text(
+                                  _marketMaps(variant['attributes'])
+                                      .map((a) => _marketText(a['value']))
+                                      .join(' / '),
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) => setState(() {
+                            _variantKey = value;
+                            _cartAdded = false;
+                          }),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      Text(
+                        t('market.quantity'),
+                        style: TextStyle(
+                          color: airmiusTextColor(context),
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          IconButton.filledTonal(
+                            tooltip: t('market.decreaseQuantity'),
+                            onPressed: _quantity > 1
+                                ? () => setState(() => _quantity--)
+                                : null,
+                            icon: Icon(Icons.remove),
+                          ),
+                          SizedBox(
+                            width: 58,
+                            child: Text(
+                              '$_quantity',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: airmiusTextColor(context),
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
-                            style: TextStyle(color: airmiusMutedColor(context)),
+                          ),
+                          IconButton.filledTonal(
+                            tooltip: t('market.increaseQuantity'),
+                            onPressed: () => setState(() => _quantity++),
+                            icon: Icon(Icons.add),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed:
+                                  !available ||
+                                      _busy ||
+                                      (variants.isNotEmpty &&
+                                          _variantKey == null)
+                                  ? null
+                                  : () async {
+                                      setState(() {
+                                        _busy = true;
+                                        _cartAdded = false;
+                                      });
+                                      final added = await widget.onAddToCart({
+                                        ...product,
+                                        'selected_variant_key':
+                                            _variantKey ?? '',
+                                      }, _quantity);
+                                      if (mounted) {
+                                        setState(() {
+                                          _busy = false;
+                                          _cartAdded = added;
+                                        });
+                                      }
+                                    },
+                              icon: _busy
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Icon(Icons.add_shopping_cart_outlined),
+                              label: Text(t('market.addToCart')),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    if (_marketBool(provider['verified']))
-                      Icon(Icons.verified, color: airmiusAccentColor(context)),
-                  ],
-                ),
-              ),
-              if (_marketText(product['description']).isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text(
-                  t('market.description'),
-                  style: TextStyle(
-                    color: airmiusTextColor(context),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  _marketText(product['description']),
-                  style: TextStyle(
-                    color: airmiusMutedColor(context),
-                    height: 1.5,
-                  ),
-                ),
-              ],
-              if (variants.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                Text(
-                  t('market.variants'),
-                  style: TextStyle(
-                    color: airmiusTextColor(context),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                AirmiusPanel(
-                  child: Column(
-                    children: [
-                      for (var index = 0; index < variants.length; index++) ...[
-                        _ProductVariantRow(
-                          variant: variants[index],
-                          currency: _marketText(
-                            product['currency'],
-                            fallback: 'EUR',
-                          ),
-                        ),
-                        if (index < variants.length - 1) const Divider(),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  StatusPill(
-                    available ? t('market.available') : t('market.unavailable'),
-                    color: available
-                        ? Theme.of(context).colorScheme.secondary
-                        : Theme.of(context).colorScheme.error,
-                  ),
-                  if (_marketBool(returnPolicy['returns_available']))
-                    StatusPill(
-                      '${_marketInt(returnPolicy['window_days'])} ${t('market.returnDays')}',
-                    ),
-                  if (_marketText(fulfillment['delivery_mode']).isNotEmpty)
-                    StatusPill(
-                      _marketText(fulfillment['delivery_mode']),
-                      color: airmiusAccentColor(context),
-                    ),
-                  if (_marketBool(fulfillment['pickup_available']))
-                    StatusPill(
-                      t('market.pickup'),
-                      color: Theme.of(context).colorScheme.secondary,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              AirmiusPanel(
-                borderColor: Theme.of(
-                  context,
-                ).colorScheme.secondary.withValues(alpha: .45),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      t('market.quantity'),
-                      style: TextStyle(
-                        color: airmiusTextColor(context),
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        IconButton.filledTonal(
-                          tooltip: t('market.decreaseQuantity'),
-                          onPressed: _quantity > 1
-                              ? () => setState(() => _quantity--)
-                              : null,
-                          icon: Icon(Icons.remove),
-                        ),
-                        SizedBox(
-                          width: 58,
-                          child: Text(
-                            '$_quantity',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: airmiusTextColor(context),
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
+                      if (_cartAdded) ...[
+                        const SizedBox(height: 12),
+                        Semantics(
+                          liveRegion: true,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
                             ),
-                          ),
-                        ),
-                        IconButton.filledTonal(
-                          tooltip: t('market.increaseQuantity'),
-                          onPressed: () => setState(() => _quantity++),
-                          icon: Icon(Icons.add),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: !available || _busy
-                                ? null
-                                : () async {
-                                    setState(() {
-                                      _busy = true;
-                                      _cartAdded = false;
-                                    });
-                                    final added = await widget.onAddToCart(
-                                      product,
-                                      _quantity,
-                                    );
-                                    if (mounted) {
-                                      setState(() {
-                                        _busy = false;
-                                        _cartAdded = added;
-                                      });
-                                    }
-                                  },
-                            icon: _busy
-                                ? const SizedBox.square(
-                                    dimension: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Icon(Icons.add_shopping_cart_outlined),
-                            label: Text(t('market.addToCart')),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_cartAdded) ...[
-                      const SizedBox(height: 12),
-                      Semantics(
-                        liveRegion: true,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AirmiusColors.green.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: AirmiusColors.green.withValues(alpha: .45),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.check_circle_outline,
-                                color: AirmiusColors.green,
-                              ),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: Text(
-                                  t('market.cartAdded'),
-                                  style: TextStyle(
-                                    color: airmiusTextColor(context),
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                            decoration: BoxDecoration(
+                              color: AirmiusColors.green.withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AirmiusColors.green.withValues(
+                                  alpha: .45,
                                 ),
                               ),
-                            ],
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_outline,
+                                  color: AirmiusColors.green,
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Text(
+                                    t('market.cartAdded'),
+                                    style: TextStyle(
+                                      color: airmiusTextColor(context),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                        ),
+                      ],
+                      if (_cartAdded)
+                        FilledButton.icon(
+                          onPressed: () => Navigator.pop(context, true),
+                          icon: const Icon(Icons.shopping_cart_outlined),
+                          label: Text(t('market.cart')),
+                        ),
+                      const SizedBox(height: 10),
+                      Text(
+                        t('market.checkoutSafety'),
+                        style: TextStyle(
+                          color: airmiusMutedColor(context),
+                          fontSize: 12,
+                          height: 1.4,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 10),
-                    Text(
-                      t('market.checkoutSafety'),
-                      style: TextStyle(
-                        color: airmiusMutedColor(context),
-                        fontSize: 12,
-                        height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t('market.reviews'),
+                        style: TextStyle(
+                          color: airmiusTextColor(context),
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
+                    if (bundle.canReview != false)
+                      TextButton.icon(
+                        onPressed: () => _writeReview(product),
+                        icon: Icon(Icons.rate_review_outlined),
+                        label: Text(t('market.writeReview')),
+                      ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      t('market.reviews'),
-                      style: TextStyle(
-                        color: airmiusTextColor(context),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                if (bundle.canReview == false)
+                  Text(
+                    t('market.reviewPurchaseRequired'),
+                    style: TextStyle(color: airmiusMutedColor(context)),
                   ),
-                  if (bundle.canReview != false)
-                    TextButton.icon(
-                      onPressed: () => _writeReview(product),
-                      icon: Icon(Icons.rate_review_outlined),
-                      label: Text(t('market.writeReview')),
-                    ),
-                ],
-              ),
-              if (bundle.canReview == false)
-                Text(
-                  t('market.reviewPurchaseRequired'),
-                  style: TextStyle(color: airmiusMutedColor(context)),
-                ),
-              if (_reviewSaved)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(t('market.reviewSaved')),
-                ),
-              if (bundle.reviews.isEmpty && !_reviewSaved)
-                Text(
-                  t('market.noReviews'),
-                  style: TextStyle(color: airmiusMutedColor(context)),
-                )
-              else
-                for (final review in bundle.reviews) ...[
-                  _ReviewCard(review: review),
-                  const SizedBox(height: 9),
-                ],
-            ],
-          );
-        },
+                if (_reviewSaved)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(t('market.reviewSaved')),
+                  ),
+                if (bundle.reviews.isEmpty && !_reviewSaved)
+                  Text(
+                    t('market.noReviews'),
+                    style: TextStyle(color: airmiusMutedColor(context)),
+                  )
+                else
+                  for (final review in bundle.reviews) ...[
+                    _ReviewCard(review: review),
+                    const SizedBox(height: 9),
+                  ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -2822,7 +2926,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     if (providers is List && providers.isNotEmpty) {
       _provider = providers.first.toString();
     }
-    final address = _marketMap(widget.checkout['checkout_address']);
+    final savedAddresses = _marketMaps(widget.checkout['shipping_addresses']);
+    final address = savedAddresses.isNotEmpty
+        ? savedAddresses.first
+        : _marketMap(widget.checkout['checkout_address']);
     _country = TextEditingController(
       text: _marketText(address['country'], fallback: 'DE'),
     );
@@ -3650,6 +3757,14 @@ class _OrderDetailSheetState extends State<_OrderDetailSheet> {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+                  trailing: _marketNullableText(item['tracking_url']) == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Sendung verfolgen',
+                          icon: const Icon(Icons.local_shipping_outlined),
+                          onPressed: () =>
+                              _openUrl(_marketText(item['tracking_url'])),
+                        ),
                   subtitle: Text(
                     "${t('market.quantity')}: ${_marketInt(item['quantity'])}\n"
                     "${t('market.unitPrice')}: ${_price(context, _marketInt(item['unit_gross_cents']), _marketText(item['currency'], fallback: currency))}",

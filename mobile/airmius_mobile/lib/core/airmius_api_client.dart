@@ -4470,6 +4470,34 @@ class AirmiusApiClient {
   Future<AirmiusJson> removeCommerceWishlist(int productId) =>
       _json('DELETE', '/api/v1/commerce/products/$productId/wishlist');
 
+  Future<AirmiusJson> shipCommerceProductItem(
+    int productId,
+    int itemId,
+    AirmiusJson body, {
+    int? clubId,
+  }) => _json(
+    'PATCH',
+    '/api/v1/commerce/seller/products/$productId/shipments/$itemId',
+    body: {...body, if (clubId != null) 'club_id': clubId},
+  );
+
+  Future<AirmiusJson> commerceProductLogistics(int productId, {int? clubId}) =>
+      _json(
+        'GET',
+        '/api/v1/commerce/seller/products/$productId/logistics',
+        query: {if (clubId != null) 'club_id': '$clubId'},
+      );
+
+  Future<AirmiusJson> saveCommerceProductLogistics(
+    int productId,
+    AirmiusJson body, {
+    int? clubId,
+  }) => _json(
+    'PUT',
+    '/api/v1/commerce/seller/products/$productId/logistics',
+    body: {...body, if (clubId != null) 'club_id': clubId},
+  );
+
   Future<AirmiusJson> commerceCart({
     String? couponCode,
     String? shippingCountry,
@@ -4502,12 +4530,15 @@ class AirmiusApiClient {
     },
   );
 
-  Future<AirmiusJson> addCommerceCartItem(int productId, {int quantity = 1}) =>
-      _json(
-        'POST',
-        '/api/v1/commerce/cart/items/$productId',
-        body: {'quantity': quantity},
-      );
+  Future<AirmiusJson> addCommerceCartItem(
+    int productId, {
+    int quantity = 1,
+    String variantKey = '',
+  }) => _json(
+    'POST',
+    '/api/v1/commerce/cart/items/$productId',
+    body: {'quantity': quantity, 'variant_key': variantKey},
+  );
 
   Future<AirmiusJson> updateCommerceCartItem(
     int itemId, {

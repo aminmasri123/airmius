@@ -68,7 +68,84 @@ class _GuestServer extends AirmiusApiTransport {
   }
 }
 
+class _SavedAddressServer extends AirmiusApiTransport {
+  int cartReads = 0;
+
+  @override
+  Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
+    Object data = [];
+    if (request.path.endsWith('/cart')) {
+      cartReads++;
+      data = {
+        'cart': {
+          'items': [
+            {
+              'id': 1,
+              'quantity': 1,
+              'product': {'id': 7, 'title': 'Shirt'},
+            },
+          ],
+          'summary': {'amount_cents': 2500, 'currency': 'EUR'},
+        },
+        'checkout_address': {'street': 'Profilstraße', 'country': 'DE'},
+        'shipping_addresses': [
+          {
+            'street': cartReads > 1 ? 'Gespeicherte Straße' : 'Alte Straße',
+            'house_number': '42',
+            'postal_code': '10115',
+            'city': 'Berlin',
+            'country': 'DE',
+          },
+        ],
+        'payment_providers': ['bank_transfer'],
+      };
+    }
+    return AirmiusApiResponse(
+      statusCode: 200,
+      body: jsonEncode({'data': data}),
+    );
+  }
+}
+
 void main() {
+  testWidgets('checkout reloads and restores saved shipping address', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final server = _SavedAddressServer();
+    final services = AirmiusServiceContainer(
+      environment: const AirmiusAppEnvironment(
+        apiBaseUrl: 'https://example.test',
+        enableOfflineQueue: false,
+      ),
+      transport: server,
+      tokenStore: AirmiusMemoryTokenStore(),
+    );
+    addTearDown(services.authState.dispose);
+    await tester.pumpWidget(
+      AirmiusScope(
+        language: AirmiusLanguage.de,
+        setLanguage: (_) {},
+        child: AirmiusServicesScope(
+          container: services,
+          child: const MaterialApp(
+            home: MarketplaceScreen(initialSection: 'cart'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sicher zur Kasse'));
+    await tester.pumpAndSettle();
+    expect(server.cartReads, 2);
+    expect(find.text('Gespeicherte Straße'), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+    expect(find.text('10115'), findsOneWidget);
+    expect(find.text('Berlin'), findsOneWidget);
+    expect(find.text('Profilstraße'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   test(
     'guest cart and wishlist use public requests and guest checkout identity',
     () async {
@@ -130,7 +207,19 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // Re-entering the marketplace keeps the guest cart in the app session.
-      Navigator.of(tester.element(find.byType(DraggableScrollableSheet))).pop();
+      expect(find.byType(DraggableScrollableSheet), findsNothing);
+      final add = find.text('In den Warenkorb');
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      final goToCart = find.widgetWithText(FilledButton, 'Warenkorb');
+      await tester.ensureVisible(goToCart);
+      await tester.tap(goToCart);
+      await tester.pumpAndSettle();
+      expect(find.text('Sicher zur Kasse'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Sicher zur Kasse'), findsNothing);
       await tester.pumpAndSettle();
       final client = AirmiusApiClient(
         transport: services.guestMarketplaceTransport,

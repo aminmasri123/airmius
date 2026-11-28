@@ -69,6 +69,10 @@ const submitReturn = () => {
                     <p class="mt-1 text-secondary">{{ $t('Status:') }} {{ order.status }}</p>
                 </div>
 
+                <div v-for="item in order.items" :key="item.id" class="mt-3 rounded border border-border p-3 text-left">
+                    <p>{{ item.title }} · {{ item.shipping_status }}</p>
+                    <a v-if="item.tracking_url && /^https?:\/\//i.test(item.tracking_url)" :href="item.tracking_url" target="_blank" rel="noopener noreferrer" class="text-air-blue">{{ item.shipping_carrier }} · {{ item.tracking_number }}</a>
+                </div>
                 <form v-if="status === 'success' && order.return_url" class="mt-6 rounded-lg border border-border bg-bg p-4 text-left" @submit.prevent="submitReturn">
                     <h2 class="font-semibold text-primary">{{ $t("Rücksendung anfragen") }}</h2>
                     <textarea v-model="returnForm.reason" rows="4" class="mt-3 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('Grund für die Rücksendung')" :placeholder="$t('Grund für die Rücksendung')"></textarea>

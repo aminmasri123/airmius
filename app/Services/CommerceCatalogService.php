@@ -100,7 +100,7 @@ class CommerceCatalogService
                             ->where(function (Builder $query) use ($country): void {
                                 $query->whereHas('inventories', fn (Builder $inventory) => $inventory
                                     ->where('is_active', true)
-                                    ->where('country_code', $country)
+                                    ->servingCountry($country)
                                     ->whereColumn('stock_quantity', '>', 'reserved_quantity'))
                                     ->orWhere(function (Builder $legacy): void {
                                         $legacy->whereDoesntHave('inventories')

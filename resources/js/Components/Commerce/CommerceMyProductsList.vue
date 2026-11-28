@@ -61,6 +61,7 @@ const emit = defineEmits([
                 </div>
             </div>
             <div class="mt-4 flex flex-wrap gap-2">
+                <Link v-if="product.product_type !== 'digital'" :href="route('auth.commerce.my-products.logistics', { product: product.id, ...(product.is_club_shop_product ? { club_id: product.club_id, club_shop: 1 } : {}) })" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">Bestand und Versand</Link>
                 <Link :href="route('auth.commerce.products.show', product.id)" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">
                     Details
                 </Link>

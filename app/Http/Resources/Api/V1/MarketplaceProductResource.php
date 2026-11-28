@@ -51,7 +51,7 @@ class MarketplaceProductResource extends JsonResource
             'features' => $this->features,
             'product_attributes' => $this->product_attributes,
             'attribute_options' => $this->attribute_options,
-            'variants' => $this->variants,
+            'variants' => $product->variantsForCountry($country ?: null),
             'image_url' => $this->image_url,
             'gallery_images' => $this->gallery_images,
             'category' => $this->category,

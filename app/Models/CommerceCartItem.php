@@ -10,6 +10,7 @@ class CommerceCartItem extends Model
     use HasFactory;
 
     protected $fillable = [
+        'variant_key',
         'commerce_cart_id',
         'marketplace_product_id',
         'quantity',

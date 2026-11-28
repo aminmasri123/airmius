@@ -318,6 +318,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::get('/commerce/products/import-template', [CommerceCheckoutController::class, 'downloadProductImportTemplate'])->name('auth.commerce.products.import-template');
     Route::post('/commerce/products/import', [CommerceCheckoutController::class, 'importOwnProducts'])->name('auth.commerce.products.import');
     Route::post('/commerce/products', [CommerceCheckoutController::class, 'storeOwnProduct'])->name('auth.commerce.products.store');
+    Route::patch('/commerce/my-products/{product}/shipments/{item}', [CommerceCheckoutController::class, 'shipProductItem'])->name('auth.commerce.my-products.shipments');
+    Route::get('/commerce/my-products/{product}/logistics', [CommerceCheckoutController::class, 'productLogistics'])->name('auth.commerce.my-products.logistics');
+    Route::put('/commerce/my-products/{product}/logistics', [CommerceCheckoutController::class, 'updateProductLogistics'])->name('auth.commerce.my-products.logistics.update');
     Route::post('/commerce/my-products/{product}', [CommerceCheckoutController::class, 'updateOwnProduct'])->name('auth.commerce.my-products.update');
     Route::put('/commerce/my-products/{product}/status', [CommerceCheckoutController::class, 'updateOwnProductStatus'])->name('auth.commerce.my-products.status.update');
     Route::delete('/commerce/my-products/{product}', [CommerceCheckoutController::class, 'destroyOwnProduct'])->name('auth.commerce.my-products.destroy');

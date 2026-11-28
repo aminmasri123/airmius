@@ -31,9 +31,17 @@ class GuestMarketplaceTransport implements AirmiusApiTransport {
     ),
   );
 
+  final Map<int, AirmiusJson> _variants = {};
+  int _nextVariantId = -1;
+
   List<AirmiusJson> _entries(Map<int, int> items) => [
     for (final entry in items.entries)
-      {'product_id': entry.key, 'quantity': entry.value},
+      {
+        'product_id': _variants[entry.key]?['product_id'] ?? entry.key,
+        'variant_key': _variants[entry.key]?['variant_key'] ?? '',
+        'cart_item_id': entry.key,
+        'quantity': entry.value,
+      },
   ];
 
   AirmiusJson _guestOrder(AirmiusJson order) => {
@@ -151,9 +159,20 @@ class GuestMarketplaceTransport implements AirmiusApiTransport {
     }
     if (path.startsWith('/api/v1/commerce/cart')) {
       final proposed = Map<int, int>.from(_items);
-      final match = RegExp(r'/items/(\d+)$').firstMatch(path);
+      final match = RegExp(r'/items/(-?\d+)$').firstMatch(path);
       if (match != null) {
-        final id = int.parse(match[1]!);
+        var id = int.parse(match[1]!);
+        final variant = request.body?['variant_key'] as String? ?? '';
+        if (request.method == 'POST' && variant.isNotEmpty) {
+          final existing = _variants.entries.where(
+            (e) =>
+                e.value['product_id'] == id &&
+                e.value['variant_key'] == variant,
+          );
+          final productId = id;
+          id = existing.isEmpty ? _nextVariantId-- : existing.first.key;
+          _variants[id] = {'product_id': productId, 'variant_key': variant};
+        }
         final quantity = request.body?['quantity'] as int? ?? 1;
         if (request.method == 'DELETE') {
           proposed.remove(id);

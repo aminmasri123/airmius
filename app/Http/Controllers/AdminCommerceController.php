@@ -434,18 +434,13 @@ class AdminCommerceController extends Controller
                     ->findOrFail($data['marketplace_product_inventory_id']);
 
                 $inventory->stock_quantity = max(0, (int) $inventory->stock_quantity + (int) $data['quantity_delta']);
+                abort_if($inventory->stock_quantity < $inventory->reserved_quantity, 422, 'Bestand darf reservierte Mengen nicht unterschreiten.');
                 $inventory->save();
                 $stockAfter = $inventory->availableQuantity();
 
                 $product->forceFill([
                     'stock_quantity' => $product->inventories()->where('is_active', true)->sum('stock_quantity'),
-                    'available_countries' => $product->inventories()
-                        ->where('is_active', true)
-                        ->where('stock_quantity', '>', 0)
-                        ->pluck('country_code')
-                        ->unique()
-                        ->values()
-                        ->all(),
+                    'available_countries' => null,
                 ])->save();
             } else {
                 $product->stock_quantity = max(0, (int) $product->stock_quantity + (int) $data['quantity_delta']);
@@ -610,6 +605,7 @@ class AdminCommerceController extends Controller
                         $inventory = MarketplaceProductInventory::query()
                             ->where('marketplace_product_id', $product->id)
                             ->where('commerce_warehouse_id', $returnRequest->item->commerce_warehouse_id)
+                            ->where('variant_key', $returnRequest->item->variant_key ?? '')
                             ->lockForUpdate()
                             ->first();
 
@@ -621,6 +617,9 @@ class AdminCommerceController extends Controller
                                 'stock_quantity' => $product->inventories()->where('is_active', true)->sum('stock_quantity'),
                             ])->save();
                         }
+                    } elseif ($returnRequest->item->variant_key) {
+                        $product->adjustLegacyVariantStock($returnRequest->item->variant_key, (int) $returnRequest->quantity);
+                        $stockAfter = $product->stock_quantity;
                     } else {
                         $product->increment('stock_quantity', (int) $returnRequest->quantity);
                         $product->refresh();
@@ -664,13 +663,7 @@ class AdminCommerceController extends Controller
             'tracking_number' => ['nullable', 'string', 'max:120'],
             'tracking_url' => ['nullable', 'url', 'max:2048'],
         ]);
-        $data['shipping_carrier'] = CarrierTracking::normalizeCarrier($data['shipping_carrier'] ?? null);
-        $data['tracking_number'] = CarrierTracking::trackingNumber($data['tracking_number'] ?? null);
-        $data['tracking_url'] = CarrierTracking::trackingUrl(
-            $data['shipping_carrier'],
-            $data['tracking_number'],
-            $data['tracking_url'] ?? null,
-        );
+        $data = app(\App\Services\Shipping\ShippingProvider::class)->shipment($order, $data);
 
         $before = $order->only(['shipping_status', 'shipping_carrier', 'tracking_number', 'tracking_url']);
         $previousStatus = $order->shipping_status;
@@ -679,6 +672,7 @@ class AdminCommerceController extends Controller
             'shipped_at' => $data['shipping_status'] === 'shipped' && ! $order->shipped_at ? now() : $order->shipped_at,
             'delivered_at' => $data['shipping_status'] === 'delivered' && ! $order->delivered_at ? now() : $order->delivered_at,
         ]);
+        $order->items()->where('is_shippable', true)->update($data);
         $this->audit->log('shipping.updated', $order, $before, $order->fresh()->only(['shipping_status', 'shipping_carrier', 'tracking_number', 'tracking_url']));
         $this->notifyShippingUpdated($order->fresh(), $previousStatus);
 

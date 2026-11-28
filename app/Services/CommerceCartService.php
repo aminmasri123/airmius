@@ -25,6 +25,7 @@ class CommerceCartService
     public function resourceFor(User $user, array $shippingAddress, array $customer = [], ?string $couponCode = null): array
     {
         $cart = $this->cartFor($user)->load('items.product');
+
         return $this->resourceForCart($cart, $shippingAddress, $customer, $couponCode);
     }
 
@@ -58,6 +59,7 @@ class CommerceCartService
                 return [
                     'id' => $item->id,
                     'quantity' => (int) $summaryItem['quantity'],
+                    'variant_key' => $item->variant_key,
                     'line_total_cents' => (int) ($quote['item_gross_cents'] ?? ((int) $product->price_cents * (int) $summaryItem['quantity'])),
                     'product' => [
                         'id' => $product->id,
@@ -90,7 +92,7 @@ class CommerceCartService
         $taxRate = 0.0;
 
         foreach ($cart->items as $cartItem) {
-            $product = $cartItem->product;
+            $product = $cartItem->product?->forVariant($cartItem->variant_key);
             $quantity = max(1, (int) $cartItem->quantity);
             if (! $product || $product->status !== 'published' || ! $this->hasSellableStock($product, $country, $quantity)) {
                 continue;
@@ -101,6 +103,7 @@ class CommerceCartService
                 ...$shippingAddress,
                 'origin_country' => $fulfillmentInventory?->warehouse?->country_code,
             ], $customer);
+            $quote['variant_key'] = $cartItem->variant_key ?? '';
             $quote['item_gross_cents'] *= $quantity;
             $quote['item_net_cents'] *= $quantity;
             $quote['item_tax_cents'] *= $quantity;
@@ -109,6 +112,7 @@ class CommerceCartService
             $quote['tax_cents'] = ($quote['item_tax_cents'] ?? 0) + ($quote['shipping_tax_cents'] ?? 0);
             $quote['fulfillment_inventory'] = $fulfillmentInventory ? [
                 'id' => $fulfillmentInventory->id,
+                'variant_key' => $cartItem->variant_key,
                 'commerce_warehouse_id' => $fulfillmentInventory->commerce_warehouse_id,
                 'country_code' => $fulfillmentInventory->country_code,
             ] : null;
@@ -226,6 +230,10 @@ class CommerceCartService
             return true;
         }
 
+        if ($product->inventories()->exists()) {
+            return $this->fulfillmentInventoryFor($product, $country, $quantity) !== null;
+        }
+
         return $product->sellableStockForCountry($country) >= max(1, $quantity);
     }
 
@@ -238,6 +246,7 @@ class CommerceCartService
         return $product->inventories()
             ->with('warehouse:id,name,country_code,city,postal_code')
             ->availableForCountry(strtoupper((string) ($country ?: 'DE')))
+            ->when($product->getAttribute('selected_variant_key') !== null, fn ($q) => $q->where('variant_key', $product->getAttribute('selected_variant_key')))
             ->orderBy('lead_time_days')
             ->orderBy('id')
             ->get()

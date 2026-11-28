@@ -386,6 +386,9 @@ class PublicMarketplaceController extends Controller
                 'description' => $product->description,
                 'features' => $product->features ?: [],
                 'product_attributes' => $product->product_attributes ?: [],
+                'attribute_options' => $product->attribute_options ?: [],
+                'variants' => $product->variantsForCountry($initialAddress['country']),
+                'product_type' => $product->product_type,
                 'offer_type' => $product->offer_type ?: 'physical_product',
                 'learning_course_id' => $product->learning_course_id,
                 'course_outline' => $product->course_outline ?: [],
@@ -458,6 +461,8 @@ class PublicMarketplaceController extends Controller
             'shipping_address_label' => ['nullable', 'string', 'max:80'],
             'coupon_code' => ['nullable', 'string', 'max:40'],
         ]);
+        $request->validate(['variant_key' => ['nullable', 'string', 'max:64']]);
+        $product = $product->forVariant($request->input('variant_key'));
         $quantity = (int) ($data['quantity'] ?? 1);
         $shippingAddress = $this->shippingAddressFromData($data);
 
@@ -476,6 +481,7 @@ class PublicMarketplaceController extends Controller
         ]);
         $quote = $this->quoteWithQuantity($quote, $quantity);
         $quote = $this->applyLearningCoupon($product, $quote, $data['coupon_code'] ?? null);
+        $quote['variant_key'] = $product->getAttribute('selected_variant_key') ?? '';
         $quote['fulfillment_inventory'] = $fulfillmentInventory ? [
             'id' => $fulfillmentInventory->id,
             'commerce_warehouse_id' => $fulfillmentInventory->commerce_warehouse_id,
@@ -537,6 +543,9 @@ class PublicMarketplaceController extends Controller
             'description' => $product->description,
             'features' => $product->features ?: [],
             'product_attributes' => $product->product_attributes ?: [],
+                'attribute_options' => $product->attribute_options ?: [],
+                'variants' => $product->variants,
+                'product_type' => $product->product_type,
             'offer_type' => $product->offer_type ?: 'physical_product',
             'learning_course_id' => $product->learning_course_id,
             'course_outline' => $product->course_outline ?: [],
@@ -768,6 +777,7 @@ class PublicMarketplaceController extends Controller
         return $product->inventories()
             ->with('warehouse:id,name,country_code,city,postal_code')
             ->availableForCountry(strtoupper((string) ($country ?: 'DE')))
+            ->when($product->getAttribute('selected_variant_key') !== null, fn ($q) => $q->where('variant_key', $product->getAttribute('selected_variant_key')))
             ->orderBy('lead_time_days')
             ->orderBy('id')
             ->get()
@@ -1248,6 +1258,8 @@ class PublicMarketplaceController extends Controller
             'orderable_type' => $product::class,
             'orderable_id' => $product->id,
             'commerce_warehouse_id' => data_get($quote, 'fulfillment_inventory.commerce_warehouse_id'),
+            'marketplace_product_inventory_id' => data_get($quote, 'fulfillment_inventory.id'),
+            'variant_key' => $quote['variant_key'] ?? '',
             'title' => $product->title,
             'sku' => $product->sku,
             'quantity' => $quantity,

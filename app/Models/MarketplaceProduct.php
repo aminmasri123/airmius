@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\PlanFeatureService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 class MarketplaceProduct extends Model
 {
@@ -20,6 +22,7 @@ class MarketplaceProduct extends Model
         'product_attributes',
         'attribute_options',
         'variants',
+        'shipping_rules',
         'teamwear_supplier',
         'teamwear_funded_share_cents',
         'teamwear_personalization_rules',
@@ -64,6 +67,7 @@ class MarketplaceProduct extends Model
             'product_attributes' => 'array',
             'attribute_options' => 'array',
             'variants' => 'array',
+            'shipping_rules' => 'array',
             'teamwear_funded_share_cents' => 'integer',
             'teamwear_personalization_rules' => 'array',
             'gallery_images' => 'array',
@@ -81,6 +85,17 @@ class MarketplaceProduct extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $product) {
+            if ($product->exists && $product->shipping_rules !== null && ! $product->isDigitalDelivery()) {
+                $product->manages_stock = true;
+                $product->stock_quantity = $product->inventories()->where('is_active', true)->sum('stock_quantity');
+                $product->available_countries = null;
+            }
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -89,7 +104,7 @@ class MarketplaceProduct extends Model
     public function shopAcceptsOrders(): bool
     {
         return ! $this->is_club_shop_product || ($this->club
-            && app(\App\Services\PlanFeatureService::class)->allows($this->club, 'club_commerce'));
+            && app(PlanFeatureService::class)->allows($this->club, 'club_commerce'));
     }
 
     public function club()
@@ -127,6 +142,62 @@ class MarketplaceProduct extends Model
         return $this->hasMany(MarketplaceProductWishlist::class);
     }
 
+    public function getVariantsAttribute($value): array
+    {
+        if ($this->product_type !== 'variable') {
+            return json_decode($value ?: '[]', true) ?: [];
+        }
+
+        return array_map(function ($variant) {
+            $attributes = collect($variant['attributes'] ?? [])->sortBy('name')->values()->all();
+            $variant['key'] = hash('sha256', json_encode($attributes));
+
+            return $variant;
+        }, json_decode($value ?: '[]', true) ?: []);
+    }
+
+    public function variantsForCountry(?string $country = null): array
+    {
+        if ($this->product_type !== 'variable' || ! $this->manages_stock || ! $this->inventories()->exists()) {
+            return $this->variants;
+        }
+
+        return array_map(fn ($variant) => [...$variant, 'stock_quantity' => $this->forVariant($variant['key'])->sellableStockForCountry($country)], $this->variants);
+    }
+
+    public function forVariant(?string $key): self
+    {
+        $copy = clone $this;
+        $key = (string) $key;
+        if ($this->getAttribute('selected_variant_key') === $key) {
+            return $copy;
+        }
+        if ($this->product_type === 'variable' && $this->variants !== []) {
+            $variant = collect($this->variants)->firstWhere('key', $key);
+            if (! $variant) {
+                throw ValidationException::withMessages(['variant_key' => 'Bitte eine gültige Variante auswählen.']);
+            }
+            $copy->price_cents = $variant['price_cents'] ?? $this->price_cents;
+            $copy->sku = $variant['sku'] ?? $this->sku;
+            $copy->title = $this->title.' – '.collect($variant['attributes'])->pluck('value')->implode(' / ');
+            $copy->stock_quantity = $variant['stock_quantity'] ?? 0;
+        } elseif ($key !== '') {
+            throw ValidationException::withMessages(['variant_key' => 'Ungültige Variante.']);
+        }
+        $copy->setAttribute('selected_variant_key', $key);
+
+        return $copy;
+    }
+
+    public function adjustLegacyVariantStock(string $key, int $delta): void
+    {
+        $variants = $this->variants;
+        $index = array_search($key, array_column($variants, 'key'), true);
+        abort_if($index === false || (int) ($variants[$index]['stock_quantity'] ?? 0) + $delta < 0, 422, 'Variante nicht ausreichend auf Lager.');
+        $variants[$index]['stock_quantity'] = (int) ($variants[$index]['stock_quantity'] ?? 0) + $delta;
+        $this->forceFill(['variants' => $variants, 'stock_quantity' => array_sum(array_column($variants, 'stock_quantity'))])->save();
+    }
+
     public function isDigitalDelivery(): bool
     {
         return in_array($this->offer_type, ['online_course', 'training_plan'], true)
@@ -141,26 +212,16 @@ class MarketplaceProduct extends Model
             return PHP_INT_MAX;
         }
 
-        if ($this->relationLoaded('inventories')) {
-            $inventories = $this->inventories
-                ->where('is_active', true)
-                ->when($country !== '', fn ($items) => $items->where('country_code', $country));
-
-            if ($inventories->isNotEmpty()) {
-                return $inventories->sum(fn (MarketplaceProductInventory $inventory) => $inventory->availableQuantity());
-            }
-
-            if ($this->inventories()->exists()) {
-                return 0;
-            }
-        } elseif ($this->inventories()->exists()) {
-            $query = $this->inventories()->where('is_active', true);
-
+        if ($this->inventories()->exists()) {
+            $query = $this->inventories()->where('is_active', true)->whereHas('warehouse', fn ($q) => $q->where('is_active', true));
             if ($country !== '') {
-                $query->where('country_code', $country);
+                $query->servingCountry($country);
+            }
+            if ($this->getAttribute('selected_variant_key') !== null) {
+                $query->where('variant_key', $this->getAttribute('selected_variant_key'));
             }
 
-            return (int) $query->selectRaw('COALESCE(SUM(stock_quantity - reserved_quantity), 0) as available_quantity')->value('available_quantity');
+            return $query->get()->sum(fn ($inventory) => $inventory->availableQuantity());
         }
 
         return max(0, (int) $this->stock_quantity);
@@ -173,12 +234,15 @@ class MarketplaceProduct extends Model
         }
 
         $country = strtoupper((string) $country);
+        if ($country !== '' && $this->shipping_rules && ! collect($this->shipping_rules)->contains(fn ($rule) => in_array($country, $rule['countries'], true))) {
+            return false;
+        }
         $countries = collect($this->available_countries ?: [])
             ->map(fn ($value) => strtoupper((string) $value))
             ->filter()
             ->values();
 
-        if ($country !== '' && $countries->isNotEmpty() && ! $countries->contains($country)) {
+        if (! $this->inventories()->exists() && $country !== '' && $countries->isNotEmpty() && ! $countries->contains($country)) {
             return false;
         }
 

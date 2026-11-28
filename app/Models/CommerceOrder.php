@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CommerceInventoryReservationService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -66,6 +67,15 @@ class CommerceOrder extends Model
     protected $hidden = [
         'access_token',
     ];
+
+    protected static function booted(): void
+    {
+        static::updated(function (self $order) {
+            if ($order->wasChanged('status') && in_array($order->status, ['cancelled', 'canceled', 'failed'], true)) {
+                app(CommerceInventoryReservationService::class)->release($order);
+            }
+        });
+    }
 
     protected function casts(): array
     {
