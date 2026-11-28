@@ -4965,7 +4965,7 @@ const _commerceOpsDe = {
       'Rücksendungen prüfen, genehmigen, erstatten und einlagern.',
   'commerceOps.payoutCandidates': 'Auszahlbare Anbieter',
   'commerceOps.payoutCandidatesBody':
-      'Nur abgeschlossene, konfliktfreie Verkäufe nach der Sicherheitsfrist werden angezeigt.',
+      'Nur abgeschlossene, konfliktfreie Verkäufe nach 14 Tagen Sicherheitsfrist werden angezeigt.',
   'commerceOps.payoutsBody':
       'Vorbereitete Auszahlungen prüfen und als bezahlt bestätigen.',
   'commerceOps.payoutProfiles': 'Auszahlungsprofile',
@@ -5175,7 +5175,7 @@ final _commerceOpsEn = {
       'Review, approve, refund and restock returned goods.',
   'commerceOps.payoutCandidates': 'Eligible sellers',
   'commerceOps.payoutCandidatesBody':
-      'Only completed, conflict-free sales past the safety period are shown.',
+      'Only completed, conflict-free sales past the 14-day safety period are shown.',
   'commerceOps.payoutsBody': 'Review prepared payouts and confirm payment.',
   'commerceOps.payoutProfiles': 'Payout profiles',
   'commerceOps.payoutProfilesBody':
@@ -5486,7 +5486,7 @@ final _commerceOpsFr = {
   'commerceOps.ordersShort': 'commandes',
   'commerceOps.originCountry': 'Pays d’origine',
   'commerceOps.payoutCandidatesBody':
-      'Seules les ventes terminées sans conflit après le délai de sécurité sont affichées.',
+      'Seules les ventes terminées sans conflit après le délai de sécurité de 14 jours sont affichées.',
   'commerceOps.payoutPaid': 'Le versement a été marqué comme payé.',
   'commerceOps.payoutPrepared': 'Le versement a été préparé.',
   'commerceOps.payoutProfile': 'Profil de versement',
@@ -5709,7 +5709,7 @@ final _commerceOpsAr = {
   'commerceOps.ordersShort': 'طلبات',
   'commerceOps.originCountry': 'بلد المنشأ',
   'commerceOps.payoutCandidatesBody':
-      'تظهر المبيعات المكتملة الخالية من النزاع بعد انتهاء فترة الأمان فقط.',
+      'تظهر المبيعات المكتملة الخالية من النزاع بعد فترة أمان مدتها 14 يومًا فقط.',
   'commerceOps.payoutPaid': 'تم تعيين الدفعة كمدفوعة.',
   'commerceOps.payoutPrepared': 'تم تجهيز الدفعة.',
   'commerceOps.payoutProfilesBody':
