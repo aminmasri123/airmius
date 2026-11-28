@@ -62,8 +62,8 @@ defineProps({
                 <label class="mt-4 flex items-start gap-3 text-sm text-primary">
                     <input v-model="form.ads_measurement_consent" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
                     <span>
-                        <span class="block font-semibold">{{ settingsText('privacy.ads_measurement', 'Conversion-Messung erlauben') }}</span>
-                        <span class="text-xs text-secondary">{{ settingsText('privacy.ads_measurement_help', 'Ordnet Klicks anonymisierten Kampagnenereignissen wie Checkout oder Kauf zu.') }}</span>
+                        <span class="block font-semibold">{{ settingsText('privacy.ads_measurement', 'Erweiterte Werbemessung erlauben') }}</span>
+                        <span class="text-xs text-secondary">{{ settingsText('privacy.ads_measurement_help', 'Erlaubt eine kontobezogene Zuordnung bis zu 14 Tage. Die anonyme 24-Stunden-Kampagnenstatistik funktioniert ohne diese Einwilligung.') }}</span>
                     </span>
                 </label>
                 <div class="mt-4 border-t border-border pt-4">

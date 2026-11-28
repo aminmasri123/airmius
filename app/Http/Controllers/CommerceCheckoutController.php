@@ -2839,6 +2839,7 @@ class CommerceCheckoutController extends Controller
         // Return the destination instead of redirecting the authenticated API
         // request: the bearer token must never be forwarded to the advertiser.
         $this->recordAdEvent($request, $campaign, 'click', 0, ['delivery' => $delivery['nonce'] ?? null], $creative);
+        $this->rememberAdClick($request, $campaign, $creative);
 
         return response()->json([
             'target_url' => $this->safeAdTargetUrl($creative?->target_url ?: $campaign->target_url),
@@ -2879,18 +2880,18 @@ class CommerceCheckoutController extends Controller
 
     public function trackAttributedAdConversion(Request $request, string $conversionType, int $valueCents = 0, array $metadata = []): ?AdEvent
     {
-        if (! $this->allowsAdMeasurement($request)) {
-            return null;
-        }
-
-        $click = $request->session()->get('last_ad_click');
+        $hasMeasurementConsent = $this->allowsAdMeasurement($request);
+        $click = $this->attributedAdClick($request);
 
         if (! is_array($click) || empty($click['campaign_id']) || empty($click['clicked_at'])) {
             return null;
         }
 
-        if (! $this->adTimestampWithinDays($click['clicked_at'], 14)) {
-            $request->session()->forget('last_ad_click');
+        $attributionDays = $hasMeasurementConsent ? 14 : 1;
+        if (! $this->adTimestampWithinDays($click['clicked_at'], $attributionDays)) {
+            if ($request->hasSession()) {
+                $request->session()->forget('last_ad_click');
+            }
 
             return null;
         }
@@ -2903,6 +2904,36 @@ class CommerceCheckoutController extends Controller
 
         $creative = $this->creativeFromRequest($request, $campaign, $click['creative_id'] ?? null);
         $eventType = $conversionType === 'sale' ? 'sale' : 'lead';
+
+        if (! $hasMeasurementConsent) {
+            $dedupeKey = $this->anonymousAdCacheKey('conversion', implode('|', [
+                $click['nonce'] ?? '',
+                $conversionType,
+                $metadata['order_id'] ?? $metadata['product_id'] ?? '',
+            ]));
+            if (\Illuminate\Support\Facades\Cache::has($dedupeKey)) {
+                return null;
+            }
+
+            if ($conversionType === 'checkout_started' && ! empty($metadata['order_id'])) {
+                \Illuminate\Support\Facades\Cache::put(
+                    $this->anonymousAdCacheKey('order', (string) $metadata['order_id']),
+                    ['campaign_id' => $campaign->id, 'creative_id' => $creative?->id],
+                    now()->addDay(),
+                );
+            }
+
+            $event = $this->recordAdEvent($request, $campaign, $eventType, $this->anonymousAdValue($valueCents), [
+                'aggregate_only' => true,
+                'conversion_type' => $conversionType,
+                'attribution' => 'ephemeral_last_click',
+            ], $creative);
+            if ($event) {
+                \Illuminate\Support\Facades\Cache::put($dedupeKey, true, now()->addDay());
+            }
+
+            return $event;
+        }
 
         return $this->recordAdEvent($request, $campaign, $eventType, $valueCents, [
             ...$metadata,
@@ -2959,7 +2990,10 @@ class CommerceCheckoutController extends Controller
     private function recordAdEvent(Request $request, AdCampaign $campaign, string $eventType, int $valueCents = 0, array $metadata = [], ?AdCreative $creative = null): ?AdEvent
     {
         $hasMeasurementConsent = $this->allowsAdMeasurement($request);
-        $isAggregateCampaignMetric = in_array($eventType, ['impression', 'click'], true);
+        $isAggregateCampaignMetric = in_array($eventType, ['impression', 'click'], true)
+            || (! $hasMeasurementConsent
+                && ($metadata['aggregate_only'] ?? false) === true
+                && in_array($eventType, ['lead', 'sale'], true));
 
         if (! $hasMeasurementConsent && ! $isAggregateCampaignMetric) {
             return null;
@@ -2996,6 +3030,8 @@ class CommerceCheckoutController extends Controller
                 : array_filter([
                     'aggregate_only' => true,
                     'delivery' => $deliveryNonce,
+                    'conversion_type' => $metadata['conversion_type'] ?? null,
+                    'attribution' => $metadata['attribution'] ?? null,
                 ], fn ($value) => $value !== null);
             $event = AdEvent::create([
             'ad_campaign_id' => $campaign->id,
@@ -3037,18 +3073,58 @@ class CommerceCheckoutController extends Controller
 
     private function rememberAdClick(Request $request, AdCampaign $campaign, ?AdCreative $creative = null): void
     {
-        if (! $this->allowsAdMeasurement($request) && ! $this->allowsAdPersonalization($request)) {
-            return;
-        }
-
-        $request->session()->put('last_ad_click', [
+        $click = [
             'campaign_id' => $campaign->id,
             'creative_id' => $creative?->id,
-            'placement' => $campaign->placement,
-            'objective' => $campaign->objective,
-            'target_url' => $creative?->target_url ?: $campaign->target_url,
+            'nonce' => (string) Str::uuid(),
             'clicked_at' => now()->toIso8601String(),
-        ]);
+        ];
+        if ($this->allowsAdMeasurement($request) || $this->allowsAdPersonalization($request)) {
+            $click += [
+                'placement' => $campaign->placement,
+                'objective' => $campaign->objective,
+                'target_url' => $creative?->target_url ?: $campaign->target_url,
+            ];
+        }
+
+        if ($request->hasSession()) {
+            $request->session()->put('last_ad_click', $click);
+        }
+        if ($request->user()) {
+            \Illuminate\Support\Facades\Cache::put(
+                $this->anonymousAdCacheKey('viewer', (string) $request->user()->id),
+                $click,
+                $this->allowsAdMeasurement($request) ? now()->addDays(14) : now()->addDay(),
+            );
+        }
+    }
+
+    private function attributedAdClick(Request $request): ?array
+    {
+        $sessionClick = $request->hasSession() ? $request->session()->get('last_ad_click') : null;
+        if (is_array($sessionClick)) {
+            return $sessionClick;
+        }
+
+        if (! $request->user()) {
+            return null;
+        }
+
+        $cached = \Illuminate\Support\Facades\Cache::get(
+            $this->anonymousAdCacheKey('viewer', (string) $request->user()->id),
+        );
+
+        return is_array($cached) ? $cached : null;
+    }
+
+    private function anonymousAdCacheKey(string $scope, string $value): string
+    {
+        return 'ads:anonymous:'.$scope.':'.hash_hmac('sha256', $value, (string) config('app.key'));
+    }
+
+    private function anonymousAdValue(int $valueCents): int
+    {
+        return max(0, (int) (round($valueCents / 500) * 500));
     }
 
     private function isSuspiciousAdTraffic(Request $request, AdCampaign $campaign, string $eventType): bool
@@ -4225,6 +4301,49 @@ class CommerceCheckoutController extends Controller
 
     private function trackAttributedOrderSale(CommerceOrder $order): void
     {
+        $anonymousAttribution = \Illuminate\Support\Facades\Cache::pull(
+            $this->anonymousAdCacheKey('order', (string) $order->id),
+        );
+        if (is_array($anonymousAttribution) && ! empty($anonymousAttribution['campaign_id'])) {
+            $campaign = AdCampaign::query()->find($anonymousAttribution['campaign_id']);
+            if ($campaign && $campaign->status === 'active') {
+                $creative = ! empty($anonymousAttribution['creative_id'])
+                    ? $campaign->creatives()->find($anonymousAttribution['creative_id'])
+                    : null;
+                $valueCents = $this->anonymousAdValue((int) $order->amount_cents);
+                $costCents = $this->costForAdEvent($campaign, 'sale', $valueCents);
+                if ($costCents <= 0 || $this->campaignHasBudgetFor($campaign, 'sale', $costCents)) {
+                    AdEvent::create([
+                        'ad_campaign_id' => $campaign->id,
+                        'ad_creative_id' => $creative?->id,
+                        'user_id' => null,
+                        'event_type' => 'sale',
+                        'objective' => $campaign->objective,
+                        'placement' => $campaign->placement,
+                        'cost_cents' => $costCents,
+                        'value_cents' => $valueCents,
+                        'currency' => $order->currency ?: 'EUR',
+                        'session_hash' => null,
+                        'ip_hash' => null,
+                        'user_agent_hash' => null,
+                        'metadata' => [
+                            'aggregate_only' => true,
+                            'conversion_type' => 'sale',
+                            'attribution' => 'ephemeral_last_click',
+                        ],
+                        'occurred_at' => now(),
+                    ]);
+                    if ($costCents > 0) {
+                        $campaign->increment('spent_cents', $costCents);
+                        $creative?->increment('spent_cents', $costCents);
+                        $this->trackAdStat($campaign, null, $costCents);
+                    }
+                }
+            }
+
+            return;
+        }
+
         $lastAttributedLead = AdEvent::query()
             ->when($order->user_id, fn ($query) => $query->where('user_id', $order->user_id))
             ->where('event_type', 'lead')

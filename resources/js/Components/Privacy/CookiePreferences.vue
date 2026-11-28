@@ -196,6 +196,16 @@ onBeforeUnmount(() => {
                     </span>
                 </div>
 
+                <div class="flex items-start justify-between gap-4 py-4">
+                    <div>
+                        <h3 class="font-semibold">{{ t('cookie_consent.anonymous_measurement_title') }}</h3>
+                        <p class="mt-1 text-sm leading-5 text-secondary">{{ t('cookie_consent.anonymous_measurement_help') }}</p>
+                    </div>
+                    <span class="shrink-0 rounded-full bg-buttonPrimary/15 px-3 py-1 text-xs font-semibold text-buttonPrimary">
+                        {{ t('cookie_consent.without_profile') }}
+                    </span>
+                </div>
+
                 <label class="flex cursor-pointer items-start justify-between gap-4 py-4">
                     <span>
                         <span class="block font-semibold">{{ t('cookie_consent.analytics_title') }}</span>

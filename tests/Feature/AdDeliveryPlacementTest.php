@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AdCampaign;
+use App\Models\MarketplaceProduct;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,49 @@ class AdDeliveryPlacementTest extends TestCase
         $this->postJson('/api/v1/ads/click', ['token' => $foreign], $headers)->assertForbidden();
         $campaign->update(['status' => 'paused']);
         $this->postJson('/api/v1/ads/click', ['token' => $token], $headers)->assertNotFound();
+    }
+
+    public function test_native_click_creates_only_anonymous_aggregate_cart_conversion_without_consent(): void
+    {
+        $user = User::factory()->create(['ads_measurement_consent' => false]);
+        $campaign = $this->campaign();
+        $product = MarketplaceProduct::query()->create([
+            'user_id' => User::factory()->create()->id,
+            'title' => 'Anonym beworbenes Produkt',
+            'category' => 'equipment',
+            'offer_type' => 'physical_product',
+            'product_type' => 'simple',
+            'is_shippable' => true,
+            'manages_stock' => true,
+            'stock_quantity' => 10,
+            'price_cents' => 2399,
+            'currency' => 'EUR',
+            'status' => 'published',
+            'moderation_status' => 'approved',
+        ]);
+        $headers = ['Authorization' => 'Bearer '.$user->createToken('anonymous-attribution')->plainTextToken];
+
+        $token = $this->getJson('/api/v1/ads/active?placement=feed&defer_impression=1', $headers)
+            ->assertOk()
+            ->json('impression_token');
+        $this->postJson('/api/v1/ads/click', ['token' => $token], $headers)->assertOk();
+        $this->postJson('/api/v1/commerce/cart/items/'.$product->id, ['quantity' => 1], $headers)->assertCreated();
+
+        $conversion = \App\Models\AdEvent::query()
+            ->where('ad_campaign_id', $campaign->id)
+            ->where('event_type', 'lead')
+            ->where('metadata->conversion_type', 'cart_add')
+            ->sole();
+        $this->assertNull($conversion->user_id);
+        $this->assertNull($conversion->session_hash);
+        $this->assertNull($conversion->ip_hash);
+        $this->assertNull($conversion->user_agent_hash);
+        $this->assertSame(2500, (int) $conversion->value_cents);
+        $this->assertSame([
+            'aggregate_only' => true,
+            'conversion_type' => 'cart_add',
+            'attribution' => 'ephemeral_last_click',
+        ], $conversion->metadata);
     }
 
     public function test_all_placements_and_image_formats_are_delivered_on_web_and_mobile(): void
