@@ -22,6 +22,10 @@ const english = computed(() => locale.value.startsWith('en'))
 const text = (de, en) => english.value ? en : de
 const name = row => row.names[locale.value.split('-')[0]] || row.names.en || row.names.de || row.code
 const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const model = computed({
+    get: () => props.modelValue?.toUpperCase() || '',
+    set: value => emit('update:modelValue', String(value || '').toUpperCase()),
+})
 const selected = computed(() => rows.value.find(row => row.code === props.modelValue?.toUpperCase()))
 const filtered = computed(() => rows.value.filter(row => normalize([row.code, ...Object.values(row.names)].join(' ')).includes(normalize(query.value))).sort((a, b) => name(a).localeCompare(name(b), locale.value)))
 async function toggle() {
@@ -66,7 +70,7 @@ onMounted(async () => {
 
 <template>
     <div class="relative min-w-0" @keydown.esc.stop.prevent="open = false" @focusout="event => { if (!event.currentTarget.contains(event.relatedTarget)) open = false }">
-        <select class="sr-only" tabindex="-1" :aria-label="label" :value="modelValue?.toUpperCase() || ''" :required="required" :disabled="disabled" @change="emit('update:modelValue', $event.target.value)" @invalid.prevent="focusTrigger">
+        <select v-model="model" class="sr-only" tabindex="-1" :aria-label="label" :required="required" :disabled="disabled" @invalid.prevent="focusTrigger">
             <option value=""></option>
             <option v-if="modelValue && !selected" :value="modelValue.toUpperCase()">{{ modelValue }}</option>
             <option v-for="row in rows" :key="row.code" :value="row.code">{{ name(row) }}</option>

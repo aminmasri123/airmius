@@ -13,6 +13,15 @@ class ProfileCompletionWebTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_profile_completion_normalizes_the_visible_country_before_submit(): void
+    {
+        $source = file_get_contents(resource_path('js/Pages/Auth/CompleteProfile.vue'));
+        $countrySelect = file_get_contents(resource_path('js/Components/CountrySelect.vue'));
+
+        $this->assertStringContainsString("form.country = String(form.country || 'DE').trim().toUpperCase()", $source);
+        $this->assertStringContainsString('<select v-model="model"', $countrySelect);
+    }
+
     public function test_pending_child_can_open_and_save_profile_then_reach_parental_consent(): void
     {
         Notification::fake();

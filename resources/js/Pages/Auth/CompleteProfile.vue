@@ -48,6 +48,8 @@ const requiresGuardianConsent = computed(() => {
 })
 
 const submit = () => {
+    form.country = String(form.country || 'DE').trim().toUpperCase()
+    form.clearErrors('country')
     form.put(route('auth.profile-completion.update'), {
         preserveScroll: true,
     })
