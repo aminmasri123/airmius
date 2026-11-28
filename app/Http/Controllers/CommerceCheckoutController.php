@@ -868,7 +868,8 @@ class CommerceCheckoutController extends Controller
             'coupon_code' => ['nullable', 'string', 'max:40'],
         ]);
         $request->validate(['variant_key' => ['nullable', 'string', 'max:64']]);
-        $product = $product->forVariant($request->input('variant_key'));
+        $variantKey = trim((string) $request->input('variant_key', ''));
+        $product = $product->forVariant($variantKey);
         $quantity = (int) ($data['quantity'] ?? 1);
         $shippingAddress = $this->checkoutPayload->shippingAddressForAuthenticatedUser($request, $data);
         if (! $this->cartService->hasSellableStock($product, $shippingAddress['country'], $quantity)) {
@@ -937,7 +938,8 @@ class CommerceCheckoutController extends Controller
             404,
         );
         $request->validate(['variant_key' => ['nullable', 'string', 'max:64']]);
-        $product = $product->forVariant($request->input('variant_key'));
+        $variantKey = trim((string) $request->input('variant_key', ''));
+        $product = $product->forVariant($variantKey);
         $country = strtoupper((string) ($request->user()?->country ?: 'DE'));
         abort_unless($this->cartService->hasSellableStock($product, $country), 404);
 
@@ -947,7 +949,7 @@ class CommerceCheckoutController extends Controller
 
         $cart = $this->cartService->cartFor($request->user());
         $quantity = (int) ($data['quantity'] ?? 1);
-        $item = $cart->items()->firstOrNew(['marketplace_product_id' => $product->id, 'variant_key' => $request->input('variant_key', '')]);
+        $item = $cart->items()->firstOrNew(['marketplace_product_id' => $product->id, 'variant_key' => $variantKey]);
         $item->quantity = (int) $item->quantity + $quantity;
 
         if (! $this->cartService->hasSellableStock($product, $country, (int) $item->quantity)) {

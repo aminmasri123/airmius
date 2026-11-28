@@ -114,6 +114,41 @@ class MarketplaceLogisticsTest extends TestCase
         $this->postJson('/api/v1/commerce/cart/items/'.$product->id)->assertUnprocessable();
     }
 
+    public function test_simple_product_accepts_null_variant_from_older_mobile_clients(): void
+    {
+        $product = MarketplaceProduct::create([
+            'user_id' => User::factory()->create()->id,
+            'title' => 'Einfaches Produkt',
+            'category' => 'equipment',
+            'offer_type' => 'physical_product',
+            'product_type' => 'simple',
+            'is_shippable' => true,
+            'manages_stock' => true,
+            'stock_quantity' => 5,
+            'price_cents' => 2000,
+            'currency' => 'EUR',
+            'status' => 'published',
+            'moderation_status' => 'approved',
+        ]);
+
+        Sanctum::actingAs(User::factory()->create(['country' => 'DE']));
+
+        $this->postJson('/api/v1/commerce/cart/items/'.$product->id, [
+            'variant_key' => null,
+            'quantity' => 1,
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/commerce/cart/items/'.$product->id, [
+            'quantity' => 1,
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('commerce_cart_items', [
+            'marketplace_product_id' => $product->id,
+            'quantity' => 2,
+        ]);
+        $this->assertDatabaseCount('commerce_cart_items', 1);
+    }
+
     public function test_manual_shipping_is_scoped_to_seller_and_needs_no_external_provider(): void
     {
         $product = $this->product();
