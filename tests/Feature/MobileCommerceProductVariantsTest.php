@@ -67,7 +67,15 @@ class MobileCommerceProductVariantsTest extends TestCase
             ->assertJsonPath('data.variants.0.stock_quantity', 12)
             ->assertJsonPath('data.variants.0.image_url', 'https://example.test/changed.png')
             ->assertJsonPath('data.variants.47.sku', 'XXL-Grau');
-        $this->assertSame($payload['variants'], MarketplaceProduct::findOrFail($id)->variants);
+        $storedVariants = MarketplaceProduct::findOrFail($id)->variants;
+        $this->assertCount(48, array_unique(array_column($storedVariants, 'key')));
+        foreach ($storedVariants as $variant) {
+            $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $variant['key']);
+        }
+        $this->assertSame($payload['variants'], array_map(function (array $variant): array {
+            unset($variant['key']);
+            return $variant;
+        }, $storedVariants));
     }
 
     public function test_image_upload_requires_permission_and_valid_small_image(): void
