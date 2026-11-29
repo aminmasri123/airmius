@@ -37,6 +37,7 @@ class Conversation extends Model
 
     protected $casts = [
         'scheduled_at' => 'datetime',
+        'messages_max_created_at' => 'datetime',
     ];
 
     public function users()

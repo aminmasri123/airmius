@@ -34,3 +34,13 @@ test('muted chats keep their sort timestamp until expiry or unmute, also after r
     chats[1].users[0].pivot.muted_until = null
     assert.deepEqual(sortChats(chats, 7, now).map(c => c.id), [2, 1])
 })
+
+test('a message after muting sorts above the muted group across timezone offsets', () => {
+    const chats = [
+        { id: 226, messages_max_created_at: '2026-11-29T19:49:00Z', users: [{ id: 220, pivot: {
+            muted_until: '2026-11-29T21:00:00Z', mute_sort_at: '2026-11-29T19:20:27Z',
+        } }] },
+        { id: 223, messages_max_created_at: '2026-11-29T21:07:04+01:00' },
+    ]
+    assert.deepEqual(sortChats(chats, 220, Date.parse('2026-11-29T20:08:00Z')).map(c => c.id), [223, 226])
+})

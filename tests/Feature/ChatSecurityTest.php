@@ -473,6 +473,8 @@ class ChatSecurityTest extends TestCase
         $this->assertTrue($conversation->users()->find($user->id)->pivot->mute_sort_at->equalTo($original));
         $this->travel(5)->minutes();
         Message::create(['conversation_id' => $conversation->id, 'sender_id' => $user->id, 'message' => 'New', 'status' => 'sent']);
+        $payload = Conversation::whereKey($conversation->id)->withMax('messages', 'created_at')->first()->toArray();
+        $this->assertSame(now()->toISOString(), $payload['messages_max_created_at']);
         $this->put(route('auth.conversations.mute', $conversation), ['minutes' => 480])->assertRedirect();
         $this->assertTrue($conversation->users()->find($user->id)->pivot->mute_sort_at->equalTo(now()));
         $this->put(route('auth.conversations.mute', $conversation), ['minutes' => 0])->assertRedirect();
