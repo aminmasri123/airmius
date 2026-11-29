@@ -20,7 +20,16 @@ class DirectMessageRequestTest extends TestCase
             'type' => 'direct', 'participant_ids' => [$recipient->id], 'message' => 'Hallo!',
         ])->assertCreated()->assertJsonPath('data.request_status', 'pending')->json('data.id');
         $this->assertDatabaseCount('message_receipts', 0);
+        $this->assertDatabaseHas('notifications', ['user_id' => $recipient->id, 'type' => 'chat.request']);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $sender->id, 'type' => 'chat.request']);
+        $this->actingAs($recipient)->get(route('auth.conversations.index'))
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->where('notificationCenter.unread_count', 1)
+                ->where('notificationCenter.latest.0.type', 'chat.request')
+                ->where('notificationCenter.latest.0.data.conversation_id', $id));
+        $this->actingAs($sender);
         $this->postJson("/api/v1/chat/conversations/$id/messages", ['message' => 'Noch einmal'])->assertForbidden();
+        $this->assertSame(1, $recipient->appNotifications()->where('type', 'chat.request')->count());
         $this->postJson("/api/v1/chat/conversations/$id/request", ['decision' => 'accepted'])->assertForbidden();
         $this->actingAs(User::factory()->create())->postJson("/api/v1/chat/conversations/$id/request", ['decision' => 'accepted'])->assertForbidden();
         $this->actingAs($recipient)->getJson('/api/v1/chat/conversations?requests=1')->assertJsonCount(1, 'data');

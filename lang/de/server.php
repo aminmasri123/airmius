@@ -145,6 +145,7 @@ return [
         'request_wait' => "Vor der Annahme ist nur eine Textnachricht möglich. Keine Dateien oder Lesebestätigungen.",
         'request_text_only' => "Vor der Annahme ist nur eine Textnachricht möglich. Keine Dateien oder Lesebestätigungen.",
         'request_title' => "Nachrichtenanfragen",
+        'request_received' => 'Du hast eine neue Nachrichtenanfrage. Öffne sie, um sie anzunehmen oder abzulehnen.',
         'notifications' => [
             'message_title' => 'Neue Nachricht von :sender',
             'attachment' => 'Dateianhang',

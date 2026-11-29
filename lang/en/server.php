@@ -145,6 +145,7 @@ return [
         'request_wait' => "Only one text message is allowed before acceptance. No files or read receipts.",
         'request_text_only' => "Only one text message is allowed before acceptance. No files or read receipts.",
         'request_title' => "Message requests",
+        'request_received' => 'You have a new message request. Open it to accept or decline.',
         'notifications' => [
             'message_title' => 'New message from :sender',
             'attachment' => 'File attachment',

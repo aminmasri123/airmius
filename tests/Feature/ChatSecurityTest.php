@@ -193,6 +193,17 @@ class ChatSecurityTest extends TestCase
             ->assertOk();
 
         $this->assertNull($receipt->fresh()->read_at);
+
+        $this->get(route('auth.conversations.index', ['conversation' => $conversation->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('unreadChatsCount', 1)
+                ->where('conversations.0.unread_count', 1));
+        $this->assertNull($receipt->fresh()->read_at);
+
+        $this->post(route('auth.messages.read'), ['conversation_id' => $conversation->id])
+            ->assertSuccessful();
+        $this->assertNotNull($receipt->fresh()->read_at);
     }
 
     public function test_group_conversations_can_only_include_allowed_friends(): void
@@ -428,6 +439,58 @@ class ChatSecurityTest extends TestCase
             'user_id' => $recipient->id,
             'type' => 'chat.message',
         ]);
+    }
+
+    public function test_mute_durations_expire_and_are_serialized_with_timezone(): void
+    {
+        $sender = User::factory()->create();
+        $recipient = User::factory()->create();
+        $conversation = Conversation::create(['type' => 'group', 'owner_id' => $sender->id]);
+        $conversation->users()->attach([$sender->id, $recipient->id], ['joined_at' => now()]);
+
+        foreach ([60, 480, 10080] as $minutes) {
+            $this->travelTo(now()->startOfSecond());
+            $this->actingAs($recipient)->put(route('auth.conversations.mute', $conversation), [
+                'minutes' => $minutes,
+            ])->assertRedirect()->assertSessionHas('success', __('server.chat.muted'));
+            $membership = $conversation->users()->find($recipient->id)->pivot;
+            $this->assertTrue($membership->muted_until->equalTo(now()->addMinutes($minutes)));
+            $this->assertStringEndsWith('Z', $membership->toArray()['muted_until']);
+            $this->assertNull($conversation->users()->find($sender->id)->pivot->muted_until);
+
+            $this->actingAs($sender)->post(route('auth.messages.store'), [
+                'conversation_id' => $conversation->id, 'message' => 'Muted',
+            ])->assertRedirect();
+            $this->assertDatabaseMissing('notifications', ['user_id' => $recipient->id, 'type' => 'chat.message']);
+            $this->travel($minutes)->minutes();
+            $this->actingAs($sender)->post(route('auth.messages.store'), [
+                'conversation_id' => $conversation->id, 'message' => 'After expiry',
+            ])->assertRedirect();
+            $this->assertDatabaseHas('notifications', ['user_id' => $recipient->id, 'type' => 'chat.message']);
+            $recipient->appNotifications()->delete();
+            $this->travelBack();
+        }
+    }
+
+    public function test_mute_sort_timestamp_is_the_time_of_muting(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $user = User::factory()->create();
+        $conversation = Conversation::create(['type' => 'group', 'owner_id' => $user->id]);
+        $conversation->users()->attach($user->id);
+        $this->travel(10)->minutes();
+        $original = now();
+        $this->actingAs($user)->put(route('auth.conversations.mute', $conversation), ['minutes' => 60])->assertRedirect();
+        $this->assertTrue($conversation->users()->find($user->id)->pivot->mute_sort_at->equalTo($original));
+        $this->travel(5)->minutes();
+        Message::create(['conversation_id' => $conversation->id, 'sender_id' => $user->id, 'message' => 'New', 'status' => 'sent']);
+        $payload = Conversation::whereKey($conversation->id)->withMax('messages', 'created_at')->first()->toArray();
+        $this->assertSame(now()->toISOString(), $payload['messages_max_created_at']);
+        $this->put(route('auth.conversations.mute', $conversation), ['minutes' => 480])->assertRedirect();
+        $this->assertTrue($conversation->users()->find($user->id)->pivot->mute_sort_at->equalTo(now()));
+        $this->put(route('auth.conversations.mute', $conversation), ['minutes' => 0])->assertRedirect();
+        $this->assertNull($conversation->users()->find($user->id)->pivot->mute_sort_at);
+        $this->travelBack();
     }
 
     public function test_group_owner_invites_member_instead_of_directly_adding_them(): void

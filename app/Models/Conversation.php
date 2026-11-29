@@ -37,12 +37,14 @@ class Conversation extends Model
 
     protected $casts = [
         'scheduled_at' => 'datetime',
+        'messages_max_created_at' => 'datetime',
     ];
 
     public function users()
     {
         return $this->belongsToMany(User::class, 'conversation_users')
-            ->withPivot('role', 'joined_at', 'muted_until', 'cleared_at', 'cleared_message_id');
+            ->using(ConversationMembership::class)
+            ->withPivot('role', 'joined_at', 'muted_until', 'mute_sort_at', 'cleared_at', 'cleared_message_id');
     }
 
     public function scopeVisibleToUser(Builder $query, int $userId): Builder

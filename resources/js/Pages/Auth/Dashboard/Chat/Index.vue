@@ -7,6 +7,7 @@ import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { sortChats } from '@/utils/chatMute'
 
 const { t, locale } = useI18n()
 const tx = (key, params = {}) => t(key, params)
@@ -83,6 +84,7 @@ const loadingOlderMessages = ref(false)
 const mediaPreviewIndex = ref(null)
 const downloadingFileIds = ref([])
 let chatInterval = null
+let chatReconcileInterval = null
 let chatChannelName = null
 let userChatChannelName = null
 let typingTimeout = null
@@ -247,7 +249,7 @@ const conversationsByType = computed(() => {
 const filteredConversations = computed(() => {
     const search = conversationSearch.value.trim().toLowerCase()
 
-    return props.conversations.filter((conversation) => {
+    return sortChats(props.conversations, authUser?.id, muteClock.value).filter((conversation) => {
         const matchesFilter = activeConversationFilter.value === 'all'
             || (activeConversationFilter.value === 'unread' && conversation.unread_count > 0)
             || conversation.type === activeConversationFilter.value
@@ -311,15 +313,17 @@ const chatReloadData = (data = {}) => {
 const selectedUsers = computed(() => props.selectedConversation?.users || [])
 const directPeer = computed(() => selectedUsers.value.find((user) => isNotCurrentUser(user.id)) || null)
 const currentUserMembership = computed(() => selectedUsers.value.find((user) => isCurrentUser(user.id))?.pivot || null)
-const groupRoleFor = (member) => member?.pivot?.role
-    || (isSameUser(member?.id, props.selectedConversation?.owner_id) ? 'owner' : 'member')
+const groupRoleFor = (member) => member?.id != null && props.selectedConversation?.owner_id != null && isSameUser(member.id, props.selectedConversation.owner_id)
+    ? 'owner' : (member?.pivot?.role || 'member')
 const groupRoleLabel = (member) => tx(`chat.ui.roles.${groupRoleFor(member)}`)
 const currentGroupRole = computed(() => groupRoleFor(selectedUsers.value.find((user) => isCurrentUser(user.id))))
-const isSelectedConversationMuted = computed(() => {
-    const mutedUntil = currentUserMembership.value?.muted_until
-
-    return mutedUntil ? new Date(mutedUntil) > new Date() : false
-})
+const muteClock = ref(Date.now())
+let muteClockInterval
+const isConversationMuted = (conversation) => {
+    const until = conversation?.users?.find(user => isCurrentUser(user.id))?.pivot?.muted_until
+    return Boolean(until && new Date(until).getTime() > muteClock.value)
+}
+const isSelectedConversationMuted = computed(() => isConversationMuted(props.selectedConversation))
 const canManageSelectedGroup = computed(() => {
     return props.selectedConversation?.type === 'group'
         && currentGroupRole.value === 'owner'
@@ -585,7 +589,7 @@ const saveGroupProfile = () => {
 }
 
 const muteSelectedConversation = (minutes) => {
-    if (!props.selectedConversation?.id) return
+    if (!props.selectedConversation?.id || muteForm.processing) return
 
     muteForm.minutes = minutes
     muteForm.put(route('auth.conversations.mute', props.selectedConversation.id), {
@@ -710,19 +714,23 @@ const removePendingAttachment = (index) => {
     inputs.filter(Boolean).forEach((input) => { input.value = '' })
 }
 
+let chatRefreshInFlight = false
 const refreshChat = () => {
+    if (chatRefreshInFlight || navigator.onLine === false) return
     if (document.hidden || selectingConversation.value || messageForm.processing || conversationForm.processing) return
 
     const shouldStickToBottom = isPinnedToBottom.value
+    chatRefreshInFlight = true
 
     router.reload({
-        only: ['conversations', 'selectedConversation', 'messagePage', 'typingUsers', 'notificationCenter', 'groupInvitations', 'auth'],
+        only: ['conversations', 'selectedConversation', 'messagePage', 'typingUsers', 'notificationCenter', 'unreadChatsCount', 'groupInvitations'],
         data: chatReloadData({
             message_limit: props.messagePage?.limit || 50,
             message_search: chatMessageSearch.value.trim(),
         }),
         preserveScroll: true,
         preserveState: true,
+        onFinish: () => { chatRefreshInFlight = false },
         onSuccess: () => {
             if (props.selectedConversation && shouldStickToBottom) scrollMessagesToBottom(false)
         },
@@ -748,7 +756,9 @@ const onMessagesScroll = () => {
     const container = messageContainer()
     if (!container) return
 
+    const wasPinnedToBottom = isPinnedToBottom.value
     isPinnedToBottom.value = isNearBottom(container)
+    if (!wasPinnedToBottom && isPinnedToBottom.value) markSelectedConversationAsRead()
 
     if (container.scrollTop <= 80) {
         loadOlderMessages()
@@ -812,13 +822,43 @@ const selectConversation = () => {
 }
 
 const markSelectedConversationAsRead = () => {
-    if (!props.selectedConversation?.id) return
+    if (!props.selectedConversation?.id || document.hidden || !document.hasFocus()
+        || !isPinnedToBottom.value || (window.innerWidth < 1024 && !showChatOnMobile.value)) return
 
     window.axios.post(route('auth.messages.read'), {
         conversation_id: props.selectedConversation.id,
     }).then(() => {
         router.reload({ only: ['conversations', 'unreadChatsCount', 'notificationCenter'] })
     }).catch(() => { })
+}
+
+let chatSubscribed = false
+let deltaInFlight = false
+const pollNewMessages = async () => {
+    const conversationId = props.selectedConversation?.id
+    if (!conversationId || document.hidden || navigator.onLine === false || deltaInFlight) return
+    if (chatSubscribed && window.Echo?.connector?.pusher?.connection?.state === 'connected') return
+    deltaInFlight = true
+    const afterId = Math.max(0, ...selectedMessages.value.map(message => Number(message.id) || 0))
+    try {
+        const response = await window.axios.get(`/api/v1/chat/conversations/${conversationId}/messages`, {
+            params: { after_id: afterId },
+        })
+        if (props.selectedConversation?.id !== conversationId) return
+        const existing = new Set(selectedMessages.value.map(message => Number(message.id)))
+        const messages = (response.data.data || []).filter(message => !existing.has(Number(message.id)))
+        realtimeMessages.value.push(...messages.map(message => ({
+            ...message,
+            attachments: (message.attachments || []).map(attachment => ({
+                ...attachment, file: { id: attachment.file_id, display_name: attachment.display_name, type: attachment.type, size: attachment.size },
+            })),
+        })))
+        if (messages.length) {
+            markSelectedConversationAsRead()
+        }
+    } finally {
+        deltaInFlight = false
+    }
 }
 
 const bindChatRealtime = () => {
@@ -829,6 +869,8 @@ const bindChatRealtime = () => {
     chatChannelName = `chat.conversation.${props.selectedConversation.id}`
 
     window.Echo.private(chatChannelName)
+        .subscribed(() => { chatSubscribed = true })
+        .error(() => { chatSubscribed = false })
         .listen('.message.sent', (event) => {
             const message = event.message
 
@@ -865,6 +907,7 @@ const bindChatRealtime = () => {
 }
 
 const unbindChatRealtime = () => {
+    chatSubscribed = false
     if (window.Echo && chatChannelName) {
         window.Echo.leave(chatChannelName)
     }
@@ -879,14 +922,12 @@ const bindUserChatRealtime = () => {
     userChatChannelName = `chat.user.${authUser.id}`
 
     window.Echo.private(userChatChannelName)
-        .listen('.chat.conversation.updated', () => {
-            scheduleChatRefresh()
-        })
+        .listen('.chat.conversation.updated', scheduleChatRefresh)
 }
 
 const unbindUserChatRealtime = () => {
     if (window.Echo && userChatChannelName) {
-        window.Echo.leave(userChatChannelName)
+        window.Echo.private(userChatChannelName).stopListening('.chat.conversation.updated', scheduleChatRefresh)
     }
 
     userChatChannelName = null
@@ -1194,6 +1235,8 @@ watch(
 )
 
 onMounted(() => {
+    window.addEventListener('focus', markSelectedConversationAsRead)
+    muteClockInterval = window.setInterval(() => { muteClock.value = Date.now() }, 1000)
     bindUserChatRealtime()
 
     if (props.selectedConversation) {
@@ -1203,10 +1246,21 @@ onMounted(() => {
         bindChatRealtime()
     }
 
-    chatInterval = window.setInterval(refreshChat, 2500)
+    chatInterval = window.setInterval(() => { pollNewMessages().catch(() => {}) }, 2500)
+    let reconciliationTicks = 0
+    chatReconcileInterval = window.setInterval(() => {
+        if (document.hidden || navigator.onLine === false) return
+        if (!chatSubscribed || window.Echo?.connector?.pusher?.connection?.state !== 'connected') {
+            if (++reconciliationTicks % 6 === 0) refreshChat()
+            else router.reload({ only: ['conversations', 'unreadChatsCount'], preserveScroll: true })
+        }
+    }, 5000)
 })
 
 onUnmounted(() => {
+    window.removeEventListener('focus', markSelectedConversationAsRead)
+    window.clearInterval(muteClockInterval)
+    window.clearInterval(chatReconcileInterval)
     unbindChatRealtime()
     unbindUserChatRealtime()
     window.clearTimeout(typingTimeout)
@@ -1332,11 +1386,13 @@ onUnmounted(() => {
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="flex items-start justify-between gap-2">
-                                <h2 class="truncate text-sm font-semibold">{{ titleFor(conversation) }}</h2>
+                                <h2 class="min-w-0 truncate text-sm font-semibold">{{ titleFor(conversation) }}</h2>
                                 <div class="flex shrink-0 items-center gap-2">
+                                    <i v-if="isConversationMuted(conversation)" class="las la-bell-slash shrink-0" role="img" :aria-label="tx('chat.muted')" :title="tx('chat.ui.muted_notice')"></i>
                                     <span
                                         v-if="conversation.unread_count"
-                                        class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold text-white"
+                                        class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                        :class="isConversationMuted(conversation) ? 'bg-gray-200 text-gray-700' : 'bg-error text-white'"
                                     >
                                         {{ conversation.unread_count > 99 ? '99+' : conversation.unread_count }}
                                     </span>
@@ -1943,6 +1999,10 @@ onUnmounted(() => {
                             />
                             <p v-if="groupProfileForm.errors.description" class="mt-1 text-sm text-readable-red">{{ groupProfileForm.errors.description }}</p>
                         </label>
+
+                        <p v-if="!canManageSelectedGroup" role="status" class="rounded-lg border border-border bg-inputBg p-3 text-sm text-primary">
+                            {{ tx('chat.ui.owner_only') }}
+                        </p>
 
                         <div class="rounded-lg border border-border bg-inputBg p-3">
                             <p class="text-xs font-semibold uppercase text-secondary">{{ tx('chat.ui.notifications') }}</p>

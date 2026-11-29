@@ -443,7 +443,7 @@ class ConversationController extends Controller
         abort_unless($conversation->users()->where('users.id', auth()->id())->exists(), 403);
 
         $data = $request->validate([
-            'minutes' => ['nullable', 'integer', 'in:0,60,480,1440,10080'],
+            'minutes' => ['required', 'integer', 'in:0,60,480,1440,10080'],
         ]);
 
         $mutedUntil = ((int) ($data['minutes'] ?? 0)) > 0
@@ -452,6 +452,7 @@ class ConversationController extends Controller
 
         $conversation->users()->updateExistingPivot(auth()->id(), [
             'muted_until' => $mutedUntil,
+            'mute_sort_at' => $mutedUntil ? now() : null,
         ]);
 
         return back()->with(
@@ -701,6 +702,10 @@ class ConversationController extends Controller
     private function renderIndex(?Conversation $selectedConversation = null, ?Request $request = null)
     {
         $request ??= request();
+        if (\App\Support\NotificationPartialRequest::matches($request, 'Auth/Dashboard/Chat/Index')) {
+            return Inertia::render('Auth/Dashboard/Chat/Index');
+        }
+
         $messageLimit = min(500, max(50, (int) $request->integer('message_limit', 50)));
         $messageSearch = trim((string) $request->query('message_search', ''));
         $userConversationIds = Conversation::query()
@@ -739,47 +744,6 @@ class ConversationController extends Controller
             'sender:id,name',
             'attachments.file:id,display_name,path,thumbnail_path,type,size',
         ]);
-
-        $readConversationIds = $selectedConversation
-            ? collect([$selectedConversation->id])
-            : collect();
-
-        if ($readConversationIds->isNotEmpty()) {
-            $readMessageIds = MessageReceipt::query()
-                ->where('user_id', auth()->id())
-                ->whereNull('read_at')
-                ->whereHas('message', function ($query) use ($readConversationIds, $selectedConversation) {
-                    $query
-                        ->whereIn('conversation_id', $readConversationIds)
-                        ->where('status', '!=', 'scheduled');
-
-                    $this->onlyMessagesVisibleSinceGroupJoin($query, $selectedConversation);
-                })
-                ->pluck('message_id')
-                ->all();
-
-            MessageReceipt::query()
-                ->where('user_id', auth()->id())
-                ->whereIn('message_id', $readMessageIds)
-                ->whereNull('read_at')
-                ->update([
-                    'delivered_at' => now(),
-                    'read_at' => now(),
-                ]);
-
-            if ($selectedConversation && $readMessageIds) {
-                $this->broadcastSafely(
-                    fn () => broadcast(new MessageReceiptsUpdated($selectedConversation, $readMessageIds))->toOthers()
-                );
-            }
-
-            auth()->user()
-                ->appNotifications()
-                ->where('type', 'chat.message')
-                ->where('read', false)
-                ->when($selectedConversation, fn ($query) => $query->where('data->conversation_id', $selectedConversation->id))
-                ->update(['read' => true]);
-        }
 
         $messagePage = [
             'limit' => $messageLimit,

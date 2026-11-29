@@ -22,6 +22,7 @@ test('only pending incoming requests offer decisions, with translated labels and
             const html = await renderToString(app)
             assert.equal((html.match(/<button/g) || []).length, incoming && status === 'pending' ? 2 : 0)
             assert.ok(html.includes(translations.title))
+            assert.ok(html.includes(status === 'declined' ? translations.declined : incoming ? translations.hint : translations.waiting))
             if (busy) assert.equal((html.match(/ disabled/g) || []).length, 2)
         }
     }

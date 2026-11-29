@@ -25,6 +25,7 @@ return [
         'max_query_count' => (int) env('OPERATIONS_MAX_QUERY_COUNT', 100),
         'max_query_time_ms' => (int) env('OPERATIONS_MAX_QUERY_TIME_MS', 500),
         'sample_rate' => (float) env('OPERATIONS_PERFORMANCE_SAMPLE_RATE', 0.01),
+        'warning_interval_seconds' => (int) env('OPERATIONS_PERFORMANCE_WARNING_INTERVAL_SECONDS', 60),
     ],
 
     'errors' => [

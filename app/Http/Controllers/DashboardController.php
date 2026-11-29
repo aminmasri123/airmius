@@ -53,6 +53,10 @@ class DashboardController extends Controller
      */
     public function index(Request $request)
     {
+        if (\App\Support\NotificationPartialRequest::matches($request, 'Auth/Dashboard/Index')) {
+            return Inertia::render('Auth/Dashboard/Index');
+        }
+
         $user = $request->user();
         $teamIds = $user->teams()->pluck('teams.id');
         $now = now();

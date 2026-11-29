@@ -138,6 +138,7 @@ const feedbackMessages = ref([])
 
 let notificationInterval = null
 let notificationChannel = null
+let chatCountChannel = null
 let realtimeConnection = null
 let realtimeStateHandler = null
 let statusChannel = null
@@ -214,6 +215,7 @@ const statusOptions = [
 
 const iconFor = (type) => ({
       'chat.message': 'las la-comment-dots',
+      'chat.request': 'las la-comment-dots',
       'post.comment': 'las la-comments',
       'event.comment': 'las la-calendar-check',
       'event.cancelled': 'las la-calendar-times',
@@ -604,6 +606,10 @@ const bindRealtime = () => {
         })
         .listen('.notification.created', receiveRealtimeNotification)
 
+    // Muted chats still update the unread count without creating a notification.
+    chatCountChannel = window.Echo.private(`chat.user.${page.props.auth.user.id}`)
+        .listen('.chat.conversation.updated', refreshNotifications)
+
     statusChannel = window.Echo
         .private(`users.status.${page.props.auth.user.id}`)
         .listen('.user.status.updated', (event) => {
@@ -639,6 +645,9 @@ const unbindRealtime = () => {
     if (!window.Echo || !page.props.auth?.user?.realtime) return
 
     notificationRealtimeReady.value = false
+
+    chatCountChannel?.stopListening('.chat.conversation.updated', refreshNotifications)
+    chatCountChannel = null
 
     if (realtimeConnection && realtimeStateHandler) {
         realtimeConnection.unbind('state_change', realtimeStateHandler)

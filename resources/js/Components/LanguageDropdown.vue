@@ -13,6 +13,7 @@ const props = defineProps({
 const open = ref(false)
 const dropdownRef = ref(null)
 const buttonRef = ref(null)
+const menuRef = ref(null)
 const showSuccess = ref(false)
 const changeFailed = ref(false)
 const changing = ref(false)
@@ -29,7 +30,9 @@ const updateDropdownPosition = () => {
     const rect = buttonRef.value.getBoundingClientRect()
     const viewportPadding = 8
     const menuWidth = Math.min(176, window.innerWidth - viewportPadding * 2)
-    const preferredLeft = props.align === 'start' ? rect.left : rect.right - menuWidth
+    const rtl = locale.value === 'ar'
+    const alignLeft = props.align === 'start' ? !rtl : rtl
+    const preferredLeft = alignLeft ? rect.left : rect.right - menuWidth
     const left = Math.min(
         Math.max(preferredLeft, viewportPadding),
         window.innerWidth - menuWidth - viewportPadding,
@@ -39,6 +42,7 @@ const updateDropdownPosition = () => {
         left: `${Math.round(left)}px`,
         top: `${Math.round(rect.bottom + 8)}px`,
         width: `${Math.round(menuWidth)}px`,
+        maxHeight: `${Math.max(80, window.innerHeight - rect.bottom - 16)}px`,
     }
 }
 
@@ -82,7 +86,7 @@ const handleLanguageChange = async (code) => {
 }
 
 const handleClickOutside = (event) => {
-    if (dropdownRef.value && !dropdownRef.value.contains(event.target)) {
+    if (dropdownRef.value && !dropdownRef.value.contains(event.target) && !menuRef.value?.contains(event.target)) {
         open.value = false
     }
 }
@@ -114,6 +118,7 @@ onBeforeUnmount(() => {
             type="button"
             @click="toggleOpen"
             :aria-busy="changing"
+            :aria-expanded="open"
             :disabled="changing"
             class="flex items-center gap-2 rounded-lg border border-border bg-card/80 px-4 py-2 text-sm text-primary transition hover:border-borderHover hover:bg-muted active:scale-95 disabled:cursor-wait disabled:opacity-60"
         >
@@ -123,6 +128,7 @@ onBeforeUnmount(() => {
             <span v-else>{{ locale.toUpperCase() }}</span>
         </button>
 
+        <Teleport to="body">
         <Transition
             enter-active-class="transition ease-out duration-100"
             enter-from-class="transform opacity-0 scale-95"
@@ -133,7 +139,9 @@ onBeforeUnmount(() => {
         >
             <div
                 v-if="open"
-                class="fixed z-[100] overflow-hidden rounded-xl border border-border bg-card text-primary shadow-xl"
+                ref="menuRef"
+                :dir="locale === 'ar' ? 'rtl' : 'ltr'"
+                class="fixed z-[100] overflow-y-auto rounded-xl border border-border bg-card text-primary shadow-xl"
                 :class="props.align === 'start' ? 'origin-top-left' : 'origin-top-right'"
                 :style="menuStyle"
             >
@@ -144,7 +152,7 @@ onBeforeUnmount(() => {
                         type="button"
                         @click="handleLanguageChange(lang.code)"
                         :disabled="changing"
-                        class="flex w-full items-center px-4 py-3 text-start text-sm transition hover:bg-muted disabled:cursor-wait disabled:opacity-60"
+                        class="flex w-full items-center px-4 py-3 text-start text-sm text-primary transition hover:bg-muted disabled:cursor-wait disabled:opacity-60"
                         :class="locale === lang.code ? 'bg-muted font-bold text-primary' : ''"
                     >
                         <span class="flex-1">{{ lang.native }}</span>
@@ -153,5 +161,6 @@ onBeforeUnmount(() => {
                 </div>
             </div>
         </Transition>
+        </Teleport>
     </div>
 </template>
