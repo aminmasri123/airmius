@@ -2264,9 +2264,9 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
             <div class="my-7 border-t border-border"></div>
 
             <div>
-                <h2 class="text-lg font-semibold text-primary">{{ settingsText('footer_navigation.title', 'App-Footer-Menü') }}</h2>
+                <h2 class="text-lg font-semibold text-primary">{{ settingsText('footer_navigation.title', 'Mobiles Footer-Menü') }}</h2>
                 <p class="mt-1 max-w-3xl text-sm text-secondary">
-                    {{ settingsText('footer_navigation.description', 'Lege fest, welche drei bis fünf Ziele unten in der mobilen App erscheinen und in welcher Reihenfolge. Nicht verfügbare Bereiche werden in der App automatisch ausgeblendet.') }}
+                    {{ settingsText('footer_navigation.description', 'Lege fest, welche drei bis fünf Ziele unten in der mobilen App und auf der mobilen Webseite erscheinen. Reihenfolge und verfügbare Bereiche werden auf beiden Oberflächen übernommen.') }}
                 </p>
             </div>
 
@@ -2307,7 +2307,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 
             <p v-if="form.errors.app_footer_navigation" class="mt-3 text-sm text-error">{{ form.errors.app_footer_navigation }}</p>
             <button type="button" class="btn-primary mt-5 disabled:opacity-60" :disabled="form.processing" @click="saveFooterNavigation">
-                {{ form.processing ? settingsText('footer_navigation.saving', 'Speichert...') : settingsText('footer_navigation.save', 'App-Footer speichern') }}
+                {{ form.processing ? settingsText('footer_navigation.saving', 'Speichert...') : settingsText('footer_navigation.save', 'Footer-Menü speichern') }}
             </button>
         </div>
 

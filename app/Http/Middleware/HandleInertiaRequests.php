@@ -18,6 +18,7 @@ use App\Services\AdminOperationsService;
 use App\Services\PlanFeatureService;
 use App\Services\SponsorWorkspaceService;
 use App\Services\WorkspaceContextService;
+use App\Support\AppFooterNavigation;
 use App\Support\NavigationModules;
 use App\Support\NotificationRouting;
 use App\Support\Roles;
@@ -171,6 +172,7 @@ class HandleInertiaRequests extends Middleware
                 'permissions' => $user->getAllPermissions()->pluck('name')->values()->all(),
                 'can' => $this->permissionsFor($user),
                 'navigation_modules' => NavigationModules::payload($user),
+                'app_footer_navigation' => AppFooterNavigation::sanitize($user->app_footer_navigation),
                 'unread_notifications_count' => $notificationCenter['unread_count'],
                 'active_subscription_plan_ids' => $activeSubscriptions
                     ->pluck('subscription_plan_id')
