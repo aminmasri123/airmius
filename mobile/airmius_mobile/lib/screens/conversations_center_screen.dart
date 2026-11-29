@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/airmius_api_models.dart';
@@ -22,6 +23,61 @@ class ConversationsCenterScreen extends StatefulWidget {
 }
 
 class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
+  Timer? _refreshTimer;
+  int _ticks = 0;
+  int _visiblePages = 1;
+  bool _refreshing = false;
+  @override
+  void initState() {
+    super.initState();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted ||
+          !_conversationsLoaded ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          ModalRoute.of(context)?.isCurrent != true)
+        return;
+      setState(
+        () {},
+      ); // Expiry changes the icon, badge colour and sorting locally.
+      if (++_ticks % 5 == 0) unawaited(_refreshQuietly());
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshQuietly() async {
+    if (_refreshing || _loadingMore) return;
+    _refreshing = true;
+    final filter = _filter;
+    try {
+      var page = await _loadConversations();
+      final items = [...page.items];
+      for (var n = 2; n <= _visiblePages && n <= page.lastPage; n++) {
+        page = await _loadConversations(page: n);
+        items.addAll(page.items);
+      }
+      if (!mounted || filter != _filter) return;
+      setState(
+        () => _conversationsFuture = Future.value(
+          AirmiusPage<AirmiusConversation>(
+            items: {for (final item in items) item.id: item}.values.toList(),
+            currentPage: page.currentPage,
+            lastPage: page.lastPage,
+            unreadCount: page.unreadCount,
+          ),
+        ),
+      );
+    } catch (_) {
+      /* Preserve the visible list on transient failures. */
+    } finally {
+      _refreshing = false;
+    }
+  }
+
   String _query = '';
   String _filter = 'all';
   int _requestCount = 0;
@@ -74,6 +130,7 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
     try {
       final next = await _loadConversations(page: previous.currentPage + 1);
       if (!mounted || filter != _filter) return;
+      _visiblePages = next.currentPage;
       setState(
         () => _conversationsFuture = Future.value(
           AirmiusPage<AirmiusConversation>(
@@ -102,6 +159,7 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
   }
 
   void _reload() {
+    _visiblePages = 1;
     if (!mounted) return;
     setState(() {
       _conversationsFuture = _loadConversations();
@@ -228,7 +286,8 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
       child: FutureBuilder<AirmiusPage<AirmiusConversation>>(
         future: _conversationsFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const _ScrollableInbox(child: _LoadingConversations());
           }
           if (snapshot.hasError) {
@@ -237,8 +296,12 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
             );
           }
 
-          final allConversations =
-              snapshot.data?.items ?? const <AirmiusConversation>[];
+          final now = DateTime.now();
+          final allConversations = [...?snapshot.data?.items]
+            ..sort((a, b) {
+              final order = b.sortTimeAt(now).compareTo(a.sortTimeAt(now));
+              return order != 0 ? order : b.id.compareTo(a.id);
+            });
           final normalized = _query.trim().toLowerCase();
           final conversations = allConversations.where((item) {
             if (_filter != 'requests' && item.isMessageRequest) return false;
@@ -754,6 +817,16 @@ class _ConversationCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (conversation.isMuted) ...[
+                        Icon(
+                          Icons.notifications_off_outlined,
+                          size: 18,
+                          semanticLabel: AirmiusScope.of(
+                            context,
+                          ).t('chat.muted'),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                       if (conversation.unreadCount > 0) ...[
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -761,7 +834,9 @@ class _ConversationCard extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.error,
+                            color: conversation.isMuted
+                                ? Colors.grey.shade600
+                                : Theme.of(context).colorScheme.error,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(

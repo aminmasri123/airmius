@@ -14524,6 +14524,7 @@ const _chatDe = {
   'chat_request.title': "Nachrichtenanfragen",
   'chat_request.accept': "Annehmen",
   'chat_request.decline': "Ablehnen",
+  'chat_request.waiting': 'Anfrage gesendet. Du kannst weiterschreiben, sobald die andere Person sie angenommen hat.',
   'chat_request.hint':
       "Vor der Annahme ist nur eine Textnachricht möglich. Keine Dateien oder Lesebestätigungen.",
   'chat_request.declined': "Diese Nachrichtenanfrage wurde abgelehnt.",
@@ -14686,6 +14687,7 @@ final _chatEn = {
   'chat_request.title': "Message requests",
   'chat_request.accept': "Accept",
   'chat_request.decline': "Decline",
+  'chat_request.waiting': 'Request sent. You can send more messages once the other person accepts it.',
   'chat_request.hint':
       "Only one text message is allowed before acceptance. No files or read receipts.",
   'chat_request.declined': "This message request was declined.",
@@ -14846,6 +14848,7 @@ final _chatFr = {
   'chat_request.title': "Demandes de message",
   'chat_request.accept': "Accepter",
   'chat_request.decline': "Refuser",
+  'chat_request.waiting': 'Demande envoyée. Vous pourrez écrire à nouveau après son acceptation.',
   'chat_request.hint':
       "Un seul message texte est autorisé avant acceptation. Aucun fichier ni accusé de lecture.",
   'chat_request.declined': "Cette demande de message a été refusée.",
@@ -15006,6 +15009,7 @@ final _chatAr = {
   'chat_request.title': "طلبات الرسائل",
   'chat_request.accept': "قبول",
   'chat_request.decline': "رفض",
+  'chat_request.waiting': 'تم إرسال الطلب. يمكنك إرسال المزيد من الرسائل بعد أن يقبله الطرف الآخر.',
   'chat_request.hint':
       "يسمح برسالة نصية واحدة قبل القبول، دون ملفات أو إيصالات قراءة.",
   'chat_request.declined': "تم رفض طلب الرسالة.",

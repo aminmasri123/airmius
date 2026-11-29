@@ -3370,6 +3370,7 @@ class AirmiusConversation {
     this.members = const [],
     this.membersCount,
     this.mutedUntil,
+    this.muteSortAt,
     this.teamId,
     this.clubId,
     this.scheduledAt,
@@ -3412,6 +3413,7 @@ class AirmiusConversation {
       timeLabel: _string(
         json['time_label'] ??
             json['time'] ??
+            (latest is JsonMap ? latest['created_at'] : null) ??
             json['updated_at'] ??
             json['created_at'],
         fallback: 'Jetzt',
@@ -3429,6 +3431,7 @@ class AirmiusConversation {
           ? (users is List ? users.length : null)
           : _int(rawMembersCount),
       mutedUntil: _nullableString(json['muted_until']),
+      muteSortAt: _nullableString(json['mute_sort_at']),
       directPeerHasBlocked: json['direct_peer_has_blocked'] == true,
       postingPolicy: _string(json['posting_policy'], fallback: 'all'),
       viewerRole: _nullableString(json['viewer_role']),
@@ -3509,6 +3512,15 @@ class AirmiusConversation {
   final List<JsonMap> members;
   final int? membersCount;
   final String? mutedUntil;
+  final String? muteSortAt;
+  bool isMutedAt(DateTime now) =>
+      DateTime.tryParse(mutedUntil ?? '')?.isAfter(now) ?? false;
+  bool get isMuted => isMutedAt(DateTime.now());
+  DateTime sortTimeAt(DateTime now) =>
+      DateTime.tryParse(
+        isMutedAt(now) && muteSortAt != null ? muteSortAt! : timeLabel,
+      ) ??
+      DateTime.fromMillisecondsSinceEpoch(0);
   final int? teamId;
   final int? clubId;
   final String? scheduledAt;
@@ -3548,11 +3560,14 @@ class AirmiusMessage {
     final reactions = json['reactions'];
     final receipts = json['receipts'];
     final read =
-        _nullableString(json['read_at']) != null ||
-        (receipts is List &&
-            receipts.whereType<JsonMap>().any(
-              (receipt) => _nullableString(receipt['read_at']) != null,
-            ));
+        json['delivery_status'] == 'read' ||
+        ((json['delivery_status'] == null || json['delivery_status'] == '') &&
+            (_nullableString(json['read_at']) != null ||
+                (receipts is List &&
+                    receipts.isNotEmpty &&
+                    receipts.whereType<JsonMap>().every(
+                      (receipt) => _nullableString(receipt['read_at']) != null,
+                    ))));
     return AirmiusMessage(
       id: _int(json['id']),
       conversationId: _int(json['conversation_id']),
@@ -3567,7 +3582,9 @@ class AirmiusMessage {
           ? senderId == currentUserId
           : _bool(json['mine'] ?? json['is_mine']),
       status: _string(
-        json['status'] ?? json['delivery_status'],
+        json['delivery_status'] == null || json['delivery_status'] == ''
+            ? json['status']
+            : json['delivery_status'],
         fallback: 'sent',
       ),
       read: read,

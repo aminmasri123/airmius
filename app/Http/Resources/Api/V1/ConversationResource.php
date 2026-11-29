@@ -11,6 +11,8 @@ class ConversationResource extends JsonResource
     public function toArray(Request $request): array
     {
         $viewerId = (int) $request->user()?->id;
+        $membership = $this->pivot ?? ($this->relationLoaded('users')
+            ? $this->users->firstWhere('id', $viewerId)?->pivot : null);
         $viewerRole = (int) $this->owner_id === $viewerId && $viewerId > 0
             ? Conversation::ROLE_OWNER
             : ($this->relationLoaded('users')
@@ -69,7 +71,8 @@ class ConversationResource extends JsonResource
                     : null,
             ),
             'joined_at' => $this->pivot?->joined_at,
-            'muted_until' => $this->pivot?->muted_until,
+            'muted_until' => $membership?->muted_until,
+            'mute_sort_at' => $membership?->mute_sort_at,
             'cleared_at' => $this->pivot?->cleared_at,
             'created_at' => $this->created_at?->toJSON(),
             'updated_at' => $this->updated_at?->toJSON(),
