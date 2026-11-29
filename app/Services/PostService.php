@@ -21,6 +21,15 @@ class PostService
     public function create($user, $data)
     {
         return DB::transaction(function () use ($user, $data) {
+            // Serialize publications across app/web requests for the same account.
+            DB::table('users')->where('id', $user->id)->lockForUpdate()->first();
+            $this->assertCanPublish($user);
+            DB::table('post_publications')->where('user_id', $user->id)
+                ->where('published_at', '<=', now()->subHours(24))->delete();
+            DB::table('post_publications')->insert([
+                'user_id' => $user->id,
+                'published_at' => now(),
+            ]);
             $post = Post::create([
                 'user_id' => $user->id,
                 'club_id' => $data['club_id'] ?? null,
@@ -55,6 +64,21 @@ class PostService
 
             return $post;
         });
+    }
+
+    public function assertCanPublish($user): void
+    {
+        $publications = DB::table('post_publications')->where('user_id', $user->id)
+            ->where('published_at', '>', now()->subHours(24))
+            ->orderBy('published_at')->pluck('published_at');
+
+        if ($publications->count() >= 5) {
+            $availableAt = \Illuminate\Support\Carbon::parse($publications[$publications->count() - 5])->addHours(24);
+            $minutes = max(1, (int) ceil(now()->diffInSeconds($availableAt) / 60));
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'content' => "Du kannst maximal 5 Beiträge innerhalb von 24 Stunden veröffentlichen. Bitte versuche es in {$minutes} Minuten erneut. Dein Entwurf bleibt erhalten.",
+            ]);
+        }
     }
 
     public function attachFiles(Post $post, $user, array $attachments): void

@@ -122,6 +122,9 @@ const submitPost = () => {
         forceFormData: true,
         preserveScroll: true,
         only: ['posts', 'clubs', 'teams', 'notificationCenter', 'auth', 'errors'],
+        onError: (errors) => {
+            composerNotice.value = errors.content || Object.values(errors)[0] || ''
+        },
         onSuccess: () => {
             resetCreateForm()
             closeComposer()

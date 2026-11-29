@@ -143,6 +143,8 @@ class FeedController extends Controller
             abort_unless((bool) $clubId, 422, 'Organization posts require a club_id or team_id.');
         }
 
+        $this->service->assertCanPublish($user);
+
         if ($request->hasFile('image')) {
             $data['image'] = $this->mediaOptimizer->store($request->file('image'), 'posts')['path'];
         } elseif (! empty($data['image'])) {

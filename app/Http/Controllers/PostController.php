@@ -374,6 +374,8 @@ class PostController extends Controller
         abort_if($data['visibility'] === 'team' && empty($data['team_id']), 422, 'Team posts brauchen ein Team.');
         abort_if($data['visibility'] === 'organization' && empty($data['club_id']), 422, 'Organization posts brauchen eine Organization.');
 
+        $this->service->assertCanPublish($user);
+
         if ($request->hasFile('image')) {
             $data['image'] = $this->mediaOptimizer->store($request->file('image'), 'posts')['path'];
         }
