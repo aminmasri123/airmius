@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Club;
 use App\Support\ClubPermissions;
+use App\Support\ClubStaffSchedulingAccess;
 use App\Support\Roles;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -21,10 +22,7 @@ class ClubStaffSchedulingPageController extends Controller
                 || ClubPermissions::allows($club, $user, ClubPermissions::EVENTS_MANAGE)
                 || ClubPermissions::allows($club, $user, ClubPermissions::TRAINING_SESSIONS_EDIT)
                 || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_EDIT)
-                || $club->users()
-                    ->where('users.id', $user->id)
-                    ->wherePivot('membership_status', 'active')
-                    ->exists());
+                || ClubStaffSchedulingAccess::canView($club, $user));
         $clubs = $clubModels
             ->map(fn (Club $club) => ['id' => $club->id, 'name' => $club->name])
             ->values();
