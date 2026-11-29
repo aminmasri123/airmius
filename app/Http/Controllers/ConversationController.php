@@ -450,13 +450,9 @@ class ConversationController extends Controller
             ? now()->addMinutes((int) $data['minutes'])
             : null;
 
-        $membership = $conversation->users()->findOrFail(auth()->id())->pivot;
-        $sortAt = $membership->muted_until?->isFuture() && $membership->mute_sort_at
-            ? $membership->mute_sort_at
-            : ($conversation->messages()->max('created_at') ?? $conversation->created_at);
         $conversation->users()->updateExistingPivot(auth()->id(), [
             'muted_until' => $mutedUntil,
-            'mute_sort_at' => $mutedUntil ? $sortAt : null,
+            'mute_sort_at' => $mutedUntil ? now() : null,
         ]);
 
         return back()->with(

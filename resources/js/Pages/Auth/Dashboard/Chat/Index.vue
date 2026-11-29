@@ -919,14 +919,12 @@ const bindUserChatRealtime = () => {
     userChatChannelName = `chat.user.${authUser.id}`
 
     window.Echo.private(userChatChannelName)
-        .listen('.chat.conversation.updated', () => {
-            scheduleChatRefresh()
-        })
+        .listen('.chat.conversation.updated', scheduleChatRefresh)
 }
 
 const unbindUserChatRealtime = () => {
     if (window.Echo && userChatChannelName) {
-        window.Echo.leave(userChatChannelName)
+        window.Echo.private(userChatChannelName).stopListening('.chat.conversation.updated', scheduleChatRefresh)
     }
 
     userChatChannelName = null
