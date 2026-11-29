@@ -17,7 +17,7 @@ class ConversationPublicLinkTest extends TestCase
         $chat = Conversation::create(['type' => 'direct']);
         $chat->users()->attach([$user->id, $peer->id]);
         $old = \App\Models\Message::create(['conversation_id' => $chat->id, 'sender_id' => $peer->id, 'message' => 'Old private history', 'status' => 'sent', 'moderation_status' => 'approved']);
-        $this->actingAs($user)->delete('/conversations/'.$chat->id.'/clear')->assertRedirect();
+        $this->actingAs($user)->delete('/conversations/'.$chat->id.'/delete-for-me')->assertRedirect();
         foreach ([$chat->id, $chat->public_id] as $id) {
             $this->get('/conversations/'.$id)->assertNotFound();
             $this->getJson('/api/v1/chat/conversations/'.$id)->assertNotFound();

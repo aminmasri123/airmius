@@ -594,12 +594,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               ),
               if (isDirect)
                 ListTile(
+                  leading: const Icon(Icons.cleaning_services_outlined),
+                  title: Text(_t('chat.clearHistory')),
+                  subtitle: Text(_t('chat.clearHistoryHint')),
+                  onTap: () => Navigator.pop(context, 'clear_history'),
+                ),
+              if (isDirect)
+                ListTile(
                   leading: const Icon(Icons.delete_outline),
                   title: Text(_t('chat.deleteForMe')),
                   subtitle: Text(_t('chat.deleteForMeHint')),
                   textColor: AirmiusColors.red,
                   iconColor: AirmiusColors.red,
-                  onTap: () => Navigator.pop(context, 'clear'),
+                  onTap: () => Navigator.pop(context, 'delete_for_me'),
                 ),
               if (isDirect && peerId != null)
                 ListTile(
@@ -631,8 +638,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       if (!mounted || action == null) return;
       if (action == 'mute') {
         await _muteConversation(conversation);
-      } else if (action == 'clear') {
+      } else if (action == 'clear_history') {
         await _clearConversation(repo);
+      } else if (action == 'delete_for_me') {
+        await _deleteConversationForMe(repo);
       } else if (action == 'block' && peerId != null) {
         await _togglePeerBlock(peerId, conversation.directPeerHasBlocked);
       }
@@ -672,6 +681,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         await _manageMembers(current);
       } else if (action == 'mute') {
         await _muteConversation(current);
+      } else if (action == 'clear_history') {
+        await _clearConversation(repo);
+        return;
+      } else if (action == 'delete_for_me') {
+        await _deleteConversationForMe(repo);
+        return;
       } else if (action == 'leave') {
         final left = await _confirmLeaveGroup(repo);
         if (left) return;
@@ -745,6 +760,37 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        title: Text(_t('chat.clearHistoryTitle')),
+        content: Text(_t('chat.clearHistoryBody')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(_t('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_t('chat.clearHistory')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    await repo.clearConversation(widget.conversationId);
+    if (!mounted) return;
+    setState(() {
+      _messages = const [];
+      _scheduledMessages = const [];
+      _messagesFuture = _loadMessages();
+    });
+  }
+
+  Future<void> _deleteConversationForMe(
+    AirmiusConversationRepository repo,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
         title: Text(_t('chat.deleteForMeTitle')),
         content: Text(_t('chat.deleteForMeBody')),
         actions: [
@@ -761,7 +807,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    await repo.clearConversation(widget.conversationId);
+    await repo.deleteConversationForMe(widget.conversationId);
     widget.onConversationRemoved?.call();
     if (mounted) Navigator.pop(context, true);
   }
@@ -1756,6 +1802,20 @@ class _GroupDetailsSheet extends StatelessWidget {
               title: t('chat.dangerZone'),
               danger: true,
               children: [
+                _GroupActionTile(
+                  icon: Icons.cleaning_services_outlined,
+                  title: t('chat.clearHistory'),
+                  subtitle: t('chat.clearHistoryHint'),
+                  danger: true,
+                  onTap: () => onAction('clear_history'),
+                ),
+                _GroupActionTile(
+                  icon: Icons.delete_outline,
+                  title: t('chat.deleteForMe'),
+                  subtitle: t('chat.deleteForMeHint'),
+                  danger: true,
+                  onTap: () => onAction('delete_for_me'),
+                ),
                 _GroupActionTile(
                   icon: Icons.logout_outlined,
                   title: t('chat.leaveGroup'),

@@ -4900,6 +4900,7 @@ abstract class AirmiusConversationRepository {
   Future<AirmiusConversation> muteConversation(int conversationId, int minutes);
   Future<void> leaveConversation(int conversationId);
   Future<void> clearConversation(int conversationId);
+  Future<void> deleteConversationForMe(int conversationId);
   Future<AirmiusConversation> inviteConversationMembers(
     int conversationId,
     List<int> participantIds,

@@ -14608,6 +14608,12 @@ const _chatDe = {
   'chat.dangerZone': 'Gefahrenbereich',
   'chat.notificationSettings': 'Benachrichtigungen einstellen',
   'chat.deleteForMe': 'Chat für mich löschen',
+  'chat.clearHistory': 'Chat leeren',
+  'chat.clearHistoryHint':
+      'Blendet den bisherigen Verlauf nur für dich aus. Der Chat bleibt sichtbar.',
+  'chat.clearHistoryTitle': 'Chatverlauf leeren?',
+  'chat.clearHistoryBody':
+      'Der bisherige Verlauf wird nur für dich ausgeblendet. Andere Mitglieder behalten ihre Nachrichten.',
   'chat.deleteForMeHint':
       'Entfernt den bisherigen Verlauf nur von deinen Geräten.',
   'chat.deleteForMeTitle': 'Chat für dich löschen?',
@@ -14632,7 +14638,8 @@ const _chatDe = {
   'chat.groupProfile': 'Gruppenprofil',
   'chat.description': 'Beschreibung',
   'chat.groupProfileSaved': 'Gruppenprofil wurde gespeichert.',
-  'chat.groupOwnerOnly': 'Nur Gruppeninhaber können Name, Beschreibung und Gruppenberechtigungen bearbeiten.',
+  'chat.groupOwnerOnly':
+      'Nur Gruppeninhaber können Name, Beschreibung und Gruppenberechtigungen bearbeiten.',
   'chat.allFriendsMembers': 'Alle verfügbaren Freunde sind bereits Mitglied.',
   'chat.invite': 'Einladen',
   'chat.invitationsSent': 'Einladungen wurden gesendet.',
@@ -14761,6 +14768,12 @@ final _chatEn = {
   'chat.dangerZone': 'Danger zone',
   'chat.notificationSettings': 'Notification settings',
   'chat.deleteForMe': 'Delete chat for me',
+  'chat.clearHistory': 'Clear chat',
+  'chat.clearHistoryHint':
+      'Hides the previous history only for you. The chat stays visible.',
+  'chat.clearHistoryTitle': 'Clear chat history?',
+  'chat.clearHistoryBody':
+      'The previous history is hidden only for you. Other members keep their messages.',
   'chat.deleteForMeHint':
       'Removes the previous history only from your devices.',
   'chat.deleteForMeTitle': 'Delete this chat for you?',
@@ -14785,7 +14798,8 @@ final _chatEn = {
   'chat.groupProfile': 'Group profile',
   'chat.description': 'Description',
   'chat.groupProfileSaved': 'The group profile was saved.',
-  'chat.groupOwnerOnly': 'Only group owners can edit the name, description and group permissions.',
+  'chat.groupOwnerOnly':
+      'Only group owners can edit the name, description and group permissions.',
   'chat.allFriendsMembers': 'All available friends are already members.',
   'chat.invite': 'Invite',
   'chat.invitationsSent': 'Invitations were sent.',
@@ -14915,6 +14929,12 @@ final _chatFr = {
   'chat.dangerZone': 'Zone sensible',
   'chat.notificationSettings': 'Réglages des notifications',
   'chat.deleteForMe': 'Supprimer la discussion pour moi',
+  'chat.clearHistory': 'Effacer la discussion',
+  'chat.clearHistoryHint':
+      'Masque l’ancien historique uniquement pour vous. La discussion reste visible.',
+  'chat.clearHistoryTitle': 'Effacer l’historique ?',
+  'chat.clearHistoryBody':
+      'L’ancien historique est masqué uniquement pour vous. Les autres membres conservent leurs messages.',
   'chat.deleteForMeHint':
       'Supprime l’ancien historique uniquement de vos appareils.',
   'chat.deleteForMeTitle': 'Supprimer cette discussion pour vous ?',
@@ -14938,7 +14958,8 @@ final _chatFr = {
   'chat.groupProfile': 'Profil du groupe',
   'chat.description': 'Description',
   'chat.groupProfileSaved': 'Le profil du groupe a été enregistré.',
-  'chat.groupOwnerOnly': 'Seuls les propriétaires du groupe peuvent modifier le nom, la description et les autorisations.',
+  'chat.groupOwnerOnly':
+      'Seuls les propriétaires du groupe peuvent modifier le nom, la description et les autorisations.',
   'chat.allFriendsMembers': 'Tous les amis disponibles sont déjà membres.',
   'chat.invite': 'Inviter',
   'chat.invitationsSent': 'Les invitations ont été envoyées.',
@@ -15065,6 +15086,11 @@ final _chatAr = {
   'chat.dangerZone': 'منطقة حساسة',
   'chat.notificationSettings': 'إعدادات الإشعارات',
   'chat.deleteForMe': 'حذف الدردشة لديّ',
+  'chat.clearHistory': 'مسح الدردشة',
+  'chat.clearHistoryHint': 'يخفي السجل السابق لديك فقط وتبقى الدردشة ظاهرة.',
+  'chat.clearHistoryTitle': 'مسح سجل الدردشة؟',
+  'chat.clearHistoryBody':
+      'سيُخفى السجل السابق لديك فقط، وسيحتفظ الأعضاء الآخرون برسائلهم.',
   'chat.deleteForMeHint': 'يزيل السجل السابق من أجهزتك فقط.',
   'chat.deleteForMeTitle': 'حذف هذه الدردشة لديك؟',
   'chat.deleteForMeBody':
@@ -15085,7 +15111,8 @@ final _chatAr = {
   'chat.groupProfile': 'ملف المجموعة',
   'chat.description': 'الوصف',
   'chat.groupProfileSaved': 'تم حفظ ملف المجموعة.',
-  'chat.groupOwnerOnly': 'يمكن لمالكي المجموعة فقط تعديل الاسم والوصف وصلاحيات المجموعة.',
+  'chat.groupOwnerOnly':
+      'يمكن لمالكي المجموعة فقط تعديل الاسم والوصف وصلاحيات المجموعة.',
   'chat.allFriendsMembers': 'جميع الأصدقاء المتاحين أعضاء بالفعل.',
   'chat.invite': 'دعوة',
   'chat.invitationsSent': 'تم إرسال الدعوات.',
