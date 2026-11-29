@@ -853,7 +853,7 @@ const rejectRecommendation = (recommendation) => {
                             <div class="flex items-center justify-between gap-4">
                                 <div>
                                     <h2 class="text-lg font-bold text-primary">{{ t('Beiträge von {name}', { name: profileUser.name }) }}</h2>
-                                    <p class="mt-1 text-sm text-secondary">Alle für dich sichtbaren Beiträge dieses Profils.</p>
+                                    <p class="mt-1 text-sm text-secondary">{{ t('Alle für dich sichtbaren Beiträge dieses Profils.') }}</p>
                                 </div>
                             </div>
 
