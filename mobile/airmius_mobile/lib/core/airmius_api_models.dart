@@ -33,6 +33,7 @@ class AirmiusUser {
     this.gamification,
     this.roles = const [],
     this.permissions = const [],
+    this.appFooterNavigation = const [],
   });
 
   final int id;
@@ -66,6 +67,7 @@ class AirmiusUser {
   final AirmiusGamification? gamification;
   final List<String> roles;
   final List<String> permissions;
+  final List<String> appFooterNavigation;
 
   bool hasRole(String value) =>
       roles.any((role) => role.toLowerCase() == value.toLowerCase()) ||
@@ -145,6 +147,7 @@ class AirmiusUser {
         : null,
     roles: _stringList(json['roles']),
     permissions: _stringList(json['permissions']),
+    appFooterNavigation: _stringList(json['app_footer_navigation']),
   );
 }
 

@@ -191,7 +191,11 @@ class _ShellScreenState extends State<ShellScreen> {
       return;
     }
     final destinations = sanitizeFooterNavigation(
-      destinations: stored ?? FooterNavigationDestination.defaultsFor(user),
+      destinations: user.appFooterNavigation.isNotEmpty
+          ? user.appFooterNavigation
+                .map(FooterNavigationDestination.fromStorageKey)
+                .whereType<FooterNavigationDestination>()
+          : stored ?? FooterNavigationDestination.defaultsFor(user),
       user: user,
     );
     setState(() => _footerDestinations = destinations);

@@ -109,6 +109,16 @@ class AirmiusAuthState extends ChangeNotifier {
   bool get supportsTwoFactorEmail =>
       _twoFactorAvailableMethods.contains('email_otp');
 
+  Future<void> refreshUser() async {
+    final current = _session;
+    if (current == null || !current.isAuthenticated) return;
+    final refreshed = await _refreshUserProfileIfPossible(current);
+    if (refreshed == null || _session?.token != current.token) return;
+    _session = current.copyWith(user: refreshed);
+    await tokenStore.write(_session!);
+    notifyListeners();
+  }
+
   Future<void> restore() async {
     _setPhase(AirmiusAuthPhase.loading);
     final restored = await tokenStore.read();

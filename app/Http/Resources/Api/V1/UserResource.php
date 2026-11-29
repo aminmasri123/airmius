@@ -5,6 +5,7 @@ namespace App\Http\Resources\Api\V1;
 use App\Models\User;
 use App\Models\UserBadge;
 use App\Services\GamificationService;
+use App\Support\AppFooterNavigation;
 use App\Support\Performance\ResourceReadCache;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -118,6 +119,7 @@ class UserResource extends JsonResource
             'ads_personalization_consent' => (bool) $this->ads_personalization_consent,
             'ads_measurement_consent' => (bool) $this->ads_measurement_consent,
             'product_analytics_consent' => (bool) $this->product_analytics_consent,
+            'app_footer_navigation' => AppFooterNavigation::sanitize($this->app_footer_navigation),
             'event_radius_km' => $this->event_radius_km,
             'event_default_sport_ids' => $this->event_default_sport_ids ?? [],
             'event_default_filters' => $this->event_default_filters ?? [],

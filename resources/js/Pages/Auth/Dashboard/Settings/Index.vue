@@ -74,6 +74,10 @@ const props = defineProps({
         type: Object,
         default: () => ({ available: [], enabled: [], definitions: [] }),
     },
+    appFooterNavigation: {
+        type: Object,
+        default: () => ({ selected: ['training', 'teams', 'feed', 'nutrition', 'profile'], options: [], minimum: 3, maximum: 5 }),
+    },
     eventDefaults: {
         type: Object,
         default: () => ({ radius_km: null, sport_ids: [], filters: {} }),
@@ -451,6 +455,7 @@ const privacyNotice = ref(null)
 const notificationNotice = ref(null)
 const currentTheme = ref(page.props.auth?.user?.theme || localStorage.getItem('theme') || 'air')
 const navigationNotice = ref(null)
+const footerNavigationNotice = ref(null)
 const navigationModuleOptions = computed(() => props.navigationModules.definitions || [])
 const navigationModuleSelected = (key) => (form.enabled_navigation_modules || []).includes(key)
 const toggleNavigationModule = (key) => {
@@ -463,6 +468,24 @@ const toggleNavigationModule = (key) => {
 }
 const navigationModuleLabel = (key, fallback) => settingsText(`modules.labels.${key}`, fallback)
 const navigationModuleDescription = (key, fallback) => settingsText(`modules.descriptions.${key}`, fallback)
+const footerNavigationOptions = computed(() => props.appFooterNavigation.options || [])
+const footerNavigationSelected = (key) => (form.app_footer_navigation || []).includes(key)
+const addFooterNavigationItem = (key) => {
+    if (footerNavigationSelected(key) || form.app_footer_navigation.length >= 5) return
+    form.app_footer_navigation = [...form.app_footer_navigation, key]
+}
+const removeFooterNavigationItem = (key) => {
+    if (form.app_footer_navigation.length <= 3) return
+    form.app_footer_navigation = form.app_footer_navigation.filter((item) => item !== key)
+}
+const moveFooterNavigationItem = (index, offset) => {
+    const target = index + offset
+    if (target < 0 || target >= form.app_footer_navigation.length) return
+    const items = [...form.app_footer_navigation]
+    ;[items[index], items[target]] = [items[target], items[index]]
+    form.app_footer_navigation = items
+}
+const footerNavigationLabel = (key) => footerNavigationOptions.value.find((item) => item.key === key)?.label || key
 const themeOptions = [
     { key: 'air', label: 'Air', descriptionKey: 'air', description: 'Klar, leicht und fokussiert.', colors: ['#0ea5e9', '#10b981', '#f7fbff'] },
     { key: 'dark', label: 'Dark', descriptionKey: 'dark', description: 'Konzentriert für späte Sessions.', colors: ['#0c1016', '#60a5fa', '#34d399'] },
@@ -504,6 +527,7 @@ const form = useForm({
     ads_measurement_consent: Boolean(props.privacySettings.ads_measurement_consent),
     product_analytics_consent: Boolean(props.privacySettings.product_analytics_consent),
     enabled_navigation_modules: props.navigationModules.enabled || [],
+    app_footer_navigation: props.appFooterNavigation.selected || ['training', 'teams', 'feed', 'nutrition', 'profile'],
 })
 
 // Actions
@@ -549,6 +573,19 @@ const saveNavigationModules = () => {
                 type: 'error',
                 message: settingsText('modules.save_failed', 'Bereiche konnten nicht gespeichert werden.'),
             }
+        },
+    })
+}
+
+const saveFooterNavigation = () => {
+    footerNavigationNotice.value = null
+    form.put(route('auth.settings.update'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            footerNavigationNotice.value = { type: 'success', message: 'App-Footer-Menü wurde gespeichert.' }
+        },
+        onError: () => {
+            footerNavigationNotice.value = { type: 'error', message: 'App-Footer-Menü konnte nicht gespeichert werden.' }
         },
     })
 }
@@ -2222,6 +2259,55 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 @click="saveNavigationModules"
             >
                 {{ form.processing ? settingsText('modules.saving', 'Speichert...') : settingsText('modules.save', 'Bereiche speichern') }}
+            </button>
+
+            <div class="my-7 border-t border-border"></div>
+
+            <div>
+                <h2 class="text-lg font-semibold text-primary">App-Footer-Menü</h2>
+                <p class="mt-1 max-w-3xl text-sm text-secondary">
+                    Lege fest, welche drei bis fünf Ziele unten in der mobilen App erscheinen und in welcher Reihenfolge. Nicht verfügbare Bereiche werden in der App automatisch ausgeblendet.
+                </p>
+            </div>
+
+            <div
+                v-if="footerNavigationNotice"
+                class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
+                :class="footerNavigationNotice.type === 'success' ? 'border-success/30 bg-success/10 text-success' : 'border-error/30 bg-error/10 text-error'"
+            >
+                {{ footerNavigationNotice.message }}
+            </div>
+
+            <div class="mt-5 space-y-2">
+                <div
+                    v-for="(key, index) in form.app_footer_navigation"
+                    :key="key"
+                    class="flex items-center gap-3 rounded-xl border border-border bg-bg p-3"
+                >
+                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-air-blue/10 font-bold text-air-blue">{{ index + 1 }}</span>
+                    <span class="min-w-0 flex-1 font-semibold text-primary">{{ footerNavigationLabel(key) }}</span>
+                    <button type="button" class="btn-secondary px-3 py-2" :disabled="index === 0" aria-label="Nach oben" @click="moveFooterNavigationItem(index, -1)">↑</button>
+                    <button type="button" class="btn-secondary px-3 py-2" :disabled="index === form.app_footer_navigation.length - 1" aria-label="Nach unten" @click="moveFooterNavigationItem(index, 1)">↓</button>
+                    <button type="button" class="btn-secondary px-3 py-2 text-error" :disabled="form.app_footer_navigation.length <= 3" @click="removeFooterNavigationItem(key)">Entfernen</button>
+                </div>
+            </div>
+
+            <div class="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <button
+                    v-for="item in footerNavigationOptions.filter((item) => !footerNavigationSelected(item.key))"
+                    :key="item.key"
+                    type="button"
+                    class="btn-secondary justify-start"
+                    :disabled="form.app_footer_navigation.length >= 5"
+                    @click="addFooterNavigationItem(item.key)"
+                >
+                    <i class="las la-plus"></i> {{ item.label }}
+                </button>
+            </div>
+
+            <p v-if="form.errors.app_footer_navigation" class="mt-3 text-sm text-error">{{ form.errors.app_footer_navigation }}</p>
+            <button type="button" class="btn-primary mt-5 disabled:opacity-60" :disabled="form.processing" @click="saveFooterNavigation">
+                {{ form.processing ? 'Speichert...' : 'App-Footer speichern' }}
             </button>
         </div>
 

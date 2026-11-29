@@ -15,6 +15,7 @@ use App\Models\SubscriptionInvoice;
 use App\Services\ProductAnalyticsConsentService;
 use App\Services\UserDataErasureService;
 use App\Support\BillingOverview;
+use App\Support\AppFooterNavigation;
 use App\Support\MinorSafety;
 use App\Support\NotificationRouting;
 use Illuminate\Http\Request;
@@ -76,6 +77,7 @@ class SettingsController extends Controller
                     'channels' => $this->notificationChannels($user),
                     'quiet_time' => $user->notification_quiet_time ?: 'late',
                 ],
+                'app_footer_navigation' => AppFooterNavigation::payload($user->app_footer_navigation),
                 'event_defaults' => [
                     'radius_km' => $user->event_radius_km,
                     'sport_ids' => $user->event_default_sport_ids ?? [],
@@ -268,7 +270,13 @@ class SettingsController extends Controller
             'ads_personalization_consent' => ['boolean'],
             'ads_measurement_consent' => ['boolean'],
             'product_analytics_consent' => ['boolean'],
+            'app_footer_navigation' => ['nullable', 'array', 'min:3', 'max:5'],
+            'app_footer_navigation.*' => ['string', 'distinct', Rule::in(AppFooterNavigation::keys())],
         ]);
+
+        if (array_key_exists('app_footer_navigation', $data)) {
+            $data['app_footer_navigation'] = AppFooterNavigation::sanitize($data['app_footer_navigation']);
+        }
 
         if (empty($data['theme'])) {
             unset($data['theme']);

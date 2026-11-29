@@ -13,6 +13,7 @@ use App\Services\PrivacyCenterService;
 use App\Services\ProductAnalyticsConsentService;
 use App\Services\Training\AthleteSportProfileService;
 use App\Support\BillingOverview;
+use App\Support\AppFooterNavigation;
 use App\Support\MinorSafety;
 use App\Support\NavigationModules;
 use App\Support\NotificationRouting;
@@ -60,6 +61,7 @@ class UserSettingsController extends Controller
                 'quiet_time' => $user->notification_quiet_time ?: 'late',
             ],
             'navigationModules' => NavigationModules::payload($user),
+            'appFooterNavigation' => AppFooterNavigation::payload($user->app_footer_navigation),
             'eventDefaults' => [
                 'radius_km' => $user->event_radius_km,
                 'sport_ids' => $user->event_default_sport_ids ?? [],
@@ -324,6 +326,8 @@ class UserSettingsController extends Controller
             'product_analytics_consent' => ['boolean'],
             'enabled_navigation_modules' => ['nullable', 'array'],
             'enabled_navigation_modules.*' => ['string', Rule::in(NavigationModules::keys())],
+            'app_footer_navigation' => ['nullable', 'array', 'min:3', 'max:5'],
+            'app_footer_navigation.*' => ['string', 'distinct', Rule::in(AppFooterNavigation::keys())],
         ]);
 
         if (empty($data['theme'])) {
@@ -356,6 +360,10 @@ class UserSettingsController extends Controller
                 $request->user(),
                 $data['enabled_navigation_modules'],
             );
+        }
+
+        if (array_key_exists('app_footer_navigation', $data)) {
+            $data['app_footer_navigation'] = AppFooterNavigation::sanitize($data['app_footer_navigation']);
         }
 
         $eventSportIds = collect($data['event_default_sport_ids'] ?? [])->map(fn ($id) => (int) $id)->unique()->values()->all();

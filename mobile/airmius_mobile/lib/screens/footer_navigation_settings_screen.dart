@@ -48,7 +48,11 @@ class _FooterNavigationSettingsScreenState
     setState(() {
       _available = available;
       _selected = sanitizeFooterNavigation(
-        destinations: stored ?? FooterNavigationDestination.defaultsFor(user),
+        destinations: user.appFooterNavigation.isNotEmpty
+            ? user.appFooterNavigation
+                  .map(FooterNavigationDestination.fromStorageKey)
+                  .whereType<FooterNavigationDestination>()
+            : stored ?? FooterNavigationDestination.defaultsFor(user),
         user: user,
       );
       _loading = false;
@@ -101,6 +105,14 @@ class _FooterNavigationSettingsScreenState
     final user = AirmiusServicesScope.of(context).authState.user;
     if (user == null || _selected.length < 3 || _selected.length > 5) return;
     setState(() => _saving = true);
+    await AirmiusServicesScope.of(context)
+        .clientForSession(AirmiusServicesScope.of(context).authState.session)
+        .updateSettings({
+          'app_footer_navigation': _selected
+              .map((destination) => destination.storageKey)
+              .toList(growable: false),
+        });
+    await AirmiusServicesScope.of(context).authState.refreshUser();
     await _preferences.writeFooterNavigation(user.id, _selected);
     if (!mounted) return;
     Navigator.of(context).pop(true);

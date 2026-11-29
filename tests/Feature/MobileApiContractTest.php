@@ -262,6 +262,30 @@ class MobileApiContractTest extends TestCase
         $this->assertSame(25, $fresh->event_radius_km);
     }
 
+    public function test_app_footer_navigation_is_shared_between_web_and_mobile_settings(): void
+    {
+        $user = User::factory()->create(['country' => 'DE']);
+        Sanctum::actingAs($user);
+
+        $selection = ['profile', 'messages', 'events', 'training'];
+
+        $this->patchJson('/api/v1/settings', ['app_footer_navigation' => $selection])
+            ->assertOk()
+            ->assertJsonPath('data.app_footer_navigation', $selection);
+
+        $this->getJson('/api/v1/settings')
+            ->assertOk()
+            ->assertJsonPath('data.app_footer_navigation.selected', $selection)
+            ->assertJsonPath('data.app_footer_navigation.minimum', 3)
+            ->assertJsonPath('data.app_footer_navigation.maximum', 5);
+
+        $this->assertSame($selection, $user->fresh()->app_footer_navigation);
+
+        $this->patchJson('/api/v1/settings', ['app_footer_navigation' => ['profile', 'profile', 'invalid']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['app_footer_navigation']);
+    }
+
     public function test_notification_preferences_are_saved_server_side_and_returned_with_settings(): void
     {
         $user = User::factory()->create(['country' => 'DE']);
