@@ -377,7 +377,7 @@ class ClubStaffSchedulingTest extends TestCase
                 ->has('managedClubs', 0));
 
         Sanctum::actingAs($member);
-        $this->getJson("/api/v1/clubs/{$club->id}/staff-scheduling")
+        $this->getJson("/api/v1/clubs/{$club->id}/staff-scheduling?from=2026-10-25T00:00:00Z&to=2026-10-26T00:00:00Z")
             ->assertOk()
             ->assertJsonPath('data.can_manage', false)
             ->assertJsonPath('data.assignments.0.id', $shiftId);
