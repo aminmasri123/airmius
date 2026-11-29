@@ -6504,5 +6504,19 @@
   "Austritt ist beantragt": "تم تقديم طلب المغادرة",
   "Austritt zurückziehen": "سحب طلب المغادرة",
   "Möchtest du deinen Austrittsantrag wirklich zurückziehen?": "هل تريد حقًا سحب طلب مغادرتك؟",
-  "Kampagne bezahlen": "دفع الحملة"
+  "Kampagne bezahlen": "دفع الحملة",
+  "shell.items.planning": "الموسم والمنافسات",
+  "Termin filtern": "تصفية المواعيد",
+  "Alle Termine": "كل المواعيد",
+  "Fahrten suchen": "البحث عن الرحلات",
+  "Zurücksetzen": "إعادة ضبط",
+  "Fahrten gefunden": "رحلات تم العثور عليها",
+  "Anzeige-Hinweise:": "ملاحظات العرض:",
+  "Fahrgemeinschaften": "الرحلات المشتركة",
+  "Organisiere gemeinsame Fahrten zu Training, Events und Vereinsaktivitäten.": "نظّم رحلات مشتركة إلى التدريبات والفعاليات وأنشطة النادي.",
+  "Vergangene Fahrten anzeigen": "عرض الرحلات السابقة",
+  "Fahrt anbieten": "عرض رحلة",
+  "Fahrgemeinschaft": "رحلة مشتركة",
+  "Fahrt bearbeiten": "تعديل الرحلة",
+  "Neue Fahrt anbieten": "عرض رحلة جديدة"
 }

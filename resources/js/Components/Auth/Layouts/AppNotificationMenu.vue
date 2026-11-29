@@ -39,7 +39,7 @@ defineExpose({
 
         <div
             v-if="open"
-            class="fixed left-3 right-3 top-16 z-50 mt-0 max-h-[calc(100dvh-5rem)] overflow-hidden rounded-2xl border border-border bg-card shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-none sm:w-[min(22rem,calc(100vw-1.5rem))] sm:rounded-xl"
+            class="fixed inset-x-3 top-16 z-50 mt-0 max-h-[calc(100dvh-5rem)] overflow-hidden rounded-2xl border border-border bg-card shadow-xl sm:inset-x-auto sm:end-3 sm:top-4 sm:mt-0 sm:max-h-none sm:w-[min(22rem,calc(100vw-1.5rem))] sm:rounded-xl"
         >
             <div class="flex items-center justify-between border-b border-border px-4 py-3">
                 <div>
