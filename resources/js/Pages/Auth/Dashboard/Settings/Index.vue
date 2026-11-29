@@ -582,10 +582,10 @@ const saveFooterNavigation = () => {
     form.put(route('auth.settings.update'), {
         preserveScroll: true,
         onSuccess: () => {
-            footerNavigationNotice.value = { type: 'success', message: 'App-Footer-Menü wurde gespeichert.' }
+            footerNavigationNotice.value = { type: 'success', message: settingsText('footer_navigation.saved', 'App-Footer-Menü wurde gespeichert.') }
         },
         onError: () => {
-            footerNavigationNotice.value = { type: 'error', message: 'App-Footer-Menü konnte nicht gespeichert werden.' }
+            footerNavigationNotice.value = { type: 'error', message: settingsText('footer_navigation.save_failed', 'App-Footer-Menü konnte nicht gespeichert werden.') }
         },
     })
 }
@@ -2264,9 +2264,9 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
             <div class="my-7 border-t border-border"></div>
 
             <div>
-                <h2 class="text-lg font-semibold text-primary">App-Footer-Menü</h2>
+                <h2 class="text-lg font-semibold text-primary">{{ settingsText('footer_navigation.title', 'App-Footer-Menü') }}</h2>
                 <p class="mt-1 max-w-3xl text-sm text-secondary">
-                    Lege fest, welche drei bis fünf Ziele unten in der mobilen App erscheinen und in welcher Reihenfolge. Nicht verfügbare Bereiche werden in der App automatisch ausgeblendet.
+                    {{ settingsText('footer_navigation.description', 'Lege fest, welche drei bis fünf Ziele unten in der mobilen App erscheinen und in welcher Reihenfolge. Nicht verfügbare Bereiche werden in der App automatisch ausgeblendet.') }}
                 </p>
             </div>
 
@@ -2286,9 +2286,9 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 >
                     <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-air-blue/10 font-bold text-air-blue">{{ index + 1 }}</span>
                     <span class="min-w-0 flex-1 font-semibold text-primary">{{ footerNavigationLabel(key) }}</span>
-                    <button type="button" class="btn-secondary px-3 py-2" :disabled="index === 0" aria-label="Nach oben" @click="moveFooterNavigationItem(index, -1)">↑</button>
-                    <button type="button" class="btn-secondary px-3 py-2" :disabled="index === form.app_footer_navigation.length - 1" aria-label="Nach unten" @click="moveFooterNavigationItem(index, 1)">↓</button>
-                    <button type="button" class="btn-secondary px-3 py-2 text-error" :disabled="form.app_footer_navigation.length <= 3" @click="removeFooterNavigationItem(key)">Entfernen</button>
+                    <button type="button" class="btn-secondary px-3 py-2" :disabled="index === 0" :aria-label="settingsText('footer_navigation.move_up', 'Nach oben')" @click="moveFooterNavigationItem(index, -1)">↑</button>
+                    <button type="button" class="btn-secondary px-3 py-2" :disabled="index === form.app_footer_navigation.length - 1" :aria-label="settingsText('footer_navigation.move_down', 'Nach unten')" @click="moveFooterNavigationItem(index, 1)">↓</button>
+                    <button type="button" class="btn-secondary px-3 py-2 text-error" :disabled="form.app_footer_navigation.length <= 3" @click="removeFooterNavigationItem(key)">{{ settingsText('footer_navigation.remove', 'Entfernen') }}</button>
                 </div>
             </div>
 
@@ -2307,7 +2307,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 
             <p v-if="form.errors.app_footer_navigation" class="mt-3 text-sm text-error">{{ form.errors.app_footer_navigation }}</p>
             <button type="button" class="btn-primary mt-5 disabled:opacity-60" :disabled="form.processing" @click="saveFooterNavigation">
-                {{ form.processing ? 'Speichert...' : 'App-Footer speichern' }}
+                {{ form.processing ? settingsText('footer_navigation.saving', 'Speichert...') : settingsText('footer_navigation.save', 'App-Footer speichern') }}
             </button>
         </div>
 
