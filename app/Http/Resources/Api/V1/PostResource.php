@@ -54,6 +54,7 @@ class PostResource extends JsonResource
             'helpfuls_count' => $this->whenCounted('helpfuls'),
             'liked_by_me' => (bool) ($this->liked_by_me ?? false),
             'helpful_by_me' => (bool) ($this->helpful_by_me ?? false),
+            'was_edited' => (bool) ($this->was_edited ?? false),
             'can_update' => (bool) ($this->user_id === $request->user()?->id || ($request->user()?->can('update', $this->resource) ?? false)),
             'can_delete' => (bool) ($this->user_id === $request->user()?->id || ($request->user()?->can('delete', $this->resource) ?? false)),
             'created_at' => $this->created_at?->toJSON(),

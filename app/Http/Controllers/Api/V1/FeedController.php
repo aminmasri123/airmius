@@ -44,6 +44,7 @@ class FeedController extends Controller
             ->withExists([
                 'likes as liked_by_me' => fn ($query) => $query->where('user_id', $user->id),
                 'helpfuls as helpful_by_me' => fn ($query) => $query->where('user_id', $user->id),
+                'activities as was_edited' => fn ($query) => $query->where('type', 'post.updated'),
             ])
             ->latest()
             ->paginate($this->perPage($request));
@@ -68,6 +69,7 @@ class FeedController extends Controller
             ->withExists([
                 'likes as liked_by_me' => fn ($query) => $query->where('user_id', $viewer->id),
                 'helpfuls as helpful_by_me' => fn ($query) => $query->where('user_id', $viewer->id),
+                'activities as was_edited' => fn ($query) => $query->where('type', 'post.updated'),
             ])
             ->latest()
             ->paginate($this->perPage($request));
@@ -90,6 +92,7 @@ class FeedController extends Controller
             ->loadExists([
                 'likes as liked_by_me' => fn ($query) => $query->where('user_id', $request->user()->id),
                 'helpfuls as helpful_by_me' => fn ($query) => $query->where('user_id', $request->user()->id),
+                'activities as was_edited' => fn ($query) => $query->where('type', 'post.updated'),
             ]);
 
         return new PostResource($post);
@@ -170,6 +173,12 @@ class FeedController extends Controller
     public function update(Request $request, Post $post)
     {
         $this->authorize('update', $post);
+        $before = $this->service->revisionSnapshot($post);
+        $engagementAtEdit = [
+            'likes' => $post->likes()->count(),
+            'helpfuls' => $post->helpfuls()->count(),
+            'comments' => $post->comments()->count(),
+        ];
 
         $data = $request->validate([
             'content' => ['nullable', 'required_without_all:image,attachments', 'string', 'max:5000'],
@@ -241,6 +250,7 @@ class FeedController extends Controller
         $this->moderation->flagIfNeeded($post, $post->content, $user->id);
         $post->sportSkills()->sync($skillIds);
         $this->service->attachFiles($post, $user, $request->file('attachments', []));
+        $this->service->recordRevision($post, $user, $before, $engagementAtEdit);
 
         return new PostResource(
             $post->fresh(['user', 'club', 'team', 'sport', 'sportSkills', 'attachments.file'])
@@ -248,6 +258,7 @@ class FeedController extends Controller
                 ->loadExists([
                     'likes as liked_by_me' => fn ($query) => $query->where('user_id', $user->id),
                     'helpfuls as helpful_by_me' => fn ($query) => $query->where('user_id', $user->id),
+                    'activities as was_edited' => fn ($query) => $query->where('type', 'post.updated'),
                 ])
         );
     }
@@ -283,6 +294,7 @@ class FeedController extends Controller
                 ->loadExists([
                     'likes as liked_by_me' => fn ($query) => $query->where('user_id', $request->user()->id),
                     'helpfuls as helpful_by_me' => fn ($query) => $query->where('user_id', $request->user()->id),
+                    'activities as was_edited' => fn ($query) => $query->where('type', 'post.updated'),
                 ])
         );
     }
@@ -308,6 +320,7 @@ class FeedController extends Controller
                 ->loadExists([
                     'likes as liked_by_me' => fn ($query) => $query->where('user_id', $request->user()->id),
                     'helpfuls as helpful_by_me' => fn ($query) => $query->where('user_id', $request->user()->id),
+                    'activities as was_edited' => fn ($query) => $query->where('type', 'post.updated'),
                 ])
         );
     }

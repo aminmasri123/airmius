@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Club;
+use App\Models\Activity;
 use App\Models\File;
 use App\Models\Post;
 use App\Models\User;
@@ -31,6 +32,10 @@ class FriendsPostTest extends TestCase
         $this->assertNull($post->club_id);
         $this->put(route('auth.posts.update', $post), [...$payload, 'content' => 'Updated web'])->assertRedirect();
         $this->assertSame('Updated web', $post->fresh()->content);
+        $revision = Activity::query()->where('subject_type', Post::class)->where('subject_id', $post->id)->where('type', 'post.updated')->sole();
+        $this->assertSame('Friends note', $revision->data['before']['content']);
+        $this->assertSame('Updated web', $revision->data['after']['content']);
+        $this->assertContains('content', $revision->data['changed_fields']);
     }
 
     public function test_only_author_and_friends_can_read_posts_and_media_and_access_is_revoked_after_unfriending(): void

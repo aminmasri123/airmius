@@ -24,6 +24,9 @@ test('feed interactions opt out of routine success banners without suppressing e
 
     assert.match(source, /data-feedback-success="silent"/)
     assert.equal((comments.match(/data-feedback-success="silent"/g) || []).length, 2)
+    assert.match(source, /rows="10"/)
+    assert.match(source, /post\.image \|\| post\.attachments\?\.length/)
+    assert.match(source, /post\.was_edited/)
     assert.doesNotMatch(source, /only: \['posts', 'notificationCenter', 'auth', 'flash'\]/)
     assert.match(service, /dataset\.feedbackSuccess === 'silent'/)
     assert.match(service, /const errors = \(ctx, bag, code = 422\)/)

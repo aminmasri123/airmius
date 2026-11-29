@@ -401,6 +401,7 @@ const visitPage = (url) => url && router.visit(url, {
                                 <span v-else>Public</span>
 
                                 · {{ visibilityLabel(post.visibility) }} · {{ formatDate(post.created_at) }}
+                                <span v-if="post.was_edited" :title="formatDate(post.updated_at)"> · {{ t('Bearbeitet') }}</span>
                             </p>
                         </div>
                     </div>
@@ -557,17 +558,61 @@ const visitPage = (url) => url && router.visit(url, {
                     <textarea
                         v-model="editFormFor(post).content"
                         :aria-label="t('Beitragstext')"
-                        rows="3"
-                        class="w-full resize-none rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
+                        rows="10"
+                        class="min-h-60 w-full resize-y rounded-lg border border-border bg-inputBg px-3 py-3 text-sm leading-6 text-primary"
                     />
 
-                    <input
-                        type="file"
-                        multiple
-                        accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
-                        class="block w-full text-sm text-secondary"
-                        @change="editFormFor(post).attachments = Array.from($event.target.files || [])"
-                    />
+                    <section v-if="post.image || post.attachments?.length" class="rounded-lg border border-border bg-inputBg/50 p-3">
+                        <h3 class="text-sm font-bold text-primary">{{ t('Aktuelle Medien') }}</h3>
+                        <p class="mt-1 text-xs text-secondary">{{ t('Diese Medien bleiben erhalten, solange du sie nicht bewusst ersetzt.') }}</p>
+                        <div class="mt-3 flex gap-3 overflow-x-auto pb-1">
+                            <img
+                                v-if="post.image"
+                                :src="storageUrl(post.image)"
+                                :alt="t('Aktuelles Beitragsbild')"
+                                class="h-28 w-40 shrink-0 rounded-lg border border-border object-cover"
+                            >
+                            <div
+                                v-for="attachment in post.attachments"
+                                :key="attachment.id"
+                                class="flex h-28 w-40 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-card"
+                            >
+                                <img
+                                    v-if="attachment.file && isImageMime(attachment.file.type)"
+                                    :src="attachment.file.url || storageUrl(attachment.file.path)"
+                                    :alt="fileName(attachment.file)"
+                                    class="h-full w-full object-cover"
+                                >
+                                <span v-else class="line-clamp-3 px-3 text-center text-xs text-secondary">{{ fileName(attachment.file) }}</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <div class="grid gap-3 md:grid-cols-2">
+                        <label class="rounded-lg border border-border bg-inputBg/50 p-3 text-sm text-primary">
+                            <span class="mb-2 block font-bold">{{ t('Beitragsbild ersetzen') }}</span>
+                            <input
+                                type="file"
+                                accept="image/*"
+                                class="block w-full text-sm text-secondary"
+                                @change="editFormFor(post).image = $event.target.files?.[0] || null"
+                            >
+                        </label>
+                        <label class="rounded-lg border border-border bg-inputBg/50 p-3 text-sm text-primary">
+                            <span class="mb-2 block font-bold">{{ t('Weitere Dateien hinzufügen') }}</span>
+                            <input
+                                type="file"
+                                multiple
+                                accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
+                                class="block w-full text-sm text-secondary"
+                                @change="editFormFor(post).attachments = Array.from($event.target.files || [])"
+                            >
+                        </label>
+                    </div>
+
+                    <p v-if="post.likes_count || post.helpfuls_count || post.comments_count" class="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-secondary">
+                        {{ t('Dieser Beitrag hat bereits Reaktionen. Änderungen werden als „Bearbeitet“ gekennzeichnet und mit vorheriger sowie neuer Fassung protokolliert.') }}
+                    </p>
 
                     <div class="flex flex-col gap-2 sm:flex-row">
                         <button

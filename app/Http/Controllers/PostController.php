@@ -127,6 +127,7 @@ class PostController extends Controller
             ->withExists([
                 'likes as liked_by_me' => fn ($query) => $query->where('user_id', $user->id),
                 'helpfuls as helpful_by_me' => fn ($query) => $query->where('user_id', $user->id),
+                'activities as was_edited' => fn ($query) => $query->where('type', 'post.updated'),
             ])
             ->latest('id')
             ->paginate(10)
@@ -421,6 +422,12 @@ class PostController extends Controller
     {
         $this->authorize('update', $post);
         $user = $request->user();
+        $before = $this->service->revisionSnapshot($post);
+        $engagementAtEdit = [
+            'likes' => $post->likes()->count(),
+            'helpfuls' => $post->helpfuls()->count(),
+            'comments' => $post->comments()->count(),
+        ];
 
         $data = $request->validate([
             'club_id' => ['nullable', 'exists:clubs,id'],
@@ -479,7 +486,7 @@ class PostController extends Controller
         $this->moderation->flagIfNeeded($post, $post->content, auth()->id());
         $post->sportSkills()->sync($skillIds);
         $this->service->attachFiles($post, auth()->user(), $request->file('attachments', []));
-        $this->service->recordActivity($post, 'post.updated', auth()->user());
+        $this->service->recordRevision($post, auth()->user(), $before, $engagementAtEdit);
 
         return back()->with('success', 'Beitrag aktualisiert.');
     }

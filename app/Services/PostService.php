@@ -154,6 +154,41 @@ class PostService
         ]);
     }
 
+    public function revisionSnapshot(Post $post): array
+    {
+        $post->loadMissing('attachments:id,post_id,file_id');
+
+        return [
+            'content' => $post->content,
+            'image' => $post->image,
+            'visibility' => $post->visibility,
+            'post_type' => $post->post_type,
+            'content_origin' => $post->content_origin,
+            'club_id' => $post->club_id,
+            'team_id' => $post->team_id,
+            'sport_id' => $post->sport_id,
+            'sport_skill_ids' => $post->sportSkills()->orderBy('sport_skills.id')->pluck('sport_skills.id')->all(),
+            'attachment_file_ids' => $post->attachments->pluck('file_id')->sort()->values()->all(),
+        ];
+    }
+
+    public function recordRevision(Post $post, $user, array $before, array $engagementAtEdit): void
+    {
+        $post->unsetRelation('attachments');
+        $after = $this->revisionSnapshot($post->fresh());
+        $changedFields = collect(array_keys($before))
+            ->filter(fn (string $field) => json_encode($before[$field]) !== json_encode($after[$field]))
+            ->values()
+            ->all();
+
+        $this->recordActivity($post, 'post.updated', $user, [
+            'changed_fields' => $changedFields,
+            'before' => $before,
+            'after' => $after,
+            'engagement_at_edit' => $engagementAtEdit,
+        ]);
+    }
+
     private function directoryFor(Post $post, int $userId): string
     {
         if ($post->team_id) {
