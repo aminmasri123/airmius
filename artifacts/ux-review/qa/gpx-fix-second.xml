@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\phpunit.xml" tests="18" assertions="232" errors="0" failures="2" skipped="0" time="8.558449">
+    <testsuite name="Feature" tests="18" assertions="232" errors="0" failures="2" skipped="0" time="8.558449">
+      <testsuite name="Tests\Feature\SportMapGpxImportTest" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" tests="18" assertions="232" errors="0" failures="2" skipped="0" time="8.558449">
+        <testsuite name="Tests\Feature\SportMapGpxImportTest::test_import_preserves_file_coordinates_and_ownership_without_external_routing" tests="4" assertions="56" errors="0" failures="2" skipped="0" time="6.918444">
+          <testcase name="test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set &quot;web route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="56" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="15" time="6.663316">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set "web route"&#13;
+Failed asserting that two arrays are equal.
+--- Expected
++++ Actual
+@@ @@
+     0 =&gt; Array (
+         0 =&gt; 7.1
+         1 =&gt; 49.1
++        2 =&gt; 120
+     )
+     1 =&gt; Array (
+         0 =&gt; 7.12
+         1 =&gt; 49.11
++        2 =&gt; 135
+     )
+ )
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:87</failure>
+          </testcase>
+          <testcase name="test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set &quot;web track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="56" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="15" time="0.099654"/>
+          <testcase name="test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set &quot;api route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="56" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="13" time="0.097104">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set "api route"&#13;
+Failed asserting that two arrays are equal.
+--- Expected
++++ Actual
+@@ @@
+     0 =&gt; Array (
+         0 =&gt; 7.1
+         1 =&gt; 49.1
++        2 =&gt; 120
+     )
+     1 =&gt; Array (
+         0 =&gt; 7.12
+         1 =&gt; 49.11
++        2 =&gt; 135
+     )
+ )
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:87</failure>
+          </testcase>
+          <testcase name="test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set &quot;api track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="56" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="13" time="0.058370"/>
+        </testsuite>
+        <testsuite name="Tests\Feature\SportMapGpxImportTest::test_guest_import_is_rejected" tests="4" assertions="12" errors="0" failures="0" skipped="0" time="0.383230">
+          <testcase name="test_guest_import_is_rejected with data set &quot;web route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="93" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="3" time="0.069032"/>
+          <testcase name="test_guest_import_is_rejected with data set &quot;web track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="93" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="3" time="0.056058"/>
+          <testcase name="test_guest_import_is_rejected with data set &quot;api route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="93" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="3" time="0.111247"/>
+          <testcase name="test_guest_import_is_rejected with data set &quot;api track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="93" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="3" time="0.146892"/>
+        </testsuite>
+        <testsuite name="Tests\Feature\SportMapGpxImportTest::test_invalid_files_and_metadata_do_not_create_records" tests="4" assertions="124" errors="0" failures="0" skipped="0" time="0.608907">
+          <testcase name="test_invalid_files_and_metadata_do_not_create_records with data set &quot;web route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="101" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="31" time="0.206384"/>
+          <testcase name="test_invalid_files_and_metadata_do_not_create_records with data set &quot;web track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="101" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="31" time="0.133088"/>
+          <testcase name="test_invalid_files_and_metadata_do_not_create_records with data set &quot;api route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="101" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="31" time="0.124044"/>
+          <testcase name="test_invalid_files_and_metadata_do_not_create_records with data set &quot;api track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="101" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="31" time="0.145391"/>
+        </testsuite>
+        <testsuite name="Tests\Feature\SportMapGpxImportTest::test_team_import_requires_membership_and_preserves_valid_team_scope" tests="4" assertions="20" errors="0" failures="0" skipped="0" time="0.440618">
+          <testcase name="test_team_import_requires_membership_and_preserves_valid_team_scope with data set &quot;web route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="124" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="5" time="0.124279"/>
+          <testcase name="test_team_import_requires_membership_and_preserves_valid_team_scope with data set &quot;web track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="124" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="5" time="0.096923"/>
+          <testcase name="test_team_import_requires_membership_and_preserves_valid_team_scope with data set &quot;api route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="124" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="5" time="0.079019"/>
+          <testcase name="test_team_import_requires_membership_and_preserves_valid_team_scope with data set &quot;api track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="124" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="5" time="0.140397"/>
+        </testsuite>
+        <testcase name="test_track_import_cannot_attach_a_foreign_private_route_on_web_or_api" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="144" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="6" time="0.100944"/>
+        <testcase name="test_advertised_import_contract_and_web_names_resolve_to_validated_handlers" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="157" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="14" time="0.106305"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

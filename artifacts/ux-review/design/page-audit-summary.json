@@ -1,0 +1,142 @@
+{
+  "pages": 140,
+  "components": 421,
+  "parseErrors": [],
+  "palette": [
+    {
+      "theme": "dark",
+      "foreground": "#0c1016",
+      "background": "#f4f7fb",
+      "ratio": 17.74568352028525
+    },
+    {
+      "theme": "air",
+      "foreground": "#0c1016",
+      "background": "#0ea5e9",
+      "ratio": 6.880166612237294
+    },
+    {
+      "theme": "womanly",
+      "foreground": "#ffffff",
+      "background": "#be185d",
+      "ratio": 6.037699049194929
+    },
+    {
+      "theme": "champion",
+      "foreground": "#ffffff",
+      "background": "#b45309",
+      "ratio": 5.02163257594014
+    },
+    {
+      "theme": "sprint",
+      "foreground": "#ffffff",
+      "background": "#047857",
+      "ratio": 5.483924052498799
+    },
+    {
+      "theme": "arena",
+      "foreground": "#ffffff",
+      "background": "#334155",
+      "ratio": 10.35474573184942
+    },
+    {
+      "theme": "pulse",
+      "foreground": "#ffffff",
+      "background": "#c2410c",
+      "ratio": 5.178415705888697
+    },
+    {
+      "theme": "trail",
+      "foreground": "#ffffff",
+      "background": "#4d7c0f",
+      "ratio": 4.993443527975628
+    },
+    {
+      "theme": "bazaar",
+      "foreground": "#172033",
+      "background": "#ff8a00",
+      "ratio": 6.884969228469602
+    },
+    {
+      "theme": "vital",
+      "foreground": "#151515",
+      "background": "#6CC63A",
+      "ratio": 8.501325790549714
+    }
+  ],
+  "largest": [
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue",
+      "sections": 27,
+      "templateLines": 3114
+    },
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/Nutrition/Index.vue",
+      "sections": 19,
+      "templateLines": 960
+    },
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/Commerce/Index.vue",
+      "sections": 17,
+      "templateLines": 2145
+    },
+    {
+      "file": "resources/js/Pages/Guest/Marketplace.vue",
+      "sections": 17,
+      "templateLines": 841
+    },
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue",
+      "sections": 15,
+      "templateLines": 1293
+    },
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/SponsorWorkspace/Index.vue",
+      "sections": 15,
+      "templateLines": 582
+    },
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/Users/Profile.vue",
+      "sections": 13,
+      "templateLines": 661
+    },
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/Training/Index.vue",
+      "sections": 12,
+      "templateLines": 836
+    },
+    {
+      "file": "resources/js/Pages/Guest/Gamification.vue",
+      "sections": 11,
+      "templateLines": 414
+    },
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/Admin/OperatingContracts/Index.vue",
+      "sections": 10,
+      "templateLines": 487
+    },
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/Settings/Index.vue",
+      "sections": 10,
+      "templateLines": 1880
+    },
+    {
+      "file": "resources/js/Pages/Guest/Sponsors.vue",
+      "sections": 10,
+      "templateLines": 256
+    }
+  ],
+  "whiteOnPrimary": [
+    {
+      "file": "resources/js/Pages/Auth/Dashboard/Sponsors/Index.vue",
+      "hits": [
+        {
+          "line": 513,
+          "snippet": "<button type=\"submit\" class=\"min-h-11 rounded-lg px-5 text-sm font-bold\" :class=\"partnershipDecisionApprove ? 'bg-buttonPrimary text-buttonTextPrimary' : 'bg-error text-white'\">{{ partnershipDecisionApprove ? 'Annehmen' : 'Ablehnen' }}</button>"
+        }
+      ]
+    }
+  ],
+  "blades": 24,
+  "screens": 388
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Operations/Index.vue",
+    "original": "422b43708241aff21e074c9b59649b6e25cc82b28ef1f1f6ed2f029d63e61c99",
+    "snapshot": "27ddf1c9a28446aa38aed128f5a1654f37a554e9defe5c07332ee42e6fb54ef6",
+    "current": "422b43708241aff21e074c9b59649b6e25cc82b28ef1f1f6ed2f029d63e61c99"
+  },
+  {
+    "file": "tests/Feature/MobileClubMembershipParityApiTest.php",
+    "original": "538cf6e622fe73fa5fdc6f86764244e5300abfee6ea976ebb71019f89b841a74",
+    "snapshot": "538cf6e622fe73fa5fdc6f86764244e5300abfee6ea976ebb71019f89b841a74",
+    "current": "d216da25fd29191c1d3fcc3b9d9c8b82d9759d83705c38177f95506fbc801c64"
+  },
+  {
+    "file": "tests/TestCase.php",
+    "original": "65f438b9ff3d9550fd97afe4174d0c5e4786ffbe1948ab9079d9d34651d0890f",
+    "snapshot": "421af881e88d958a101b6a72a273efaab429e28641d02ae6377c4d0f3026986b",
+    "current": "65f438b9ff3d9550fd97afe4174d0c5e4786ffbe1948ab9079d9d34651d0890f"
+  }
+]

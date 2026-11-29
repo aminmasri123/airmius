@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests\Feature\GpxAuditTest" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\GpxAuditTest.php" tests="1" assertions="2" errors="0" failures="1" skipped="0" time="6.469901">
+    <testcase name="test_advertised_gpx_import_endpoints_are_routable" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\GpxAuditTest.php" line="13" class="Tests\Feature\GpxAuditTest" classname="Tests.Feature.GpxAuditTest" assertions="2" time="6.469901">
+      <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\GpxAuditTest::test_advertised_gpx_import_endpoints_are_routable&#13;
+Failed asserting that two arrays are identical.
+--- Expected
++++ Actual
+@@ @@
+ Array &amp;0 [
+-    'route_import_endpoint' =&gt; 422,
+-    'track_import_endpoint' =&gt; 422,
++    'route_import_endpoint' =&gt; 405,
++    'track_import_endpoint' =&gt; 405,
+ ]
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\GpxAuditTest.php:22</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

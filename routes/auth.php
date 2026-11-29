@@ -202,9 +202,13 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/sport-matching/{sportMatching}/attendance/no-show', [SportMatchingController::class, 'reportNoShow'])->name('auth.sport-matching.attendance.no-show');
     Route::post('/sport-route-proposals', [SportMapController::class, 'generateRouteProposal'])->name('auth.sport-route-proposals.store');
     Route::post('/sport-routes', [SportMapController::class, 'storeRoute'])->name('auth.sport-routes.store');
+    Route::post('/sport-routes/import-gpx', [SportMapController::class, 'importRouteGpx'])->name('auth.sport-routes.import-gpx');
+    Route::get('/sport-routes/{sportRoute}/gpx', [\App\Http\Controllers\SportMapGpxExportController::class, 'route'])->name('auth.sport-routes.gpx');
     Route::put('/sport-routes/{sportRoute}', [SportMapController::class, 'updateRoute'])->name('auth.sport-routes.update');
     Route::delete('/sport-routes/{sportRoute}', [SportMapController::class, 'destroyRoute'])->name('auth.sport-routes.destroy');
     Route::post('/sport-tracks', [SportMapController::class, 'storeTrack'])->name('auth.sport-tracks.store');
+    Route::post('/sport-tracks/import-gpx', [SportMapController::class, 'importTrackGpx'])->name('auth.sport-tracks.import-gpx');
+    Route::get('/sport-tracks/{sportRouteTrack}/gpx', [\App\Http\Controllers\SportMapGpxExportController::class, 'track'])->name('auth.sport-tracks.gpx');
     Route::put('/sport-tracks/{sportRouteTrack}', [SportMapController::class, 'updateTrack'])->name('auth.sport-tracks.update');
     Route::delete('/sport-tracks/{sportRouteTrack}', [SportMapController::class, 'destroyTrack'])->name('auth.sport-tracks.destroy');
     Route::post('/sport-places', [SportMapController::class, 'storePlace'])->name('auth.sport-places.store');

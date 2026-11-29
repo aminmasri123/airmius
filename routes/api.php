@@ -1250,12 +1250,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/sport-routes', [MobileSportMapController::class, 'routes'])->name('sport-routes.index');
         Route::post('/sport-route-proposals', [MobileSportMapController::class, 'generateRouteProposal'])->name('sport-route-proposals.store');
         Route::post('/sport-routes', [MobileSportMapController::class, 'storeRoute'])->name('sport-routes.store');
+        Route::post('/sport-routes/import-gpx', [MobileSportMapController::class, 'importRouteGpx'])->name('sport-routes.import-gpx');
+        Route::get('/sport-routes/{sportRoute}/gpx', [\App\Http\Controllers\SportMapGpxExportController::class, 'route'])->name('sport-routes.gpx');
         Route::get('/sport-routes/{sportRoute}', [MobileSportMapController::class, 'showRoute'])->name('sport-routes.show');
         Route::patch('/sport-routes/{sportRoute}', [MobileSportMapController::class, 'updateRoute'])->name('sport-routes.update');
         Route::post('/sport-routes/{sportRoute}/duplicate', [MobileSportMapController::class, 'duplicateRoute'])->name('sport-routes.duplicate');
         Route::delete('/sport-routes/{sportRoute}', [MobileSportMapController::class, 'destroyRoute'])->name('sport-routes.destroy');
         Route::get('/sport-tracks', [MobileSportMapController::class, 'tracks'])->name('sport-tracks.index');
         Route::post('/sport-tracks', [MobileSportMapController::class, 'storeTrack'])->name('sport-tracks.store');
+        Route::post('/sport-tracks/import-gpx', [MobileSportMapController::class, 'importTrackGpx'])->name('sport-tracks.import-gpx');
+        Route::get('/sport-tracks/{sportRouteTrack}/gpx', [\App\Http\Controllers\SportMapGpxExportController::class, 'track'])->name('sport-tracks.gpx');
         Route::patch('/sport-tracks/{sportRouteTrack}', [MobileSportMapController::class, 'updateTrack'])->name('sport-tracks.update');
         Route::post('/sport-tracks/{sportRouteTrack}/points', [MobileSportMapController::class, 'appendTrackPoints'])->name('sport-tracks.points');
         Route::post('/sport-tracks/{sportRouteTrack}/complete', [MobileSportMapController::class, 'completeTrack'])->name('sport-tracks.complete');

@@ -1,0 +1,1320 @@
+[
+  {
+    "file": "resources/js/Pages/API/Index.vue",
+    "component": "API/Index",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/API/Partials/ApiTokenManager.vue",
+    "component": "API/Partials/ApiTokenManager",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/CompleteProfile.vue",
+    "component": "Auth/CompleteProfile",
+    "renderSources": [
+      "app/Http/Controllers/ProfileCompletionController.php"
+    ],
+    "tests": [
+      "tests/Feature/ProfileCompletionWebTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/ConfirmPassword.vue",
+    "component": "Auth/ConfirmPassword",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Clubs/Index.vue",
+    "component": "Auth/Dashboard/Admin/Clubs/Index",
+    "renderSources": [
+      "app/Http/Controllers/AdminClubController.php"
+    ],
+    "tests": [
+      "tests/Feature/AdminClubManagementTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Clubs/Show.vue",
+    "component": "Auth/Dashboard/Admin/Clubs/Show",
+    "renderSources": [
+      "app/Http/Controllers/AdminClubWorkspaceController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/ClubVerifications/Index.vue",
+    "component": "Auth/Dashboard/Admin/ClubVerifications/Index",
+    "renderSources": [
+      "app/Http/Controllers/ClubVerificationController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Commerce/ClubPayouts.vue",
+    "component": "Auth/Dashboard/Admin/Commerce/ClubPayouts",
+    "renderSources": [
+      "app/Http/Controllers/ClubPayoutController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Commerce/Index.vue",
+    "component": "Auth/Dashboard/Admin/Commerce/Index",
+    "renderSources": [
+      "app/Http/Controllers/AdminCommerceController.php"
+    ],
+    "tests": [
+      "tests/Feature/FrontendLocaleBundleContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Invoices/Index.vue",
+    "component": "Auth/Dashboard/Admin/Invoices/Index",
+    "renderSources": [
+      "app/Http/Controllers/Api/V1/AdminBackofficeController.php",
+      "app/Http/Controllers/InvoiceController.php"
+    ],
+    "tests": [
+      "tests/Feature/AdminInvoiceManagementTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/MailCenter/Index.vue",
+    "component": "Auth/Dashboard/Admin/MailCenter/Index",
+    "renderSources": [
+      "app/Http/Controllers/MailCenterController.php"
+    ],
+    "tests": [
+      "tests/Feature/MailCenterControllerTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Moderation/Index.vue",
+    "component": "Auth/Dashboard/Admin/Moderation/Index",
+    "renderSources": [
+      "app/Http/Controllers/ModerationController.php"
+    ],
+    "tests": [
+      "tests/Feature/ModerationDsaProcessTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/OperatingContracts/Index.vue",
+    "component": "Auth/Dashboard/Admin/OperatingContracts/Index",
+    "renderSources": [
+      "app/Http/Controllers/OperatingContractController.php"
+    ],
+    "tests": [
+      "tests/Feature/OperatingContractFeatureTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Operations/Index.vue",
+    "component": "Auth/Dashboard/Admin/Operations/Index",
+    "renderSources": [
+      "app/Http/Controllers/AdminOperationsController.php"
+    ],
+    "tests": [
+      "tests/Feature/AdminOperationsCenterTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/OutfitSubscriptions/Index.vue",
+    "component": "Auth/Dashboard/Admin/OutfitSubscriptions/Index",
+    "renderSources": [
+      "app/Http/Controllers/AdminOutfitSubscriptionPlanController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Payments/Index.vue",
+    "component": "Auth/Dashboard/Admin/Payments/Index",
+    "renderSources": [
+      "app/Http/Controllers/PaymentController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/ProductAnalytics/Index.vue",
+    "component": "Auth/Dashboard/Admin/ProductAnalytics/Index",
+    "renderSources": [
+      "app/Http/Controllers/ProductAnalyticsController.php"
+    ],
+    "tests": [
+      "tests/Feature/ProductAnalyticsPrivacyTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/ProviderCosts/Index.vue",
+    "component": "Auth/Dashboard/Admin/ProviderCosts/Index",
+    "renderSources": [
+      "app/Http/Controllers/ProviderCostController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Settings/Index.vue",
+    "component": "Auth/Dashboard/Admin/Settings/Index",
+    "renderSources": [
+      "app/Http/Controllers/SettingController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/SubscriptionInvoices/Index.vue",
+    "component": "Auth/Dashboard/Admin/SubscriptionInvoices/Index",
+    "renderSources": [
+      "app/Http/Controllers/SubscriptionInvoiceController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/Subscriptions/Index.vue",
+    "component": "Auth/Dashboard/Admin/Subscriptions/Index",
+    "renderSources": [
+      "app/Http/Controllers/SubscriptionPlanController.php"
+    ],
+    "tests": [
+      "tests/Feature/AdminSubscriptionManagementTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Admin/TrainerApplications/Index.vue",
+    "component": "Auth/Dashboard/Admin/TrainerApplications/Index",
+    "renderSources": [
+      "app/Http/Controllers/AccountRoleApplicationController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Badges/Index.vue",
+    "component": "Auth/Dashboard/Badges/Index",
+    "renderSources": [
+      "app/Http/Controllers/BadgeController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Badges/Show.vue",
+    "component": "Auth/Dashboard/Badges/Show",
+    "renderSources": [
+      "app/Http/Controllers/UserBadgeController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Badges/UserIndex.vue",
+    "component": "Auth/Dashboard/Badges/UserIndex",
+    "renderSources": [
+      "app/Http/Controllers/UserBadgeController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Blogs/Categories.vue",
+    "component": "Auth/Dashboard/Blogs/Categories",
+    "renderSources": [
+      "app/Http/Controllers/BlogCategoryController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Blogs/Index.vue",
+    "component": "Auth/Dashboard/Blogs/Index",
+    "renderSources": [
+      "app/Http/Controllers/BlogPostController.php"
+    ],
+    "tests": [
+      "tests/Feature/BlogTranslationWorkflowTest.php",
+      "tests/Feature/FrontendLocaleBundleContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Challenges/Index.vue",
+    "component": "Auth/Dashboard/Challenges/Index",
+    "renderSources": [
+      "app/Http/Controllers/ChallengeController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Chat/Index.vue",
+    "component": "Auth/Dashboard/Chat/Index",
+    "renderSources": [
+      "app/Http/Controllers/ConversationController.php"
+    ],
+    "tests": [
+      "tests/Feature/ConversationPublicLinkTest.php",
+      "tests/Feature/MobileWebSmokeTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Chat/Unavailable.vue",
+    "component": "Auth/Dashboard/Chat/Unavailable",
+    "renderSources": [
+      "app/Http/Controllers/ConversationController.php"
+    ],
+    "tests": [
+      "tests/Feature/ConversationPublicLinkTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue",
+    "component": "Auth/Dashboard/ClubCockpit/Index",
+    "renderSources": [
+      "app/Http/Controllers/ClubCockpitController.php"
+    ],
+    "tests": [
+      "tests/Feature/ClubCockpitGovernanceTest.php",
+      "tests/Feature/CoreWorkspaceAjaxContractTest.php",
+      "tests/Frontend/clubCalendar.test.mjs"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/ClubCockpit/Shop.vue",
+    "component": "Auth/Dashboard/ClubCockpit/Shop",
+    "renderSources": [
+      "app/Http/Controllers/CommerceCheckoutController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/ClubInventory/Index.vue",
+    "component": "Auth/Dashboard/ClubInventory/Index",
+    "renderSources": [
+      "app/Http/Controllers/ClubInventoryPageController.php"
+    ],
+    "tests": [
+      "tests/Feature/ClubInventoryApiTest.php",
+      "tests/Frontend/clubMetadataRender.test.mjs",
+      "tests/Unit/ClubInventoryWebContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue",
+    "component": "Auth/Dashboard/ClubMemberships/Index",
+    "renderSources": [
+      "app/Http/Controllers/ClubMembershipController.php"
+    ],
+    "tests": [
+      "tests/Feature/ClubAuditLogTest.php",
+      "tests/Feature/ClubInvoicePaymentStatusTest.php",
+      "tests/Feature/ClubMembershipAccessTest.php",
+      "tests/Feature/ClubMembershipLifecycleIntegrationTest.php",
+      "tests/Feature/CoreWorkspaceAjaxContractTest.php",
+      "tests/Feature/PersonaPermissionMatrixTest.php",
+      "tests/Feature/Wcag22AccessibilityContractTest.php",
+      "tests/Frontend/clubMembershipProspectsRender.test.mjs",
+      "tests/Frontend/clubMetadataRender.test.mjs",
+      "tests/Frontend/clubYearPeriodsRender.test.mjs",
+      "tests/Frontend/contributionPolicyLinkRender.test.mjs",
+      "tests/Unit/ClubMembershipImportPreviewContractTest.php",
+      "tests/Unit/ClubSurveyWebWorkspaceContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/ClubMemberships/Removal.vue",
+    "component": "Auth/Dashboard/ClubMemberships/Removal",
+    "renderSources": [
+      "app/Http/Controllers/ClubMemberRemovalController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Clubs/DeletionSettings.vue",
+    "component": "Auth/Dashboard/Clubs/DeletionSettings",
+    "renderSources": [
+      "app/Http/Controllers/ClubDeletionController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Clubs/Newsletter.vue",
+    "component": "Auth/Dashboard/Clubs/Newsletter",
+    "renderSources": [
+      "app/Http/Controllers/ClubNewsletterPageController.php"
+    ],
+    "tests": [
+      "tests/Feature/ClubNewsletterTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue",
+    "component": "Auth/Dashboard/Clubs/Profile",
+    "renderSources": [
+      "app/Http/Controllers/ClubController.php"
+    ],
+    "tests": [
+      "tests/Feature/ClubMembershipLifecycleIntegrationTest.php",
+      "tests/Feature/ClubMetadataConfigurationTest.php",
+      "tests/Feature/ClubOrganizationStructureTest.php",
+      "tests/Feature/ClubProfileSplitPermissionsTest.php",
+      "tests/Frontend/clubBrandingRender.test.mjs",
+      "tests/Frontend/clubContactMasterDataRender.test.mjs",
+      "tests/Frontend/clubGovernanceRender.test.mjs",
+      "tests/Frontend/clubLegalMasterDataRender.test.mjs",
+      "tests/Frontend/clubMembershipChangeRender.test.mjs",
+      "tests/Frontend/clubMetadataRender.test.mjs",
+      "tests/Frontend/clubOrganizationRender.test.mjs",
+      "tests/Frontend/clubPolicyDocumentsRender.test.mjs",
+      "tests/Frontend/clubYearPeriodsRender.test.mjs",
+      "tests/Unit/ClubMemberCardWebContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/ClubStaffScheduling/Index.vue",
+    "component": "Auth/Dashboard/ClubStaffScheduling/Index",
+    "renderSources": [
+      "app/Http/Controllers/ClubStaffSchedulingPageController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Commerce/BankTransfer.vue",
+    "component": "Auth/Dashboard/Commerce/BankTransfer",
+    "renderSources": [
+      "app/Http/Controllers/CommerceCheckoutController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Commerce/Cart.vue",
+    "component": "Auth/Dashboard/Commerce/Cart",
+    "renderSources": [
+      "app/Http/Controllers/CommerceCheckoutController.php"
+    ],
+    "tests": [
+      "tests/Feature/CheckoutIdempotencySecurityTest.php",
+      "tests/Feature/CoreWorkspaceAjaxContractTest.php",
+      "tests/Unit/MarketplacePhase30WebReadinessContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Commerce/Index.vue",
+    "component": "Auth/Dashboard/Commerce/Index",
+    "renderSources": [
+      "app/Http/Controllers/CommerceCheckoutController.php"
+    ],
+    "tests": [
+      "tests/Feature/CheckoutIdempotencySecurityTest.php",
+      "tests/Feature/CriticalCheckoutExperienceContractTest.php",
+      "tests/Feature/MarketplaceProductSubmissionTest.php",
+      "tests/Feature/Wcag22AccessibilityContractTest.php",
+      "tests/Unit/MarketplacePhase30WebReadinessContractTest.php",
+      "tests/Unit/SponsorCampaignWebReadinessContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Commerce/ProductShow.vue",
+    "component": "Auth/Dashboard/Commerce/ProductShow",
+    "renderSources": [
+      "app/Http/Controllers/CommerceCheckoutController.php"
+    ],
+    "tests": [
+      "tests/Feature/CheckoutIdempotencySecurityTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Commerce/WebsiteProject.vue",
+    "component": "Auth/Dashboard/Commerce/WebsiteProject",
+    "renderSources": [
+      "app/Http/Controllers/Api/V1/WebsiteProjectController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Events/Edit.vue",
+    "component": "Auth/Dashboard/Events/Edit",
+    "renderSources": [
+      "app/Http/Controllers/EventController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Events/Index.vue",
+    "component": "Auth/Dashboard/Events/Index",
+    "renderSources": [
+      "app/Http/Controllers/EventController.php"
+    ],
+    "tests": [
+      "tests/Feature/EventIndexTest.php",
+      "tests/Feature/MobileWebSmokeTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Events/Show.vue",
+    "component": "Auth/Dashboard/Events/Show",
+    "renderSources": [
+      "app/Http/Controllers/EventController.php"
+    ],
+    "tests": [
+      "tests/Feature/EventFileContextWorkflowTest.php",
+      "tests/Feature/EventParticipationWebFlowTest.php",
+      "tests/Feature/EventRouteWorkflowTest.php",
+      "tests/Frontend/clubMetadataRender.test.mjs",
+      "tests/Frontend/clubYearPeriodsRender.test.mjs"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Feed/Index.vue",
+    "component": "Auth/Dashboard/Feed/Index",
+    "renderSources": [
+      "app/Http/Controllers/PostController.php"
+    ],
+    "tests": [
+      "tests/Feature/CoreWorkspaceAjaxContractTest.php",
+      "tests/Feature/FeedTest.php",
+      "tests/Feature/MobileWebSmokeTest.php",
+      "tests/Feature/PersonaPermissionMatrixTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Files/Index.vue",
+    "component": "Auth/Dashboard/Files/Index",
+    "renderSources": [
+      "app/Http/Controllers/FileController.php"
+    ],
+    "tests": [
+      "tests/Feature/EventFileContextWorkflowTest.php",
+      "tests/Feature/FileManagerFeatureTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Friends/Index.vue",
+    "component": "Auth/Dashboard/Friends/Index",
+    "renderSources": [
+      "app/Http/Controllers/FriendController.php"
+    ],
+    "tests": [
+      "tests/Feature/Wcag22AccessibilityContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/GamificationRules/Index.vue",
+    "component": "Auth/Dashboard/GamificationRules/Index",
+    "renderSources": [
+      "app/Http/Controllers/GamificationRuleController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Index.vue",
+    "component": "Auth/Dashboard/Index",
+    "renderSources": [
+      "app/Http/Controllers/DashboardController.php"
+    ],
+    "tests": [
+      "tests/Feature/DashboardDailyFlowTest.php",
+      "tests/Feature/MobileWebSmokeTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Learning/MyCourses.vue",
+    "component": "Auth/Dashboard/Learning/MyCourses",
+    "renderSources": [
+      "app/Http/Controllers/PublicLearningController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Learning/Studio.vue",
+    "component": "Auth/Dashboard/Learning/Studio",
+    "renderSources": [
+      "app/Http/Controllers/LearningStudioController.php"
+    ],
+    "tests": [
+      "tests/Feature/LearningStudioTest.php",
+      "tests/Feature/Wcag22AccessibilityContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Maturity/Index.vue",
+    "component": "Auth/Dashboard/Maturity/Index",
+    "renderSources": [
+      "app/Http/Controllers/DashboardController.php"
+    ],
+    "tests": [
+      "tests/Feature/MaturityWebSessionApiTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/MediaGuidelines/Index.vue",
+    "component": "Auth/Dashboard/MediaGuidelines/Index",
+    "renderSources": [
+      "app/Http/Controllers/MediaGuidelineController.php"
+    ],
+    "tests": [
+      "tests/Unit/PlatformAdminPhase33SecurityContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Notifications/Index.vue",
+    "component": "Auth/Dashboard/Notifications/Index",
+    "renderSources": [
+      "app/Http/Controllers/NotificationController.php"
+    ],
+    "tests": [
+      "tests/Feature/CoreWorkspaceAjaxContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Nutrition/Index.vue",
+    "component": "Auth/Dashboard/Nutrition/Index",
+    "renderSources": [
+      "app/Http/Controllers/NutritionController.php"
+    ],
+    "tests": [
+      "tests/Feature/NutritionFeatureTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/OutfitSubscriptions/Index.vue",
+    "component": "Auth/Dashboard/OutfitSubscriptions/Index",
+    "renderSources": [
+      "app/Http/Controllers/OutfitSubscriptionController.php"
+    ],
+    "tests": [
+      "tests/Feature/CheckoutIdempotencySecurityTest.php",
+      "tests/Feature/CoreWorkspaceAjaxContractTest.php",
+      "tests/Feature/CriticalCheckoutExperienceContractTest.php",
+      "tests/Unit/SubscriptionPhase31WebReadinessContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Planning/FamilyCalendar.vue",
+    "component": "Auth/Dashboard/Planning/FamilyCalendar",
+    "renderSources": [
+      "app/Http/Controllers/PlanningPageController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Planning/Index.vue",
+    "component": "Auth/Dashboard/Planning/Index",
+    "renderSources": [
+      "app/Http/Controllers/PlanningPageController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Recruiting/Index.vue",
+    "component": "Auth/Dashboard/Recruiting/Index",
+    "renderSources": [
+      "app/Http/Controllers/RecruitingPipelineController.php"
+    ],
+    "tests": [
+      "tests/Feature/RecruitingPipelineContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Rides/Index.vue",
+    "component": "Auth/Dashboard/Rides/Index",
+    "renderSources": [
+      "app/Http/Controllers/RideController.php"
+    ],
+    "tests": [
+      "tests/Feature/RideFeatureTest.php",
+      "tests/Unit/Phase29To40WebMobileParityContractTest.php",
+      "tests/Unit/RideSharingPhase38ContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/RolesPermissions/Index.vue",
+    "component": "Auth/Dashboard/RolesPermissions/Index",
+    "renderSources": [
+      "app/Http/Controllers/RolePermissionController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Settings/DataErasure.vue",
+    "component": "Auth/Dashboard/Settings/DataErasure",
+    "renderSources": [
+      "app/Http/Controllers/UserDataErasureController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Settings/Index.vue",
+    "component": "Auth/Dashboard/Settings/Index",
+    "renderSources": [
+      "app/Http/Controllers/UserSettingsController.php"
+    ],
+    "tests": [
+      "tests/Feature/ClubInvoicePaymentStatusTest.php",
+      "tests/Feature/CoreWorkspaceAjaxContractTest.php",
+      "tests/Feature/NavigationModulesTest.php",
+      "tests/Feature/SettingsLazyLoadingTest.php",
+      "tests/Feature/Wcag22AccessibilityContractTest.php",
+      "tests/Unit/SubscriptionPhase31WebReadinessContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/SponsorApplications/Create.vue",
+    "component": "Auth/Dashboard/SponsorApplications/Create",
+    "renderSources": [
+      "app/Http/Controllers/AccountRoleApplicationController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Sponsors/Index.vue",
+    "component": "Auth/Dashboard/Sponsors/Index",
+    "renderSources": [
+      "app/Http/Controllers/SponsorController.php"
+    ],
+    "tests": [
+      "tests/Feature/FrontendLocaleBundleContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/SponsorWorkspace/Index.vue",
+    "component": "Auth/Dashboard/SponsorWorkspace/Index",
+    "renderSources": [
+      "app/Http/Controllers/SponsorWorkspaceController.php"
+    ],
+    "tests": [
+      "tests/Feature/CoreWorkspaceAjaxContractTest.php",
+      "tests/Feature/RoleExperienceTest.php",
+      "tests/Feature/SponsorAgencyWorkspaceContractTest.php",
+      "tests/Unit/SponsorCampaignWebReadinessContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/SportMap/Index.vue",
+    "component": "Auth/Dashboard/SportMap/Index",
+    "renderSources": [
+      "app/Http/Controllers/SportMapController.php"
+    ],
+    "tests": [
+      "tests/Feature/SportMapFeatureTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/SportMatching/Index.vue",
+    "component": "Auth/Dashboard/SportMatching/Index",
+    "renderSources": [
+      "app/Http/Controllers/SportMatchingController.php"
+    ],
+    "tests": [
+      "tests/Feature/SportMatchingFeatureTest.php",
+      "tests/Feature/Wcag22AccessibilityContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Sports/Index.vue",
+    "component": "Auth/Dashboard/Sports/Index",
+    "renderSources": [
+      "app/Http/Controllers/SportAdminController.php"
+    ],
+    "tests": [
+      "tests/Feature/SportAdminControllerTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Subscriptions/BankTransfer.vue",
+    "component": "Auth/Dashboard/Subscriptions/BankTransfer",
+    "renderSources": [
+      "app/Http/Controllers/SubscriptionCheckoutController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Support/Index.vue",
+    "component": "Auth/Dashboard/Support/Index",
+    "renderSources": [
+      "app/Http/Controllers/SupportCenterController.php"
+    ],
+    "tests": [
+      "tests/Feature/SupportCenterWebTest.php",
+      "tests/Unit/Phase29To40WebMobileParityContractTest.php",
+      "tests/Unit/SupportHelpPhase39ContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Teams/Index.vue",
+    "component": "Auth/Dashboard/Teams/Index",
+    "renderSources": [
+      "app/Http/Controllers/ClubController.php",
+      "app/Http/Controllers/TeamController.php"
+    ],
+    "tests": [
+      "tests/Feature/InertiaPayloadBudgetTest.php",
+      "tests/Feature/MobileWebSmokeTest.php",
+      "tests/Feature/PersonaPermissionMatrixTest.php",
+      "tests/Feature/Wcag22AccessibilityContractTest.php",
+      "tests/Frontend/clubMetadataRender.test.mjs",
+      "tests/Unit/TeamLifecycleWorkspaceContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Teams/Profile.vue",
+    "component": "Auth/Dashboard/Teams/Profile",
+    "renderSources": [
+      "app/Http/Controllers/TeamController.php"
+    ],
+    "tests": [
+      "tests/Feature/TeamDailyLifeApiTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/TrainerCockpit/Index.vue",
+    "component": "Auth/Dashboard/TrainerCockpit/Index",
+    "renderSources": [
+      "app/Http/Controllers/TrainerCockpitController.php"
+    ],
+    "tests": [
+      "tests/Feature/PersonaPermissionMatrixTest.php",
+      "tests/Feature/TrainerCockpitWeeklyControlTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/TrainerCockpit/Resignation.vue",
+    "component": "Auth/Dashboard/TrainerCockpit/Resignation",
+    "renderSources": [
+      "app/Http/Controllers/TrainerResignationController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Training/ExerciseEdit.vue",
+    "component": "Auth/Dashboard/Training/ExerciseEdit",
+    "renderSources": [
+      "app/Http/Controllers/TrainingExercisePageController.php"
+    ],
+    "tests": [
+      "tests/Feature/TrainingSharedExerciseContentTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Training/ExerciseLibrary.vue",
+    "component": "Auth/Dashboard/Training/ExerciseLibrary",
+    "renderSources": [
+      "app/Http/Controllers/TrainingExercisePageController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Training/Index.vue",
+    "component": "Auth/Dashboard/Training/Index",
+    "renderSources": [
+      "app/Http/Controllers/TrainingController.php"
+    ],
+    "tests": [
+      "tests/Feature/TrainingWorkspaceIndexTest.php",
+      "tests/Feature/Wcag22AccessibilityContractTest.php",
+      "tests/Unit/AppShellAccessibilityContractTest.php",
+      "tests/Unit/TrainingModalArchitectureContractTest.php",
+      "tests/Unit/TrainingWorkspaceSurfaceContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Training/LogCreate.vue",
+    "component": "Auth/Dashboard/Training/LogCreate",
+    "renderSources": [
+      "app/Http/Controllers/TrainingController.php"
+    ],
+    "tests": [
+      "tests/Feature/EventRouteWorkflowTest.php",
+      "tests/Feature/TrainingRouteWorkflowTest.php",
+      "tests/Feature/TrainingWorkflowIntegrationTest.php",
+      "tests/Unit/AppShellAccessibilityContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Training/LogShow.vue",
+    "component": "Auth/Dashboard/Training/LogShow",
+    "renderSources": [
+      "app/Http/Controllers/TrainingController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Training/PlanItemEdit.vue",
+    "component": "Auth/Dashboard/Training/PlanItemEdit",
+    "renderSources": [
+      "app/Http/Controllers/TrainingController.php"
+    ],
+    "tests": [
+      "tests/Feature/TrainingExerciseContentTest.php",
+      "tests/Unit/TrainingModalArchitectureContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Training/PlanItemShow.vue",
+    "component": "Auth/Dashboard/Training/PlanItemShow",
+    "renderSources": [
+      "app/Http/Controllers/TrainingController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Users/Create.vue",
+    "component": "Auth/Dashboard/Users/Create",
+    "renderSources": [
+      "app/Http/Controllers/MemberController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Users/Edit.vue",
+    "component": "Auth/Dashboard/Users/Edit",
+    "renderSources": [
+      "app/Http/Controllers/MemberController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Users/Index.vue",
+    "component": "Auth/Dashboard/Users/Index",
+    "renderSources": [
+      "app/Http/Controllers/MemberController.php",
+      "app/Http/Controllers/UserController.php"
+    ],
+    "tests": [
+      "tests/Feature/MemberIndexFeatureTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Users/Profile.vue",
+    "component": "Auth/Dashboard/Users/Profile",
+    "renderSources": [
+      "app/Http/Controllers/UserController.php"
+    ],
+    "tests": [
+      "tests/Feature/UserSportCvProfileTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/WorkAutomation/Index.vue",
+    "component": "Auth/Dashboard/WorkAutomation/Index",
+    "renderSources": [
+      "app/Http/Controllers/WorkAutomationPageController.php"
+    ],
+    "tests": [
+      "tests/Feature/WorkAutomationJobTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Dashboard/Workspaces/Index.vue",
+    "component": "Auth/Dashboard/Workspaces/Index",
+    "renderSources": [
+      "app/Http/Controllers/RoleWorkspaceController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/ForgotPassword.vue",
+    "component": "Auth/ForgotPassword",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/GuardianConsent/Pending.vue",
+    "component": "Auth/GuardianConsent/Pending",
+    "renderSources": [
+      "app/Http/Controllers/GuardianConsentController.php"
+    ],
+    "tests": [
+      "tests/Feature/ProfileCompletionWebTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Auth/Login.vue",
+    "component": "Auth/Login",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Register.vue",
+    "component": "Auth/Register",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/ResetPassword.vue",
+    "component": "Auth/ResetPassword",
+    "renderSources": [
+      "routes/web.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/Suspended.vue",
+    "component": "Auth/Suspended",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/TwoFactorChallenge.vue",
+    "component": "Auth/TwoFactorChallenge",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Auth/VerifyEmail.vue",
+    "component": "Auth/VerifyEmail",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Errors/Forbidden.vue",
+    "component": "Errors/Forbidden",
+    "renderSources": [],
+    "tests": [
+      "tests/Feature/ClubMembershipAccessTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guardian/Children.vue",
+    "component": "Guardian/Children",
+    "renderSources": [
+      "app/Http/Controllers/GuardianAccessController.php"
+    ],
+    "tests": [
+      "tests/Feature/PersonaPermissionMatrixTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guardian/CreateAccount.vue",
+    "component": "Guardian/CreateAccount",
+    "renderSources": [
+      "app/Http/Controllers/GuardianAccessController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guardian/Login.vue",
+    "component": "Guardian/Login",
+    "renderSources": [
+      "app/Http/Controllers/GuardianAccessController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guardian/Verify.vue",
+    "component": "Guardian/Verify",
+    "renderSources": [
+      "app/Http/Controllers/GuardianAccessController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guest/Blog/Index.vue",
+    "component": "Guest/Blog/Index",
+    "renderSources": [
+      "app/Http/Controllers/BlogPostController.php"
+    ],
+    "tests": [
+      "tests/Feature/BlogPublicTest.php",
+      "tests/Feature/BlogTranslationWorkflowTest.php",
+      "tests/Feature/LocalizedBlogFeedTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Blog/Show.vue",
+    "component": "Guest/Blog/Show",
+    "renderSources": [
+      "app/Http/Controllers/BlogPostController.php"
+    ],
+    "tests": [
+      "tests/Feature/BlogPublicTest.php",
+      "tests/Feature/BlogTranslationWorkflowTest.php",
+      "tests/Feature/LocalizedBlogFeedTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Discovery/Cities.vue",
+    "component": "Guest/Discovery/Cities",
+    "renderSources": [
+      "app/Http/Controllers/PublicDiscoveryController.php"
+    ],
+    "tests": [
+      "tests/Feature/PublicDiscoverySeoTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Discovery/Show.vue",
+    "component": "Guest/Discovery/Show",
+    "renderSources": [
+      "app/Http/Controllers/PublicDiscoveryController.php"
+    ],
+    "tests": [
+      "tests/Feature/PublicDiscoverySeoTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/E-Learning.vue",
+    "component": "Guest/E-Learning",
+    "renderSources": [
+      "app/Http/Controllers/PublicLearningController.php",
+      "app/Http/Controllers/PublicMarketplaceController.php"
+    ],
+    "tests": [
+      "tests/Feature/GuestExperienceOptimizationTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Events.vue",
+    "component": "Guest/Events",
+    "renderSources": [
+      "app/Http/Controllers/PublicDiscoveryController.php"
+    ],
+    "tests": [
+      "tests/Feature/PublicDiscoverySeoTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Gamification.vue",
+    "component": "Guest/Gamification",
+    "renderSources": [
+      "routes/guest.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guest/Jobs.vue",
+    "component": "Guest/Jobs",
+    "renderSources": [
+      "app/Http/Controllers/OrganizationJobController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guest/LearningCertificateVerify.vue",
+    "component": "Guest/LearningCertificateVerify",
+    "renderSources": [
+      "app/Http/Controllers/PublicLearningController.php"
+    ],
+    "tests": [
+      "tests/Feature/LearningStudioTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/LearningCourseShow.vue",
+    "component": "Guest/LearningCourseShow",
+    "renderSources": [
+      "app/Http/Controllers/PublicLearningController.php"
+    ],
+    "tests": [
+      "tests/Feature/Wcag22AccessibilityContractTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Marketplace.vue",
+    "component": "Guest/Marketplace",
+    "renderSources": [
+      "app/Http/Controllers/PublicMarketplaceController.php"
+    ],
+    "tests": [
+      "tests/Feature/CheckoutIdempotencySecurityTest.php",
+      "tests/Feature/CriticalCheckoutExperienceContractTest.php",
+      "tests/Feature/GuestExperienceOptimizationTest.php",
+      "tests/Feature/PublicMarketplaceTest.php",
+      "tests/Feature/StagingHttpDeliveryAuditTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/MarketplaceBankTransfer.vue",
+    "component": "Guest/MarketplaceBankTransfer",
+    "renderSources": [
+      "app/Http/Controllers/CommerceCheckoutController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guest/MarketplaceOrderStatus.vue",
+    "component": "Guest/MarketplaceOrderStatus",
+    "renderSources": [
+      "app/Http/Controllers/CommerceCheckoutController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guest/MarketplaceProductShow.vue",
+    "component": "Guest/MarketplaceProductShow",
+    "renderSources": [
+      "app/Http/Controllers/PublicMarketplaceController.php"
+    ],
+    "tests": [
+      "tests/Feature/CheckoutIdempotencySecurityTest.php",
+      "tests/Feature/CriticalCheckoutExperienceContractTest.php",
+      "tests/Feature/PublicMarketplaceTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/MarketplaceProviderShow.vue",
+    "component": "Guest/MarketplaceProviderShow",
+    "renderSources": [
+      "app/Http/Controllers/PublicMarketplaceController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guest/MarketplaceWishlist.vue",
+    "component": "Guest/MarketplaceWishlist",
+    "renderSources": [
+      "app/Http/Controllers/PublicMarketplaceController.php"
+    ],
+    "tests": [
+      "tests/Feature/PublicMarketplaceTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/NewsletterStatus.vue",
+    "component": "Guest/NewsletterStatus",
+    "renderSources": [
+      "app/Http/Controllers/ClubNewsletterPageController.php"
+    ],
+    "tests": [
+      "tests/Feature/ClubNewsletterTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Pricing.vue",
+    "component": "Guest/Pricing",
+    "renderSources": [
+      "app/Http/Controllers/PricingController.php"
+    ],
+    "tests": [
+      "tests/Feature/ClubSubscriptionPermissionTest.php",
+      "tests/Feature/GuestPricingCheckoutSecurityTest.php",
+      "tests/Frontend/pricingUx.test.mjs"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Sponsors.vue",
+    "component": "Guest/Sponsors",
+    "renderSources": [
+      "app/Http/Controllers/PublicSponsorController.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guest/Sportarten.vue",
+    "component": "Guest/Sportarten",
+    "renderSources": [
+      "app/Http/Controllers/PublicDiscoveryController.php"
+    ],
+    "tests": [
+      "tests/Feature/PublicDiscoverySeoTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Top-Inhalte.vue",
+    "component": "Guest/Top-Inhalte",
+    "renderSources": [
+      "routes/guest.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Guest/Vereine.vue",
+    "component": "Guest/Vereine",
+    "renderSources": [
+      "app/Http/Controllers/PublicClubController.php"
+    ],
+    "tests": [
+      "tests/Feature/PublicDiscoverySeoTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Guest/Werbeagentur.vue",
+    "component": "Guest/Werbeagentur",
+    "renderSources": [
+      "routes/guest.php"
+    ],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Legal/Show.vue",
+    "component": "Legal/Show",
+    "renderSources": [
+      "app/Http/Controllers/LegalPageController.php"
+    ],
+    "tests": [
+      "tests/Feature/CookieTrackingConsentTest.php",
+      "tests/Feature/LegalPagesTest.php",
+      "tests/Feature/LocalizedLegalGuestPagesTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Maintenance.vue",
+    "component": "Maintenance",
+    "renderSources": [],
+    "tests": [
+      "tests/Feature/ClubInventoryApiTest.php",
+      "tests/Feature/MaintenanceCustomizationTest.php",
+      "tests/Feature/PublicMachineEndpointsMaintenanceTest.php",
+      "tests/Frontend/maintenanceRender.test.mjs"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/PrivacyPolicy.vue",
+    "component": "PrivacyPolicy",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Profile/Partials/DeleteUserForm.vue",
+    "component": "Profile/Partials/DeleteUserForm",
+    "renderSources": [],
+    "tests": [
+      "tests/Feature/LocalizedLegalGuestPagesTest.php"
+    ]
+  },
+  {
+    "file": "resources/js/Pages/Profile/Partials/LogoutOtherBrowserSessionsForm.vue",
+    "component": "Profile/Partials/LogoutOtherBrowserSessionsForm",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Profile/Partials/TwoFactorAuthenticationForm.vue",
+    "component": "Profile/Partials/TwoFactorAuthenticationForm",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Profile/Partials/UpdatePasswordForm.vue",
+    "component": "Profile/Partials/UpdatePasswordForm",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Profile/Partials/UpdateProfileInformationForm.vue",
+    "component": "Profile/Partials/UpdateProfileInformationForm",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Profile/Show.vue",
+    "component": "Profile/Show",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/TermsOfService.vue",
+    "component": "TermsOfService",
+    "renderSources": [],
+    "tests": []
+  },
+  {
+    "file": "resources/js/Pages/Welcome.vue",
+    "component": "Welcome",
+    "renderSources": [
+      "routes/guest.php"
+    ],
+    "tests": [
+      "tests/Feature/CookieTrackingConsentTest.php",
+      "tests/Feature/LocalizedGuestSeoTest.php",
+      "tests/Feature/MobileAdminCommerceParityApiTest.php",
+      "tests/Feature/RegistrationTest.php",
+      "tests/Feature/WelcomePublicTest.php"
+    ]
+  }
+]

@@ -1,0 +1,1408 @@
+diff --git a/app/Http/Controllers/Api/V1/SponsorManagementController.php b/app/Http/Controllers/Api/V1/SponsorManagementController.php
+index ac91c0aca..36554a848 100644
+--- a/app/Http/Controllers/Api/V1/SponsorManagementController.php
++++ b/app/Http/Controllers/Api/V1/SponsorManagementController.php
+@@ -9,6 +9,7 @@
+ use App\Models\SponsorPartnership;
+ use App\Services\PlanFeatureService;
+ use App\Services\RevenueTrustService;
++use App\Services\SponsorContractFileService;
+ use App\Services\SponsorPartnershipService;
+ use App\Services\SponsorProfileReviewNotifier;
+ use App\Services\SponsorProfileReviewService;
+@@ -138,6 +139,13 @@ public function respondPartnership(Request $request, SponsorPartnership $partner
+         ]);
+     }
+ 
++    public function downloadContract(Request $request, Sponsor $sponsor)
++    {
++        abort_unless($this->canEditSponsor($request, $sponsor), 403);
++
++        return app(SponsorContractFileService::class)->download($sponsor);
++    }
++
+     public function store(Request $request): JsonResponse
+     {
+         $this->authorizeManagement($request);
+@@ -150,7 +158,7 @@ public function store(Request $request): JsonResponse
+             $data['verified_by'] = $request->user()->id;
+             $data['verified_at'] = now();
+         }
+-        $sponsor = Sponsor::query()->create($data);
++        $sponsor = app(SponsorContractFileService::class)->save(new Sponsor, $data);
+ 
+         return response()->json([
+             'message' => __('sponsor.flash.created'),
+@@ -181,7 +189,7 @@ public function update(Request $request, Sponsor $sponsor): JsonResponse
+             $data['verified_by'] = null;
+             $data['verified_at'] = null;
+         }
+-        $sponsor->update($data);
++        app(SponsorContractFileService::class)->save($sponsor, $data);
+         $sponsor->refresh();
+         if (in_array($sponsor->verification_status, ['verified', 'rejected'], true)
+             && ($previousStatus !== $sponsor->verification_status || $previousNote !== $sponsor->verification_note)) {
+@@ -246,6 +254,7 @@ private function validated(Request $request): array
+             'contract_approval_status' => ['nullable', Rule::in(['draft', 'pending_review', 'approved', 'rejected'])],
+             'starts_at' => ['nullable', 'date'],
+             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
++            'contract_file' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:20480'],
+         ]);
+     }
+ 
+@@ -343,6 +352,7 @@ private function sponsorData(Sponsor $sponsor, bool $canEdit = false, bool $canD
+             'website' => $sponsor->website,
+             'logo_light' => $sponsor->logo_light,
+             'logo_dark' => $sponsor->logo_dark,
++            'contract_file_name' => $sponsor->contract_file_name,
+             'logo_url' => UploadStorage::url($sponsor->logo),
+             'amount' => $sponsor->amount,
+             'package_code' => $sponsor->package_code,
+diff --git a/app/Http/Controllers/SponsorController.php b/app/Http/Controllers/SponsorController.php
+index edeb80f65..80e89b8a5 100644
+--- a/app/Http/Controllers/SponsorController.php
++++ b/app/Http/Controllers/SponsorController.php
+@@ -7,6 +7,7 @@
+ use App\Models\SponsorPartnership;
+ use App\Services\PlanFeatureService;
+ use App\Services\RevenueTrustService;
++use App\Services\SponsorContractFileService;
+ use App\Services\SponsorPartnershipService;
+ use App\Services\SponsorProfileReviewNotifier;
+ use App\Services\SponsorProfileReviewService;
+@@ -83,6 +84,7 @@ public function index(Request $request)
+                     'logo' => $sponsor->logo,
+                     'logo_light' => $sponsor->logo_light,
+                     'logo_dark' => $sponsor->logo_dark,
++                    'contract_file_name' => $sponsor->contract_file_name,
+                     'logo_url' => UploadStorage::url($sponsor->logo),
+                     'logo_light_url' => UploadStorage::url($sponsor->logo_light ?: $sponsor->logo),
+                     'logo_dark_url' => UploadStorage::url($sponsor->logo_dark ?: $sponsor->logo_light ?: $sponsor->logo),
+@@ -162,6 +164,39 @@ public function respondPartnership(Request $request, SponsorPartnership $partner
+         return back()->with('success', __('sponsor.partnership.decided'));
+     }
+ 
++    public function downloadContract(Request $request, Sponsor $sponsor)
++    {
++        abort_unless($this->canManageGlobal($request), 403);
++
++        return app(SponsorContractFileService::class)->download($sponsor);
++    }
++
++    public function create(Request $request)
++    {
++        return $this->editor($request);
++    }
++
++    public function edit(Request $request, Sponsor $sponsor)
++    {
++        return $this->editor($request, $sponsor);
++    }
++
++    private function editor(Request $request, ?Sponsor $sponsor = null)
++    {
++        abort_unless($this->canManageGlobal($request), 403);
++
++        return Inertia::render('Auth/Dashboard/Sponsors/Edit', [
++            'sponsor' => $sponsor ? array_merge($sponsor->only(['id', 'scope', 'club_id', 'name', 'legal_name', 'country_code', 'registration_number', 'vat_id', 'contact_name', 'email', 'website', 'logo', 'logo_light', 'logo_dark', 'amount', 'contract_file_name']), [
++                'starts_at' => $sponsor->starts_at?->toDateString(),
++                'ends_at' => $sponsor->ends_at?->toDateString(),
++            ]) : null,
++            'initialScope' => in_array($request->input('scope'), ['platform', 'outfit_subscription', 'club']) ? $request->input('scope') : 'platform',
++            'clubs' => Club::query()->with('currentSubscription.plan')->select(['id', 'name'])->orderBy('name')->get()->map(fn (Club $club) => [
++                'id' => $club->id, 'name' => $club->name, 'capabilities' => $this->planFeatures->capabilities($club),
++            ]),
++        ]);
++    }
++
+     public function store(Request $request)
+     {
+         abort_unless($this->canManageGlobal($request), 403);
+@@ -182,9 +217,9 @@ public function store(Request $request)
+             $data['verified_at'] = now();
+         }
+ 
+-        Sponsor::create($data);
++        app(SponsorContractFileService::class)->save(new Sponsor, $data);
+ 
+-        return back()->with('success', __('sponsor.flash.created'));
++        return to_route('sponsors.index')->with('success', __('sponsor.flash.created'));
+     }
+ 
+     public function update(Request $request, Sponsor $sponsor)
+@@ -216,14 +251,14 @@ public function update(Request $request, Sponsor $sponsor)
+             $data['verified_at'] = null;
+         }
+ 
+-        $sponsor->update($data);
++        app(SponsorContractFileService::class)->save($sponsor, $data);
+         $sponsor->refresh();
+         if (in_array($sponsor->verification_status, ['verified', 'rejected'], true)
+             && ($previousStatus !== $sponsor->verification_status || $previousNote !== $sponsor->verification_note)) {
+             $this->profileReviewNotifier->reviewDecided($sponsor);
+         }
+ 
+-        return back()->with('success', __('sponsor.flash.updated'));
++        return to_route('sponsors.index')->with('success', __('sponsor.flash.updated'));
+     }
+ 
+     public function destroy(Request $request, Sponsor $sponsor)
+@@ -268,6 +303,7 @@ private function validated(Request $request): array
+             'amount' => ['nullable', 'numeric', 'min:0'],
+             'starts_at' => ['nullable', 'date'],
+             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
++            'contract_file' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:20480'],
+         ]);
+ 
+         if (filled($data['country_code'] ?? null)) {
+@@ -290,11 +326,11 @@ private function normalizeScope(array $data): array
+ 
+     private function normalizeLogos(array $data): array
+     {
+-        $fallback = $data['logo'] ?: ($data['logo_light'] ?? null) ?: ($data['logo_dark'] ?? null);
++        $fallback = ($data['logo'] ?? null) ?: ($data['logo_light'] ?? null) ?: ($data['logo_dark'] ?? null);
+ 
+         $data['logo'] = $fallback;
+-        $data['logo_light'] = $data['logo_light'] ?: $fallback;
+-        $data['logo_dark'] = $data['logo_dark'] ?: $data['logo_light'];
++        $data['logo_light'] = ($data['logo_light'] ?? null) ?: $fallback;
++        $data['logo_dark'] = ($data['logo_dark'] ?? null) ?: $data['logo_light'];
+ 
+         return $data;
+     }
+diff --git a/app/Models/Sponsor.php b/app/Models/Sponsor.php
+index 1c4563cd3..2e35b5859 100644
+--- a/app/Models/Sponsor.php
++++ b/app/Models/Sponsor.php
+@@ -10,6 +10,8 @@ class Sponsor extends Model
+ {
+     use HasFactory;
+ 
++    protected $hidden = ['contract_file_path', 'contract_file_name'];
++
+     protected $fillable = [
+         'club_id',
+         'owner_user_id',
+@@ -38,6 +40,8 @@ class Sponsor extends Model
+         'package_code',
+         'rights_package',
+         'individual_offer_terms',
++        'contract_file_path',
++        'contract_file_name',
+         'contract_version',
+         'renewal_notice_days',
+         'renewal_deadline',
+diff --git a/mobile/airmius_mobile/lib/screens/sponsor_management_screen.dart b/mobile/airmius_mobile/lib/screens/sponsor_management_screen.dart
+index 9272757fa..87fedbc9b 100644
+--- a/mobile/airmius_mobile/lib/screens/sponsor_management_screen.dart
++++ b/mobile/airmius_mobile/lib/screens/sponsor_management_screen.dart
+@@ -1,3 +1,6 @@
++import 'package:file_picker/file_picker.dart';
++import 'package:http/http.dart' as http;
++import '../core/sponsor_contract_client.dart';
+ import 'package:flutter/material.dart';
+ import 'package:intl/intl.dart';
+ import '../widgets/airmius_form.dart';
+@@ -59,10 +62,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+   Future<void> _openReview(JsonMap sponsor, bool canReview) async {
+     final changed = await Navigator.push<bool>(
+       context,
+-      MaterialPageRoute(builder: (_) => SponsorProfileReviewScreen(
+-        sponsor: sponsor,
+-        canReview: canReview,
+-      )),
++      MaterialPageRoute(
++        builder: (_) =>
++            SponsorProfileReviewScreen(sponsor: sponsor, canReview: canReview),
++      ),
+     );
+     if (changed == true && mounted) _reload();
+   }
+@@ -100,23 +103,29 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+     JsonMap? sponsor,
+     bool allowGlobalScopes = false,
+   }) async {
+-    final payload = await showModalBottomSheet<JsonMap>(
+-      context: context,
+-      isScrollControlled: true,
+-      useSafeArea: true,
+-      builder: (_) => _SponsorEditorSheet(
+-        clubs: clubs,
+-        sponsor: sponsor,
+-        allowGlobalScopes: allowGlobalScopes,
++    final saved = await Navigator.push<bool>(
++      context,
++      MaterialPageRoute(
++        builder: (_) => _SponsorEditorScreen(
++          clubs: clubs,
++          sponsor: sponsor,
++          allowGlobalScopes: allowGlobalScopes,
++          client: _client,
++        ),
+       ),
+     );
+-    if (payload == null || !mounted) return;
+-    await _run(
+-      () => sponsor == null
+-          ? _client.createManagedSponsor(payload)
+-          : _client.updateManagedSponsor(_adminInt(sponsor['id']), payload),
+-      t(sponsor == null ? 'sponsorAdmin.created' : 'sponsorAdmin.updated'),
+-    );
++    if (saved == true && mounted) {
++      _reload();
++      ScaffoldMessenger.of(context).showSnackBar(
++        SnackBar(
++          content: Text(
++            t(
++              sponsor == null ? 'sponsorAdmin.created' : 'sponsorAdmin.updated',
++            ),
++          ),
++        ),
++      );
++    }
+   }
+ 
+   Future<void> _delete(JsonMap sponsor) async {
+@@ -163,14 +172,21 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+     final budget = request['budget_cents'];
+     final details = {
+       'sponsorCockpit.packageName': _adminText(request['package_code']),
+-      'sponsorCockpit.agreementMessage': _adminText(request['individual_offer_terms']),
+-      'sponsorCockpit.rights': rights is List ? rights.whereType<String>().join('\n') : '',
++      'sponsorCockpit.agreementMessage': _adminText(
++        request['individual_offer_terms'],
++      ),
++      'sponsorCockpit.rights': rights is List
++          ? rights.whereType<String>().join('\n')
++          : '',
+       'sponsorCockpit.start': date(request['starts_at']),
+       'sponsorCockpit.end': date(request['ends_at']),
+       'sponsorCockpit.renewalDeadline': date(request['renewal_deadline']),
+       'outfitAdmin.noticeDays': _adminText(request['renewal_notice_days']),
+       'sponsorCockpit.budget': budget is num
+-          ? NumberFormat.currency(locale: locale, name: 'EUR').format(budget / 100)
++          ? NumberFormat.currency(
++              locale: locale,
++              name: 'EUR',
++            ).format(budget / 100)
+           : '',
+       'sponsorAdmin.contractVersion': _adminText(request['contract_version']),
+     };
+@@ -191,7 +207,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+                   child: Column(
+                     crossAxisAlignment: CrossAxisAlignment.start,
+                     children: [
+-                      Text(t(entry.key), style: const TextStyle(fontWeight: FontWeight.bold)),
++                      Text(
++                        t(entry.key),
++                        style: const TextStyle(fontWeight: FontWeight.bold),
++                      ),
+                       SelectableText(entry.value),
+                     ],
+                   ),
+@@ -205,7 +224,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+                 child: OutlinedButton(
+                   style: OutlinedButton.styleFrom(
+                     minimumSize: const Size(0, 48),
+-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
++                    padding: const EdgeInsets.symmetric(
++                      horizontal: 8,
++                      vertical: 10,
++                    ),
+                   ),
+                   onPressed: () => Navigator.pop(dialogContext, false),
+                   child: Text(
+@@ -219,7 +241,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+                 child: FilledButton(
+                   style: FilledButton.styleFrom(
+                     minimumSize: const Size(0, 48),
+-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
++                    padding: const EdgeInsets.symmetric(
++                      horizontal: 8,
++                      vertical: 10,
++                    ),
+                   ),
+                   onPressed: () => Navigator.pop(dialogContext, true),
+                   child: Text(
+@@ -318,20 +343,23 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+             return Center(
+               child: Padding(
+                 padding: const EdgeInsets.all(24),
+-                child: Column(mainAxisSize: MainAxisSize.min, children: [
+-                  Text(
+-                    snapshot.error is AirmiusApiException
+-                        ? (snapshot.error as AirmiusApiException).userMessage
+-                        : 'Sponsorverwaltung konnte nicht geladen werden.',
+-                    textAlign: TextAlign.center,
+-                  ),
+-                  const SizedBox(height: 16),
+-                  AirmiusButton(
+-                    label: t('sponsorAdmin.retry'),
+-                    icon: Icons.refresh_outlined,
+-                    onPressed: _reload,
+-                  ),
+-                ]),
++                child: Column(
++                  mainAxisSize: MainAxisSize.min,
++                  children: [
++                    Text(
++                      snapshot.error is AirmiusApiException
++                          ? (snapshot.error as AirmiusApiException).userMessage
++                          : 'Sponsorverwaltung konnte nicht geladen werden.',
++                      textAlign: TextAlign.center,
++                    ),
++                    const SizedBox(height: 16),
++                    AirmiusButton(
++                      label: t('sponsorAdmin.retry'),
++                      icon: Icons.refresh_outlined,
++                      onPressed: _reload,
++                    ),
++                  ],
++                ),
+               ),
+             );
+           }
+@@ -347,18 +375,24 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+           final partnershipRequests = _adminList(
+             snapshot.data?['partnership_requests'],
+           );
+-          if (!_openedInitialPartnership && widget.initialPartnershipId != null) {
++          if (!_openedInitialPartnership &&
++              widget.initialPartnershipId != null) {
+             _openedInitialPartnership = true;
+-            final request = partnershipRequests.where(
+-              (item) => _adminInt(item['id']) == widget.initialPartnershipId,
+-            ).firstOrNull;
++            final request = partnershipRequests
++                .where(
++                  (item) =>
++                      _adminInt(item['id']) == widget.initialPartnershipId,
++                )
++                .firstOrNull;
+             WidgetsBinding.instance.addPostFrameCallback((_) {
+               if (!mounted) return;
+               if (request != null) {
+                 _openPartnership(request);
+               } else {
+                 ScaffoldMessenger.of(context).showSnackBar(
+-                  SnackBar(content: Text(t('sponsorAdmin.partnershipUnavailable'))),
++                  SnackBar(
++                    content: Text(t('sponsorAdmin.partnershipUnavailable')),
++                  ),
+                 );
+               }
+             });
+@@ -371,7 +405,11 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+           final canReview = _adminBool(capabilities['review']);
+           if (!_openedInitialReview && widget.initialSponsorId != null) {
+             _openedInitialReview = true;
+-            final target = sponsors.where((item) => _adminInt(item['id']) == widget.initialSponsorId).firstOrNull;
++            final target = sponsors
++                .where(
++                  (item) => _adminInt(item['id']) == widget.initialSponsorId,
++                )
++                .firstOrNull;
+             if (target != null) {
+               WidgetsBinding.instance.addPostFrameCallback((_) {
+                 if (mounted) _openReview(target, canReview);
+@@ -448,11 +486,16 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+                               onPressed: () => showDialog<void>(
+                                 context: context,
+                                 builder: (dialogContext) => AlertDialog(
+-                                  title: Text(t('sponsorAdmin.partnershipHelpTitle')),
+-                                  content: Text(t('sponsorAdmin.partnershipHelpBody')),
++                                  title: Text(
++                                    t('sponsorAdmin.partnershipHelpTitle'),
++                                  ),
++                                  content: Text(
++                                    t('sponsorAdmin.partnershipHelpBody'),
++                                  ),
+                                   actions: [
+                                     TextButton(
+-                                      onPressed: () => Navigator.pop(dialogContext),
++                                      onPressed: () =>
++                                          Navigator.pop(dialogContext),
+                                       child: Text(t('common.close')),
+                                     ),
+                                   ],
+@@ -469,11 +512,17 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+                             child: ListTile(
+                               title: Text(
+                                 _partnershipTitle(request),
+-                                style: const TextStyle(fontWeight: FontWeight.w900),
++                                style: const TextStyle(
++                                  fontWeight: FontWeight.w900,
++                                ),
++                              ),
++                              subtitle: Text(
++                                t('sponsorAdmin.partnershipDetails'),
+                               ),
+-                              subtitle: Text(t('sponsorAdmin.partnershipDetails')),
+                               trailing: const Icon(Icons.chevron_right),
+-                              onTap: _busy ? null : () => _openPartnership(request),
++                              onTap: _busy
++                                  ? null
++                                  : () => _openPartnership(request),
+                             ),
+                           ),
+                         ),
+@@ -579,11 +628,16 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+                               spacing: 10,
+                               runSpacing: 10,
+                               children: [
+-                                if (_adminText(sponsor['verification_status']) == 'pending_review')
++                                if (_adminText(
++                                      sponsor['verification_status'],
++                                    ) ==
++                                    'pending_review')
+                                   AirmiusButton(
+                                     label: 'Änderungen prüfen',
+                                     icon: Icons.fact_check_outlined,
+-                                    onPressed: _busy ? null : () => _openReview(sponsor, canReview),
++                                    onPressed: _busy
++                                        ? null
++                                        : () => _openReview(sponsor, canReview),
+                                   ),
+                                 if (_adminBool(sponsor['can_edit']))
+                                   AirmiusButton(
+@@ -623,23 +677,28 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
+   }
+ }
+ 
+-class _SponsorEditorSheet extends StatefulWidget {
+-  const _SponsorEditorSheet({
++class _SponsorEditorScreen extends StatefulWidget {
++  const _SponsorEditorScreen({
+     required this.clubs,
+     required this.allowGlobalScopes,
++    required this.client,
+     this.sponsor,
+   });
+ 
+   final List<JsonMap> clubs;
+   final bool allowGlobalScopes;
++  final AirmiusApiClient client;
+   final JsonMap? sponsor;
+ 
+   @override
+-  State<_SponsorEditorSheet> createState() => _SponsorEditorSheetState();
++  State<_SponsorEditorScreen> createState() => _SponsorEditorScreenState();
+ }
+ 
+-class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
++class _SponsorEditorScreenState extends State<_SponsorEditorScreen> {
+   final _formKey = GlobalKey<FormState>();
++  bool _saving = false;
++  String? _saveError;
++  PlatformFile? _contractFile;
+   late final TextEditingController _name;
+   late final TextEditingController _legalName;
+   late final TextEditingController _country;
+@@ -664,8 +723,12 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
+     final sponsor = widget.sponsor ?? const <String, dynamic>{};
+     _name = TextEditingController(text: _adminText(sponsor['name']));
+     _legalName = TextEditingController(text: _adminText(sponsor['legal_name']));
+-    _country = TextEditingController(text: _adminText(sponsor['country_code'], fallback: 'DE'));
+-    _registration = TextEditingController(text: _adminText(sponsor['registration_number']));
++    _country = TextEditingController(
++      text: _adminText(sponsor['country_code'], fallback: 'DE'),
++    );
++    _registration = TextEditingController(
++      text: _adminText(sponsor['registration_number']),
++    );
+     _vat = TextEditingController(text: _adminText(sponsor['vat_id']));
+     _contact = TextEditingController(text: _adminText(sponsor['contact_name']));
+     _email = TextEditingController(text: _adminText(sponsor['email']));
+@@ -673,7 +736,10 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
+     _logoLight = TextEditingController(text: _adminText(sponsor['logo_light']));
+     _logoDark = TextEditingController(text: _adminText(sponsor['logo_dark']));
+     _amount = TextEditingController(text: _adminText(sponsor['amount']));
+-    _scope = _adminText(sponsor['scope'], fallback: 'club');
++    _scope = _adminText(
++      sponsor['scope'],
++      fallback: widget.allowGlobalScopes ? 'platform' : 'club',
++    );
+     _clubId = _adminNullableInt(sponsor['club_id']);
+     _starts = DateTime.tryParse(_adminText(sponsor['starts_at']));
+     _ends = DateTime.tryParse(_adminText(sponsor['ends_at']));
+@@ -718,7 +784,66 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
+     });
+   }
+ 
+-  void _submit() {
++  Future<void> _pickContract() async {
++    try {
++      final result = await FilePicker.platform.pickFiles(
++        type: FileType.custom,
++        allowedExtensions: ['pdf', 'doc', 'docx'],
++        withData: true,
++      );
++      if (result == null || !mounted) return;
++      if (result.files.single.size > 20 * 1024 * 1024) {
++        setState(
++          () => _saveError = 'Der Vertrag darf maximal 20 MB groß sein.',
++        );
++        return;
++      }
++      setState(() {
++        _contractFile = result.files.single;
++        _saveError = null;
++      });
++    } catch (_) {
++      if (mounted) {
++        setState(() => _saveError = 'Datei konnte nicht geöffnet werden.');
++      }
++    }
++  }
++
++  Future<void> _downloadContract() async {
++    try {
++      final api = widget.client;
++      final base = Uri.parse(api.baseUrl);
++      var prefix = base.path;
++      while (prefix.endsWith('/')) {
++        prefix = prefix.substring(0, prefix.length - 1);
++      }
++      if (prefix == '/api' || prefix == '/api/v1') prefix = '';
++      final path =
++          '$prefix/api/v1/sponsor-management/${widget.sponsor!['id']}/contract';
++      final response = await http
++          .get(
++            base.replace(path: path, query: '', fragment: ''),
++            headers: {
++              if (api.token != null) 'Authorization': 'Bearer ${api.token}',
++            },
++          )
++          .timeout(const Duration(seconds: 60));
++      if (response.statusCode != 200) throw StateError('Download failed');
++      await FilePicker.platform.saveFile(
++        fileName: widget.sponsor!['contract_file_name'].toString(),
++        bytes: response.bodyBytes,
++      );
++    } catch (_) {
++      if (mounted) {
++        setState(
++          () => _saveError = 'Vertrag konnte nicht heruntergeladen werden.',
++        );
++      }
++    }
++  }
++
++  Future<void> _submit() async {
++    if (_saving) return;
+     if (!_formKey.currentState!.validate()) return;
+     if (_scope == 'club' && _clubId == null) {
+       ScaffoldMessenger.of(
+@@ -726,7 +851,7 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
+       ).showSnackBar(SnackBar(content: Text(t('sponsorAdmin.clubRequired'))));
+       return;
+     }
+-    Navigator.pop(context, {
++    final payload = <String, dynamic>{
+       'scope': _scope,
+       'club_id': _scope == 'club' ? _clubId : null,
+       'name': _name.text.trim(),
+@@ -742,173 +867,259 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
+       'amount': double.tryParse(_amount.text.replaceAll(',', '.')),
+       'starts_at': _dateString(_starts),
+       'ends_at': _dateString(_ends),
++    };
++    setState(() {
++      _saving = true;
++      _saveError = null;
+     });
++    try {
++      final id = widget.sponsor == null
++          ? null
++          : _adminInt(widget.sponsor!['id']);
++      if (_contractFile != null) {
++        await saveSponsorWithContract(
++          widget.client,
++          payload,
++          id,
++          _contractFile!,
++        );
++      } else if (id == null) {
++        await widget.client.createManagedSponsor(payload);
++      } else {
++        await widget.client.updateManagedSponsor(id, payload);
++      }
++      if (mounted) Navigator.pop(context, true);
++    } catch (error) {
++      if (mounted) {
++        setState(
++          () => _saveError = error is AirmiusApiException
++              ? error.userMessage
++              : 'Speichern fehlgeschlagen. Bitte erneut versuchen.',
++        );
++      }
++    } finally {
++      if (mounted) setState(() => _saving = false);
++    }
+   }
+ 
+   @override
+   Widget build(BuildContext context) {
+-    return DraggableScrollableSheet(
+-      expand: false,
+-      initialChildSize: 0.95,
+-      minChildSize: 0.7,
+-      maxChildSize: 0.98,
+-      builder: (context, controller) => AirmiusForm(
+-        key: _formKey,
+-        child: SingleChildScrollView(
+-          controller: controller,
+-          padding: EdgeInsets.fromLTRB(
+-            20,
+-            12,
+-            20,
+-            24 + MediaQuery.viewInsetsOf(context).bottom,
++    return PopScope(
++      canPop: !_saving,
++      child: Scaffold(
++        appBar: AppBar(
++          title: Text(
++            t(
++              widget.sponsor == null
++                  ? 'sponsorAdmin.createTitle'
++                  : 'sponsorAdmin.editTitle',
++            ),
+           ),
+-          child: Column(
+-            crossAxisAlignment: CrossAxisAlignment.stretch,
+-            children: [
+-              Row(
+-                children: [
+-                  Expanded(
+-                    child: Text(
+-                      t(
+-                        widget.sponsor == null
+-                            ? 'sponsorAdmin.createTitle'
+-                            : 'sponsorAdmin.editTitle',
+-                      ),
+-                      style: TextStyle(
+-                        color: airmiusTextColor(context),
+-                        fontSize: 22,
+-                        fontWeight: FontWeight.w900,
++        ),
++        body: AirmiusForm(
++          key: _formKey,
++          child: SingleChildScrollView(
++            padding: EdgeInsets.fromLTRB(
++              20,
++              12,
++              20,
++              24 + MediaQuery.viewInsetsOf(context).bottom,
++            ),
++            child: Column(
++              crossAxisAlignment: CrossAxisAlignment.stretch,
++              children: [
++                Row(
++                  children: [
++                    Expanded(
++                      child: Text(
++                        t(
++                          widget.sponsor == null
++                              ? 'sponsorAdmin.createTitle'
++                              : 'sponsorAdmin.editTitle',
++                        ),
++                        style: TextStyle(
++                          color: airmiusTextColor(context),
++                          fontSize: 22,
++                          fontWeight: FontWeight.w900,
++                        ),
+                       ),
+                     ),
++                    IconButton(
++                      tooltip: t('close'),
++                      onPressed: _saving ? null : () => Navigator.pop(context),
++                      icon: const Icon(Icons.close),
++                    ),
++                  ],
++                ),
++                const SizedBox(height: 12),
++                DropdownButtonFormField<String>(
++                  initialValue: _scope,
++                  decoration: InputDecoration(
++                    labelText: t('sponsorAdmin.scope'),
+                   ),
+-                  IconButton(
+-                    tooltip: t('close'),
+-                    onPressed: () => Navigator.pop(context),
+-                    icon: const Icon(Icons.close),
+-                  ),
+-                ],
+-              ),
+-              const SizedBox(height: 12),
+-              DropdownButtonFormField<String>(
+-                initialValue: _scope,
+-                decoration: InputDecoration(labelText: t('sponsorAdmin.scope')),
+-                items:
+-                    (widget.allowGlobalScopes
+-                            ? ['club', 'platform', 'outfit_subscription']
+-                            : ['club'])
++                  items:
++                      (widget.allowGlobalScopes
++                              ? ['club', 'platform', 'outfit_subscription']
++                              : ['club'])
++                          .map(
++                            (scope) => DropdownMenuItem(
++                              value: scope,
++                              child: Text(t('sponsors.scope.$scope')),
++                            ),
++                          )
++                          .toList(),
++                  onChanged: (value) =>
++                      setState(() => _scope = value ?? 'club'),
++                ),
++                if (_scope == 'club') ...[
++                  const SizedBox(height: 12),
++                  DropdownButtonFormField<int>(
++                    initialValue: _clubId,
++                    decoration: InputDecoration(
++                      labelText: t('sponsorAdmin.club'),
++                    ),
++                    items: widget.clubs
+                         .map(
+-                          (scope) => DropdownMenuItem(
+-                            value: scope,
+-                            child: Text(t('sponsors.scope.$scope')),
++                          (club) => DropdownMenuItem(
++                            value: _adminInt(club['id']),
++                            child: Text(_adminText(club['name'])),
+                           ),
+                         )
+                         .toList(),
+-                onChanged: (value) => setState(() => _scope = value ?? 'club'),
+-              ),
+-              if (_scope == 'club') ...[
++                    onChanged: (value) => setState(() => _clubId = value),
++                  ),
++                ],
+                 const SizedBox(height: 12),
+-                DropdownButtonFormField<int>(
+-                  initialValue: _clubId,
+-                  decoration: InputDecoration(
+-                    labelText: t('sponsorAdmin.club'),
++                _SponsorField(
++                  controller: _name,
++                  label: t('sponsorAdmin.name'),
++                  required: true,
++                ),
++                const SizedBox(height: 12),
++                _SponsorField(
++                  controller: _legalName,
++                  label: 'Rechtlicher Unternehmensname',
++                ),
++                const SizedBox(height: 12),
++                CountryField(
++                  controller: _country,
++                  label: 'Land',
++                  required: true,
++                ),
++                const SizedBox(height: 12),
++                _SponsorField(
++                  controller: _registration,
++                  label: 'Registernummer',
++                ),
++                const SizedBox(height: 12),
++                _SponsorField(controller: _vat, label: 'USt-IdNr.'),
++                const SizedBox(height: 12),
++                _SponsorField(
++                  controller: _contact,
++                  label: t('sponsorAdmin.contact'),
++                ),
++                const SizedBox(height: 12),
++                _SponsorField(
++                  controller: _email,
++                  label: t('sponsorAdmin.email'),
++                  keyboardType: TextInputType.emailAddress,
++                ),
++                const SizedBox(height: 12),
++                _SponsorField(
++                  controller: _website,
++                  label: t('sponsorAdmin.website'),
++                  keyboardType: TextInputType.url,
++                ),
++                const SizedBox(height: 12),
++                _SponsorField(
++                  controller: _amount,
++                  label: t('sponsorAdmin.amount'),
++                  keyboardType: const TextInputType.numberWithOptions(
++                    decimal: true,
+                   ),
+-                  items: widget.clubs
+-                      .map(
+-                        (club) => DropdownMenuItem(
+-                          value: _adminInt(club['id']),
+-                          child: Text(_adminText(club['name'])),
+-                        ),
+-                      )
+-                      .toList(),
+-                  onChanged: (value) => setState(() => _clubId = value),
+                 ),
+-              ],
+-              const SizedBox(height: 12),
+-              _SponsorField(
+-                controller: _name,
+-                label: t('sponsorAdmin.name'),
+-                required: true,
+-              ),
+-              const SizedBox(height: 12),
+-              _SponsorField(controller: _legalName, label: 'Rechtlicher Unternehmensname'),
+-              const SizedBox(height: 12),
+-              CountryField(controller: _country, label: 'Land', required: true),
+-              const SizedBox(height: 12),
+-              _SponsorField(controller: _registration, label: 'Registernummer'),
+-              const SizedBox(height: 12),
+-              _SponsorField(controller: _vat, label: 'USt-IdNr.'),
+-              const SizedBox(height: 12),
+-              _SponsorField(
+-                controller: _contact,
+-                label: t('sponsorAdmin.contact'),
+-              ),
+-              const SizedBox(height: 12),
+-              _SponsorField(
+-                controller: _email,
+-                label: t('sponsorAdmin.email'),
+-                keyboardType: TextInputType.emailAddress,
+-              ),
+-              const SizedBox(height: 12),
+-              _SponsorField(
+-                controller: _website,
+-                label: t('sponsorAdmin.website'),
+-                keyboardType: TextInputType.url,
+-              ),
+-              const SizedBox(height: 12),
+-              _SponsorField(
+-                controller: _amount,
+-                label: t('sponsorAdmin.amount'),
+-                keyboardType: const TextInputType.numberWithOptions(
+-                  decimal: true,
++                const SizedBox(height: 12),
++                _SponsorField(
++                  controller: _logoLight,
++                  label: t('sponsorAdmin.logoLight'),
++                  keyboardType: TextInputType.url,
+                 ),
+-              ),
+-              const SizedBox(height: 12),
+-              _SponsorField(
+-                controller: _logoLight,
+-                label: t('sponsorAdmin.logoLight'),
+-                keyboardType: TextInputType.url,
+-              ),
+-              const SizedBox(height: 12),
+-              _SponsorField(
+-                controller: _logoDark,
+-                label: t('sponsorAdmin.logoDark'),
+-                keyboardType: TextInputType.url,
+-              ),
+-              const SizedBox(height: 14),
+-              Row(
+-                children: [
+-                  Expanded(
+-                    child: OutlinedButton.icon(
+-                      onPressed: () => _pickDate(true),
+-                      icon: const Icon(Icons.date_range_outlined),
+-                      label: Text(
+-                        _starts == null
+-                            ? t('sponsorAdmin.start')
+-                            : _dateString(_starts)!,
++                const SizedBox(height: 12),
++                _SponsorField(
++                  controller: _logoDark,
++                  label: t('sponsorAdmin.logoDark'),
++                  keyboardType: TextInputType.url,
++                ),
++                const SizedBox(height: 14),
++                Row(
++                  children: [
++                    Expanded(
++                      child: OutlinedButton.icon(
++                        onPressed: () => _pickDate(true),
++                        icon: const Icon(Icons.date_range_outlined),
++                        label: Text(
++                          _starts == null
++                              ? t('sponsorAdmin.start')
++                              : _dateString(_starts)!,
++                        ),
+                       ),
+                     ),
++                    const SizedBox(width: 10),
++                    Expanded(
++                      child: OutlinedButton.icon(
++                        onPressed: () => _pickDate(false),
++                        icon: const Icon(Icons.event_busy_outlined),
++                        label: Text(
++                          _ends == null
++                              ? t('sponsorAdmin.end')
++                              : _dateString(_ends)!,
++                        ),
++                      ),
++                    ),
++                  ],
++                ),
++                const SizedBox(height: 18),
++                OutlinedButton.icon(
++                  onPressed: _saving ? null : _pickContract,
++                  icon: const Icon(Icons.attach_file),
++                  label: Text(
++                    _contractFile?.name ?? 'Partnerschaftsvertrag hochladen',
++                  ),
++                ),
++                const Text('PDF, DOC oder DOCX, maximal 20 MB.'),
++                if (_contractFile != null)
++                  TextButton(
++                    onPressed: _saving
++                        ? null
++                        : () => setState(() => _contractFile = null),
++                    child: const Text('Auswahl entfernen'),
++                  ),
++                if (widget.sponsor?['contract_file_name'] != null)
++                  TextButton.icon(
++                    onPressed: _saving ? null : _downloadContract,
++                    icon: const Icon(Icons.download),
++                    label: Text(
++                      widget.sponsor!['contract_file_name'].toString(),
++                    ),
+                   ),
+-                  const SizedBox(width: 10),
+-                  Expanded(
+-                    child: OutlinedButton.icon(
+-                      onPressed: () => _pickDate(false),
+-                      icon: const Icon(Icons.event_busy_outlined),
+-                      label: Text(
+-                        _ends == null
+-                            ? t('sponsorAdmin.end')
+-                            : _dateString(_ends)!,
++                if (_saveError != null)
++                  Padding(
++                    padding: const EdgeInsets.symmetric(vertical: 12),
++                    child: Text(
++                      '$_saveError\nDeine Eingaben bleiben erhalten.',
++                      style: TextStyle(
++                        color: Theme.of(context).colorScheme.error,
+                       ),
+                     ),
+                   ),
+-                ],
+-              ),
+-              const SizedBox(height: 18),
+-              AirmiusButton(
+-                label: t('save'),
+-                icon: Icons.save_outlined,
+-                onPressed: _submit,
+-              ),
+-            ],
++                if (_saving) const LinearProgressIndicator(),
++                AirmiusButton(
++                  label: t('save'),
++                  icon: Icons.save_outlined,
++                  onPressed: _saving ? null : _submit,
++                ),
++              ],
++            ),
+           ),
+         ),
+       ),
+diff --git a/resources/js/Pages/Auth/Dashboard/Sponsors/Index.vue b/resources/js/Pages/Auth/Dashboard/Sponsors/Index.vue
+index ec02a00e4..3d04404b5 100644
+--- a/resources/js/Pages/Auth/Dashboard/Sponsors/Index.vue
++++ b/resources/js/Pages/Auth/Dashboard/Sponsors/Index.vue
+@@ -1,11 +1,10 @@
+ ﻿<script setup>
+ import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+-import { Head, router, useForm } from '@inertiajs/vue3'
++import { Head, router } from '@inertiajs/vue3'
+ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+ import { useTheme } from '@/services/useTheme'
+ import { useI18n } from 'vue-i18n'
+ import sponsorsAdminLocalization from '@/i18n/sponsorsAdminLocalization.json'
+-import CountrySelect from '@/Components/CountrySelect.vue'
+ 
+ defineOptions({ layout: AppLayout })
+ 
+@@ -45,8 +44,6 @@ const scopes = computed(() => [
+ 
+ const activeScope = ref(props.filters.scope || 'all')
+ const search = ref(props.filters.q || '')
+-const clubSearch = ref(props.filters.club_query || '')
+-const showFormModal = ref(false)
+ const reviewTarget = ref(null)
+ const reviewNote = ref('')
+ const reviewBusy = ref(false)
+@@ -92,39 +89,13 @@ const partnershipDecisionTarget = ref(null)
+ const partnershipDecisionApprove = ref(true)
+ const partnershipDecisionNote = ref('')
+ const partnershipHelpOpen = ref(false)
+-const editingSponsor = ref(null)
+ const deleteTarget = ref(null)
+ const deleteConfirmation = ref('')
+ const { isDark } = useTheme()
+ let searchTimer = null
+-let clubSearchTimer = null
+-
+-const form = useForm({
+-    scope: 'platform',
+-    club_id: '',
+-    name: '',
+-    legal_name: '',
+-    country_code: 'DE',
+-    registration_number: '',
+-    vat_id: '',
+-    verification_status: 'verified',
+-    verification_note: '',
+-    contact_name: '',
+-    email: '',
+-    website: '',
+-    logo: '',
+-    logo_light: '',
+-    logo_dark: '',
+-    amount: '',
+-    starts_at: '',
+-    ends_at: '',
+-})
+ 
+-const allSponsors = computed(() => props.sponsors?.data || [])
+-const selectedClub = computed(() => props.clubs.find((club) => Number(club.id) === Number(form.club_id)) || null)
+-const isClubSponsor = computed(() => form.scope === 'club')
+-const canManageSponsors = computed(() => !isClubSponsor.value || selectedClub.value?.capabilities?.sponsors !== false)
+ 
++const allSponsors = computed(() => props.sponsors?.data || [])
+ const filteredSponsors = computed(() => {
+     if (activeScope.value === 'all') return allSponsors.value
+ 
+@@ -154,19 +125,7 @@ const scopeBadgeClass = (sponsor) => ({
+     club: 'bg-success/10 text-success',
+ }[sponsorScope(sponsor)] || 'bg-air-blue/10 text-air-blue')
+ 
+-const resetForm = () => {
+-    editingSponsor.value = null
+-    form.reset()
+-    form.clearErrors()
+-    form.scope = activeScope.value === 'all' ? 'platform' : activeScope.value
+-    form.club_id = ''
+-}
+-
+-const openCreateModal = (scope = activeScope.value) => {
+-    resetForm()
+-    form.scope = scope === 'all' ? 'platform' : scope
+-    showFormModal.value = true
+-}
++const openCreate = (scope = activeScope.value) => router.get(route('sponsors.create'), { scope: scope === 'all' ? 'platform' : scope })
+ 
+ const changeScope = (scope) => {
+     activeScope.value = scope
+@@ -197,25 +156,9 @@ watch(search, () => {
+     }, 350)
+ })
+ 
+-watch(clubSearch, () => {
+-    clearTimeout(clubSearchTimer)
+-    clubSearchTimer = setTimeout(() => {
+-        router.get(route('sponsors.index'), {
+-            scope: activeScope.value === 'all' ? undefined : activeScope.value,
+-            q: search.value || undefined,
+-            club_query: clubSearch.value || undefined,
+-        }, {
+-            preserveScroll: true,
+-            preserveState: true,
+-            replace: true,
+-            only: ['clubs', 'filters'],
+-        })
+-    }, 350)
+-})
+ 
+ onBeforeUnmount(() => {
+     clearTimeout(searchTimer)
+-    clearTimeout(clubSearchTimer)
+ })
+ 
+ const visitPage = (url) => {
+@@ -228,34 +171,7 @@ const visitPage = (url) => {
+     })
+ }
+ 
+-const closeFormModal = () => {
+-    showFormModal.value = false
+-    resetForm()
+-}
+-
+-const edit = (sponsor) => {
+-    editingSponsor.value = sponsor
+-    form.clearErrors()
+-    form.scope = sponsorScope(sponsor)
+-    form.club_id = sponsor.club_id || ''
+-    form.name = sponsor.name
+-    form.legal_name = sponsor.legal_name || ''
+-    form.country_code = sponsor.country_code || 'DE'
+-    form.registration_number = sponsor.registration_number || ''
+-    form.vat_id = sponsor.vat_id || ''
+-    form.verification_status = sponsor.verification_status || 'verified'
+-    form.verification_note = sponsor.verification_note || ''
+-    form.contact_name = sponsor.contact_name || ''
+-    form.email = sponsor.email || ''
+-    form.website = sponsor.website || ''
+-    form.logo = sponsor.logo || ''
+-    form.logo_light = sponsor.logo_light || sponsor.logo || ''
+-    form.logo_dark = sponsor.logo_dark || sponsor.logo_light || sponsor.logo || ''
+-    form.amount = sponsor.amount || ''
+-    form.starts_at = sponsor.starts_at || ''
+-    form.ends_at = sponsor.ends_at || ''
+-    showFormModal.value = true
+-}
++const edit = sponsor => router.get(route('sponsors.edit', sponsor.id))
+ 
+ const openDeleteModal = (sponsor) => {
+     deleteTarget.value = sponsor
+@@ -276,38 +192,10 @@ const confirmDelete = () => {
+     })
+ }
+ 
+-const submit = () => {
+-    if (form.scope !== 'club') {
+-        form.club_id = ''
+-    }
+-
+-    const options = {
+-        preserveScroll: true,
+-        onSuccess: closeFormModal,
+-    }
+-
+-    form.transform(data => {
+-        if (!editingSponsor.value) return data
+-        const { verification_status, verification_note, ...profileFields } = data
+-        return profileFields
+-    })
+-
+-    editingSponsor.value
+-        ? form.put(route('sponsors.update', editingSponsor.value.id), options)
+-        : form.post(route('sponsors.store'), options)
+-}
+-
+ const sponsorLogoUrl = (sponsor) => isDark.value
+     ? (sponsor.logo_dark_url || sponsor.logo_light_url || sponsor.logo_url || sponsor.logo)
+     : (sponsor.logo_light_url || sponsor.logo_dark_url || sponsor.logo_url || sponsor.logo)
+ 
+-const previewUrl = (source) => {
+-    if (!source) return ''
+-    if (source.startsWith('http://') || source.startsWith('https://') || source.startsWith('/')) return source
+-
+-    return `/storage/${source}`
+-}
+-
+ const formatAmount = (amount) => {
+     if (amount === null || amount === undefined || amount === '') return '-'
+ 
+@@ -380,7 +268,7 @@ const paginationLabel = (label) => String(label || '')
+                 <button
+                     type="button"
+                     class="inline-flex items-center justify-center gap-2 rounded-lg bg-buttonPrimary px-4 py-2 font-semibold text-buttonTextPrimary transition hover:bg-primary/90"
+-                    @click="openCreateModal()"
++                    @click="openCreate()"
+                 >
+                     <i class="las la-plus text-lg"></i>
+                     {{ t('sponsors_admin.create') }}
+@@ -537,7 +425,7 @@ const paginationLabel = (label) => String(label || '')
+                 <button
+                     type="button"
+                     class="mt-4 rounded-lg bg-buttonPrimary px-4 py-2 font-semibold text-buttonTextPrimary"
+-                    @click="openCreateModal(activeScope)"
++                    @click="openCreate(activeScope)"
+                 >
+                     {{ t('sponsors_admin.create') }}
+                 </button>
+@@ -563,178 +451,7 @@ const paginationLabel = (label) => String(label || '')
+             </div>
+         </div>
+ 
+-        <Teleport to="body">
+-            <div
+-                v-if="showFormModal"
+-                class="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/60 px-4 py-6"
+-                @click.self="closeFormModal"
+-            >
+-                <form class="w-full max-w-5xl rounded-lg border border-border bg-card shadow-2xl" @submit.prevent="submit">
+-                    <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-card p-5">
+-                        <div>
+-                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ t('sponsors_admin.modal_eyebrow') }}</p>
+-                            <h2 class="mt-1 text-xl font-bold text-primary">
+-                                {{ editingSponsor ? t('sponsors_admin.modal_edit_title') : t('sponsors_admin.modal_create_title') }}
+-                            </h2>
+-                            <p class="mt-1 text-sm text-secondary">{{ t('sponsors_admin.modal_intro') }}</p>
+-                        </div>
+-                        <button type="button" class="rounded-lg border border-border px-3 py-2 text-secondary hover:text-primary" @click="closeFormModal">
+-                            <i class="las la-times text-xl"></i>
+-                        </button>
+-                    </div>
+-
+-                    <div class="max-h-[75vh] overflow-y-auto p-5">
+-                        <div v-if="!canManageSponsors" class="mb-4 rounded-lg border border-border bg-inputBg p-4 text-sm text-primary">
+-                            {{ t('sponsors_admin.plan_notice') }}
+-                        </div>
+-
+-                        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_scope') }}</span>
+-                                <select v-model="form.scope" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
+-                                    <option value="platform">{{ t('sponsors_admin.scope_platform') }}</option>
+-                                    <option value="outfit_subscription">{{ t('sponsors_admin.scope_outfit') }}</option>
+-                                    <option value="club">{{ t('sponsors_admin.scope_club') }}</option>
+-                                </select>
+-                                <div v-if="form.errors.scope" class="mt-1 text-sm text-error">{{ form.errors.scope }}</div>
+-                            </label>
+-
+-                            <label v-if="form.scope === 'club'" class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_club') }}</span>
+-                                <input v-model="clubSearch" type="search" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.club_search_placeholder')">
+-                                <select v-model="form.club_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required>
+-                                    <option value="">{{ t('sponsors_admin.club_placeholder') }}</option>
+-                                    <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
+-                                </select>
+-                                <div v-if="form.errors.club_id" class="mt-1 text-sm text-error">{{ form.errors.club_id }}</div>
+-                            </label>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_name') }}</span>
+-                                <input v-model="form.name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.name_placeholder')" required>
+-                                <div v-if="form.errors.name" class="mt-1 text-sm text-error">{{ form.errors.name }}</div>
+-                            </label>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_legal_name') }}</span>
+-                                <input v-model="form.legal_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
+-                            </label>
+-
+-                            <div class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_country') }}</span>
+-                                <CountrySelect v-model="form.country_code" :label="t('sponsors_admin.field_country')" />
+-                            </div>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_registration') }}</span>
+-                                <input v-model="form.registration_number" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
+-                            </label>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_vat') }}</span>
+-                                <input v-model="form.vat_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
+-                            </label>
+-
+-                            <label v-if="!editingSponsor" class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_verification') }}</span>
+-                                <select v-model="form.verification_status" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
+-                                    <option value="pending_review">{{ t('sponsors_admin.verification_pending_review') }}</option>
+-                                    <option value="verified">{{ t('sponsors_admin.verification_verified') }}</option>
+-                                    <option value="rejected">{{ t('sponsors_admin.verification_rejected') }}</option>
+-                                </select>
+-                                <div v-if="form.errors.verification_status" class="mt-1 text-sm text-error">{{ form.errors.verification_status }}</div>
+-                            </label>
+-
+-                            <label v-if="!editingSponsor" class="block xl:col-span-2">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_verification_note') }}</span>
+-                                <input v-model="form.verification_note" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
+-                            </label>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_contact') }}</span>
+-                                <input v-model="form.contact_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.contact_placeholder')">
+-                                <div v-if="form.errors.contact_name" class="mt-1 text-sm text-error">{{ form.errors.contact_name }}</div>
+-                            </label>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_email') }}</span>
+-                                <input v-model="form.email" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.email_placeholder')" type="email">
+-                                <div v-if="form.errors.email" class="mt-1 text-sm text-error">{{ form.errors.email }}</div>
+-                            </label>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_website') }}</span>
+-                                <input v-model="form.website" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.website_placeholder')" type="url">
+-                                <div v-if="form.errors.website" class="mt-1 text-sm text-error">{{ form.errors.website }}</div>
+-                            </label>
+-
+-                            <div class="rounded-lg border border-border bg-inputBg p-4 xl:col-span-3">
+-                                <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+-                                    <div>
+-                                        <p class="text-sm font-semibold text-primary">{{ t('sponsors_admin.logo_title') }}</p>
+-                                        <p class="mt-1 text-xs text-secondary">
+-                                            {{ t('sponsors_admin.logo_help') }}
+-                                        </p>
+-                                    </div>
+-                                    <span class="rounded-full bg-card px-3 py-1 text-xs font-semibold text-secondary">
+-                                        {{ isDark ? t('sponsors_admin.palette_dark') : t('sponsors_admin.palette_light') }}
+-                                    </span>
+-                                </div>
+ 
+-                                <div class="mt-4 grid gap-4 md:grid-cols-2">
+-                                    <label class="block rounded-lg border border-border bg-card p-3">
+-                                        <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.logo_light') }}</span>
+-                                        <input v-model="form.logo_light" class="mt-2 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.logo_light_placeholder')">
+-                                        <div class="mt-3 flex h-20 items-center justify-center rounded-lg border border-border bg-white p-3">
+-                                            <img v-if="form.logo_light" :src="previewUrl(form.logo_light)" :alt="t('sponsors_admin.logo_light')" class="max-h-full max-w-full object-contain">
+-                                            <span v-else class="text-xs text-slate-500">{{ t('sponsors_admin.preview_light') }}</span>
+-                                        </div>
+-                                    </label>
+-
+-                                    <label class="block rounded-lg border border-border bg-card p-3">
+-                                        <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.logo_dark') }}</span>
+-                                        <input v-model="form.logo_dark" class="mt-2 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.logo_dark_placeholder')">
+-                                        <div class="mt-3 flex h-20 items-center justify-center rounded-lg border border-border bg-slate-950 p-3">
+-                                            <img v-if="form.logo_dark" :src="previewUrl(form.logo_dark)" :alt="t('sponsors_admin.logo_dark')" class="max-h-full max-w-full object-contain">
+-                                            <span v-else class="text-xs text-slate-400">{{ t('sponsors_admin.preview_dark') }}</span>
+-                                        </div>
+-                                    </label>
+-                                </div>
+-
+-                                <input v-model="form.logo" type="hidden">
+-                            </div>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_amount') }}</span>
+-                                <input v-model="form.amount" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.amount_placeholder')" type="number" min="0" step="0.01">
+-                                <div v-if="form.errors.amount" class="mt-1 text-sm text-error">{{ form.errors.amount }}</div>
+-                            </label>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_start') }}</span>
+-                                <input v-model="form.starts_at" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" type="date">
+-                                <div v-if="form.errors.starts_at" class="mt-1 text-sm text-error">{{ form.errors.starts_at }}</div>
+-                            </label>
+-
+-                            <label class="block">
+-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_end') }}</span>
+-                                <input v-model="form.ends_at" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" type="date">
+-                                <div v-if="form.errors.ends_at" class="mt-1 text-sm text-error">{{ form.errors.ends_at }}</div>
+-                            </label>
+-                        </div>
+-                    </div>
+-
+-                    <div class="flex flex-col-reverse gap-2 border-t border-border p-5 sm:flex-row sm:justify-end">
+-                        <button type="button" class="rounded-lg border border-border px-4 py-2 font-semibold text-primary" @click="closeFormModal">
+-                            {{ t('Abbrechen') }}
+-                        </button>
+-                        <button class="rounded-lg bg-buttonPrimary px-4 py-2 font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-50" :disabled="form.processing || !canManageSponsors">
+-                            {{ editingSponsor ? t('sponsors_admin.save') : t('sponsors_admin.create') }}
+-                        </button>
+-                    </div>
+-                </form>
+-            </div>
+-        </Teleport>
+ 
+         <Teleport to="body">
+             <div
+diff --git a/routes/admin.php b/routes/admin.php
+index 745f516c9..060558e38 100644
+--- a/routes/admin.php
++++ b/routes/admin.php
+@@ -209,6 +209,9 @@
+ 
+     // SPONSORS
+     Route::get('/admin/sponsors', [SponsorController::class, 'index'])->name('sponsors.index');
++    Route::get('/admin/sponsors/create', [SponsorController::class, 'create'])->name('sponsors.create');
++    Route::get('/admin/sponsors/{sponsor}/edit', [SponsorController::class, 'edit'])->name('sponsors.edit');
++    Route::get('/admin/sponsors/{sponsor}/contract', [SponsorController::class, 'downloadContract'])->name('sponsors.contract');
+     Route::post('/admin/sponsors', [SponsorController::class, 'store'])->name('sponsors.store');
+     Route::put('/admin/sponsors/{sponsor}', [SponsorController::class, 'update'])->name('sponsors.update');
+     Route::post('/admin/sponsors/{sponsor}/review', [SponsorController::class, 'review'])->name('sponsors.review');

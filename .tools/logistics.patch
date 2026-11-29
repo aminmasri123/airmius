@@ -1,0 +1,2372 @@
+diff --git a/app/Http/Controllers/AdminCommerceController.php b/app/Http/Controllers/AdminCommerceController.php
+index dc33caa1e..d93e963c1 100644
+--- a/app/Http/Controllers/AdminCommerceController.php
++++ b/app/Http/Controllers/AdminCommerceController.php
+@@ -434,18 +434,13 @@ public function adjustProductStock(Request $request, MarketplaceProduct $product
+                     ->findOrFail($data['marketplace_product_inventory_id']);
+ 
+                 $inventory->stock_quantity = max(0, (int) $inventory->stock_quantity + (int) $data['quantity_delta']);
++                abort_if($inventory->stock_quantity < $inventory->reserved_quantity, 422, 'Bestand darf reservierte Mengen nicht unterschreiten.');
+                 $inventory->save();
+                 $stockAfter = $inventory->availableQuantity();
+ 
+                 $product->forceFill([
+                     'stock_quantity' => $product->inventories()->where('is_active', true)->sum('stock_quantity'),
+-                    'available_countries' => $product->inventories()
+-                        ->where('is_active', true)
+-                        ->where('stock_quantity', '>', 0)
+-                        ->pluck('country_code')
+-                        ->unique()
+-                        ->values()
+-                        ->all(),
++                    'available_countries' => null,
+                 ])->save();
+             } else {
+                 $product->stock_quantity = max(0, (int) $product->stock_quantity + (int) $data['quantity_delta']);
+@@ -610,6 +605,7 @@ public function updateReturnRequest(Request $request, CommerceReturnRequest $ret
+                         $inventory = MarketplaceProductInventory::query()
+                             ->where('marketplace_product_id', $product->id)
+                             ->where('commerce_warehouse_id', $returnRequest->item->commerce_warehouse_id)
++                            ->where('variant_key', $returnRequest->item->variant_key ?? '')
+                             ->lockForUpdate()
+                             ->first();
+ 
+@@ -621,6 +617,9 @@ public function updateReturnRequest(Request $request, CommerceReturnRequest $ret
+                                 'stock_quantity' => $product->inventories()->where('is_active', true)->sum('stock_quantity'),
+                             ])->save();
+                         }
++                    } elseif ($returnRequest->item->variant_key) {
++                        $product->adjustLegacyVariantStock($returnRequest->item->variant_key, (int) $returnRequest->quantity);
++                        $stockAfter = $product->stock_quantity;
+                     } else {
+                         $product->increment('stock_quantity', (int) $returnRequest->quantity);
+                         $product->refresh();
+@@ -664,13 +663,7 @@ public function updateShipping(Request $request, CommerceOrder $order)
+             'tracking_number' => ['nullable', 'string', 'max:120'],
+             'tracking_url' => ['nullable', 'url', 'max:2048'],
+         ]);
+-        $data['shipping_carrier'] = CarrierTracking::normalizeCarrier($data['shipping_carrier'] ?? null);
+-        $data['tracking_number'] = CarrierTracking::trackingNumber($data['tracking_number'] ?? null);
+-        $data['tracking_url'] = CarrierTracking::trackingUrl(
+-            $data['shipping_carrier'],
+-            $data['tracking_number'],
+-            $data['tracking_url'] ?? null,
+-        );
++        $data = app(\App\Services\Shipping\ShippingProvider::class)->shipment($order, $data);
+ 
+         $before = $order->only(['shipping_status', 'shipping_carrier', 'tracking_number', 'tracking_url']);
+         $previousStatus = $order->shipping_status;
+@@ -679,6 +672,7 @@ public function updateShipping(Request $request, CommerceOrder $order)
+             'shipped_at' => $data['shipping_status'] === 'shipped' && ! $order->shipped_at ? now() : $order->shipped_at,
+             'delivered_at' => $data['shipping_status'] === 'delivered' && ! $order->delivered_at ? now() : $order->delivered_at,
+         ]);
++        $order->items()->where('is_shippable', true)->update($data);
+         $this->audit->log('shipping.updated', $order, $before, $order->fresh()->only(['shipping_status', 'shipping_carrier', 'tracking_number', 'tracking_url']));
+         $this->notifyShippingUpdated($order->fresh(), $previousStatus);
+ 
+diff --git a/app/Http/Controllers/Api/V1/AdminCommerceController.php b/app/Http/Controllers/Api/V1/AdminCommerceController.php
+index f95f0d534..325adff8d 100644
+--- a/app/Http/Controllers/Api/V1/AdminCommerceController.php
++++ b/app/Http/Controllers/Api/V1/AdminCommerceController.php
+@@ -337,19 +337,15 @@ public function updateOrderShipping(Request $request, CommerceOrder $order)
+             'tracking_url' => ['nullable', 'url', 'max:2048'],
+         ]);
+ 
+-        $carrier = CarrierTracking::normalizeCarrier($data['shipping_carrier'] ?? null);
+-        $trackingNumber = CarrierTracking::trackingNumber($data['tracking_number'] ?? null);
+-
++        $shipment = app(\App\Services\Shipping\ShippingProvider::class)->shipment($order, $data);
+         $order->update([
+-            'shipping_status' => $data['shipping_status'],
+-            'shipping_carrier' => $carrier,
+-            'shipping_label_url' => $data['shipping_label_url'] ?? null,
+-            'tracking_number' => $trackingNumber,
+-            'tracking_url' => CarrierTracking::trackingUrl($carrier, $trackingNumber, $data['tracking_url'] ?? null),
++            ...$shipment,
+             'shipped_at' => $data['shipping_status'] === 'shipped' && ! $order->shipped_at ? now() : $order->shipped_at,
+             'delivered_at' => $data['shipping_status'] === 'delivered' && ! $order->delivered_at ? now() : $order->delivered_at,
+         ]);
+ 
++        $order->items()->where('is_shippable', true)->update($shipment);
++
+         return new CommerceOrderResource($order->fresh(['club', 'items', 'refunds']));
+     }
+ 
+diff --git a/app/Http/Controllers/CommerceCheckoutController.php b/app/Http/Controllers/CommerceCheckoutController.php
+index 7400c40bc..db5297739 100644
+--- a/app/Http/Controllers/CommerceCheckoutController.php
++++ b/app/Http/Controllers/CommerceCheckoutController.php
+@@ -867,6 +867,8 @@ public function storeProduct(Request $request, MarketplaceProduct $product)
+             'shipping_address_label' => ['nullable', 'string', 'max:80'],
+             'coupon_code' => ['nullable', 'string', 'max:40'],
+         ]);
++        $request->validate(['variant_key' => ['nullable', 'string', 'max:64']]);
++        $product = $product->forVariant($request->input('variant_key'));
+         $quantity = (int) ($data['quantity'] ?? 1);
+         $shippingAddress = $this->checkoutPayload->shippingAddressForAuthenticatedUser($request, $data);
+         if (! $this->cartService->hasSellableStock($product, $shippingAddress['country'], $quantity)) {
+@@ -883,6 +885,7 @@ public function storeProduct(Request $request, MarketplaceProduct $product)
+         ]);
+         $quote = $this->cartService->quoteWithQuantity($quote, $quantity);
+         $quote = $this->learningOrders->applyCoupon($product, $quote, $data['coupon_code'] ?? null);
++        $quote['variant_key'] = $product->getAttribute('selected_variant_key') ?? '';
+         $quote['fulfillment_inventory'] = $fulfillmentInventory ? [
+             'id' => $fulfillmentInventory->id,
+             'commerce_warehouse_id' => $fulfillmentInventory->commerce_warehouse_id,
+@@ -933,6 +936,8 @@ public function addCartItem(Request $request, MarketplaceProduct $product)
+             $product->status === 'published' && $product->moderation_status === 'approved',
+             404,
+         );
++        $request->validate(['variant_key' => ['nullable', 'string', 'max:64']]);
++        $product = $product->forVariant($request->input('variant_key'));
+         $country = strtoupper((string) ($request->user()?->country ?: 'DE'));
+         abort_unless($this->cartService->hasSellableStock($product, $country), 404);
+ 
+@@ -942,7 +947,7 @@ public function addCartItem(Request $request, MarketplaceProduct $product)
+ 
+         $cart = $this->cartService->cartFor($request->user());
+         $quantity = (int) ($data['quantity'] ?? 1);
+-        $item = $cart->items()->firstOrNew(['marketplace_product_id' => $product->id]);
++        $item = $cart->items()->firstOrNew(['marketplace_product_id' => $product->id, 'variant_key' => $request->input('variant_key', '')]);
+         $item->quantity = (int) $item->quantity + $quantity;
+ 
+         if (! $this->cartService->hasSellableStock($product, $country, (int) $item->quantity)) {
+@@ -1017,7 +1022,9 @@ private function guestCartModel(Request $request): \App\Models\CommerceCart
+     {
+         $data = $request->validate([
+             'items' => ['present', 'array', 'max:50'],
+-            'items.*.product_id' => ['required', 'integer', 'distinct'],
++            'items.*.product_id' => ['required', 'integer'],
++            'items.*.variant_key' => ['nullable', 'string', 'max:64'],
++            'items.*.cart_item_id' => ['nullable', 'integer'],
+             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],
+         ]);
+         $products = MarketplaceProduct::query()->whereKey(collect($data['items'])->pluck('product_id'))
+@@ -1033,14 +1040,14 @@ private function guestCartModel(Request $request): \App\Models\CommerceCart
+         }
+         $country = strtoupper($request->input('shipping_country', 'DE'));
+         $items = collect($data['items'])->map(function ($entry) use ($products, $country) {
+-            $product = $products->get($entry['product_id']);
++            $product = $products->get($entry['product_id'])?->forVariant($entry['variant_key'] ?? '');
+             abort_unless($product && $product->status === 'published' && $product->moderation_status === 'approved'
+                 && $this->cartService->hasSellableStock($product, $country, $entry['quantity']), 422, __('commerce.validation.product_unavailable', ['product' => $product?->title ?? '']));
+             if ($product->learning_course_id) {
+                 throw ValidationException::withMessages(['items' => 'Bitte melde dich für den Kauf eines Kurses an, damit er deinem Konto zugeordnet werden kann.']);
+             }
+-            $item = new CommerceCartItem(['marketplace_product_id' => $product->id, 'quantity' => $entry['quantity']]);
+-            $item->id = $product->id;
++            $item = new CommerceCartItem(['marketplace_product_id' => $product->id, 'quantity' => $entry['quantity'], 'variant_key' => $entry['variant_key'] ?? '']);
++            $item->id = $entry['cart_item_id'] ?? $product->id;
+             return $item->setRelation('product', $product);
+         });
+         return (new \App\Models\CommerceCart())->setRelation('items', $items);
+@@ -1122,7 +1129,7 @@ public function checkoutCart(Request $request)
+                 ->keyBy('id');
+ 
+             foreach ($items as $item) {
+-                $product = $products->get($item->marketplace_product_id);
++                $product = $products->get($item->marketplace_product_id)?->forVariant($item->variant_key);
+                 abort_unless(
+                     $product
+                         && $product->status === 'published'
+@@ -1465,6 +1472,8 @@ private function syncSellerInventories(MarketplaceProduct $product, array $inven
+             return;
+         }
+ 
++        if ($product->shipping_rules !== null) return;
++
+         $activeIds = [];
+         $totalStock = 0;
+         $countries = [];
+@@ -1505,7 +1514,6 @@ private function syncSellerInventories(MarketplaceProduct $product, array $inven
+                 ],
+                 [
+                     'stock_quantity' => $stock,
+-                    'reserved_quantity' => 0,
+                     'low_stock_threshold' => max(0, (int) ($inventoryData['low_stock_threshold'] ?? 0)),
+                     'lead_time_days' => ($inventoryData['lead_time_days'] ?? null) === null || $inventoryData['lead_time_days'] === ''
+                         ? null
+@@ -1882,7 +1890,7 @@ public function cancelOrder(Request $request, CommerceOrder $order)
+         abort_unless($order->user_id === $request->user()->id, 403);
+         abort_unless(in_array($order->type, ['marketplace_product', 'marketplace_cart'], true), 422, __('commerce.validation.marketplace_order_required'));
+         abort_unless(in_array($order->status, ['pending', 'awaiting_transfer', 'completed'], true), 422, __('commerce.validation.order_not_cancellable'));
+-        abort_if(in_array($order->shipping_status, ['shipped', 'delivered'], true), 422, __('commerce.validation.order_already_shipped'));
++        abort_if($order->items()->whereIn('shipping_status', ['shipped', 'delivered'])->exists() || in_array($order->shipping_status, ['shipped', 'delivered'], true), 422, __('commerce.validation.order_already_shipped'));
+ 
+         $order->loadMissing(['items.orderable', 'orderable', 'user']);
+         $hasShippableItems = $order->items->contains(fn (CommerceOrderItem $item) => (bool) $item->is_shippable);
+@@ -4120,7 +4128,7 @@ public function activate(CommerceOrder $order): void
+                         continue;
+                     }
+ 
+-                    abort_unless($this->cartService->hasSellableStock($product), 422, $product->title.' ist nicht mehr verfügbar.');
++                    abort_unless($item->stock_reserved || $this->cartService->hasSellableStock($product), 422, $product->title.' ist nicht mehr verfügbar.');
+ 
+                     if (! (bool) $product->manages_stock) {
+                         continue;
+@@ -4131,13 +4139,22 @@ public function activate(CommerceOrder $order): void
+                         $inventory = MarketplaceProductInventory::query()
+                             ->where('marketplace_product_id', $product->id)
+                             ->where('commerce_warehouse_id', $item->commerce_warehouse_id)
++                            ->where('variant_key', $item->variant_key ?? '')
+                             ->lockForUpdate()
+                             ->first();
+ 
+-                        abort_unless($inventory && $inventory->availableQuantity() >= (int) $item->quantity, 422, $product->title.' ist nicht ausreichend im Zielland auf Lager.');
++                        abort_unless($inventory && ($item->stock_reserved ? $inventory->stock_quantity : $inventory->availableQuantity()) >= (int) $item->quantity, 422, $product->title.' ist nicht ausreichend im Zielland auf Lager.');
++                        if ($item->stock_reserved) {
++                            $inventory->decrement('reserved_quantity', (int) $item->quantity);
++                            $item->forceFill(['stock_reserved' => false])->save();
++                        }
+                         $inventory->decrement('stock_quantity', (int) $item->quantity);
+                         $inventory->refresh();
+                         $stockAfter = $inventory->availableQuantity();
++                        $product->forceFill(['stock_quantity' => $product->inventories()->where('is_active', true)->sum('stock_quantity')])->save();
++                    } elseif ($item->variant_key) {
++                        $product->adjustLegacyVariantStock($item->variant_key, -1 * (int) $item->quantity);
++                        $stockAfter = $product->stock_quantity;
+                     } else {
+                         abort_if((int) $product->stock_quantity < (int) $item->quantity, 422, $product->title.' ist nicht ausreichend auf Lager.');
+                         $product->decrement('stock_quantity', (int) $item->quantity);
+@@ -4306,6 +4323,12 @@ private function sellerOrderResource(CommerceOrder $order, User $seller, ?Club $
+                 'title' => $item->title,
+                 'sku' => $item->sku,
+                 'quantity' => $item->quantity,
++                'variant_key' => $item->variant_key,
++                'warehouse_id' => $item->commerce_warehouse_id,
++                'shipping_status' => $item->shipping_status,
++                'shipping_carrier' => $item->shipping_carrier,
++                'tracking_number' => $item->tracking_number,
++                'tracking_url' => $item->tracking_url,
+                 'total_cents' => $item->total_cents,
+                 'currency' => $item->currency,
+                 'is_shippable' => (bool) $item->is_shippable,
+@@ -4433,6 +4456,7 @@ private function commerceOrderPurchaseItem(CommerceOrder $order): array
+ 
+         return [
+             'key' => 'commerce-order-'.$order->id,
++            'shipments' => $order->items->where('is_shippable', true)->map(fn ($item) => $item->only(['id', 'title', 'shipping_status', 'shipping_carrier', 'tracking_number', 'tracking_url']))->values(),
+             'category' => $category,
+             'title' => $order->orderable?->name
+                 ?: $order->orderable?->title
+@@ -4470,6 +4494,64 @@ private function isLearningProduct(MarketplaceProduct $product): bool
+             || in_array($product->offer_type, ['online_course', 'training_plan'], true);
+     }
+ 
++    public function productLogistics(Request $request, MarketplaceProduct $product)
++    {
++        $this->authorizeProductLogistics($request, $product);
++        $product->load('inventories.warehouse');
++        $data = [
++            'product' => $product,
++            'shipments' => CommerceOrderItem::query()->where('orderable_type', MarketplaceProduct::class)->where('orderable_id', $product->id)->where('is_shippable', true)->whereHas('order', fn ($q) => $q->where('status', 'completed'))->with('order')->latest()->limit(100)->get()->map(fn ($item) => [
++                ...$item->only(['id', 'commerce_order_id', 'title', 'quantity', 'variant_key', 'commerce_warehouse_id', 'shipping_status', 'shipping_carrier', 'tracking_number', 'tracking_url']),
++                'shipping_address' => data_get($item->order->payload, 'shipping_address'),
++                'recipient' => $item->order->user?->name ?: $item->order->guest_name,
++            ]),
++            'warehouses' => CommerceWarehouse::query()->where('user_id', $product->user_id)->where('club_id', $product->club_id)->orderBy('name')->get(),
++        ];
++        return $request->expectsJson() ? response()->json(['data' => $data]) : Inertia::render('Auth/Dashboard/Commerce/Logistics', $data);
++    }
++
++    public function shipProductItem(Request $request, MarketplaceProduct $product, CommerceOrderItem $item)
++    {
++        $this->authorizeProductLogistics($request, $product);
++        abort_unless($item->orderable_type === MarketplaceProduct::class && (int) $item->orderable_id === (int) $product->id, 403);
++        $data = $request->validate([
++            'shipping_status' => ['required', Rule::in(['prepared', 'shipped', 'delivered'])],
++            'shipping_carrier' => ['required', 'string', 'max:80'],
++            'tracking_number' => ['nullable', 'string', 'max:120'],
++            'tracking_url' => ['nullable', 'url:http,https', 'max:2048'],
++            'shipping_label_url' => ['nullable', 'url:http,https', 'max:2048'],
++        ]);
++        DB::transaction(function () use ($item, $data) {
++            $order = CommerceOrder::query()->lockForUpdate()->findOrFail($item->commerce_order_id);
++            abort_unless($order->status === 'completed' && $item->is_shippable, 422, 'Nur bezahlte physische Artikel können versendet werden.');
++            $item->refresh();
++            $rank = ['open' => 0, 'prepared' => 1, 'shipped' => 2, 'delivered' => 3];
++            abort_if(($rank[$data['shipping_status']] ?? 0) < ($rank[$item->shipping_status] ?? 0), 422, 'Versandstatus darf nicht zurückgesetzt werden.');
++            $item->update(app(\App\Services\Shipping\ShippingProvider::class)->shipment($order, $data));
++            $states = $order->items()->where('is_shippable', true)->pluck('shipping_status');
++            $status = $states->every(fn ($state) => $state === 'delivered') ? 'delivered'
++                : ($states->every(fn ($state) => in_array($state, ['shipped', 'delivered'], true)) ? 'shipped' : 'prepared');
++            $order->update(['shipping_status' => $status]);
++        });
++        return $request->expectsJson() ? response()->json(['data' => $item->fresh()]) : back()->with('success', 'Manueller Versand gespeichert.');
++    }
++
++    public function updateProductLogistics(Request $request, MarketplaceProduct $product)
++    {
++        $this->authorizeProductLogistics($request, $product);
++        abort_if($product->isDigitalDelivery(), 422);
++        $data = $request->validate(\App\Services\MarketplaceLogisticsService::rules());
++        app(\App\Services\MarketplaceLogisticsService::class)->save($product, $data);
++        return $request->expectsJson() ? response()->json(['data' => $product->fresh(['inventories.warehouse'])]) : back()->with('success', 'Bestand und Versand gespeichert.');
++    }
++
++    private function authorizeProductLogistics(Request $request, MarketplaceProduct $product): void
++    {
++        $user = $request->user();
++        if ($user->can('marketplace.manage') || $user->can('subscriptions.manage') || $user->can('system.manage') || $user->hasAnyRole(\App\Support\Roles::FULL_ACCESS)) return;
++        $this->authorizeOwnProduct($request, $product);
++    }
++
+     private function authorizeOwnProduct(Request $request, MarketplaceProduct $product): void
+     {
+         if ($product->is_club_shop_product || $request->boolean('club_shop')) {
+@@ -4730,6 +4812,12 @@ private function orderResource(CommerceOrder $order): array
+                 'title' => $item->title,
+                 'sku' => $item->sku,
+                 'quantity' => $item->quantity,
++                'variant_key' => $item->variant_key,
++                'warehouse_id' => $item->commerce_warehouse_id,
++                'shipping_status' => $item->shipping_status,
++                'shipping_carrier' => $item->shipping_carrier,
++                'tracking_number' => $item->tracking_number,
++                'tracking_url' => $item->tracking_url,
+                 'is_shippable' => $item->is_shippable,
+                 'total_cents' => $item->total_cents,
+                 'returnable' => $item->is_shippable && $this->orderSupport->itemStillReturnable($item),
+@@ -4813,6 +4901,7 @@ private function restoreMarketplaceStock(CommerceOrder $order, string $note): vo
+                 $inventory = MarketplaceProductInventory::query()
+                     ->where('marketplace_product_id', $product->id)
+                     ->where('commerce_warehouse_id', $item->commerce_warehouse_id)
++                            ->where('variant_key', $item->variant_key ?? '')
+                     ->lockForUpdate()
+                     ->first();
+ 
+@@ -4823,6 +4912,9 @@ private function restoreMarketplaceStock(CommerceOrder $order, string $note): vo
+                 $inventory->increment('stock_quantity', (int) $item->quantity);
+                 $inventory->refresh();
+                 $stockAfter = $inventory->availableQuantity();
++            } elseif ($item->variant_key) {
++                $product->adjustLegacyVariantStock($item->variant_key, (int) $item->quantity);
++                $stockAfter = $product->stock_quantity;
+             } else {
+                 $product->increment('stock_quantity', (int) $item->quantity);
+                 $product->refresh();
+@@ -4851,6 +4943,8 @@ private function createOrderItem(CommerceOrder $order, MarketplaceProduct $produ
+             'orderable_type' => $product::class,
+             'orderable_id' => $product->id,
+             'commerce_warehouse_id' => data_get($quote, 'fulfillment_inventory.commerce_warehouse_id'),
++            'marketplace_product_inventory_id' => data_get($quote, 'fulfillment_inventory.id'),
++            'variant_key' => $quote['variant_key'] ?? '',
+             'title' => $product->title,
+             'sku' => $product->sku,
+             'quantity' => $quantity,
+diff --git a/app/Http/Controllers/PublicMarketplaceController.php b/app/Http/Controllers/PublicMarketplaceController.php
+index 93f059249..9ac8b66d0 100644
+--- a/app/Http/Controllers/PublicMarketplaceController.php
++++ b/app/Http/Controllers/PublicMarketplaceController.php
+@@ -386,6 +386,9 @@ public function show(Request $request, MarketplaceProduct $product)
+                 'description' => $product->description,
+                 'features' => $product->features ?: [],
+                 'product_attributes' => $product->product_attributes ?: [],
++                'attribute_options' => $product->attribute_options ?: [],
++                'variants' => $product->variantsForCountry($initialAddress['country']),
++                'product_type' => $product->product_type,
+                 'offer_type' => $product->offer_type ?: 'physical_product',
+                 'learning_course_id' => $product->learning_course_id,
+                 'course_outline' => $product->course_outline ?: [],
+@@ -458,6 +461,8 @@ public function checkout(Request $request, MarketplaceProduct $product)
+             'shipping_address_label' => ['nullable', 'string', 'max:80'],
+             'coupon_code' => ['nullable', 'string', 'max:40'],
+         ]);
++        $request->validate(['variant_key' => ['nullable', 'string', 'max:64']]);
++        $product = $product->forVariant($request->input('variant_key'));
+         $quantity = (int) ($data['quantity'] ?? 1);
+         $shippingAddress = $this->shippingAddressFromData($data);
+ 
+@@ -476,6 +481,7 @@ public function checkout(Request $request, MarketplaceProduct $product)
+         ]);
+         $quote = $this->quoteWithQuantity($quote, $quantity);
+         $quote = $this->applyLearningCoupon($product, $quote, $data['coupon_code'] ?? null);
++        $quote['variant_key'] = $product->getAttribute('selected_variant_key') ?? '';
+         $quote['fulfillment_inventory'] = $fulfillmentInventory ? [
+             'id' => $fulfillmentInventory->id,
+             'commerce_warehouse_id' => $fulfillmentInventory->commerce_warehouse_id,
+@@ -537,6 +543,9 @@ private function productCard(MarketplaceProduct $product, Request $request, ?str
+             'description' => $product->description,
+             'features' => $product->features ?: [],
+             'product_attributes' => $product->product_attributes ?: [],
++                'attribute_options' => $product->attribute_options ?: [],
++                'variants' => $product->variants,
++                'product_type' => $product->product_type,
+             'offer_type' => $product->offer_type ?: 'physical_product',
+             'learning_course_id' => $product->learning_course_id,
+             'course_outline' => $product->course_outline ?: [],
+@@ -768,6 +777,7 @@ private function fulfillmentInventoryFor(MarketplaceProduct $product, ?string $c
+         return $product->inventories()
+             ->with('warehouse:id,name,country_code,city,postal_code')
+             ->availableForCountry(strtoupper((string) ($country ?: 'DE')))
++            ->when($product->getAttribute('selected_variant_key') !== null, fn ($q) => $q->where('variant_key', $product->getAttribute('selected_variant_key')))
+             ->orderBy('lead_time_days')
+             ->orderBy('id')
+             ->get()
+@@ -1248,6 +1258,8 @@ private function createOrderItem(CommerceOrder $order, MarketplaceProduct $produ
+             'orderable_type' => $product::class,
+             'orderable_id' => $product->id,
+             'commerce_warehouse_id' => data_get($quote, 'fulfillment_inventory.commerce_warehouse_id'),
++            'marketplace_product_inventory_id' => data_get($quote, 'fulfillment_inventory.id'),
++            'variant_key' => $quote['variant_key'] ?? '',
+             'title' => $product->title,
+             'sku' => $product->sku,
+             'quantity' => $quantity,
+diff --git a/app/Http/Resources/Api/V1/CommerceOrderResource.php b/app/Http/Resources/Api/V1/CommerceOrderResource.php
+index ade9c216e..ed5e853f9 100644
+--- a/app/Http/Resources/Api/V1/CommerceOrderResource.php
++++ b/app/Http/Resources/Api/V1/CommerceOrderResource.php
+@@ -114,6 +114,12 @@ public function toArray(Request $request): array
+                     : null,
+                 'sku' => $item->sku,
+                 'quantity' => $item->quantity,
++                'variant_key' => $item->variant_key,
++                'warehouse_id' => $item->commerce_warehouse_id,
++                'shipping_status' => $item->shipping_status,
++                'shipping_carrier' => $item->shipping_carrier,
++                'tracking_number' => $item->tracking_number,
++                'tracking_url' => $item->tracking_url,
+                 'unit_gross_cents' => $item->unit_gross_cents,
+                 'shipping_cents' => $item->shipping_cents,
+                 'net_cents' => $item->net_cents,
+diff --git a/app/Http/Resources/Api/V1/MarketplaceProductResource.php b/app/Http/Resources/Api/V1/MarketplaceProductResource.php
+index 0742fb9df..dc8c6ed28 100644
+--- a/app/Http/Resources/Api/V1/MarketplaceProductResource.php
++++ b/app/Http/Resources/Api/V1/MarketplaceProductResource.php
+@@ -51,7 +51,7 @@ public function toArray(Request $request): array
+             'features' => $this->features,
+             'product_attributes' => $this->product_attributes,
+             'attribute_options' => $this->attribute_options,
+-            'variants' => $this->variants,
++            'variants' => $product->variantsForCountry($country ?: null),
+             'image_url' => $this->image_url,
+             'gallery_images' => $this->gallery_images,
+             'category' => $this->category,
+diff --git a/app/Models/CommerceCartItem.php b/app/Models/CommerceCartItem.php
+index 40129bf9c..848e263af 100644
+--- a/app/Models/CommerceCartItem.php
++++ b/app/Models/CommerceCartItem.php
+@@ -10,6 +10,7 @@ class CommerceCartItem extends Model
+     use HasFactory;
+ 
+     protected $fillable = [
++        'variant_key',
+         'commerce_cart_id',
+         'marketplace_product_id',
+         'quantity',
+diff --git a/app/Models/CommerceOrder.php b/app/Models/CommerceOrder.php
+index 86c107193..131f17daa 100644
+--- a/app/Models/CommerceOrder.php
++++ b/app/Models/CommerceOrder.php
+@@ -2,6 +2,7 @@
+ 
+ namespace App\Models;
+ 
++use App\Services\CommerceInventoryReservationService;
+ use Illuminate\Database\Eloquent\Factories\HasFactory;
+ use Illuminate\Database\Eloquent\Model;
+ 
+@@ -67,6 +68,15 @@ class CommerceOrder extends Model
+         'access_token',
+     ];
+ 
++    protected static function booted(): void
++    {
++        static::updated(function (self $order) {
++            if ($order->wasChanged('status') && in_array($order->status, ['cancelled', 'canceled', 'failed'], true)) {
++                app(CommerceInventoryReservationService::class)->release($order);
++            }
++        });
++    }
++
+     protected function casts(): array
+     {
+         return [
+diff --git a/app/Models/CommerceOrderItem.php b/app/Models/CommerceOrderItem.php
+index fae85ff91..4f460f989 100644
+--- a/app/Models/CommerceOrderItem.php
++++ b/app/Models/CommerceOrderItem.php
+@@ -10,6 +10,9 @@ class CommerceOrderItem extends Model
+     use HasFactory;
+ 
+     protected $fillable = [
++        'variant_key',
++        'shipping_status', 'shipping_carrier', 'tracking_number', 'tracking_url', 'shipping_label_url',
++        'marketplace_product_inventory_id',
+         'commerce_order_id',
+         'shop_club_id',
+         'club_commission_cents',
+@@ -33,6 +36,7 @@ class CommerceOrderItem extends Model
+     protected function casts(): array
+     {
+         return [
++            'stock_reserved' => 'boolean',
+             'quantity' => 'integer',
+             'unit_gross_cents' => 'integer',
+             'shipping_cents' => 'integer',
+@@ -44,6 +48,19 @@ protected function casts(): array
+         ];
+     }
+ 
++    protected static function booted(): void
++    {
++        static::creating(function (self $item) {
++            if (! $item->marketplace_product_inventory_id) {
++                return;
++            }
++            $inventory = MarketplaceProductInventory::query()->lockForUpdate()->findOrFail($item->marketplace_product_inventory_id);
++            abort_unless($inventory->is_active && $inventory->availableQuantity() >= $item->quantity, 422, 'Nicht ausreichend Bestand am ausgewählten Standort.');
++            $inventory->increment('reserved_quantity', $item->quantity);
++            $item->stock_reserved = true;
++        });
++    }
++
+     public function order()
+     {
+         return $this->belongsTo(CommerceOrder::class, 'commerce_order_id');
+diff --git a/app/Models/CommerceWarehouse.php b/app/Models/CommerceWarehouse.php
+index 5c18add06..e324dbe03 100644
+--- a/app/Models/CommerceWarehouse.php
++++ b/app/Models/CommerceWarehouse.php
+@@ -19,11 +19,14 @@ class CommerceWarehouse extends Model
+         'address_line',
+         'is_active',
+         'sort_order',
++        'type',
++        'delivery_countries',
+     ];
+ 
+     protected function casts(): array
+     {
+         return [
++            'delivery_countries' => 'array',
+             'is_active' => 'boolean',
+             'sort_order' => 'integer',
+         ];
+diff --git a/app/Models/MarketplaceProduct.php b/app/Models/MarketplaceProduct.php
+index 5ffddfd11..671c0088a 100644
+--- a/app/Models/MarketplaceProduct.php
++++ b/app/Models/MarketplaceProduct.php
+@@ -2,8 +2,10 @@
+ 
+ namespace App\Models;
+ 
++use App\Services\PlanFeatureService;
+ use Illuminate\Database\Eloquent\Factories\HasFactory;
+ use Illuminate\Database\Eloquent\Model;
++use Illuminate\Validation\ValidationException;
+ 
+ class MarketplaceProduct extends Model
+ {
+@@ -20,6 +22,7 @@ class MarketplaceProduct extends Model
+         'product_attributes',
+         'attribute_options',
+         'variants',
++        'shipping_rules',
+         'teamwear_supplier',
+         'teamwear_funded_share_cents',
+         'teamwear_personalization_rules',
+@@ -64,6 +67,7 @@ protected function casts(): array
+             'product_attributes' => 'array',
+             'attribute_options' => 'array',
+             'variants' => 'array',
++            'shipping_rules' => 'array',
+             'teamwear_funded_share_cents' => 'integer',
+             'teamwear_personalization_rules' => 'array',
+             'gallery_images' => 'array',
+@@ -81,6 +85,17 @@ protected function casts(): array
+         ];
+     }
+ 
++    protected static function booted(): void
++    {
++        static::saving(function (self $product) {
++            if ($product->exists && $product->shipping_rules !== null && ! $product->isDigitalDelivery()) {
++                $product->manages_stock = true;
++                $product->stock_quantity = $product->inventories()->where('is_active', true)->sum('stock_quantity');
++                $product->available_countries = null;
++            }
++        });
++    }
++
+     public function user()
+     {
+         return $this->belongsTo(User::class);
+@@ -89,7 +104,7 @@ public function user()
+     public function shopAcceptsOrders(): bool
+     {
+         return ! $this->is_club_shop_product || ($this->club
+-            && app(\App\Services\PlanFeatureService::class)->allows($this->club, 'club_commerce'));
++            && app(PlanFeatureService::class)->allows($this->club, 'club_commerce'));
+     }
+ 
+     public function club()
+@@ -127,6 +142,62 @@ public function wishlists()
+         return $this->hasMany(MarketplaceProductWishlist::class);
+     }
+ 
++    public function getVariantsAttribute($value): array
++    {
++        if ($this->product_type !== 'variable') {
++            return json_decode($value ?: '[]', true) ?: [];
++        }
++
++        return array_map(function ($variant) {
++            $attributes = collect($variant['attributes'] ?? [])->sortBy('name')->values()->all();
++            $variant['key'] = hash('sha256', json_encode($attributes));
++
++            return $variant;
++        }, json_decode($value ?: '[]', true) ?: []);
++    }
++
++    public function variantsForCountry(?string $country = null): array
++    {
++        if ($this->product_type !== 'variable' || ! $this->manages_stock || ! $this->inventories()->exists()) {
++            return $this->variants;
++        }
++
++        return array_map(fn ($variant) => [...$variant, 'stock_quantity' => $this->forVariant($variant['key'])->sellableStockForCountry($country)], $this->variants);
++    }
++
++    public function forVariant(?string $key): self
++    {
++        $copy = clone $this;
++        $key = (string) $key;
++        if ($this->getAttribute('selected_variant_key') === $key) {
++            return $copy;
++        }
++        if ($this->product_type === 'variable' && $this->variants !== []) {
++            $variant = collect($this->variants)->firstWhere('key', $key);
++            if (! $variant) {
++                throw ValidationException::withMessages(['variant_key' => 'Bitte eine gültige Variante auswählen.']);
++            }
++            $copy->price_cents = $variant['price_cents'] ?? $this->price_cents;
++            $copy->sku = $variant['sku'] ?? $this->sku;
++            $copy->title = $this->title.' – '.collect($variant['attributes'])->pluck('value')->implode(' / ');
++            $copy->stock_quantity = $variant['stock_quantity'] ?? 0;
++        } elseif ($key !== '') {
++            throw ValidationException::withMessages(['variant_key' => 'Ungültige Variante.']);
++        }
++        $copy->setAttribute('selected_variant_key', $key);
++
++        return $copy;
++    }
++
++    public function adjustLegacyVariantStock(string $key, int $delta): void
++    {
++        $variants = $this->variants;
++        $index = array_search($key, array_column($variants, 'key'), true);
++        abort_if($index === false || (int) ($variants[$index]['stock_quantity'] ?? 0) + $delta < 0, 422, 'Variante nicht ausreichend auf Lager.');
++        $variants[$index]['stock_quantity'] = (int) ($variants[$index]['stock_quantity'] ?? 0) + $delta;
++        $this->forceFill(['variants' => $variants, 'stock_quantity' => array_sum(array_column($variants, 'stock_quantity'))])->save();
++    }
++
+     public function isDigitalDelivery(): bool
+     {
+         return in_array($this->offer_type, ['online_course', 'training_plan'], true)
+@@ -141,26 +212,16 @@ public function sellableStockForCountry(?string $country = null): int
+             return PHP_INT_MAX;
+         }
+ 
+-        if ($this->relationLoaded('inventories')) {
+-            $inventories = $this->inventories
+-                ->where('is_active', true)
+-                ->when($country !== '', fn ($items) => $items->where('country_code', $country));
+-
+-            if ($inventories->isNotEmpty()) {
+-                return $inventories->sum(fn (MarketplaceProductInventory $inventory) => $inventory->availableQuantity());
+-            }
+-
+-            if ($this->inventories()->exists()) {
+-                return 0;
+-            }
+-        } elseif ($this->inventories()->exists()) {
+-            $query = $this->inventories()->where('is_active', true);
+-
++        if ($this->inventories()->exists()) {
++            $query = $this->inventories()->where('is_active', true)->whereHas('warehouse', fn ($q) => $q->where('is_active', true));
+             if ($country !== '') {
+-                $query->where('country_code', $country);
++                $query->servingCountry($country);
++            }
++            if ($this->getAttribute('selected_variant_key') !== null) {
++                $query->where('variant_key', $this->getAttribute('selected_variant_key'));
+             }
+ 
+-            return (int) $query->selectRaw('COALESCE(SUM(stock_quantity - reserved_quantity), 0) as available_quantity')->value('available_quantity');
++            return $query->get()->sum(fn ($inventory) => $inventory->availableQuantity());
+         }
+ 
+         return max(0, (int) $this->stock_quantity);
+@@ -173,12 +234,15 @@ public function isAvailableForCountry(?string $country = null): bool
+         }
+ 
+         $country = strtoupper((string) $country);
++        if ($country !== '' && $this->shipping_rules && ! collect($this->shipping_rules)->contains(fn ($rule) => in_array($country, $rule['countries'], true))) {
++            return false;
++        }
+         $countries = collect($this->available_countries ?: [])
+             ->map(fn ($value) => strtoupper((string) $value))
+             ->filter()
+             ->values();
+ 
+-        if ($country !== '' && $countries->isNotEmpty() && ! $countries->contains($country)) {
++        if (! $this->inventories()->exists() && $country !== '' && $countries->isNotEmpty() && ! $countries->contains($country)) {
+             return false;
+         }
+ 
+diff --git a/app/Models/MarketplaceProductInventory.php b/app/Models/MarketplaceProductInventory.php
+index 727d294dc..0218d887c 100644
+--- a/app/Models/MarketplaceProductInventory.php
++++ b/app/Models/MarketplaceProductInventory.php
+@@ -11,6 +11,7 @@ class MarketplaceProductInventory extends Model
+     use HasFactory;
+ 
+     protected $fillable = [
++        'variant_key',
+         'marketplace_product_id',
+         'commerce_warehouse_id',
+         'country_code',
+@@ -46,10 +47,20 @@ public function scopeAvailableForCountry(Builder $query, string $country): Build
+     {
+         return $query
+             ->where('is_active', true)
+-            ->where('country_code', strtoupper($country))
++            ->servingCountry($country)
+             ->whereColumn('stock_quantity', '>', 'reserved_quantity');
+     }
+ 
++    public function scopeServingCountry(Builder $query, string $country): Builder
++    {
++        return $query->whereHas('warehouse', fn ($warehouse) => $warehouse->where('is_active', true))
++            ->where(function ($destinations) use ($country) {
++                $destinations->whereHas('warehouse', fn ($warehouse) => $warehouse->whereJsonContains('delivery_countries', strtoupper($country)))
++                    ->orWhere(fn ($legacy) => $legacy->where('country_code', strtoupper($country))
++                        ->whereHas('warehouse', fn ($warehouse) => $warehouse->whereNull('delivery_countries')));
++            });
++    }
++
+     public function availableQuantity(): int
+     {
+         return max(0, (int) $this->stock_quantity - (int) $this->reserved_quantity);
+diff --git a/app/Providers/AppServiceProvider.php b/app/Providers/AppServiceProvider.php
+index e24e3852f..11fc633c6 100644
+--- a/app/Providers/AppServiceProvider.php
++++ b/app/Providers/AppServiceProvider.php
+@@ -84,6 +84,7 @@ class AppServiceProvider extends ServiceProvider
+      */
+     public function register(): void
+     {
++        $this->app->bind(\App\Services\Shipping\ShippingProvider::class, \App\Services\Shipping\ManualShippingProvider::class);
+         $this->app->scoped(RequestPerformanceTracker::class);
+     }
+ 
+diff --git a/app/Services/CommerceCartService.php b/app/Services/CommerceCartService.php
+index 5923286c4..7a008872a 100644
+--- a/app/Services/CommerceCartService.php
++++ b/app/Services/CommerceCartService.php
+@@ -25,6 +25,7 @@ public function cartFor(User $user): CommerceCart
+     public function resourceFor(User $user, array $shippingAddress, array $customer = [], ?string $couponCode = null): array
+     {
+         $cart = $this->cartFor($user)->load('items.product');
++
+         return $this->resourceForCart($cart, $shippingAddress, $customer, $couponCode);
+     }
+ 
+@@ -58,6 +59,7 @@ public function resourceForCart(CommerceCart $cart, array $shippingAddress, arra
+                 return [
+                     'id' => $item->id,
+                     'quantity' => (int) $summaryItem['quantity'],
++                    'variant_key' => $item->variant_key,
+                     'line_total_cents' => (int) ($quote['item_gross_cents'] ?? ((int) $product->price_cents * (int) $summaryItem['quantity'])),
+                     'product' => [
+                         'id' => $product->id,
+@@ -90,7 +92,7 @@ public function quote(CommerceCart $cart, array $shippingAddress, array $custome
+         $taxRate = 0.0;
+ 
+         foreach ($cart->items as $cartItem) {
+-            $product = $cartItem->product;
++            $product = $cartItem->product?->forVariant($cartItem->variant_key);
+             $quantity = max(1, (int) $cartItem->quantity);
+             if (! $product || $product->status !== 'published' || ! $this->hasSellableStock($product, $country, $quantity)) {
+                 continue;
+@@ -101,6 +103,7 @@ public function quote(CommerceCart $cart, array $shippingAddress, array $custome
+                 ...$shippingAddress,
+                 'origin_country' => $fulfillmentInventory?->warehouse?->country_code,
+             ], $customer);
++            $quote['variant_key'] = $cartItem->variant_key ?? '';
+             $quote['item_gross_cents'] *= $quantity;
+             $quote['item_net_cents'] *= $quantity;
+             $quote['item_tax_cents'] *= $quantity;
+@@ -109,6 +112,7 @@ public function quote(CommerceCart $cart, array $shippingAddress, array $custome
+             $quote['tax_cents'] = ($quote['item_tax_cents'] ?? 0) + ($quote['shipping_tax_cents'] ?? 0);
+             $quote['fulfillment_inventory'] = $fulfillmentInventory ? [
+                 'id' => $fulfillmentInventory->id,
++                'variant_key' => $cartItem->variant_key,
+                 'commerce_warehouse_id' => $fulfillmentInventory->commerce_warehouse_id,
+                 'country_code' => $fulfillmentInventory->country_code,
+             ] : null;
+@@ -226,6 +230,10 @@ public function hasSellableStock(MarketplaceProduct $product, ?string $country =
+             return true;
+         }
+ 
++        if ($product->inventories()->exists()) {
++            return $this->fulfillmentInventoryFor($product, $country, $quantity) !== null;
++        }
++
+         return $product->sellableStockForCountry($country) >= max(1, $quantity);
+     }
+ 
+@@ -238,6 +246,7 @@ public function fulfillmentInventoryFor(MarketplaceProduct $product, ?string $co
+         return $product->inventories()
+             ->with('warehouse:id,name,country_code,city,postal_code')
+             ->availableForCountry(strtoupper((string) ($country ?: 'DE')))
++            ->when($product->getAttribute('selected_variant_key') !== null, fn ($q) => $q->where('variant_key', $product->getAttribute('selected_variant_key')))
+             ->orderBy('lead_time_days')
+             ->orderBy('id')
+             ->get()
+diff --git a/app/Services/CommerceCatalogService.php b/app/Services/CommerceCatalogService.php
+index 3a154b998..dd86df1ca 100644
+--- a/app/Services/CommerceCatalogService.php
++++ b/app/Services/CommerceCatalogService.php
+@@ -100,7 +100,7 @@ private function products(int $limit, string $country, string $search, string $s
+                             ->where(function (Builder $query) use ($country): void {
+                                 $query->whereHas('inventories', fn (Builder $inventory) => $inventory
+                                     ->where('is_active', true)
+-                                    ->where('country_code', $country)
++                                    ->servingCountry($country)
+                                     ->whereColumn('stock_quantity', '>', 'reserved_quantity'))
+                                     ->orWhere(function (Builder $legacy): void {
+                                         $legacy->whereDoesntHave('inventories')
+diff --git a/app/Services/MarketplacePricingService.php b/app/Services/MarketplacePricingService.php
+index 33252859b..88c82d13f 100644
+--- a/app/Services/MarketplacePricingService.php
++++ b/app/Services/MarketplacePricingService.php
+@@ -2,9 +2,9 @@
+ 
+ namespace App\Services;
+ 
++use App\Models\CommercePriceListItem;
+ use App\Models\CommerceShippingRate;
+ use App\Models\CommerceTaxRate;
+-use App\Models\CommercePriceListItem;
+ use App\Models\Event;
+ use App\Models\EventCommerceAssortment;
+ use App\Models\MarketplaceProduct;
+@@ -13,6 +13,7 @@
+ use App\Support\VisitorCountry;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\Schema;
++use Illuminate\Validation\ValidationException;
+ 
+ class MarketplacePricingService
+ {
+@@ -356,6 +357,17 @@ private function shippingProfile(MarketplaceProduct $product, ?string $country,
+         $originCountry = strtoupper((string) $originCountry);
+         $postalCode = preg_replace('/\s+/', '', (string) $postalCode);
+ 
++        if ($product->shipping_rules) {
++            $rule = collect($product->shipping_rules)
++                ->filter(fn ($rule) => in_array($country, $rule['countries'], true))
++                ->sortBy(fn ($rule) => count($rule['countries']))->first();
++            if (! $rule) {
++                throw ValidationException::withMessages(['shipping_country' => 'Dieser Artikel wird nicht in das gewählte Land geliefert.']);
++            }
++
++            return ['name' => $rule['name'], 'amount_cents' => $rule['amount_cents'], 'currency' => $product->currency ?: $currency];
++        }
++
+         $rate = collect($this->shippingRates())
+             ->first(function (array $rate) use ($country, $postalCode, $originCountry) {
+                 $matchesOrigin = blank($rate['origin_country_code'])
+diff --git a/app/Support/MarketplaceProviderSummary.php b/app/Support/MarketplaceProviderSummary.php
+index c14cf605c..27f138c68 100644
+--- a/app/Support/MarketplaceProviderSummary.php
++++ b/app/Support/MarketplaceProviderSummary.php
+@@ -127,16 +127,9 @@ private static function activeInventories(MarketplaceProduct $product, ?string $
+     {
+         $country = strtoupper((string) $country);
+ 
+-        if ($product->relationLoaded('inventories')) {
+-            return $product->inventories
+-                ->where('is_active', true)
+-                ->when($country !== '', fn ($items) => $items->where('country_code', $country))
+-                ->values();
+-        }
+-
+         return $product->inventories()
+             ->where('is_active', true)
+-            ->when($country !== '', fn ($query) => $query->where('country_code', $country))
++            ->when($country !== '', fn ($query) => $query->servingCountry($country))
+             ->get();
+     }
+ 
+diff --git a/mobile/airmius_mobile/lib/core/airmius_api_client.dart b/mobile/airmius_mobile/lib/core/airmius_api_client.dart
+index 3936387f4..5ef58c5ea 100644
+--- a/mobile/airmius_mobile/lib/core/airmius_api_client.dart
++++ b/mobile/airmius_mobile/lib/core/airmius_api_client.dart
+@@ -4470,6 +4470,34 @@ class AirmiusApiClient {
+   Future<AirmiusJson> removeCommerceWishlist(int productId) =>
+       _json('DELETE', '/api/v1/commerce/products/$productId/wishlist');
+ 
++  Future<AirmiusJson> shipCommerceProductItem(
++    int productId,
++    int itemId,
++    AirmiusJson body, {
++    int? clubId,
++  }) => _json(
++    'PATCH',
++    '/api/v1/commerce/seller/products/$productId/shipments/$itemId',
++    body: {...body, if (clubId != null) 'club_id': clubId},
++  );
++
++  Future<AirmiusJson> commerceProductLogistics(int productId, {int? clubId}) =>
++      _json(
++        'GET',
++        '/api/v1/commerce/seller/products/$productId/logistics',
++        query: {if (clubId != null) 'club_id': '$clubId'},
++      );
++
++  Future<AirmiusJson> saveCommerceProductLogistics(
++    int productId,
++    AirmiusJson body, {
++    int? clubId,
++  }) => _json(
++    'PUT',
++    '/api/v1/commerce/seller/products/$productId/logistics',
++    body: {...body, if (clubId != null) 'club_id': clubId},
++  );
++
+   Future<AirmiusJson> commerceCart({
+     String? couponCode,
+     String? shippingCountry,
+@@ -4502,12 +4530,15 @@ class AirmiusApiClient {
+     },
+   );
+ 
+-  Future<AirmiusJson> addCommerceCartItem(int productId, {int quantity = 1}) =>
+-      _json(
+-        'POST',
+-        '/api/v1/commerce/cart/items/$productId',
+-        body: {'quantity': quantity},
+-      );
++  Future<AirmiusJson> addCommerceCartItem(
++    int productId, {
++    int quantity = 1,
++    String variantKey = '',
++  }) => _json(
++    'POST',
++    '/api/v1/commerce/cart/items/$productId',
++    body: {'quantity': quantity, 'variant_key': variantKey},
++  );
+ 
+   Future<AirmiusJson> updateCommerceCartItem(
+     int itemId, {
+diff --git a/mobile/airmius_mobile/lib/core/guest_marketplace_transport.dart b/mobile/airmius_mobile/lib/core/guest_marketplace_transport.dart
+index d8c586a1f..3d9bb845c 100644
+--- a/mobile/airmius_mobile/lib/core/guest_marketplace_transport.dart
++++ b/mobile/airmius_mobile/lib/core/guest_marketplace_transport.dart
+@@ -31,9 +31,17 @@ class GuestMarketplaceTransport implements AirmiusApiTransport {
+     ),
+   );
+ 
++  final Map<int, AirmiusJson> _variants = {};
++  int _nextVariantId = -1;
++
+   List<AirmiusJson> _entries(Map<int, int> items) => [
+     for (final entry in items.entries)
+-      {'product_id': entry.key, 'quantity': entry.value},
++      {
++        'product_id': _variants[entry.key]?['product_id'] ?? entry.key,
++        'variant_key': _variants[entry.key]?['variant_key'] ?? '',
++        'cart_item_id': entry.key,
++        'quantity': entry.value,
++      },
+   ];
+ 
+   AirmiusJson _guestOrder(AirmiusJson order) => {
+@@ -151,9 +159,20 @@ class GuestMarketplaceTransport implements AirmiusApiTransport {
+     }
+     if (path.startsWith('/api/v1/commerce/cart')) {
+       final proposed = Map<int, int>.from(_items);
+-      final match = RegExp(r'/items/(\d+)$').firstMatch(path);
++      final match = RegExp(r'/items/(-?\d+)$').firstMatch(path);
+       if (match != null) {
+-        final id = int.parse(match[1]!);
++        var id = int.parse(match[1]!);
++        final variant = request.body?['variant_key'] as String? ?? '';
++        if (request.method == 'POST' && variant.isNotEmpty) {
++          final existing = _variants.entries.where(
++            (e) =>
++                e.value['product_id'] == id &&
++                e.value['variant_key'] == variant,
++          );
++          final productId = id;
++          id = existing.isEmpty ? _nextVariantId-- : existing.first.key;
++          _variants[id] = {'product_id': productId, 'variant_key': variant};
++        }
+         final quantity = request.body?['quantity'] as int? ?? 1;
+         if (request.method == 'DELETE') {
+           proposed.remove(id);
+diff --git a/mobile/airmius_mobile/lib/screens/admin_commerce_operations_screen.dart b/mobile/airmius_mobile/lib/screens/admin_commerce_operations_screen.dart
+index c65aa9fdb..fc9756439 100644
+--- a/mobile/airmius_mobile/lib/screens/admin_commerce_operations_screen.dart
++++ b/mobile/airmius_mobile/lib/screens/admin_commerce_operations_screen.dart
+@@ -2,6 +2,7 @@ import 'dart:convert';
+ 
+ import 'package:file_picker/file_picker.dart';
+ import 'package:flutter/material.dart';
++import 'product_logistics_screen.dart';
+ import 'website_project_screen.dart';
+ import '../core/website_project_copy.dart';
+ import '../widgets/commerce_payment_confirmation.dart';
+@@ -779,6 +780,21 @@ class _AdminCommerceOperationsScreenState
+                   icon: const Icon(Icons.edit_outlined),
+                   label: Text(t('common.edit')),
+                 ),
++                OutlinedButton.icon(
++                  onPressed: () async {
++                    await Navigator.of(context).push(
++                      MaterialPageRoute(
++                        builder: (_) => ProductLogisticsScreen(
++                          client: _client,
++                          productId: _int(product['id']),
++                        ),
++                      ),
++                    );
++                    if (mounted) _reload();
++                  },
++                  icon: const Icon(Icons.warehouse_outlined),
++                  label: const Text('Bestand und Versand'),
++                ),
+                 if (_bool(product['manages_stock']))
+                   OutlinedButton.icon(
+                     onPressed: _busy ? null : () => _adjustStock(product),
+diff --git a/mobile/airmius_mobile/lib/screens/commerce_center_screen.dart b/mobile/airmius_mobile/lib/screens/commerce_center_screen.dart
+index ae7e16a35..44dff8087 100644
+--- a/mobile/airmius_mobile/lib/screens/commerce_center_screen.dart
++++ b/mobile/airmius_mobile/lib/screens/commerce_center_screen.dart
+@@ -1,4 +1,5 @@
+ import 'package:flutter/material.dart';
++import 'product_logistics_screen.dart';
+ import 'website_project_screen.dart';
+ import '../core/website_project_copy.dart';
+ import '../widgets/marketplace_taxonomy_fields.dart';
+@@ -463,6 +464,18 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
+               child: _ProductCard(
+                 product: product,
+                 onEdit: () => _showProduct(product),
++                onLogistics: () async {
++                  final saved = await Navigator.of(context).push<bool>(
++                    MaterialPageRoute(
++                      builder: (_) => ProductLogisticsScreen(
++                        client: _client,
++                        productId: _int(product['id']),
++                        clubId: widget.clubId,
++                      ),
++                    ),
++                  );
++                  if (saved == true && mounted) _reload();
++                },
+                 onStatus: (status) => _run(() async {
+                   await _client.updateCommerceSellerProductStatus(
+                     _int(product['id']),
+@@ -1568,10 +1581,12 @@ class _ProductCard extends StatelessWidget {
+     required this.onEdit,
+     required this.onStatus,
+     required this.onDelete,
++    required this.onLogistics,
+   });
+ 
+   final Map<String, dynamic> product;
+   final VoidCallback onEdit;
++  final VoidCallback onLogistics;
+   final ValueChanged<String> onStatus;
+   final VoidCallback onDelete;
+ 
+@@ -1652,6 +1667,11 @@ class _ProductCard extends StatelessWidget {
+             spacing: 8,
+             runSpacing: 8,
+             children: [
++              OutlinedButton.icon(
++                onPressed: onLogistics,
++                icon: const Icon(Icons.warehouse_outlined),
++                label: const Text('Bestand und Versand'),
++              ),
+               OutlinedButton.icon(
+                 onPressed: onEdit,
+                 icon: Icon(Icons.edit_outlined),
+diff --git a/mobile/airmius_mobile/lib/screens/marketplace_screen.dart b/mobile/airmius_mobile/lib/screens/marketplace_screen.dart
+index d7431d139..32ef978d3 100644
+--- a/mobile/airmius_mobile/lib/screens/marketplace_screen.dart
++++ b/mobile/airmius_mobile/lib/screens/marketplace_screen.dart
+@@ -389,21 +389,35 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    return Scaffold(
+-      backgroundColor: _marketBackground,
+-      body: SafeArea(
+-        child: FutureBuilder<_MarketplaceBundle>(
+-          future: _bundleFuture,
+-          builder: (context, snapshot) {
+-            if (_bundle != null) return _buildContent(_bundle!);
+-            if (snapshot.connectionState == ConnectionState.waiting) {
+-              return const _MarketLoading();
+-            }
+-            if (snapshot.hasError) {
+-              return _MarketError(error: snapshot.error, onRetry: _reload);
+-            }
+-            return _buildContent(snapshot.data ?? const _MarketplaceBundle());
+-          },
++    return PopScope(
++      canPop: _section == 'products',
++      onPopInvokedWithResult: (didPop, result) {
++        if (!didPop) setState(() => _section = 'products');
++      },
++      child: Scaffold(
++        backgroundColor: _marketBackground,
++        appBar: _section == 'products'
++            ? null
++            : AppBar(
++                leading: BackButton(
++                  onPressed: () => setState(() => _section = 'products'),
++                ),
++                title: Text(AirmiusScope.of(context).t('market.title')),
++              ),
++        body: SafeArea(
++          child: FutureBuilder<_MarketplaceBundle>(
++            future: _bundleFuture,
++            builder: (context, snapshot) {
++              if (_bundle != null) return _buildContent(_bundle!);
++              if (snapshot.connectionState == ConnectionState.waiting) {
++                return const _MarketLoading();
++              }
++              if (snapshot.hasError) {
++                return _MarketError(error: snapshot.error, onRetry: _reload);
++              }
++              return _buildContent(snapshot.data ?? const _MarketplaceBundle());
++            },
++          ),
+         ),
+       ),
+     );
+@@ -778,13 +792,32 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
+     bool showSuccessMessage = true,
+   }) async {
+     final t = AirmiusScope.of(context).t;
+-    return _runCart(
++    if (_marketMaps(product['variants']).isNotEmpty &&
++        _marketText(product['selected_variant_key']).isEmpty) {
++      await _openProduct(product);
++      return false;
++    }
++    final added = await _runCart(
+       () => _client.addCommerceCartItem(
+         _marketInt(product['id']),
+         quantity: quantity,
++        variantKey: _marketText(product['selected_variant_key']),
+       ),
+-      successMessage: showSuccessMessage ? t('market.cartAdded') : null,
+     );
++    if (added && mounted && showSuccessMessage) {
++      ScaffoldMessenger.of(context)
++        ..hideCurrentSnackBar()
++        ..showSnackBar(
++          SnackBar(
++            content: Text(t('market.cartAdded')),
++            action: SnackBarAction(
++              label: t('market.cart'),
++              onPressed: () => setState(() => _section = 'cart'),
++            ),
++          ),
++        );
++    }
++    return added;
+   }
+ 
+   Future<void> _updateCartQuantity(int itemId, int quantity) async {
+@@ -802,24 +835,37 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
+   }
+ 
+   Future<void> _openProduct(JsonMap product) async {
+-    await showModalBottomSheet<void>(
+-      context: context,
+-      isScrollControlled: true,
+-      useSafeArea: true,
+-      backgroundColor: airmiusSurfaceColor(context),
+-      builder: (_) => _ProductDetailSheet(
+-        client: _client,
+-        initialProduct: product,
+-        onAddToCart: (item, quantity) =>
+-            _addToCart(item, quantity: quantity, showSuccessMessage: false),
+-        onToggleWishlist: _toggleWishlist,
+-        onChanged: _reload,
++    final openCart = await Navigator.of(context).push<bool>(
++      MaterialPageRoute(
++        builder: (_) => _MarketplaceProductPage(
++          client: _client,
++          initialProduct: product,
++          onAddToCart: (item, quantity) =>
++              _addToCart(item, quantity: quantity, showSuccessMessage: false),
++          onToggleWishlist: _toggleWishlist,
++          onChanged: _reload,
++        ),
+       ),
+     );
++    if (openCart == true && mounted) setState(() => _section = 'cart');
+   }
+ 
+   Future<void> _openCheckout(_MarketplaceBundle bundle) async {
+     if (_marketMaps(bundle.cart['items']).isEmpty) return;
++    JsonMap checkout;
++    try {
++      final response = await _client.commerceCart();
++      if (!mounted) return;
++      checkout = _marketMap(response['data']);
++      final current = _bundle;
++      if (current != null) _commitBundle(current.copyWith(checkout: checkout));
++    } on AirmiusApiException catch (error) {
++      if (mounted) _toast(error.userMessage);
++      return;
++    } catch (_) {
++      if (mounted) _toast(AirmiusScope.of(context).t('common.errorDetails'));
++      return;
++    }
+     final order = await showModalBottomSheet<JsonMap>(
+       context: context,
+       isScrollControlled: true,
+@@ -828,7 +874,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
+       builder: (_) => _CheckoutSheet(
+         client: _client,
+         cart: bundle.cart,
+-        checkout: bundle.checkout,
++        checkout: checkout,
+         guest: widget.guest,
+       ),
+     );
+@@ -1756,8 +1802,8 @@ class _ProductImage extends StatelessWidget {
+   }
+ }
+ 
+-class _ProductDetailSheet extends StatefulWidget {
+-  const _ProductDetailSheet({
++class _MarketplaceProductPage extends StatefulWidget {
++  const _MarketplaceProductPage({
+     required this.client,
+     required this.initialProduct,
+     required this.onAddToCart,
+@@ -1772,14 +1818,16 @@ class _ProductDetailSheet extends StatefulWidget {
+   final VoidCallback onChanged;
+ 
+   @override
+-  State<_ProductDetailSheet> createState() => _ProductDetailSheetState();
++  State<_MarketplaceProductPage> createState() =>
++      _MarketplaceProductPageState();
+ }
+ 
+-class _ProductDetailSheetState extends State<_ProductDetailSheet> {
++class _MarketplaceProductPageState extends State<_MarketplaceProductPage> {
+   Future<_ProductBundle>? _future;
+   int _quantity = 1;
+   bool _busy = false;
+   bool _cartAdded = false;
++  String? _variantKey;
+   bool? _wishlistSaved;
+   bool _reviewSaved = false;
+ 
+@@ -1824,394 +1872,450 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
+   @override
+   Widget build(BuildContext context) {
+     final t = AirmiusScope.of(context).t;
+-    return DraggableScrollableSheet(
+-      expand: false,
+-      initialChildSize: .92,
+-      minChildSize: .55,
+-      maxChildSize: .96,
+-      builder: (context, controller) => FutureBuilder<_ProductBundle>(
+-        future: _future,
+-        builder: (context, snapshot) {
+-          if (snapshot.connectionState == ConnectionState.waiting) {
+-            return Center(child: CircularProgressIndicator());
+-          }
+-          if (snapshot.hasError) {
+-            return _SheetError(error: snapshot.error, onRetry: _reload);
+-          }
+-          final bundle =
+-              snapshot.data ??
+-              _ProductBundle(product: widget.initialProduct, reviews: const []);
+-          final product = bundle.product;
+-          final saved = _wishlistSaved ?? _isWishlisted(product);
+-          final availability = _marketMap(product['availability']);
+-          final returnPolicy = _marketMap(product['return_policy']);
+-          final fulfillment = _marketMap(product['fulfillment']);
+-          final provider = _marketMap(product['provider_profile']);
+-          final reviewSummary = _marketMap(product['review_summary']);
+-          final variants = _marketMaps(product['variants']);
+-          final gallery = <String>{
+-            ..._marketStrings(product['gallery_images']),
+-            ?_marketNullableText(product['image_url']),
+-          }.map(resolveAirmiusImageUrl).whereType<String>().toList();
+-          final available = _marketBool(availability['is_available']);
+-
+-          return ListView(
+-            controller: controller,
+-            padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
+-            children: [
+-              Row(
+-                children: [
+-                  Expanded(
+-                    child: Text(
+-                      _marketText(
+-                        product['title'],
+-                        fallback: t('market.untitledProduct'),
+-                      ),
+-                      style: TextStyle(
+-                        color: airmiusTextColor(context),
+-                        fontSize: 24,
+-                        fontWeight: FontWeight.w900,
++    return Scaffold(
++      appBar: AppBar(title: Text(t('market.title'))),
++      body: SafeArea(
++        child: FutureBuilder<_ProductBundle>(
++          future: _future,
++          builder: (context, snapshot) {
++            if (snapshot.connectionState == ConnectionState.waiting) {
++              return Center(child: CircularProgressIndicator());
++            }
++            if (snapshot.hasError) {
++              return _SheetError(error: snapshot.error, onRetry: _reload);
++            }
++            final bundle =
++                snapshot.data ??
++                _ProductBundle(
++                  product: widget.initialProduct,
++                  reviews: const [],
++                );
++            final product = bundle.product;
++            final saved = _wishlistSaved ?? _isWishlisted(product);
++            final availability = _marketMap(product['availability']);
++            final returnPolicy = _marketMap(product['return_policy']);
++            final fulfillment = _marketMap(product['fulfillment']);
++            final provider = _marketMap(product['provider_profile']);
++            final reviewSummary = _marketMap(product['review_summary']);
++            final variants = _marketMaps(product['variants']);
++            final selectedVariant = variants
++                .where((v) => v['key'] == _variantKey)
++                .firstOrNull;
++            final gallery = <String>{
++              ..._marketStrings(product['gallery_images']),
++              ?_marketNullableText(product['image_url']),
++            }.map(resolveAirmiusImageUrl).whereType<String>().toList();
++            final available = _marketBool(availability['is_available']);
++
++            return ListView(
++              padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
++              children: [
++                Row(
++                  children: [
++                    Expanded(
++                      child: Text(
++                        _marketText(
++                          product['title'],
++                          fallback: t('market.untitledProduct'),
++                        ),
++                        style: TextStyle(
++                          color: airmiusTextColor(context),
++                          fontSize: 24,
++                          fontWeight: FontWeight.w900,
++                        ),
+                       ),
+                     ),
+-                  ),
+-                  _WishlistButton(
+-                    saved: saved,
+-                    onPressed: _busy
+-                        ? null
+-                        : () => _toggleWishlist(product, saved),
+-                  ),
+-                  IconButton(
+-                    tooltip: t('close'),
+-                    onPressed: () => Navigator.pop(context),
+-                    icon: Icon(Icons.close),
+-                  ),
+-                ],
+-              ),
+-              const SizedBox(height: 12),
+-              if (gallery.isNotEmpty)
+-                SizedBox(
+-                  height: 220,
+-                  child: PageView(
+-                    children: [
+-                      for (final image in gallery)
+-                        ClipRRect(
+-                          borderRadius: BorderRadius.circular(22),
+-                          child: Image.network(
+-                            image,
+-                            fit: BoxFit.cover,
+-                            errorBuilder: (_, _, _) => ColoredBox(
+-                              color: airmiusSurfaceSoftColor(context),
+-                              child: Icon(Icons.broken_image_outlined),
++                    _WishlistButton(
++                      saved: saved,
++                      onPressed: _busy
++                          ? null
++                          : () => _toggleWishlist(product, saved),
++                    ),
++                    IconButton(
++                      tooltip: t('close'),
++                      onPressed: () => Navigator.pop(context),
++                      icon: Icon(Icons.close),
++                    ),
++                  ],
++                ),
++                const SizedBox(height: 12),
++                if (gallery.isNotEmpty)
++                  SizedBox(
++                    height: 220,
++                    child: PageView(
++                      children: [
++                        for (final image in gallery)
++                          ClipRRect(
++                            borderRadius: BorderRadius.circular(22),
++                            child: Image.network(
++                              image,
++                              fit: BoxFit.cover,
++                              errorBuilder: (_, _, _) => ColoredBox(
++                                color: airmiusSurfaceSoftColor(context),
++                                child: Icon(Icons.broken_image_outlined),
++                              ),
+                             ),
+                           ),
+-                        ),
+-                    ],
+-                  ),
+-                )
+-              else
+-                Center(child: _ProductImage(url: null, size: 150)),
+-              const SizedBox(height: 16),
+-              Row(
+-                children: [
+-                  Expanded(
+-                    child: Text(
+-                      _price(
+-                        context,
+-                        _marketInt(product['price_cents']),
+-                        _marketText(product['currency'], fallback: 'EUR'),
+-                      ),
+-                      style: TextStyle(
+-                        color: Theme.of(context).colorScheme.secondary,
+-                        fontSize: 23,
+-                        fontWeight: FontWeight.w900,
+-                      ),
+-                    ),
+-                  ),
+-                  if (_marketInt(reviewSummary['rating_count']) > 0)
+-                    StatusPill(
+-                      '★ ${reviewSummary['rating_avg']} (${reviewSummary['rating_count']})',
+-                      color: Theme.of(context).colorScheme.tertiary,
++                      ],
+                     ),
+-                ],
+-              ),
+-              const SizedBox(height: 12),
+-              AirmiusPanel(
+-                child: Row(
++                  )
++                else
++                  Center(child: _ProductImage(url: null, size: 150)),
++                const SizedBox(height: 16),
++                Row(
+                   children: [
+-                    Icon(Icons.storefront_outlined),
+-                    const SizedBox(width: 11),
+                     Expanded(
+-                      child: Column(
+-                        crossAxisAlignment: CrossAxisAlignment.start,
+-                        children: [
+-                          Text(
+-                            _marketText(
+-                              provider['display_name'],
+-                              fallback: t('market.provider'),
+-                            ),
+-                            style: TextStyle(
+-                              color: airmiusTextColor(context),
+-                              fontWeight: FontWeight.w900,
+-                            ),
+-                          ),
+-                          Text(
+-                            _marketText(
+-                              provider['provider_type'],
+-                              fallback: t('market.verifiedProvider'),
+-                            ),
+-                            style: TextStyle(color: airmiusMutedColor(context)),
++                      child: Text(
++                        _price(
++                          context,
++                          _marketInt(
++                            selectedVariant?['price_cents'] ??
++                                product['price_cents'],
+                           ),
+-                        ],
++                          _marketText(product['currency'], fallback: 'EUR'),
++                        ),
++                        style: TextStyle(
++                          color: Theme.of(context).colorScheme.secondary,
++                          fontSize: 23,
++                          fontWeight: FontWeight.w900,
++                        ),
+                       ),
+                     ),
+-                    if (_marketBool(provider['verified']))
+-                      Icon(Icons.verified, color: airmiusAccentColor(context)),
++                    if (_marketInt(reviewSummary['rating_count']) > 0)
++                      StatusPill(
++                        '★ ${reviewSummary['rating_avg']} (${reviewSummary['rating_count']})',
++                        color: Theme.of(context).colorScheme.tertiary,
++                      ),
+                   ],
+                 ),
+-              ),
+-              if (_marketText(product['description']).isNotEmpty) ...[
+-                const SizedBox(height: 16),
+-                Text(
+-                  t('market.description'),
+-                  style: TextStyle(
+-                    color: airmiusTextColor(context),
+-                    fontSize: 17,
+-                    fontWeight: FontWeight.w900,
+-                  ),
+-                ),
+-                const SizedBox(height: 7),
+-                Text(
+-                  _marketText(product['description']),
+-                  style: TextStyle(
+-                    color: airmiusMutedColor(context),
+-                    height: 1.5,
+-                  ),
+-                ),
+-              ],
+-              if (variants.isNotEmpty) ...[
+-                const SizedBox(height: 18),
+-                Text(
+-                  t('market.variants'),
+-                  style: TextStyle(
+-                    color: airmiusTextColor(context),
+-                    fontSize: 17,
+-                    fontWeight: FontWeight.w900,
+-                  ),
+-                ),
+-                const SizedBox(height: 8),
++                const SizedBox(height: 12),
+                 AirmiusPanel(
+-                  child: Column(
++                  child: Row(
+                     children: [
+-                      for (var index = 0; index < variants.length; index++) ...[
+-                        _ProductVariantRow(
+-                          variant: variants[index],
+-                          currency: _marketText(
+-                            product['currency'],
+-                            fallback: 'EUR',
+-                          ),
++                      Icon(Icons.storefront_outlined),
++                      const SizedBox(width: 11),
++                      Expanded(
++                        child: Column(
++                          crossAxisAlignment: CrossAxisAlignment.start,
++                          children: [
++                            Text(
++                              _marketText(
++                                provider['display_name'],
++                                fallback: t('market.provider'),
++                              ),
++                              style: TextStyle(
++                                color: airmiusTextColor(context),
++                                fontWeight: FontWeight.w900,
++                              ),
++                            ),
++                            Text(
++                              _marketText(
++                                provider['provider_type'],
++                                fallback: t('market.verifiedProvider'),
++                              ),
++                              style: TextStyle(
++                                color: airmiusMutedColor(context),
++                              ),
++                            ),
++                          ],
++                        ),
++                      ),
++                      if (_marketBool(provider['verified']))
++                        Icon(
++                          Icons.verified,
++                          color: airmiusAccentColor(context),
+                         ),
+-                        if (index < variants.length - 1) const Divider(),
+-                      ],
+                     ],
+                   ),
+                 ),
+-              ],
+-              const SizedBox(height: 16),
+-              Wrap(
+-                spacing: 8,
+-                runSpacing: 8,
+-                children: [
+-                  StatusPill(
+-                    available ? t('market.available') : t('market.unavailable'),
+-                    color: available
+-                        ? Theme.of(context).colorScheme.secondary
+-                        : Theme.of(context).colorScheme.error,
++                if (_marketText(product['description']).isNotEmpty) ...[
++                  const SizedBox(height: 16),
++                  Text(
++                    t('market.description'),
++                    style: TextStyle(
++                      color: airmiusTextColor(context),
++                      fontSize: 17,
++                      fontWeight: FontWeight.w900,
++                    ),
+                   ),
+-                  if (_marketBool(returnPolicy['returns_available']))
+-                    StatusPill(
+-                      '${_marketInt(returnPolicy['window_days'])} ${t('market.returnDays')}',
++                  const SizedBox(height: 7),
++                  Text(
++                    _marketText(product['description']),
++                    style: TextStyle(
++                      color: airmiusMutedColor(context),
++                      height: 1.5,
+                     ),
+-                  if (_marketText(fulfillment['delivery_mode']).isNotEmpty)
+-                    StatusPill(
+-                      _marketText(fulfillment['delivery_mode']),
+-                      color: airmiusAccentColor(context),
++                  ),
++                ],
++                if (variants.isNotEmpty) ...[
++                  const SizedBox(height: 18),
++                  Text(
++                    t('market.variants'),
++                    style: TextStyle(
++                      color: airmiusTextColor(context),
++                      fontSize: 17,
++                      fontWeight: FontWeight.w900,
+                     ),
+-                  if (_marketBool(fulfillment['pickup_available']))
+-                    StatusPill(
+-                      t('market.pickup'),
+-                      color: Theme.of(context).colorScheme.secondary,
++                  ),
++                  const SizedBox(height: 8),
++                  AirmiusPanel(
++                    child: Column(
++                      children: [
++                        for (
++                          var index = 0;
++                          index < variants.length;
++                          index++
++                        ) ...[
++                          _ProductVariantRow(
++                            variant: variants[index],
++                            currency: _marketText(
++                              product['currency'],
++                              fallback: 'EUR',
++                            ),
++                          ),
++                          if (index < variants.length - 1) const Divider(),
++                        ],
++                      ],
+                     ),
++                  ),
+                 ],
+-              ),
+-              const SizedBox(height: 18),
+-              AirmiusPanel(
+-                borderColor: Theme.of(
+-                  context,
+-                ).colorScheme.secondary.withValues(alpha: .45),
+-                child: Column(
+-                  crossAxisAlignment: CrossAxisAlignment.stretch,
++                const SizedBox(height: 16),
++                Wrap(
++                  spacing: 8,
++                  runSpacing: 8,
+                   children: [
+-                    Text(
+-                      t('market.quantity'),
+-                      style: TextStyle(
+-                        color: airmiusTextColor(context),
+-                        fontWeight: FontWeight.w900,
+-                      ),
++                    StatusPill(
++                      available
++                          ? t('market.available')
++                          : t('market.unavailable'),
++                      color: available
++                          ? Theme.of(context).colorScheme.secondary
++                          : Theme.of(context).colorScheme.error,
+                     ),
+-                    const SizedBox(height: 10),
+-                    Row(
+-                      children: [
+-                        IconButton.filledTonal(
+-                          tooltip: t('market.decreaseQuantity'),
+-                          onPressed: _quantity > 1
+-                              ? () => setState(() => _quantity--)
+-                              : null,
+-                          icon: Icon(Icons.remove),
+-                        ),
+-                        SizedBox(
+-                          width: 58,
+-                          child: Text(
+-                            '$_quantity',
+-                            textAlign: TextAlign.center,
+-                            style: TextStyle(
+-                              color: airmiusTextColor(context),
+-                              fontSize: 20,
+-                              fontWeight: FontWeight.w900,
+-                            ),
++                    if (_marketBool(returnPolicy['returns_available']))
++                      StatusPill(
++                        '${_marketInt(returnPolicy['window_days'])} ${t('market.returnDays')}',
++                      ),
++                    if (_marketText(fulfillment['delivery_mode']).isNotEmpty)
++                      StatusPill(
++                        _marketText(fulfillment['delivery_mode']),
++                        color: airmiusAccentColor(context),
++                      ),
++                    if (_marketBool(fulfillment['pickup_available']))
++                      StatusPill(
++                        t('market.pickup'),
++                        color: Theme.of(context).colorScheme.secondary,
++                      ),
++                  ],
++                ),
++                const SizedBox(height: 18),
++                AirmiusPanel(
++                  borderColor: Theme.of(
++                    context,
++                  ).colorScheme.secondary.withValues(alpha: .45),
++                  child: Column(
++                    crossAxisAlignment: CrossAxisAlignment.stretch,
++                    children: [
++                      if (variants.isNotEmpty) ...[
++                        DropdownButtonFormField<String>(
++                          initialValue: _variantKey,
++                          isExpanded: true,
++                          decoration: const InputDecoration(
++                            labelText: 'Variante auswählen',
+                           ),
++                          items: [
++                            for (final variant in variants)
++                              DropdownMenuItem(
++                                value: _marketText(variant['key']),
++                                child: Text(
++                                  _marketMaps(variant['attributes'])
++                                      .map((a) => _marketText(a['value']))
++                                      .join(' / '),
++                                ),
++                              ),
++                          ],
++                          onChanged: (value) => setState(() {
++                            _variantKey = value;
++                            _cartAdded = false;
++                          }),
+                         ),
+-                        IconButton.filledTonal(
+-                          tooltip: t('market.increaseQuantity'),
+-                          onPressed: () => setState(() => _quantity++),
+-                          icon: Icon(Icons.add),
++                        const SizedBox(height: 12),
++                      ],
++                      Text(
++                        t('market.quantity'),
++                        style: TextStyle(
++                          color: airmiusTextColor(context),
++                          fontWeight: FontWeight.w900,
+                         ),
+-                        const SizedBox(width: 12),
+-                        Expanded(
+-                          child: FilledButton.icon(
+-                            onPressed: !available || _busy
+-                                ? null
+-                                : () async {
+-                                    setState(() {
+-                                      _busy = true;
+-                                      _cartAdded = false;
+-                                    });
+-                                    final added = await widget.onAddToCart(
+-                                      product,
+-                                      _quantity,
+-                                    );
+-                                    if (mounted) {
+-                                      setState(() {
+-                                        _busy = false;
+-                                        _cartAdded = added;
+-                                      });
+-                                    }
+-                                  },
+-                            icon: _busy
+-                                ? const SizedBox.square(
+-                                    dimension: 18,
+-                                    child: CircularProgressIndicator(
+-                                      strokeWidth: 2,
+-                                    ),
+-                                  )
+-                                : Icon(Icons.add_shopping_cart_outlined),
+-                            label: Text(t('market.addToCart')),
++                      ),
++                      const SizedBox(height: 10),
++                      Row(
++                        children: [
++                          IconButton.filledTonal(
++                            tooltip: t('market.decreaseQuantity'),
++                            onPressed: _quantity > 1
++                                ? () => setState(() => _quantity--)
++                                : null,
++                            icon: Icon(Icons.remove),
+                           ),
+-                        ),
+-                      ],
+-                    ),
+-                    if (_cartAdded) ...[
+-                      const SizedBox(height: 12),
+-                      Semantics(
+-                        liveRegion: true,
+-                        child: Container(
+-                          padding: const EdgeInsets.symmetric(
+-                            horizontal: 12,
+-                            vertical: 10,
++                          SizedBox(
++                            width: 58,
++                            child: Text(
++                              '$_quantity',
++                              textAlign: TextAlign.center,
++                              style: TextStyle(
++                                color: airmiusTextColor(context),
++                                fontSize: 20,
++                                fontWeight: FontWeight.w900,
++                              ),
++                            ),
++                          ),
++                          IconButton.filledTonal(
++                            tooltip: t('market.increaseQuantity'),
++                            onPressed: () => setState(() => _quantity++),
++                            icon: Icon(Icons.add),
+                           ),
+-                          decoration: BoxDecoration(
+-                            color: AirmiusColors.green.withValues(alpha: .12),
+-                            borderRadius: BorderRadius.circular(8),
+-                            border: Border.all(
+-                              color: AirmiusColors.green.withValues(alpha: .45),
++                          const SizedBox(width: 12),
++                          Expanded(
++                            child: FilledButton.icon(
++                              onPressed:
++                                  !available ||
++                                      _busy ||
++                                      (variants.isNotEmpty &&
++                                          _variantKey == null)
++                                  ? null
++                                  : () async {
++                                      setState(() {
++                                        _busy = true;
++                                        _cartAdded = false;
++                                      });
++                                      final added = await widget.onAddToCart({
++                                        ...product,
++                                        'selected_variant_key':
++                                            _variantKey ?? '',
++                                      }, _quantity);
++                                      if (mounted) {
++                                        setState(() {
++                                          _busy = false;
++                                          _cartAdded = added;
++                                        });
++                                      }
++                                    },
++                              icon: _busy
++                                  ? const SizedBox.square(
++                                      dimension: 18,
++                                      child: CircularProgressIndicator(
++                                        strokeWidth: 2,
++                                      ),
++                                    )
++                                  : Icon(Icons.add_shopping_cart_outlined),
++                              label: Text(t('market.addToCart')),
+                             ),
+                           ),
+-                          child: Row(
+-                            children: [
+-                              const Icon(
+-                                Icons.check_circle_outline,
+-                                color: AirmiusColors.green,
++                        ],
++                      ),
++                      if (_cartAdded) ...[
++                        const SizedBox(height: 12),
++                        Semantics(
++                          liveRegion: true,
++                          child: Container(
++                            padding: const EdgeInsets.symmetric(
++                              horizontal: 12,
++                              vertical: 10,
++                            ),
++                            decoration: BoxDecoration(
++                              color: AirmiusColors.green.withValues(alpha: .12),
++                              borderRadius: BorderRadius.circular(8),
++                              border: Border.all(
++                                color: AirmiusColors.green.withValues(
++                                  alpha: .45,
++                                ),
+                               ),
+-                              const SizedBox(width: 9),
+-                              Expanded(
+-                                child: Text(
+-                                  t('market.cartAdded'),
+-                                  style: TextStyle(
+-                                    color: airmiusTextColor(context),
+-                                    fontWeight: FontWeight.w800,
++                            ),
++                            child: Row(
++                              children: [
++                                const Icon(
++                                  Icons.check_circle_outline,
++                                  color: AirmiusColors.green,
++                                ),
++                                const SizedBox(width: 9),
++                                Expanded(
++                                  child: Text(
++                                    t('market.cartAdded'),
++                                    style: TextStyle(
++                                      color: airmiusTextColor(context),
++                                      fontWeight: FontWeight.w800,
++                                    ),
+                                   ),
+                                 ),
+-                              ),
+-                            ],
++                              ],
++                            ),
+                           ),
+                         ),
++                      ],
++                      if (_cartAdded)
++                        FilledButton.icon(
++                          onPressed: () => Navigator.pop(context, true),
++                          icon: const Icon(Icons.shopping_cart_outlined),
++                          label: Text(t('market.cart')),
++                        ),
++                      const SizedBox(height: 10),
++                      Text(
++                        t('market.checkoutSafety'),
++                        style: TextStyle(
++                          color: airmiusMutedColor(context),
++                          fontSize: 12,
++                          height: 1.4,
++                        ),
+                       ),
+                     ],
+-                    const SizedBox(height: 10),
+-                    Text(
+-                      t('market.checkoutSafety'),
+-                      style: TextStyle(
+-                        color: airmiusMutedColor(context),
+-                        fontSize: 12,
+-                        height: 1.4,
++                  ),
++                ),
++                const SizedBox(height: 18),
++                Row(
++                  children: [
++                    Expanded(
++                      child: Text(
++                        t('market.reviews'),
++                        style: TextStyle(
++                          color: airmiusTextColor(context),
++                          fontSize: 18,
++                          fontWeight: FontWeight.w900,
++                        ),
+                       ),
+                     ),
++                    if (bundle.canReview != false)
++                      TextButton.icon(
++                        onPressed: () => _writeReview(product),
++                        icon: Icon(Icons.rate_review_outlined),
++                        label: Text(t('market.writeReview')),
++                      ),
+                   ],
+                 ),
+-              ),
+-              const SizedBox(height: 18),
+-              Row(
+-                children: [
+-                  Expanded(
+-                    child: Text(
+-                      t('market.reviews'),
+-                      style: TextStyle(
+-                        color: airmiusTextColor(context),
+-                        fontSize: 18,
+-                        fontWeight: FontWeight.w900,
+-                      ),
+-                    ),
++                if (bundle.canReview == false)
++                  Text(
++                    t('market.reviewPurchaseRequired'),
++                    style: TextStyle(color: airmiusMutedColor(context)),
+                   ),
+-                  if (bundle.canReview != false)
+-                    TextButton.icon(
+-                      onPressed: () => _writeReview(product),
+-                      icon: Icon(Icons.rate_review_outlined),
+-                      label: Text(t('market.writeReview')),
+-                    ),
+-                ],
+-              ),
+-              if (bundle.canReview == false)
+-                Text(
+-                  t('market.reviewPurchaseRequired'),
+-                  style: TextStyle(color: airmiusMutedColor(context)),
+-                ),
+-              if (_reviewSaved)
+-                Semantics(
+-                  liveRegion: true,
+-                  child: Text(t('market.reviewSaved')),
+-                ),
+-              if (bundle.reviews.isEmpty && !_reviewSaved)
+-                Text(
+-                  t('market.noReviews'),
+-                  style: TextStyle(color: airmiusMutedColor(context)),
+-                )
+-              else
+-                for (final review in bundle.reviews) ...[
+-                  _ReviewCard(review: review),
+-                  const SizedBox(height: 9),
+-                ],
+-            ],
+-          );
+-        },
++                if (_reviewSaved)
++                  Semantics(
++                    liveRegion: true,
++                    child: Text(t('market.reviewSaved')),
++                  ),
++                if (bundle.reviews.isEmpty && !_reviewSaved)
++                  Text(
++                    t('market.noReviews'),
++                    style: TextStyle(color: airmiusMutedColor(context)),
++                  )
++                else
++                  for (final review in bundle.reviews) ...[
++                    _ReviewCard(review: review),
++                    const SizedBox(height: 9),
++                  ],
++              ],
++            );
++          },
++        ),
+       ),
+     );
+   }
+@@ -2822,7 +2926,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
+     if (providers is List && providers.isNotEmpty) {
+       _provider = providers.first.toString();
+     }
+-    final address = _marketMap(widget.checkout['checkout_address']);
++    final savedAddresses = _marketMaps(widget.checkout['shipping_addresses']);
++    final address = savedAddresses.isNotEmpty
++        ? savedAddresses.first
++        : _marketMap(widget.checkout['checkout_address']);
+     _country = TextEditingController(
+       text: _marketText(address['country'], fallback: 'DE'),
+     );
+@@ -3650,6 +3757,14 @@ class _OrderDetailSheetState extends State<_OrderDetailSheet> {
+                       fontWeight: FontWeight.w800,
+                     ),
+                   ),
++                  trailing: _marketNullableText(item['tracking_url']) == null
++                      ? null
++                      : IconButton(
++                          tooltip: 'Sendung verfolgen',
++                          icon: const Icon(Icons.local_shipping_outlined),
++                          onPressed: () =>
++                              _openUrl(_marketText(item['tracking_url'])),
++                        ),
+                   subtitle: Text(
+                     "${t('market.quantity')}: ${_marketInt(item['quantity'])}\n"
+                     "${t('market.unitPrice')}: ${_price(context, _marketInt(item['unit_gross_cents']), _marketText(item['currency'], fallback: currency))}",
+diff --git a/mobile/airmius_mobile/test/guest_marketplace_test.dart b/mobile/airmius_mobile/test/guest_marketplace_test.dart
+index bef2b9e13..f4d6235cc 100644
+--- a/mobile/airmius_mobile/test/guest_marketplace_test.dart
++++ b/mobile/airmius_mobile/test/guest_marketplace_test.dart
+@@ -68,7 +68,84 @@ class _GuestServer extends AirmiusApiTransport {
+   }
+ }
+ 
++class _SavedAddressServer extends AirmiusApiTransport {
++  int cartReads = 0;
++
++  @override
++  Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
++    Object data = [];
++    if (request.path.endsWith('/cart')) {
++      cartReads++;
++      data = {
++        'cart': {
++          'items': [
++            {
++              'id': 1,
++              'quantity': 1,
++              'product': {'id': 7, 'title': 'Shirt'},
++            },
++          ],
++          'summary': {'amount_cents': 2500, 'currency': 'EUR'},
++        },
++        'checkout_address': {'street': 'Profilstraße', 'country': 'DE'},
++        'shipping_addresses': [
++          {
++            'street': cartReads > 1 ? 'Gespeicherte Straße' : 'Alte Straße',
++            'house_number': '42',
++            'postal_code': '10115',
++            'city': 'Berlin',
++            'country': 'DE',
++          },
++        ],
++        'payment_providers': ['bank_transfer'],
++      };
++    }
++    return AirmiusApiResponse(
++      statusCode: 200,
++      body: jsonEncode({'data': data}),
++    );
++  }
++}
++
+ void main() {
++  testWidgets('checkout reloads and restores saved shipping address', (
++    tester,
++  ) async {
++    await tester.binding.setSurfaceSize(const Size(900, 1200));
++    addTearDown(() => tester.binding.setSurfaceSize(null));
++    final server = _SavedAddressServer();
++    final services = AirmiusServiceContainer(
++      environment: const AirmiusAppEnvironment(
++        apiBaseUrl: 'https://example.test',
++        enableOfflineQueue: false,
++      ),
++      transport: server,
++      tokenStore: AirmiusMemoryTokenStore(),
++    );
++    addTearDown(services.authState.dispose);
++    await tester.pumpWidget(
++      AirmiusScope(
++        language: AirmiusLanguage.de,
++        setLanguage: (_) {},
++        child: AirmiusServicesScope(
++          container: services,
++          child: const MaterialApp(
++            home: MarketplaceScreen(initialSection: 'cart'),
++          ),
++        ),
++      ),
++    );
++    await tester.pumpAndSettle();
++    await tester.tap(find.text('Sicher zur Kasse'));
++    await tester.pumpAndSettle();
++    expect(server.cartReads, 2);
++    expect(find.text('Gespeicherte Straße'), findsOneWidget);
++    expect(find.text('42'), findsOneWidget);
++    expect(find.text('10115'), findsOneWidget);
++    expect(find.text('Berlin'), findsOneWidget);
++    expect(find.text('Profilstraße'), findsNothing);
++    expect(tester.takeException(), isNull);
++  });
+   test(
+     'guest cart and wishlist use public requests and guest checkout identity',
+     () async {
+@@ -130,7 +207,19 @@ void main() {
+       expect(tester.takeException(), isNull);
+ 
+       // Re-entering the marketplace keeps the guest cart in the app session.
+-      Navigator.of(tester.element(find.byType(DraggableScrollableSheet))).pop();
++      expect(find.byType(DraggableScrollableSheet), findsNothing);
++      final add = find.text('In den Warenkorb');
++      await tester.ensureVisible(add);
++      await tester.tap(add);
++      await tester.pumpAndSettle();
++      final goToCart = find.widgetWithText(FilledButton, 'Warenkorb');
++      await tester.ensureVisible(goToCart);
++      await tester.tap(goToCart);
++      await tester.pumpAndSettle();
++      expect(find.text('Sicher zur Kasse'), findsOneWidget);
++      await tester.binding.handlePopRoute();
++      await tester.pumpAndSettle();
++      expect(find.text('Sicher zur Kasse'), findsNothing);
+       await tester.pumpAndSettle();
+       final client = AirmiusApiClient(
+         transport: services.guestMarketplaceTransport,
+diff --git a/resources/js/Components/Admin/Commerce/AdminCommerceProductInventoryList.vue b/resources/js/Components/Admin/Commerce/AdminCommerceProductInventoryList.vue
+index 0f55adc0f..4f771ab82 100644
+--- a/resources/js/Components/Admin/Commerce/AdminCommerceProductInventoryList.vue
++++ b/resources/js/Components/Admin/Commerce/AdminCommerceProductInventoryList.vue
+@@ -1,6 +1,6 @@
+ ﻿<script setup>
+ import { computed, ref } from 'vue'
+-import { useForm } from '@inertiajs/vue3'
++import { Link, useForm } from '@inertiajs/vue3'
+ 
+ const props = defineProps({
+     products: { type: Array, default: () => [] },
+@@ -182,6 +182,7 @@ const emit = defineEmits([
+                         <option value="published">Freigegeben</option>
+                         <option value="archived">Archiviert</option>
+                     </select>
++                    <Link :href="route('auth.commerce.my-products.logistics', product.id)" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">Bestand und Versand</Link>
+                     <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="emit('open-edit-product', product)">Bearbeiten</button>
+                     <button type="button" class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="emit('update-product-status', product, 'rejected')">Ablehnen</button>
+                     <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger/10" @click="emit('open-delete-product', product)">Löschen</button>
+diff --git a/resources/js/Components/Commerce/CommerceInvoicesPanel.vue b/resources/js/Components/Commerce/CommerceInvoicesPanel.vue
+index fbe5030f2..91fb82db2 100644
+--- a/resources/js/Components/Commerce/CommerceInvoicesPanel.vue
++++ b/resources/js/Components/Commerce/CommerceInvoicesPanel.vue
+@@ -49,6 +49,7 @@ const emit = defineEmits(['open-purchase-details', 'open-issue-modal', 'cancel-o
+                         <td class="px-5 py-3">
+                             <p class="font-semibold text-primary">{{ purchase.title }}</p>
+                             <p v-if="purchase.description" class="text-xs text-secondary">{{ purchase.description }}</p>
++                            <p v-for="shipment in purchase.shipments" :key="shipment.id" class="mt-1 text-xs text-secondary">{{ shipment.title }} · {{ shipment.shipping_status }} <a v-if="shipment.tracking_url && /^https?:\/\//i.test(shipment.tracking_url)" :href="shipment.tracking_url" target="_blank" rel="noopener noreferrer" class="text-air-blue">{{ shipment.shipping_carrier }} · {{ shipment.tracking_number }}</a></p>
+                         </td>
+                         <td class="px-5 py-3 text-secondary">{{ formatDateTime(purchase.ordered_at) }}</td>
+                         <td class="px-5 py-3 text-secondary">{{ purchase.status_label }}</td>
+diff --git a/resources/js/Components/Commerce/CommerceMyProductsList.vue b/resources/js/Components/Commerce/CommerceMyProductsList.vue
+index 8a1022455..d2e554aa1 100644
+--- a/resources/js/Components/Commerce/CommerceMyProductsList.vue
++++ b/resources/js/Components/Commerce/CommerceMyProductsList.vue
+@@ -61,6 +61,7 @@ const emit = defineEmits([
+                 </div>
+             </div>
+             <div class="mt-4 flex flex-wrap gap-2">
++                <Link v-if="product.product_type !== 'digital'" :href="route('auth.commerce.my-products.logistics', { product: product.id, ...(product.is_club_shop_product ? { club_id: product.club_id, club_shop: 1 } : {}) })" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">Bestand und Versand</Link>
+                 <Link :href="route('auth.commerce.products.show', product.id)" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">
+                     Details
+                 </Link>
+diff --git a/resources/js/Pages/Auth/Dashboard/Commerce/Index.vue b/resources/js/Pages/Auth/Dashboard/Commerce/Index.vue
+index d5fa3f295..53a65033c 100644
+--- a/resources/js/Pages/Auth/Dashboard/Commerce/Index.vue
++++ b/resources/js/Pages/Auth/Dashboard/Commerce/Index.vue
+@@ -957,7 +957,8 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url ||
+                             <Link :href="route('auth.commerce.products.show', product.id)" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">
+                                 Details
+                             </Link>
+-                            <button type="button" class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" @click="openEditProductModal(product)">
++                            <Link :href="route('auth.commerce.my-products.logistics', { product: product.id, ...(product.is_club_shop_product ? { club_id: product.club_id, club_shop: 1 } : {}) })" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">Bestand und Versand</Link>
++<button type="button" class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" @click="openEditProductModal(product)">
+                                 Bearbeiten
+                             </button>
+                             <button
+@@ -1701,6 +1702,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url ||
+                             <td class="px-5 py-3">
+                                 <p class="font-semibold text-primary">{{ purchase.title }}</p>
+                                 <p v-if="purchase.description" class="text-xs text-secondary">{{ purchase.description }}</p>
++                            <p v-for="shipment in purchase.shipments" :key="shipment.id" class="mt-1 text-xs text-secondary">{{ shipment.title }} · {{ shipment.shipping_status }} <a v-if="shipment.tracking_url && /^https?:\/\//i.test(shipment.tracking_url)" :href="shipment.tracking_url" target="_blank" rel="noopener noreferrer" class="text-air-blue">{{ shipment.shipping_carrier }} · {{ shipment.tracking_number }}</a></p>
+                             </td>
+                             <td class="px-5 py-3 text-secondary">{{ formatDateTime(purchase.ordered_at) }}</td>
+                             <td class="px-5 py-3 text-secondary">{{ purchase.status_label }}</td>
+diff --git a/resources/js/Pages/Auth/Dashboard/Commerce/ProductShow.vue b/resources/js/Pages/Auth/Dashboard/Commerce/ProductShow.vue
+index b9ff5f3f1..1cc32cf48 100644
+--- a/resources/js/Pages/Auth/Dashboard/Commerce/ProductShow.vue
++++ b/resources/js/Pages/Auth/Dashboard/Commerce/ProductShow.vue
+@@ -29,6 +29,7 @@ const checkoutError = ref('')
+ const cartAdding = ref(false)
+ const checkoutRequestId = ref(createCheckoutRequestId('commerce-product'))
+ const form = useForm({
++    variant_key: '',
+     provider: 'bank_transfer',
+     accepted_terms: false,
+     coupon_code: '',
+@@ -86,7 +87,7 @@ const addToCart = () => {
+     if (cartAdding.value) return
+ 
+     cartAdding.value = true
+-    router.post(route('auth.commerce.cart.items.store', props.product.id), { quantity: 1 }, {
++    router.post(route('auth.commerce.cart.items.store', props.product.id), { quantity: 1, variant_key: form.variant_key }, {
+         preserveScroll: true,
+         onFinish: () => {
+             cartAdding.value = false
+@@ -244,13 +245,14 @@ const attributeOptions = (value) => String(value || '')
+                             {{ checkoutError }}
+                         </p>
+ 
+-                        <button class="w-full rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="checkoutProcessing || !form.accepted_terms">
++                        <label v-if="product.variants?.length">Variante<select v-model="form.variant_key" class="block w-full bg-inputBg"><option value="" disabled>Bitte auswählen</option><option v-for="variant in product.variants" :key="variant.key" :value="variant.key">{{ variant.attributes.map(x => x.value).join(' / ') }}</option></select></label>
++                        <button class="w-full rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="checkoutProcessing || !form.accepted_terms || (product.variants?.length && !form.variant_key)">
+                             {{ checkoutProcessing ? $t('Checkout wird gestartet...') : $t("Kaufen") }}
+                         </button>
+                         <button
+                             type="button"
+                             class="w-full rounded-lg border border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-muted"
+-                            :disabled="cartAdding"
++                            :disabled="cartAdding || (product.variants?.length && !form.variant_key)"
+                             :class="{ 'cursor-wait opacity-60': cartAdding }"
+                             @click="addToCart"
+                         >
+diff --git a/resources/js/Pages/Guest/MarketplaceOrderStatus.vue b/resources/js/Pages/Guest/MarketplaceOrderStatus.vue
+index e0274abc7..31455de3a 100644
+--- a/resources/js/Pages/Guest/MarketplaceOrderStatus.vue
++++ b/resources/js/Pages/Guest/MarketplaceOrderStatus.vue
+@@ -69,6 +69,10 @@ const submitReturn = () => {
+                     <p class="mt-1 text-secondary">{{ $t('Status:') }} {{ order.status }}</p>
+                 </div>
+ 
++                <div v-for="item in order.items" :key="item.id" class="mt-3 rounded border border-border p-3 text-left">
++                    <p>{{ item.title }} · {{ item.shipping_status }}</p>
++                    <a v-if="item.tracking_url && /^https?:\/\//i.test(item.tracking_url)" :href="item.tracking_url" target="_blank" rel="noopener noreferrer" class="text-air-blue">{{ item.shipping_carrier }} · {{ item.tracking_number }}</a>
++                </div>
+                 <form v-if="status === 'success' && order.return_url" class="mt-6 rounded-lg border border-border bg-bg p-4 text-left" @submit.prevent="submitReturn">
+                     <h2 class="font-semibold text-primary">{{ $t("Rücksendung anfragen") }}</h2>
+                     <textarea v-model="returnForm.reason" rows="4" class="mt-3 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('Grund für die Rücksendung')" :placeholder="$t('Grund für die Rücksendung')"></textarea>
+diff --git a/resources/js/Pages/Guest/MarketplaceProductShow.vue b/resources/js/Pages/Guest/MarketplaceProductShow.vue
+index aa4e78038..42c4a548a 100644
+--- a/resources/js/Pages/Guest/MarketplaceProductShow.vue
++++ b/resources/js/Pages/Guest/MarketplaceProductShow.vue
+@@ -62,6 +62,7 @@ const form = useForm({
+     accepted_terms: false,
+     coupon_code: '',
+     quantity: 1,
++    variant_key: '',
+     shipping_country: initialAddress.country || props.product.price?.country || 'DE',
+     shipping_state: initialAddress.state || '',
+     shipping_postal_code: initialAddress.postal_code || '',
+@@ -149,6 +150,7 @@ const selectedVariant = computed(() => {
+ 
+     return props.product.variants.find((variant) => (variant.attributes || []).every((attribute) => selectedAttributes.value[attribute.name] === attribute.value)) || null
+ })
++watch(selectedVariant, value => { form.variant_key = value?.key || '' }, { immediate: true })
+ const visiblePriceCents = computed(() => selectedVariant.value?.price_cents ?? unitGrossCents.value)
+ const visibleStock = computed(() => selectedVariant.value?.stock_quantity ?? props.product.stock_quantity)
+ const maxQuantity = computed(() => Math.max(1, Number(visibleStock.value || 1)))
+@@ -396,7 +398,7 @@ const addToCart = () => {
+     if (cartAdding.value) return
+ 
+     cartAdding.value = true
+-    router.post(route('auth.commerce.cart.items.store', props.product.id), { quantity: selectedQuantity.value }, {
++    router.post(route('auth.commerce.cart.items.store', props.product.id), { quantity: selectedQuantity.value, variant_key: selectedVariant.value?.key || '' }, {
+         preserveScroll: true,
+         onSuccess: (responsePage) => {
+             cartFeedback.value = responsePage.props.flash?.success || cartAddedFallback.value
+diff --git a/resources/js/composables/useCommerceWorkspace.js b/resources/js/composables/useCommerceWorkspace.js
+index bf6da05ce..06b628b03 100644
+--- a/resources/js/composables/useCommerceWorkspace.js
++++ b/resources/js/composables/useCommerceWorkspace.js
+@@ -620,6 +620,10 @@ export function useCommerceWorkspace(props) {
+     }
+ 
+     const addToCart = (product, quantity = 1) => {
++        if (product.product_type === 'variable' || product.variants?.length) {
++            router.visit(route('auth.commerce.products.show', product.id))
++            return
++        }
+         router.post(route('auth.commerce.cart.items.store', product.id), { quantity }, { preserveScroll: true })
+     }
+ 

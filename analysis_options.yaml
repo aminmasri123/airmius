@@ -1,0 +1,5 @@
+# Generated review snapshots and temporary copies are not application sources.
+analyzer:
+  exclude:
+    - artifacts/**
+    - tmp/**

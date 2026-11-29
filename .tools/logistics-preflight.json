@@ -1,0 +1,230 @@
+{
+    "version": "2026-08-09",
+    "generated_at": "2026-11-28T20:28:56+00:00",
+    "environment": "testing",
+    "mode": "repository",
+    "decision": "no_go",
+    "automated_checks_passed": false,
+    "release_evidence_complete": false,
+    "summary": {
+        "pass": 8,
+        "warn": 0,
+        "pending": 13,
+        "skipped": 1,
+        "fail": 1
+    },
+    "checks": [
+        {
+            "id": "repository.php_runtime",
+            "area": "repository",
+            "title": "PHP runtime",
+            "status": "pass",
+            "owner": "Platform Engineering",
+            "detail": "PHP 8.4.27; required >= 8.2.0.",
+            "source": "composer.json"
+        },
+        {
+            "id": "repository.localization",
+            "area": "repository",
+            "title": "DE/EN/FR/AR and RTL contract",
+            "status": "pass",
+            "owner": "Product / Localization",
+            "detail": "4 locales are structurally valid; 0 tracked legal candidates; no regression.",
+            "source": "resources/localization-baseline.json"
+        },
+        {
+            "id": "repository.web_build",
+            "area": "repository",
+            "title": "Versioned web assets",
+            "status": "pass",
+            "owner": "Frontend",
+            "detail": "227 manifest entries; app and eight locale chunks are present.",
+            "source": "public/build/manifest.json"
+        },
+        {
+            "id": "repository.delivery_contracts",
+            "area": "repository",
+            "title": "Delivery, performance, and CI contracts",
+            "status": "pass",
+            "owner": "Platform Engineering",
+            "detail": "206 required implementation, test, and CI artifacts are present.",
+            "source": "docs/AIRMIUS_PLATFORM_DELIVERY_RUNBOOK.md"
+        },
+        {
+            "id": "repository.security_privacy",
+            "area": "repository",
+            "title": "Security, privacy, Legal, DPIA, pentest, retention, and incident contracts",
+            "status": "pass",
+            "owner": "Security / Data Protection / SRE",
+            "detail": "7 security/privacy and 8 governance checks passed; external Legal, DPIA, and independent pentest approval remains separately gated.",
+            "source": "docs/GOVERNANCE_RELEASE_RUNBOOK.md"
+        },
+        {
+            "id": "repository.club_pilot",
+            "area": "repository",
+            "title": "Three-to-five-club pilot contract",
+            "status": "pass",
+            "owner": "Customer Success / Product / SRE",
+            "detail": "Cohort, guest entry, three core journeys, six aggregate KPIs, support, evidence hygiene, and rollback are defined; real pilot evidence remains external.",
+            "source": "docs/CLUB_PILOT_RUNBOOK.md"
+        },
+        {
+            "id": "repository.staged_rollout",
+            "area": "repository",
+            "title": "Stateless 0/5/25/100 workspace rollout contract",
+            "status": "fail",
+            "owner": "SRE / Product / CTO",
+            "detail": "2 automated staged-rollout checks failed.",
+            "source": "docs/STAGED_ROLLOUT_RUNBOOK.md"
+        },
+        {
+            "id": "repository.mobile_manifest",
+            "area": "repository",
+            "title": "Mobile release manifest structure",
+            "status": "pass",
+            "owner": "Mobile / Release",
+            "detail": "22 evidence gates are version-bound and structurally readable.",
+            "source": "mobile/airmius_mobile/store_listing/release/release_evidence_manifest.json"
+        },
+        {
+            "id": "repository.platform_manifest",
+            "area": "repository",
+            "title": "Platform evidence manifest structure",
+            "status": "pass",
+            "owner": "Release Management",
+            "detail": "12 external platform gates are explicit, owned, and evidence-bound.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "deployment.production_configuration",
+            "area": "deployment",
+            "title": "Production configuration",
+            "status": "skipped",
+            "owner": "DevOps / Security",
+            "detail": "Run this gate in the production-equivalent environment.",
+            "source": "docs/AIRMIUS_PLATFORM_DELIVERY_RUNBOOK.md"
+        },
+        {
+            "id": "external.mobile_release_evidence",
+            "area": "external",
+            "title": "Mobile and store release evidence",
+            "status": "pending",
+            "owner": "Mobile / Release / Legal",
+            "detail": "0 of 22 authoritative mobile evidence gates passed; the baseline manifest remains authoritative.",
+            "source": "mobile/airmius_mobile/store_listing/release/release_evidence_manifest.json"
+        },
+        {
+            "id": "external.staging_http_delivery",
+            "area": "external",
+            "title": "Staging HTTP, cache, compression, and proxy verification",
+            "status": "pending",
+            "owner": "DevOps / Platform Engineering",
+            "detail": "Run the version-bound staging-http-delivery.v1 audit against the exact release with a current tokenized guest-order path. Record its privacy-safe JSON result plus reviewed proxy evidence for immutable assets, private API and guest-order responses, robots/sitemap/RSS ETag/304 behavior, CORS, Brotli or gzip, TLS/HSTS, representative guest pages, and partial guest-filter payloads. Never attach URLs containing tokens or raw header/body dumps.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.mysql_query_plans",
+            "area": "external",
+            "title": "Production-like MySQL/MariaDB query plans",
+            "status": "pending",
+            "owner": "Backend / DBA",
+            "detail": "Run query-plan-readiness.v1 with --analyze on the exact release in MySQL/MariaDB staging and attach only its privacy-safe JSON result plus a reviewed online-DDL reference. The bounded registry covers 25 critical query families including public club/event/sport, Marketplace and E-Learning catalogues, notifications, memberships, events, schedulers, files, training, analytics consent, recruiting, refunds, payouts and sponsor outcomes. DBA review must additionally attach non-sensitive approval references for the exact chat-preview join, role-scoped team home, privacy-scoped training-log visibility, plan- and event-linked route visibility, recruiting conversations, refund locking, atomic payout assignment, chunked candidates and all four additive workflow migrations. Never attach SQL, bindings, result rows, raw plan bodies, connection details or personal data.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.provider_smoke_tests",
+            "area": "external",
+            "title": "SMTP, Firebase, Stripe, and PayPal smoke tests",
+            "status": "pending",
+            "owner": "DevOps / Commerce",
+            "detail": "Run provider-smoke-readiness.v1 with --live --strict on the exact release in staging, using Stripe test mode, PayPal sandbox, a consenting test device and a dedicated test mailbox. Attach its privacy-safe JSON result plus reviewed non-sensitive references for mailbox/device receipt and Stripe/PayPal checkout, signed webhooks, retry, refund idempotency, local-state isolation on provider failure, partial/full refund, credit-note, payout assignment, paid transition and reconciliation. The connectivity audit creates no payment. Never attach recipients, device tokens, credentials, request/response/error bodies or provider payloads.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.external_observability",
+            "area": "external",
+            "title": "External SLO dashboards and alerts",
+            "status": "pending",
+            "owner": "SRE / Operations",
+            "detail": "Run observability-slo-readiness.v1 with --with-runtime --strict on the exact release in staging after at least 24 hours of observation. Attach only its privacy-safe result and non-sensitive reviewed artifact references for dashboards, tested alerts and verification of availability, API errors, request latency, guest Core Web Vitals, queues, webhooks, mail, push and offsite backup/restore readiness. Synthetic guest checks are preferred; real-user measurements require consent and groups of at least five. Never attach raw dashboard URLs, hosts, paths, query strings, headers, bodies, traces, credentials, tokens, user/device/club/order identifiers or IP addresses.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.mobile_real_devices",
+            "area": "external",
+            "title": "Android and iOS real-device acceptance",
+            "status": "pending",
+            "owner": "Mobile / QA",
+            "detail": "Run cross-device-experience.v1 --strict for the exact backend release and mobile build after both Android and iOS pass the version-bound 19-item real-device validator. Attach reviewed non-sensitive references for signed/release builds, secure session lifecycle, push, event file authorization/preview, deep links, route-to-training/event, event training logs, recruiting profile/chat consent and handoff, refund duplicate-submit protection, payout/currency/adjustment/recovery, GPS ownership, DE/EN/FR/AR/RTL, TalkBack/VoiceOver, 200-percent text/reflow and privacy review. Never attach device serials, account/contact data, raw URLs/paths, tokens, secrets, payment data or free text.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.native_localization_qa",
+            "area": "external",
+            "title": "Native-language and Arabic RTL review",
+            "status": "pending",
+            "owner": "Product / Localization",
+            "detail": "Run cross-device-experience.v1 --strict for the exact release and record native DE/EN/FR/AR review across Web Mobile, Web Desktop, Android and iOS. Include semantic back-translation, long French wrapping, error/loading/empty/success states, overflow and real Arabic RTL acceptance on public guest discovery/checkout, privacy consent, recruiting sharing/explanations/handoff, refund/payout reconciliation and product analytics. Attach only short reviewed artifact references; never raw screenshots paths, URLs, contacts, identifiers or free text.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.wcag_human_acceptance",
+            "area": "external",
+            "title": "Human WCAG 2.2 AA and assistive-technology acceptance",
+            "status": "pending",
+            "owner": "Accessibility Specialist / Product / QA",
+            "detail": "Run cross-device-experience.v1 --strict for the exact release and record keyboard-only, NVDA or JAWS, VoiceOver, TalkBack, 200/400-percent zoom/text, reflow, forced-colors, reduced-motion, focus-not-obscured, status-message and touch-target review across Web Mobile, Web Desktop, Android and iOS for all critical journeys and representative guest pages in DE/EN/FR/AR including Arabic RTL. Attach short issue/approval references for residual findings and the accessibility statement; never raw paths, URLs, identifiers, contacts or free text.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.legal_release_approval",
+            "area": "external",
+            "title": "Version-bound legal and privacy approval",
+            "status": "pending",
+            "owner": "Legal / Data Protection",
+            "detail": "Run governance-assurance.v1 --strict for the exact release. Legal/Data Protection must approve all 12 legal requirements: provider identity; public guest legal pages; terms and role model; processing and legal bases; separate cookie/product-analytics consent; minors; commerce/withdrawal/refunds/billing; Marketplace/Sponsor/Ads/Agency; processors/transfers/routing/push/AI; store declarations; retention/rights/incidents; and version binding. Attach only short non-sensitive approval references; no identities, contact data, raw documents, URLs, paths or free text in audit evidence.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.dpia_approval",
+            "area": "external",
+            "title": "DSGVO DPIA and processing governance",
+            "status": "pending",
+            "owner": "Data Protection Officer",
+            "detail": "Run governance-assurance.v1 --strict for the exact release. The Data Protection Officer must approve the ten Airmius processing families and all nine Article 35/36 sections covering description/purposes, necessity/proportionality/legal basis, people/data flows/processors/transfers, rights risks, safeguards/residual risk, DPO advice, representative views where appropriate, prior consultation when residual high risk remains, and review triggers. Include VVT, processor inventory, consent/KPI/minimum-group decisions and rights/incident exercises. Attach only short references; never personal data, raw assessments, URLs, paths or reviewer identity in audit evidence.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.external_penetration_test",
+            "area": "external",
+            "title": "Independent penetration test",
+            "status": "pending",
+            "owner": "Security / Independent Assessor",
+            "detail": "Run governance-assurance.v1 --strict for the exact release after an authorized independent assessor covers all 16 web/API/mobile/business/privacy scopes under approved non-destructive rules of engagement. All critical and high findings must be remediated and retested; remaining risk needs owner, due date and formal acceptance. Attach only short executive-report and retest references; never findings, exploit details, targets, raw URLs/paths, credentials, account/device identifiers, personal/payment data or reviewer identity in audit evidence.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.club_pilot",
+            "area": "external",
+            "title": "Three-to-five-club pilot acceptance",
+            "status": "pending",
+            "owner": "Product / Customer Success",
+            "detail": "Record onboarding, migration, support, active-use, billing, training, and administration outcomes for three to five representative pilot clubs.",
+            "source": "resources/release/platform_release_gates.json"
+        },
+        {
+            "id": "external.staged_rollout",
+            "area": "external",
+            "title": "Observed 5/25/100 staged rollout",
+            "status": "pending",
+            "owner": "SRE / Product / CTO",
+            "detail": "For each gated authenticated workspace, record privacy-safe 5, 25, and 100 percent observation windows, SLO and support outcomes, authorization and tenant-isolation checks, guest-surface regression checks, rollback rehearsal, and SRE/Product/CTO approval. Do not attach actor IDs, club IDs, bucket values, secrets, IP addresses, raw URLs, or free text containing personal data.",
+            "source": "resources/release/platform_release_gates.json"
+        }
+    ],
+    "privacy": {
+        "stores_secrets": false,
+        "stores_personal_data": false,
+        "evidence_policy": "Only non-sensitive ticket, artifact, or approval references belong in release manifests."
+    }
+}

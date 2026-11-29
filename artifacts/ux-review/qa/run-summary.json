@@ -1,0 +1,20 @@
+[
+  {
+    "run": "backend-full",
+    "tests": "3699",
+    "assertions": "88453",
+    "errors": "20",
+    "failures": "44",
+    "skipped": "7",
+    "seconds": "842.875254"
+  },
+  {
+    "run": "backend-recheck",
+    "tests": "128",
+    "assertions": "3831",
+    "errors": "2",
+    "failures": "0",
+    "skipped": "0",
+    "seconds": "22.153069"
+  }
+]

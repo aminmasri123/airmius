@@ -1,0 +1,156 @@
+{
+  "checks": [
+    "JavaScript syntax valid",
+    "Unique HTML IDs",
+    "Internal anchors resolve",
+    "Local logo exists",
+    "No remote resources or network calls"
+  ],
+  "contrasts": [
+    {
+      "label": "Web Air: weißer Buttontext",
+      "foreground": "#ffffff",
+      "background": "#0ea5e9",
+      "ratio": 2.771412229141218,
+      "threshold": 4.5,
+      "pass": false
+    },
+    {
+      "label": "Web Air: weißer Hovertext",
+      "foreground": "#ffffff",
+      "background": "#0284c7",
+      "ratio": 4.095330637522397,
+      "threshold": 4.5,
+      "pass": false
+    },
+    {
+      "label": "Empfehlung Air: dunkler Buttontext",
+      "foreground": "#102033",
+      "background": "#0ea5e9",
+      "ratio": 5.936327029736484,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Flutter Air: berechnetes Schwarz",
+      "foreground": "#000000",
+      "background": "#0ea5e9",
+      "ratio": 7.577364269085043,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Vital: Buttontext",
+      "foreground": "#151515",
+      "background": "#6cc63a",
+      "ratio": 8.501325790549714,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Vital: Fließtext",
+      "foreground": "#262827",
+      "background": "#ffffff",
+      "ratio": 14.838606746264842,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Vital: Sekundärtext",
+      "foreground": "#5d625f",
+      "background": "#ffffff",
+      "ratio": 6.217158467295346,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Vital: Sekundärtext auf Seitenfläche",
+      "foreground": "#5d625f",
+      "background": "#f6f8f5",
+      "ratio": 5.821640954099187,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Vital: Sekundärtext auf weicher Fläche",
+      "foreground": "#5d625f",
+      "background": "#ededed",
+      "ratio": 5.310479052735288,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Air: Fließtext",
+      "foreground": "#102033",
+      "background": "#ffffff",
+      "ratio": 16.452009326393256,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Air: Sekundärtext",
+      "foreground": "#5d6b7e",
+      "background": "#ffffff",
+      "ratio": 5.426663883173387,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Air: Sekundärtext auf weicher Fläche",
+      "foreground": "#5d6b7e",
+      "background": "#eaf4fb",
+      "ratio": 4.86636481889366,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Priorität: Text",
+      "foreground": "#806000",
+      "background": "#fffaf0",
+      "ratio": 5.6208767678144085,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "label": "Air: Fokusring auf Weiß",
+      "foreground": "#0369a1",
+      "background": "#ffffff",
+      "ratio": 5.933638668604332,
+      "threshold": 3,
+      "pass": true
+    },
+    {
+      "label": "Vital: Kontrollrand auf Grün",
+      "foreground": "#262827",
+      "background": "#6cc63a",
+      "ratio": 6.907979173766085,
+      "threshold": 3,
+      "pass": true
+    },
+    {
+      "label": "Air: Kontrollrand auf Blau",
+      "foreground": "#102033",
+      "background": "#0ea5e9",
+      "ratio": 5.936327029736484,
+      "threshold": 3,
+      "pass": true
+    },
+    {
+      "label": "Air: dekorativer Rand auf Weiß",
+      "foreground": "#d7e4ef",
+      "background": "#ffffff",
+      "ratio": 1.2936471458733791,
+      "threshold": 3,
+      "pass": false
+    },
+    {
+      "label": "Vital: dekorativer Rand auf Weiß",
+      "foreground": "#d7ded7",
+      "background": "#ffffff",
+      "ratio": 1.3708301658316961,
+      "threshold": 3,
+      "pass": false
+    }
+  ],
+  "browser": "Not run: initial browser inventory was empty. On follow-up an in-app browser was available, but its security policy rejected the local file: URL. No alternate browser path was attempted after rejection. No rendered viewport or screen-reader verification."
+}

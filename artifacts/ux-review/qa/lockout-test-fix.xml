@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\phpunit.xml" tests="13" assertions="110" errors="0" failures="0" skipped="0" time="11.445341">
+    <testsuite name="Feature" tests="13" assertions="110" errors="0" failures="0" skipped="0" time="11.445341">
+      <testsuite name="Tests\Feature\AuthenticationTest" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\AuthenticationTest.php" tests="6" assertions="53" errors="0" failures="0" skipped="0" time="10.176571">
+        <testcase name="test_login_screen_can_be_rendered" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\AuthenticationTest.php" line="16" class="Tests\Feature\AuthenticationTest" classname="Tests.Feature.AuthenticationTest" assertions="1" time="7.687506"/>
+        <testcase name="test_users_can_authenticate_using_the_login_screen" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\AuthenticationTest.php" line="23" class="Tests\Feature\AuthenticationTest" classname="Tests.Feature.AuthenticationTest" assertions="4" time="0.336048"/>
+        <testcase name="test_users_can_not_authenticate_with_invalid_password" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\AuthenticationTest.php" line="39" class="Tests\Feature\AuthenticationTest" classname="Tests.Feature.AuthenticationTest" assertions="2" time="0.130277"/>
+        <testcase name="test_app_remembers_an_installation_across_networks_but_warns_for_another_device" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\AuthenticationTest.php" line="54" class="Tests\Feature\AuthenticationTest" classname="Tests.Feature.AuthenticationTest" assertions="5" time="0.284400"/>
+        <testcase name="test_user_is_notified_after_login_lockout" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\AuthenticationTest.php" line="68" class="Tests\Feature\AuthenticationTest" classname="Tests.Feature.AuthenticationTest" assertions="2" time="0.085598"/>
+        <testcase name="test_web_and_mobile_share_escalation_and_password_reset" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\AuthenticationTest.php" line="85" class="Tests\Feature\AuthenticationTest" classname="Tests.Feature.AuthenticationTest" assertions="39" time="1.652744"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\PasswordResetTest" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\PasswordResetTest.php" tests="5" assertions="8" errors="0" failures="0" skipped="0" time="1.149497">
+        <testcase name="test_reset_password_link_screen_can_be_rendered" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\PasswordResetTest.php" line="16" class="Tests\Feature\PasswordResetTest" classname="Tests.Feature.PasswordResetTest" assertions="1" time="0.065948"/>
+        <testcase name="test_reset_password_link_can_be_requested" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\PasswordResetTest.php" line="27" class="Tests\Feature\PasswordResetTest" classname="Tests.Feature.PasswordResetTest" assertions="1" time="0.246237"/>
+        <testcase name="test_reset_password_screen_can_be_rendered" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\PasswordResetTest.php" line="44" class="Tests\Feature\PasswordResetTest" classname="Tests.Feature.PasswordResetTest" assertions="2" time="0.280355"/>
+        <testcase name="test_query_string_reset_password_screen_can_be_rendered" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\PasswordResetTest.php" line="67" class="Tests\Feature\PasswordResetTest" classname="Tests.Feature.PasswordResetTest" assertions="2" time="0.279890"/>
+        <testcase name="test_password_can_be_reset_with_valid_token" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\PasswordResetTest.php" line="93" class="Tests\Feature\PasswordResetTest" classname="Tests.Feature.PasswordResetTest" assertions="2" time="0.277067"/>
+      </testsuite>
+      <testsuite name="Tests\Feature\ProgressiveLoginLockoutTest" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\ProgressiveLoginLockoutTest.php" tests="2" assertions="49" errors="0" failures="0" skipped="0" time="0.119274">
+        <testcase name="test_escalation_cooldowns_and_reset" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\ProgressiveLoginLockoutTest.php" line="19" class="Tests\Feature\ProgressiveLoginLockoutTest" classname="Tests.Feature.ProgressiveLoginLockoutTest" assertions="44" time="0.053730"/>
+        <testcase name="test_password_reset_removes_an_active_lockout" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\ProgressiveLoginLockoutTest.php" line="51" class="Tests\Feature\ProgressiveLoginLockoutTest" classname="Tests.Feature.ProgressiveLoginLockoutTest" assertions="5" time="0.065544"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

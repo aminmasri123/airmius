@@ -1,0 +1,67 @@
+[
+  {
+    "file": "resources\\js\\composables\\useSportMapRoutePlanner.js",
+    "line": 166,
+    "name": "auth.sport-routes.import-gpx"
+  },
+  {
+    "file": "resources\\js\\composables\\useSportMapTrackingSession.js",
+    "line": 341,
+    "name": "auth.sport-tracks.import-gpx"
+  },
+  {
+    "file": "resources\\js\\Layouts\\AppLayout.vue",
+    "line": 25,
+    "name": "current-team.update"
+  },
+  {
+    "file": "resources\\js\\Layouts\\AppLayout.vue",
+    "line": 97,
+    "name": "teams.show"
+  },
+  {
+    "file": "resources\\js\\Layouts\\AppLayout.vue",
+    "line": 102,
+    "name": "teams.create"
+  },
+  {
+    "file": "resources\\js\\Layouts\\AppLayout.vue",
+    "line": 176,
+    "name": "api-tokens.index"
+  },
+  {
+    "file": "resources\\js\\Layouts\\AppLayout.vue",
+    "line": 246,
+    "name": "api-tokens.index"
+  },
+  {
+    "file": "resources\\js\\Layouts\\AppLayout.vue",
+    "line": 266,
+    "name": "teams.show"
+  },
+  {
+    "file": "resources\\js\\Layouts\\AppLayout.vue",
+    "line": 272,
+    "name": "teams.create"
+  },
+  {
+    "file": "resources\\js\\Pages\\API\\Partials\\ApiTokenManager.vue",
+    "line": 40,
+    "name": "api-tokens.store"
+  },
+  {
+    "file": "resources\\js\\Pages\\API\\Partials\\ApiTokenManager.vue",
+    "line": 55,
+    "name": "api-tokens.update"
+  },
+  {
+    "file": "resources\\js\\Pages\\API\\Partials\\ApiTokenManager.vue",
+    "line": 67,
+    "name": "api-tokens.destroy"
+  },
+  {
+    "file": "resources\\js\\Pages\\Profile\\Partials\\TwoFactorAuthenticationForm.vue",
+    "line": 60,
+    "name": "security.two-factor."
+  }
+]

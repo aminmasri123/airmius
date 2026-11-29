@@ -214,7 +214,7 @@ class SportMapGpxService
     {
         $gpx = trim($gpx);
 
-        if ($gpx === '') {
+        if ($gpx === '' || stripos($gpx, '<!DOCTYPE') !== false || stripos($gpx, '<!ENTITY') !== false) {
             throw ValidationException::withMessages([
                 'gpx' => __('Bitte lade eine gültige GPX-Datei hoch.'),
             ]);
@@ -225,7 +225,7 @@ class SportMapGpxService
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
 
-        if (! $xml instanceof SimpleXMLElement) {
+        if (! $xml instanceof SimpleXMLElement || $xml->getName() !== 'gpx') {
             throw ValidationException::withMessages([
                 'gpx' => __('Die GPX-Datei konnte nicht gelesen werden.'),
             ]);
@@ -251,7 +251,9 @@ class SportMapGpxService
                 $longitude = (string) ($node['lon'] ?? '');
 
                 if (! is_numeric($latitude) || ! is_numeric($longitude)) {
-                    return null;
+                    throw ValidationException::withMessages([
+                        'gpx' => __('Bitte lade eine gültige GPX-Datei hoch.'),
+                    ]);
                 }
 
                 $point = [

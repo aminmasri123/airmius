@@ -11,6 +11,7 @@ use App\Models\SportPlace;
 use App\Models\SportRoute;
 use App\Models\SportRouteTrack;
 use App\Services\SportMapEntitlementService;
+use App\Services\SportMapGpxService;
 use App\Services\SportRouteMetricService;
 use App\Services\SportRouteRoutingService;
 use Illuminate\Http\Request;
@@ -43,6 +44,28 @@ class SportMapController extends Controller
         return (new SportRouteResource($route->load(['creator', 'sport', 'team'])->loadCount('tracks')))
             ->response()
             ->setStatusCode(201);
+    }
+
+    public function importRouteGpx(Request $request, SportMapGpxService $gpx, SportRouteMetricService $metrics)
+    {
+        $data = $this->validateGpxImport($request, $gpx);
+        $route = SportRoute::query()->create($this->routePayload(
+            $request->user(), $data, $metrics,
+            summary: $metrics->summarize($data['waypoints'], $data['sport_type'] ?? null),
+        ));
+
+        return (new SportRouteResource($route->load(['creator', 'sport', 'team'])->loadCount('tracks')))
+            ->response()->setStatusCode(201);
+    }
+
+    public function importTrackGpx(Request $request, SportMapGpxService $gpx, SportRouteMetricService $metrics)
+    {
+        $track = SportRouteTrack::query()->create(
+            $this->trackPayload($request->user(), $this->validateGpxImport($request, $gpx, true), $metrics)
+        );
+
+        return (new SportTrackResource($track->load(['route', 'sport'])))
+            ->response()->setStatusCode(201);
     }
 
     public function generateRouteProposal(Request $request, SportRouteRoutingService $routing, SportMapEntitlementService $entitlements)

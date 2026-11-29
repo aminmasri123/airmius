@@ -1144,3 +1144,13 @@ Details und bestehende, am unveraenderten Ausgangsstand reproduzierte Regression
 - [x] Zahlart und Rabattcode im gemeinsamen Bestelldialog anbieten; Fokusführung, Escape, Einwilligung, Vereinsauswahl und idempotenter Checkout erhalten.
 - [x] 21 Frontendtests bestanden; Browserprüfung mit lokalen Testdaten bei 320, 390, 1440 und 1920 Pixeln, einschließlich Suche, Tarifwechsel, Zahlungsdialog sowie Französisch und Arabisch/RTL ohne horizontalen Überlauf.
 - [x] Neun gezielte Backendtests mit 75 Assertions bestanden, einschließlich Feature-Grenze, Checkout-Rechten, Zustimmung und Wiederholungsschutz.
+
+## 28.11.2026 – Admin-UX und Funktionsaudit
+
+- [x] Operativen Admin-Einstieg kompakter gestalten; sichtbare Bereiche, Tastaturnavigation, beschriftete Filter und Aktualisierungsfehler ergänzen.
+- [x] Bestehende Flutter-App und Webbereiche vergleichen; lokales Layoutmuster, Farbkontraste und vollständiges Routen-/Seiteninventar dokumentieren (`docs/ux-review/`).
+- [x] Air-Buttontext inklusive Hover und vier Admin-Mailcenter-Stellen korrigieren; 161 Frontendtests und Web-Build bestanden.
+- [x] Login-Sperrentests mit persistierten Fixtures reparieren; 13 Auth-/Resettests mit 110 Assertions bestanden.
+- [x] Fehlende GPX-Import-/Exportendpunkte für Web und API ergänzen; 55 gezielte Tests mit 1.032 Assertions bestanden, drei zusätzlich ausgewählte SMTP-Fälle übersprungen.
+- [ ] Vollständige authentifizierte Desktop-/Mobil-Browserprüfung aller Rollen und externer Integrationen; keine pauschale Funktionsfreigabe.
+- [ ] GPX-Import an ein sichtbares Webformular anbinden; Endpunkte und vorhandene Composables sind vorbereitet.

@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\phpunit.xml" tests="18" assertions="143" errors="5" failures="8" skipped="0" time="7.904765">
+    <testsuite name="Feature" tests="18" assertions="143" errors="5" failures="8" skipped="0" time="7.904765">
+      <testsuite name="Tests\Feature\SportMapGpxImportTest" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" tests="18" assertions="143" errors="5" failures="8" skipped="0" time="7.904765">
+        <testsuite name="Tests\Feature\SportMapGpxImportTest::test_import_preserves_file_coordinates_and_ownership_without_external_routing" tests="4" assertions="12" errors="0" failures="4" skipped="0" time="6.869804">
+          <testcase name="test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set &quot;web route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="55" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="4" time="6.639507">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set "web route"&#13;
+Session is missing expected key [success].
+Failed asserting that false is true.&#13;
+&#13;
+The following errors occurred during the last request:
+
+gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:45
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1547
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:69</failure>
+          </testcase>
+          <testcase name="test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set &quot;web track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="55" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="4" time="0.061857">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set "web track"&#13;
+Session is missing expected key [success].
+Failed asserting that false is true.&#13;
+&#13;
+The following errors occurred during the last request:
+
+gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:45
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1547
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:69</failure>
+          </testcase>
+          <testcase name="test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set &quot;api route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="55" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="2" time="0.108553">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set "api route"&#13;
+Expected response status code [201] but received 422.
+Failed asserting that 422 is identical to 201.&#13;
+&#13;
+The following errors occurred during the last request:
+
+{
+    "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+    "errors": {
+        "gpx_file": [
+            "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+        ]
+    },
+    "code": "validation_failed",
+    "error": {
+        "code": "validation_failed",
+        "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+        "fields": {
+            "gpx_file": [
+                "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+            ]
+        }
+    },
+    "meta": {
+        "api_version": "v1",
+        "contract_version": "2026-08-08",
+        "request_id": "890aa321-205e-4afc-94e3-a97d21945465"
+    }
+}
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:45
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:175
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:26
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:67</failure>
+          </testcase>
+          <testcase name="test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set &quot;api track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="55" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="2" time="0.059888">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_import_preserves_file_coordinates_and_ownership_without_external_routing with data set "api track"&#13;
+Expected response status code [201] but received 422.
+Failed asserting that 422 is identical to 201.&#13;
+&#13;
+The following errors occurred during the last request:
+
+{
+    "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+    "errors": {
+        "gpx_file": [
+            "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+        ]
+    },
+    "code": "validation_failed",
+    "error": {
+        "code": "validation_failed",
+        "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+        "fields": {
+            "gpx_file": [
+                "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+            ]
+        }
+    },
+    "meta": {
+        "api_version": "v1",
+        "contract_version": "2026-08-08",
+        "request_id": "622a212b-47f4-4228-9f5d-71d3a581e03e"
+    }
+}
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:45
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:175
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\Concerns\AssertsStatusCodes.php:26
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:67</failure>
+          </testcase>
+        </testsuite>
+        <testsuite name="Tests\Feature\SportMapGpxImportTest::test_guest_import_is_rejected" tests="4" assertions="12" errors="0" failures="0" skipped="0" time="0.273207">
+          <testcase name="test_guest_import_is_rejected with data set &quot;web route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="92" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="3" time="0.069548"/>
+          <testcase name="test_guest_import_is_rejected with data set &quot;web track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="92" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="3" time="0.090119"/>
+          <testcase name="test_guest_import_is_rejected with data set &quot;api route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="92" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="3" time="0.059211"/>
+          <testcase name="test_guest_import_is_rejected with data set &quot;api track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="92" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="3" time="0.054329"/>
+        </testsuite>
+        <testsuite name="Tests\Feature\SportMapGpxImportTest::test_invalid_files_and_metadata_do_not_create_records" tests="4" assertions="100" errors="0" failures="4" skipped="0" time="0.383440">
+          <testcase name="test_invalid_files_and_metadata_do_not_create_records with data set &quot;web route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="100" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="25" time="0.094349">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_invalid_files_and_metadata_do_not_create_records with data set "web route"&#13;
+Failed to find a validation error in the response for key: 'sport_type'&#13;
+&#13;
+Response has the following JSON validation errors:&#13;
+&#13;
+{
+    "gpx_file": [
+        "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+    ]
+}&#13;
+
+Failed asserting that an array has the key 'sport_type'.&#13;
+&#13;
+The following errors occurred during the last request:
+
+{
+    "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+    "errors": {
+        "gpx_file": [
+            "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+        ]
+    }
+}
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:45
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1129
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1057
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:114</failure>
+          </testcase>
+          <testcase name="test_invalid_files_and_metadata_do_not_create_records with data set &quot;web track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="100" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="25" time="0.101802">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_invalid_files_and_metadata_do_not_create_records with data set "web track"&#13;
+Failed to find a validation error in the response for key: 'sport_type'&#13;
+&#13;
+Response has the following JSON validation errors:&#13;
+&#13;
+{
+    "gpx_file": [
+        "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+    ]
+}&#13;
+
+Failed asserting that an array has the key 'sport_type'.&#13;
+&#13;
+The following errors occurred during the last request:
+
+{
+    "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+    "errors": {
+        "gpx_file": [
+            "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+        ]
+    }
+}
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:45
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1129
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1057
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:114</failure>
+          </testcase>
+          <testcase name="test_invalid_files_and_metadata_do_not_create_records with data set &quot;api route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="100" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="25" time="0.108663">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_invalid_files_and_metadata_do_not_create_records with data set "api route"&#13;
+Failed to find a validation error in the response for key: 'sport_type'&#13;
+&#13;
+Response has the following JSON validation errors:&#13;
+&#13;
+{
+    "gpx_file": [
+        "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+    ]
+}&#13;
+
+Failed asserting that an array has the key 'sport_type'.&#13;
+&#13;
+The following errors occurred during the last request:
+
+{
+    "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+    "errors": {
+        "gpx_file": [
+            "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+        ]
+    },
+    "code": "validation_failed",
+    "error": {
+        "code": "validation_failed",
+        "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+        "fields": {
+            "gpx_file": [
+                "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+            ]
+        }
+    },
+    "meta": {
+        "api_version": "v1",
+        "contract_version": "2026-08-08",
+        "request_id": "a16fe234-a1ca-425e-b1fe-fc76f70c49ec"
+    }
+}
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:45
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1129
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1057
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:114</failure>
+          </testcase>
+          <testcase name="test_invalid_files_and_metadata_do_not_create_records with data set &quot;api track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="100" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="25" time="0.078627">
+            <failure type="PHPUnit\Framework\ExpectationFailedException">Tests\Feature\SportMapGpxImportTest::test_invalid_files_and_metadata_do_not_create_records with data set "api track"&#13;
+Failed to find a validation error in the response for key: 'sport_type'&#13;
+&#13;
+Response has the following JSON validation errors:&#13;
+&#13;
+{
+    "gpx_file": [
+        "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+    ]
+}&#13;
+
+Failed asserting that an array has the key 'sport_type'.&#13;
+&#13;
+The following errors occurred during the last request:
+
+{
+    "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+    "errors": {
+        "gpx_file": [
+            "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+        ]
+    },
+    "code": "validation_failed",
+    "error": {
+        "code": "validation_failed",
+        "message": "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein.",
+        "fields": {
+            "gpx_file": [
+                "gpx file muss eine Datei vom Typ application/gpx+xml, application/xml, text/xml, text/plain, application/octet-stream sein."
+            ]
+        }
+    },
+    "meta": {
+        "api_version": "v1",
+        "contract_version": "2026-08-08",
+        "request_id": "d0bfb1f5-5838-40d1-aaed-063d6569503c"
+    }
+}
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponseAssert.php:45
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1129
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Testing\TestResponse.php:1057
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:114</failure>
+          </testcase>
+        </testsuite>
+        <testsuite name="Tests\Feature\SportMapGpxImportTest::test_team_import_requires_membership_and_preserves_valid_team_scope" tests="4" assertions="4" errors="4" failures="0" skipped="0" time="0.244444">
+          <testcase name="test_team_import_requires_membership_and_preserves_valid_team_scope with data set &quot;web route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="123" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="1" time="0.065652">
+            <error type="Illuminate\Database\QueryException">Tests\Feature\SportMapGpxImportTest::test_team_import_requires_membership_and_preserves_valid_team_scope with data set "web route"&#13;
+Illuminate\Database\QueryException: SQLSTATE[23000]: Integrity constraint violation: 19 NOT NULL constraint failed: teams.club_id (Connection: sqlite, Database: :memory:, SQL: insert into "teams" ("name", "club_id", "sport_type", "updated_at", "created_at") values (magni, ?, basketball, 2026-11-28 14:00:37, 2026-11-28 14:00:37))
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:838
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:794
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:573
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:537
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Processors\Processor.php:32
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4170
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Builder.php:2237
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1436
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1401
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1240
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:370
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Collections\Traits\EnumeratesValues.php:275
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:365
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:321
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:126</error>
+          </testcase>
+          <testcase name="test_team_import_requires_membership_and_preserves_valid_team_scope with data set &quot;web track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="123" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="1" time="0.053931">
+            <error type="Illuminate\Database\QueryException">Tests\Feature\SportMapGpxImportTest::test_team_import_requires_membership_and_preserves_valid_team_scope with data set "web track"&#13;
+Illuminate\Database\QueryException: SQLSTATE[23000]: Integrity constraint violation: 19 NOT NULL constraint failed: teams.club_id (Connection: sqlite, Database: :memory:, SQL: insert into "teams" ("name", "club_id", "sport_type", "updated_at", "created_at") values (quis, ?, basketball, 2026-11-28 14:00:37, 2026-11-28 14:00:37))
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:838
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:794
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:573
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:537
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Processors\Processor.php:32
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4170
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Builder.php:2237
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1436
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1401
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1240
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:370
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Collections\Traits\EnumeratesValues.php:275
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:365
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:321
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:126</error>
+          </testcase>
+          <testcase name="test_team_import_requires_membership_and_preserves_valid_team_scope with data set &quot;api route&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="123" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="1" time="0.070817">
+            <error type="Illuminate\Database\QueryException">Tests\Feature\SportMapGpxImportTest::test_team_import_requires_membership_and_preserves_valid_team_scope with data set "api route"&#13;
+Illuminate\Database\QueryException: SQLSTATE[23000]: Integrity constraint violation: 19 NOT NULL constraint failed: teams.club_id (Connection: sqlite, Database: :memory:, SQL: insert into "teams" ("name", "club_id", "sport_type", "updated_at", "created_at") values (voluptatem, ?, radsport, 2026-11-28 14:00:37, 2026-11-28 14:00:37))
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:838
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:794
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:573
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:537
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Processors\Processor.php:32
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4170
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Builder.php:2237
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1436
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1401
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1240
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:370
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Collections\Traits\EnumeratesValues.php:275
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:365
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:321
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:126</error>
+          </testcase>
+          <testcase name="test_team_import_requires_membership_and_preserves_valid_team_scope with data set &quot;api track&quot;" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="123" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="1" time="0.054045">
+            <error type="Illuminate\Database\QueryException">Tests\Feature\SportMapGpxImportTest::test_team_import_requires_membership_and_preserves_valid_team_scope with data set "api track"&#13;
+Illuminate\Database\QueryException: SQLSTATE[23000]: Integrity constraint violation: 19 NOT NULL constraint failed: teams.club_id (Connection: sqlite, Database: :memory:, SQL: insert into "teams" ("name", "club_id", "sport_type", "updated_at", "created_at") values (non, ?, radsport, 2026-11-28 14:00:37, 2026-11-28 14:00:37))
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:838
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:794
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:573
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:537
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Processors\Processor.php:32
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4170
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Builder.php:2237
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1436
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1401
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1240
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:370
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Collections\Traits\EnumeratesValues.php:275
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:365
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Factories\Factory.php:321
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:126</error>
+          </testcase>
+        </testsuite>
+        <testcase name="test_track_import_cannot_attach_a_foreign_private_route_on_web_or_api" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="137" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="1" time="0.056752">
+          <error type="Illuminate\Database\QueryException">Tests\Feature\SportMapGpxImportTest::test_track_import_cannot_attach_a_foreign_private_route_on_web_or_api&#13;
+Illuminate\Database\QueryException: SQLSTATE[23000]: Integrity constraint violation: 19 NOT NULL constraint failed: sport_routes.waypoints (Connection: sqlite, Database: :memory:, SQL: insert into "sport_routes" ("user_id", "title", "visibility", "status", "updated_at", "created_at") values (2, Private, private, planned, 2026-11-28 14:00:37, 2026-11-28 14:00:37))
+&#13;
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:838
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:794
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:573
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Connection.php:537
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Processors\Processor.php:32
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Query\Builder.php:4170
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Builder.php:2237
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1436
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1401
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:1240
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Builder.php:1219
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Support\helpers.php:393
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Builder.php:1218
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Support\Traits\ForwardsCalls.php:23
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:2544
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\vendor\laravel\framework\src\Illuminate\Database\Eloquent\Model.php:2560
+C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php:140</error>
+        </testcase>
+        <testcase name="test_advertised_import_contract_and_web_names_resolve_to_validated_handlers" file="C:\Users\pcc\Documents\Codex\airmius\artifacts\ux-review\qa\sandbox\tests\Feature\SportMapGpxImportTest.php" line="150" class="Tests\Feature\SportMapGpxImportTest" classname="Tests.Feature.SportMapGpxImportTest" assertions="14" time="0.077119"/>
+      </testsuite>
+    </testsuite>
+  </testsuite>
+</testsuites>

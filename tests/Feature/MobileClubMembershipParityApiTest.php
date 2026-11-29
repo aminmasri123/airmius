@@ -556,11 +556,14 @@ class MobileClubMembershipParityApiTest extends TestCase
         $this->postJson("/api/v1/clubs/{$club->id}/receipt-uploads", [
             'file' => UploadedFile::fake()->createWithContent(
                 'rechnung.pdf',
-                'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
+                // Exercise the application's marker check without creating the
+                // complete EICAR file that triggers the host antivirus on every push.
+                "%PDF-1.4\n% EICAR-STANDARD-ANTIVIRUS-TEST-FILE\n%%EOF\n"
             ),
         ])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['file']);
+            ->assertJsonValidationErrors(['file'])
+            ->assertJsonPath('errors.file.0', 'Die Sicherheitsprüfung hat die Datei abgelehnt.');
 
         $uploadId = $this->postJson("/api/v1/clubs/{$club->id}/receipt-uploads", [
             'file' => UploadedFile::fake()->create('rechnung.pdf', 8, 'application/pdf'),

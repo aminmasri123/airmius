@@ -1,0 +1,56 @@
+{
+    "contract": "staged-rollout.v1",
+    "generated_at": "2026-11-28T20:29:24+00:00",
+    "decision": "no_go",
+    "automated_checks_passed": true,
+    "summary": {
+        "pass": 6,
+        "pending": 1,
+        "fail": 0
+    },
+    "checks": [
+        {
+            "id": "repository.contract",
+            "status": "pass",
+            "detail": "Four authenticated workspace flags, 0/5/25/100 stages, kill switches, RACI, guest isolation, and data-preserving rollback are defined."
+        },
+        {
+            "id": "repository.configuration",
+            "status": "pass",
+            "detail": "All feature stages and kill switches are valid; the configured secret is present and is not emitted."
+        },
+        {
+            "id": "repository.assignment",
+            "status": "pass",
+            "detail": "Assignment is deterministic and in range; the probe key and resulting bucket are not included in this report."
+        },
+        {
+            "id": "repository.routing",
+            "status": "pass",
+            "detail": "All declared web/API workspace routes are authenticated and use their assigned rollout middleware."
+        },
+        {
+            "id": "repository.guest_safety",
+            "status": "pass",
+            "detail": "57 named guest/public routes remain outside actor rollout assignment; no cookie, event table, or tracking SDK is introduced."
+        },
+        {
+            "id": "repository.artifacts",
+            "status": "pass",
+            "detail": "10 rollout, fallback, multilingual, test, runbook, and evidence artifacts are present."
+        },
+        {
+            "id": "external.staged_rollout",
+            "status": "pending",
+            "detail": "Real stage observation and owner approval remain external; repository checks cannot approve them."
+        }
+    ],
+    "privacy": {
+        "stores_assignments": false,
+        "stores_personal_data": false,
+        "stores_secrets": false,
+        "outputs_actor_identifiers": false,
+        "outputs_buckets": false,
+        "adds_guest_tracking": false
+    }
+}

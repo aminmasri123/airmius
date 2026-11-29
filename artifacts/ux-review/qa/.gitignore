@@ -1,0 +1,6 @@
+# Isolated test sources, dependencies and generated runtime data.
+/sandbox/
+/web-build/
+/php.ini
+/copy.log
+/copy-supplement.log

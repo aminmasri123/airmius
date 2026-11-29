@@ -1,0 +1,87 @@
+[
+  {
+    "uri": "admin/blogs/content-images",
+    "action": "App\\Http\\Controllers\\BlogPostController@uploadContentImage",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/media-guidelines",
+    "action": "App\\Http\\Controllers\\MediaGuidelineController@index",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/media-guidelines/visuals",
+    "action": "App\\Http\\Controllers\\MediaGuidelineController@updateVisuals",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/operating-contracts",
+    "action": "App\\Http\\Controllers\\OperatingContractController@index",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/operating-contracts",
+    "action": "App\\Http\\Controllers\\OperatingContractController@store",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/operating-contracts/{operatingContract}",
+    "action": "App\\Http\\Controllers\\OperatingContractController@update",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/operating-contracts/{operatingContract}",
+    "action": "App\\Http\\Controllers\\OperatingContractController@destroy",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/operations",
+    "action": "App\\Http\\Controllers\\AdminOperationsController@index",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/operations/data",
+    "action": "App\\Http\\Controllers\\AdminOperationsController@data",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/role-assignments",
+    "action": "App\\Http\\Controllers\\RoleAssignmentController@index",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/role-assignments/{user}",
+    "action": "App\\Http\\Controllers\\RoleAssignmentController@update",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/sponsor-partnerships/{partnership}/decision",
+    "action": "App\\Http\\Controllers\\SponsorController@respondPartnership",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/sponsors",
+    "action": "App\\Http\\Controllers\\SponsorController@index",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/sponsors",
+    "action": "App\\Http\\Controllers\\SponsorController@store",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/sponsors/{sponsor}",
+    "action": "App\\Http\\Controllers\\SponsorController@update",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/sponsors/{sponsor}",
+    "action": "App\\Http\\Controllers\\SponsorController@destroy",
+    "controllerHasAuthorization": true
+  },
+  {
+    "uri": "admin/sponsors/{sponsor}/review",
+    "action": "App\\Http\\Controllers\\SponsorController@review",
+    "controllerHasAuthorization": true
+  }
+]

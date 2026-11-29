@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 defineProps({
     canManageSecrets: {
         type: Boolean,
@@ -58,7 +58,7 @@ const readyLabel = (sender) => {
                 </label>
                 <button
                     type="submit"
-                    class="self-end rounded-lg border border-buttonPrimary bg-buttonPrimary px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:text-secondary disabled:hover:brightness-100"
+                    class="self-end rounded-lg border border-buttonPrimary bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary transition hover:brightness-110 disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:text-secondary disabled:hover:brightness-100"
                     :disabled="preferenceForm.processing"
                 >
                     Speichern
@@ -134,7 +134,7 @@ const readyLabel = (sender) => {
                             </button>
                             <button
                                 type="button"
-                                class="rounded-lg border border-buttonPrimary bg-buttonPrimary px-3 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:text-secondary disabled:hover:brightness-100"
+                                class="rounded-lg border border-buttonPrimary bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary transition hover:brightness-110 disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:text-secondary disabled:hover:brightness-100"
                                 :disabled="senderForms[sender.category].processing"
                                 @click="$emit('save-sender', sender)"
                             >

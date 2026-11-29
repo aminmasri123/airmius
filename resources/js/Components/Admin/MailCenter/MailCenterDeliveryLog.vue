@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { Link } from '@inertiajs/vue3'
 
 const paginationLabel = (label) => String(label || '')
@@ -126,7 +126,7 @@ const statusClass = (status) => ({
                                             {{ category }}
                                         </option>
                                     </select>
-                                    <button type="button" class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-white" @click="$emit('resend-delivery', delivery)">
+                                    <button type="button" class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" @click="$emit('resend-delivery', delivery)">
                                         Erneut senden
                                     </button>
                                 </div>
@@ -147,7 +147,7 @@ const statusClass = (status) => ({
                 :key="link.label"
                 :href="link.url || ''"
                 class="rounded-lg border px-3 py-2 text-sm"
-                :class="link.active ? 'border-buttonPrimary bg-buttonPrimary text-white' : 'border-border text-primary hover:bg-muted'"
+                :class="link.active ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border text-primary hover:bg-muted'"
             >
                 {{ paginationLabel(link.label) }}
             </Link>

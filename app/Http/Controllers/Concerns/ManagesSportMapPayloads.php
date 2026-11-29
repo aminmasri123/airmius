@@ -8,6 +8,7 @@ use App\Models\SportRouteTrack;
 use App\Services\MediaOptimizer;
 use App\Models\User;
 use App\Services\SportRouteMetricService;
+use App\Services\SportMapGpxService;
 use App\Services\SportRouteRoutingService;
 use App\Support\UploadStorage;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,9 +16,36 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 trait ManagesSportMapPayloads
 {
+    private function validateGpxImport(Request $request, SportMapGpxService $gpx, bool $track = false): array
+    {
+        $request->validate([
+            'gpx_file' => ['required', 'file', 'max:5120', 'extensions:gpx', 'mimetypes:application/gpx+xml,application/xml,text/xml,text/plain,application/octet-stream'],
+        ]);
+
+        // Only metadata may override the file; ownership, coordinates and metrics
+        // must not be supplied alongside an upload to bypass the normal checks.
+        $overrides = $request->only([
+            'title', 'description', 'sport_id', 'sport_type', 'visibility',
+            'team_id', 'status', 'difficulty', 'surface', 'sport_route_id',
+        ]);
+        try {
+            $contents = $request->file('gpx_file')->get();
+            $data = $track
+                ? $gpx->trackPayloadFromGpx($contents, $overrides)
+                : $gpx->routePayloadFromGpx($contents, $overrides);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(['gpx_file' => $exception->errors()['gpx'] ?? $exception->getMessage()]);
+        }
+
+        $request->replace($data);
+
+        return $track ? $this->validateTrackData($request) : $this->validateRouteData($request);
+    }
+
     private function sportTypes(): array
     {
         return config('sport_map.sport_types', []);
@@ -173,12 +201,12 @@ trait ManagesSportMapPayloads
         ]);
     }
 
-    private function routePayload(User $user, array $data, SportRouteMetricService $metrics, ?SportRoute $route = null): array
+    private function routePayload(User $user, array $data, SportRouteMetricService $metrics, ?SportRoute $route = null, ?array $summary = null): array
     {
         $waypoints = array_key_exists('waypoints', $data)
             ? $metrics->normalizePoints($data['waypoints'])
             : ($route?->waypoints ?? []);
-        $summary = $this->routeSummaryFromPayload($data, $waypoints)
+        $summary ??= $this->routeSummaryFromPayload($data, $waypoints)
             ?? app(SportRouteRoutingService::class)->summarizeRoute($waypoints, $data['sport_type'] ?? $route?->sport_type);
         $first = $waypoints[0] ?? null;
         $last = $waypoints[count($waypoints) - 1] ?? null;
