@@ -1203,10 +1203,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <AppLayout :title="tx('chat.title')">
+    <AppLayout :title="tx('chat.title')" viewport-locked>
         <Head :title="tx('chat.title')" />
 
-        <div class="grid h-[calc(100dvh-10.75rem)] min-h-0 grid-cols-1 gap-2 overflow-hidden sm:h-[calc(100dvh-6rem)] sm:gap-4 lg:h-[calc(100dvh-7rem)] lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+        <div class="grid h-full min-h-0 grid-cols-1 gap-2 overflow-hidden sm:gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
             <aside
                 class="min-h-0 flex-col rounded-lg border border-border bg-card"
                 :class="showChatOnMobile ? 'hidden lg:flex' : 'flex'"

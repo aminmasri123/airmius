@@ -12,7 +12,11 @@ import { useAirmiusShellNavigation } from '@/composables/useAirmiusShellNavigati
 import { createPartialReloader } from '@/services/partialReload'
 
 const props = defineProps({
-    title: String
+    title: String,
+    viewportLocked: {
+        type: Boolean,
+        default: false,
+    },
 })
 
 const page = usePage()
@@ -745,7 +749,10 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
 
     <Head :title="translatedPageTitle" />
 
-    <div class="min-h-dvh w-full bg-bg text-primary">
+    <div
+        class="w-full bg-bg text-primary"
+        :class="props.viewportLocked ? 'h-dvh overflow-hidden' : 'min-h-dvh'"
+    >
         <a href="#main-content" class="skip-link">{{ t('Zum Hauptinhalt springen') }}</a>
 
         <Sidebar :open="sidebarOpen" @close="sidebarOpen = false" />
@@ -804,8 +811,11 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
         </Teleport>
 
         <div
-            class="flex min-h-dvh min-w-0 flex-1 flex-col"
-            :class="isRtl ? 'md:pr-72' : 'md:pl-72'"
+            class="flex min-w-0 flex-1 flex-col"
+            :class="[
+                isRtl ? 'md:pr-72' : 'md:pl-72',
+                props.viewportLocked ? 'h-dvh overflow-hidden' : 'min-h-dvh',
+            ]"
         >
             <!-- Topbar -->
             <header class="sticky top-0 z-40 shrink-0 border-b border-border bg-card/95 backdrop-blur">
@@ -1013,7 +1023,8 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
             <!-- Content -->
             <main
                 id="main-content"
-                class="min-w-0 flex-1 overflow-x-hidden p-3 pb-24 sm:p-4 lg:p-6"
+                class="min-w-0 flex-1 p-3 pb-24 sm:p-4 lg:p-6"
+                :class="props.viewportLocked ? 'min-h-0 overflow-hidden' : 'overflow-x-hidden'"
                 tabindex="-1"
                 :aria-label="translatedPageTitle"
             >
