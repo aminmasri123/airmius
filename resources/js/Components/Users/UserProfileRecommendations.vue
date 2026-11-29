@@ -23,12 +23,12 @@ defineProps({
                     <option value="trainer">Trainer</option>
                     <option value="club_admin">Verein</option>
                 </select>
-                <p v-if="recommendationForm.errors.relationship" class="mt-1 text-xs text-error">{{ recommendationForm.errors.relationship }}</p>
+                <p v-if="recommendationForm.errors.relationship" class="mt-1 text-xs text-readable-red">{{ recommendationForm.errors.relationship }}</p>
             </div>
 
             <div>
                 <textarea v-model="recommendationForm.body" rows="4" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="Empfehlung schreiben"></textarea>
-                <p class="mt-1 text-xs" :class="recommendationForm.errors.body ? 'text-error' : 'text-secondary'">
+                <p class="mt-1 text-xs" :class="recommendationForm.errors.body ? 'text-readable-red' : 'text-secondary'">
                     {{ recommendationForm.errors.body || 'Mindestens 20 Zeichen.' }}
                 </p>
             </div>

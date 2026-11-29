@@ -136,7 +136,7 @@ onMounted(async () => {
             <button v-for="key in ['competition', 'season']" :key="key" :disabled="busy" type="button" :aria-pressed="tab === key" class="rounded border px-3 py-2 text-sm" :class="tab === key ? 'border-buttonPrimary text-primary' : 'border-border text-secondary'" @click="tab = key">{{ l(key) }}</button>
             <button :disabled="busy || loading" :title="l('retry')" :aria-label="l('retry')" @click="load(detail?.id)"><i class="las la-sync text-xl" /></button>
         </div>
-        <p v-if="error" role="alert" class="text-error">{{ error }}</p><p v-if="success" role="status" class="text-success">{{ success }}</p><p v-if="loading" role="status">{{ l('loading') }}</p>
+        <p v-if="error" role="alert" class="text-readable-red">{{ error }}</p><p v-if="success" role="status" class="text-readable-emerald">{{ success }}</p><p v-if="loading" role="status">{{ l('loading') }}</p>
         <p v-if="!loading && !clubs.length">{{ l('empty') }}</p>
         <template v-if="club && tab === 'season'">
             <label class="block text-sm text-primary">{{ l('team') }}<select v-model="teamId" :disabled="busy" class="ml-2 max-w-full rounded border-border bg-inputBg"><option v-for="row in club.teams" :key="row.id" :value="row.id">{{ row.name }}</option></select></label>

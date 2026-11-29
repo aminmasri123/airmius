@@ -554,7 +554,7 @@ const selectSegment = (segment) => {
                     <div class="flex shrink-0 items-center justify-end gap-1.5 text-xs font-black sm:gap-2 sm:text-sm">
                         <Link
                             :href="route('auth.commerce.wishlist.index')"
-                            class="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-primary hover:text-error sm:px-3"
+                            class="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-primary hover:text-readable-red sm:px-3"
                             :aria-label="$t('Wunschliste')"
                             :title="$t('Wunschliste')"
                         >
@@ -600,7 +600,7 @@ const selectSegment = (segment) => {
             <section class="bg-card/70 px-3 py-3 shadow-sm backdrop-blur sm:px-4">
                 <form class="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto_auto] gap-2 rounded-xl border border-border bg-bg/80 p-2 shadow-sm sm:p-3 lg:grid-cols-[minmax(12rem,18rem)_minmax(18rem,1fr)_auto] lg:items-center lg:gap-3" @submit.prevent="search">
                     <div class="relative order-1 min-w-0 lg:order-2 lg:min-w-[22rem] xl:min-w-[30rem]">
-                        <i class="las la-search absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-buttonPrimary"></i>
+                        <i class="las la-search absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-readable-accent"></i>
                         <input
                             v-model="form.search"
                             class="h-12 w-full rounded-xl border-border bg-inputBg py-3 pl-12 pr-12 text-sm font-semibold text-primary outline-none transition placeholder:text-secondary/70 focus:border-buttonPrimary focus:ring-2 focus:ring-buttonPrimary/25"
@@ -620,7 +620,7 @@ const selectSegment = (segment) => {
 
                     <button
                         type="button"
-                        class="order-2 flex h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-black text-primary transition hover:border-buttonPrimary hover:text-buttonPrimary lg:hidden"
+                        class="order-2 flex h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-black text-primary transition hover:border-buttonPrimary hover:text-readable-accent lg:hidden"
                         :aria-expanded="mobileFilterOpen"
                         aria-controls="marketplace-mobile-filter"
                         @click="mobileFilterOpen = !mobileFilterOpen"
@@ -639,7 +639,7 @@ const selectSegment = (segment) => {
                         </label>
                         <button
                             type="button"
-                            class="inline-flex h-12 items-center gap-2 rounded border border-border bg-card px-4 text-sm font-black text-primary transition hover:border-buttonPrimary hover:text-buttonPrimary"
+                            class="inline-flex h-12 items-center gap-2 rounded border border-border bg-card px-4 text-sm font-black text-primary transition hover:border-buttonPrimary hover:text-readable-accent"
                             :aria-expanded="advancedFilterOpen"
                             @click="advancedFilterOpen = !advancedFilterOpen"
                         >
@@ -732,7 +732,7 @@ const selectSegment = (segment) => {
                         <section>
                             <div class="mb-2 flex items-center justify-between gap-3">
                                 <p class="text-xs font-black uppercase text-secondary">{{ mt("Schnellwahl") }}</p>
-                                <button type="button" class="text-xs font-bold text-buttonPrimary" @click="reset(); mobileFilterOpen = false">{{ mt("Reset") }}</button>
+                                <button type="button" class="text-xs font-bold text-readable-accent" @click="reset(); mobileFilterOpen = false">{{ mt("Reset") }}</button>
                             </div>
                             <div class="grid grid-cols-2 gap-2">
                                 <button
@@ -760,7 +760,7 @@ const selectSegment = (segment) => {
                                     class="inline-flex items-center gap-2 rounded-full border border-border bg-inputBg px-3 py-2 text-xs font-black text-primary"
                                     @click="searchCategory(category); mobileFilterOpen = false"
                                 >
-                                    <i :class="[category.icon, 'text-base text-buttonPrimary']"></i>
+                                    <i :class="[category.icon, 'text-base text-readable-accent']"></i>
                                     {{ category.label }}
                                 </button>
                             </div>
@@ -795,7 +795,7 @@ const selectSegment = (segment) => {
                 </form>
 
                 <div class="mx-auto mt-2 flex max-w-7xl gap-2 overflow-x-auto pb-1 text-xs font-semibold text-secondary sm:mt-3 sm:flex-wrap">
-                    <span class="shrink-0 rounded bg-buttonPrimary/15 px-2 py-1 text-buttonPrimary">{{ mt('{count} Treffer', { count: totalProducts }) }}</span>
+                    <span class="shrink-0 rounded bg-buttonPrimary/15 px-2 py-1 text-readable-accent">{{ mt('{count} Treffer', { count: totalProducts }) }}</span>
                     <span v-if="form.category" class="rounded bg-muted px-2 py-1">{{ activeCategoryLabel }}</span>
                     <span v-if="form.segment" class="rounded bg-muted px-2 py-1">{{ activeSegmentLabel }}</span>
                     <button v-if="activeTaxonomyLabels.length" type="button" class="rounded bg-muted px-2 py-1" @click="resetTaxonomy(); search()">
@@ -851,8 +851,8 @@ const selectSegment = (segment) => {
                     >
                         <div class="relative h-36 shrink-0 overflow-hidden bg-inputBg">
                             <img v-if="product.image_url" :src="product.image_url" :alt="product.title" loading="lazy" decoding="async" class="h-full w-full object-cover" />
-                            <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-5xl text-buttonPrimary']"></i>
-                            <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[10px] font-black text-buttonPrimary">{{ translated(product.badge) }}</span>
+                            <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-5xl text-readable-accent']"></i>
+                            <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[10px] font-black text-readable-accent">{{ translated(product.badge) }}</span>
                         </div>
                         <div class="flex min-h-0 flex-1 flex-col justify-between p-2">
                             <p class="line-clamp-2 min-h-[2rem] text-[11px] font-bold leading-4 text-primary">{{ product.title }}</p>
@@ -872,11 +872,11 @@ const selectSegment = (segment) => {
                             type="button"
                             v-for="category in localizedSportCategories"
                             :key="category.label"
-                            class="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-black text-primary shadow-sm transition hover:border-buttonPrimary hover:text-buttonPrimary"
+                            class="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-black text-primary shadow-sm transition hover:border-buttonPrimary hover:text-readable-accent"
                             :class="isRtlLocale ? 'flex-row-reverse text-right' : ''"
                             @click="searchCategory(category)"
                         >
-                            <i :class="[category.icon, 'text-base text-buttonPrimary']"></i>
+                            <i :class="[category.icon, 'text-base text-readable-accent']"></i>
                             {{ category.label }}
                         </button>
                     </div>
@@ -890,11 +890,11 @@ const selectSegment = (segment) => {
                         type="button"
                         v-for="category in localizedSportCategories"
                         :key="category.label"
-                        class="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-bold leading-5 text-primary transition hover:bg-muted hover:text-buttonPrimary"
+                        class="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-bold leading-5 text-primary transition hover:bg-muted hover:text-readable-accent"
                         :class="isRtlLocale ? 'flex-row-reverse text-right' : 'text-left'"
                         @click="searchCategory(category)"
                     >
-                        <i :class="[category.icon, 'shrink-0 text-2xl text-buttonPrimary']"></i>
+                        <i :class="[category.icon, 'shrink-0 text-2xl text-readable-accent']"></i>
                         <span class="min-w-0 flex-1 whitespace-normal">{{ category.label }}</span>
                     </button>
                 </aside>
@@ -945,11 +945,11 @@ const selectSegment = (segment) => {
                         >
                             <div class="h-12 w-12 shrink-0 overflow-hidden rounded bg-inputBg">
                                 <img v-if="product.image_url" :src="product.image_url" :alt="product.title" loading="lazy" decoding="async" class="h-full w-full object-cover" />
-                                <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-2xl text-buttonPrimary']"></i>
+                                <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-2xl text-readable-accent']"></i>
                             </div>
                             <div class="min-w-0 flex-1">
                                 <p class="line-clamp-2 break-words text-xs font-black leading-4 text-primary">{{ product.title }}</p>
-                                <p class="text-xs font-bold text-buttonPrimary">{{ grossPrice(product) }} {{ mt('brutto') }}</p>
+                                <p class="text-xs font-bold text-readable-accent">{{ grossPrice(product) }} {{ mt('brutto') }}</p>
                             </div>
                         </Link>
                     </div>
@@ -984,7 +984,7 @@ const selectSegment = (segment) => {
                         :key="benefit.label"
                         class="flex gap-3 rounded bg-bg p-3"
                     >
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-buttonPrimary/10 text-buttonPrimary">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-buttonPrimary/10 text-readable-accent">
                             <i :class="[benefit.icon, 'text-xl']"></i>
                         </span>
                         <span class="min-w-0">
@@ -999,7 +999,7 @@ const selectSegment = (segment) => {
                 <div class="rounded border border-border bg-card shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
                         <div>
-                            <p class="text-xs font-black uppercase tracking-wide text-buttonPrimary">{{ mt('Standorte') }}</p>
+                            <p class="text-xs font-black uppercase tracking-wide text-readable-accent">{{ mt('Standorte') }}</p>
                             <h2 class="text-lg font-black text-primary">{{ mt('Filialen, Boutiquen und Abholstationen') }}</h2>
                             <p class="mt-1 text-sm text-secondary">{{ mt('Öffentliche Anbieterstandorte, die du besuchen oder für Abholung nutzen kannst.') }}</p>
                         </div>
@@ -1015,15 +1015,15 @@ const selectSegment = (segment) => {
                             class="min-w-[18rem] rounded border border-border bg-bg p-4 md:min-w-0"
                         >
                             <div class="flex items-start gap-3">
-                                <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded bg-buttonPrimary/10 text-sm font-black text-buttonPrimary">
+                                <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded bg-buttonPrimary/10 text-sm font-black text-readable-accent">
                                     <img v-if="location.image_url || location.provider?.logo_url" :src="location.image_url || location.provider.logo_url" :alt="location.name" loading="lazy" decoding="async" class="h-full w-full object-cover" />
                                     <span v-else>{{ location.provider?.initials || 'AM' }}</span>
                                 </span>
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-[11px] font-black text-buttonPrimary">{{ locationTypeLabel(location.type) }}</span>
-                                        <span v-if="location.pickup_enabled" class="rounded-full bg-success/10 px-2 py-1 text-[11px] font-black text-success">{{ mt('Abholung') }}</span>
-                                        <span v-if="location.returns_enabled" class="rounded-full bg-warning/10 px-2 py-1 text-[11px] font-black text-warning">{{ mt('Rückgabe') }}</span>
+                                        <span class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-[11px] font-black text-readable-accent">{{ locationTypeLabel(location.type) }}</span>
+                                        <span v-if="location.pickup_enabled" class="rounded-full bg-success/10 px-2 py-1 text-[11px] font-black text-readable-emerald">{{ mt('Abholung') }}</span>
+                                        <span v-if="location.returns_enabled" class="rounded-full bg-warning/10 px-2 py-1 text-[11px] font-black text-readable-amber">{{ mt('Rückgabe') }}</span>
                                     </div>
                                     <h3 class="mt-2 line-clamp-2 text-base font-black text-primary">{{ location.name }}</h3>
                                     <p class="mt-1 text-sm font-semibold text-secondary">{{ location.address }}</p>
@@ -1032,11 +1032,11 @@ const selectSegment = (segment) => {
 
                             <div class="mt-3 space-y-2 text-xs text-secondary">
                                 <p v-if="location.opening_hours" class="flex gap-2">
-                                    <i class="las la-clock mt-0.5 text-base text-buttonPrimary"></i>
+                                    <i class="las la-clock mt-0.5 text-base text-readable-accent"></i>
                                     <span>{{ location.opening_hours }}</span>
                                 </p>
                                 <p v-if="location.note" class="flex gap-2">
-                                    <i class="las la-info-circle mt-0.5 text-base text-buttonPrimary"></i>
+                                    <i class="las la-info-circle mt-0.5 text-base text-readable-accent"></i>
                                     <span>{{ location.note }}</span>
                                 </p>
                             </div>
@@ -1049,7 +1049,7 @@ const selectSegment = (segment) => {
                                 <Link
                                     v-if="location.provider?.url"
                                     :href="location.provider.url"
-                                    class="shrink-0 rounded border border-border px-3 py-2 text-xs font-black text-primary transition hover:border-buttonPrimary hover:text-buttonPrimary"
+                                    class="shrink-0 rounded border border-border px-3 py-2 text-xs font-black text-primary transition hover:border-buttonPrimary hover:text-readable-accent"
                                 >
                                     {{ mt('Ansehen') }}
                                 </Link>
@@ -1066,7 +1066,7 @@ const selectSegment = (segment) => {
                             <h2 class="text-sm font-black text-primary">{{ mt("Produktbereiche") }}</h2>
                             <p class="text-xs text-secondary">{{ mt('Aktiv:') }} {{ activeSegmentLabel }}</p>
                         </div>
-                        <button type="button" class="text-xs font-bold text-buttonPrimary" @click="selectSegment({ value: '' })">{{ mt("Alle anzeigen") }}</button>
+                        <button type="button" class="text-xs font-bold text-readable-accent" @click="selectSegment({ value: '' })">{{ mt("Alle anzeigen") }}</button>
                     </div>
                     <div class="mt-3 flex gap-2 overflow-x-auto overscroll-x-contain rounded-lg pb-2 [scrollbar-color:theme(colors.border)_transparent] [scrollbar-width:thin]">
                         <button
@@ -1103,8 +1103,8 @@ const selectSegment = (segment) => {
                     >
                         <div class="relative h-32 shrink-0 overflow-hidden bg-inputBg sm:h-auto sm:aspect-[4/3]">
                             <img v-if="product.image_url" :src="product.image_url" :alt="product.title" loading="lazy" decoding="async" class="h-full w-full object-cover transition group-hover:scale-105" />
-                            <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-5xl text-buttonPrimary']"></i>
-                            <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-buttonPrimary">{{ translated(product.badge) }}</span>
+                            <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-5xl text-readable-accent']"></i>
+                            <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-readable-accent">{{ translated(product.badge) }}</span>
                         </div>
                         <div class="flex flex-1 flex-col p-2">
                             <h3 class="line-clamp-2 min-h-[2.25rem] text-xs font-semibold text-primary">{{ product.title }}</h3>
@@ -1148,9 +1148,9 @@ const selectSegment = (segment) => {
                             :key="store.name"
                             class="rounded border border-border bg-muted p-3 text-center"
                         >
-                            <i :class="[store.icon, 'text-3xl text-buttonPrimary']"></i>
+                            <i :class="[store.icon, 'text-3xl text-readable-accent']"></i>
                             <p class="mt-1 truncate text-xs font-black text-primary">{{ store.name }}</p>
-                            <p class="text-xs font-bold text-error">{{ store.discount }}</p>
+                            <p class="text-xs font-bold text-readable-red">{{ store.discount }}</p>
                         </div>
                     </div>
                 </div>
@@ -1160,7 +1160,7 @@ const selectSegment = (segment) => {
                 <div v-if="catalogItems.length" class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
                     <div class="flex flex-wrap items-end justify-between gap-3 border-b border-border bg-gradient-to-r from-buttonPrimary/10 to-transparent px-4 py-4 sm:px-5">
                         <div class="max-w-3xl">
-                            <p class="text-xs font-black uppercase tracking-[0.16em] text-buttonPrimary">{{ catalogLabels.eyebrow }}</p>
+                            <p class="text-xs font-black uppercase tracking-[0.16em] text-readable-accent">{{ catalogLabels.eyebrow }}</p>
                             <h2 class="mt-1 text-lg font-black text-primary sm:text-2xl">{{ catalogLabels.title }}</h2>
                             <p class="mt-1 text-xs leading-5 text-secondary sm:text-sm">{{ catalogLabels.description }}</p>
                         </div>
@@ -1177,8 +1177,8 @@ const selectSegment = (segment) => {
                         >
                             <div class="relative aspect-[4/3] overflow-hidden bg-muted">
                                 <img v-if="item.image_url" :src="item.image_url" :alt="item.title" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-                                <i v-else :class="[catalogIcon(item.kind), 'flex h-full items-center justify-center text-5xl text-buttonPrimary']"></i>
-                                <span class="absolute left-2 top-2 rounded-full bg-card/95 px-2 py-1 text-[10px] font-black text-buttonPrimary shadow-sm">{{ item.kind_label }}</span>
+                                <i v-else :class="[catalogIcon(item.kind), 'flex h-full items-center justify-center text-5xl text-readable-accent']"></i>
+                                <span class="absolute left-2 top-2 rounded-full bg-card/95 px-2 py-1 text-[10px] font-black text-readable-accent shadow-sm">{{ item.kind_label }}</span>
                             </div>
                             <div class="flex flex-1 flex-col p-3">
                                 <p class="line-clamp-2 min-h-[2.25rem] text-xs font-black leading-[1.125rem] text-primary sm:text-sm">{{ item.title }}</p>
@@ -1186,9 +1186,9 @@ const selectSegment = (segment) => {
                                 <div class="mt-auto pt-3">
                                     <p class="text-base font-black text-primary">{{ catalogPrice(item) }}</p>
                                     <p v-if="item.price?.billing_interval === 'month'" class="text-[11px] font-semibold text-secondary">{{ catalogLabels.monthly }}</p>
-                                    <p v-else class="text-[11px] font-semibold text-buttonPrimary">{{ item.badge }}</p>
+                                    <p v-else class="text-[11px] font-semibold text-readable-accent">{{ item.badge }}</p>
                                 </div>
-                                <span class="mt-3 inline-flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px] font-black text-buttonPrimary">
+                                <span class="mt-3 inline-flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px] font-black text-readable-accent">
                                     {{ catalogLabels.view }}
                                     <i :class="item.requires_auth ? 'las la-lock' : (isRtlLocale ? 'las la-arrow-left' : 'las la-arrow-right')"></i>
                                 </span>
@@ -1200,13 +1200,13 @@ const selectSegment = (segment) => {
                 <div v-if="serviceDeals.length" class="hidden rounded bg-card shadow-sm md:block">
                     <div class="flex items-center justify-between border-b border-border px-4 py-3">
                         <h2 class="text-lg font-black text-primary">{{ mt("Services & Analysen") }}</h2>
-                        <button type="button" class="text-sm font-bold text-buttonPrimary" @click="selectQuickTile({ category: 'service' })">{{ mt("Mehr sehen") }}</button>
+                        <button type="button" class="text-sm font-bold text-readable-accent" @click="selectQuickTile({ category: 'service' })">{{ mt("Mehr sehen") }}</button>
                     </div>
                     <div class="grid grid-cols-2 gap-2 p-3 md:grid-cols-5">
                         <Link v-for="product in serviceDeals" :key="product.id" :href="product.show_url" class="group">
                             <div class="aspect-[4/3] overflow-hidden rounded bg-inputBg">
                                 <img v-if="product.image_url" :src="product.image_url" :alt="product.title" loading="lazy" decoding="async" class="h-full w-full object-cover transition group-hover:scale-105" />
-                                <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-5xl text-buttonPrimary']"></i>
+                                <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-5xl text-readable-accent']"></i>
                             </div>
                             <p class="mt-2 line-clamp-2 text-xs font-semibold text-primary">{{ product.title }}</p>
                             <p class="text-sm font-black text-primary">{{ grossPrice(product) }}</p>
@@ -1237,7 +1237,7 @@ const selectSegment = (segment) => {
                         <div v-for="group in productGroups" :key="group.key" class="rounded border border-border bg-bg/40 p-2 sm:p-3">
                             <div class="mb-3 flex items-center justify-between gap-3">
                                 <h3 class="flex items-center gap-2 text-base font-black text-primary">
-                                    <i :class="[group.icon, 'text-xl text-buttonPrimary']"></i>
+                                    <i :class="[group.icon, 'text-xl text-readable-accent']"></i>
                                     {{ group.label }}
                                 </h3>
                                 <span class="rounded bg-muted px-2 py-1 text-xs font-bold text-secondary">{{ group.items.length }} Angebote</span>
@@ -1252,14 +1252,14 @@ const selectSegment = (segment) => {
                                     <Link :href="product.show_url" class="flex w-full flex-col">
                                         <div class="relative h-36 shrink-0 overflow-hidden bg-inputBg sm:h-auto sm:aspect-square">
                                             <img v-if="product.image_url" :src="product.image_url" :alt="product.title" loading="lazy" decoding="async" class="h-full w-full object-cover transition group-hover:scale-105" />
-                                            <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-6xl text-buttonPrimary']"></i>
-                                            <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-buttonPrimary">{{ translated(product.badge) }}</span>
+                                            <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-6xl text-readable-accent']"></i>
+                                            <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-readable-accent">{{ translated(product.badge) }}</span>
                                         </div>
                                         <div class="flex flex-1 flex-col p-2 sm:p-3">
                                             <p class="text-[11px] font-bold uppercase tracking-wide text-secondary">
                                                 {{ categoryLabels[product.category] || translated(product.category) }}
                                             </p>
-                                            <h3 class="mt-1 line-clamp-2 min-h-[2.25rem] text-xs font-bold text-primary group-hover:text-buttonPrimary sm:min-h-[2.5rem] sm:text-sm">
+                                            <h3 class="mt-1 line-clamp-2 min-h-[2.25rem] text-xs font-bold text-primary group-hover:text-readable-accent sm:min-h-[2.5rem] sm:text-sm">
                                                 {{ product.title }}
                                             </h3>
                                             <p class="mt-1 hidden text-xs leading-5 text-secondary sm:line-clamp-2">
@@ -1273,12 +1273,12 @@ const selectSegment = (segment) => {
                                             </div>
                                             <div class="mt-2 hidden items-center justify-between gap-2 text-xs text-secondary sm:flex">
                                                 <span class="inline-flex min-w-0 items-center gap-1">
-                                                    <span class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-buttonPrimary/10 text-[9px] font-black text-buttonPrimary">
+                                                    <span class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-buttonPrimary/10 text-[9px] font-black text-readable-accent">
                                                         <img v-if="product.provider_profile?.logo_url" :src="product.provider_profile.logo_url" :alt="product.provider_profile.name" loading="lazy" decoding="async" class="h-full w-full object-cover" />
                                                         <span v-else>{{ product.provider_profile?.initials || 'AM' }}</span>
                                                     </span>
                                                     <span class="truncate">{{ product.provider_profile?.name || product.provider_name || 'Airmius Marketplace' }}</span>
-                                                    <i v-if="product.provider_profile?.verified" class="las la-check-circle text-base text-success"></i>
+                                                    <i v-if="product.provider_profile?.verified" class="las la-check-circle text-base text-readable-emerald"></i>
                                                 </span>
                                                 <span class="shrink-0 font-semibold text-primary">{{ availabilityLabel(product) }}</span>
                                             </div>
@@ -1291,7 +1291,7 @@ const selectSegment = (segment) => {
                                                     {{ badge }}
                                                 </span>
                                             </div>
-                                            <span class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded border border-buttonPrimary/40 px-3 py-2 text-xs font-black text-buttonPrimary transition group-hover:bg-buttonPrimary group-hover:text-buttonTextPrimary">
+                                            <span class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded border border-buttonPrimary/40 px-3 py-2 text-xs font-black text-readable-accent transition group-hover:bg-buttonPrimary group-hover:text-buttonTextPrimary">
                                                 {{ mt("Details ansehen") }}
                                                 <i class="las la-arrow-right text-base"></i>
                                             </span>
@@ -1309,7 +1309,7 @@ const selectSegment = (segment) => {
                         </div>
 
                         <div v-if="!allOfferItems.length" class="rounded border border-border bg-muted p-8 text-center">
-                            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-buttonPrimary/10 text-buttonPrimary">
+                            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-buttonPrimary/10 text-readable-accent">
                                 <i class="las la-search text-3xl"></i>
                             </span>
                             <p class="mt-4 text-lg font-bold text-primary">{{ mt("Keine passenden Angebote gefunden.") }}</p>

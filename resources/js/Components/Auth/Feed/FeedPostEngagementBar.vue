@@ -16,7 +16,7 @@ const emit = defineEmits(['focus-comments', 'toggle-helpful', 'toggle-like'])
         <button
             type="button"
             class="flex flex-col items-center justify-center gap-1 px-2 py-3 font-medium hover:bg-muted sm:flex-row sm:gap-2 sm:px-4"
-            :class="post.liked_by_me ? 'text-error' : 'text-primary'"
+            :class="post.liked_by_me ? 'text-readable-red' : 'text-primary'"
             @click="emit('toggle-like')"
         >
             <i :class="post.liked_by_me ? 'las la-heart' : 'lar la-heart'"></i>
@@ -26,7 +26,7 @@ const emit = defineEmits(['focus-comments', 'toggle-helpful', 'toggle-like'])
         <button
             type="button"
             class="flex flex-col items-center justify-center gap-1 px-2 py-3 font-medium hover:bg-muted sm:flex-row sm:gap-2 sm:px-4"
-            :class="post.helpful_by_me ? 'text-air-green' : 'text-primary'"
+            :class="post.helpful_by_me ? 'text-readable-emerald' : 'text-primary'"
             @click="emit('toggle-helpful')"
         >
             <i :class="post.helpful_by_me ? 'las la-check-circle' : 'lar la-check-circle'"></i>

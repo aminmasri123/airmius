@@ -28,7 +28,7 @@ const confirm = () => {
     <Modal :show="show" max-width="md" @close="emit('close')">
         <div v-if="ride" class="space-y-4">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-error">Fahrgemeinschaft löschen</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Fahrgemeinschaft löschen</p>
                 <h2 class="mt-1 text-lg font-bold text-primary">
                     {{ ride.from }} -> {{ ride.to }}
                 </h2>
@@ -37,7 +37,7 @@ const confirm = () => {
                 </p>
             </div>
 
-            <div class="rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+            <div class="rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red">
                 Bitte gib <strong>DELETE</strong> ein, um die Aktion zu bestätigen.
             </div>
 

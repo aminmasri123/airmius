@@ -72,8 +72,8 @@ defineProps({
                         </td>
                         <td class="py-3 pr-4">
                             <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="{
-                                'bg-air-green/15 text-air-green': transaction.status === 'matched',
-                                'bg-air-blue/15 text-air-blue': transaction.status === 'suggested',
+                                'bg-air-green/15 text-readable-emerald': transaction.status === 'matched',
+                                'bg-air-blue/15 text-readable-accent': transaction.status === 'suggested',
                                 'bg-muted text-secondary': transaction.status === 'unmatched',
                             }">
                                 {{ transaction.status === 'matched' ? 'Verbucht' : transaction.status === 'suggested' ? 'Vorschlag' : 'Offen' }}

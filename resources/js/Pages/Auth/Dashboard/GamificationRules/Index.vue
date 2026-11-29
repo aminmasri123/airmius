@@ -52,19 +52,19 @@ const selectedHealth = computed(() => props.health[selectedActor.value] || {
 const healthTone = computed(() => {
     const score = selectedHealth.value.quality_score
 
-    if (score >= 9) return 'text-air-green'
-    if (score >= 7) return 'text-air-blue'
+    if (score >= 9) return 'text-readable-emerald'
+    if (score >= 7) return 'text-readable-accent'
 
-    return 'text-error'
+    return 'text-readable-red'
 })
 
 const ruleRisk = (rule) => {
     if (!rule.is_active) return [t('gamification_rules.risk.paused'), 'bg-muted text-secondary']
-    if (rule.is_penalty) return [t('gamification_rules.risk.safety'), 'bg-error/10 text-error']
-    if (rule.xp_amount > 50) return [t('gamification_rules.risk.high_reward'), 'bg-warning/10 text-warning']
-    if (!rule.daily_limit && rule.xp_amount > 0) return [t('gamification_rules.risk.no_daily_limit'), 'bg-air-blue/10 text-air-blue']
+    if (rule.is_penalty) return [t('gamification_rules.risk.safety'), 'bg-error/10 text-readable-red']
+    if (rule.xp_amount > 50) return [t('gamification_rules.risk.high_reward'), 'bg-warning/10 text-readable-amber']
+    if (!rule.daily_limit && rule.xp_amount > 0) return [t('gamification_rules.risk.no_daily_limit'), 'bg-air-blue/10 text-readable-accent']
 
-    return [t('gamification_rules.risk.balanced'), 'bg-air-green/10 text-air-green']
+    return [t('gamification_rules.risk.balanced'), 'bg-air-green/10 text-readable-emerald']
 }
 
 const actorLabel = (actor) => ({
@@ -105,7 +105,7 @@ const save = () => {
         <div class="space-y-6">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                    <p class="text-sm font-semibold uppercase tracking-wide text-air-blue">{{ t('gamification_rules.eyebrow') }}</p>
+                    <p class="text-sm font-semibold uppercase tracking-wide text-readable-accent">{{ t('gamification_rules.eyebrow') }}</p>
                     <h1 class="mt-1 text-2xl font-bold text-primary">{{ t('gamification_rules.title') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm leading-relaxed text-secondary">
                         {{ t('gamification_rules.intro') }}
@@ -175,7 +175,7 @@ const save = () => {
                 v-if="selectedHealth.risk_notes?.length"
                 class="rounded-xl border border-warning/30 bg-warning/10 p-4"
             >
-                <p class="text-xs font-semibold uppercase tracking-wide text-warning">{{ t('gamification_rules.balance_heading') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-amber">{{ t('gamification_rules.balance_heading') }}</p>
                 <div class="mt-2 flex flex-wrap gap-2">
                     <span
                         v-for="note in selectedHealth.risk_notes"
@@ -189,7 +189,7 @@ const save = () => {
 
             <section
                 v-if="form.errors.rules"
-                class="rounded-xl border border-error/30 bg-error/10 p-4 text-sm font-semibold text-error"
+                class="rounded-xl border border-error/30 bg-error/10 p-4 text-sm font-semibold text-readable-red"
                 role="alert"
             >
                 {{ form.errors.rules }}
@@ -221,7 +221,7 @@ const save = () => {
                                         class="min-w-0 flex-1 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-semibold text-primary"
                                     >
                                     <span class="rounded-full bg-inputBg px-2 py-1 font-mono text-xs text-secondary">{{ rule.key }}</span>
-                                    <span v-if="rule.is_penalty" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-error">{{ t('gamification_rules.penalty') }}</span>
+                                    <span v-if="rule.is_penalty" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red">{{ t('gamification_rules.penalty') }}</span>
                                     <span :class="['rounded-full px-2 py-1 text-xs font-semibold', ruleRisk(rule)[1]]">{{ ruleRisk(rule)[0] }}</span>
                                 </div>
                                 <textarea

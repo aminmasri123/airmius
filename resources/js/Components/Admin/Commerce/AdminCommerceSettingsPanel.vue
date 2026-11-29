@@ -31,7 +31,7 @@ defineProps({
             <article class="surface-card p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Export</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Export</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary">Steuerberater / DATEV-CSV</h2>
                         <p class="mt-1 text-sm text-secondary">Bestellungen, Steuerland, Rechnungsnummern, Versandstatus und Beträge als CSV.</p>
                     </div>
@@ -40,7 +40,7 @@ defineProps({
             </article>
 
             <article class="surface-card p-5 xl:col-span-2">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">OSS</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">OSS</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">EU-Auswertung nach Land</h2>
                 <div class="mt-3 grid gap-3 md:grid-cols-3">
                     <div v-for="row in ossReport" :key="row.country" class="rounded-lg border border-border bg-bg p-3">
@@ -56,7 +56,7 @@ defineProps({
         <section class="grid gap-6 xl:grid-cols-2">
             <article class="surface-card p-5 xl:col-span-2">
                 <div class="flex flex-col gap-1">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">EU-Konformität</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">EU-Konformität</p>
                     <h2 class="text-lg font-semibold text-primary">Commerce-Steuerlogik</h2>
                     <p class="text-sm text-secondary">Diese Einstellungen steuern Firmenland, OSS-Verhalten, Export und Reverse-Charge.</p>
                 </div>
@@ -81,7 +81,7 @@ defineProps({
 
             <article class="surface-card p-5 xl:col-span-2">
                 <div class="flex flex-col gap-1">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Marketplace</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Marketplace</p>
                     <h2 class="text-lg font-semibold text-primary">Provisionen für externe VerKäufer</h2>
                     <p class="text-sm text-secondary">Diese Sätze gelten nur für externe Shop-VerKäufer. Interne Airmius-Angebote und interne Services laufen ohne Marketplace-Provision.</p>
                 </div>
@@ -106,7 +106,7 @@ defineProps({
                             <span class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                                 <input v-model="marketplaceCommissionForm.commissions[index].label" class="rounded-lg border-border bg-inputBg text-sm font-semibold text-primary" placeholder="Anzeigename, z. B. Fußballschuhe">
                                 <input v-model="marketplaceCommissionForm.commissions[index].category" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="slug, z. B. football_shoes">
-                                <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger" @click="removeMarketplaceCommissionRow(index)">
+                                <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="removeMarketplaceCommissionRow(index)">
                                     Entfernen
                                 </button>
                             </span>
@@ -130,7 +130,7 @@ defineProps({
 
             <article class="surface-card p-5">
                 <div class="flex flex-col gap-1">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Checkout</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Checkout</p>
                     <h2 class="text-lg font-semibold text-primary">Steuern verwalten</h2>
                     <p class="text-sm text-secondary">Der Checkout wählt den passenden Satz über Lieferland und optional Region.</p>
                 </div>
@@ -183,7 +183,7 @@ defineProps({
 
             <article class="surface-card p-5">
                 <div class="flex flex-col gap-1">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Checkout</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Checkout</p>
                     <h2 class="text-lg font-semibold text-primary">Versandkosten verwalten</h2>
                     <p class="text-sm text-secondary">Regeln können nach Ursprungslager, Lieferland und PLZ-Prefix greifen, inklusive kostenfrei ab Warenwert.</p>
                 </div>

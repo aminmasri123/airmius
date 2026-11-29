@@ -141,11 +141,11 @@ export function useSportMapFormatters({ t, te, sportTypes = [], placeTypes = [] 
     const qualityBadgeClass = (score) => {
         const value = Number(score || 0)
 
-        if (value >= 85) return 'border-emerald-400/50 bg-emerald-500/10 text-emerald-400'
-        if (value >= 70) return 'border-air-blue/50 bg-air-blue/10 text-air-blue'
-        if (value >= 50) return 'border-amber-400/50 bg-amber-500/10 text-amber-400'
+        if (value >= 85) return 'border-emerald-400/50 bg-emerald-500/10 text-readable-emerald'
+        if (value >= 70) return 'border-air-blue/50 bg-air-blue/10 text-readable-accent'
+        if (value >= 50) return 'border-amber-400/50 bg-amber-500/10 text-readable-amber'
 
-        return 'border-red-400/50 bg-red-500/10 text-red-400'
+        return 'border-red-400/50 bg-red-500/10 text-readable-red'
     }
 
     const splitList = (value) => String(value || '')

@@ -117,7 +117,7 @@ const logout = () => {
                                                         <DropdownLink as="button">
                                                             <div class="flex items-center">
                                                                 <svg v-if="team.id == $page.props.auth.user.current_team_id"
-                                                                    class="me-2 size-5 text-green-400"
+                                                                    class="me-2 size-5 text-readable-green"
                                                                     xmlns="http://www.w3.org/2000/svg" fill="none"
                                                                     viewBox="0 0 24 24" stroke-width="1.5"
                                                                     stroke="currentColor">
@@ -286,7 +286,7 @@ const logout = () => {
                                             <ResponsiveNavLink as="button">
                                                 <div class="flex items-center">
                                                     <svg v-if="team.id == $page.props.auth.user.current_team_id"
-                                                        class="me-2 size-5 text-success"
+                                                        class="me-2 size-5 text-readable-emerald"
                                                         xmlns="http://www.w3.org/2000/svg" fill="none"
                                                         viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                                                         <path stroke-linecap="round" stroke-linejoin="round"

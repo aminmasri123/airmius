@@ -39,7 +39,7 @@ const emit = defineEmits(['update:addressChoice'])
 const updateAddressChoice = (event) => emit('update:addressChoice', event.target.value)
 </script>
 <template>
-                        <div v-if="flashSuccess" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-success">
+                        <div v-if="flashSuccess" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-readable-emerald">
                             {{ flashSuccess }}
                         </div>
                         <p class="text-xs uppercase text-secondary">{{ $t("Preis") }}</p>
@@ -74,7 +74,7 @@ const updateAddressChoice = (event) => emit('update:addressChoice', event.target
                                 <span class="block">{{ index + 1 }}. {{ step.label }}</span>
                             </button>
                         </div>
-                        <p v-if="checkoutStepHint" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-warning">
+                        <p v-if="checkoutStepHint" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-readable-amber">
                             {{ checkoutStepHint }}
                         </p>
 
@@ -95,20 +95,20 @@ const updateAddressChoice = (event) => emit('update:addressChoice', event.target
 
                             <div class="rounded-lg border border-buttonPrimary/20 bg-buttonPrimary/10 p-3 text-sm text-primary">
                                 <p class="flex items-center gap-2 font-black">
-                                    <i class="las la-lock text-lg text-buttonPrimary"></i>
+                                    <i class="las la-lock text-lg text-readable-accent"></i>
                                     {{ $t("Sicherer Checkout") }}
                                 </p>
                                 <div class="mt-3 grid gap-2 text-xs font-semibold text-secondary">
                                     <p class="flex items-center gap-2">
-                                        <i :class="[selectedPaymentProvider?.icon || 'las la-credit-card', 'text-base text-buttonPrimary']"></i>
+                                        <i :class="[selectedPaymentProvider?.icon || 'las la-credit-card', 'text-base text-readable-accent']"></i>
                                         {{ $t('Zahlungsart:') }} {{ selectedProviderLabel || $t('Nicht konfiguriert') }}
                                     </p>
                                     <p class="flex items-center gap-2">
-                                        <i class="las la-file-invoice text-base text-buttonPrimary"></i>
+                                        <i class="las la-file-invoice text-base text-readable-accent"></i>
                                         {{ $t("Preis, Steuer und Versand werden vor Abschluss angezeigt.") }}
                                     </p>
                                     <p class="flex items-center gap-2">
-                                        <i class="las la-envelope text-base text-buttonPrimary"></i>
+                                        <i class="las la-envelope text-base text-readable-accent"></i>
                                         {{ $t("Bestellstatus und Rechnung kommen per E-Mail.") }}
                                     </p>
                                 </div>
@@ -122,7 +122,7 @@ const updateAddressChoice = (event) => emit('update:addressChoice', event.target
                                     </option>
                                 </select>
                                 <p class="mt-1 text-xs text-secondary">{{ $t("Die Steuer wird daraus automatisch berechnet.") }}</p>
-                                <p v-if="form.errors.shipping_country" class="mt-1 text-sm text-red-400">{{ form.errors.shipping_country }}</p>
+                                <p v-if="form.errors.shipping_country" class="mt-1 text-sm text-readable-red">{{ form.errors.shipping_country }}</p>
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-[1fr_7rem]">
@@ -163,7 +163,7 @@ const updateAddressChoice = (event) => emit('update:addressChoice', event.target
                             <div v-if="!isAuthenticated">
                                 <label class="text-xs font-semibold uppercase text-secondary">{{ $t("Name") }}</label>
                                 <input v-model="form.guest_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required autocomplete="name" />
-                                <p v-if="form.errors.guest_name" class="mt-1 text-sm text-red-400">{{ form.errors.guest_name }}</p>
+                                <p v-if="form.errors.guest_name" class="mt-1 text-sm text-readable-red">{{ form.errors.guest_name }}</p>
                             </div>
 
                             <div>
@@ -188,7 +188,7 @@ const updateAddressChoice = (event) => emit('update:addressChoice', event.target
                             <div v-if="!isAuthenticated">
                                 <label class="text-xs font-semibold uppercase text-secondary">{{ $t("E-Mail") }}</label>
                                 <input v-model="form.guest_email" type="email" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required autocomplete="email" />
-                                <p v-if="form.errors.guest_email" class="mt-1 text-sm text-red-400">{{ form.errors.guest_email }}</p>
+                                <p v-if="form.errors.guest_email" class="mt-1 text-sm text-readable-red">{{ form.errors.guest_email }}</p>
                             </div>
 
                             <div>
@@ -200,7 +200,7 @@ const updateAddressChoice = (event) => emit('update:addressChoice', event.target
                                     </option>
                                 </select>
                                 <p v-if="selectedPaymentProvider?.description" class="mt-1 text-xs text-secondary">{{ selectedPaymentProvider.description }}</p>
-                                <p v-if="form.errors.provider" class="mt-1 text-sm text-red-400">{{ form.errors.provider }}</p>
+                                <p v-if="form.errors.provider" class="mt-1 text-sm text-readable-red">{{ form.errors.provider }}</p>
                             </div>
 
                             <button
@@ -227,7 +227,7 @@ const updateAddressChoice = (event) => emit('update:addressChoice', event.target
                                     class="mt-1 h-12 w-full rounded-lg border-border bg-inputBg text-primary"
                                 />
                                 <p class="mt-1 text-xs text-secondary">{{ $t('Verfügbar:') }} {{ maxQuantity }}</p>
-                                <p v-if="form.errors.quantity" class="mt-1 text-sm text-red-400">{{ form.errors.quantity }}</p>
+                                <p v-if="form.errors.quantity" class="mt-1 text-sm text-readable-red">{{ form.errors.quantity }}</p>
                             </div>
 
                             <div class="flex gap-2">
@@ -281,27 +281,27 @@ const updateAddressChoice = (event) => emit('update:addressChoice', event.target
                                     <span>{{ $t("Gesamt") }}</span>
                                     <span>{{ formatMoney(selectedTotalGrossCents, price.currency) }}</span>
                                 </p>
-                                <p v-if="price.reverse_charge" class="mt-2 text-xs text-air-blue">{{ $t("Reverse-Charge: Steuerschuld geht auf den Leistungsempfänger über.") }}</p>
-                                <p v-else-if="price.tax_rule === 'export_outside_eu'" class="mt-2 text-xs text-air-blue">{{ $t("Export außerhalb der EU: keine EU-MwSt. berechnet.") }}</p>
+                                <p v-if="price.reverse_charge" class="mt-2 text-xs text-readable-accent">{{ $t("Reverse-Charge: Steuerschuld geht auf den Leistungsempfänger über.") }}</p>
+                                <p v-else-if="price.tax_rule === 'export_outside_eu'" class="mt-2 text-xs text-readable-accent">{{ $t("Export außerhalb der EU: keine EU-MwSt. berechnet.") }}</p>
                             </div>
 
                             <div v-if="product.learning_course_id" class="rounded-lg border border-border bg-bg p-3">
                                 <label class="text-xs font-semibold uppercase text-secondary">{{ $t("Kurs-Gutschein") }}</label>
                                 <input v-model="form.coupon_code" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('Code eingeben')">
-                                <p v-if="form.errors.coupon_code" class="mt-1 text-sm text-red-400">{{ form.errors.coupon_code }}</p>
+                                <p v-if="form.errors.coupon_code" class="mt-1 text-sm text-readable-red">{{ form.errors.coupon_code }}</p>
                             </div>
 
                             <label class="flex items-start gap-3 rounded-lg border border-border bg-bg p-3 text-sm text-secondary">
                                 <input v-model="form.accepted_terms" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
                                 <span>
                                     {{ $t("Ich akzeptiere") }}
-                                    <Link :href="route('terms.show')" target="_blank" rel="noopener noreferrer" class="font-semibold text-air-blue underline underline-offset-2" @click.stop>{{ $t("AGB") }}</Link>
+                                    <Link :href="route('terms.show')" target="_blank" rel="noopener noreferrer" class="font-semibold text-readable-accent underline underline-offset-2" @click.stop>{{ $t("AGB") }}</Link>
                                     {{ $t("und") }}
-                                    <Link :href="route('legal.withdrawal')" target="_blank" rel="noopener noreferrer" class="font-semibold text-air-blue underline underline-offset-2" @click.stop>{{ $t("Widerrufshinweise") }}</Link>.
+                                    <Link :href="route('legal.withdrawal')" target="_blank" rel="noopener noreferrer" class="font-semibold text-readable-accent underline underline-offset-2" @click.stop>{{ $t("Widerrufshinweise") }}</Link>.
                                     Mir ist bewusst, dass der jeweilige Anbieter für sein Angebot verantwortlich sein kann.
                                 </span>
                             </label>
-                            <p v-if="form.errors.accepted_terms" class="text-sm text-red-400">{{ form.errors.accepted_terms }}</p>
+                            <p v-if="form.errors.accepted_terms" class="text-sm text-readable-red">{{ form.errors.accepted_terms }}</p>
 
                             <button
                                 type="button"
@@ -327,11 +327,11 @@ const updateAddressChoice = (event) => emit('update:addressChoice', event.target
                                 {{ $t("In den Einkaufswagen") }}
                             </button>
 
-                            <Link v-if="isAuthenticated" :href="route('auth.commerce.cart.index')" class="hidden text-center text-sm font-semibold text-air-blue">
+                            <Link v-if="isAuthenticated" :href="route('auth.commerce.cart.index')" class="hidden text-center text-sm font-semibold text-readable-accent">
                                 Einkaufswagen ansehen ({{ cart.items_count || 0 }})
                             </Link>
 
-                            <Link v-else :href="route('login')" class="hidden text-center text-sm font-semibold text-air-blue">
+                            <Link v-else :href="route('login')" class="hidden text-center text-sm font-semibold text-readable-accent">
                                 {{ $t("Mit Konto anmelden") }}
                             </Link>
                             </section>

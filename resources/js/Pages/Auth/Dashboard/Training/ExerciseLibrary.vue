@@ -33,7 +33,7 @@ const add = (exercise) => { if (!planIds.value[exercise.id] || busy.value) retur
             <label class="text-sm font-semibold text-primary">{{ sc('category') }}<select v-model="category" class="mt-3 w-full rounded-xl border-border bg-inputBg" @change="filter"><option value="">{{ sc('allCategories') }}</option><option v-for="value in exerciseCategories" :key="value" :value="value">{{ sc(value) }}</option></select></label>
         </div>
         <p class="text-sm text-secondary">{{ sc('filterHint') }}</p>
-        <p v-for="(error, key) in errors" :key="key" role="alert" class="text-danger">{{ error }}</p>
+        <p v-for="(error, key) in errors" :key="key" role="alert" class="text-readable-red">{{ error }}</p>
         <p v-if="!exercises.length" class="text-secondary">{{ ec('empty') }}</p>
         <article v-for="exercise in exercises" :key="exercise.id" class="space-y-4 rounded-2xl border border-border bg-card p-5">
             <div class="flex items-start justify-between gap-3"><div><h2 class="text-lg font-semibold text-primary">{{ exercise.title }}</h2><p class="text-sm text-secondary">{{ exerciseSports(exercise).join(', ') || sc('general') }}{{ exercise.category ? ` · ${sc(exercise.category)}` : '' }}{{ exercise.club ? ` · ${exercise.club.name}` : '' }}{{ exercise.team ? ` · ${exercise.team.name}` : '' }}</p></div><Link v-if="exercise.can_edit" :href="route('auth.training.exercises.edit', exercise.id)" class="rounded-xl border border-border px-3 py-2 text-sm text-primary">{{ ec('edit') }}</Link></div>

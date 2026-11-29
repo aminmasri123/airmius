@@ -106,15 +106,15 @@ watch(() => props.direct, value => { if (value && !open.value) { open.value = tr
             <form v-show="!managing" class="metadata-subject-form" @submit.prevent="save">
                 <div class="metadata-subject-scroll space-y-4 p-4">
                     <AppLoadingState v-if="loading" :label="vt('loading')" inline />
-                    <p v-if="error" class="rounded-lg border border-error/30 p-3 text-sm text-error" role="alert">{{ error }} <button v-if="!loaded" type="button" class="ms-2 underline" @click="load()">{{ vt('retry') }}</button></p>
-                    <p v-if="success" class="text-sm text-success" role="status">{{ success }}</p>
+                    <p v-if="error" class="rounded-lg border border-error/30 p-3 text-sm text-readable-red" role="alert">{{ error }} <button v-if="!loaded" type="button" class="ms-2 underline" @click="load()">{{ vt('retry') }}</button></p>
+                    <p v-if="success" class="text-sm text-readable-emerald" role="status">{{ success }}</p>
                     <template v-if="loaded && !loading">
                         <p v-if="!canEdit" class="text-sm text-secondary">{{ vt('readOnly') }}</p>
                         <p v-if="!payload.fields.length && !payload.categories.length" class="text-sm text-secondary">{{ vt('empty') }}</p>
                 <div class="grid gap-3 md:grid-cols-2">
                     <label v-for="field in payload.fields" :key="field.id" class="rounded-lg border p-3 text-xs font-semibold" :class="field.is_sensitive ? 'border-warning/40 bg-warning/5 text-primary' : 'border-border text-secondary'">
-                        <span>{{ field.label }}<span v-if="field.is_required" class="text-danger"> *</span></span>
-                        <span v-if="field.is_sensitive" class="mt-1 block text-[11px] font-normal text-warning">{{ vt('sensitive') }}</span>
+                        <span>{{ field.label }}<span v-if="field.is_required" class="text-readable-red"> *</span></span>
+                        <span v-if="field.is_sensitive" class="mt-1 block text-[11px] font-normal text-readable-amber">{{ vt('sensitive') }}</span>
                         <span v-if="!field.is_active" class="mt-1 block text-[11px] font-normal text-secondary">{{ vt('inactive') }}</span>
                         <textarea v-if="field.field_type === 'textarea'" v-model="values[field.id]" :required="field.is_required" :disabled="!canEdit || saving || !field.is_active" rows="3" maxlength="10000" class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary"></textarea>
                         <select v-else-if="field.field_type === 'select'" v-model="values[field.id]" :required="field.is_required" :disabled="!canEdit || saving || !field.is_active" class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary"><option :value="null">{{ vt('unset') }}</option><option v-for="option in field.options" :key="option" :value="option">{{ option }}</option></select>

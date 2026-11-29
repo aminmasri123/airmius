@@ -26,7 +26,7 @@ defineProps({
     <section class="bg-card/70 px-3 py-3 shadow-sm backdrop-blur sm:px-4">
         <form class="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto_auto] gap-2 rounded-xl border border-border bg-bg/80 p-2 shadow-sm sm:p-3 lg:grid-cols-[minmax(0,25rem)_minmax(18rem,1fr)_auto] lg:items-center lg:gap-3" @submit.prevent="search">
             <div class="relative order-1 min-w-0 lg:order-2 lg:min-w-[22rem] xl:min-w-[30rem]">
-                <i class="las la-search absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-buttonPrimary"></i>
+                <i class="las la-search absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-readable-accent"></i>
                 <input
                     v-model="form.search"
                     class="h-12 w-full rounded-xl border-border bg-inputBg py-3 pl-12 pr-12 text-sm font-semibold text-primary outline-none transition placeholder:text-secondary/70 focus:border-buttonPrimary focus:ring-2 focus:ring-buttonPrimary/25"
@@ -45,7 +45,7 @@ defineProps({
 
             <button
                 type="button"
-                class="order-2 flex h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-black text-primary transition hover:border-buttonPrimary hover:text-buttonPrimary lg:hidden"
+                class="order-2 flex h-12 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-black text-primary transition hover:border-buttonPrimary hover:text-readable-accent lg:hidden"
                 :aria-expanded="mobileFilterOpen"
                 aria-controls="marketplace-mobile-filter"
                 @click="setMobileFilterOpen(!mobileFilterOpen)"
@@ -140,7 +140,7 @@ defineProps({
                 <section>
                     <div class="mb-2 flex items-center justify-between gap-3">
                         <p class="text-xs font-black uppercase text-secondary">{{ $t("Schnellwahl") }}</p>
-                        <button type="button" class="text-xs font-bold text-buttonPrimary" @click="reset(); setMobileFilterOpen(false)">{{ $t("Reset") }}</button>
+                        <button type="button" class="text-xs font-bold text-readable-accent" @click="reset(); setMobileFilterOpen(false)">{{ $t("Reset") }}</button>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <button
@@ -168,7 +168,7 @@ defineProps({
                             class="inline-flex items-center gap-2 rounded-full border border-border bg-inputBg px-3 py-2 text-xs font-black text-primary"
                             @click="searchCategory(category); setMobileFilterOpen(false)"
                         >
-                            <i :class="[category.icon, 'text-base text-buttonPrimary']"></i>
+                            <i :class="[category.icon, 'text-base text-readable-accent']"></i>
                             {{ category.label }}
                         </button>
                     </div>
@@ -206,7 +206,7 @@ defineProps({
             <span class="rounded bg-muted px-2 py-1">{{ $t('Kategorie:') }} {{ activeCategoryLabel }}</span>
             <span class="rounded bg-muted px-2 py-1">{{ $t('Bereich:') }} {{ activeSegmentLabel }}</span>
             <span class="hidden rounded bg-muted px-2 py-1 sm:inline">{{ $t('Status:') }} {{ activeAvailabilityLabel }}</span>
-            <span class="shrink-0 rounded bg-buttonPrimary/15 px-2 py-1 text-buttonPrimary">{{ $t('{count} Treffer', { count: totalProducts }) }}</span>
+            <span class="shrink-0 rounded bg-buttonPrimary/15 px-2 py-1 text-readable-accent">{{ $t('{count} Treffer', { count: totalProducts }) }}</span>
         </div>
     </section>
 </template>

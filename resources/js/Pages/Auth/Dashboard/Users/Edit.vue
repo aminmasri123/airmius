@@ -72,7 +72,7 @@ const submit = () => {
                                 type="text"
                                 class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary focus:border-borderHover focus:outline-none focus:ring-borderHover"
                             />
-                            <div v-if="form.errors.first_name" class="mt-1 text-sm text-error">{{ form.errors.first_name }}</div>
+                            <div v-if="form.errors.first_name" class="mt-1 text-sm text-readable-red">{{ form.errors.first_name }}</div>
                         </div>
 
                         <div>
@@ -83,7 +83,7 @@ const submit = () => {
                                 type="text"
                                 class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary focus:border-borderHover focus:outline-none focus:ring-borderHover"
                             />
-                            <div v-if="form.errors.last_name" class="mt-1 text-sm text-error">{{ form.errors.last_name }}</div>
+                            <div v-if="form.errors.last_name" class="mt-1 text-sm text-readable-red">{{ form.errors.last_name }}</div>
                         </div>
                     </div>
 
@@ -98,7 +98,7 @@ const submit = () => {
                                 required
                             />
                             <p class="mt-1 text-xs text-secondary">{{ tx('Wird beim Speichern aus Vor- und Nachname gesetzt, wenn diese ausgefüllt sind.') }}</p>
-                            <div v-if="form.errors.name" class="mt-1 text-sm text-error">{{ form.errors.name }}</div>
+                            <div v-if="form.errors.name" class="mt-1 text-sm text-readable-red">{{ form.errors.name }}</div>
                         </div>
 
                         <div>
@@ -110,7 +110,7 @@ const submit = () => {
                                 class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary focus:border-borderHover focus:outline-none focus:ring-borderHover"
                                 required
                             />
-                            <div v-if="form.errors.email" class="mt-1 text-sm text-error">{{ form.errors.email }}</div>
+                            <div v-if="form.errors.email" class="mt-1 text-sm text-readable-red">{{ form.errors.email }}</div>
                         </div>
                     </div>
 
@@ -122,7 +122,7 @@ const submit = () => {
                                 v-model="form.birth_date"
                                 class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary focus:border-borderHover focus:outline-none focus:ring-borderHover"
                             />
-                            <div v-if="form.errors.birth_date" class="mt-1 text-sm text-error">{{ form.errors.birth_date }}</div>
+                            <div v-if="form.errors.birth_date" class="mt-1 text-sm text-readable-red">{{ form.errors.birth_date }}</div>
                         </div>
 
                         <div>
@@ -136,7 +136,7 @@ const submit = () => {
                                 <option value="private">{{ tx('Privat') }}</option>
                                 <option value="friends">{{ tx('Nur Freunde') }}</option>
                             </select>
-                            <div v-if="form.errors.profile_visibility" class="mt-1 text-sm text-error">{{ form.errors.profile_visibility }}</div>
+                            <div v-if="form.errors.profile_visibility" class="mt-1 text-sm text-readable-red">{{ form.errors.profile_visibility }}</div>
                         </div>
                     </div>
 
@@ -148,7 +148,7 @@ const submit = () => {
                             rows="4"
                             class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary focus:border-borderHover focus:outline-none focus:ring-borderHover"
                         />
-                        <div v-if="form.errors.bio" class="mt-1 text-sm text-error">{{ form.errors.bio }}</div>
+                        <div v-if="form.errors.bio" class="mt-1 text-sm text-readable-red">{{ form.errors.bio }}</div>
                     </div>
 
                     <div class="space-y-3 border-t border-border pt-4">
@@ -173,7 +173,7 @@ const submit = () => {
                                         {{ option.label }}
                                     </option>
                                 </select>
-                                <div v-if="form.errors.suspension_action" class="mt-1 text-sm text-error">{{ form.errors.suspension_action }}</div>
+                                <div v-if="form.errors.suspension_action" class="mt-1 text-sm text-readable-red">{{ form.errors.suspension_action }}</div>
                             </div>
 
                             <div>
@@ -185,7 +185,7 @@ const submit = () => {
                                     class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary focus:border-borderHover focus:outline-none focus:ring-borderHover"
                                     :placeholder="tx('z. B. Regelverstoss')"
                                 />
-                                <div v-if="form.errors.suspension_reason" class="mt-1 text-sm text-error">{{ form.errors.suspension_reason }}</div>
+                                <div v-if="form.errors.suspension_reason" class="mt-1 text-sm text-readable-red">{{ form.errors.suspension_reason }}</div>
                             </div>
                         </div>
                     </div>
@@ -206,7 +206,7 @@ const submit = () => {
                                 <span>{{ role }}</span>
                             </label>
                         </div>
-                        <div v-if="form.errors.roles" class="mt-1 text-sm text-error">{{ form.errors.roles }}</div>
+                        <div v-if="form.errors.roles" class="mt-1 text-sm text-readable-red">{{ form.errors.roles }}</div>
 
                         <div>
                             <h2 class="text-sm font-semibold text-primary">{{ tx('Berechtigungen') }}</h2>

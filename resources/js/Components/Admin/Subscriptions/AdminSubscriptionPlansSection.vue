@@ -27,7 +27,7 @@ const togglePlan = (plan) => {
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-lg font-bold text-primary">{{ plan.name }}</h2>
-                            <span v-if="plan.badge" class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">{{ plan.badge }}</span>
+                            <span v-if="plan.badge" class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">{{ plan.badge }}</span>
                         </div>
                         <p class="mt-1 text-xs text-secondary">{{ actorLabels[plan.target_actor] || plan.target_actor }} - {{ plan.slug }}</p>
                     </div>
@@ -68,10 +68,10 @@ const togglePlan = (plan) => {
                 </div>
 
                 <div class="flex flex-wrap gap-2 text-xs">
-                    <span class="rounded-full px-2 py-1 font-semibold" :class="plan.is_active ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'">
+                    <span class="rounded-full px-2 py-1 font-semibold" :class="plan.is_active ? 'bg-success/10 text-readable-emerald' : 'bg-danger/10 text-readable-red'">
                         {{ plan.is_active ? 'Aktiv' : 'Inaktiv' }}
                     </span>
-                    <span class="rounded-full px-2 py-1 font-semibold" :class="plan.is_public ? 'bg-air-blue/15 text-air-blue' : 'bg-muted text-secondary'">
+                    <span class="rounded-full px-2 py-1 font-semibold" :class="plan.is_public ? 'bg-air-blue/15 text-readable-accent' : 'bg-muted text-secondary'">
                         {{ plan.is_public ? 'Öffentlich' : 'Privat' }}
                     </span>
                     <span class="rounded-full bg-muted px-2 py-1 font-semibold text-secondary">

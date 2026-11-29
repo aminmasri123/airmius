@@ -962,12 +962,12 @@ const fileIconFor = (file) => {
     const type = file?.type || ''
     const extension = fileExtension(file)
 
-    if (type.includes('pdf') || extension === 'pdf') return 'las la-file-pdf text-red-500'
-    if (type.includes('word') || ['doc', 'docx'].includes(extension)) return 'las la-file-word text-blue-500'
-    if (type.includes('excel') || type.includes('spreadsheet') || ['xls', 'xlsx', 'csv'].includes(extension)) return 'las la-file-excel text-green-600'
-    if (type.includes('powerpoint') || type.includes('presentation') || ['ppt', 'pptx'].includes(extension)) return 'las la-file-powerpoint text-orange-500'
-    if (type.includes('zip') || ['zip', 'rar', '7z'].includes(extension)) return 'las la-file-archive text-yellow-600'
-    if (type.includes('audio')) return 'las la-file-audio text-purple-500'
+    if (type.includes('pdf') || extension === 'pdf') return 'las la-file-pdf text-readable-red'
+    if (type.includes('word') || ['doc', 'docx'].includes(extension)) return 'las la-file-word text-readable-blue'
+    if (type.includes('excel') || type.includes('spreadsheet') || ['xls', 'xlsx', 'csv'].includes(extension)) return 'las la-file-excel text-readable-green'
+    if (type.includes('powerpoint') || type.includes('presentation') || ['ppt', 'pptx'].includes(extension)) return 'las la-file-powerpoint text-readable-orange'
+    if (type.includes('zip') || ['zip', 'rar', '7z'].includes(extension)) return 'las la-file-archive text-readable-yellow'
+    if (type.includes('audio')) return 'las la-file-audio text-readable-purple'
     if (type.includes('text') || ['txt', 'md'].includes(extension)) return 'las la-file-alt text-secondary'
 
     return 'las la-file text-secondary'
@@ -1447,7 +1447,7 @@ onUnmounted(() => {
                         <button
                             v-if="canLeaveConversation"
                             type="button"
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-secondary transition hover:bg-inputBg hover:text-error"
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-secondary transition hover:bg-inputBg hover:text-readable-red"
                             :title="tx('chat.leave_group')"
                             :aria-label="tx('chat.leave_group')"
                             @click="openLeaveConversationModal"
@@ -1636,7 +1636,7 @@ onUnmounted(() => {
                                     <button
                                         v-if="message.local_status === 'failed'"
                                         type="button"
-                                        class="flex w-full items-center gap-2 px-3 py-2.5 text-left font-semibold text-error transition hover:bg-input"
+                                        class="flex w-full items-center gap-2 px-3 py-2.5 text-left font-semibold text-readable-red transition hover:bg-input"
                                         :title="message.error_message || tx('chat.ui.retry')"
                                         @click.stop="retryMessage(message); openMessageActionsId = null"
                                     >
@@ -1681,11 +1681,11 @@ onUnmounted(() => {
 
                             <div v-if="isOwnMessage(message)" class="mt-1 flex justify-end">
                                 <span class="inline-flex items-center gap-1 text-xs opacity-80" :title="deliverySummaryFor(message)">
-                                    <i :class="[statusIconFor(message).icon, message.local_status === 'failed' ? 'text-error' : '']"></i>
+                                    <i :class="[statusIconFor(message).icon, message.local_status === 'failed' ? 'text-readable-red' : '']"></i>
                                     <span class="hidden sm:inline">{{ deliverySummaryFor(message) }}</span>
                                 </span>
                             </div>
-                            <p v-if="message.error_message" class="mt-1 text-right text-xs text-error">
+                            <p v-if="message.error_message" class="mt-1 text-right text-xs text-readable-red">
                                 {{ message.error_message }}
                             </p>
                             </template>
@@ -1908,7 +1908,7 @@ onUnmounted(() => {
                                 :placeholder="tx('chat.ui.group_name_placeholder')"
                                 :disabled="!canManageSelectedGroup"
                             >
-                            <p v-if="groupProfileForm.errors.name" class="mt-1 text-sm text-error">{{ groupProfileForm.errors.name }}</p>
+                            <p v-if="groupProfileForm.errors.name" class="mt-1 text-sm text-readable-red">{{ groupProfileForm.errors.name }}</p>
                         </label>
 
                         <label class="block">
@@ -1921,7 +1921,7 @@ onUnmounted(() => {
                                 :placeholder="tx('chat.ui.group_description_placeholder')"
                                 :disabled="!canManageSelectedGroup"
                             />
-                            <p v-if="groupProfileForm.errors.description" class="mt-1 text-sm text-error">{{ groupProfileForm.errors.description }}</p>
+                            <p v-if="groupProfileForm.errors.description" class="mt-1 text-sm text-readable-red">{{ groupProfileForm.errors.description }}</p>
                         </label>
 
                         <div class="rounded-lg border border-border bg-inputBg p-3">
@@ -1988,7 +1988,7 @@ onUnmounted(() => {
                                     <button
                                         v-if="canRemoveGroupMember(member)"
                                         type="button"
-                                        class="flex h-8 w-8 items-center justify-center rounded-lg border border-danger/40 text-danger"
+                                        class="flex h-8 w-8 items-center justify-center rounded-lg border border-danger/40 text-readable-red"
                                         :title="tx('chat.ui.remove')"
                                         :aria-label="tx('chat.ui.remove')"
                                         @click="removeGroupMember(member)"
@@ -2021,11 +2021,11 @@ onUnmounted(() => {
                         </div>
 
                         <div v-if="canManageSelectedGroup" class="border-t border-danger/30 pt-4">
-                            <p class="text-sm font-semibold text-danger">{{ tx('chat.ui.danger_zone') }}</p>
+                            <p class="text-sm font-semibold text-readable-red">{{ tx('chat.ui.danger_zone') }}</p>
                             <p class="mt-1 text-xs text-secondary">{{ tx('chat.ui.delete_group_description') }}</p>
                             <button
                                 type="button"
-                                class="mt-3 rounded-lg border border-danger/50 px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10"
+                                class="mt-3 rounded-lg border border-danger/50 px-3 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10"
                                 :disabled="deleteGroupForm.processing"
                                 @click="deleteSelectedGroup"
                             >
@@ -2091,7 +2091,7 @@ onUnmounted(() => {
                             </div>
                             <i
                                 class="las text-xl"
-                                :class="addMembersForm.participant_ids.includes(member.id) ? 'la-check-circle text-success' : 'la-circle text-secondary'"
+                                :class="addMembersForm.participant_ids.includes(member.id) ? 'la-check-circle text-readable-emerald' : 'la-circle text-secondary'"
                             ></i>
                         </button>
 
@@ -2196,7 +2196,7 @@ onUnmounted(() => {
                             </div>
                             <i
                                 class="las text-xl"
-                                :class="conversationForm.participant_ids.includes(member.id) ? 'la-check-circle text-success' : 'la-circle text-secondary'"
+                                :class="conversationForm.participant_ids.includes(member.id) ? 'la-check-circle text-readable-emerald' : 'la-circle text-secondary'"
                             ></i>
                         </button>
                     </div>
@@ -2264,7 +2264,7 @@ onUnmounted(() => {
                         <p class="mt-1 text-sm text-secondary">{{ props.directPeerHasBlocked ? tx('chat.ui.unblock_person_hint') : tx('chat.ui.block_person_hint') }}</p>
                         <button
                             type="button"
-                            class="mt-3 rounded-lg border border-error px-4 py-2 text-sm font-semibold text-error disabled:opacity-50"
+                            class="mt-3 rounded-lg border border-error px-4 py-2 text-sm font-semibold text-readable-red disabled:opacity-50"
                             :disabled="blockPeerForm.processing"
                             @click="toggleDirectPeerBlock"
                         >
@@ -2307,7 +2307,7 @@ onUnmounted(() => {
                         <input
                             v-model="leaveConversationForm.delete_conversation"
                             type="checkbox"
-                            class="mt-1 rounded border-border text-buttonPrimary focus:ring-buttonPrimary"
+                            class="mt-1 rounded border-border text-readable-accent focus:ring-buttonPrimary"
                         >
                         <span>
                             {{ tx('chat.ui.delete_group_hint') }}
@@ -2363,7 +2363,7 @@ onUnmounted(() => {
                         <option value="spam">{{ tx('chat.ui.report_reasons.spam') }}</option>
                         <option value="other">{{ tx('chat.ui.report_reasons.other') }}</option>
                     </select>
-                    <p v-if="reportForm.errors.reason" class="text-sm text-error">{{ reportForm.errors.reason }}</p>
+                    <p v-if="reportForm.errors.reason" class="text-sm text-readable-red">{{ reportForm.errors.reason }}</p>
 
                     <textarea
                         v-model="reportForm.details"
@@ -2371,7 +2371,7 @@ onUnmounted(() => {
                         class="w-full rounded-lg border-border bg-inputBg text-primary"
                         :placeholder="tx('chat.ui.report_details_placeholder')"
                     />
-                    <p v-if="reportForm.errors.details" class="text-sm text-error">{{ reportForm.errors.details }}</p>
+                    <p v-if="reportForm.errors.details" class="text-sm text-readable-red">{{ reportForm.errors.details }}</p>
                 </div>
 
                 <div class="mt-5 flex justify-end gap-2">

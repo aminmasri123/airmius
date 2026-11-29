@@ -58,7 +58,7 @@ defineProps({
                                 <input v-model="formForUserSubscription(subscription).trial_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary">
                                 <input v-model="formForUserSubscription(subscription).current_period_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary">
                             </div>
-                            <p v-if="subscription.cancels_at" class="mt-1 text-xs text-warning">Endet {{ subscription.cancels_at }}</p>
+                            <p v-if="subscription.cancels_at" class="mt-1 text-xs text-readable-amber">Endet {{ subscription.cancels_at }}</p>
                         </td>
                         <td class="px-5 py-3 text-right">
                             <div class="flex justify-end gap-2">

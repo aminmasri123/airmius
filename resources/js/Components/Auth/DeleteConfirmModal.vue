@@ -59,7 +59,7 @@ watch(() => props.show, (show) => {
 <template>
     <Modal :show="show" max-width="md" @close="cancel">
         <div class="p-5">
-            <div class="flex size-11 items-center justify-center rounded-lg bg-error/10 text-error">
+            <div class="flex size-11 items-center justify-center rounded-lg bg-error/10 text-readable-red">
                 <i class="las la-exclamation-triangle text-2xl" aria-hidden="true"></i>
             </div>
 

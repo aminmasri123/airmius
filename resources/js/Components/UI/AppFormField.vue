@@ -33,7 +33,7 @@ const describedBy = computed(() => errorId.value || hintId.value);
     <div class="space-y-1.5">
         <label v-if="label" :for="id || undefined" class="block text-sm font-medium text-primary">
             {{ label }}
-            <span v-if="required" class="text-error" aria-hidden="true">*</span>
+            <span v-if="required" class="text-readable-red" aria-hidden="true">*</span>
         </label>
 
         <slot
@@ -44,7 +44,7 @@ const describedBy = computed(() => errorId.value || hintId.value);
         <p
             v-if="error"
             :id="errorId"
-            class="text-sm text-error"
+            class="text-sm text-readable-red"
             role="alert"
             aria-live="assertive"
         >

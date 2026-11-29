@@ -33,7 +33,7 @@ const deleteConfirmModel = computed({
         <form class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl" @submit.prevent="deletePost">
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-error">Beitrag löschen</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Beitrag löschen</p>
                     <h2 class="mt-1 text-xl font-semibold text-primary">Bist du sicher?</h2>
                     <p class="mt-2 text-sm leading-6 text-secondary">
                         Dieser Beitrag und seine Anhänge werden gelöscht. Gib <span class="font-semibold text-primary">delete</span> ein, um fortzufahren.
@@ -73,7 +73,7 @@ const deleteConfirmModel = computed({
         <div class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl">
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-error">Kommentar entfernen</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Kommentar entfernen</p>
                     <h2 class="mt-1 text-xl font-semibold text-primary">Bist du sicher?</h2>
                     <p class="mt-2 text-sm leading-6 text-secondary">
                         Dieser Kommentar wird dauerhaft vom Beitrag entfernt.
@@ -123,7 +123,7 @@ const deleteConfirmModel = computed({
                             {{ reason.label }}
                         </option>
                     </select>
-                    <p v-if="reportForm.errors.reason" class="mt-1 text-sm text-error">{{ reportForm.errors.reason }}</p>
+                    <p v-if="reportForm.errors.reason" class="mt-1 text-sm text-readable-red">{{ reportForm.errors.reason }}</p>
                 </div>
 
                 <div>
@@ -134,7 +134,7 @@ const deleteConfirmModel = computed({
                         class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                         placeholder="Was ist dir aufgefallen?"
                     />
-                    <p v-if="reportForm.errors.details" class="mt-1 text-sm text-error">{{ reportForm.errors.details }}</p>
+                    <p v-if="reportForm.errors.details" class="mt-1 text-sm text-readable-red">{{ reportForm.errors.details }}</p>
                 </div>
             </div>
 

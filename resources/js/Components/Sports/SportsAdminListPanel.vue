@@ -92,7 +92,7 @@ const usageLabel = (sport) => [
 
                         <span
                             class="shrink-0 rounded px-2 py-0.5 text-xs"
-                            :class="sport.is_active ? 'bg-success/10 text-success' : 'bg-error/10 text-error'"
+                            :class="sport.is_active ? 'bg-success/10 text-readable-emerald' : 'bg-error/10 text-readable-red'"
                         >
                             {{ sport.is_active ? 'aktiv' : 'inaktiv' }}
                         </span>

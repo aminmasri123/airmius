@@ -146,7 +146,7 @@ const applyFilters = () => {
                         <span class="text-primary">{{ activeCategory.name }}</span>
                     </template>
                 </nav>
-                <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ tx('Airmius Blog') }}</p>
+                <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ tx('Airmius Blog') }}</p>
                 <h1 class="mt-3 max-w-3xl font-heading text-4xl font-900 leading-tight sm:text-5xl">
                     {{ activeCategory ? activeCategory.name : tx('Ideen, Updates und Praxiswissen für moderne Sportorganisation.') }}
                 </h1>
@@ -178,7 +178,7 @@ const applyFilters = () => {
                     <Link
                         :href="route('guest.blog.index')"
                         class="rounded-full border px-3 py-1.5 text-sm font-semibold"
-                        :class="!selectedCategory ? 'border-air-blue bg-air-blue/15 text-air-blue' : 'border-border text-secondary hover:text-primary'"
+                        :class="!selectedCategory ? 'border-air-blue bg-air-blue/15 text-readable-accent' : 'border-border text-secondary hover:text-primary'"
                     >
                         {{ tx('Alle') }}
                     </Link>
@@ -187,7 +187,7 @@ const applyFilters = () => {
                         :key="category.id"
                         :href="route('guest.blog.category', category.slug)"
                         class="rounded-full border px-3 py-1.5 text-sm font-semibold"
-                        :class="selectedCategory === category.slug ? 'border-air-blue bg-air-blue/15 text-air-blue' : 'border-border text-secondary hover:text-primary'"
+                        :class="selectedCategory === category.slug ? 'border-air-blue bg-air-blue/15 text-readable-accent' : 'border-border text-secondary hover:text-primary'"
                     >
                         {{ category.name }}
                     </Link>
@@ -208,7 +208,7 @@ const applyFilters = () => {
                     </div>
                     <div class="p-5">
                         <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
-                            <span class="rounded-full border border-air-blue/35 bg-air-blue/10 px-2 py-1 font-bold uppercase text-air-blue">
+                            <span class="rounded-full border border-air-blue/35 bg-air-blue/10 px-2 py-1 font-bold uppercase text-readable-accent">
                                 {{ post.content_locale }} · {{ languageName(post.content_locale) }}
                             </span>
                             <span v-if="post.category" class="rounded-full border border-border px-2 py-1">{{ post.category }}</span>
@@ -216,12 +216,12 @@ const applyFilters = () => {
                             <span v-if="post.published_at">{{ formatDate(post.published_at) }}</span>
                             <span>{{ post.reading_time_minutes || 1 }} {{ tx('Min. Lesezeit') }}</span>
                         </div>
-                        <p v-if="post.is_locale_fallback" class="mt-3 rounded-lg border border-air-orange/35 bg-air-orange/10 px-3 py-2 text-xs leading-relaxed text-air-orange" role="status">
+                        <p v-if="post.is_locale_fallback" class="mt-3 rounded-lg border border-air-orange/35 bg-air-orange/10 px-3 py-2 text-xs leading-relaxed text-readable-orange" role="status">
                             {{ lx('fallback_notice', { requested: languageName(uiLocale), content: languageName(post.content_locale) }) }}
                         </p>
                         <h2 class="mt-3 text-xl font-bold text-primary">{{ post.title }}</h2>
                         <p class="mt-3 line-clamp-3 text-sm leading-relaxed text-secondary">{{ teaserText(post) }}</p>
-                        <Link :href="postHref(post)" class="mt-5 inline-flex font-semibold text-air-blue hover:underline">
+                        <Link :href="postHref(post)" class="mt-5 inline-flex font-semibold text-readable-accent hover:underline">
                             {{ tx('Lesen') }}
                         </Link>
                     </div>

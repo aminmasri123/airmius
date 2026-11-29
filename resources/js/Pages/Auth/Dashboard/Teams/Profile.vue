@@ -368,7 +368,7 @@ const uploadImage = (field, event) => {
                                 <h1 class="text-2xl font-bold leading-tight text-primary">{{ teamProfile.name }}</h1>
                                 <p v-if="teamProfile.club" class="mt-1 text-sm text-secondary">
                                     <span class="font-semibold text-secondary">{{ tAuto('Verein') }}:</span>
-                                    <Link :href="route('auth.clubs.show', teamProfile.club.id)" class="ml-1 font-medium text-primary underline decoration-border hover:text-air-blue">
+                                    <Link :href="route('auth.clubs.show', teamProfile.club.id)" class="ml-1 font-medium text-primary underline decoration-border hover:text-readable-accent">
                                         {{ teamProfile.club.name }}
                                     </Link>
                                 </p>
@@ -454,10 +454,10 @@ const uploadImage = (field, event) => {
                             <p class="text-xs text-secondary">{{ member.attended }} {{ tAuto('von') }} {{ member.trainings_total }} {{ tAuto('Trainings') }}</p>
                         </div>
                         <div class="mt-3 grid grid-cols-3 gap-2 text-sm lg:contents">
-                            <span class="rounded-lg bg-success/10 px-2 py-1 font-semibold text-success lg:bg-transparent lg:p-0">{{ member.yes }}</span>
-                            <span class="rounded-lg bg-air-blue/10 px-2 py-1 font-semibold text-air-blue lg:bg-transparent lg:p-0">{{ member.late }}</span>
-                            <span class="rounded-lg bg-warning/10 px-2 py-1 font-semibold text-warning lg:bg-transparent lg:p-0">{{ member.excused }}</span>
-                            <span class="rounded-lg bg-error/10 px-2 py-1 font-semibold text-error lg:bg-transparent lg:p-0">{{ member.absent }}</span>
+                            <span class="rounded-lg bg-success/10 px-2 py-1 font-semibold text-readable-emerald lg:bg-transparent lg:p-0">{{ member.yes }}</span>
+                            <span class="rounded-lg bg-air-blue/10 px-2 py-1 font-semibold text-readable-accent lg:bg-transparent lg:p-0">{{ member.late }}</span>
+                            <span class="rounded-lg bg-warning/10 px-2 py-1 font-semibold text-readable-amber lg:bg-transparent lg:p-0">{{ member.excused }}</span>
+                            <span class="rounded-lg bg-error/10 px-2 py-1 font-semibold text-readable-red lg:bg-transparent lg:p-0">{{ member.absent }}</span>
                             <span class="rounded-lg bg-muted px-2 py-1 font-semibold text-secondary lg:bg-transparent lg:p-0">{{ member.no_response }}</span>
                             <span class="rounded-lg border border-border px-2 py-1 font-bold text-primary lg:border-0 lg:p-0">{{ member.attendance_rate }}%</span>
                         </div>
@@ -487,7 +487,7 @@ const uploadImage = (field, event) => {
                     </button>
                 </div>
 
-                <div v-if="penaltiesError" class="mt-4 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm font-semibold text-error">
+                <div v-if="penaltiesError" class="mt-4 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm font-semibold text-readable-red">
                     {{ penaltiesError }}
                 </div>
 
@@ -645,7 +645,7 @@ const uploadImage = (field, event) => {
                                             <button type="button" class="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-primary hover:bg-inputBg" @click="editRule(rule)">
                                                 {{ tAuto('Bearbeiten') }}
                                             </button>
-                                            <button type="button" class="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-secondary hover:text-error" @click="deactivateRule(rule)">
+                                            <button type="button" class="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-secondary hover:text-readable-red" @click="deactivateRule(rule)">
                                                 {{ tAuto('Deaktivieren') }}
                                             </button>
                                         </div>
@@ -683,7 +683,7 @@ const uploadImage = (field, event) => {
                                             <button type="button" class="rounded-lg bg-buttonPrimary px-3 py-1 text-xs font-bold text-buttonTextPrimary hover:bg-buttonPrimaryHover" @click="markFeePaid(fee)">
                                                 {{ tAuto('Bezahlt') }}
                                             </button>
-                                            <button type="button" class="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-secondary hover:text-error" @click="cancelFee(fee)">
+                                            <button type="button" class="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-secondary hover:text-readable-red" @click="cancelFee(fee)">
                                                 {{ tAuto('Storno') }}
                                             </button>
                                         </div>

@@ -616,8 +616,8 @@ const reactToStory = (reaction) => {
                             :placeholder="tx('Kurzer Text zur Story...', 'Kurzer Text zur Story...')"
                             class="w-full resize-none rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                         />
-                        <p v-if="storyForm.errors.caption" class="text-xs text-error">{{ storyForm.errors.caption }}</p>
-                        <p v-if="storyForm.errors.media" class="text-xs text-error">{{ storyForm.errors.media }}</p>
+                        <p v-if="storyForm.errors.caption" class="text-xs text-readable-red">{{ storyForm.errors.caption }}</p>
+                        <p v-if="storyForm.errors.media" class="text-xs text-readable-red">{{ storyForm.errors.media }}</p>
 
                         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             <select

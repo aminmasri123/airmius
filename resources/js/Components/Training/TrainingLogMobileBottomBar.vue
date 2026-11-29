@@ -46,7 +46,7 @@ const panelOpen = computed({
                 class="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3 text-left"
                 @click="panelOpen = true"
             >
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-air-blue">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-readable-accent">
                     <i class="las la-dumbbell text-xl"></i>
                 </span>
                 <span class="min-w-0 flex-1">

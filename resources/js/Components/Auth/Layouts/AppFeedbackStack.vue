@@ -26,9 +26,9 @@ const emit = defineEmits(['remove'])
                     <span
                         class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                         :class="{
-                            'bg-success/15 text-success': feedback.type === 'success',
-                            'bg-danger/15 text-danger': feedback.type === 'error',
-                            'bg-air-blue/15 text-air-blue': feedback.type === 'info',
+                            'bg-success/15 text-readable-emerald': feedback.type === 'success',
+                            'bg-danger/15 text-readable-red': feedback.type === 'error',
+                            'bg-air-blue/15 text-readable-accent': feedback.type === 'info',
                         }"
                     >
                         <i

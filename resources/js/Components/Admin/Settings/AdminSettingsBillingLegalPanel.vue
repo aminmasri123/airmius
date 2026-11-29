@@ -32,7 +32,7 @@ const billingFields = [
                     Diese Angaben erscheinen auf allen Airmius-PDFs. Leere Felder werden im PDF als Platzhalter markiert.
                 </p>
             </div>
-            <span class="rounded-full bg-air-orange/15 px-3 py-1 text-xs font-semibold text-air-orange">
+            <span class="rounded-full bg-air-orange/15 px-3 py-1 text-xs font-semibold text-readable-orange">
                 PDF
             </span>
         </div>
@@ -52,7 +52,7 @@ const billingFields = [
                     :placeholder="field.placeholder || ''"
                     :maxlength="field.maxlength"
                 >
-                <p v-if="form.errors[field.model]" class="mt-1 text-sm text-error">
+                <p v-if="form.errors[field.model]" class="mt-1 text-sm text-readable-red">
                     {{ form.errors[field.model] }}
                 </p>
             </div>

@@ -846,7 +846,7 @@ onBeforeUnmount(() => {
         <section class="rounded-2xl border border-border bg-card p-3 sm:p-4 lg:p-5">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div class="min-w-0">
-                    <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Airmius Fuel') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Airmius Fuel') }}</p>
                     <h1 class="mt-1 text-xl font-bold leading-tight text-primary sm:text-2xl">{{ tAuto('Ernährung') }}</h1>
                     <p class="mt-1 hidden max-w-2xl text-sm leading-6 text-secondary sm:block">
                         {{ tAuto('Heute sehen, schnell erfassen, Ziele ruhig anpassen. Keine überladene Arbeitsfläche mehr.') }}
@@ -887,7 +887,7 @@ onBeforeUnmount(() => {
                 <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                         <div>
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Heute') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Heute') }}</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto(`${formatNumber(todaySummary.calories || 0)} kcal gegessen`) }}</h2>
                             <p class="mt-1 text-sm text-secondary">
                                 {{ tAuto(`${formatNumber(caloriesLeft)} kcal bis zu deinem Tagesziel.`) }}
@@ -926,7 +926,7 @@ onBeforeUnmount(() => {
                     <div class="mt-4 rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4">
                         <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                             <div>
-                                <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Trinken') }}</p>
+                                <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Trinken') }}</p>
                                 <h3 class="mt-1 text-xl font-black text-primary">{{ tAuto(`${formatWater(waterConsumedMl)} getrunken`) }}</h3>
                                 <p class="mt-1 text-sm text-secondary">
                                     {{ tAuto(`${formatWater(waterLeftMl)} bis zu deinem Tagesziel von ${formatWater(waterTargetMl)}.`) }}
@@ -948,7 +948,7 @@ onBeforeUnmount(() => {
                         <div class="mt-4 h-3 overflow-hidden rounded-full bg-card">
                             <div class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-air-blue" :style="{ width: `${waterProgress}%` }"></div>
                         </div>
-                        <button type="button" class="mt-3 text-sm font-bold text-air-blue hover:text-primary" @click="activeSection = 'drink'">
+                        <button type="button" class="mt-3 text-sm font-bold text-readable-accent hover:text-primary" @click="activeSection = 'drink'">
                             {{ tAuto('Trinken genau verwalten') }}
                         </button>
                     </div>
@@ -957,7 +957,7 @@ onBeforeUnmount(() => {
                 <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                     <div class="flex items-center justify-between gap-3">
                         <div>
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Verlauf') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Verlauf') }}</p>
                             <h2 class="mt-1 text-lg font-bold text-primary">{{ tAuto('Letzte 7 Tage') }}</h2>
                         </div>
                         <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-secondary">{{ tAuto(`${formatNumber(todaySummary.water_ml || 0)} ml Wasser`) }}</span>
@@ -976,7 +976,7 @@ onBeforeUnmount(() => {
             <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Tageslog') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Tageslog') }}</p>
                         <h2 class="mt-1 text-lg font-bold text-primary">{{ tAuto('Mahlzeiten') }}</h2>
                     </div>
                     <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-primary">{{ tAuto(`${sortedMeals.length} Einträge`) }}</span>
@@ -996,7 +996,7 @@ onBeforeUnmount(() => {
                                 <span
                                     v-for="nutrient in mealMicronutrients(meal)"
                                     :key="`${meal.id}-${nutrient.key || nutrient.label}`"
-                                    class="rounded-full border border-air-blue/30 bg-air-blue/10 px-2 py-1 text-[11px] font-bold text-air-blue"
+                                    class="rounded-full border border-air-blue/30 bg-air-blue/10 px-2 py-1 text-[11px] font-bold text-readable-accent"
                                 >
                                     {{ nutrient.label }} {{ formatNumber(nutrient.amount, nutrient.amount < 10 ? 2 : 1) }} {{ nutrient.unit }}
                                 </span>
@@ -1006,7 +1006,7 @@ onBeforeUnmount(() => {
                                 <button type="button" class="rounded-lg border border-border px-2.5 py-2 text-primary hover:bg-muted" :title="tAuto('Bearbeiten')" @click="editMeal(meal)">
                                     <i class="las la-pen"></i>
                                 </button>
-                                <button type="button" class="rounded-lg border border-danger/30 px-2.5 py-2 text-danger hover:bg-danger/10" :title="tAuto('Löschen')" @click="deleteCandidate = meal">
+                                <button type="button" class="rounded-lg border border-danger/30 px-2.5 py-2 text-readable-red hover:bg-danger/10" :title="tAuto('Löschen')" @click="deleteCandidate = meal">
                                     <i class="las la-trash"></i>
                                 </button>
                             </div>
@@ -1014,7 +1014,7 @@ onBeforeUnmount(() => {
                     </article>
 
                 <div v-if="!sortedMeals.length" class="rounded-xl border border-dashed border-border bg-inputBg p-6 text-center">
-                        <i class="las la-apple-alt text-4xl text-air-blue"></i>
+                        <i class="las la-apple-alt text-4xl text-readable-accent"></i>
                         <p class="mt-3 text-base font-bold text-primary">{{ tAuto('Noch nichts erfasst.') }}</p>
                         <p class="mt-1 text-sm text-secondary">{{ tAuto('Eine grobe Mahlzeit reicht für den Anfang.') }}</p>
                 </div>
@@ -1029,7 +1029,7 @@ onBeforeUnmount(() => {
             <form class="rounded-2xl border border-border bg-card p-4 lg:p-5" @submit.prevent="submitMeal">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Mahlzeit') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Mahlzeit') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ editingMealId ? tAuto('Mahlzeit bearbeiten') : tAuto('Schnell erfassen') }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ tAuto('Nur Name und Kalorien sind Pflicht. Details bleiben optional.') }}</p>
                     </div>
@@ -1041,18 +1041,18 @@ onBeforeUnmount(() => {
                 <section class="mt-4 rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('KI-Fotoanalyse') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('KI-Fotoanalyse') }}</p>
                             <h3 class="mt-1 text-base font-black text-primary">{{ tAuto('Kalorien aus Bild schützen') }}</h3>
                             <p class="mt-1 text-sm leading-6 text-secondary">
                                 {{ tAuto('Bild wird verkleinert, EXIF wird entfernt. Ergebnis bleibt ein Vorschlag und muss von dir bestätigt werden.') }}
                             </p>
                         </div>
-                        <span class="shrink-0 rounded-full bg-card px-3 py-1 text-xs font-black text-air-blue">
+                        <span class="shrink-0 rounded-full bg-card px-3 py-1 text-xs font-black text-readable-accent">
                             {{ aiMealImageAvailable ? aiMealProviderLabel : tAuto('Pro-Funktion') }}
                         </span>
                     </div>
 
-                    <p v-if="!aiMealImageAvailable" class="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm font-semibold text-warning">
+                    <p v-if="!aiMealImageAvailable" class="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm font-semibold text-readable-amber">
                         {{ aiMealImageAccessReason }}
                     </p>
 
@@ -1083,11 +1083,11 @@ onBeforeUnmount(() => {
                     </div>
 
                     <label class="mt-3 flex items-start gap-3 rounded-xl border border-border bg-card/70 p-3 text-sm text-secondary">
-                        <input v-model="aiMealConsent" type="checkbox" class="mt-1 rounded border-border bg-inputBg text-air-blue">
+                        <input v-model="aiMealConsent" type="checkbox" class="mt-1 rounded border-border bg-inputBg text-readable-accent">
                         <span>{{ tAuto('Ich möchte dieses Bild zur KI-Analyse senden. Es wird nur für den Vorschlag genutzt und nicht automatisch als Mahlzeit gespeichert.') }}</span>
                     </label>
 
-                    <p v-if="aiMealError" class="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm font-semibold text-danger">
+                    <p v-if="aiMealError" class="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm font-semibold text-readable-red">
                         {{ aiMealError }}
                     </p>
 
@@ -1177,7 +1177,7 @@ onBeforeUnmount(() => {
                             <div v-for="(item, index) in mealForm.items" :key="index" class="grid gap-2 sm:grid-cols-[minmax(0,1fr),130px,auto]">
                                 <input v-model="item.name" class="rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" :placeholder="tAuto('Lebensmittel')">
                                 <input v-model="item.amount" class="rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" :placeholder="tAuto('Menge')">
-                                <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-danger hover:bg-danger/10" @click="removeItemRow(index)">
+                                <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-readable-red hover:bg-danger/10" @click="removeItemRow(index)">
                                     <i class="las la-trash"></i>
                                 </button>
                             </div>
@@ -1189,7 +1189,7 @@ onBeforeUnmount(() => {
                     </label>
                 </div>
 
-                <div v-if="Object.keys(mealForm.errors).length" class="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
+                <div v-if="Object.keys(mealForm.errors).length" class="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red">
                     {{ tAuto('Bitte prüfe die Eingaben.') }}
                 </div>
 
@@ -1202,7 +1202,7 @@ onBeforeUnmount(() => {
                 <section class="rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Suche') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Suche') }}</p>
                             <h2 class="mt-1 text-lg font-bold text-primary">{{ tAuto('Lebensmittel finden') }}</h2>
                             <p class="mt-1 text-sm text-secondary">{{ tAuto('Name oder Barcode suchen, dann übernehmen.') }}</p>
                         </div>
@@ -1222,14 +1222,14 @@ onBeforeUnmount(() => {
                             </button>
                         </div>
                     </div>
-                    <p v-if="foodLookupError" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger">
+                    <p v-if="foodLookupError" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs font-semibold text-readable-red">
                         {{ foodLookupError }}
                     </p>
                     <div v-if="foodSearchResults.length" class="mt-3 space-y-2">
                         <article v-for="food in foodSearchResults" :key="food.code || food.title" class="flex gap-3 rounded-xl border border-border bg-card p-3">
                             <img v-if="food.image_url" :src="food.image_url" alt="" class="h-12 w-12 rounded-lg object-cover">
                             <div v-else class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-inputBg">
-                                <i class="las la-utensils text-xl text-air-blue"></i>
+                                <i class="las la-utensils text-xl text-readable-accent"></i>
                             </div>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-bold text-primary">{{ food.title }}</p>
@@ -1244,7 +1244,7 @@ onBeforeUnmount(() => {
                 </section>
 
                 <section class="rounded-2xl border border-border bg-card p-4">
-                    <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Heute bisher') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Heute bisher') }}</p>
                     <div class="mt-3 grid grid-cols-2 gap-2">
                         <span class="rounded-xl border border-border bg-inputBg p-3 text-xs text-secondary"><b class="block text-lg text-primary">{{ formatNumber(todaySummary.calories || 0) }}</b>kcal</span>
                         <span class="rounded-xl border border-border bg-inputBg p-3 text-xs text-secondary"><b class="block text-lg text-primary">{{ formatNumber(todaySummary.protein_g || 0, 1) }} g</b>{{ tAuto('Protein') }}</span>
@@ -1257,7 +1257,7 @@ onBeforeUnmount(() => {
             <form class="rounded-2xl border border-border bg-card p-3 sm:p-4 lg:p-5" @submit.prevent="submitDrink()">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Trinken') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Trinken') }}</p>
                         <div class="mt-1 flex items-center gap-2">
                             <h2 class="text-xl font-black text-primary sm:text-2xl">{{ tAuto(`${formatWater(waterConsumedMl)} heute`) }}</h2>
                             <button
@@ -1328,7 +1328,7 @@ onBeforeUnmount(() => {
                             <p class="text-sm font-bold text-primary">{{ tAuto('Nach Tasse oder Glas eintragen') }}</p>
                             <p class="hidden text-xs leading-5 text-secondary sm:block">{{ tAuto('Wähle die Größe, die am besten passt. Die Menge wird direkt gespeichert.') }}</p>
                         </div>
-                        <span class="hidden text-xs font-bold uppercase text-air-blue sm:inline">{{ tAuto('Airmius Quick Drink') }}</span>
+                        <span class="hidden text-xs font-bold uppercase text-readable-accent sm:inline">{{ tAuto('Airmius Quick Drink') }}</span>
                     </div>
                     <div class="mt-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
                         <button
@@ -1345,7 +1345,7 @@ onBeforeUnmount(() => {
                                     <p class="truncate text-sm font-black text-primary">{{ tAuto(vessel.label) }}</p>
                                     <p class="mt-1 text-xs text-secondary">{{ tAuto(vessel.hint) }}</p>
                                 </div>
-                            <span class="rounded-full bg-card px-2.5 py-1 text-xs font-black text-air-blue">{{ vessel.amount }} ml</span>
+                            <span class="rounded-full bg-card px-2.5 py-1 text-xs font-black text-readable-accent">{{ vessel.amount }} ml</span>
                             </div>
                             <div class="mt-3 hidden items-end justify-center sm:flex">
                                 <div class="relative h-24 w-16">
@@ -1424,7 +1424,7 @@ onBeforeUnmount(() => {
                                 class="mb-2 flex w-full items-center gap-3 rounded-xl border border-air-blue/30 bg-air-blue/10 px-3 py-3 text-left hover:bg-air-blue/15"
                                 @mousedown.prevent="useCustomDrinkName"
                             >
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-air-blue/20 text-air-blue">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-air-blue/20 text-readable-accent">
                                     <i class="las la-plus"></i>
                                 </span>
                                 <span class="min-w-0">
@@ -1444,7 +1444,7 @@ onBeforeUnmount(() => {
                                     <span class="block truncate text-sm font-black text-primary">{{ tAuto(drink.label) }}</span>
                                     <span class="block text-xs font-semibold text-secondary">{{ tAuto(drink.category) }}</span>
                                 </span>
-                                <span class="shrink-0 rounded-full bg-inputBg px-2.5 py-1 text-xs font-black text-air-blue">{{ drink.amount }} ml</span>
+                                <span class="shrink-0 rounded-full bg-inputBg px-2.5 py-1 text-xs font-black text-readable-accent">{{ drink.amount }} ml</span>
                             </button>
 
                             <div v-if="!filteredDrinkOptions.length && !customDrinkNameAvailable" class="rounded-xl border border-dashed border-border px-3 py-4 text-sm font-semibold text-secondary">
@@ -1461,7 +1461,7 @@ onBeforeUnmount(() => {
                 </div>
                 <input v-model="drinkForm.eaten_on" type="hidden">
 
-                <p v-if="drinkError || drinkForm.errors.amount_ml || drinkForm.errors.title" class="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
+                <p v-if="drinkError || drinkForm.errors.amount_ml || drinkForm.errors.title" class="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red">
                     {{ tAuto(drinkError || 'Bitte Menge zwischen 1 und 5000 ml eingeben.') }}
                 </p>
             </form>
@@ -1469,11 +1469,11 @@ onBeforeUnmount(() => {
             <aside class="space-y-4">
                 <section class="rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4 lg:p-5">
                     <div class="flex items-start gap-3">
-                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-air-blue/20 text-air-blue">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-air-blue/20 text-readable-accent">
                             <i class="las la-lightbulb text-2xl"></i>
                         </span>
                         <div class="min-w-0">
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Trink-Tipps') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Trink-Tipps') }}</p>
                             <h3 class="mt-1 text-lg font-black text-primary">{{ tAuto('Kurz wissen, besser tracken') }}</h3>
                             <p class="mt-1 text-sm leading-6 text-secondary">
                                 {{ tAuto('Orientierung zu Wasserziel, Training und Alltag.') }}
@@ -1500,13 +1500,13 @@ onBeforeUnmount(() => {
                 <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Heute') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Heute') }}</p>
                             <h2 class="mt-1 text-lg font-bold text-primary">{{ tAuto('Getränke') }}</h2>
                         </div>
                         <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-primary">{{ drinkEntries.length }}</span>
                     </div>
 
-                    <div v-if="deletingDrinkEntries.length" class="mt-4 flex items-center gap-2 rounded-xl border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-sm font-semibold text-air-blue">
+                    <div v-if="deletingDrinkEntries.length" class="mt-4 flex items-center gap-2 rounded-xl border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent">
                         <i class="las la-sync-alt animate-spin"></i>
                         <span>{{ tAuto(`${deletingDrinkEntries.length} Eintrag wird gelöscht...`) }}</span>
                     </div>
@@ -1522,26 +1522,26 @@ onBeforeUnmount(() => {
                                 <p class="truncate text-sm font-bold text-primary">{{ tAuto(entry.title) }}</p>
                                 <p class="text-xs text-secondary">
                                     {{ formatWater(entry.water_ml) }}
-                                    <span v-if="entry.is_pending" class="ml-1 font-bold text-air-blue">{{ tAuto('wird gespeichert...') }}</span>
+                                    <span v-if="entry.is_pending" class="ml-1 font-bold text-readable-accent">{{ tAuto('wird gespeichert...') }}</span>
                                 </p>
                             </div>
-                            <button v-if="!entry.is_pending" type="button" class="rounded-lg border border-danger/30 px-2.5 py-2 text-danger hover:bg-danger/10" :title="tAuto('Löschen')" @click="deleteDrinkEntry(entry)">
+                            <button v-if="!entry.is_pending" type="button" class="rounded-lg border border-danger/30 px-2.5 py-2 text-readable-red hover:bg-danger/10" :title="tAuto('Löschen')" @click="deleteDrinkEntry(entry)">
                                 <i class="las la-trash"></i>
                             </button>
-                            <span v-else class="rounded-lg border border-air-blue/30 px-2.5 py-2 text-air-blue" :title="tAuto('Wird gespeichert')">
+                            <span v-else class="rounded-lg border border-air-blue/30 px-2.5 py-2 text-readable-accent" :title="tAuto('Wird gespeichert')">
                                 <i class="las la-sync-alt animate-spin"></i>
                             </span>
                         </article>
                     </div>
                     <div v-else class="mt-4 rounded-xl border border-dashed border-border bg-inputBg p-6 text-center">
-                        <i class="las la-tint text-4xl text-air-blue"></i>
+                        <i class="las la-tint text-4xl text-readable-accent"></i>
                         <p class="mt-3 text-base font-bold text-primary">{{ tAuto('Noch nichts getrunken eingetragen.') }}</p>
                         <p class="mt-1 text-sm text-secondary">{{ tAuto('Ein Tippen auf +250 ml reicht während des Tages.') }}</p>
                     </div>
                 </section>
 
                 <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
-                    <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('7 Tage Wasser') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('7 Tage Wasser') }}</p>
                     <div class="mt-4 flex h-28 items-end gap-2">
                         <div v-for="day in weeklySummaries" :key="`water-${day.date}`" class="flex min-w-0 flex-1 flex-col items-center gap-2">
                             <div class="flex h-20 w-full items-end rounded-full bg-inputBg px-1">
@@ -1556,7 +1556,7 @@ onBeforeUnmount(() => {
 
         <section v-if="activeSection === 'goals'" class="grid gap-4 xl:grid-cols-[minmax(0,0.8fr),minmax(320px,0.6fr)]">
             <form class="rounded-2xl border border-border bg-card p-4 lg:p-5" @submit.prevent="saveGoal">
-                <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Ziel') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Ziel') }}</p>
                 <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto(selectedGoal.label || 'Ernährungsziel') }}</h2>
                 <p class="mt-1 text-sm text-secondary">{{ tAuto(selectedGoal.hint) }}</p>
 
@@ -1633,7 +1633,7 @@ onBeforeUnmount(() => {
             </form>
 
             <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
-                <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Trinkziel heute') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Trinkziel heute') }}</p>
                 <div class="mt-3 rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4">
                     <p class="text-3xl font-black text-primary">{{ formatWater(waterTargetMl) }}</p>
                     <p class="mt-2 text-sm leading-6 text-secondary">
@@ -1653,7 +1653,7 @@ onBeforeUnmount(() => {
                     {{ tAuto('Heute ist kein Training im Trinkziel eingerechnet.') }}
                 </p>
 
-                <p class="mt-5 text-xs font-bold uppercase text-air-blue">{{ tAuto('Tipps') }}</p>
+                <p class="mt-5 text-xs font-bold uppercase text-readable-accent">{{ tAuto('Tipps') }}</p>
                 <div class="mt-3 space-y-2">
                     <p v-for="tip in tips" :key="tip" class="rounded-xl border border-border bg-inputBg p-3 text-sm leading-6 text-secondary">
                         {{ tAuto(tip) }}
@@ -1666,7 +1666,7 @@ onBeforeUnmount(() => {
             <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Rezepte') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Rezepte') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto('Schnell übernehmen') }}</h2>
                     </div>
                     <div class="grid grid-cols-3 gap-2">
@@ -1703,7 +1703,7 @@ onBeforeUnmount(() => {
             </section>
 
             <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
-                <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Training-Bezug') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Training-Bezug') }}</p>
                 <div class="mt-3 space-y-2">
                     <article v-for="suggestion in trainingSuggestions" :key="suggestion.title + suggestion.body" class="rounded-xl border border-border bg-inputBg p-3">
                         <div class="flex items-start justify-between gap-3">
@@ -1741,7 +1741,7 @@ onBeforeUnmount(() => {
             <section class="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-border bg-card shadow-2xl sm:rounded-2xl">
                 <header class="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
                     <div class="min-w-0">
-                        <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Trinken') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Trinken') }}</p>
                         <h2 class="mt-1 text-xl font-black text-primary sm:text-2xl">{{ tAuto('Tipps rund ums Trinken') }}</h2>
                         <p class="mt-1 text-sm leading-6 text-secondary">
                             {{ tAuto('Einfache Orientierung für Alltag, Training und Regeneration.') }}
@@ -1761,7 +1761,7 @@ onBeforeUnmount(() => {
                     <div class="grid gap-3">
                         <article v-for="tip in drinkTips" :key="tip.title" class="rounded-2xl border border-border bg-inputBg p-4">
                             <div class="flex gap-3">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-air-blue">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-readable-accent">
                                     <i :class="[tip.icon, 'text-xl']"></i>
                                 </span>
                                 <div>

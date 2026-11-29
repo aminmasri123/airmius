@@ -120,10 +120,10 @@ const scopeLabel = (sponsor) => ({
 }[sponsorScope(sponsor)] || t('sponsors_admin.scope_platform'))
 
 const scopeBadgeClass = (sponsor) => ({
-    platform: 'bg-air-blue/10 text-air-blue',
+    platform: 'bg-air-blue/10 text-readable-accent',
     outfit_subscription: 'bg-accent/10 text-accent',
-    club: 'bg-success/10 text-success',
-}[sponsorScope(sponsor)] || 'bg-air-blue/10 text-air-blue')
+    club: 'bg-success/10 text-readable-emerald',
+}[sponsorScope(sponsor)] || 'bg-air-blue/10 text-readable-accent')
 
 const openCreate = (scope = activeScope.value) => router.get(route('sponsors.create'), { scope: scope === 'all' ? 'platform' : scope })
 
@@ -222,10 +222,10 @@ const formatNumber = (value) => new Intl.NumberFormat(localeCode.value).format(N
 const verificationLabel = (status) => t(`sponsors_admin.verification_${status || 'pending_review'}`)
 
 const verificationTone = (status) => ({
-    verified: 'bg-success/10 text-success',
-    rejected: 'bg-error/10 text-error',
-    pending_review: 'bg-warning/10 text-warning',
-}[status] || 'bg-warning/10 text-warning')
+    verified: 'bg-success/10 text-readable-emerald',
+    rejected: 'bg-error/10 text-readable-red',
+    pending_review: 'bg-warning/10 text-readable-amber',
+}[status] || 'bg-warning/10 text-readable-amber')
 
 const openPartnershipDecision = (request, approve) => {
     partnershipDecisionTarget.value = request
@@ -258,7 +258,7 @@ const paginationLabel = (label) => String(label || '')
         <section class="rounded-lg border border-border bg-card p-5">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                    <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ t('sponsors_admin.eyebrow') }}</p>
+                    <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ t('sponsors_admin.eyebrow') }}</p>
                     <h1 class="mt-1 text-2xl font-bold text-primary">{{ t('sponsors_admin.title') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                         {{ t('sponsors_admin.intro') }}
@@ -296,12 +296,12 @@ const paginationLabel = (label) => String(label || '')
         </section>
 
         <section v-if="partnershipRequests.length" class="rounded-lg border border-warning/40 bg-card p-5">
-            <p class="text-xs font-bold uppercase tracking-wide text-warning">Partnerschaften</p>
+            <p class="text-xs font-bold uppercase tracking-wide text-readable-amber">Partnerschaften</p>
             <div class="mt-1 flex items-center gap-2">
                 <h2 class="text-xl font-bold text-primary">Offene Partnerschaftsanfragen</h2>
                 <button
                     type="button"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-buttonPrimary hover:bg-inputBg"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-readable-accent hover:bg-inputBg"
                     aria-label="Wie funktionieren Partnerschaftsanfragen?"
                     :aria-expanded="partnershipHelpOpen"
                     aria-controls="club-partnership-help"
@@ -319,12 +319,12 @@ const paginationLabel = (label) => String(label || '')
                             <p class="font-bold text-primary">{{ request.sponsor?.name }} → {{ request.club?.name }}</p>
                             <p class="mt-1 text-xs text-secondary">{{ formatDate(request.starts_at) }} – {{ formatDate(request.ends_at) }} · {{ request.package_code || 'Individuell' }}</p>
                         </div>
-                        <span class="rounded-full bg-warning/10 px-2 py-1 text-xs font-bold text-warning">Offen</span>
+                        <span class="rounded-full bg-warning/10 px-2 py-1 text-xs font-bold text-readable-amber">Offen</span>
                     </div>
                     <div v-if="request.rights_package?.length" class="mt-3 flex flex-wrap gap-1.5"><span v-for="right in request.rights_package" :key="right" class="rounded-full border border-border bg-card px-2 py-1 text-xs text-secondary">{{ right }}</span></div>
                     <p v-if="request.individual_offer_terms" class="mt-3 text-sm leading-6 text-secondary">{{ request.individual_offer_terms }}</p>
                     <div class="mt-4 flex gap-2">
-                        <button type="button" class="min-h-10 flex-1 rounded-lg border border-error/40 px-3 text-sm font-bold text-error" @click="openPartnershipDecision(request, false)">Ablehnen</button>
+                        <button type="button" class="min-h-10 flex-1 rounded-lg border border-error/40 px-3 text-sm font-bold text-readable-red" @click="openPartnershipDecision(request, false)">Ablehnen</button>
                         <button type="button" class="min-h-10 flex-1 rounded-lg bg-buttonPrimary px-3 text-sm font-bold text-buttonTextPrimary" @click="openPartnershipDecision(request, true)">Annehmen</button>
                     </div>
                 </article>
@@ -413,7 +413,7 @@ const paginationLabel = (label) => String(label || '')
                     <button class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-secondary/10" @click="edit(sponsor)">
                         {{ t('Bearbeiten') }}
                     </button>
-                    <button class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-error hover:bg-error/10" @click="openDeleteModal(sponsor)">
+                    <button class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-readable-red hover:bg-error/10" @click="openDeleteModal(sponsor)">
                         {{ t('Löschen') }}
                     </button>
                 </div>
@@ -462,7 +462,7 @@ const paginationLabel = (label) => String(label || '')
                 <div class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-error">{{ t('sponsors_admin.delete_title') }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">{{ t('sponsors_admin.delete_title') }}</p>
                             <h2 class="mt-1 text-lg font-semibold text-primary">{{ deleteTarget.name }}</h2>
                             <p class="mt-2 text-sm leading-6 text-secondary">
                                 {{ t('sponsors_admin.delete_body') }} <span class="font-semibold text-primary">delete</span>.
@@ -501,7 +501,7 @@ const paginationLabel = (label) => String(label || '')
                 <form class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl" @submit.prevent="decidePartnership">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <p class="text-xs font-bold uppercase tracking-wide" :class="partnershipDecisionApprove ? 'text-success' : 'text-error'">Partnerschaft</p>
+                            <p class="text-xs font-bold uppercase tracking-wide" :class="partnershipDecisionApprove ? 'text-readable-emerald' : 'text-readable-red'">Partnerschaft</p>
                             <h2 class="mt-1 text-lg font-bold text-primary">{{ partnershipDecisionApprove ? 'Partnerschaft annehmen?' : 'Partnerschaft ablehnen?' }}</h2>
                             <p class="mt-2 text-sm text-secondary">{{ partnershipDecisionTarget.sponsor?.name }} → {{ partnershipDecisionTarget.club?.name }}</p>
                         </div>
@@ -550,10 +550,10 @@ const paginationLabel = (label) => String(label || '')
                     </dl>
                     <template v-if="canReview && reviewTarget.verification_status === 'pending_review'">
                         <label class="mt-5 block text-sm font-bold text-primary">Prüfnotiz<textarea v-model="reviewNote" rows="3" maxlength="2000" class="mt-1 w-full rounded border-border bg-inputBg text-primary" placeholder="Bei Ablehnung erforderlich" /></label>
-                        <p v-if="reviewError" class="mt-2 text-sm text-error" role="alert">{{ reviewError }}</p>
+                        <p v-if="reviewError" class="mt-2 text-sm text-readable-red" role="alert">{{ reviewError }}</p>
                         <div class="mt-4 flex flex-wrap justify-end gap-2">
                             <button type="button" :disabled="reviewBusy" class="rounded border border-border px-4 py-2 text-primary" @click="reviewTarget = null">Schließen</button>
-                            <button type="button" :disabled="reviewBusy" class="rounded border border-error px-4 py-2 font-bold text-error" @click="submitReview('rejected')">Ablehnen</button>
+                            <button type="button" :disabled="reviewBusy" class="rounded border border-error px-4 py-2 font-bold text-readable-red" @click="submitReview('rejected')">Ablehnen</button>
                             <button type="button" :disabled="reviewBusy" class="rounded bg-buttonPrimary px-4 py-2 font-bold text-buttonTextPrimary" @click="submitReview('verified')">Freigeben</button>
                         </div>
                     </template>

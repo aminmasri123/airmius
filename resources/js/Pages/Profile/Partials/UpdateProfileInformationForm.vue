@@ -119,8 +119,8 @@ const clearPhotoFileInput = () => {
                 v-if="notice"
                 class="col-span-6 rounded-lg border px-4 py-3 text-sm"
                 :class="notice.type === 'success'
-                    ? 'border-success/30 bg-success/10 text-success'
-                    : 'border-error/30 bg-error/10 text-error'"
+                    ? 'border-success/30 bg-success/10 text-readable-emerald'
+                    : 'border-error/30 bg-error/10 text-readable-red'"
             >
                 {{ notice.message }}
             </div>
@@ -192,7 +192,7 @@ const clearPhotoFileInput = () => {
                         </Link>
                     </p>
 
-                    <div v-show="verificationLinkSent" class="mt-2 font-medium text-sm text-green-600">
+                    <div v-show="verificationLinkSent" class="mt-2 font-medium text-sm text-readable-green">
                         {{ t('settings.profile.verification_sent') }}
                     </div>
                 </div>

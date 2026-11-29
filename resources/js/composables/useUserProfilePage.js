@@ -234,10 +234,10 @@ export function useUserProfilePage(props) {
     const trustTone = computed(() => {
         const trust = props.profileUser.gamification.trust_score
 
-        if (trust >= 115) return 'text-air-green'
-        if (trust < 90) return 'text-error'
+        if (trust >= 115) return 'text-readable-emerald'
+        if (trust < 90) return 'text-readable-red'
 
-        return 'text-air-blue'
+        return 'text-readable-accent'
     })
 
     const profileStats = computed(() => [

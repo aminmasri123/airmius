@@ -168,7 +168,7 @@ const navItems = [
                 <Link
                     v-if="props.canLogin && !$page.props.auth.user"
                     :href="route('login')"
-                    class="hidden lg:inline-block text-sm font-semibold text-air-blue hover:text-borderHover transition"
+                    class="hidden lg:inline-block text-sm font-semibold text-readable-accent hover:text-borderHover transition"
                 >
                     {{ $t('guest.nav.login') }}
                 </Link>
@@ -184,7 +184,7 @@ const navItems = [
                 <Link
                     v-if="$page.props.auth.user"
                     :href="route('auth.feed.index')"
-                    class="hidden sm:inline-flex items-center text-sm font-semibold text-air-blue hover:text-borderHover transition"
+                    class="hidden sm:inline-flex items-center text-sm font-semibold text-readable-accent hover:text-borderHover transition"
                 >
                     <i class="las la-rocket"></i><span class="ms-2">{{ $t('guest.nav.feed') }}</span>
                 </Link>
@@ -196,7 +196,7 @@ const navItems = [
                 <button
                     ref="menuButton"
                     type="button"
-                    class="lg:hidden text-primary hover:text-air-blue p-2"
+                    class="lg:hidden text-primary hover:text-readable-accent p-2"
                     :aria-expanded="mobileOpen"
                     aria-controls="guest-mobile-menu"
                     :aria-label="$t('guest.nav.open_menu_aria')"
@@ -293,7 +293,7 @@ const navItems = [
                                 v-if="$page.props.auth.user"
                                 :href="route('auth.feed.index')"
                                 @click="mobileOpen = false"
-                                class="py-3 text-start text-lg text-air-blue hover:text-borderHover transition"
+                                class="py-3 text-start text-lg text-readable-accent hover:text-borderHover transition"
                             >
                                 {{ $t('guest.nav.feed') }}
                             </Link>
@@ -302,7 +302,7 @@ const navItems = [
                                 v-if="$page.props.auth.user"
                                 :href="route('auth.users.show', $page.props.auth.user.id)"
                                 @click="mobileOpen = false"
-                                class="py-3 text-start text-lg text-air-blue hover:text-borderHover transition"
+                                class="py-3 text-start text-lg text-readable-accent hover:text-borderHover transition"
                             >
                                 {{ $t('guest.nav.profile') }}
                             </Link>
@@ -311,7 +311,7 @@ const navItems = [
                                 v-if="$page.props.auth.user"
                                 :href="route('auth.settings')"
                                 @click="mobileOpen = false"
-                                class="py-3 text-start text-lg text-air-blue hover:text-borderHover transition"
+                                class="py-3 text-start text-lg text-readable-accent hover:text-borderHover transition"
                             >
                                 {{ $t('guest.nav.settings') }}
                             </Link>
@@ -320,7 +320,7 @@ const navItems = [
                                 v-if="props.canLogin && !$page.props.auth.user"
                                 :href="route('login')"
                                 @click="mobileOpen = false"
-                                class="py-3 text-start text-lg text-air-blue hover:text-borderHover transition"
+                                class="py-3 text-start text-lg text-readable-accent hover:text-borderHover transition"
                             >
                                 {{ $t('guest.nav.login') }}
                             </Link>
@@ -329,7 +329,7 @@ const navItems = [
                                 v-if="props.canRegister && !$page.props.auth.user"
                                 :href="route('register')"
                                 @click="mobileOpen = false"
-                                class="py-3 text-start text-lg font-semibold text-air-blue hover:text-borderHover transition"
+                                class="py-3 text-start text-lg font-semibold text-readable-accent hover:text-borderHover transition"
                             >
                                 {{ $t('guest.nav.register') }}
                             </Link>

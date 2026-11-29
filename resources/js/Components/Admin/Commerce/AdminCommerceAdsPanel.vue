@@ -454,7 +454,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                             <input v-model="creative.cta_label" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('optionalCta')">
                         </div>
                         <input v-model="creative.creative_image_url" type="url" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('variantImageUrl')">
-                        <button v-if="campaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="emit('remove-campaign-creative-row', index)">
+                        <button v-if="campaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" @click="emit('remove-campaign-creative-row', index)">
                             {{ c('removeVariant') }}
                         </button>
                     </div>
@@ -491,7 +491,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
 
     <section class="surface-card overflow-hidden">
         <div class="border-b border-border p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ c('reportingEyebrow') }}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('reportingEyebrow') }}</p>
             <h2 class="mt-1 text-lg font-semibold text-primary">{{ c('performanceTitle') }}</h2>
             <p class="mt-1 text-sm text-secondary">{{ c('performanceHelp') }}</p>
         </div>
@@ -521,7 +521,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
 
         <div v-if="adPlacementReport.length" class="border-b border-border p-5">
             <div class="flex flex-col gap-1">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ c('placementPerformance') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('placementPerformance') }}</p>
                 <h3 class="font-semibold text-primary">{{ c('placementTitle') }}</h3>
             </div>
             <div class="mt-3 grid gap-3 lg:grid-cols-4">
@@ -547,7 +547,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
 
         <div v-if="adDiagnostics.length" class="border-b border-border p-5">
             <div class="flex flex-col gap-1">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ c('diagnostics') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('diagnostics') }}</p>
                 <h3 class="font-semibold text-primary">{{ c('diagnosticsTitle') }}</h3>
             </div>
             <div class="mt-3 grid gap-3 lg:grid-cols-2">
@@ -558,8 +558,8 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                             <p class="text-xs text-secondary">{{ diagnostic.placement }} - {{ diagnostic.status }}</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            <span v-if="diagnostic.is_internal" class="rounded-full border border-air-blue/40 bg-air-blue/10 px-2 py-0.5 text-[11px] font-semibold text-air-blue">{{ c('internal') }}</span>
-                            <span v-if="diagnostic.force_priority" class="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-semibold text-warning">{{ c('prioritized') }}</span>
+                            <span v-if="diagnostic.is_internal" class="rounded-full border border-air-blue/40 bg-air-blue/10 px-2 py-0.5 text-[11px] font-semibold text-readable-accent">{{ c('internal') }}</span>
+                            <span v-if="diagnostic.force_priority" class="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-semibold text-readable-amber">{{ c('prioritized') }}</span>
                         </div>
                     </div>
                     <div class="mt-3 flex flex-wrap gap-2 text-xs">
@@ -577,7 +577,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
 
         <div
             v-if="campaignStatusError || pageCampaignStatusError"
-            class="mx-5 mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
+            class="mx-5 mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-readable-red"
         >
             {{ campaignStatusError || pageCampaignStatusError }}
         </div>
@@ -601,17 +601,17 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                             <td class="px-5 py-3">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <p class="font-semibold text-primary">{{ campaign.name }}</p>
-                                    <span v-if="campaign.is_internal" class="rounded-full border border-air-blue/40 bg-air-blue/10 px-2 py-0.5 text-[11px] font-semibold text-air-blue">{{ c('internal') }}</span>
-                                    <span v-if="campaign.force_priority" class="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-semibold text-warning">{{ c('prioritized') }}</span>
+                                    <span v-if="campaign.is_internal" class="rounded-full border border-air-blue/40 bg-air-blue/10 px-2 py-0.5 text-[11px] font-semibold text-readable-accent">{{ c('internal') }}</span>
+                                    <span v-if="campaign.force_priority" class="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-semibold text-readable-amber">{{ c('prioritized') }}</span>
                                 </div>
                                 <p class="text-xs text-secondary">{{ campaign.target_url || '-' }}</p>
                             </td>
                             <td class="px-5 py-3">
                                 <p class="text-secondary">{{ campaign.status }}</p>
-                                <p v-if="campaign.is_internal" class="mt-1 text-xs font-semibold text-air-blue">
+                                <p v-if="campaign.is_internal" class="mt-1 text-xs font-semibold text-readable-accent">
                                     {{ c('airmiusInternal') }}
                                 </p>
-                                <p v-else-if="campaign.user_id && !campaign.payment_completed" class="mt-1 text-xs font-semibold text-warning">
+                                <p v-else-if="campaign.user_id && !campaign.payment_completed" class="mt-1 text-xs font-semibold text-readable-amber">
                                     {{ campaign.payment_pending ? c('paymentOpen') : c('noPayment') }}
                                 </p>
                             </td>
@@ -626,7 +626,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                             </td>
                             <td class="px-5 py-3 text-end">
                                 <div class="flex flex-wrap justify-end gap-2">
-                                    <p v-if="campaign.user_id && !campaign.payment_completed" class="w-full text-xs text-warning">
+                                    <p v-if="campaign.user_id && !campaign.payment_completed" class="w-full text-xs text-readable-amber">
                                         {{ c('approveAfterPayment') }}
                                     </p>
                                     <button
@@ -648,7 +648,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                                     <button
                                         v-if="['draft', 'pending_payment', 'pending_review', 'paused', 'active'].includes(campaign.status)"
                                         type="button"
-                                        class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger"
+                                        class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red"
                                         @click="emit('update-campaign-status', campaign, 'rejected')"
                                     >
                                         {{ c('reject') }}

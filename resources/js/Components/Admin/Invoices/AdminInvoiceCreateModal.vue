@@ -38,7 +38,7 @@ const recipientModeModel = computed({
             >
                 <div class="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
                     <div class="min-w-0">
-                        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">Neue Rechnung</p>
+                        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">Neue Rechnung</p>
                         <h2 class="mt-1 text-xl font-black text-primary sm:text-2xl">Rechnung erstellen</h2>
                         <p class="mt-1 text-sm text-secondary">
                             Grund, Empfänger und Leistungsdetails erfassen. Danach wird die Person automatisch informiert.
@@ -73,7 +73,7 @@ const recipientModeModel = computed({
                                         <span class="mt-1 block text-xs leading-5">{{ type.hint }}</span>
                                     </button>
                                 </div>
-                                <p v-if="form.errors.source" class="mt-1 text-xs text-error">{{ form.errors.source }}</p>
+                                <p v-if="form.errors.source" class="mt-1 text-xs text-readable-red">{{ form.errors.source }}</p>
                             </section>
 
                             <section class="rounded-2xl border border-border bg-inputBg p-4">
@@ -99,7 +99,7 @@ const recipientModeModel = computed({
                                             <option value="">Sportler, Trainer, Sponsor oder Kursanbieter wählen</option>
                                             <option v-for="user in users" :key="user.id" :value="user.id">{{ userLabel(user) }}</option>
                                         </select>
-                                        <p v-if="form.errors.user_id" class="mt-1 text-xs text-error">{{ form.errors.user_id }}</p>
+                                        <p v-if="form.errors.user_id" class="mt-1 text-xs text-readable-red">{{ form.errors.user_id }}</p>
                                     </label>
 
                                     <label v-if="recipientModeModel === 'club'" class="block">
@@ -108,7 +108,7 @@ const recipientModeModel = computed({
                                             <option value="">Verein wählen</option>
                                             <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                                         </select>
-                                        <p v-if="form.errors.club_id" class="mt-1 text-xs text-error">{{ form.errors.club_id }}</p>
+                                        <p v-if="form.errors.club_id" class="mt-1 text-xs text-readable-red">{{ form.errors.club_id }}</p>
                                     </label>
 
                                     <label class="block">
@@ -120,7 +120,7 @@ const recipientModeModel = computed({
                                             <option value="overdue">Überfällig</option>
                                             <option value="cancelled">Storniert</option>
                                         </select>
-                                        <p v-if="form.errors.status" class="mt-1 text-xs text-error">{{ form.errors.status }}</p>
+                                        <p v-if="form.errors.status" class="mt-1 text-xs text-readable-red">{{ form.errors.status }}</p>
                                     </label>
                                 </div>
                             </section>
@@ -129,43 +129,43 @@ const recipientModeModel = computed({
                                 <label class="block md:col-span-2">
                                     <span class="text-sm font-semibold text-primary">Titel</span>
                                     <input v-model="form.title" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" :placeholder="exampleTitles[form.source] || 'Rechnungstitel'" required>
-                                    <p v-if="form.errors.title" class="mt-1 text-xs text-error">{{ form.errors.title }}</p>
+                                    <p v-if="form.errors.title" class="mt-1 text-xs text-readable-red">{{ form.errors.title }}</p>
                                 </label>
 
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Betrag EUR</span>
                                     <input v-model="form.amount" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" min="0.01" step="0.01" type="number" required>
-                                    <p v-if="form.errors.amount" class="mt-1 text-xs text-error">{{ form.errors.amount }}</p>
+                                    <p v-if="form.errors.amount" class="mt-1 text-xs text-readable-red">{{ form.errors.amount }}</p>
                                 </label>
 
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Rechnungsnummer</span>
                                     <input v-model="form.number" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" placeholder="Optional, sonst automatisch">
-                                    <p v-if="form.errors.number" class="mt-1 text-xs text-error">{{ form.errors.number }}</p>
+                                    <p v-if="form.errors.number" class="mt-1 text-xs text-readable-red">{{ form.errors.number }}</p>
                                 </label>
 
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Ausgestellt am</span>
                                     <input v-model="form.issued_at" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" type="date">
-                                    <p v-if="form.errors.issued_at" class="mt-1 text-xs text-error">{{ form.errors.issued_at }}</p>
+                                    <p v-if="form.errors.issued_at" class="mt-1 text-xs text-readable-red">{{ form.errors.issued_at }}</p>
                                 </label>
 
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Fällig am</span>
                                     <input v-model="form.due_date" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" type="date" required>
-                                    <p v-if="form.errors.due_date" class="mt-1 text-xs text-error">{{ form.errors.due_date }}</p>
+                                    <p v-if="form.errors.due_date" class="mt-1 text-xs text-readable-red">{{ form.errors.due_date }}</p>
                                 </label>
 
                                 <label class="block md:col-span-2">
                                     <span class="text-sm font-semibold text-primary">Beschreibung / Leistungsdetails</span>
                                     <textarea v-model="form.description" class="mt-1 min-h-28 w-full rounded-xl border-border bg-inputBg text-primary" placeholder="z.B. Website-Konzept, Logo-Entwurf, Kursgebühr, Sponsoring-Paket, Outfit-Abo, Marketplace-Kauf ..."></textarea>
-                                    <p v-if="form.errors.description" class="mt-1 text-xs text-error">{{ form.errors.description }}</p>
+                                    <p v-if="form.errors.description" class="mt-1 text-xs text-readable-red">{{ form.errors.description }}</p>
                                 </label>
                             </section>
                         </div>
 
                         <aside class="rounded-2xl border border-border bg-inputBg p-5 xl:sticky xl:top-0 xl:self-start">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">Vorschau</p>
+                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">Vorschau</p>
                             <h3 class="mt-2 text-lg font-black text-primary">{{ form.title || exampleTitles[form.source] || 'Neue Rechnung' }}</h3>
                             <div class="mt-4 space-y-3 text-sm">
                                 <div class="rounded-xl bg-card p-3">

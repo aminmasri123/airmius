@@ -4,7 +4,7 @@ defineProps({
 })
 
 const tone = (visible) => visible
-    ? 'border-success/30 bg-success/10 text-success'
+    ? 'border-success/30 bg-success/10 text-readable-emerald'
     : 'border-border bg-inputBg text-secondary'
 </script>
 

@@ -54,7 +54,7 @@ const emit = defineEmits(['store-payout-profile', 'request-payout'])
                         </div>
                         <span class="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-secondary">{{ $t('commerce.payout.ui.eligible_badge', { count: payoutSummary.eligible_orders || 0 }) }}</span>
                     </div>
-                    <div v-if="payoutRequestForm.errors.payout" class="mt-3 rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error">
+                    <div v-if="payoutRequestForm.errors.payout" class="mt-3 rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
                         {{ payoutRequestForm.errors.payout }}
                     </div>
                     <form class="mt-4 grid gap-3 md:grid-cols-[12rem_minmax(0,1fr)_auto]" @submit.prevent="emit('request-payout')">
@@ -104,7 +104,7 @@ const emit = defineEmits(['store-payout-profile', 'request-payout'])
                         <p class="mt-1 text-xl font-bold text-primary">{{ formatMoney(payoutSummary.commission_cents, payoutSummary.currency) }}</p>
                     </div>
                     <div class="rounded-lg border border-success/30 bg-success/10 p-3">
-                        <p class="text-xs uppercase text-success">{{ $t('commerce.payout.ui.eligible_title') }}</p>
+                        <p class="text-xs uppercase text-readable-emerald">{{ $t('commerce.payout.ui.eligible_title') }}</p>
                         <p class="mt-1 text-xl font-bold text-primary">{{ formatMoney(payoutSummary.amount_cents, payoutSummary.currency) }}</p>
                     </div>
                     <div class="rounded-lg border border-border bg-bg p-3">

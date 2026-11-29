@@ -245,7 +245,7 @@ const closeBankImportModal = () => emit('update:showBankImportModal', false)
                             class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                             @input="importForm.file = $event.target.files[0]"
                         >
-                        <p v-if="importForm.errors.file" class="mt-2 text-sm text-error">{{ importForm.errors.file }}</p>
+                        <p v-if="importForm.errors.file" class="mt-2 text-sm text-readable-red">{{ importForm.errors.file }}</p>
                     </div>
 
                     <label class="flex items-start gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm text-primary">
@@ -287,7 +287,7 @@ const closeBankImportModal = () => emit('update:showBankImportModal', false)
                             class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                             @input="bankImportForm.file = $event.target.files[0]"
                         >
-                        <p v-if="bankImportForm.errors.file" class="mt-2 text-sm text-error">{{ bankImportForm.errors.file }}</p>
+                        <p v-if="bankImportForm.errors.file" class="mt-2 text-sm text-readable-red">{{ bankImportForm.errors.file }}</p>
                     </div>
 
                     <p class="rounded-lg border border-border bg-bg p-3 text-xs text-secondary">

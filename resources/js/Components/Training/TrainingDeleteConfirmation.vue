@@ -40,7 +40,7 @@ const confirmationModel = computed({
             {{ descriptionBefore }}
             <span class="font-semibold text-primary">{{ title }}</span>
             {{ descriptionAfter }}
-            {{ t('Tippe') }} <span class="font-semibold text-danger">delete</span>{{ t(', um fortzufahren.') }}
+            {{ t('Tippe') }} <span class="font-semibold text-readable-red">delete</span>{{ t(', um fortzufahren.') }}
         </p>
         <input v-model="confirmationModel" class="mt-4 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" placeholder="delete" />
         <div class="mt-4 flex justify-end gap-2">

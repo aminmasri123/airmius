@@ -12,10 +12,10 @@ defineProps({
     <div class="surface-card p-4 sm:p-5">
         <div class="flex items-start justify-between gap-3">
             <div>
-                <p class="text-xs font-bold uppercase tracking-wide text-emerald-300">{{ $t('Termine') }}</p>
+                <p class="text-xs font-bold uppercase tracking-wide text-readable-emerald">{{ $t('Termine') }}</p>
                 <h2 class="mt-1 text-lg font-black text-primary">{{ $t('dashboard.planned_count', { count: formatNumber(events.upcoming_count) }) }}</h2>
             </div>
-            <Link :href="route('auth.events.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+            <Link :href="route('auth.events.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                 {{ $t('Kalender') }}
             </Link>
         </div>

@@ -262,7 +262,7 @@ const submitInterest = () => {
 
         <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1">
             <section class="mx-auto max-w-6xl text-center">
-                <span class="text-sm font-semibold uppercase tracking-wider text-air-green">{{ $t('Jobs') }}</span>
+                <span class="text-sm font-semibold uppercase tracking-wider text-readable-emerald">{{ $t('Jobs') }}</span>
                 <h1 class="mx-auto mt-3 max-w-4xl font-heading text-4xl font-900 leading-tight sm:text-5xl">
                     {{ $t('guest.jobs.hero.title') }}
                 </h1>
@@ -274,7 +274,7 @@ const submitInterest = () => {
             <section class="mx-auto mt-14 grid max-w-6xl gap-5 lg:grid-cols-3">
                 <div v-for="[icon, title, text] in values" :key="title" class="surface-card p-5 text-center">
                     <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-inputBg">
-                        <i :class="[icon, 'text-2xl text-air-green']"></i>
+                        <i :class="[icon, 'text-2xl text-readable-emerald']"></i>
                     </div>
                     <h2 class="font-bold text-primary">{{ $t(title) }}</h2>
                     <p class="mt-2 text-sm leading-relaxed text-secondary">{{ $t(text) }}</p>
@@ -298,7 +298,7 @@ const submitInterest = () => {
                             </p>
                             <div
                                 v-if="interestPageNotice"
-                                class="mt-3 rounded-lg border border-air-green/30 bg-air-green/10 px-4 py-3 text-sm font-medium text-air-green"
+                                class="mt-3 rounded-lg border border-air-green/30 bg-air-green/10 px-4 py-3 text-sm font-medium text-readable-emerald"
                                 role="status"
                                 aria-live="polite"
                             >
@@ -398,7 +398,7 @@ const submitInterest = () => {
                             <div class="mb-2 flex flex-wrap items-center gap-2">
                                 <span
                                     class="rounded-full px-2 py-1 text-xs font-semibold"
-                                    :class="job.type === 'volunteer' ? 'bg-air-green/15 text-air-green' : 'bg-air-blue/15 text-air-blue'"
+                                    :class="job.type === 'volunteer' ? 'bg-air-green/15 text-readable-emerald' : 'bg-air-blue/15 text-readable-accent'"
                                 >
                                     {{ roleLabel(job.type) }}
                                 </span>
@@ -411,7 +411,7 @@ const submitInterest = () => {
                             <p class="mt-1 text-sm text-secondary">
                                 {{ formatJobMeta(job) }}
                             </p>
-                            <p v-if="job.sport || job.minimum_experience_level" class="mt-2 text-xs font-semibold text-air-blue">
+                            <p v-if="job.sport || job.minimum_experience_level" class="mt-2 text-xs font-semibold text-readable-accent">
                                 {{ job.sport?.name || sportLabel(job.club?.sport_type) }}
                                 <span v-if="job.minimum_experience_level"> · {{ t('recruiting.criteria.from_experience', { level: t(`recruiting.experience.${job.minimum_experience_level}`) }) }}</span>
                             </p>
@@ -437,7 +437,7 @@ const submitInterest = () => {
                                 :href="job.application_url"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="w-full rounded-full border border-air-blue/30 px-4 py-2 text-center text-sm font-semibold text-air-blue transition hover:bg-air-blue/10"
+                                class="w-full rounded-full border border-air-blue/30 px-4 py-2 text-center text-sm font-semibold text-readable-accent transition hover:bg-air-blue/10"
                                 :aria-label="t('guest.jobs.interest.external_aria', { title: job.title })"
                             >
                                 {{ t('guest.jobs.interest.apply_external') }}
@@ -515,8 +515,8 @@ const submitInterest = () => {
                     v-if="interestNotice"
                     class="rounded-lg border px-4 py-3 text-sm"
                     :class="interestNotice.type === 'success'
-                        ? 'border-air-green/30 bg-air-green/10 text-air-green'
-                        : 'border-error/30 bg-error/10 text-error'"
+                        ? 'border-air-green/30 bg-air-green/10 text-readable-emerald'
+                        : 'border-error/30 bg-error/10 text-readable-red'"
                     role="status"
                     aria-live="polite"
                 >
@@ -556,7 +556,7 @@ const submitInterest = () => {
                     <span class="block font-semibold text-primary">{{ t('guest.jobs.interest.direct_contact') }}</span>
                     <a
                         :href="`mailto:${selectedJob.contact_email}`"
-                        class="mt-1 block text-air-blue underline decoration-air-blue/30 hover:decoration-current"
+                        class="mt-1 block text-readable-accent underline decoration-air-blue/30 hover:decoration-current"
                         :aria-label="t('guest.jobs.interest.contact_email_aria', { email: selectedJob.contact_email })"
                     >
                         {{ selectedJob.contact_email }}
@@ -579,7 +579,7 @@ const submitInterest = () => {
                         <span id="jobs-interest-name-help" class="text-xs text-secondary">
                             {{ t('guest.jobs.interest.name_help') }}
                         </span>
-                        <span v-if="errors.name" id="jobs-interest-name-error" class="mt-1 block text-xs text-error">
+                        <span v-if="errors.name" id="jobs-interest-name-error" class="mt-1 block text-xs text-readable-red">
                             {{ errors.name }}
                         </span>
                     </label>
@@ -600,7 +600,7 @@ const submitInterest = () => {
                         <span id="jobs-interest-email-help" class="text-xs text-secondary">
                             {{ t('guest.jobs.interest.email_help') }}
                         </span>
-                        <span v-if="errors.email" id="jobs-interest-email-error" class="mt-1 block text-xs text-error">
+                        <span v-if="errors.email" id="jobs-interest-email-error" class="mt-1 block text-xs text-readable-red">
                             {{ errors.email }}
                         </span>
                     </label>
@@ -620,7 +620,7 @@ const submitInterest = () => {
                     <span id="jobs-interest-phone-help" class="text-xs text-secondary">
                         {{ t('guest.jobs.interest.phone_help') }}
                     </span>
-                    <span v-if="errors.phone" class="mt-1 block text-xs text-error">{{ errors.phone }}</span>
+                    <span v-if="errors.phone" class="mt-1 block text-xs text-readable-red">{{ errors.phone }}</span>
                 </label>
 
                 <label class="block">
@@ -636,33 +636,33 @@ const submitInterest = () => {
                     <span id="jobs-interest-message-help" class="text-xs text-secondary">
                         {{ t('guest.jobs.interest.message_help') }}
                     </span>
-                    <span v-if="errors.message" class="mt-1 block text-xs text-error">{{ errors.message }}</span>
+                    <span v-if="errors.message" class="mt-1 block text-xs text-readable-red">{{ errors.message }}</span>
                 </label>
 
                 <p class="rounded-lg border border-border bg-inputBg/50 px-3 py-2 text-xs leading-5 text-secondary">
                     {{ t('guest.jobs.interest.privacy_notice') }}
                 </p>
                 <label class="flex items-start gap-3 rounded-lg border border-border px-3 py-3 text-sm text-primary">
-                    <input v-model="interestForm.accepted_privacy" type="checkbox" class="mt-0.5 rounded border-border text-buttonPrimary" required>
+                    <input v-model="interestForm.accepted_privacy" type="checkbox" class="mt-0.5 rounded border-border text-readable-accent" required>
                     <span>{{ t('guest.jobs.interest.privacy_accept') }}</span>
                 </label>
-                <span v-if="errors.accepted_privacy" class="text-xs text-error">{{ errors.accepted_privacy }}</span>
+                <span v-if="errors.accepted_privacy" class="text-xs text-readable-red">{{ errors.accepted_privacy }}</span>
 
                 <section v-if="user" class="rounded-lg border border-air-blue/30 bg-air-blue/5 p-3">
                     <p class="text-sm font-semibold text-primary">{{ t('recruiting.profile_share.title') }}</p>
                     <p class="mt-1 text-xs leading-5 text-secondary">{{ t('recruiting.profile_share.help') }}</p>
                     <div class="mt-3 grid gap-2 sm:grid-cols-2">
                         <label v-for="field in ['sports', 'experience']" :key="field" class="flex items-start gap-2 text-sm text-primary">
-                            <input v-model="interestForm.shared_profile_fields" :value="field" type="checkbox" class="mt-0.5 rounded border-border text-buttonPrimary">
+                            <input v-model="interestForm.shared_profile_fields" :value="field" type="checkbox" class="mt-0.5 rounded border-border text-readable-accent">
                             <span>{{ t(`recruiting.profile_share.${field}`) }}</span>
                         </label>
                     </div>
                     <label v-if="interestForm.shared_profile_fields.length" class="mt-3 flex items-start gap-2 border-t border-border pt-3 text-sm text-primary">
-                        <input v-model="interestForm.accepted_profile_sharing" type="checkbox" class="mt-0.5 rounded border-border text-buttonPrimary" required>
+                        <input v-model="interestForm.accepted_profile_sharing" type="checkbox" class="mt-0.5 rounded border-border text-readable-accent" required>
                         <span>{{ t('recruiting.profile_share.consent') }}</span>
                     </label>
                     <label class="mt-3 flex items-start gap-2 text-sm text-primary">
-                        <input v-model="interestForm.allow_in_app_contact" type="checkbox" class="mt-0.5 rounded border-border text-buttonPrimary">
+                        <input v-model="interestForm.allow_in_app_contact" type="checkbox" class="mt-0.5 rounded border-border text-readable-accent">
                         <span>{{ t('recruiting.profile_share.chat_consent') }}</span>
                     </label>
                     <p class="mt-2 text-xs text-secondary">{{ t('recruiting.profile_share.revoke') }}</p>

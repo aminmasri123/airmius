@@ -13,7 +13,7 @@ const emit = defineEmits(['open-ai', 'open-log', 'open-plan', 'open-week'])
                 <i class="las la-plus-circle text-lg"></i>
                 Plan
             </button>
-            <button type="button" class="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-air-blue/50 bg-air-blue/10 px-3 text-sm font-semibold text-air-blue disabled:opacity-50" :disabled="!aiTrainingPlanAvailable" @click="emit('open-ai')">
+            <button type="button" class="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-air-blue/50 bg-air-blue/10 px-3 text-sm font-semibold text-readable-accent disabled:opacity-50" :disabled="!aiTrainingPlanAvailable" @click="emit('open-ai')">
                 <i class="las la-magic text-lg"></i>
                 KI
             </button>

@@ -102,7 +102,7 @@ const goBack = () => {
                         >
                             <input v-model="form.account_type" type="radio" :value="type.value" class="sr-only" />
                             <span class="flex items-start gap-3">
-                                <i :class="[type.icon, 'mt-0.5 text-xl text-buttonPrimary']"></i>
+                                <i :class="[type.icon, 'mt-0.5 text-xl text-readable-accent']"></i>
                                 <span><span class="block text-sm font-bold text-primary">{{ $t(type.label) }}</span><span class="mt-0.5 block text-xs leading-4 text-secondary">{{ $t(type.hint) }}</span></span>
                             </span>
                         </label>

@@ -61,7 +61,7 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
 
         <div
             id="guest-mobile-subnav"
-            class="fixed inset-x-0 bottom-0 z-40 rounded-t-3xl border-t border-white/10 bg-gradient-to-b from-card/98 to-bg/98 shadow-2xl shadow-black/60 ring-1 ring-white/5 backdrop-blur-xl transition-all duration-300 md:bottom-auto md:end-4 md:start-auto md:top-24 md:w-40 md:translate-y-0 md:rounded-xl md:border md:bg-card/95 md:bg-none md:opacity-100 md:shadow-xl"
+            class="fixed inset-x-0 bottom-0 z-40 rounded-t-3xl border-t border-border bg-card text-primary shadow-2xl shadow-black/60 ring-1 ring-white/5 transition-all duration-300 md:bottom-auto md:end-4 md:start-auto md:top-24 md:w-44 md:translate-y-0 md:rounded-xl md:border md:bg-card md:opacity-100 md:shadow-xl"
             role="navigation"
             :aria-label="$t('guest.subnav.quick_navigation')"
             :class="[
@@ -72,7 +72,7 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
                 <div class="mx-auto mb-3 h-1 w-12 rounded-full bg-white/25"></div>
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <p class="text-[11px] font-black uppercase tracking-wide text-buttonPrimary">{{ brandName }}</p>
+                        <p class="text-[11px] font-black uppercase tracking-wide text-readable-accent">{{ brandName }}</p>
                         <p class="text-sm font-black text-primary">{{ $t('guest.subnav.quick_navigation') }}</p>
                     </div>
                     <button
@@ -86,7 +86,7 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
                 </div>
             </div>
 
-            <div class="grid grid-cols-4 gap-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-1 text-xs text-primary md:flex md:w-full md:grid-cols-none md:flex-col md:items-stretch md:justify-start md:gap-1 md:overflow-visible md:p-2 md:text-secondary">
+            <div class="grid grid-cols-4 gap-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-1 text-xs text-primary md:flex md:w-full md:grid-cols-none md:flex-col md:items-stretch md:justify-start md:gap-1 md:overflow-visible md:p-2 md:text-primary">
                 <Link
                     v-for="[icon, label, href, options] in items"
                     :key="label"
@@ -97,10 +97,10 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
                     ]"
                     @click="mobileSubnavOpen = false"
                 >
-                    <span class="mb-1 flex h-8 w-8 items-center justify-center rounded-xl bg-buttonPrimary/12 text-buttonPrimary md:mb-0 md:h-8 md:w-8 md:shrink-0 md:bg-buttonPrimary/10 md:text-buttonPrimary">
+                    <span class="mb-1 flex h-8 w-8 items-center justify-center rounded-xl bg-buttonPrimary/12 text-readable-accent md:mb-0 md:h-8 md:w-8 md:shrink-0 md:bg-buttonPrimary/10 md:text-readable-accent">
                         <i :class="[icon, 'text-xl md:text-2xl']"></i>
                     </span>
-                    <span class="block max-w-full text-[10px] font-black leading-tight [hyphens:auto] [overflow-wrap:anywhere] md:mt-0 md:min-w-0 md:flex-1 md:whitespace-normal md:text-[11px] md:[hyphens:none] md:[overflow-wrap:normal] md:[word-break:normal]">{{ $t(label) }}</span>
+                    <span class="block max-w-full text-xs font-semibold leading-snug [hyphens:auto] [overflow-wrap:anywhere] md:mt-0 md:min-w-0 md:flex-1 md:whitespace-normal md:text-sm md:[hyphens:none] md:[overflow-wrap:normal] md:[word-break:normal]">{{ $t(label) }}</span>
                 </Link>
             </div>
         </div>
@@ -160,7 +160,7 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
                 class="flex min-h-14 items-center gap-2 rounded-xl border border-border bg-card p-3 text-sm text-primary hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-buttonPrimary"
                 @click="moreOpen = false"
             >
-                <i :class="[icon, 'text-xl text-buttonPrimary']" aria-hidden="true"></i>
+                <i :class="[icon, 'text-xl text-readable-accent']" aria-hidden="true"></i>
                 <span>{{ $t(label) }}</span>
             </Link>
         </nav>

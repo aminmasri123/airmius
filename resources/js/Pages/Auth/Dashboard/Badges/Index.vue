@@ -86,13 +86,13 @@ const deleteBadge = async (badge) => {
 
     <div class="space-y-5">
         <section class="surface-card p-5">
-            <p class="text-sm font-semibold uppercase tracking-wide text-air-blue">{{ tx('Admin') }}</p>
+            <p class="text-sm font-semibold uppercase tracking-wide text-readable-accent">{{ tx('Admin') }}</p>
             <h1 class="mt-1 text-2xl font-bold text-primary">{{ tx('Badges') }}</h1>
             <p class="mt-2 text-sm text-secondary">{{ tx('Automatische Auszeichnungen für XP, Level, Streaks und konkrete Aktionen.') }}</p>
         </section>
 
         <form class="surface-card grid gap-3 p-5 lg:grid-cols-[1fr_1fr_150px_150px_120px_auto]" @submit.prevent="createBadge">
-            <div v-if="firstError(createForm)" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error lg:col-span-6" role="alert">
+            <div v-if="firstError(createForm)" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red lg:col-span-6" role="alert">
                 {{ firstError(createForm) }}
             </div>
             <input v-model="createForm.key" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="tx('key, z.B. player_streak_30')">
@@ -135,9 +135,9 @@ const deleteBadge = async (badge) => {
                     >
                         {{ tx('Speichern') }}
                     </button>
-                    <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-sm text-danger" @click="deleteBadge(badge)">{{ tx('Löschen') }}</button>
+                    <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-sm text-readable-red" @click="deleteBadge(badge)">{{ tx('Löschen') }}</button>
                 </div>
-                <div v-if="firstError(formFor(badge))" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error xl:col-span-6" role="alert">
+                <div v-if="firstError(formFor(badge))" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red xl:col-span-6" role="alert">
                     {{ firstError(formFor(badge)) }}
                 </div>
                 <input v-if="formFor(badge).trigger === 'reason'" v-model="formFor(badge).reason" class="xl:col-span-2 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">

@@ -779,9 +779,9 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                         <span
                             class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                             :class="{
-                                'bg-success/15 text-success': feedback.type === 'success',
-                                'bg-danger/15 text-danger': feedback.type === 'error',
-                                'bg-air-blue/15 text-air-blue': feedback.type === 'info',
+                                'bg-success/15 text-readable-emerald': feedback.type === 'success',
+                                'bg-danger/15 text-readable-red': feedback.type === 'error',
+                                'bg-air-blue/15 text-readable-accent': feedback.type === 'info',
                             }"
                         >
                             <i
@@ -877,7 +877,7 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                             <i class="las la-comments text-xl"></i>
                             <span
                                 v-if="unreadChatsCount"
-                                class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+                                class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-black"
                             >
                                 {{ unreadChatsCount > 99 ? '99+' : unreadChatsCount }}
                             </span>
@@ -898,7 +898,7 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                                 <i class="las la-bell text-xl"></i>
                                 <span
                                     v-if="unreadCount"
-                                    class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+                                    class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-black"
                                 >
                                     {{ unreadCount > 99 ? '99+' : unreadCount }}
                                 </span>
@@ -924,7 +924,7 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                                         <button
                                             v-if="unreadCount"
                                             type="button"
-                                            class="rounded-lg px-2 py-1 text-xs font-semibold text-air-blue hover:bg-muted disabled:cursor-wait disabled:opacity-60"
+                                            class="rounded-lg px-2 py-1 text-xs font-semibold text-readable-accent hover:bg-muted disabled:cursor-wait disabled:opacity-60"
                                             :disabled="markingAllNotificationsRead"
                                             @click="markAllNotificationsAsRead"
                                         >

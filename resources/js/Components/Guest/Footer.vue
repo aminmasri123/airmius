@@ -63,7 +63,7 @@ const scrollTo = (id) => {
 
                 <div class="rounded-2xl border border-border bg-bg/60 p-4 shadow-sm sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
                     <h4 class="mb-3 flex items-center gap-2 font-heading text-sm font-700 text-primary">
-                        <i class="las la-layer-group text-lg text-buttonPrimary sm:hidden"></i>
+                        <i class="las la-layer-group text-lg text-readable-accent sm:hidden"></i>
                         {{ $t('guest.footer.product') }}
                     </h4>
                     <div class="grid grid-cols-2 gap-2 text-sm text-secondary sm:grid-cols-1 sm:gap-1">
@@ -78,7 +78,7 @@ const scrollTo = (id) => {
 
                 <div class="rounded-2xl border border-border bg-bg/60 p-4 shadow-sm sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
                     <h4 class="mb-3 flex items-center gap-2 font-heading text-sm font-700 text-primary">
-                        <i class="las la-building text-lg text-buttonPrimary sm:hidden"></i>
+                        <i class="las la-building text-lg text-readable-accent sm:hidden"></i>
                         {{ $t('guest.footer.company') }}
                     </h4>
                     <div class="grid grid-cols-2 gap-2 text-sm text-secondary sm:grid-cols-1 sm:gap-1">
@@ -92,7 +92,7 @@ const scrollTo = (id) => {
 
                 <div class="rounded-2xl border border-border bg-bg/60 p-4 shadow-sm min-[420px]:col-span-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none xl:col-span-1">
                     <h4 class="mb-3 flex items-center gap-2 font-heading text-sm font-700 text-primary">
-                        <i class="las la-shield-alt text-lg text-buttonPrimary sm:hidden"></i>
+                        <i class="las la-shield-alt text-lg text-readable-accent sm:hidden"></i>
                         {{ $t('guest.footer.legal') }}
                     </h4>
                     <div class="grid grid-cols-2 gap-2 text-sm text-secondary md:grid-cols-3 xl:grid-cols-1 xl:gap-1">

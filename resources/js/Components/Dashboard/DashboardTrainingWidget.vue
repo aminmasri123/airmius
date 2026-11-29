@@ -16,10 +16,10 @@ defineProps({
     <div class="surface-card p-4 sm:p-5 xl:col-span-7">
         <div class="flex items-start justify-between gap-3">
             <div>
-                <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ $t('Wochenübersicht') }}</p>
+                <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ $t('Wochenübersicht') }}</p>
                 <h2 class="mt-1 text-xl font-black text-primary">{{ $t('Training') }}</h2>
             </div>
-            <Link :href="route('auth.training.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+            <Link :href="route('auth.training.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                 {{ $t('Öffnen') }}
             </Link>
         </div>

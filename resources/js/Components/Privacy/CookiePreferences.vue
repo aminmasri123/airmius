@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
             class="max-h-[calc(100dvh-1.5rem)] w-full overflow-y-auto rounded-lg border border-border bg-card p-5 text-primary shadow-2xl outline-none sm:max-w-2xl sm:p-6"
         >
             <div class="flex items-start gap-4">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary/15 text-2xl text-buttonPrimary">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary/15 text-2xl text-readable-accent">
                     <i class="las la-shield-alt" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0 flex-1">
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
                         <h3 class="font-semibold">{{ t('cookie_consent.necessary_title') }}</h3>
                         <p class="mt-1 text-sm leading-5 text-secondary">{{ t('cookie_consent.necessary_help') }}</p>
                     </div>
-                    <span class="shrink-0 rounded-full bg-success/15 px-3 py-1 text-xs font-semibold text-success">
+                    <span class="shrink-0 rounded-full bg-success/15 px-3 py-1 text-xs font-semibold text-readable-emerald">
                         {{ t('cookie_consent.always_active') }}
                     </span>
                 </div>
@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
                         <h3 class="font-semibold">{{ t('cookie_consent.anonymous_measurement_title') }}</h3>
                         <p class="mt-1 text-sm leading-5 text-secondary">{{ t('cookie_consent.anonymous_measurement_help') }}</p>
                     </div>
-                    <span class="shrink-0 rounded-full bg-buttonPrimary/15 px-3 py-1 text-xs font-semibold text-buttonPrimary">
+                    <span class="shrink-0 rounded-full bg-buttonPrimary/15 px-3 py-1 text-xs font-semibold text-readable-accent">
                         {{ t('cookie_consent.without_profile') }}
                     </span>
                 </div>
@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
                         <span class="block font-semibold">{{ t('cookie_consent.analytics_title') }}</span>
                         <span class="mt-1 block text-sm leading-5 text-secondary">{{ t('cookie_consent.analytics_help') }}</span>
                     </span>
-                    <input v-model="analytics" type="checkbox" class="mt-1 h-5 w-5 shrink-0 rounded border-border bg-inputBg text-buttonPrimary focus:ring-buttonPrimary">
+                    <input v-model="analytics" type="checkbox" class="mt-1 h-5 w-5 shrink-0 rounded border-border bg-inputBg text-readable-accent focus:ring-buttonPrimary">
                 </label>
 
                 <label class="flex cursor-pointer items-start justify-between gap-4 py-4">
@@ -219,7 +219,7 @@ onBeforeUnmount(() => {
                         <span class="block font-semibold">{{ t('cookie_consent.marketing_title') }}</span>
                         <span class="mt-1 block text-sm leading-5 text-secondary">{{ t('cookie_consent.marketing_help') }}</span>
                     </span>
-                    <input v-model="marketing" type="checkbox" class="mt-1 h-5 w-5 shrink-0 rounded border-border bg-inputBg text-buttonPrimary focus:ring-buttonPrimary">
+                    <input v-model="marketing" type="checkbox" class="mt-1 h-5 w-5 shrink-0 rounded border-border bg-inputBg text-readable-accent focus:ring-buttonPrimary">
                 </label>
             </div>
 
@@ -237,7 +237,7 @@ onBeforeUnmount(() => {
                 <button
                     v-if="!isDetailedDialog"
                     type="button"
-                    class="min-h-11 rounded-lg border border-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonPrimary hover:bg-buttonPrimary/10"
+                    class="min-h-11 rounded-lg border border-buttonPrimary px-4 py-2 text-sm font-semibold text-readable-accent hover:bg-buttonPrimary/10"
                     @click="showDetails = true"
                 >
                     {{ t('cookie_consent.customize') }}
@@ -245,7 +245,7 @@ onBeforeUnmount(() => {
                 <button
                     v-else
                     type="button"
-                    class="min-h-11 rounded-lg border border-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonPrimary hover:bg-buttonPrimary/10"
+                    class="min-h-11 rounded-lg border border-buttonPrimary px-4 py-2 text-sm font-semibold text-readable-accent hover:bg-buttonPrimary/10"
                     @click="saveSelection"
                 >
                     {{ t('cookie_consent.save_selection') }}

@@ -138,13 +138,13 @@ const aiSafetyAcceptedModel = computed({
                             type="button"
                             class="rounded-2xl border p-3 text-left transition"
                             :class="[
-                                aiPlanStepModel === index ? 'border-air-blue bg-air-blue text-white shadow-lg shadow-air-blue/20' : 'border-border bg-card text-primary hover:bg-muted',
+                                aiPlanStepModel === index ? 'border-air-blue bg-air-blue text-on-accent shadow-lg shadow-air-blue/20' : 'border-border bg-card text-primary hover:bg-muted',
                                 !canOpenAiPlanStep(index) ? 'cursor-not-allowed opacity-50' : '',
                             ]"
                             :disabled="!canOpenAiPlanStep(index)"
                             @click="aiPlanStepModel = index"
                         >
-                            <span class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide" :class="aiPlanStepModel === index ? 'text-white/80' : 'text-secondary'">
+                            <span class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide" :class="aiPlanStepModel === index ? 'text-on-accent' : 'text-secondary'">
                                 <i :class="step.icon"></i>
                                 Schritt {{ index + 1 }}
                             </span>
@@ -153,19 +153,19 @@ const aiSafetyAcceptedModel = computed({
                         </button>
                     </div>
 
-                    <div v-if="aiTrainingPlanError || aiTrainingPlanMessage" class="rounded-xl border px-4 py-3 text-sm font-semibold" :class="aiTrainingPlanError ? 'border-danger/40 bg-danger/10 text-danger' : 'border-success/40 bg-success/10 text-success'">
+                    <div v-if="aiTrainingPlanError || aiTrainingPlanMessage" class="rounded-xl border px-4 py-3 text-sm font-semibold" :class="aiTrainingPlanError ? 'border-danger/40 bg-danger/10 text-readable-red' : 'border-success/40 bg-success/10 text-readable-emerald'">
                         {{ aiTrainingPlanError || aiTrainingPlanMessage }}
                     </div>
 
                     <div v-if="aiProfileMissingFields.length" class="rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm">
                         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                             <div class="min-w-0">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-warning">Sportprofil ergänzen</p>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-readable-amber">Sportprofil ergänzen</p>
                                 <h3 class="mt-1 text-base font-semibold text-primary">Möchtest du die Daten vor dem Generieren nachtragen?</h3>
                                 <p class="mt-2 max-w-3xl text-sm text-primary">{{ aiProfileMissingMessage }}</p>
                                 <div class="mt-3 grid gap-2 sm:grid-cols-2">
                                     <div v-for="field in aiProfileMissingFields" :key="field.key" class="rounded-xl border border-warning/30 bg-bg/70 px-3 py-2">
-                                        <p class="text-xs font-semibold text-warning">{{ field.label }}</p>
+                                        <p class="text-xs font-semibold text-readable-amber">{{ field.label }}</p>
                                         <p v-if="field.help" class="mt-1 text-xs text-secondary">{{ field.help }}</p>
                                     </div>
                                 </div>
@@ -183,7 +183,7 @@ const aiSafetyAcceptedModel = computed({
                                 <button
                                     v-if="aiProfileEstimateAllowed"
                                     type="button"
-                                    class="inline-flex items-center justify-center rounded-xl border border-warning/50 px-4 py-2 text-sm font-semibold text-warning hover:bg-warning/10 disabled:opacity-60"
+                                    class="inline-flex items-center justify-center rounded-xl border border-warning/50 px-4 py-2 text-sm font-semibold text-readable-amber hover:bg-warning/10 disabled:opacity-60"
                                     :disabled="aiTrainingPlanGenerating"
                                     @click="generateAiTrainingPlanWithProfileEstimates"
                                 >
@@ -196,7 +196,7 @@ const aiSafetyAcceptedModel = computed({
                     <section v-if="aiPlanStepModel === 0" class="rounded-2xl border border-border bg-card p-4">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">KI-Planung</p>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">KI-Planung</p>
                                 <h3 class="mt-1 text-lg font-semibold text-primary">{{ aiPlanSourcePlan ? 'Plan mit KI anpassen' : 'Ziel festlegen' }}</h3>
                             </div>
                             <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ aiTrainingProviderLabel }}</span>
@@ -204,7 +204,7 @@ const aiSafetyAcceptedModel = computed({
 
                         <div class="mt-3 rounded-xl border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-sm text-primary">
                             <span class="font-semibold">{{ aiPlanLimitLabel }}</span>
-                            <span v-if="aiTrainingPlan.access_reason" class="mt-1 block text-danger">{{ aiTrainingPlan.access_reason }}</span>
+                            <span v-if="aiTrainingPlan.access_reason" class="mt-1 block text-readable-red">{{ aiTrainingPlan.access_reason }}</span>
                         </div>
 
                         <p v-if="aiPlanSourcePlan" class="mt-3 rounded-xl border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-sm text-primary">
@@ -229,7 +229,7 @@ const aiSafetyAcceptedModel = computed({
                                         :key="sport.key"
                                         type="button"
                                         class="rounded-xl border px-3 py-3 text-left text-sm font-semibold transition"
-                                        :class="aiPlanForm.sport_type === sport.key ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-inputBg text-primary hover:bg-muted'"
+                                        :class="aiPlanForm.sport_type === sport.key ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-inputBg text-primary hover:bg-muted'"
                                         @click="selectAiPlanSportType(sport.key)"
                                     >
                                         <span :class="['mb-2 block h-1.5 w-8 rounded-full', sport.accent]"></span>
@@ -244,7 +244,7 @@ const aiSafetyAcceptedModel = computed({
                     </section>
 
                     <section v-if="aiPlanStepModel === 1" class="rounded-2xl border border-border bg-card p-4">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Rahmen</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Rahmen</p>
                         <h3 class="mt-1 text-lg font-semibold text-primary">Damit der Plan wirklich passt</h3>
 
                         <div class="mt-4 grid gap-4 md:grid-cols-2">
@@ -274,14 +274,14 @@ const aiSafetyAcceptedModel = computed({
                                         type="button"
                                         class="rounded-xl border px-3 py-3 text-left transition"
                                         :class="[
-                                            Number(aiPlanForm.weeks) === Math.min(preset.weeks, aiPlanMaxWeeks) ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-inputBg text-primary hover:bg-muted',
+                                            Number(aiPlanForm.weeks) === Math.min(preset.weeks, aiPlanMaxWeeks) ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-inputBg text-primary hover:bg-muted',
                                             preset.weeks > aiPlanMaxWeeks ? 'opacity-50' : '',
                                         ]"
                                         @click="setAiPlanDurationPreset(preset.weeks)"
                                     >
                                         <span class="block text-sm font-semibold">{{ preset.label }}</span>
                                         <span class="mt-1 block text-xs text-secondary">{{ preset.hint }}</span>
-                                        <span v-if="preset.weeks > aiPlanMaxWeeks" class="mt-1 block text-[11px] text-danger">ab nächster Stufe</span>
+                                        <span v-if="preset.weeks > aiPlanMaxWeeks" class="mt-1 block text-[11px] text-readable-red">ab nächster Stufe</span>
                                     </button>
                                 </div>
                             </div>
@@ -291,7 +291,7 @@ const aiSafetyAcceptedModel = computed({
                             <label class="block text-sm font-semibold text-primary">Einheiten pro Woche
                                 <input v-model="aiPlanForm.sessions_per_week" type="number" min="1" max="6" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" />
                             </label>
-                            <div class="md:col-span-2 rounded-xl border px-3 py-2 text-sm" :class="aiPlanTooLarge || aiPlanWeeksTooLong ? 'border-danger/40 bg-danger/10 text-danger' : 'border-border bg-inputBg/40 text-secondary'">
+                            <div class="md:col-span-2 rounded-xl border px-3 py-2 text-sm" :class="aiPlanTooLarge || aiPlanWeeksTooLong ? 'border-danger/40 bg-danger/10 text-readable-red' : 'border-border bg-inputBg/40 text-secondary'">
                                 {{ aiPlanRequestedItems }} geplante Einheiten · maximal {{ aiPlanMaxItems }} pro KI-Plan · maximal {{ aiPlanMaxWeeks }} Wochen in deiner Stufe.
                             </div>
                             <label class="block text-sm font-semibold text-primary">Dauer je Einheit
@@ -319,23 +319,23 @@ const aiSafetyAcceptedModel = computed({
                         <div v-if="aiTrainingPlanPreview" class="rounded-2xl border border-air-blue/30 bg-air-blue/10 p-4">
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Vorschlag prüfen</p>
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Vorschlag prüfen</p>
                                     <h3 class="mt-1 text-xl font-semibold text-primary">{{ aiTrainingPlanPreview.title }}</h3>
                                     <p class="mt-2 max-w-3xl text-sm text-secondary">{{ aiTrainingPlanPreview.summary }}</p>
                                 </div>
-                                <span class="rounded-full border border-air-blue/40 px-3 py-1 text-xs font-semibold text-air-blue">
+                                <span class="rounded-full border border-air-blue/40 px-3 py-1 text-xs font-semibold text-readable-accent">
                                     {{ aiTrainingPlanPreview.items?.length || 0 }} Einheiten
                                 </span>
-                                <span v-if="aiTrainingPlanPreview.profile_estimate_mode" class="rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
+                                <span v-if="aiTrainingPlanPreview.profile_estimate_mode" class="rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-xs font-semibold text-readable-amber">
                                     Schätzmodus
                                 </span>
                             </div>
                             <div class="mt-4 rounded-xl border border-air-blue/25 bg-bg/50 p-3">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Warum genau so?</p>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Warum genau so?</p>
                                 <p class="mt-1 text-sm text-primary">{{ aiTrainingPlanPreview.convincing_explanation }}</p>
                             </div>
                             <div v-if="aiTrainingPlanPreview.profile_estimate_mode" class="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm text-primary">
-                                <p class="font-semibold text-warning">Mit Schätzungen erstellt</p>
+                                <p class="font-semibold text-readable-amber">Mit Schätzungen erstellt</p>
                                 <p class="mt-1 text-xs text-secondary">Einige Leistungsdaten fehlen oder wurden als unbekannt markiert. Der Vorschlag ist deshalb bewusst vorsichtig und sollte vor dem Speichern genauer geprüft werden.</p>
                             </div>
                         </div>
@@ -343,7 +343,7 @@ const aiSafetyAcceptedModel = computed({
                         <div v-if="aiTrainingPlanPreview?.quality_check" class="rounded-2xl border border-border bg-card p-4">
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Airmius-Regelwerk</p>
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Airmius-Regelwerk</p>
                                     <h4 class="mt-1 text-lg font-semibold text-primary">Technische Prüfung</h4>
                                     <p class="mt-1 text-sm text-secondary">
                                         Airmius prüft Umfang, Steigerung, Belastung, Regeneration und sportartspezifische Risiken.
@@ -353,7 +353,7 @@ const aiSafetyAcceptedModel = computed({
                                     <span class="rounded-full border px-3 py-1 text-xs font-semibold" :class="qualityRiskClass(aiTrainingPlanPreview.quality_check.risk)">
                                         Risiko: {{ aiTrainingPlanPreview.quality_check.risk }}
                                     </span>
-                                    <span class="rounded-full border border-air-blue/40 bg-air-blue/10 px-3 py-1 text-xs font-semibold text-air-blue">
+                                    <span class="rounded-full border border-air-blue/40 bg-air-blue/10 px-3 py-1 text-xs font-semibold text-readable-accent">
                                         {{ aiTrainingPlanPreview.quality_check.score }} / 100
                                     </span>
                                 </div>
@@ -373,13 +373,13 @@ const aiSafetyAcceptedModel = computed({
 
                             <div v-if="(aiTrainingPlanPreview.quality_check.warnings || []).length || (aiTrainingPlanPreview.quality_check.suggestions || []).length" class="mt-4 grid gap-3 lg:grid-cols-2">
                                 <section v-if="(aiTrainingPlanPreview.quality_check.warnings || []).length" class="rounded-xl border border-warning/30 bg-warning/10 p-3">
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-warning">Warnungen</p>
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-amber">Warnungen</p>
                                     <ul class="mt-2 space-y-1 text-xs text-primary">
                                         <li v-for="warning in aiTrainingPlanPreview.quality_check.warnings" :key="warning">- {{ warning }}</li>
                                     </ul>
                                 </section>
                                 <section v-if="(aiTrainingPlanPreview.quality_check.suggestions || []).length" class="rounded-xl border border-success/30 bg-success/10 p-3">
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-success">Verbesserungen</p>
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-emerald">Verbesserungen</p>
                                     <ul class="mt-2 space-y-1 text-xs text-primary">
                                         <li v-for="suggestion in aiTrainingPlanPreview.quality_check.suggestions" :key="suggestion">- {{ suggestion }}</li>
                                     </ul>
@@ -390,21 +390,21 @@ const aiSafetyAcceptedModel = computed({
                         <div v-if="aiTrainingPlanPreview" class="rounded-2xl border p-4" :class="aiSafetyGate?.status === 'blocked' ? 'border-danger/40 bg-danger/10' : 'border-success/30 bg-success/10'">
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-wide" :class="aiSafetyGate?.status === 'blocked' ? 'text-danger' : 'text-success'">{{ sc('gate') }}</p>
+                                    <p class="text-xs font-semibold uppercase tracking-wide" :class="aiSafetyGate?.status === 'blocked' ? 'text-readable-red' : 'text-readable-emerald'">{{ sc('gate') }}</p>
                                     <h4 class="mt-1 text-base font-semibold text-primary">{{ sc('title') }}</h4>
                                     <p class="mt-1 text-sm text-secondary">
                                         {{ sc('description') }}
                                     </p>
                                 </div>
-                                <span class="rounded-full border px-3 py-1 text-xs font-semibold" :class="aiSafetyGate?.status === 'blocked' ? 'border-danger/40 text-danger' : 'border-success/40 text-success'">
+                                <span class="rounded-full border px-3 py-1 text-xs font-semibold" :class="aiSafetyGate?.status === 'blocked' ? 'border-danger/40 text-readable-red' : 'border-success/40 text-readable-emerald'">
                                     {{ aiSafetyGate?.status === 'blocked' ? sc('blocked') : sc('ready') }}
                                 </span>
                             </div>
-                            <ul v-if="(aiSafetyGate?.blocks || []).length" class="mt-3 space-y-1 text-xs font-semibold text-danger">
+                            <ul v-if="(aiSafetyGate?.blocks || []).length" class="mt-3 space-y-1 text-xs font-semibold text-readable-red">
                                 <li v-for="block in aiSafetyGate.blocks" :key="block">- {{ safetyBlock(block) }}</li>
                             </ul>
                             <label class="mt-4 flex items-start gap-3 rounded-xl border border-border bg-bg/60 p-3 text-sm font-semibold text-primary">
-                                <input v-model="aiSafetyAcceptedModel" type="checkbox" class="mt-1 rounded border-border text-air-blue focus:ring-air-blue" :disabled="aiSafetyGate?.status === 'blocked'" />
+                                <input v-model="aiSafetyAcceptedModel" type="checkbox" class="mt-1 rounded border-border text-readable-accent focus:ring-air-blue" :disabled="aiSafetyGate?.status === 'blocked'" />
                                 <span>{{ sc('acceptance') }}</span>
                             </label>
                         </div>
@@ -431,7 +431,7 @@ const aiSafetyAcceptedModel = computed({
                                     <p class="text-xs font-semibold uppercase tracking-wide text-secondary">Trainingseinheiten</p>
                                     <h4 class="text-lg font-semibold text-primary">Nach dem Speichern normal bearbeitbar</h4>
                                 </div>
-                                <button type="button" class="rounded-xl border border-air-blue/40 px-3 py-2 text-sm font-semibold text-air-blue hover:bg-air-blue/10" :disabled="aiTrainingPlanGenerating" @click="generateAiTrainingPlan(true)">
+                                <button type="button" class="rounded-xl border border-air-blue/40 px-3 py-2 text-sm font-semibold text-readable-accent hover:bg-air-blue/10" :disabled="aiTrainingPlanGenerating" @click="generateAiTrainingPlan(true)">
                                     KI überarbeiten
                                 </button>
                             </div>
@@ -444,7 +444,7 @@ const aiSafetyAcceptedModel = computed({
                                 <article v-for="(item, index) in aiTrainingPlanPreview.items || []" :key="`${item.title}-${index}`" class="rounded-xl border border-border bg-inputBg/40 p-3">
                                     <div class="flex flex-wrap items-start justify-between gap-2">
                                         <div class="min-w-0">
-                                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Woche {{ item.week || '-' }} · {{ item.day || 'Termin offen' }}</p>
+                                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Woche {{ item.week || '-' }} · {{ item.day || 'Termin offen' }}</p>
                                             <h5 class="mt-1 text-sm font-semibold text-primary">{{ item.title }}</h5>
                                             <p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-secondary">{{ item.description }}</p>
                                         </div>

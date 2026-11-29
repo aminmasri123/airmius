@@ -19,7 +19,7 @@ defineProps({
 <template>
     <section class="grid gap-4 xl:grid-cols-[minmax(0,0.8fr),minmax(320px,0.6fr)]">
         <form class="rounded-2xl border border-border bg-card p-4 lg:p-5" @submit.prevent="saveGoal">
-            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Ziel') }}</p>
+            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Ziel') }}</p>
             <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto(selectedGoal.label || 'Ernährungsziel') }}</h2>
             <p class="mt-1 text-sm text-secondary">{{ tAuto(selectedGoal.hint) }}</p>
 
@@ -71,7 +71,7 @@ defineProps({
         </form>
 
         <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
-            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Trinkziel heute') }}</p>
+            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Trinkziel heute') }}</p>
             <div class="mt-3 rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4">
                 <p class="text-3xl font-black text-primary">{{ formatWater(waterTargetMl) }}</p>
                 <p class="mt-2 text-sm leading-6 text-secondary">
@@ -91,7 +91,7 @@ defineProps({
                 {{ tAuto('Heute ist kein Training im Trinkziel eingerechnet.') }}
             </p>
 
-            <p class="mt-5 text-xs font-bold uppercase text-air-blue">{{ tAuto('Tipps') }}</p>
+            <p class="mt-5 text-xs font-bold uppercase text-readable-accent">{{ tAuto('Tipps') }}</p>
             <div class="mt-3 space-y-2">
                 <p v-for="tip in tips" :key="tip" class="rounded-xl border border-border bg-inputBg p-3 text-sm leading-6 text-secondary">
                     {{ tAuto(tip) }}

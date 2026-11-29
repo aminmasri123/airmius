@@ -292,17 +292,17 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
 
     <div class="space-y-6">
         <section class="surface-card p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ clubGrowthContext ? t('Vereins-Marketing') : tx('commerce.eyebrow', 'Käufe & Abos') }}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ clubGrowthContext ? t('Vereins-Marketing') : tx('commerce.eyebrow', 'Käufe & Abos') }}</p>
             <h1 class="mt-1 text-2xl font-bold text-primary">{{ clubGrowthContext ? t('Kampagnen & Aufträge') : tx('commerce.title', 'Shop, Rechnungen und Angebote') }}</h1>
             <p class="mt-2 max-w-3xl text-sm text-secondary">
                 {{ clubGrowthContext
                     ? t('Erstelle Vereinswerbung und beauftrage Websites, Design oder Druckmaterial.')
                     : tx('commerce.intro', 'Verwalte Marketplace-Käufe, Kurse, Ads, Outfit-Abos, Konto-Abos, Warenkorb und Rechnungen an einem Ort.') }}
             </p>
-            <div v-if="page.props.flash?.success" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+            <div v-if="page.props.flash?.success" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-readable-emerald">
                 {{ page.props.flash.success }}
             </div>
-            <div v-if="page.props.flash?.error" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+            <div v-if="page.props.flash?.error" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-readable-red">
                 {{ page.props.flash.error }}
             </div>
         </section>
@@ -334,7 +334,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
             <div class="border-b border-border bg-card p-5">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('commerce.ui.cart_title', 'Warenkorb') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('commerce.ui.cart_title', 'Warenkorb') }}</p>
                         <h2 class="mt-1 text-2xl font-bold text-primary">{{ tx('commerce.ui.cart_heading', 'Deine ausgewählten Produkte') }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ tx('commerce.ui.cart_hint', 'Hier erscheinen nur Artikel, die du bewusst in den Einkaufswagen gelegt hast.') }}</p>
                     </div>
@@ -357,7 +357,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <Link :href="item.product?.show_url || route('auth.commerce.products.show', item.product?.id)" class="block overflow-hidden rounded-lg border border-border bg-inputBg">
                         <img v-if="item.product?.image_url" :src="item.product.image_url" :alt="item.product.title" width="160" height="160" loading="lazy" decoding="async" class="aspect-square h-full w-full object-cover">
                         <div v-else class="flex aspect-square items-center justify-center">
-                            <i class="las la-store text-3xl text-air-blue"></i>
+                            <i class="las la-store text-3xl text-readable-accent"></i>
                         </div>
                     </Link>
                     <div class="min-w-0">
@@ -365,11 +365,11 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             <span class="rounded-full bg-bg px-2.5 py-1 text-xs font-semibold uppercase text-secondary">{{ item.product?.category || tx('commerce.ui.product', 'Produkt') }}</span>
                             <span v-if="item.product?.sku" class="text-xs text-secondary">{{ tx('commerce.ui.sku', 'Art.-Nr. {sku}', { sku: item.product.sku }) }}</span>
                         </div>
-                        <Link :href="item.product?.show_url || route('auth.commerce.products.show', item.product?.id)" class="mt-2 block break-words font-semibold text-primary hover:text-air-blue">
+                        <Link :href="item.product?.show_url || route('auth.commerce.products.show', item.product?.id)" class="mt-2 block break-words font-semibold text-primary hover:text-readable-accent">
                             {{ item.product?.title }}
                         </Link>
                         <p class="mt-1 line-clamp-2 text-sm text-secondary">{{ item.product?.description }}</p>
-                        <p class="mt-2 text-xs font-semibold text-success">{{ tx('commerce.ui.available', 'Verfügbar: {count} Stück', { count: item.product?.stock_quantity }) }}</p>
+                        <p class="mt-2 text-xs font-semibold text-readable-emerald">{{ tx('commerce.ui.available', 'Verfügbar: {count} Stück', { count: item.product?.stock_quantity }) }}</p>
                     </div>
                     <input
                         :value="item.quantity"
@@ -381,7 +381,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     >
                     <div class="flex items-center justify-between gap-3 md:block md:text-right">
                         <p class="text-lg font-bold text-primary">{{ formatMoney(item.line_total_cents, item.product?.currency || cart.summary?.currency || 'EUR') }}</p>
-                        <button class="mt-0 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-error hover:bg-error/10 md:mt-3" @click="removeCartItem(item)">
+                        <button class="mt-0 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-readable-red hover:bg-error/10 md:mt-3" @click="removeCartItem(item)">
                             {{ tx('commerce.ui.remove', 'Entfernen') }}
                         </button>
                     </div>
@@ -394,7 +394,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                 </div>
                 <div v-else class="grid gap-4 p-8 text-center">
                     <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-border bg-bg">
-                        <i class="las la-shopping-bag text-3xl text-air-blue"></i>
+                        <i class="las la-shopping-bag text-3xl text-readable-accent"></i>
                     </div>
                     <div>
                         <h3 class="text-lg font-bold text-primary">{{ tx('commerce.ui.empty_cart', 'Dein Warenkorb ist leer') }}</h3>
@@ -455,17 +455,17 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
 
         <section v-if="activeTab === 'shop' && showAccountShop" class="grid gap-5 lg:grid-cols-3">
             <article v-for="plan in accountPlans" :key="plan.id" class="surface-card flex flex-col p-5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('commerce.ui.account_plan', 'Konto-Abo') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('commerce.ui.account_plan', 'Konto-Abo') }}</p>
                 <div class="mt-1 flex items-start justify-between gap-3">
                     <h2 class="text-lg font-semibold text-primary">{{ plan.name }}</h2>
-                    <span v-if="plan.is_owned" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">{{ tx('commerce.ui.active', 'Aktiv') }}</span>
-                    <span v-else-if="plan.badge" class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">{{ plan.badge }}</span>
+                    <span v-if="plan.is_owned" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">{{ tx('commerce.ui.active', 'Aktiv') }}</span>
+                    <span v-else-if="plan.badge" class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">{{ plan.badge }}</span>
                 </div>
                 <p class="mt-2 flex-1 text-sm text-secondary">{{ plan.description }}</p>
                 <p class="mt-4 text-2xl font-bold text-primary">{{ formatMoney(plan.monthly_price_cents, plan.currency) }}</p>
                 <p class="text-sm text-secondary">{{ plan.monthly_price_cents ? tx('commerce.ui.per_month', 'pro Monat') : tx('commerce.ui.free', 'kostenlos') }}</p>
                 <p v-if="plan.yearly_price_cents" class="mt-1 text-xs text-secondary">{{ formatMoney(plan.yearly_price_cents, plan.currency) }} {{ tx('commerce.ui.yearly', 'pro Jahr') }}</p>
-                <p v-if="plan.localized_price" class="mt-1 text-xs text-air-blue">{{ tx('commerce.ui.local_price', 'Lokaler Preis für {country}', { country: plan.pricing_country }) }}</p>
+                <p v-if="plan.localized_price" class="mt-1 text-xs text-readable-accent">{{ tx('commerce.ui.local_price', 'Lokaler Preis für {country}', { country: plan.pricing_country }) }}</p>
                 <dl class="mt-4 border-t border-border pt-3 text-sm text-secondary">
                     <div class="flex justify-between gap-3">
                         <dt>{{ tx('commerce.ui.storage', 'Speicher') }}</dt>
@@ -474,11 +474,11 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                 </dl>
                 <ul class="mt-4 flex-1 space-y-2 text-sm text-secondary">
                     <li v-for="feature in plan.features" :key="feature" class="flex gap-2">
-                        <i class="las la-check mt-0.5 text-success"></i>
+                        <i class="las la-check mt-0.5 text-readable-emerald"></i>
                         <span>{{ feature }}</span>
                     </li>
                 </ul>
-                <div v-if="plan.is_owned" class="mt-5 rounded-lg border border-success/30 bg-success/10 px-4 py-2 text-center text-sm font-semibold text-success">
+                <div v-if="plan.is_owned" class="mt-5 rounded-lg border border-success/30 bg-success/10 px-4 py-2 text-center text-sm font-semibold text-readable-emerald">
                     {{ tx('commerce.ui.plan_owned', 'Du besitzt diesen Plan') }}
                 </div>
                 <div v-else-if="!plan.monthly_price_cents" class="mt-5 rounded-lg border border-border px-4 py-2 text-center text-sm font-semibold text-primary">
@@ -528,7 +528,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <div class="aspect-[4/3] bg-inputBg">
                         <img v-if="product.image_url" :src="product.image_url" :alt="product.title" width="480" height="360" loading="lazy" decoding="async" class="h-full w-full object-cover" />
                         <div v-else class="flex h-full items-center justify-center">
-                            <i class="las la-store text-5xl text-air-blue"></i>
+                            <i class="las la-store text-5xl text-readable-accent"></i>
                         </div>
                     </div>
                     <div class="p-4">
@@ -560,7 +560,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <p class="text-xs uppercase text-secondary">{{ tx('commerce.ui.pieces_per_box', '{count} Teile pro Box', { count: plan.items_per_box }) }}</p>
                     <h3 class="mt-1 font-semibold text-primary">{{ plan.name }}</h3>
                     <p class="mt-2 min-h-12 text-sm text-secondary">{{ plan.description }}</p>
-                    <p v-if="plan.sponsor" class="mt-2 text-xs font-semibold text-air-blue">{{ tx('commerce.ui.sponsored_by', 'Subventioniert von {name}', { name: plan.sponsor.name }) }}</p>
+                    <p v-if="plan.sponsor" class="mt-2 text-xs font-semibold text-readable-accent">{{ tx('commerce.ui.sponsored_by', 'Subventioniert von {name}', { name: plan.sponsor.name }) }}</p>
                     <div class="mt-4 flex items-center justify-between gap-3">
                         <div>
                             <span class="text-lg font-bold text-primary">{{ formatMoney(plan.effective_monthly_price_cents, plan.currency) }}</span>
@@ -589,7 +589,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                 <div v-if="sellerCanSell" class="mt-5 grid gap-3 rounded-lg border border-border bg-bg p-4">
                     <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                         <div>
-                            <p class="text-xs font-semibold uppercase text-air-blue">{{ tx('auto.Excel-Import', 'Excel-Import') }}</p>
+                            <p class="text-xs font-semibold uppercase text-readable-accent">{{ tx('auto.Excel-Import', 'Excel-Import') }}</p>
                             <h3 class="mt-1 font-semibold text-primary">{{ tx('auto.Viele Angebote auf einmal hochladen', 'Viele Angebote auf einmal hochladen') }}</h3>
                             <p class="mt-1 text-sm text-secondary">
                                 {{ tx('auto.Lade die Vorlage herunter. Preise bleiben in EUR, die Airmius-Provision wird in der Tabelle automatisch je Kategorie mitgerechnet.', 'Lade die Vorlage herunter. Preise bleiben in EUR, die Airmius-Provision wird in der Tabelle automatisch je Kategorie mitgerechnet.') }}
@@ -611,15 +611,15 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             {{ tx('auto.Importieren', 'Importieren') }}
                         </button>
                     </form>
-                    <p v-if="productImportForm.errors.import_file" class="text-sm text-error">{{ productImportForm.errors.import_file }}</p>
+                    <p v-if="productImportForm.errors.import_file" class="text-sm text-readable-red">{{ productImportForm.errors.import_file }}</p>
                 </div>
                 <div v-if="!sellerCanSell" class="mt-5 rounded-lg border border-border bg-bg p-4">
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <p class="text-xs font-semibold uppercase text-air-blue">{{ tx('auto.Shop-Antrag', 'Shop-Antrag') }}</p>
+                            <p class="text-xs font-semibold uppercase text-readable-accent">{{ tx('auto.Shop-Antrag', 'Shop-Antrag') }}</p>
                             <h3 class="mt-1 font-semibold text-primary">{{ tx('auto.Verkäufer-Zugang beantragen', 'Verkäufer-Zugang beantragen') }}</h3>
                             <p class="mt-1 text-sm text-secondary">Status: {{ sellerApplicationStatusLabel(sellerApplication?.status) }}</p>
-                            <p v-if="sellerApplication?.review_note" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">{{ sellerApplication.review_note }}</p>
+                            <p v-if="sellerApplication?.review_note" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-readable-amber">{{ sellerApplication.review_note }}</p>
                         </div>
                     </div>
 
@@ -629,7 +629,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             <option value="business">{{ tx('auto.Gewerblicher Anbieter', 'Gewerblicher Anbieter') }}</option>
                             <option value="club">{{ tx('auto.Verein / Organisation', 'Verein / Organisation') }}</option>
                         </select>
-                        <p v-if="sellerApplicationForm.errors.applicant_type" class="text-sm text-error">{{ sellerApplicationForm.errors.applicant_type }}</p>
+                        <p v-if="sellerApplicationForm.errors.applicant_type" class="text-sm text-readable-red">{{ sellerApplicationForm.errors.applicant_type }}</p>
                         <input v-model="sellerApplicationForm.business_name" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('auto.Shop-/Firmenname optional', 'Shop-/Firmenname optional')">
                         <textarea v-model="sellerApplicationForm.notes" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('auto.Kurz beschreiben, was du verkaufen möchtest', 'Kurz beschreiben, was du verkaufen möchtest')"></textarea>
 
@@ -655,7 +655,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                 <span>{{ tx('auto.Ich gehe sorgsam mit Kundendaten um und nutze sie nur für die Bestellung.', 'Ich gehe sorgsam mit Kundendaten um und nutze sie nur für die Bestellung.') }}</span>
                             </label>
                         </div>
-                        <div v-if="Object.keys(sellerApplicationForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error">
+                        <div v-if="Object.keys(sellerApplicationForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
                             {{ tx('auto.Bitte bestätige alle Regeln, bevor du den Shop-Antrag absendest.', 'Bitte bestätige alle Regeln, bevor du den Shop-Antrag absendest.') }}
                         </div>
                         <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" :disabled="sellerApplicationForm.processing">
@@ -674,43 +674,43 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             <i class="las la-times text-xl"></i>
                         </button>
                         <div class="mb-4 pr-12">
-                            <p class="text-xs font-semibold uppercase text-air-blue">Verkaufen</p>
+                            <p class="text-xs font-semibold uppercase text-readable-accent">Verkaufen</p>
                             <h2 class="mt-1 text-lg font-semibold text-primary">Produkt erstellen</h2>
                             <p class="mt-1 text-sm text-secondary">Das Angebot geht danach zur Prüfung und wird erst nach Freigabe im Marketplace angezeigt.</p>
                         </div>
                         <div class="grid gap-3">
-                    <div v-if="Object.keys(productForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error">
+                    <div v-if="Object.keys(productForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
                         Bitte prüfe die markierten Angaben. Pflichtfelder wie Titel, Kategorie und Preis müssen ausgefüllt sein.
                     </div>
                     <select v-model="productForm.club_id" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tAuto('Anbieter oder Verein')">
                         <option value="">Privat / Anbieter</option>
                         <option v-for="club in productClubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                     </select>
-                    <p v-if="productForm.errors.club_id" class="text-sm text-error">{{ productForm.errors.club_id }}</p>
+                    <p v-if="productForm.errors.club_id" class="text-sm text-readable-red">{{ productForm.errors.club_id }}</p>
                     <input v-model="productForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Titel">
-                    <p v-if="productForm.errors.title" class="text-sm text-error">{{ productForm.errors.title }}</p>
+                    <p v-if="productForm.errors.title" class="text-sm text-readable-red">{{ productForm.errors.title }}</p>
                     <div class="grid gap-3 rounded-lg border border-border bg-bg p-3">
                         <div>
                             <label for="product-main-image-url" class="text-xs font-semibold uppercase text-secondary">Hauptbild per URL</label>
                             <input id="product-main-image-url" v-model="productForm.image_url" type="url" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('commerce.ui.url_placeholder')">
-                            <p v-if="productForm.errors.image_url" class="mt-1 text-sm text-error">{{ productForm.errors.image_url }}</p>
+                            <p v-if="productForm.errors.image_url" class="mt-1 text-sm text-readable-red">{{ productForm.errors.image_url }}</p>
                         </div>
                         <div>
                             <label for="product-main-image-upload" class="text-xs font-semibold uppercase text-secondary">Hauptbild hochladen</label>
                             <input id="product-main-image-upload" type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary file:mr-3 file:rounded file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary" @change="setProductImageUpload">
                             <p class="mt-1 text-xs text-secondary">JPG, PNG oder WebP. Upload ersetzt die URL.</p>
-                            <p v-if="productForm.errors.image_upload" class="mt-1 text-sm text-error">{{ productForm.errors.image_upload }}</p>
+                            <p v-if="productForm.errors.image_upload" class="mt-1 text-sm text-readable-red">{{ productForm.errors.image_upload }}</p>
                         </div>
                         <div>
                             <label for="product-gallery-urls" class="text-xs font-semibold uppercase text-secondary">Weitere Bild-URLs</label>
                             <textarea id="product-gallery-urls" v-model="productForm.image_urls_text" rows="3" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Eine URL pro Zeile"></textarea>
-                            <p v-if="productForm.errors.image_urls_text" class="mt-1 text-sm text-error">{{ productForm.errors.image_urls_text }}</p>
+                            <p v-if="productForm.errors.image_urls_text" class="mt-1 text-sm text-readable-red">{{ productForm.errors.image_urls_text }}</p>
                         </div>
                         <div>
                             <label for="product-gallery-upload" class="text-xs font-semibold uppercase text-secondary">Weitere Bilder hochladen</label>
                             <input id="product-gallery-upload" type="file" multiple accept="image/jpeg,image/png,image/webp" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary file:mr-3 file:rounded file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary" @change="setProductGalleryUploads">
                             <p class="mt-1 text-xs text-secondary">Bis zu 8 Dateien, Galerie maximal 12 Bilder.</p>
-                            <p v-if="productForm.errors.image_uploads" class="mt-1 text-sm text-error">{{ productForm.errors.image_uploads }}</p>
+                            <p v-if="productForm.errors.image_uploads" class="mt-1 text-sm text-readable-red">{{ productForm.errors.image_uploads }}</p>
                         </div>
                     </div>
                     <label class="grid gap-1">
@@ -723,7 +723,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         </select>
                         <span class="text-xs text-secondary">Diese Auswahl bestimmt, in welchem Marketplace-Bereich das Angebot nach Freigabe erscheint.</span>
                     </label>
-                    <p v-if="productForm.errors.offer_type" class="text-sm text-error">{{ productForm.errors.offer_type }}</p>
+                    <p v-if="productForm.errors.offer_type" class="text-sm text-readable-red">{{ productForm.errors.offer_type }}</p>
                     <label class="grid gap-1">
                         <span class="text-xs font-semibold uppercase text-secondary">Marketplace-Kategorie</span>
                         <select v-model="productForm.category" class="rounded-lg border-border bg-inputBg text-sm text-primary">
@@ -734,15 +734,15 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         <span class="text-xs text-secondary">Die Kategorie bestimmt die externe Marketplace-Provision. Dienstleistungen werden intern von Airmius angelegt.</span>
                     </label>
                     <MarketplaceTaxonomyFields v-if="productForm.offer_type === 'physical_product'" :form="productForm" class="md:col-span-2" />
-                    <p v-if="productForm.errors.category" class="text-sm text-error">{{ productForm.errors.category }}</p>
+                    <p v-if="productForm.errors.category" class="text-sm text-readable-red">{{ productForm.errors.category }}</p>
                     <input v-model="productForm.sku" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Artikelnummer">
-                    <p v-if="productForm.errors.sku" class="text-sm text-error">{{ productForm.errors.sku }}</p>
+                    <p v-if="productForm.errors.sku" class="text-sm text-readable-red">{{ productForm.errors.sku }}</p>
                     <select v-if="productForm.offer_type === 'physical_product'" v-model="productForm.product_type" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tAuto('Produkttyp')">
                         <option value="single">Einfaches Produkt</option>
                         <option value="variable">Variables Produkt</option>
                         <option value="digital">Immaterial / digital</option>
                     </select>
-                    <p v-if="productForm.errors.product_type" class="text-sm text-error">{{ productForm.errors.product_type }}</p>
+                    <p v-if="productForm.errors.product_type" class="text-sm text-readable-red">{{ productForm.errors.product_type }}</p>
                     <textarea
                         v-if="productForm.product_type === 'digital'"
                         v-model="productForm.digital_delivery_note"
@@ -750,7 +750,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         class="rounded-lg border-border bg-inputBg text-sm text-primary"
                         placeholder="Lieferinfo, z. B. Ticketcode oder Zugang wird per E-Mail versendet"
                     ></textarea>
-                    <p v-if="productForm.errors.digital_delivery_note" class="text-sm text-error">{{ productForm.errors.digital_delivery_note }}</p>
+                    <p v-if="productForm.errors.digital_delivery_note" class="text-sm text-readable-red">{{ productForm.errors.digital_delivery_note }}</p>
                     <div v-if="isLearningOffer" class="grid gap-3 rounded-lg border border-border bg-bg p-3">
                         <div>
                             <label for="product-learning-course" class="text-xs font-semibold uppercase text-secondary">Mit Lernplattform-Kurs verknüpfen</label>
@@ -761,17 +761,17 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                 </option>
                             </select>
                             <p class="mt-1 text-xs text-secondary">Nach bezahlter Bestellung wird der verknüpfte Kurs automatisch für den Käufer freigeschaltet.</p>
-                            <p v-if="productForm.errors.learning_course_id" class="mt-1 text-sm text-error">{{ productForm.errors.learning_course_id }}</p>
+                            <p v-if="productForm.errors.learning_course_id" class="mt-1 text-sm text-readable-red">{{ productForm.errors.learning_course_id }}</p>
                         </div>
                         <div>
                             <label class="text-xs font-semibold uppercase text-secondary">Kursinhalt / Module</label>
                             <textarea v-model="productForm.course_outline_text" rows="4" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Eine Lektion oder Trainingsphase pro Zeile"></textarea>
-                            <p v-if="productForm.errors.course_outline_text" class="mt-1 text-sm text-error">{{ productForm.errors.course_outline_text }}</p>
+                            <p v-if="productForm.errors.course_outline_text" class="mt-1 text-sm text-readable-red">{{ productForm.errors.course_outline_text }}</p>
                         </div>
                         <div>
                             <label class="text-xs font-semibold uppercase text-secondary">Lernziele</label>
                             <textarea v-model="productForm.learning_goals_text" rows="3" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Ein Lernziel pro Zeile"></textarea>
-                            <p v-if="productForm.errors.learning_goals_text" class="mt-1 text-sm text-error">{{ productForm.errors.learning_goals_text }}</p>
+                            <p v-if="productForm.errors.learning_goals_text" class="mt-1 text-sm text-readable-red">{{ productForm.errors.learning_goals_text }}</p>
                         </div>
                         <label v-if="productForm.offer_type === 'training_plan'" class="flex items-center gap-2 text-sm text-primary">
                             <input v-model="productForm.coaching_enabled" type="checkbox" class="rounded border-border bg-inputBg">
@@ -784,20 +784,20 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             class="rounded-lg border-border bg-inputBg text-sm text-primary"
                             placeholder="Was sollen Athleten als Fortschritt senden? Bilder, Notizen, Belastung, Fragen ..."
                         ></textarea>
-                        <p v-if="productForm.errors.coach_feedback_instructions" class="text-sm text-error">{{ productForm.errors.coach_feedback_instructions }}</p>
+                        <p v-if="productForm.errors.coach_feedback_instructions" class="text-sm text-readable-red">{{ productForm.errors.coach_feedback_instructions }}</p>
                     </div>
                     <select v-model="productForm.tax_class" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tAuto('Steuerklasse')">
                         <option value="standard">Standardsteuer</option>
                         <option value="reduced">Ermäßigt</option>
                         <option value="zero">Nullsatz</option>
                     </select>
-                    <p v-if="productForm.errors.tax_class" class="text-sm text-error">{{ productForm.errors.tax_class }}</p>
+                    <p v-if="productForm.errors.tax_class" class="text-sm text-readable-red">{{ productForm.errors.tax_class }}</p>
                     <input v-model="productForm.price_cents" v-bind="moneyInputAttrs" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Preis in EUR, z. B. 10,99">
-                    <p v-if="productForm.errors.price_cents" class="text-sm text-error">{{ productForm.errors.price_cents }}</p>
+                    <p v-if="productForm.errors.price_cents" class="text-sm text-readable-red">{{ productForm.errors.price_cents }}</p>
                     <div class="rounded-lg border border-air-blue/30 bg-air-blue/10 p-3 text-sm">
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <p class="text-xs font-semibold uppercase text-air-blue">Airmius-Provision</p>
+                                <p class="text-xs font-semibold uppercase text-readable-accent">Airmius-Provision</p>
                                 <p class="mt-1 font-semibold text-primary">
                                     {{ selectedProductCommission.label }}: {{ selectedProductCommission.commission_percent }} %
                                 </p>
@@ -823,7 +823,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         <input v-model="productForm.stock_quantity" type="number" min="1" required class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Mindestens 1">
                     </label>
                     <input v-else-if="productForm.manages_stock" v-model="productForm.stock_quantity" type="number" min="1" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Lagerbestand">
-                    <p v-if="productForm.errors.stock_quantity" class="text-sm text-error">{{ productForm.errors.stock_quantity }}</p>
+                    <p v-if="productForm.errors.stock_quantity" class="text-sm text-readable-red">{{ productForm.errors.stock_quantity }}</p>
                     <div v-if="productForm.manages_stock && productForm.product_type !== 'digital'" class="rounded-lg border border-border bg-bg p-3">
                         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                             <div>
@@ -849,7 +849,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             </div>
                         </div>
                         <p class="mt-2 text-xs text-secondary">Aktueller Gesamtbestand aus Ländern: {{ inventoryTotalStock }}</p>
-                        <p v-if="productForm.errors.inventories" class="mt-2 text-sm text-error">{{ productForm.errors.inventories }}</p>
+                        <p v-if="productForm.errors.inventories" class="mt-2 text-sm text-readable-red">{{ productForm.errors.inventories }}</p>
                     </div>
                     <div class="rounded-lg border border-border bg-bg p-3">
                         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -905,7 +905,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         </div>
                     </div>
                     <textarea v-model="productForm.description" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('commerce.ui.description_placeholder')"></textarea>
-                    <p v-if="productForm.errors.description" class="text-sm text-error">{{ productForm.errors.description }}</p>
+                    <p v-if="productForm.errors.description" class="text-sm text-readable-red">{{ productForm.errors.description }}</p>
                     <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">Zur Prüfung einreichen</button>
                         </div>
                     </form>
@@ -925,14 +925,14 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                     <span class="rounded-full bg-muted px-2 py-1 text-xs font-semibold text-secondary">
                                         {{ offerTypeLabel(product.offer_type, product.category) }}
                                     </span>
-                                    <span class="rounded-full bg-air-blue/10 px-2 py-1 text-xs font-semibold text-air-blue">
+                                    <span class="rounded-full bg-air-blue/10 px-2 py-1 text-xs font-semibold text-readable-accent">
                                         {{ productStatusLabel(product.status) }}
                                     </span>
                                 </div>
                                 <p class="mt-1 text-xs text-secondary">
                                     {{ product.sku || 'Keine Artikelnummer' }} · erstellt {{ formatDateTime(product.created_at) }}
                                 </p>
-                                <p v-if="product.rejection_reason" class="mt-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+                                <p v-if="product.rejection_reason" class="mt-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-readable-red">
                                     {{ product.rejection_reason }}
                                 </p>
                             </div>
@@ -980,12 +980,12 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             <button
                                 v-if="product.status !== 'archived'"
                                 type="button"
-                                class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning"
+                                class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber"
                                 @click="updateOwnProductStatus(product, 'archived')"
                             >
                                 Archivieren
                             </button>
-                            <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger" @click="openDeleteProductModal(product)">
+                            <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="openDeleteProductModal(product)">
                                 Löschen
                             </button>
                         </div>
@@ -1016,7 +1016,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
             <article class="surface-card p-5">
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ t('commerce.ui.marketplace_provider') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ t('commerce.ui.marketplace_provider') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">Sitzadresse & Öffentliches Profil</h2>
                         <p class="mt-1 max-w-2xl text-sm text-secondary">
                             Die Sitzadresse bleibt intern, solange du sie nicht freigibst. Kunden sehen nur die Daten, die du bewusst öffentlich schaltest.
@@ -1032,7 +1032,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         <label class="grid gap-1 text-sm font-semibold text-primary md:col-span-2">
                             Anzeigename im Marketplace
                             <input v-model="providerProfileForm.display_name" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="z. B. Airmius Run Shop">
-                            <span v-if="providerProfileForm.errors.display_name" class="text-xs text-error">{{ providerProfileForm.errors.display_name }}</span>
+                            <span v-if="providerProfileForm.errors.display_name" class="text-xs text-readable-red">{{ providerProfileForm.errors.display_name }}</span>
                         </label>
                         <label class="grid gap-1 text-sm font-semibold text-primary">
                             Anbieterart
@@ -1105,7 +1105,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
 
             <aside class="space-y-6">
                 <article class="surface-card p-5">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Standorte</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Standorte</p>
                     <h2 class="mt-1 text-lg font-bold text-primary">Boutique, Filiale oder Abholstelle</h2>
                     <p class="mt-1 text-sm text-secondary">Öffentliche Standorte können Kunden auf Anbieter- und Produktseiten sehen.</p>
 
@@ -1141,7 +1141,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             <label class="flex items-center gap-2"><input v-model="providerLocationForm.pickup_enabled" type="checkbox" class="rounded border-border bg-inputBg"> Abholung möglich</label>
                             <label class="flex items-center gap-2"><input v-model="providerLocationForm.returns_enabled" type="checkbox" class="rounded border-border bg-inputBg"> Rückgabe möglich</label>
                         </div>
-                        <div v-if="Object.keys(providerLocationForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error">
+                        <div v-if="Object.keys(providerLocationForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
                             Bitte prüfe die Angaben zum Standort.
                         </div>
                         <div class="grid gap-2 sm:grid-cols-2">
@@ -1167,14 +1167,14 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                 <span class="rounded-full bg-muted px-2 py-1 text-xs font-semibold text-secondary">{{ location.type }}</span>
                             </div>
                             <div class="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-                                <span v-if="location.is_public" class="rounded-full bg-success/10 px-2 py-1 text-success">Öffentlich</span>
-                                <span v-if="location.pickup_enabled" class="rounded-full bg-air-blue/10 px-2 py-1 text-air-blue">Abholung</span>
-                                <span v-if="location.returns_enabled" class="rounded-full bg-warning/10 px-2 py-1 text-warning">Rückgabe</span>
+                                <span v-if="location.is_public" class="rounded-full bg-success/10 px-2 py-1 text-readable-emerald">Öffentlich</span>
+                                <span v-if="location.pickup_enabled" class="rounded-full bg-air-blue/10 px-2 py-1 text-readable-accent">Abholung</span>
+                                <span v-if="location.returns_enabled" class="rounded-full bg-warning/10 px-2 py-1 text-readable-amber">Rückgabe</span>
                             </div>
                             <p v-if="location.opening_hours" class="mt-3 text-sm text-secondary">{{ location.opening_hours }}</p>
                             <div class="mt-4 flex flex-wrap gap-2">
                                 <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="editProviderLocation(location)">Bearbeiten</button>
-                                <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger" @click="destroyProviderLocation(location)">Löschen</button>
+                                <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="destroyProviderLocation(location)">Löschen</button>
                             </div>
                         </div>
                         <p v-if="!providerLocations.length" class="rounded-lg border border-dashed border-border p-4 text-sm text-secondary">
@@ -1208,7 +1208,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         </div>
                         <span class="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-secondary">{{ payoutSummary.eligible_orders || 0 }} auszahlbar</span>
                     </div>
-                    <div v-if="payoutRequestForm.errors.payout" class="mt-3 rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error">
+                    <div v-if="payoutRequestForm.errors.payout" class="mt-3 rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
                         {{ payoutRequestForm.errors.payout }}
                     </div>
                     <form class="mt-4 grid gap-3 md:grid-cols-[12rem_minmax(0,1fr)_auto]" @submit.prevent="requestPayout">
@@ -1258,7 +1258,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         <p class="mt-1 text-xl font-bold text-primary">{{ formatMoney(payoutSummary.commission_cents, payoutSummary.currency) }}</p>
                     </div>
                     <div class="rounded-lg border border-success/30 bg-success/10 p-3">
-                        <p class="text-xs uppercase text-success">Auszahlbar</p>
+                        <p class="text-xs uppercase text-readable-emerald">Auszahlbar</p>
                         <p class="mt-1 text-xl font-bold text-primary">{{ formatMoney(payoutSummary.amount_cents, payoutSummary.currency) }}</p>
                     </div>
                     <div class="rounded-lg border border-border bg-bg p-3">
@@ -1272,7 +1272,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
 
         <section v-if="activeTab === 'ads'" class="grid gap-6 xl:grid-cols-[28rem_minmax(0,1fr)]">
             <article class="surface-card p-5">
-                <p class="text-xs font-semibold uppercase text-air-blue">Schritt 1</p>
+                <p class="text-xs font-semibold uppercase text-readable-accent">Schritt 1</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">Kampagne erstellen</h2>
                 <p v-if="campaignForm.promoted_post_id" class="mt-3 rounded border border-border p-3">Beitrag #{{ campaignForm.promoted_post_id }} bewerben: Der öffentliche Originalbeitrag wird im Feed angezeigt. Likes und Kommentare bleiben am Original. Wähle Budget, Zielgruppe und Laufzeit; die Auslieferung beginnt nach Zahlung und Freigabe.</p>
                 <p class="mt-1 text-sm text-secondary">Erstelle zuerst den Container. Anzeigegruppen, Zielgruppen, Anzeigen und Varianten kommen danach darunter.</p>
@@ -1327,7 +1327,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <div class="rounded-lg border border-border bg-bg p-3">
                         <div class="flex items-center justify-between gap-2">
                             <label class="text-xs font-semibold uppercase text-secondary">Creative Format und Bildmaße</label>
-                            <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-md text-buttonPrimary" :aria-label="campaignCt('format_help')" @click="campaignFormatHelpOpen = true"><i class="las la-info-circle text-xl" aria-hidden="true"></i></button>
+                            <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-md text-readable-accent" :aria-label="campaignCt('format_help')" @click="campaignFormatHelpOpen = true"><i class="las la-info-circle text-xl" aria-hidden="true"></i></button>
                         </div>
                         <select v-model="campaignForm.creative_format" class="mt-2 w-full rounded-lg border-border bg-inputBg text-sm text-primary">
                             <option v-for="format in campaignAdFormats" :key="format.key" :value="format.key">
@@ -1386,7 +1386,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                     <input v-model="creative.cta_label" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="CTA optional">
                                 </div>
                                 <input v-model="creative.creative_image_url" type="url" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Bild-URL dieser Variante">
-                                <button v-if="campaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="removeCampaignCreativeRow(index)">
+                                <button v-if="campaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" @click="removeCampaignCreativeRow(index)">
                                     Variante entfernen
                                 </button>
                             </div>
@@ -1434,9 +1434,9 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         <input v-model="adAcceptedTerms" type="checkbox" required class="mt-1 rounded border-border bg-inputBg">
                         <span>
                             Ich akzeptiere AGB, Widerrufshinweise und nehme zur Kenntnis, dass die Kampagne erst nach Zahlung zur Prüfung eingereicht wird.
-                            <Link :href="route('terms.show')" class="text-air-blue underline">{{ t('commerce.ui.terms') }}</Link>
+                            <Link :href="route('terms.show')" class="text-readable-accent underline">{{ t('commerce.ui.terms') }}</Link>
                             <span> - </span>
-                            <Link :href="route('legal.withdrawal')" class="text-air-blue underline">Widerruf</Link>
+                            <Link :href="route('legal.withdrawal')" class="text-readable-accent underline">Widerruf</Link>
                         </span>
                     </label>
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -1445,7 +1445,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         </AppButton>
                         <AppLoadingState v-if="campaignForm.processing" label="Kampagne wird gespeichert..." inline />
                     </div>
-                    <div v-if="campaignCreateError || campaignCreateErrors.length" class="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+                    <div v-if="campaignCreateError || campaignCreateErrors.length" class="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-readable-red">
                         <p v-if="campaignCreateError" class="font-semibold">{{ campaignCreateError }}</p>
                         <ul v-if="campaignCreateErrors.length" class="mt-2 list-disc space-y-1 pl-5">
                             <li v-for="error in campaignCreateErrors" :key="error">{{ error }}</li>
@@ -1462,7 +1462,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                 <div class="border-b border-border p-5">
                     <h2 class="text-lg font-semibold text-primary">Meine Ads-Kampagnen</h2>
                     <p class="mt-1 text-sm text-secondary">Status, Impressionen, Klicks und CTR deiner vorbereiteten oder aktiven Kampagnen.</p>
-                    <div v-if="campaignActionError || page.props.errors?.campaign_status" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+                    <div v-if="campaignActionError || page.props.errors?.campaign_status" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-readable-red">
                         {{ campaignActionError || page.props.errors.campaign_status }}
                     </div>
                 </div>
@@ -1491,8 +1491,8 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                 </td>
                                 <td class="px-5 py-3">
                                     <p class="text-secondary">{{ campaignStatusLabel(campaign.status) }}</p>
-                                    <p v-if="campaign.payment_pending" class="mt-1 text-xs font-semibold text-warning">Zahlung offen</p>
-                                    <p v-else-if="campaign.payment_completed" class="mt-1 text-xs font-semibold text-success">Bezahlt</p>
+                                    <p v-if="campaign.payment_pending" class="mt-1 text-xs font-semibold text-readable-amber">Zahlung offen</p>
+                                    <p v-else-if="campaign.payment_completed" class="mt-1 text-xs font-semibold text-readable-emerald">Bezahlt</p>
                                 </td>
                                 <td class="px-5 py-3 text-secondary">{{ formatDateTime(campaign.created_at) }}</td>
                                 <td class="px-5 py-3 text-secondary">{{ campaign.impressions || 0 }}</td>
@@ -1510,7 +1510,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                         >
                                             Bearbeiten
                                         </button>
-                                        <button v-if="['draft', 'pending_payment'].includes(campaign.status)" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-buttonPrimary" @click="adPaymentCampaign = campaign; adAcceptedTerms = false">Zahlung öffnen</button>
+                                        <button v-if="['draft', 'pending_payment'].includes(campaign.status)" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-readable-accent" @click="adPaymentCampaign = campaign; adAcceptedTerms = false">Zahlung öffnen</button>
                                         <button
                                             v-if="campaign.status !== 'completed'"
                                             type="button"
@@ -1554,14 +1554,14 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                         <button
                                             v-if="['active', 'paused'].includes(campaign.status)"
                                             type="button"
-                                            class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger"
+                                            class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red"
                                             @click="updateOwnCampaignStatus(campaign, 'completed')"
                                         >
                                             Beenden
                                         </button>
                                         <button
                                             type="button"
-                                            class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger"
+                                            class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red"
                                             @click="deleteOwnCampaign(campaign)"
                                         >
                                             Löschen
@@ -1605,7 +1605,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                                 <div v-for="creative in group.creatives" :key="creative.id" class="rounded-lg border border-border bg-bg p-3">
                                                     <div class="flex items-start justify-between gap-3">
                                                         <div>
-                                                            <p class="text-xs font-semibold uppercase text-air-blue">{{ creative.ad_name || 'Anzeige' }}</p>
+                                                            <p class="text-xs font-semibold uppercase text-readable-accent">{{ creative.ad_name || 'Anzeige' }}</p>
                                                             <p class="font-semibold text-primary">{{ creative.name }}</p>
                                                             <p class="text-xs text-secondary">{{ creative.headline || campaign.headline || campaign.name }}</p>
                                                         </div>
@@ -1678,7 +1678,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
 
         <section v-if="activeTab === 'invoices'" class="surface-card overflow-hidden">
             <div class="border-b border-border p-5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Zentrale Übersicht</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Zentrale Übersicht</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">Rechnungen und EinKäufe</h2>
                 <p class="mt-1 text-sm text-secondary">Hier stehen Ads, Marketplace, Kurse, Outfit-Abos und Konto-Abos zusammen.</p>
             </div>
@@ -1702,13 +1702,13 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             <td class="px-5 py-3">
                                 <p class="font-semibold text-primary">{{ purchase.title }}</p>
                                 <p v-if="purchase.description" class="text-xs text-secondary">{{ purchase.description }}</p>
-                            <p v-for="shipment in purchase.shipments" :key="shipment.id" class="mt-1 text-xs text-secondary">{{ shipment.title }} · {{ shipment.shipping_status }} <a v-if="shipment.tracking_url && /^https?:\/\//i.test(shipment.tracking_url)" :href="shipment.tracking_url" target="_blank" rel="noopener noreferrer" class="text-air-blue">{{ shipment.shipping_carrier }} · {{ shipment.tracking_number }}</a></p>
+                            <p v-for="shipment in purchase.shipments" :key="shipment.id" class="mt-1 text-xs text-secondary">{{ shipment.title }} · {{ shipment.shipping_status }} <a v-if="shipment.tracking_url && /^https?:\/\//i.test(shipment.tracking_url)" :href="shipment.tracking_url" target="_blank" rel="noopener noreferrer" class="text-readable-accent">{{ shipment.shipping_carrier }} · {{ shipment.tracking_number }}</a></p>
                             </td>
                             <td class="px-5 py-3 text-secondary">{{ formatDateTime(purchase.ordered_at) }}</td>
                             <td class="px-5 py-3 text-secondary">{{ purchase.status_label }}</td>
                             <td class="px-5 py-3 text-right font-semibold text-primary">{{ formatMoney(purchase.amount_cents, purchase.currency) }}</td>
                             <td class="px-5 py-3 text-right">
-                                <Link v-if="purchase.learning_course?.url" :href="purchase.learning_course.url" class="mr-2 rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-success">
+                                <Link v-if="purchase.learning_course?.url" :href="purchase.learning_course.url" class="mr-2 rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald">
                                     Zum Kurs
                                 </Link>
                                 <a v-if="purchase.invoice_url" :href="purchase.invoice_url" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">
@@ -1749,14 +1749,14 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                 <p v-if="orderCanCancel(order)" class="mt-1 text-xs text-secondary">Noch nicht versendet: Storno ist möglich.</p>
                                 <p v-else-if="order.shipping_status === 'shipped'" class="mt-1 text-xs text-secondary">Bereits versendet: Storno ist nicht mehr möglich. Nach Zustellung kannst du eine Rücksendung anfragen.</p>
                                 <div v-if="order.issue_status && order.issue_status !== 'none'" class="mt-3 rounded-lg border border-warning/30 bg-warning/10 p-3">
-                                    <p class="text-xs font-semibold uppercase text-warning">{{ orderIssueLabel(order.issue_status) }}</p>
+                                    <p class="text-xs font-semibold uppercase text-readable-amber">{{ orderIssueLabel(order.issue_status) }}</p>
                                     <p v-if="order.issue_note" class="mt-1 text-xs text-secondary">Deine Meldung: {{ order.issue_note }}</p>
                                     <p v-if="order.issue_response" class="mt-2 text-sm font-semibold text-primary">Antwort: {{ order.issue_response }}</p>
                                 </div>
                             </td>
                             <td class="px-5 py-3 text-secondary">{{ formatMoney(order.amount_cents, order.currency) }}</td>
                             <td class="px-5 py-3 text-right">
-                                <Link v-if="order.learning_course?.url" :href="order.learning_course.url" class="mr-2 rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-success">
+                                <Link v-if="order.learning_course?.url" :href="order.learning_course.url" class="mr-2 rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald">
                                     Zum Kurs
                                 </Link>
                                 <a v-if="order.invoice_number" :href="route('auth.commerce.orders.invoice', order.id)" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">
@@ -1768,10 +1768,10 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                 <button v-if="order.status === 'completed'" class="ml-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="openIssueModal(order, 'issue')">
                                     Problem melden
                                 </button>
-                                <button v-if="orderCanCancel(order)" class="ml-2 rounded-lg border border-red-500/50 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10" @click="cancelOrder(order)">
+                                <button v-if="orderCanCancel(order)" class="ml-2 rounded-lg border border-red-500/50 px-3 py-2 text-xs font-semibold text-readable-red hover:bg-red-500/10" @click="cancelOrder(order)">
                                     Stornieren
                                 </button>
-                                <button v-if="orderCanReturn(order)" class="ml-2 rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="openIssueModal(order, 'return')">
+                                <button v-if="orderCanReturn(order)" class="ml-2 rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" @click="openIssueModal(order, 'return')">
                                     Rücksendung
                                 </button>
                                 <span v-else-if="order.issue_status && order.issue_status !== 'none'" class="text-xs text-secondary">{{ orderIssueLabel(order.issue_status) }}</span>
@@ -1812,7 +1812,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <i class="las la-times text-xl"></i>
                 </button>
                 <div class="pr-12">
-                    <p class="text-xs font-semibold uppercase text-air-blue">Verkaufen</p>
+                    <p class="text-xs font-semibold uppercase text-readable-accent">Verkaufen</p>
                     <h2 class="mt-1 text-lg font-semibold text-primary">Produkt bearbeiten</h2>
                     <p class="mt-1 text-sm text-secondary">Änderungen werden danach erneut geprüft, bevor sie im Marketplace sichtbar sind.</p>
                 </div>
@@ -1861,7 +1861,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <p v-if="!editProductForm.inventories.length" class="mt-3 text-sm text-secondary">Noch kein Länderbestand gepflegt.</p>
                 </div>
 
-                <div v-if="Object.keys(editProductForm.errors || {}).length" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
+                <div v-if="Object.keys(editProductForm.errors || {}).length" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red">
                     <p v-for="(error, key) in editProductForm.errors" :key="key">{{ error }}</p>
                 </div>
 
@@ -1884,7 +1884,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                 <input v-model="deleteProductModal.confirmation" class="mt-4 w-full rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="delete">
                 <div class="mt-5 flex justify-end gap-3">
                     <button class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" @click="closeDeleteProductModal">Abbrechen</button>
-                    <button class="rounded-lg border border-danger/50 px-4 py-2 text-sm font-semibold text-danger" :disabled="deleteProductModal.confirmation !== 'delete'" @click="destroyOwnProduct">
+                    <button class="rounded-lg border border-danger/50 px-4 py-2 text-sm font-semibold text-readable-red" :disabled="deleteProductModal.confirmation !== 'delete'" @click="destroyOwnProduct">
                         Löschen
                     </button>
                 </div>
@@ -1918,7 +1918,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <i class="las la-times text-xl"></i>
                 </button>
                 <div class="pr-12">
-                    <p class="text-xs font-semibold uppercase text-air-blue">Schritt 2</p>
+                    <p class="text-xs font-semibold uppercase text-readable-accent">Schritt 2</p>
                     <h2 class="mt-1 text-lg font-semibold text-primary">Anzeigegruppe erstellen</h2>
                     <p class="mt-1 text-sm text-secondary">
                         Kampagne: {{ adGroupModal.campaign?.name }}. Zielgruppe und Placement werden hier definiert.
@@ -1927,7 +1927,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
 
                 <div class="mt-5 grid gap-3">
                     <input v-model="adGroupForm.name" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Name der Anzeigegruppe">
-                    <p v-if="adGroupForm.errors.name" class="text-sm text-error">{{ adGroupForm.errors.name }}</p>
+                    <p v-if="adGroupForm.errors.name" class="text-sm text-readable-red">{{ adGroupForm.errors.name }}</p>
                     <div>
                         <label for="ad-group-placement" class="text-xs font-semibold uppercase text-secondary">Placement</label>
                         <select id="ad-group-placement" v-model="adGroupForm.placement" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary">
@@ -1944,7 +1944,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                     class="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-primary"
                                 >
                                     {{ sportLabel(sport) }}
-                                    <button type="button" class="text-secondary hover:text-danger" @click="removeAdGroupSport(sport)">
+                                    <button type="button" class="text-secondary hover:text-readable-red" @click="removeAdGroupSport(sport)">
                                         <i class="las la-times"></i>
                                     </button>
                                 </span>
@@ -1968,7 +1968,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                 </button>
                                 <p v-if="!filteredAdGroupSports.length" class="px-3 py-3 text-sm text-secondary">Keine weitere Sportart gefunden.</p>
                             </div>
-                            <p v-if="adGroupForm.errors.sports" class="mt-2 text-sm text-error">{{ adGroupForm.errors.sports }}</p>
+                            <p v-if="adGroupForm.errors.sports" class="mt-2 text-sm text-readable-red">{{ adGroupForm.errors.sports }}</p>
                         </div>
                         <input v-model="adGroupForm.interests" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Interessen, z. B. Fitness, Ausrüstung">
                     </div>
@@ -2015,7 +2015,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <i class="las la-times text-xl"></i>
                 </button>
                 <div class="pr-12">
-                    <p class="text-xs font-semibold uppercase text-air-blue">Schritt 3</p>
+                    <p class="text-xs font-semibold uppercase text-readable-accent">Schritt 3</p>
                     <h2 class="mt-1 text-lg font-semibold text-primary">Anzeige und A/B-Varianten erstellen</h2>
                     <p class="mt-1 text-sm text-secondary">
                         Kampagne: {{ adCreativeModal.campaign?.name }} · Anzeigegruppe: {{ adCreativeModal.group?.name }}
@@ -2027,7 +2027,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         <span class="text-xs font-semibold uppercase text-secondary">Anzeigenname</span>
                         <input v-model="adCreativeForm.ad_name" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="z. B. Sommeraktion Anzeige 1">
                     </label>
-                    <p v-if="adCreativeForm.errors.ad_name" class="text-sm text-error">{{ adCreativeForm.errors.ad_name }}</p>
+                    <p v-if="adCreativeForm.errors.ad_name" class="text-sm text-readable-red">{{ adCreativeForm.errors.ad_name }}</p>
 
                     <div class="rounded-lg border border-border bg-bg p-3">
                         <div class="flex items-center justify-between gap-3">
@@ -2057,14 +2057,14 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                     <input v-model="creative.cta_label" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="CTA, z. B. Jetzt ansehen" :aria-label="`Variante ${index + 1}: Handlungsaufforderung`">
                                 </div>
                                 <input v-model="creative.creative_image_url" type="url" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Bild-URL dieser Variante" :aria-label="`Variante ${index + 1}: Bild-URL`">
-                                <button v-if="adCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" :aria-label="`Variante ${index + 1} entfernen`" @click="removeAdCreativeRow(index)">
+                                <button v-if="adCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" :aria-label="`Variante ${index + 1} entfernen`" @click="removeAdCreativeRow(index)">
                                     Variante entfernen
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <div v-if="adCreativeForm.errors.creatives" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error">
+                    <div v-if="adCreativeForm.errors.creatives" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
                         {{ adCreativeForm.errors.creatives }}
                     </div>
                 </div>
@@ -2099,13 +2099,13 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
 
                 <div class="mt-5 grid gap-3">
                     <input v-model="editCampaignForm.name" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Kampagnenname">
-                    <p v-if="editCampaignForm.errors.name" class="text-sm text-error">{{ editCampaignForm.errors.name }}</p>
+                    <p v-if="editCampaignForm.errors.name" class="text-sm text-readable-red">{{ editCampaignForm.errors.name }}</p>
                     <input v-model="editCampaignForm.headline" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Headline, max. 120 Zeichen">
                     <label class="text-xs font-semibold uppercase text-secondary">{{ $t('marketplace.ad.clickLink') }}
                         <input v-model="editCampaignForm.target_url" type="url" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="https://example.de/aktion">
                         <span class="mt-1 block text-xs font-normal normal-case text-secondary">{{ $t('marketplace.ad.clickHelp') }}</span>
                     </label>
-                    <p v-if="editCampaignForm.errors.target_url" class="text-sm text-error">{{ editCampaignForm.errors.target_url }}</p>
+                    <p v-if="editCampaignForm.errors.target_url" class="text-sm text-readable-red">{{ editCampaignForm.errors.target_url }}</p>
                     <textarea v-model="editCampaignForm.primary_text" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Anzeigentext / Primary Text"></textarea>
                     <textarea v-model="editCampaignForm.description" rows="2" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Interne Beschreibung"></textarea>
                     <div class="grid gap-3 sm:grid-cols-2">
@@ -2129,7 +2129,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <div class="rounded-lg border border-border bg-bg p-3">
                         <div class="flex items-center justify-between gap-2">
                             <label for="edit-campaign-creative-format" class="text-xs font-semibold uppercase text-secondary">Creative Format - welches Bildmass?</label>
-                            <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-md text-buttonPrimary" :aria-label="campaignCt('format_help')" @click="campaignFormatHelpOpen = true"><i class="las la-info-circle text-xl" aria-hidden="true"></i></button>
+                            <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-md text-readable-accent" :aria-label="campaignCt('format_help')" @click="campaignFormatHelpOpen = true"><i class="las la-info-circle text-xl" aria-hidden="true"></i></button>
                         </div>
                         <select id="edit-campaign-creative-format" v-model="editCampaignForm.creative_format" class="mt-2 w-full rounded-lg border-border bg-inputBg text-sm text-primary">
                             <option v-for="format in editCampaignAdFormats" :key="format.key" :value="format.key">
@@ -2206,7 +2206,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                     <p class="border-b border-border px-3 py-2 text-xs font-semibold uppercase text-secondary">Variantenbild</p>
                                     <img :src="creativePreviewUrl(creative)" :alt="creative.name || 'Variantenbild'" width="480" height="270" loading="lazy" decoding="async" class="max-h-40 w-full bg-inputBg object-contain">
                                 </div>
-                                <button v-if="editCampaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" :aria-label="`Bearbeiten – Variante ${index + 1} entfernen`" @click="removeEditCampaignCreativeRow(index)">
+                                <button v-if="editCampaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" :aria-label="`Bearbeiten – Variante ${index + 1} entfernen`" @click="removeEditCampaignCreativeRow(index)">
                                     Variante entfernen
                                 </button>
                             </div>
@@ -2287,7 +2287,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
             <div class="p-2 sm:p-3">
                 <div class="flex items-start justify-between gap-4 pe-10">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ t('commerce.checkout.confirm') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ t('commerce.checkout.confirm') }}</p>
                         <h2 id="commerce-checkout-confirmation-title" class="mt-1 text-lg font-semibold text-primary">{{ checkoutConfirmationTitle }}</h2>
                         <p class="mt-2 text-sm text-secondary">
                             {{ checkoutConfirmationPrice }}
@@ -2301,9 +2301,9 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <input v-model="checkoutConfirmation.accepted" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
                     <span>
                         {{ ct('provider_terms') }}
-                        <Link :href="route('terms.show')" class="text-air-blue underline">{{ t('commerce.ui.terms') }}</Link>
+                        <Link :href="route('terms.show')" class="text-readable-accent underline">{{ t('commerce.ui.terms') }}</Link>
                         <span> · </span>
-                        <Link :href="route('legal.withdrawal')" class="text-air-blue underline">{{ ct('withdrawal') }}</Link>
+                        <Link :href="route('legal.withdrawal')" class="text-readable-accent underline">{{ ct('withdrawal') }}</Link>
                     </span>
                 </label>
 
@@ -2314,7 +2314,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     inline
                 />
 
-                <p v-if="checkoutError" class="mt-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
+                <p v-if="checkoutError" class="mt-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-readable-red" role="alert">
                     {{ checkoutError }}
                 </p>
 
@@ -2359,7 +2359,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         <div v-for="item in cartItems" :key="`checkout-${item.id}`" class="flex items-center gap-3">
                             <img v-if="item.product?.image_url" :src="item.product.image_url" :alt="item.product.title" width="48" height="48" loading="lazy" decoding="async" class="h-12 w-12 rounded-lg object-cover">
                             <div v-else class="flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-inputBg">
-                                <i class="las la-store text-xl text-air-blue"></i>
+                                <i class="las la-store text-xl text-readable-accent"></i>
                             </div>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold text-primary">{{ item.product?.title }}</p>
@@ -2396,7 +2396,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                     <span>{{ t('commerce.checkout.accept_terms') }}</span>
                 </label>
 
-                <p v-if="cartCheckoutForm.errors.accepted_terms || checkoutError" class="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">
+                <p v-if="cartCheckoutForm.errors.accepted_terms || checkoutError" class="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-readable-red" role="alert">
                     {{ cartCheckoutForm.errors.accepted_terms || checkoutError }}
                 </p>
 
@@ -2426,7 +2426,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                 <p class="mt-2 text-sm text-secondary">Die Kampagne wird erst nach Zahlung und Freigabe ausgespielt.</p>
                 <label class="mt-4 block text-sm font-bold text-primary">Zahlungsart<select v-model="adProvider" class="mt-1 w-full rounded-md border-border bg-inputBg text-primary"><option value="bank_transfer">Überweisung</option><option value="paypal">PayPal</option><option value="stripe">Karte</option></select></label>
                 <label class="mt-4 flex gap-2 text-sm text-secondary"><input v-model="adAcceptedTerms" type="checkbox"> AGB und Werberichtlinien akzeptieren</label>
-                <p v-if="campaignActionError" class="mt-3 text-sm text-danger" role="alert">{{ campaignActionError }}</p>
+                <p v-if="campaignActionError" class="mt-3 text-sm text-readable-red" role="alert">{{ campaignActionError }}</p>
                 <div class="mt-5 flex justify-end gap-2"><button type="button" class="min-h-10 rounded-md border border-border px-3 text-primary" @click="adPaymentCampaign = null">{{ ct('cancel') }}</button><button type="button" :disabled="!adAcceptedTerms" class="min-h-10 rounded-md bg-buttonPrimary px-4 font-bold text-buttonTextPrimary disabled:opacity-50" @click="payExistingCampaign">{{ ct('continue_paid') }}</button></div>
             </section>
         </Modal>

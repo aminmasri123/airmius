@@ -22,7 +22,7 @@ defineProps({
             <span
                 class="rounded-full border px-3 py-1 font-semibold"
                 :class="post.content_origin === 'ai'
-                    ? 'border-air-blue/40 bg-air-blue/10 text-air-blue'
+                    ? 'border-air-blue/40 bg-air-blue/10 text-readable-accent'
                     : 'border-border text-secondary'"
             >
                 {{ contentOriginLabel(post.content_origin) }}

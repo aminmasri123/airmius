@@ -51,7 +51,7 @@ const descriptionId = `confirm-action-description-${instanceId}`
         <div class="p-5">
             <div
                 class="flex h-11 w-11 items-center justify-center rounded-lg"
-                :class="danger ? 'bg-error/10 text-error' : 'bg-buttonPrimary/10 text-buttonPrimary'"
+                :class="danger ? 'bg-error/10 text-readable-red' : 'bg-buttonPrimary/10 text-readable-accent'"
             >
                 <i :class="danger ? 'las la-exclamation-triangle text-2xl' : 'las la-check-circle text-2xl'" aria-hidden="true"></i>
             </div>

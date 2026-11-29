@@ -67,7 +67,7 @@ const setAiMealImageInput = (element) => {
         <form class="rounded-2xl border border-border bg-card p-4 lg:p-5" @submit.prevent="emit('submit-meal')">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Mahlzeit') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Mahlzeit') }}</p>
                     <h2 class="mt-1 text-xl font-bold text-primary">{{ editingMealId ? tAuto('Mahlzeit bearbeiten') : tAuto('Schnell erfassen') }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ tAuto('Nur Name und Kalorien sind Pflicht. Details bleiben optional.') }}</p>
                 </div>
@@ -79,18 +79,18 @@ const setAiMealImageInput = (element) => {
             <section class="mt-4 rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                        <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('KI-Fotoanalyse') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('KI-Fotoanalyse') }}</p>
                         <h3 class="mt-1 text-base font-black text-primary">{{ tAuto('Kalorien aus Bild schützen') }}</h3>
                         <p class="mt-1 text-sm leading-6 text-secondary">
                             {{ tAuto('Bild wird verkleinert, EXIF wird entfernt. Ergebnis bleibt ein Vorschlag und muss von dir bestätigt werden.') }}
                         </p>
                     </div>
-                    <span class="shrink-0 rounded-full bg-card px-3 py-1 text-xs font-black text-air-blue">
+                    <span class="shrink-0 rounded-full bg-card px-3 py-1 text-xs font-black text-readable-accent">
                         {{ aiMealImageAvailable ? aiMealProviderLabel : tAuto('Pro-Funktion') }}
                     </span>
                 </div>
 
-                <p v-if="!aiMealImageAvailable" class="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm font-semibold text-warning">
+                <p v-if="!aiMealImageAvailable" class="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm font-semibold text-readable-amber">
                     {{ aiMealImageAccessReason }}
                 </p>
 
@@ -121,11 +121,11 @@ const setAiMealImageInput = (element) => {
                 </div>
 
                 <label class="mt-3 flex items-start gap-3 rounded-xl border border-border bg-card/70 p-3 text-sm text-secondary">
-                    <input v-model="aiMealConsentModel" type="checkbox" class="mt-1 rounded border-border bg-inputBg text-air-blue">
+                    <input v-model="aiMealConsentModel" type="checkbox" class="mt-1 rounded border-border bg-inputBg text-readable-accent">
                     <span>{{ tAuto('Ich möchte dieses Bild zur KI-Analyse senden. Es wird nur für den Vorschlag genutzt und nicht automatisch als Mahlzeit gespeichert.') }}</span>
                 </label>
 
-                <p v-if="aiMealError" class="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm font-semibold text-danger">
+                <p v-if="aiMealError" class="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm font-semibold text-readable-red">
                     {{ aiMealError }}
                 </p>
 
@@ -215,7 +215,7 @@ const setAiMealImageInput = (element) => {
                         <div v-for="(item, index) in mealForm.items" :key="index" class="grid gap-2 sm:grid-cols-[minmax(0,1fr),130px,auto]">
                             <input v-model="item.name" class="rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" :placeholder="tAuto('Lebensmittel')">
                             <input v-model="item.amount" class="rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" :placeholder="tAuto('Menge')">
-                            <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-danger hover:bg-danger/10" @click="emit('remove-item-row', index)">
+                            <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-readable-red hover:bg-danger/10" @click="emit('remove-item-row', index)">
                                 <i class="las la-trash"></i>
                             </button>
                         </div>
@@ -227,7 +227,7 @@ const setAiMealImageInput = (element) => {
                 </label>
             </div>
 
-            <div v-if="Object.keys(mealForm.errors).length" class="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
+            <div v-if="Object.keys(mealForm.errors).length" class="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red">
                 {{ tAuto('Bitte prüfe die Eingaben.') }}
             </div>
 
@@ -240,7 +240,7 @@ const setAiMealImageInput = (element) => {
             <section class="rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Suche') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Suche') }}</p>
                         <h2 class="mt-1 text-lg font-bold text-primary">{{ tAuto('Lebensmittel finden') }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ tAuto('Name oder Barcode suchen, dann übernehmen.') }}</p>
                     </div>
@@ -260,14 +260,14 @@ const setAiMealImageInput = (element) => {
                         </button>
                     </div>
                 </div>
-                <p v-if="foodLookupError" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger">
+                <p v-if="foodLookupError" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs font-semibold text-readable-red">
                     {{ foodLookupError }}
                 </p>
                 <div v-if="foodSearchResults.length" class="mt-3 space-y-2">
                     <article v-for="food in foodSearchResults" :key="food.code || food.title" class="flex gap-3 rounded-xl border border-border bg-card p-3">
                         <img v-if="food.image_url" :src="food.image_url" alt="" class="h-12 w-12 rounded-lg object-cover">
                         <div v-else class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-inputBg">
-                            <i class="las la-utensils text-xl text-air-blue"></i>
+                            <i class="las la-utensils text-xl text-readable-accent"></i>
                         </div>
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-bold text-primary">{{ food.title }}</p>
@@ -282,7 +282,7 @@ const setAiMealImageInput = (element) => {
             </section>
 
             <section class="rounded-2xl border border-border bg-card p-4">
-                <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Heute bisher') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Heute bisher') }}</p>
                 <div class="mt-3 grid grid-cols-2 gap-2">
                     <span class="rounded-xl border border-border bg-inputBg p-3 text-xs text-secondary"><b class="block text-lg text-primary">{{ formatNumber(todaySummary.calories || 0) }}</b>kcal</span>
                     <span class="rounded-xl border border-border bg-inputBg p-3 text-xs text-secondary"><b class="block text-lg text-primary">{{ formatNumber(todaySummary.protein_g || 0, 1) }} g</b>{{ tAuto('Protein') }}</span>

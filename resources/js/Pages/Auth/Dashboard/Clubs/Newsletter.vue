@@ -42,15 +42,15 @@ const send = async () => {
     <Head :title="`${$t('Newsletter')} – ${club.name}`" />
     <div class="mx-auto max-w-5xl space-y-6">
         <header>
-            <Link :href="route('auth.clubs.show', club.id)" class="text-sm font-bold text-air-blue hover:underline">← {{ $t('Zurück zum Verein') }}</Link>
-            <p class="mt-5 text-xs font-black uppercase tracking-[.18em] text-air-blue">{{ $t('Vereinskommunikation') }}</p>
+            <Link :href="route('auth.clubs.show', club.id)" class="text-sm font-bold text-readable-accent hover:underline">← {{ $t('Zurück zum Verein') }}</Link>
+            <p class="mt-5 text-xs font-black uppercase tracking-[.18em] text-readable-accent">{{ $t('Vereinskommunikation') }}</p>
             <h1 class="mt-2 text-3xl font-black text-primary">{{ $t('Newsletter') }}</h1>
             <p class="mt-2 max-w-3xl text-secondary">{{ $t('Versende Vereinsnews ausschließlich an bestätigte Empfänger. Abmeldungen und unzustellbare Adressen werden automatisch ausgeschlossen.') }}</p>
         </header>
 
         <section class="grid gap-3 sm:grid-cols-3">
-            <article class="rounded-2xl border border-border bg-card p-5"><p class="text-3xl font-black text-success">{{ counts.confirmed }}</p><p class="mt-1 text-sm text-secondary">{{ $t('Bestätigte Empfänger') }}</p></article>
-            <article class="rounded-2xl border border-border bg-card p-5"><p class="text-3xl font-black text-warning">{{ counts.pending }}</p><p class="mt-1 text-sm text-secondary">{{ $t('Bestätigung ausstehend') }}</p></article>
+            <article class="rounded-2xl border border-border bg-card p-5"><p class="text-3xl font-black text-readable-emerald">{{ counts.confirmed }}</p><p class="mt-1 text-sm text-secondary">{{ $t('Bestätigte Empfänger') }}</p></article>
+            <article class="rounded-2xl border border-border bg-card p-5"><p class="text-3xl font-black text-readable-amber">{{ counts.pending }}</p><p class="mt-1 text-sm text-secondary">{{ $t('Bestätigung ausstehend') }}</p></article>
             <article class="rounded-2xl border border-border bg-card p-5"><p class="text-3xl font-black text-secondary">{{ counts.unsubscribed }}</p><p class="mt-1 text-sm text-secondary">{{ $t('Abgemeldet') }}</p></article>
         </section>
 
@@ -64,9 +64,9 @@ const send = async () => {
                 <p v-if="!subscribers.total" class="py-4 text-secondary">{{ $t('Noch keine Newsletter-Anmeldungen vorhanden.') }}</p>
             </div>
             <nav class="mt-4 flex items-center justify-between gap-3" :aria-label="$t('Newsletter-Anmeldungen')">
-                <Link v-if="subscribers.prev_page_url" :href="subscribers.prev_page_url" preserve-scroll class="text-air-blue">{{ $t('Zurück') }}</Link>
+                <Link v-if="subscribers.prev_page_url" :href="subscribers.prev_page_url" preserve-scroll class="text-readable-accent">{{ $t('Zurück') }}</Link>
                 <span>{{ subscribers.current_page }} / {{ subscribers.last_page }}</span>
-                <Link v-if="subscribers.next_page_url" :href="subscribers.next_page_url" preserve-scroll class="text-air-blue">{{ $t('Weiter') }}</Link>
+                <Link v-if="subscribers.next_page_url" :href="subscribers.next_page_url" preserve-scroll class="text-readable-accent">{{ $t('Weiter') }}</Link>
             </nav>
         </section>
 
@@ -74,13 +74,13 @@ const send = async () => {
             <h2 class="text-xl font-black text-primary">{{ $t('Newsletter verfassen') }}</h2>
             <p class="mt-2 text-sm leading-6 text-secondary">{{ $t('Prüfe Betreff und Inhalt sorgfältig. Der Versand startet nach dem Klick unmittelbar und kann nicht zurückgerufen werden.') }}</p>
             <form class="mt-5 space-y-4" @submit.prevent="send">
-                <label class="block"><span class="text-sm font-bold text-primary">{{ $t('Betreff') }}</span><input v-model.trim="form.subject" required maxlength="180" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><span v-if="form.errors.subject" class="mt-1 block text-sm text-error">{{ form.errors.subject }}</span></label>
-                <label class="block"><span class="text-sm font-bold text-primary">{{ $t('Nachricht') }}</span><textarea v-model.trim="form.body" required maxlength="10000" rows="10" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></textarea><span v-if="form.errors.body" class="mt-1 block text-sm text-error">{{ form.errors.body }}</span></label>
+                <label class="block"><span class="text-sm font-bold text-primary">{{ $t('Betreff') }}</span><input v-model.trim="form.subject" required maxlength="180" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><span v-if="form.errors.subject" class="mt-1 block text-sm text-readable-red">{{ form.errors.subject }}</span></label>
+                <label class="block"><span class="text-sm font-bold text-primary">{{ $t('Nachricht') }}</span><textarea v-model.trim="form.body" required maxlength="10000" rows="10" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></textarea><span v-if="form.errors.body" class="mt-1 block text-sm text-readable-red">{{ form.errors.body }}</span></label>
                 <div class="rounded-xl border border-info/30 bg-info/10 p-4 text-sm leading-6 text-secondary"><strong class="text-primary">{{ $t('Datenschutz-Hinweis:') }}</strong> {{ $t('Empfängeradressen bleiben verborgen. Jede Nachricht enthält automatisch einen persönlichen Abmeldelink.') }}</div>
                 <button type="submit" class="w-full rounded-xl bg-buttonPrimary px-5 py-3 font-black text-buttonTextPrimary disabled:opacity-60 sm:w-auto" :disabled="form.processing || !counts.confirmed">
                     {{ form.processing ? $t('Wird versendet …') : $t('Jetzt an bestätigte Empfänger senden') }}
                 </button>
-                <p v-if="!counts.confirmed" class="text-sm text-warning">{{ $t('Noch keine bestätigten Empfänger vorhanden.') }}</p>
+                <p v-if="!counts.confirmed" class="text-sm text-readable-amber">{{ $t('Noch keine bestätigten Empfänger vorhanden.') }}</p>
             </form>
         </section>
 
@@ -89,7 +89,7 @@ const send = async () => {
             <div v-if="campaigns.length" class="mt-4 divide-y divide-border">
                 <article v-for="campaign in campaigns" :key="campaign.id" class="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div><p class="font-bold text-primary">{{ campaign.subject }}</p><p class="mt-1 text-sm text-secondary">{{ formatDate(campaign.sent_at || campaign.created_at) }}</p></div>
-                    <span class="w-fit rounded-full bg-success/10 px-3 py-1 text-xs font-bold text-success">{{ campaign.deliveries_count }} {{ $t('versendet') }}</span>
+                    <span class="w-fit rounded-full bg-success/10 px-3 py-1 text-xs font-bold text-readable-emerald">{{ campaign.deliveries_count }} {{ $t('versendet') }}</span>
                 </article>
             </div>
             <p v-else class="mt-4 text-sm text-secondary">{{ $t('Noch kein Newsletter versendet.') }}</p>

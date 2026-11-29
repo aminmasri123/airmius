@@ -183,7 +183,7 @@ const toneClass = (tone, active = false) => {
         <div class="rounded-lg border border-air-blue/30 bg-air-blue/10 p-4">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div class="min-w-0">
-                    <p class="text-xs font-bold uppercase tracking-wide text-air-blue">
+                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">
                         {{ $t('adminCommerce.assistant.eyebrow') }}
                     </p>
                     <h2 class="mt-1 text-lg font-bold text-primary sm:text-xl">
@@ -217,7 +217,7 @@ const toneClass = (tone, active = false) => {
             >
                 <span class="flex items-start justify-between gap-3">
                     <span>
-                        <i :class="[workflow.icon, 'text-2xl text-air-blue']"></i>
+                        <i :class="[workflow.icon, 'text-2xl text-readable-accent']"></i>
                         <span class="mt-2 block break-words text-sm font-bold text-primary">{{ workflow.title }}</span>
                     </span>
                     <span class="rounded-full bg-inputBg px-2 py-1 text-xs font-bold text-primary">{{ workflow.count }}</span>
@@ -229,11 +229,11 @@ const toneClass = (tone, active = false) => {
                         :key="`${workflow.key}-${step}`"
                         class="flex items-center gap-2 text-xs text-secondary"
                     >
-                        <i class="las la-check-circle text-success"></i>
+                        <i class="las la-check-circle text-readable-emerald"></i>
                         <span>{{ step }}</span>
                     </span>
                 </span>
-                <span class="mt-3 block text-xs font-bold text-air-blue">{{ $t('adminCommerce.assistant.openFlow') }}</span>
+                <span class="mt-3 block text-xs font-bold text-readable-accent">{{ $t('adminCommerce.assistant.openFlow') }}</span>
             </button>
         </div>
 
@@ -246,7 +246,7 @@ const toneClass = (tone, active = false) => {
                     class="inline-flex min-h-11 min-w-[10rem] items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold text-primary"
                     @click="emit('select-tab', workflow.tab)"
                 >
-                    <i :class="[workflow.icon, 'text-base text-air-blue']"></i>
+                    <i :class="[workflow.icon, 'text-base text-readable-accent']"></i>
                     <span class="truncate">{{ workflow.title }}</span>
                     <span class="rounded-full bg-muted px-2 py-0.5">{{ workflow.count }}</span>
                 </button>

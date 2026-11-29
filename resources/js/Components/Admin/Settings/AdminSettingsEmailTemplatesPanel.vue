@@ -22,7 +22,7 @@ const activeTemplate = computed(() => props.emailTemplates.find((template) => te
                     Bearbeite Betreff, Anrede, Inhalt und Buttontexte aller System-E-Mails.
                 </p>
             </div>
-            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-air-blue">
+            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-readable-accent">
                 {{ emailTemplates.length }} Vorlagen
             </span>
         </div>

@@ -12,7 +12,7 @@ const emit = defineEmits(['close', 'confirm'])
     <Modal :show="Boolean(target)" max-width="md" @close="emit('close')">
         <div v-if="target" class="space-y-4">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-error">Mitfahrer entfernen</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Mitfahrer entfernen</p>
                 <h2 class="mt-1 text-lg font-bold text-primary">
                     {{ target.member.name }}
                 </h2>

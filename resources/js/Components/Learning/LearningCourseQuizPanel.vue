@@ -22,7 +22,7 @@ defineEmits(['createQuiz', 'deleteQuiz'])
                         <span class="rounded-full bg-card px-2 py-1 text-xs font-semibold text-secondary">{{ quiz.pass_percent }}% Bestehen</span>
                     </div>
                     <p class="mt-3 text-xs text-secondary">{{ quiz.questions?.length || 0 }} Fragen</p>
-                    <button type="button" class="mt-3 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-error" @click="$emit('deleteQuiz', quiz)">
+                    <button type="button" class="mt-3 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="$emit('deleteQuiz', quiz)">
                         Quiz löschen
                     </button>
                 </div>

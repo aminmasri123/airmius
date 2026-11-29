@@ -56,7 +56,7 @@ defineEmits(['close', 'create'])
                             placeholder="z. B. Fußball"
                         >
 
-                        <span v-if="form.errors.name" class="text-sm text-error">
+                        <span v-if="form.errors.name" class="text-sm text-readable-red">
                             {{ form.errors.name }}
                         </span>
                     </label>
@@ -68,7 +68,7 @@ defineEmits(['close', 'create'])
 
                         <input v-model="form.slug" type="text" placeholder="optional" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary">
 
-                        <span v-if="form.errors.slug" class="text-sm text-error">
+                        <span v-if="form.errors.slug" class="text-sm text-readable-red">
                             {{ form.errors.slug }}
                         </span>
                     </label>
@@ -96,7 +96,7 @@ defineEmits(['close', 'create'])
                     </label>
 
                     <label class="flex items-center gap-3 rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary">
-                        <input v-model="form.is_active" type="checkbox" class="rounded border-border text-buttonPrimary focus:ring-buttonPrimary">
+                        <input v-model="form.is_active" type="checkbox" class="rounded border-border text-readable-accent focus:ring-buttonPrimary">
 
                         Aktiv in Auswahlfeldern anzeigen
                     </label>

@@ -585,14 +585,14 @@ onMounted(() => {
     <div class="mx-auto max-w-6xl space-y-6">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <Link :href="route('auth.events.index')" class="text-sm font-semibold text-air-blue hover:underline">
+                <Link :href="route('auth.events.index')" class="text-sm font-semibold text-readable-accent hover:underline">
                     {{ $t('Zurück zu Events') }}
                 </Link>
                 <h1 class="mt-2 text-3xl font-bold text-primary">{{ event.title }}</h1>
                 <p class="mt-2">
                     <span
                         class="rounded-full px-2 py-1 text-xs font-semibold"
-                        :class="event.status === 'cancelled' ? 'bg-error/10 text-error' : 'bg-success/10 text-success'"
+                        :class="event.status === 'cancelled' ? 'bg-error/10 text-readable-red' : 'bg-success/10 text-readable-emerald'"
                     >
                         {{ eventStatusLabels[event.status || 'scheduled'] || event.status }}
                     </span>
@@ -646,7 +646,7 @@ onMounted(() => {
                 <button
                     v-if="can.cancel && event.status !== 'cancelled'"
                     type="button"
-                    class="rounded-lg border border-warning/40 px-4 py-2 text-sm font-semibold text-warning hover:bg-warning/10"
+                    class="rounded-lg border border-warning/40 px-4 py-2 text-sm font-semibold text-readable-amber hover:bg-warning/10"
                     @click="showCancelModal = true"
                 >
                     <i class="las la-calendar-times mr-1"></i>
@@ -655,7 +655,7 @@ onMounted(() => {
                 <button
                     v-if="can.delete"
                     type="button"
-                    class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                    class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                     @click="showDeleteModal = true"
                 >
                     <i class="las la-trash mr-1"></i>
@@ -665,7 +665,7 @@ onMounted(() => {
         </div>
 
         <section class="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-            <div v-if="event.status === 'cancelled'" class="rounded-lg border border-error/40 bg-error/10 p-4 text-error lg:col-span-2">
+            <div v-if="event.status === 'cancelled'" class="rounded-lg border border-error/40 bg-error/10 p-4 text-readable-red lg:col-span-2">
                 <p class="font-semibold">{{ $t('Dieses Event wurde abgesagt.') }}</p>
                 <p v-if="event.cancellation_reason" class="mt-1 text-sm">{{ event.cancellation_reason }}</p>
                 <p v-if="event.cancelled_by" class="mt-1 text-xs text-secondary">
@@ -689,7 +689,7 @@ onMounted(() => {
                     </div>
 
                     <div v-if="event.sport_route_reference" class="rounded-lg border border-buttonPrimary/30 bg-buttonPrimary/5 p-4 md:col-span-2">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-buttonPrimary">{{ $t('events.route.label') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ $t('events.route.label') }}</p>
                         <div class="mt-2 flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <p class="font-semibold text-primary">{{ event.sport_route_reference.title }}</p>
@@ -803,23 +803,23 @@ onMounted(() => {
                 <section class="rounded-lg border border-border bg-card p-5">
                     <h2 class="text-lg font-semibold text-primary">{{ $t('Teilnahme') }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ capacityLabel }}</p>
-                    <p v-if="attendanceError" class="mt-3 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm font-semibold text-error">
+                    <p v-if="attendanceError" class="mt-3 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red">
                         {{ attendanceError }}
                     </p>
                     <div class="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-                        <div class="rounded-lg bg-success/10 p-3 text-success">
+                        <div class="rounded-lg bg-success/10 p-3 text-readable-emerald">
                             <p class="text-2xl font-bold">{{ yesCount }}</p>
                             <p class="text-xs font-semibold">{{ $t('events.rsvp.yes') }}</p>
                         </div>
-                        <div class="rounded-lg bg-warning/10 p-3 text-warning">
+                        <div class="rounded-lg bg-warning/10 p-3 text-readable-amber">
                             <p class="text-2xl font-bold">{{ lateCount }}</p>
                             <p class="text-xs font-semibold">{{ $t('Verspätet') }}</p>
                         </div>
-                        <div class="rounded-lg bg-air-blue/10 p-3 text-air-blue">
+                        <div class="rounded-lg bg-air-blue/10 p-3 text-readable-accent">
                             <p class="text-2xl font-bold">{{ maybeCount }}</p>
                             <p class="text-xs font-semibold">{{ $t('events.rsvp.maybe') }}</p>
                         </div>
-                        <div class="rounded-lg bg-error/10 p-3 text-error">
+                        <div class="rounded-lg bg-error/10 p-3 text-readable-red">
                             <p class="text-2xl font-bold">{{ noCount }}</p>
                             <p class="text-xs font-semibold">{{ $t('events.rsvp.no') }}</p>
                         </div>
@@ -883,13 +883,13 @@ onMounted(() => {
                         <button
                             v-if="!event.completed_at"
                             type="button"
-                            class="w-full rounded-lg border border-success px-4 py-2 text-sm font-semibold text-success hover:bg-success/10 disabled:opacity-50"
+                            class="w-full rounded-lg border border-success px-4 py-2 text-sm font-semibold text-readable-emerald hover:bg-success/10 disabled:opacity-50"
                             :disabled="attendanceFinalizing || bulkAttendanceSaving"
                             @click="finalizeAttendance"
                         >
                             {{ attendanceFinalizing ? $t('Wird abgeschlossen...') : $t('Training abschließen') }}
                         </button>
-                        <p v-else class="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-sm font-semibold text-success">
+                        <p v-else class="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-sm font-semibold text-readable-emerald">
                             {{ $t('Anwesenheit geprüft und Training abgeschlossen') }}
                         </p>
                     </form>
@@ -921,10 +921,10 @@ onMounted(() => {
                         >
                             {{ checkInSubmitting ? 'Prüfe...' : 'Mitglied einchecken' }}
                         </button>
-                        <p v-if="checkInMessage" class="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs font-semibold text-success">
+                        <p v-if="checkInMessage" class="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs font-semibold text-readable-emerald">
                             {{ checkInMessage }}
                         </p>
-                        <p v-if="checkInError" class="rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
+                        <p v-if="checkInError" class="rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
                             {{ checkInError }}
                         </p>
                     </div>
@@ -946,7 +946,7 @@ onMounted(() => {
                 </button>
             </div>
 
-            <p v-if="penaltyError" class="mt-4 rounded-lg border border-error/40 bg-error/10 p-3 text-sm font-semibold text-error">
+            <p v-if="penaltyError" class="mt-4 rounded-lg border border-error/40 bg-error/10 p-3 text-sm font-semibold text-readable-red">
                 {{ penaltyError }}
             </p>
 
@@ -1020,7 +1020,7 @@ onMounted(() => {
                                     <button type="button" class="rounded-lg bg-buttonPrimary px-3 py-1 text-xs font-bold text-buttonTextPrimary" @click="markEventPenaltyPaid(fee)">
                                         Bezahlt
                                     </button>
-                                    <button type="button" class="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-secondary hover:text-error" @click="cancelEventPenalty(fee)">
+                                    <button type="button" class="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-secondary hover:text-readable-red" @click="cancelEventPenalty(fee)">
                                         Storno
                                     </button>
                                 </div>
@@ -1077,7 +1077,7 @@ onMounted(() => {
                                 {{ routeEndpointsLabel(selectedEditRoute) }}
                             </p>
                             <p class="mt-2 text-xs leading-relaxed text-secondary">{{ $t('events.route.share_hint') }}</p>
-                            <p v-if="editForm.errors.sport_route_id" class="mt-2 text-sm text-error">{{ editForm.errors.sport_route_id }}</p>
+                            <p v-if="editForm.errors.sport_route_id" class="mt-2 text-sm text-readable-red">{{ editForm.errors.sport_route_id }}</p>
                         </div>
 
                         <div v-if="editForm.type === 'training'" class="rounded-lg border border-border bg-inputBg p-4 md:col-span-2">
@@ -1088,13 +1088,13 @@ onMounted(() => {
                                     {{ session.title }}{{ session.duration_minutes ? ` · ${session.duration_minutes} Min.` : '' }}
                                 </option>
                             </select>
-                            <p v-if="editForm.errors.training_session_id" class="mt-2 text-sm text-error">{{ editForm.errors.training_session_id }}</p>
+                            <p v-if="editForm.errors.training_session_id" class="mt-2 text-sm text-readable-red">{{ editForm.errors.training_session_id }}</p>
                         </div>
 
                         <div class="md:col-span-2">
                             <label class="text-sm font-semibold text-primary" for="edit-title">{{ $t('events.fields.title') }}</label>
                             <input id="edit-title" v-model="editForm.title" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
-                            <p v-if="editForm.errors.title" class="mt-1 text-sm text-error">{{ editForm.errors.title }}</p>
+                            <p v-if="editForm.errors.title" class="mt-1 text-sm text-readable-red">{{ editForm.errors.title }}</p>
                         </div>
 
                         <div>
@@ -1125,25 +1125,25 @@ onMounted(() => {
                                 <option value="">{{ $t('events.none.team') }}</option>
                                 <option v-for="team in filteredTeams" :key="team.id" :value="team.id">{{ team.name }}</option>
                             </select>
-                            <p v-if="editForm.errors.team_id" class="mt-1 text-sm text-error">{{ editForm.errors.team_id }}</p>
+                            <p v-if="editForm.errors.team_id" class="mt-1 text-sm text-readable-red">{{ editForm.errors.team_id }}</p>
                         </div>
 
                         <div>
                             <label class="text-sm font-semibold text-primary" for="edit-start">{{ $t('events.fields.start') }}</label>
                             <input id="edit-start" v-model="editForm.start_time" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
-                            <p v-if="editForm.errors.start_time" class="mt-1 text-sm text-error">{{ editForm.errors.start_time }}</p>
+                            <p v-if="editForm.errors.start_time" class="mt-1 text-sm text-readable-red">{{ editForm.errors.start_time }}</p>
                         </div>
 
                         <div>
                             <label class="text-sm font-semibold text-primary" for="edit-end">{{ $t('events.fields.end') }}</label>
                             <input id="edit-end" v-model="editForm.end_time" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                            <p v-if="editForm.errors.end_time" class="mt-1 text-sm text-error">{{ editForm.errors.end_time }}</p>
+                            <p v-if="editForm.errors.end_time" class="mt-1 text-sm text-readable-red">{{ editForm.errors.end_time }}</p>
                         </div>
 
                         <div>
                             <label class="text-sm font-semibold text-primary" for="edit-reminder">{{ $t('events.fields.reminder') }}</label>
                             <input id="edit-reminder" v-model="editForm.reminder_at" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                            <p v-if="editForm.errors.reminder_at" class="mt-1 text-sm text-error">{{ editForm.errors.reminder_at }}</p>
+                            <p v-if="editForm.errors.reminder_at" class="mt-1 text-sm text-readable-red">{{ editForm.errors.reminder_at }}</p>
                         </div>
 
                         <div>
@@ -1156,7 +1156,7 @@ onMounted(() => {
                         <div>
                             <label class="text-sm font-semibold text-primary" for="edit-recurrence-end">{{ $t('events.fields.recurrence_end') }}</label>
                             <input id="edit-recurrence-end" v-model="editForm.recurrence_ends_at" type="date" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                            <p v-if="editForm.errors.recurrence_ends_at" class="mt-1 text-sm text-error">{{ editForm.errors.recurrence_ends_at }}</p>
+                            <p v-if="editForm.errors.recurrence_ends_at" class="mt-1 text-sm text-readable-red">{{ editForm.errors.recurrence_ends_at }}</p>
                         </div>
 
                         <div v-if="['weekly', 'biweekly'].includes(editForm.recurring)" class="md:col-span-2">
@@ -1175,7 +1175,7 @@ onMounted(() => {
                                     {{ day.label }}
                                 </button>
                             </div>
-                            <p v-if="editForm.errors.recurrence_days" class="mt-1 text-sm text-error">{{ editForm.errors.recurrence_days }}</p>
+                            <p v-if="editForm.errors.recurrence_days" class="mt-1 text-sm text-readable-red">{{ editForm.errors.recurrence_days }}</p>
                         </div>
 
                         <div class="md:col-span-2">
@@ -1212,7 +1212,7 @@ onMounted(() => {
                             <label class="text-sm font-semibold text-primary" for="edit-max-participants">{{ $t('Maximale Teilnehmerzahl') }}</label>
                             <input id="edit-max-participants" v-model="editForm.max_participants" type="number" min="1" max="100000" inputmode="numeric" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="$t('Leer lassen = unbegrenzt')" />
                             <p class="mt-1 text-xs text-secondary">{{ $t('Nur Zusagen zählen gegen diese Grenze. Vielleicht und Absagen bleiben möglich.') }}</p>
-                            <p v-if="editForm.errors.max_participants" class="mt-1 text-sm text-error">{{ editForm.errors.max_participants }}</p>
+                            <p v-if="editForm.errors.max_participants" class="mt-1 text-sm text-readable-red">{{ editForm.errors.max_participants }}</p>
                         </div>
 
                         <label class="flex items-start gap-3 rounded-lg border border-border bg-inputBg p-4 text-sm md:col-span-2" :class="editForm.visibility === 'private' && editForm.team_id ? 'text-primary' : 'opacity-60'">
@@ -1241,7 +1241,7 @@ onMounted(() => {
                         </div>
                     </div>
 
-                    <div v-if="editForm.errors.authorization" class="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+                    <div v-if="editForm.errors.authorization" class="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-readable-amber">
                         {{ editForm.errors.authorization }}
                     </div>
 
@@ -1274,7 +1274,7 @@ onMounted(() => {
                     class="mt-1 w-full resize-none rounded-lg border border-border bg-inputBg px-3 py-3 text-primary placeholder-secondary focus:border-borderHover focus:ring-borderHover"
                     :placeholder="$t('Optionaler Grund')"
                 />
-                <p v-if="cancelForm.errors.reason" class="mt-1 text-sm text-error">{{ cancelForm.errors.reason }}</p>
+                <p v-if="cancelForm.errors.reason" class="mt-1 text-sm text-readable-red">{{ cancelForm.errors.reason }}</p>
 
                 <div class="mt-5 flex justify-end gap-3">
                     <button type="button" class="rounded-lg border border-border px-4 py-2 text-primary hover:bg-muted" @click="showCancelModal = false">

@@ -111,23 +111,23 @@ onMounted(() => {
                     :aria-label="entity.name"
                 ></div>
                 <div class="p-6 md:p-9">
-                    <Link :href="backRoute" class="inline-flex items-center gap-2 text-sm font-bold text-buttonPrimary hover:underline">
+                    <Link :href="backRoute" class="inline-flex items-center gap-2 text-sm font-bold text-readable-accent hover:underline">
                         <i class="las la-arrow-left rtl:rotate-180" aria-hidden="true"></i>
                         {{ t('public_discovery.common.back') }}
                     </Link>
                     <div class="mt-5 flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
                         <div class="flex min-w-0 items-start gap-4">
                             <img v-if="kind === 'club' && entity.logo_url" :src="entity.logo_url" :alt="entity.name" decoding="async" fetchpriority="high" class="h-20 w-20 rounded-2xl border border-border bg-bg object-cover">
-                            <span v-else class="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-buttonPrimary/10 text-buttonPrimary">
+                            <span v-else class="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-buttonPrimary/10 text-readable-accent">
                                 <i :class="kind === 'event' ? 'las la-calendar-alt' : (kind === 'city' ? 'las la-city' : 'las la-running')" class="text-3xl" aria-hidden="true"></i>
                             </span>
                             <div class="min-w-0">
-                                <p class="text-xs font-black uppercase tracking-[0.18em] text-buttonPrimary">{{ t(`public_discovery.${kind}.eyebrow`) }}</p>
+                                <p class="text-xs font-black uppercase tracking-[0.18em] text-readable-accent">{{ t(`public_discovery.${kind}.eyebrow`) }}</p>
                                 <h1 class="mt-2 break-words font-heading text-3xl font-black leading-tight sm:text-5xl">{{ title }}</h1>
                                 <p class="mt-3 max-w-3xl text-sm leading-7 text-secondary sm:text-base">{{ subtitle }}</p>
                             </div>
                         </div>
-                        <span v-if="kind === 'club' && entity.is_official" class="w-fit rounded-full bg-success/15 px-3 py-1.5 text-xs font-black text-success">
+                        <span v-if="kind === 'club' && entity.is_official" class="w-fit rounded-full bg-success/15 px-3 py-1.5 text-xs font-black text-readable-emerald">
                             {{ t('public_discovery.common.verified') }}
                         </span>
                     </div>
@@ -144,23 +144,23 @@ onMounted(() => {
             <section v-if="kind === 'club'" class="mx-auto mt-10 max-w-6xl rounded-3xl border border-air-blue/30 bg-card p-6 sm:p-8">
                 <div class="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,.8fr)] lg:items-start">
                     <div>
-                        <p class="text-xs font-black uppercase tracking-[.18em] text-air-blue">{{ t('public_discovery.newsletter.eyebrow') }}</p>
+                        <p class="text-xs font-black uppercase tracking-[.18em] text-readable-accent">{{ t('public_discovery.newsletter.eyebrow') }}</p>
                         <h2 class="mt-2 text-2xl font-black">{{ t('public_discovery.newsletter.title') }}</h2>
                         <p class="mt-3 max-w-2xl text-sm leading-7 text-secondary">{{ t('public_discovery.newsletter.description') }}</p>
                         <ul class="mt-4 space-y-2 text-sm text-secondary">
-                            <li class="flex gap-2"><i class="las la-check text-success" aria-hidden="true"></i>{{ t('public_discovery.newsletter.double_opt_in') }}</li>
-                            <li class="flex gap-2"><i class="las la-check text-success" aria-hidden="true"></i>{{ t('public_discovery.newsletter.private_recipients') }}</li>
-                            <li class="flex gap-2"><i class="las la-check text-success" aria-hidden="true"></i>{{ t('public_discovery.newsletter.unsubscribe_note') }}</li>
+                            <li class="flex gap-2"><i class="las la-check text-readable-emerald" aria-hidden="true"></i>{{ t('public_discovery.newsletter.double_opt_in') }}</li>
+                            <li class="flex gap-2"><i class="las la-check text-readable-emerald" aria-hidden="true"></i>{{ t('public_discovery.newsletter.private_recipients') }}</li>
+                            <li class="flex gap-2"><i class="las la-check text-readable-emerald" aria-hidden="true"></i>{{ t('public_discovery.newsletter.unsubscribe_note') }}</li>
                         </ul>
                     </div>
                     <div v-if="newsletterStatus === 'confirmed'" class="rounded-2xl border border-success/30 bg-success/10 p-5" role="status">
-                        <p class="font-black text-success">{{ t('public_discovery.newsletter.confirmed_title') }}</p>
+                        <p class="font-black text-readable-emerald">{{ t('public_discovery.newsletter.confirmed_title') }}</p>
                         <p class="mt-2 text-sm leading-6 text-secondary">{{ t('public_discovery.newsletter.confirmed_description') }}</p>
                     </div>
                     <div v-else-if="newsletterStatus === 'pending'" class="rounded-2xl border border-air-blue/30 bg-air-blue/10 p-5" role="status">
-                        <p class="font-black text-air-blue">{{ t('public_discovery.newsletter.pending_title') }}</p>
+                        <p class="font-black text-readable-accent">{{ t('public_discovery.newsletter.pending_title') }}</p>
                         <p class="mt-2 text-sm leading-6 text-secondary">{{ t('public_discovery.newsletter.pending_description') }}</p>
-                        <button type="button" class="mt-4 text-sm font-bold text-air-blue hover:underline" @click="useAnotherNewsletterEmail">{{ t('public_discovery.newsletter.use_another_email') }}</button>
+                        <button type="button" class="mt-4 text-sm font-bold text-readable-accent hover:underline" @click="useAnotherNewsletterEmail">{{ t('public_discovery.newsletter.use_another_email') }}</button>
                     </div>
                     <form v-else class="space-y-3 rounded-2xl border border-border bg-bg p-5" @submit.prevent="subscribeNewsletter">
                         <div>
@@ -170,11 +170,11 @@ onMounted(() => {
                         <div>
                             <label class="block text-sm font-bold" for="club-newsletter-email">{{ t('public_discovery.newsletter.email') }}</label>
                             <input id="club-newsletter-email" v-model.trim="newsletterForm.email" required type="email" maxlength="255" autocomplete="email" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :aria-describedby="newsletterForm.errors.email ? 'club-newsletter-email-error' : undefined">
-                            <span v-if="newsletterForm.errors.email" id="club-newsletter-email-error" class="mt-1 block text-sm text-error" role="alert">{{ newsletterForm.errors.email }}</span>
+                            <span v-if="newsletterForm.errors.email" id="club-newsletter-email-error" class="mt-1 block text-sm text-readable-red" role="alert">{{ newsletterForm.errors.email }}</span>
                         </div>
                         <input v-model="newsletterForm.website" type="text" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" :aria-label="t('public_discovery.newsletter.website_honeypot')">
                         <label class="flex items-start gap-3 text-sm leading-6 text-secondary"><input v-model="newsletterForm.privacy_consent" required type="checkbox" class="mt-1 rounded border-border bg-inputBg" :aria-describedby="newsletterForm.errors.privacy_consent ? 'club-newsletter-consent-error' : undefined"><span>{{ t('public_discovery.newsletter.consent') }}</span></label>
-                        <span v-if="newsletterForm.errors.privacy_consent" id="club-newsletter-consent-error" class="block text-sm text-error" role="alert">{{ newsletterForm.errors.privacy_consent }}</span>
+                        <span v-if="newsletterForm.errors.privacy_consent" id="club-newsletter-consent-error" class="block text-sm text-readable-red" role="alert">{{ newsletterForm.errors.privacy_consent }}</span>
                         <button type="submit" class="w-full rounded-xl bg-buttonPrimary px-4 py-3 font-black text-buttonTextPrimary disabled:opacity-60" :disabled="newsletterForm.processing">
                             {{ newsletterForm.processing ? t('public_discovery.newsletter.sending') : t('public_discovery.newsletter.submit') }}
                         </button>
@@ -190,11 +190,11 @@ onMounted(() => {
                 <article class="surface-card p-5">
                     <p class="text-xs font-bold uppercase text-secondary">{{ t('public_discovery.common.location') }}</p>
                     <p class="mt-2 font-bold">{{ entity.location || entity.location_city || t('public_discovery.common.not_specified') }}</p>
-                    <Link v-if="entity.city_url" :href="entity.city_url" class="mt-1 inline-block text-sm text-buttonPrimary hover:underline">{{ entity.location_city }}</Link>
+                    <Link v-if="entity.city_url" :href="entity.city_url" class="mt-1 inline-block text-sm text-readable-accent hover:underline">{{ entity.location_city }}</Link>
                 </article>
                 <article class="surface-card p-5">
                     <p class="text-xs font-bold uppercase text-secondary">{{ t('public_discovery.common.organizer') }}</p>
-                    <Link v-if="entity.club" :href="entity.club.detail_url" class="mt-2 block font-bold text-buttonPrimary hover:underline">{{ entity.team?.name || entity.club.name }}</Link>
+                    <Link v-if="entity.club" :href="entity.club.detail_url" class="mt-2 block font-bold text-readable-accent hover:underline">{{ entity.team?.name || entity.club.name }}</Link>
                     <p v-else class="mt-2 font-bold">Airmius</p>
                 </article>
                 <article class="surface-card p-5">
@@ -210,7 +210,7 @@ onMounted(() => {
                     <Link v-for="club in clubs" :key="club.id" :href="club.detail_url" class="surface-card p-5 transition hover:border-buttonPrimary/50">
                         <div class="flex items-start gap-3">
                             <img v-if="club.logo_url" :src="club.logo_url" :alt="club.name" loading="lazy" decoding="async" class="h-12 w-12 rounded-xl border border-border object-cover">
-                            <span v-else class="grid h-12 w-12 place-items-center rounded-xl bg-buttonPrimary/10 text-buttonPrimary"><i class="las la-shield-alt text-xl"></i></span>
+                            <span v-else class="grid h-12 w-12 place-items-center rounded-xl bg-buttonPrimary/10 text-readable-accent"><i class="las la-shield-alt text-xl"></i></span>
                             <div>
                                 <h3 class="font-black">{{ club.name }}</h3>
                                 <p class="mt-1 text-sm text-secondary">{{ sportLabel(club.sport_type) }} · {{ club.city || t('public_discovery.common.location_open') }}</p>
@@ -224,7 +224,7 @@ onMounted(() => {
                 <h2 class="text-2xl font-black">{{ t('public_discovery.club.teams_title') }}</h2>
                 <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     <article v-for="team in teams" :key="team.id" class="surface-card p-5">
-                        <p class="text-xs font-bold uppercase tracking-wide text-buttonPrimary">{{ sportLabel(team.sport_type) }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ sportLabel(team.sport_type) }}</p>
                         <h3 class="mt-2 text-lg font-black">{{ team.name }}</h3>
                     </article>
                 </div>
@@ -236,7 +236,7 @@ onMounted(() => {
                     <article v-for="membership in membership_types" :key="membership.id" class="surface-card p-5">
                         <h3 class="text-lg font-black">{{ membership.name }}</h3>
                         <p v-if="membership.description" class="mt-2 text-sm leading-6 text-secondary">{{ membership.description }}</p>
-                        <p class="mt-4 font-black text-buttonPrimary">
+                        <p class="mt-4 font-black text-readable-accent">
                             <template v-if="membership.amount !== null && membership.amount !== undefined">{{ formatMoney(membership.amount) }} / {{ intervalLabel(membership.billing_interval) }}</template>
                             <template v-else>{{ t('public_discovery.club.contribution_on_request') }}</template>
                         </p>
@@ -248,7 +248,7 @@ onMounted(() => {
                 <h2 class="text-2xl font-black">{{ t(`public_discovery.${kind}.events_title`) }}</h2>
                 <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <Link v-for="event in events" :key="event.id" :href="event.detail_url" class="surface-card p-5 transition hover:border-buttonPrimary/50">
-                        <p class="text-xs font-black uppercase tracking-wide text-buttonPrimary">{{ typeLabel(event.type) }}</p>
+                        <p class="text-xs font-black uppercase tracking-wide text-readable-accent">{{ typeLabel(event.type) }}</p>
                         <h3 class="mt-2 text-lg font-black">{{ event.title }}</h3>
                         <p class="mt-3 text-sm text-secondary">{{ formatDate(event.start_time) }}</p>
                         <p class="mt-1 text-sm text-secondary">{{ event.location_city || event.location || t('public_discovery.common.not_specified') }}</p>

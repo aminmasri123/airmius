@@ -45,7 +45,7 @@ defineEmits(['close', 'submit'])
                 <label class="block">
                     <span class="text-sm font-semibold text-primary">{{ t('outfit_ui.description') }}</span>
                     <textarea v-model="issueForm.issue_description" rows="4" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Was ist passiert? Welche Artikel sind betroffen?"></textarea>
-                    <span v-if="issueForm.errors.issue_description" class="mt-1 block text-xs text-red-300">{{ issueForm.errors.issue_description }}</span>
+                    <span v-if="issueForm.errors.issue_description" class="mt-1 block text-xs text-readable-red">{{ issueForm.errors.issue_description }}</span>
                 </label>
 
                 <label class="block">

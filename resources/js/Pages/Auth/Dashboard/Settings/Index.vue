@@ -1324,10 +1324,10 @@ const integrationStatusLabel = (status) => settingsText(`integrations.statuses.$
 }[status] || status))
 
 const integrationStatusClass = (status) => ({
-    connected: 'border-success/40 bg-success/15 text-success',
-    native_ready: 'border-air-blue/40 bg-air-blue/15 text-air-blue',
-    requested: 'border-warning/40 bg-warning/15 text-warning',
-    error: 'border-danger/40 bg-danger/15 text-danger',
+    connected: 'border-success/40 bg-success/15 text-readable-emerald',
+    native_ready: 'border-air-blue/40 bg-air-blue/15 text-readable-accent',
+    requested: 'border-warning/40 bg-warning/15 text-readable-amber',
+    error: 'border-danger/40 bg-danger/15 text-readable-red',
 }[status] || 'border-border bg-muted text-secondary')
 
 const integrationProviderActionLabel = (provider) => provider.status === 'live_oauth'
@@ -1631,8 +1631,8 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
             v-if="$page.props.flash?.success || $page.props.flash?.error"
             class="rounded-lg border px-4 py-3 text-sm font-semibold"
             :class="$page.props.flash?.success
-                ? 'border-success/30 bg-success/10 text-success'
-                : 'border-error/30 bg-error/10 text-error'"
+                ? 'border-success/30 bg-success/10 text-readable-emerald'
+                : 'border-error/30 bg-error/10 text-readable-red'"
         >
             {{ $page.props.flash?.success || $page.props.flash?.error }}
         </div>
@@ -1660,12 +1660,12 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
             role="status"
             aria-live="polite"
         >
-            <i class="las la-spinner animate-spin text-lg text-air-blue" aria-hidden="true"></i>
+            <i class="las la-spinner animate-spin text-lg text-readable-accent" aria-hidden="true"></i>
             {{ t('search.loading') }}
         </div>
         <div
             v-else-if="failedTab"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-error"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-readable-red"
             role="alert"
         >
             <span>{{ t('global_feedback.unexpected') }}</span>
@@ -1684,7 +1684,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
             <section class="surface-card p-5">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ sportProfileText('eyebrow', 'KI-Trainingspläne') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ sportProfileText('eyebrow', 'KI-Trainingspläne') }}</p>
                         <h2 class="mt-1 text-xl font-semibold text-primary">{{ sportProfileText('title', 'Sportprofil & Leistungsdaten') }}</h2>
                         <p class="mt-2 max-w-3xl text-sm text-secondary">
                             {{ sportProfileText('subtitle', 'Diese Daten machen KI-Pläne persönlicher und sicherer. Airmius nutzt sie für Pace, Umfang, Regeneration, Verletzungsrisiko und realistische Steigerung.') }}
@@ -1699,8 +1699,8 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     v-if="sportProfileNotice"
                     class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
                     :class="sportProfileNotice.type === 'success'
-                        ? 'border-success/30 bg-success/10 text-success'
-                        : 'border-error/30 bg-error/10 text-error'"
+                        ? 'border-success/30 bg-success/10 text-readable-emerald'
+                        : 'border-error/30 bg-error/10 text-readable-red'"
                 >
                     {{ sportProfileNotice.message }}
                 </div>
@@ -1749,7 +1749,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                             <span class="block font-semibold text-primary">{{ profile.sport.name }}</span>
                                             <span class="text-xs text-secondary">{{ profile.group }}{{ profile.sport.category ? ` · ${profile.sport.category}` : '' }}</span>
                                         </span>
-                                        <i class="las la-plus text-lg text-air-blue"></i>
+                                        <i class="las la-plus text-lg text-readable-accent"></i>
                                     </button>
                                     <p v-if="!filteredAvailableSportProfiles.length" class="px-3 py-4 text-sm text-secondary">
                                         {{ sportProfileText('no_sport_found', 'Keine Sportart gefunden.') }}
@@ -1798,7 +1798,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                 <span class="truncate text-sm font-semibold">{{ profile.sport.name }}</span>
                                 <span
                                     class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold"
-                                    :class="profile.readiness.ready ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'"
+                                    :class="profile.readiness.ready ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-warning/30 bg-warning/10 text-readable-amber'"
                                 >
                                     {{ profile.readiness.score }}%
                                 </span>
@@ -1824,7 +1824,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             </div>
                             <span
                                 class="inline-flex items-center justify-center rounded-full border px-3 py-1 text-xs font-semibold"
-                                :class="profile.readiness.ready ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'"
+                                :class="profile.readiness.ready ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-warning/30 bg-warning/10 text-readable-amber'"
                             >
                                 {{ profile.readiness.score }}%
                             </span>
@@ -1832,7 +1832,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 
                         <button
                             type="button"
-                            class="mt-4 rounded-xl border border-error/30 px-3 py-2 text-xs font-semibold text-error hover:bg-error/10"
+                            class="mt-4 rounded-xl border border-error/30 px-3 py-2 text-xs font-semibold text-readable-red hover:bg-error/10"
                             :disabled="savingSportProfileId === profile.sport.id"
                             @click="openSportProfileRemoveModal(profile)"
                         >
@@ -1840,16 +1840,16 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                         </button>
 
                         <div v-if="profile.readiness.missing?.length" class="mt-4 rounded-xl border border-warning/30 bg-warning/10 p-3">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-warning">{{ sportProfileText('missing_title', 'Fehlt noch') }}</p>
-                            <div class="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-warning">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-amber">{{ sportProfileText('missing_title', 'Fehlt noch') }}</p>
+                            <div class="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-readable-amber">
                                 <span v-for="field in profile.readiness.missing" :key="field.key" class="rounded-full bg-bg px-2.5 py-1">
                                     {{ sportMetricLabel(field) }}
                                 </span>
                             </div>
                         </div>
                         <div v-if="profile.readiness.unknown?.length" class="mt-4 rounded-xl border border-air-blue/30 bg-air-blue/10 p-3">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ sportProfileText('unknown_title', 'Wird geschätzt') }}</p>
-                            <div class="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-air-blue">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ sportProfileText('unknown_title', 'Wird geschätzt') }}</p>
+                            <div class="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-readable-accent">
                                 <span v-for="field in profile.readiness.unknown" :key="field.key" class="rounded-full bg-bg px-2.5 py-1">
                                     {{ sportMetricLabel(field) }}
                                 </span>
@@ -1934,7 +1934,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                             v-if="field.required"
                                             type="button"
                                             class="mt-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
-                                            :class="isMetricUnknown(sportProfileForms[profile.sport.id], field) ? 'border-air-blue/50 bg-air-blue/10 text-air-blue' : 'border-border text-secondary hover:text-primary'"
+                                            :class="isMetricUnknown(sportProfileForms[profile.sport.id], field) ? 'border-air-blue/50 bg-air-blue/10 text-readable-accent' : 'border-border text-secondary hover:text-primary'"
                                             @click="toggleMetricUnknown(sportProfileForms[profile.sport.id], field)"
                                         >
                                             {{ isMetricUnknown(sportProfileForms[profile.sport.id], field) ? sportProfileText('unknown_marked', 'Wird geschätzt') : sportProfileText('unknown_action', 'Weiß ich nicht') }}
@@ -1959,7 +1959,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                 <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
                                     <label class="block flex-1 text-sm font-semibold text-primary">
                                         {{ sportMetricLabel(field) }}
-                                        <span v-if="field.required" class="text-error">*</span>
+                                        <span v-if="field.required" class="text-readable-red">*</span>
                                         <span v-if="field.unit" class="text-secondary">({{ field.unit }})</span>
                                         <div
                                             v-if="isTrainingDaysField(field)"
@@ -1971,7 +1971,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                                 type="button"
                                                 class="min-w-12 rounded-xl border px-3 py-2 text-sm font-semibold transition"
                                                 :class="isTrainingDaySelected(sportProfileForms[profile.sport.id], field, day.key)
-                                                    ? 'border-air-blue bg-air-blue/20 text-air-blue'
+                                                    ? 'border-air-blue bg-air-blue/20 text-readable-accent'
                                                     : 'border-border bg-inputBg text-secondary hover:border-air-blue/60 hover:text-primary'"
                                                 :disabled="isMetricUnknown(sportProfileForms[profile.sport.id], field)"
                                                 :aria-pressed="isTrainingDaySelected(sportProfileForms[profile.sport.id], field, day.key)"
@@ -2005,14 +2005,14 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                             v-if="field.required"
                                             type="button"
                                             class="mt-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
-                                            :class="isMetricUnknown(sportProfileForms[profile.sport.id], field) ? 'border-air-blue/50 bg-air-blue/10 text-air-blue' : 'border-border text-secondary hover:text-primary'"
+                                            :class="isMetricUnknown(sportProfileForms[profile.sport.id], field) ? 'border-air-blue/50 bg-air-blue/10 text-readable-accent' : 'border-border text-secondary hover:text-primary'"
                                             @click="toggleMetricUnknown(sportProfileForms[profile.sport.id], field)"
                                         >
                                             {{ isMetricUnknown(sportProfileForms[profile.sport.id], field) ? sportProfileText('unknown_marked', 'Wird geschätzt') : sportProfileText('unknown_action', 'Weiß ich nicht') }}
                                         </button>
                                         <span
                                             v-if="isExperienceDateField(field) && sportExperienceDuration(sportProfileForms[profile.sport.id].metrics[field.key])"
-                                            class="mt-2 block text-xs font-semibold text-air-blue"
+                                            class="mt-2 block text-xs font-semibold text-readable-accent"
                                         >
                                             {{ sportExperienceDuration(sportProfileForms[profile.sport.id].metrics[field.key]) }}
                                         </span>
@@ -2100,7 +2100,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             <p class="mt-1 text-xs text-secondary">
                                 {{ settingsText('roles.multiple_hint', 'Mehrere Auswahlen sind möglich.') }}
                             </p>
-                            <p v-if="roleApplicationForm.errors['application_data.sport_ids']" class="mt-1 text-sm text-error">
+                            <p v-if="roleApplicationForm.errors['application_data.sport_ids']" class="mt-1 text-sm text-readable-red">
                                 {{ roleApplicationForm.errors['application_data.sport_ids'] }}
                             </p>
                         </div>
@@ -2118,7 +2118,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             <p class="mt-1 text-xs text-secondary">
                                 {{ settingsText('roles.multiple_hint', 'Mehrere Auswahlen sind möglich.') }}
                             </p>
-                            <p v-if="roleApplicationForm.errors['application_data.sport_skill_ids']" class="mt-1 text-sm text-error">
+                            <p v-if="roleApplicationForm.errors['application_data.sport_skill_ids']" class="mt-1 text-sm text-readable-red">
                                 {{ roleApplicationForm.errors['application_data.sport_skill_ids'] }}
                             </p>
                         </div>
@@ -2134,7 +2134,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                 class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary"
                                 :placeholder="settingsText('roles.experience_placeholder', 'Beschreibe kurz deine Erfahrung als Trainer.')"
                             ></textarea>
-                            <p v-if="roleApplicationForm.errors['application_data.experience']" class="mt-1 text-sm text-error">
+                            <p v-if="roleApplicationForm.errors['application_data.experience']" class="mt-1 text-sm text-readable-red">
                                 {{ roleApplicationForm.errors['application_data.experience'] }}
                             </p>
                         </div>
@@ -2167,7 +2167,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     <div class="flex flex-wrap gap-2">
                         <span
                             v-if="trainerApplication?.status === 'pending'"
-                            class="rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-sm font-semibold text-warning"
+                            class="rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-sm font-semibold text-readable-amber"
                         >
                             {{ settingsText('roles.trainer_pending', 'Trainerantrag wird geprüft') }}
                         </span>
@@ -2189,10 +2189,10 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     </div>
                 </div>
 
-                <p v-if="roleApplicationForm.errors.type || roleApplicationForm.errors.message" class="mt-3 text-sm text-error">
+                <p v-if="roleApplicationForm.errors.type || roleApplicationForm.errors.message" class="mt-3 text-sm text-readable-red">
                     {{ roleApplicationForm.errors.type || roleApplicationForm.errors.message }}
                 </p>
-                <p v-if="trainerApplication?.status === 'rejected' && trainerApplication.review_notes" class="mt-3 text-sm text-error">
+                <p v-if="trainerApplication?.status === 'rejected' && trainerApplication.review_notes" class="mt-3 text-sm text-readable-red">
                     {{ settingsText('roles.rejection_note', 'Hinweis von Airmius:') }} {{ trainerApplication.review_notes }}
                 </p>
             </div>
@@ -2211,8 +2211,8 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 v-if="navigationNotice"
                 class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
                 :class="navigationNotice.type === 'success'
-                    ? 'border-success/30 bg-success/10 text-success'
-                    : 'border-error/30 bg-error/10 text-error'"
+                    ? 'border-success/30 bg-success/10 text-readable-emerald'
+                    : 'border-error/30 bg-error/10 text-readable-red'"
             >
                 {{ navigationNotice.message }}
             </div>
@@ -2233,7 +2233,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     />
                     <span>
                         <span class="flex items-center gap-2 font-semibold text-primary">
-                            <i :class="module.icon || 'las la-layer-group'" class="text-air-blue"></i>
+                            <i :class="module.icon || 'las la-layer-group'" class="text-readable-accent"></i>
                             {{ navigationModuleLabel(module.key, module.label) }}
                         </span>
                         <span class="mt-1 block text-sm text-secondary">
@@ -2248,7 +2248,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
             </div>
 
             <div class="mt-5 rounded-xl border border-air-blue/30 bg-air-blue/5 p-4 text-sm text-secondary">
-                <i class="las la-newspaper me-1 text-air-blue"></i>
+                <i class="las la-newspaper me-1 text-readable-accent"></i>
                 {{ settingsText('modules.feed_note', 'Der Feed bleibt für alle Konten immer sichtbar und kann hier nicht deaktiviert werden.') }}
             </div>
 
@@ -2273,7 +2273,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
             <div
                 v-if="footerNavigationNotice"
                 class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
-                :class="footerNavigationNotice.type === 'success' ? 'border-success/30 bg-success/10 text-success' : 'border-error/30 bg-error/10 text-error'"
+                :class="footerNavigationNotice.type === 'success' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-error/30 bg-error/10 text-readable-red'"
             >
                 {{ footerNavigationNotice.message }}
             </div>
@@ -2284,11 +2284,11 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     :key="key"
                     class="flex items-center gap-3 rounded-xl border border-border bg-bg p-3"
                 >
-                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-air-blue/10 font-bold text-air-blue">{{ index + 1 }}</span>
+                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-air-blue/10 font-bold text-readable-accent">{{ index + 1 }}</span>
                     <span class="min-w-0 flex-1 font-semibold text-primary">{{ footerNavigationLabel(key) }}</span>
                     <button type="button" class="btn-secondary px-3 py-2" :disabled="index === 0" :aria-label="settingsText('footer_navigation.move_up', 'Nach oben')" @click="moveFooterNavigationItem(index, -1)">↑</button>
                     <button type="button" class="btn-secondary px-3 py-2" :disabled="index === form.app_footer_navigation.length - 1" :aria-label="settingsText('footer_navigation.move_down', 'Nach unten')" @click="moveFooterNavigationItem(index, 1)">↓</button>
-                    <button type="button" class="btn-secondary px-3 py-2 text-error" :disabled="form.app_footer_navigation.length <= 3" @click="removeFooterNavigationItem(key)">{{ settingsText('footer_navigation.remove', 'Entfernen') }}</button>
+                    <button type="button" class="btn-secondary px-3 py-2 text-readable-red" :disabled="form.app_footer_navigation.length <= 3" @click="removeFooterNavigationItem(key)">{{ settingsText('footer_navigation.remove', 'Entfernen') }}</button>
                 </div>
             </div>
 
@@ -2305,7 +2305,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 </button>
             </div>
 
-            <p v-if="form.errors.app_footer_navigation" class="mt-3 text-sm text-error">{{ form.errors.app_footer_navigation }}</p>
+            <p v-if="form.errors.app_footer_navigation" class="mt-3 text-sm text-readable-red">{{ form.errors.app_footer_navigation }}</p>
             <button type="button" class="btn-primary mt-5 disabled:opacity-60" :disabled="form.processing" @click="saveFooterNavigation">
                 {{ form.processing ? settingsText('footer_navigation.saving', 'Speichert...') : settingsText('footer_navigation.save', 'Footer-Menü speichern') }}
             </button>
@@ -2394,7 +2394,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     </span>
                     <span class="mt-3 block font-semibold text-primary">{{ themeOption.label }}</span>
                     <span class="mt-1 block text-xs text-secondary">{{ themeDescription(themeOption) }}</span>
-                    <span v-if="currentTheme === themeOption.key" class="mt-3 inline-flex text-xs font-semibold text-buttonPrimary">
+                    <span v-if="currentTheme === themeOption.key" class="mt-3 inline-flex text-xs font-semibold text-readable-accent">
                         {{ settingsText('design.active', 'Aktiv') }}
                     </span>
                 </button>
@@ -2415,7 +2415,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
         <div v-if="activeTab === 'notifications'" class="surface-card p-5">
             <form class="space-y-6" @submit.prevent="saveNotificationPreferences">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">
                         {{ settingsText('notification_preferences.eyebrow', 'Zustellung') }}
                     </p>
                     <h2 class="mt-1 text-xl font-semibold text-primary">
@@ -2431,8 +2431,8 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     role="status"
                     class="rounded-lg border px-4 py-3 text-sm font-semibold"
                     :class="notificationNotice.type === 'success'
-                        ? 'border-success/30 bg-success/10 text-success'
-                        : 'border-error/30 bg-error/10 text-error'"
+                        ? 'border-success/30 bg-success/10 text-readable-emerald'
+                        : 'border-error/30 bg-error/10 text-readable-red'"
                 >
                     {{ notificationNotice.message }}
                 </div>
@@ -2454,11 +2454,11 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             <input
                                 v-model="form.notification_channels[channel.key]"
                                 type="checkbox"
-                                class="mt-1 rounded border-border bg-inputBg text-buttonPrimary focus:ring-buttonPrimary"
+                                class="mt-1 rounded border-border bg-inputBg text-readable-accent focus:ring-buttonPrimary"
                             >
                             <span class="min-w-0">
                                 <span class="flex items-center gap-2 font-semibold text-primary">
-                                    <i :class="[channel.icon, 'text-lg text-air-blue']"></i>
+                                    <i :class="[channel.icon, 'text-lg text-readable-accent']"></i>
                                     {{ settingsText(`notification_preferences.channels.${channel.key}.label`, channel.key) }}
                                 </span>
                                 <span class="mt-1 block text-xs leading-5 text-secondary">
@@ -2490,7 +2490,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 </div>
 
                 <p class="rounded-lg border border-info/30 bg-info/10 px-4 py-3 text-sm text-primary">
-                    <i class="las la-shield-alt me-2 text-info" aria-hidden="true"></i>
+                    <i class="las la-shield-alt me-2 text-readable-sky" aria-hidden="true"></i>
                     {{ settingsText('notification_preferences.critical_notice', 'Kritische Sicherheitsmeldungen bleiben aktiv und dürfen Ruhezeiten umgehen.') }}
                 </p>
 
@@ -2521,48 +2521,48 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     v-if="addressNotice"
                     class="md:col-span-2 rounded-lg border px-4 py-3 text-sm"
                     :class="addressNotice.type === 'success'
-                        ? 'border-success/30 bg-success/10 text-success'
-                        : 'border-error/30 bg-error/10 text-error'"
+                        ? 'border-success/30 bg-success/10 text-readable-emerald'
+                        : 'border-error/30 bg-error/10 text-readable-red'"
                 >
                     {{ addressNotice.message }}
                 </div>
 
                 <div>
                     <label class="text-sm font-semibold text-primary">
-                        {{ settingsText('address.country', 'Land') }} <span class="text-error">*</span>
+                        {{ settingsText('address.country', 'Land') }} <span class="text-readable-red">*</span>
                     </label>
                     <CountrySelect v-model="form.country" required :label="settingsText('address.country', 'Land')" />
-                    <p v-if="form.errors.country" class="mt-1 text-sm text-error">{{ form.errors.country }}</p>
+                    <p v-if="form.errors.country" class="mt-1 text-sm text-readable-red">{{ form.errors.country }}</p>
                 </div>
 
                 <div>
                     <label class="text-sm font-semibold text-primary">{{ settingsText('address.city', 'Stadt') }}</label>
                     <input v-model="form.city" class="input" />
-                    <p v-if="form.errors.city" class="mt-1 text-sm text-error">{{ form.errors.city }}</p>
+                    <p v-if="form.errors.city" class="mt-1 text-sm text-readable-red">{{ form.errors.city }}</p>
                 </div>
 
                 <div>
                     <label class="text-sm font-semibold text-primary">{{ settingsText('address.postal_code', 'PLZ') }}</label>
                     <input v-model="form.postal_code" class="input" />
-                    <p v-if="form.errors.postal_code" class="mt-1 text-sm text-error">{{ form.errors.postal_code }}</p>
+                    <p v-if="form.errors.postal_code" class="mt-1 text-sm text-readable-red">{{ form.errors.postal_code }}</p>
                 </div>
 
                 <div>
                     <label class="text-sm font-semibold text-primary">{{ settingsText('address.state', 'Bundesland') }}</label>
                     <input v-model="form.state" class="input" />
-                    <p v-if="form.errors.state" class="mt-1 text-sm text-error">{{ form.errors.state }}</p>
+                    <p v-if="form.errors.state" class="mt-1 text-sm text-readable-red">{{ form.errors.state }}</p>
                 </div>
 
                 <div>
                     <label class="text-sm font-semibold text-primary">{{ settingsText('address.street', 'Straße') }}</label>
                     <input v-model="form.street" class="input" />
-                    <p v-if="form.errors.street" class="mt-1 text-sm text-error">{{ form.errors.street }}</p>
+                    <p v-if="form.errors.street" class="mt-1 text-sm text-readable-red">{{ form.errors.street }}</p>
                 </div>
 
                 <div>
                     <label class="text-sm font-semibold text-primary">{{ settingsText('address.house_number', 'Hausnummer') }}</label>
                     <input v-model="form.house_number" class="input" />
-                    <p v-if="form.errors.house_number" class="mt-1 text-sm text-error">{{ form.errors.house_number }}</p>
+                    <p v-if="form.errors.house_number" class="mt-1 text-sm text-readable-red">{{ form.errors.house_number }}</p>
                 </div>
 
                 <div class="md:col-span-2 mt-4 border-t border-border pt-5">
@@ -2589,7 +2589,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     <p class="mt-1 text-xs text-secondary">
                         {{ settingsText('address.event_zone_help', 'Aktuell adressbasiert über PLZ/Stadt/Vereinsadresse.') }}
                     </p>
-                    <p v-if="form.errors.event_radius_km" class="mt-1 text-sm text-error">{{ form.errors.event_radius_km }}</p>
+                    <p v-if="form.errors.event_radius_km" class="mt-1 text-sm text-readable-red">{{ form.errors.event_radius_km }}</p>
                 </div>
 
                 <div class="md:col-span-2">
@@ -2609,7 +2609,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             <span class="text-xs">{{ sport.category || settingsText('address.sport_fallback', 'Sport') }}</span>
                         </button>
                     </div>
-                    <p v-if="form.errors.event_default_sport_ids" class="mt-1 text-sm text-error">{{ form.errors.event_default_sport_ids }}</p>
+                    <p v-if="form.errors.event_default_sport_ids" class="mt-1 text-sm text-readable-red">{{ form.errors.event_default_sport_ids }}</p>
                 </div>
 
                 <div class="md:col-span-2">
@@ -2635,8 +2635,8 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     v-if="privacyNotice"
                     class="rounded-lg border px-4 py-3 text-sm"
                     :class="privacyNotice.type === 'success'
-                        ? 'border-success/30 bg-success/10 text-success'
-                        : 'border-error/30 bg-error/10 text-error'"
+                        ? 'border-success/30 bg-success/10 text-readable-emerald'
+                        : 'border-error/30 bg-error/10 text-readable-red'"
                 >
                     {{ privacyNotice.message }}
                 </div>
@@ -2646,7 +2646,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     <select v-model="form.default_post_visibility" class="input">
                         <option v-for="visibility in ['public', 'friends', 'private', 'organization', 'team']" :key="visibility" :value="visibility">{{ t(`feed.visibility.${visibility}`) }}</option>
                     </select>
-                    <p v-if="form.errors.default_post_visibility" class="mt-1 text-sm text-error">{{ form.errors.default_post_visibility }}</p>
+                    <p v-if="form.errors.default_post_visibility" class="mt-1 text-sm text-readable-red">{{ form.errors.default_post_visibility }}</p>
                 </label>
                 <label class="block">
                     <span class="text-sm font-semibold text-primary">{{ settingsText('privacy.profile_visibility', 'Profil-Sichtbarkeit') }}</span>
@@ -2658,7 +2658,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     <p class="mt-1 text-xs text-secondary">
                         {{ settingsText('privacy.profile_visibility_help', 'Diese Einstellung steuert, ob andere dein Profil und deine Profilinhalte sehen können.') }}
                     </p>
-                    <p v-if="form.errors.profile_visibility" class="mt-1 text-sm text-error">{{ form.errors.profile_visibility }}</p>
+                    <p v-if="form.errors.profile_visibility" class="mt-1 text-sm text-readable-red">{{ form.errors.profile_visibility }}</p>
                 </label>
 
                 <label class="block">
@@ -2667,7 +2667,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                         <option value="everyone">{{ settingsText('privacy.options.everyone', 'Alle angemeldeten Personen') }}</option>
                         <option value="friends">{{ settingsText('privacy.options.friends', 'Nur Freunde') }}</option>
                     </select>
-                    <p v-if="form.errors.direct_message_privacy" class="mt-1 text-sm text-error">{{ form.errors.direct_message_privacy }}</p>
+                    <p v-if="form.errors.direct_message_privacy" class="mt-1 text-sm text-readable-red">{{ form.errors.direct_message_privacy }}</p>
                 </label>
 
                 <label class="block">
@@ -2676,7 +2676,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                         <option value="everyone">{{ settingsText('privacy.options.everyone', 'Alle angemeldeten Personen') }}</option>
                         <option value="friends">{{ settingsText('privacy.options.friends', 'Nur Freunde') }}</option>
                     </select>
-                    <p v-if="form.errors.friend_request_privacy" class="mt-1 text-sm text-error">{{ form.errors.friend_request_privacy }}</p>
+                    <p v-if="form.errors.friend_request_privacy" class="mt-1 text-sm text-readable-red">{{ form.errors.friend_request_privacy }}</p>
                 </label>
 
                 <div class="rounded-lg border border-border bg-bg p-4">
@@ -2733,7 +2733,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                         : settingsText('privacy.login_provider', 'Anmeldekonto') }}
                                 </span>
                             </span>
-                            <i class="las la-check-circle text-success" aria-hidden="true"></i>
+                            <i class="las la-check-circle text-readable-emerald" aria-hidden="true"></i>
                         </div>
                     </div>
                     <p v-else class="mt-4 text-sm text-secondary">
@@ -2920,7 +2920,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                     >
                                         {{ settingsText('billing.bank_details', 'Bankdaten') }}
                                     </button>
-                                    <span v-else-if="isPayableClubInvoice(invoice)" class="text-xs text-warning">{{ settingsText('billing.bank_details_missing', 'Bankdaten fehlen') }}</span>
+                                    <span v-else-if="isPayableClubInvoice(invoice)" class="text-xs text-readable-amber">{{ settingsText('billing.bank_details_missing', 'Bankdaten fehlen') }}</span>
                                     <span v-else class="text-xs text-secondary">-</span>
                                 </td>
                                 <td class="py-3 pr-4 text-right">
@@ -2933,7 +2933,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                         <button
                                             v-if="isOpenSubscriptionPayment(invoice)"
                                             type="button"
-                                            class="rounded-lg border border-warning px-3 py-1 text-xs font-semibold text-warning hover:bg-warning/10"
+                                            class="rounded-lg border border-warning px-3 py-1 text-xs font-semibold text-readable-amber hover:bg-warning/10"
                                             @click="openPaymentActionModal('cancel', invoice)"
                                         >
                                             {{ settingsText('billing.cancel_open_invoice.action', 'Rechnung stornieren') }}
@@ -2941,7 +2941,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                         <button
                                             v-if="canDeleteOpenSubscriptionPayment(invoice)"
                                             type="button"
-                                            class="rounded-lg border border-error px-3 py-1 text-xs font-semibold text-error hover:bg-error/10"
+                                            class="rounded-lg border border-error px-3 py-1 text-xs font-semibold text-readable-red hover:bg-error/10"
                                             @click="openPaymentActionModal('delete', invoice)"
                                         >
                                             {{ settingsText('actions.delete', 'Löschen') }}
@@ -2995,7 +2995,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                     >
                                         {{ settingsText('billing.bank_details', 'Bankdaten') }}
                                     </button>
-                                    <span v-else-if="isPayableClubInvoice(invoice)" class="text-xs text-warning">{{ settingsText('billing.bank_details_missing', 'Bankdaten fehlen') }}</span>
+                                    <span v-else-if="isPayableClubInvoice(invoice)" class="text-xs text-readable-amber">{{ settingsText('billing.bank_details_missing', 'Bankdaten fehlen') }}</span>
                                     <span v-else class="text-xs text-secondary">-</span>
                                     <a v-if="invoice.download_url" :href="invoice.download_url" download class="ml-2 inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs font-semibold text-primary">
                                         <i class="las la-download" aria-hidden="true"></i> PDF
@@ -3011,7 +3011,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     <p v-if="!billingHistory.invoices.length" class="py-6 text-sm text-secondary">
                         {{ settingsText('billing.no_invoices', 'Noch keine Rechnungen vorhanden.') }}
                     </p>
-                    <p v-if="invoiceQuestionFeedback" role="status" :class="invoiceQuestionError ? 'text-error' : 'text-success'">{{ invoiceQuestionFeedback }}</p>
+                    <p v-if="invoiceQuestionFeedback" role="status" :class="invoiceQuestionError ? 'text-readable-red' : 'text-readable-emerald'">{{ invoiceQuestionFeedback }}</p>
                 </div>
             </section>
 
@@ -3054,8 +3054,8 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 aria-live="polite"
                 class="rounded-xl border px-4 py-3 text-sm font-semibold"
                 :class="integrationNotice.type === 'success'
-                    ? 'border-success/40 bg-success/10 text-success'
-                    : 'border-danger/40 bg-danger/10 text-danger'"
+                    ? 'border-success/40 bg-success/10 text-readable-emerald'
+                    : 'border-danger/40 bg-danger/10 text-readable-red'"
             >
                 {{ integrationNotice.message }}
             </div>
@@ -3191,7 +3191,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             <button
                                 v-if="connectedAccountFor(key)"
                                 type="button"
-                                class="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-danger"
+                                class="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-readable-red"
                                 :disabled="busyIntegrationAccounts.has(connectedAccountFor(key).id)"
                                 @click="openDisconnectIntegrationModal(connectedAccountFor(key))"
                             >
@@ -3208,7 +3208,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     <button
                         v-if="sportIntegrationState.activities.length"
                         type="button"
-                        class="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-danger"
+                        class="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-readable-red"
                         @click="openSportActivityDeleteModal()"
                     >
                         {{ settingsText('integrations.activities.delete_all', 'Alle löschen') }}
@@ -3242,7 +3242,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                 :placeholder="settingsText('integrations.manual_activity.name_placeholder', 'z. B. Lauftraining')"
                                 required
                             />
-                            <span v-if="manualActivityForm.errors.title" class="mt-1 block text-xs text-danger">
+                            <span v-if="manualActivityForm.errors.title" class="mt-1 block text-xs text-readable-red">
                                 {{ manualActivityForm.errors.title }}
                             </span>
                         </label>
@@ -3267,7 +3267,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                 class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary"
                                 required
                             />
-                            <span v-if="manualActivityForm.errors.started_at" class="mt-1 block text-xs text-danger">
+                            <span v-if="manualActivityForm.errors.started_at" class="mt-1 block text-xs text-readable-red">
                                 {{ manualActivityForm.errors.started_at }}
                             </span>
                         </label>
@@ -3281,7 +3281,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                 class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary file:mr-3 file:rounded-md file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary"
                                 @change="setManualActivityImage"
                             />
-                            <span v-if="manualActivityForm.errors.image" class="mt-1 block text-xs text-danger">
+                            <span v-if="manualActivityForm.errors.image" class="mt-1 block text-xs text-readable-red">
                                 {{ manualActivityForm.errors.image }}
                             </span>
                         </label>
@@ -3378,7 +3378,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                         </button>
                                         <button
                                             type="button"
-                                            class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger"
+                                            class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red"
                                             :disabled="busySportActivities.has(activity.id)"
                                             @click="openSportActivityDeleteModal(activity)"
                                         >
@@ -3483,7 +3483,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary"
                     required
                 />
-                <p v-if="sportActivityEditForm.errors.title" class="mt-2 text-sm text-danger">
+                <p v-if="sportActivityEditForm.errors.title" class="mt-2 text-sm text-readable-red">
                     {{ sportActivityEditForm.errors.title }}
                 </p>
 

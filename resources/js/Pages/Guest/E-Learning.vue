@@ -83,7 +83,7 @@ const applyFilters = () => {
 
         <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1">
             <section class="mx-auto max-w-7xl">
-              <p class="text-sm font-semibold text-air-blue">{{ ex('discover') }}</p>
+              <p class="text-sm font-semibold text-readable-accent">{{ ex('discover') }}</p>
               <h1 class="mt-2 text-3xl font-bold">{{ ex('intro') }}</h1>
               <div class="mt-4 flex flex-wrap gap-3">
                 <Link :href="route('auth.learning.my-courses.index')" class="rounded-lg border border-border px-4 py-2">{{ ex('mine') }}</Link>
@@ -124,23 +124,23 @@ const applyFilters = () => {
                             </Link>
                             <div class="p-5">
                                 <div class="mb-3 flex flex-wrap items-center gap-2">
-                                    <span class="rounded-full bg-air-orange/10 px-3 py-1 text-xs font-bold text-air-orange">{{ course.category }}</span>
+                                    <span class="rounded-full bg-air-orange/10 px-3 py-1 text-xs font-bold text-readable-orange">{{ course.category }}</span>
                                     <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ course.level }}</span>
                                     <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold uppercase text-secondary">{{ course.language }}</span>
                                 </div>
-                                <Link :href="course.show_url" class="text-lg font-bold text-primary hover:text-air-orange">
+                                <Link :href="course.show_url" class="text-lg font-bold text-primary hover:text-readable-orange">
                                     {{ course.title }}
                                 </Link>
                                 <p class="mt-2 text-sm">{{ ex('instructor') }}: {{ course.tutor?.name }}</p>
                                 <p v-if="course.reviews_count" class="mt-2 text-sm">★ {{ course.average_rating }} · {{ course.reviews_count }}</p>
                                 <p class="mt-2 font-bold">{{ course.is_free ? ex('free') : formatMoney(course.price_cents,course.currency) }}</p>
                                 <p class="mt-2 line-clamp-3 text-sm leading-relaxed text-secondary">{{ course.subtitle || course.description }}</p>
-                                <p v-if="course.is_locale_fallback" class="mt-3 rounded-lg border border-air-orange/35 bg-air-orange/10 px-3 py-2 text-xs leading-relaxed text-air-orange" role="status">
+                                <p v-if="course.is_locale_fallback" class="mt-3 rounded-lg border border-air-orange/35 bg-air-orange/10 px-3 py-2 text-xs leading-relaxed text-readable-orange" role="status">
                                     {{ lx('fallback_notice', { language: lx(course.language) }) }}
                                 </p>
                                 <ul v-if="course.learning_goals?.length" class="mt-4 space-y-2 text-sm text-secondary">
                                     <li v-for="goal in course.learning_goals.slice(0, 3)" :key="goal" class="flex gap-2">
-                                        <i class="las la-check mt-0.5 text-air-orange"></i>
+                                        <i class="las la-check mt-0.5 text-readable-orange"></i>
                                         <span>{{ goal }}</span>
                                     </li>
                                 </ul>

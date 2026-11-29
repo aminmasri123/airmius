@@ -101,7 +101,7 @@ const submitMembershipRequest = () => {
 
         <main id="main-content" class="px-4 pb-16 pt-36 md:pb-24 md:pt-44" tabindex="-1">
             <section class="mx-auto max-w-6xl">
-                <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ $t('Vereine') }}</p>
+                <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ $t('Vereine') }}</p>
                 <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <h1 class="max-w-3xl font-heading text-4xl font-900 leading-tight sm:text-5xl">
                         {{ $t('Finde Vereine nach Sportart und Standort.') }}
@@ -131,12 +131,12 @@ const submitMembershipRequest = () => {
                         </div>
                         <div class="min-w-0">
                             <div class="flex min-w-0 items-center gap-2">
-                                <Link :href="club.detail_url" class="truncate text-lg font-bold text-primary hover:text-buttonPrimary hover:underline">{{ club.name }}</Link>
-                                <span v-if="club.is_official" class="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">{{ $t('Offiziell') }}</span>
+                                <Link :href="club.detail_url" class="truncate text-lg font-bold text-primary hover:text-readable-accent hover:underline">{{ club.name }}</Link>
+                                <span v-if="club.is_official" class="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-readable-emerald">{{ $t('Offiziell') }}</span>
                             </div>
                             <p class="text-sm text-secondary">{{ sportLabel(club.sport_type) }}</p>
                             <p class="mt-1 text-xs text-secondary">
-                                <Link v-if="club.city_url" :href="club.city_url" class="hover:text-buttonPrimary hover:underline">{{ club.postal_code }} {{ club.city }}</Link>
+                                <Link v-if="club.city_url" :href="club.city_url" class="hover:text-readable-accent hover:underline">{{ club.postal_code }} {{ club.city }}</Link>
                                 <span v-else>{{ club.postal_code }} {{ club.city }}</span>
                                 · {{ club.country || $t('Land offen') }}
                             </p>
@@ -170,7 +170,7 @@ const submitMembershipRequest = () => {
             <form class="w-full max-w-lg rounded-lg border border-border bg-card p-5 shadow-2xl" @submit.prevent="submitMembershipRequest">
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ $t('Mitgliedsantrag') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ $t('Mitgliedsantrag') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ selectedClub.name }}</h2>
                     </div>
                     <button type="button" class="rounded-lg p-2 text-secondary hover:bg-muted" :aria-label="$t('Schließen')" :title="$t('Schließen')" @click="selectedClub = null">

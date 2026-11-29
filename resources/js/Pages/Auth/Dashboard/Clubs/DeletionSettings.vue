@@ -141,7 +141,7 @@ onMounted(load)
         </section>
 
         <div v-if="!status && !error" class="text-sm text-secondary" role="status">{{ copy('Lade Status …', 'Loading status …') }}</div>
-        <div v-if="error" class="rounded border border-error/50 bg-error/10 p-3 text-sm text-error" role="alert">{{ error }}</div>
+        <div v-if="error" class="rounded border border-error/50 bg-error/10 p-3 text-sm text-readable-red" role="alert">{{ error }}</div>
         <button v-if="!status" type="button" class="text-sm font-semibold text-link" @click="load">{{ copy('Erneut laden', 'Retry') }}</button>
 
         <section v-if="status" class="border-t border-border pt-6">

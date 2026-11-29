@@ -24,7 +24,7 @@ const respond = (offer, decision) => {
     <section v-if="offers.length || showHint" class="my-3 rounded-xl border border-border p-4 text-primary">
         <h3 class="font-bold">{{ text.title }}</h3>
         <p class="mt-1 text-sm text-secondary">{{ text.hint }}</p>
-        <p v-if="error" role="alert" class="mt-2 text-error">{{ error }}</p>
+        <p v-if="error" role="alert" class="mt-2 text-readable-red">{{ error }}</p>
         <article v-for="offer in offers" :key="offer.id" class="mt-3 rounded-lg bg-muted p-3">
             <p class="font-semibold">{{ offer.recipient_name }} · {{ text[offer.role] || offer.role }}</p>
             <p class="text-sm">{{ text.active }}: {{ text[offer.previous_role] || offer.previous_role }}</p>

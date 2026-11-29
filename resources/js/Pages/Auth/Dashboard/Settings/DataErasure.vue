@@ -96,7 +96,7 @@ const eraseData = () => {
         </div>
 
         <div class="rounded-xl border border-error/40 bg-error/10 p-4 text-sm text-primary">
-            <p class="font-semibold text-error">{{ t('data_erasure.warning_title') }}</p>
+            <p class="font-semibold text-readable-red">{{ t('data_erasure.warning_title') }}</p>
             <p class="mt-1 leading-6 text-secondary">
                 {{ t('data_erasure.warning_body') }}
             </p>
@@ -113,7 +113,7 @@ const eraseData = () => {
                 </button>
             </div>
 
-            <p v-if="form.errors.categories" class="mt-3 text-sm text-error" role="alert">{{ form.errors.categories }}</p>
+            <p v-if="form.errors.categories" class="mt-3 text-sm text-readable-red" role="alert">{{ form.errors.categories }}</p>
 
             <div class="mt-4 space-y-3">
                 <label
@@ -149,7 +149,7 @@ const eraseData = () => {
                     :disabled="form.processing"
                     @input="form.clearErrors('identity')"
                 >
-                <p v-if="form.errors.identity" class="mt-2 text-sm text-error" role="alert">{{ form.errors.identity }}</p>
+                <p v-if="form.errors.identity" class="mt-2 text-sm text-readable-red" role="alert">{{ form.errors.identity }}</p>
             </div>
 
             <div class="mt-4 flex flex-wrap gap-3">
@@ -180,7 +180,7 @@ const eraseData = () => {
                     :disabled="form.processing"
                     @input="form.clearErrors('code')"
                 >
-                <p v-if="form.errors.code" class="mt-2 text-sm text-error" role="alert">{{ form.errors.code }}</p>
+                <p v-if="form.errors.code" class="mt-2 text-sm text-readable-red" role="alert">{{ form.errors.code }}</p>
             </div>
 
             <button type="button" class="mt-4 rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white transition hover:bg-error/90 disabled:cursor-not-allowed disabled:opacity-60" :disabled="form.processing || !form.code" @click="eraseData">
@@ -195,7 +195,7 @@ const eraseData = () => {
                 <li>{{ t('data_erasure.retained_organization') }}</li>
                 <li>{{ t('data_erasure.retained_social_login') }}</li>
             </ul>
-            <Link :href="route('legal.data-erasure')" class="mt-3 inline-block text-buttonPrimary hover:underline">{{ t('data_erasure.public_information') }}</Link>
+            <Link :href="route('legal.data-erasure')" class="mt-3 inline-block text-readable-accent hover:underline">{{ t('data_erasure.public_information') }}</Link>
         </section>
     </div>
 </template>

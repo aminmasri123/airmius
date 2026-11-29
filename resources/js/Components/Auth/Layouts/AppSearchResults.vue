@@ -41,7 +41,7 @@ const imageFor = (result) => result.avatar_url || result.image_url || null
 <template>
     <div :class="containerClass" role="listbox" :aria-label="t('search.results_label')">
         <div v-if="searchTerm.trim().length < 2" class="p-6 text-center text-sm text-secondary" role="status" aria-live="polite">
-            <i class="las la-keyboard mb-2 block text-3xl text-air-blue" aria-hidden="true"></i>
+            <i class="las la-keyboard mb-2 block text-3xl text-readable-accent" aria-hidden="true"></i>
             {{ $t('search.min_chars') }}
         </div>
 

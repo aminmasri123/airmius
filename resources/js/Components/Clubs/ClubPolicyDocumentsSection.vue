@@ -140,7 +140,7 @@ onMounted(loadDocuments)
             <button v-if="error" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="loadDocuments">{{ dt('retry') }}</button>
         </div>
         <AppLoadingState v-if="loading" class="mt-4" :label="dt('loading')" inline />
-        <p v-if="error" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error }}</p>
+        <p v-if="error" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red" role="alert">{{ error }}</p>
 
         <div v-if="!loading" class="mt-5 grid gap-4 lg:grid-cols-3">
             <div v-for="type in types" :key="type">
@@ -151,7 +151,7 @@ onMounted(loadDocuments)
                         <p class="mt-2 text-secondary">{{ document.valid_from }} – {{ document.valid_until || dt('unlimited') }}</p>
                         <p class="mt-1 text-xs text-secondary">{{ document.is_public ? dt('public') : dt('internal') }}</p>
                         <p v-if="document.notes" class="mt-2 whitespace-pre-line text-secondary">{{ document.notes }}</p>
-                        <div class="mt-3 flex flex-wrap gap-3"><a v-if="document.is_public || canDownload" :href="document.file.download_url" class="text-xs font-semibold text-link">{{ dt('download') }}</a><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" @click="editDocument(document)">{{ dt('edit') }}</button><button v-if="canDelete" type="button" class="text-xs font-semibold text-danger" @click="deleteDocument(document)">{{ dt('delete') }}</button></div>
+                        <div class="mt-3 flex flex-wrap gap-3"><a v-if="document.is_public || canDownload" :href="document.file.download_url" class="text-xs font-semibold text-link">{{ dt('download') }}</a><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" @click="editDocument(document)">{{ dt('edit') }}</button><button v-if="canDelete" type="button" class="text-xs font-semibold text-readable-red" @click="deleteDocument(document)">{{ dt('delete') }}</button></div>
                     </article>
                     <p v-if="!documentsFor(type).length" class="text-sm text-secondary">{{ dt('empty') }}</p>
                 </div>

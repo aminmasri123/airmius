@@ -35,7 +35,7 @@ const activeSportProfileIdModel = computed({
                     <span class="truncate text-sm font-semibold">{{ profile.sport.name }}</span>
                     <span
                         class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold"
-                        :class="profile.readiness.ready ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'"
+                        :class="profile.readiness.ready ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-warning/30 bg-warning/10 text-readable-amber'"
                     >
                         {{ profile.readiness.score }}%
                     </span>

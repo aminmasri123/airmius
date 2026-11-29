@@ -114,7 +114,7 @@ const submit = () => {
     <div class="mx-auto max-w-5xl space-y-6">
         <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <Link :href="route('auth.events.show', event.id)" class="text-sm font-semibold text-air-blue hover:underline">← {{ $t('Zurück zum Event') }}</Link>
+                <Link :href="route('auth.events.show', event.id)" class="text-sm font-semibold text-readable-accent hover:underline">← {{ $t('Zurück zum Event') }}</Link>
                 <h1 class="mt-2 text-3xl font-bold text-primary">{{ $t('Event bearbeiten') }}</h1>
                 <p class="mt-2 text-sm text-secondary">{{ $t('Alle Angaben des Events können hier geprüft und geändert werden.') }}</p>
             </div>
@@ -168,7 +168,7 @@ const submit = () => {
                 </div>
             </section>
 
-            <div v-if="Object.keys(form.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-4 text-sm text-error">{{ $t('Bitte prüfe die markierten Felder.') }}</div>
+            <div v-if="Object.keys(form.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-4 text-sm text-readable-red">{{ $t('Bitte prüfe die markierten Felder.') }}</div>
             <div class="sticky bottom-0 flex flex-col-reverse gap-3 rounded-2xl border border-border bg-card/95 p-4 shadow-xl backdrop-blur sm:flex-row sm:justify-end">
                 <Link :href="route('auth.events.show', event.id)" class="rounded-lg border border-border px-5 py-3 text-center font-semibold text-primary hover:bg-muted">{{ $t('Abbrechen') }}</Link>
                 <button class="rounded-lg bg-buttonPrimary px-5 py-3 font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:opacity-60" :disabled="form.processing">{{ form.processing ? $t('Wird gespeichert …') : $t('Änderungen speichern') }}</button>

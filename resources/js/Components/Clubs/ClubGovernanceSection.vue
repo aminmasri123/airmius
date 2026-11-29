@@ -180,7 +180,7 @@ onMounted(loadGovernance)
             <button v-if="error" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="loadGovernance">{{ gt('retry') }}</button>
         </div>
         <AppLoadingState v-if="loading" class="mt-4" :label="gt('loading')" inline />
-        <p v-if="error" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error }}</p>
+        <p v-if="error" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red" role="alert">{{ error }}</p>
 
         <div v-if="!loading" class="mt-5 grid gap-4 lg:grid-cols-2">
             <article v-for="body in governance.bodies" :key="body.id" class="rounded-lg border border-border bg-bg p-4">
@@ -196,14 +196,14 @@ onMounted(loadGovernance)
                         <div v-if="position.assignments?.length" class="mt-3 space-y-2">
                             <div v-for="assignment in position.assignments" :key="assignment.id" class="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
                                 <div><p class="font-medium text-primary">{{ assignment.person.name }}</p><p v-if="bodyPeriod(assignment)" class="text-xs text-secondary">{{ gt('period') }}: {{ bodyPeriod(assignment) }}</p></div>
-                                <div v-if="canEdit || canDelete" class="flex gap-3"><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" @click="editAssignment(body, assignment)">{{ gt('edit') }}</button><button v-if="canDelete" type="button" class="text-xs font-semibold text-danger" @click="deleteAssignment(body, assignment)">{{ gt('delete') }}</button></div>
+                                <div v-if="canEdit || canDelete" class="flex gap-3"><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" @click="editAssignment(body, assignment)">{{ gt('edit') }}</button><button v-if="canDelete" type="button" class="text-xs font-semibold text-readable-red" @click="deleteAssignment(body, assignment)">{{ gt('delete') }}</button></div>
                             </div>
                         </div>
                         <p v-else class="mt-2 text-xs text-secondary">{{ gt('vacant') }}</p>
                     </div>
                     <p v-if="!bodyPositions(body).length" class="text-sm text-secondary">{{ gt('emptyAssignments') }}</p>
                 </div>
-                <div v-if="canEdit || canDelete" class="mt-3 flex flex-wrap gap-3"><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" @click="editBody(body)">{{ gt('edit') }}</button><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" @click="beginAssignment(body)">{{ gt('addAssignment') }}</button><button v-if="canDelete" type="button" class="text-xs font-semibold text-danger" @click="deleteBody(body)">{{ gt('delete') }}</button></div>
+                <div v-if="canEdit || canDelete" class="mt-3 flex flex-wrap gap-3"><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" @click="editBody(body)">{{ gt('edit') }}</button><button v-if="canEdit" type="button" class="text-xs font-semibold text-link" @click="beginAssignment(body)">{{ gt('addAssignment') }}</button><button v-if="canDelete" type="button" class="text-xs font-semibold text-readable-red" @click="deleteBody(body)">{{ gt('delete') }}</button></div>
             </article>
             <p v-if="!governance.bodies.length" class="text-sm text-secondary">{{ gt('empty') }}</p>
         </div>
@@ -238,7 +238,7 @@ onMounted(loadGovernance)
                         <label class="grid gap-2 text-sm font-semibold text-primary">{{ gt('position') }}<input v-model="position.title" required maxlength="160" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"></label>
                         <label class="grid gap-2 text-sm font-semibold text-primary">{{ gt('person') }}<select v-model="position.person_key" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"><option value="">{{ gt('vacant') }}</option><option v-for="person in governance.member_options" :key="`${person.kind}:${person.id}`" :value="`${person.kind}:${person.id}`">{{ person.name }}{{ person.kind === 'external' ? ` · ${gt('external')}` : '' }}</option></select></label>
                         <label class="grid gap-2 text-sm font-semibold text-primary sm:col-span-2">{{ gt('responsibilities') }}<textarea v-model="position.responsibilities" maxlength="3000" rows="2" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"></textarea></label>
-                        <div class="flex flex-wrap gap-4 text-xs text-secondary sm:col-span-2"><label class="flex items-center gap-2"><input v-model="position.is_required" type="checkbox" class="rounded border-border bg-inputBg">{{ gt('requiredPosition') }}</label><label class="flex items-center gap-2"><input v-model="position.allows_multiple" type="checkbox" class="rounded border-border bg-inputBg">{{ gt('allowsMultiple') }}</label><label class="flex items-center gap-2"><input v-model="position.is_public" type="checkbox" class="rounded border-border bg-inputBg">{{ gt('publicPosition') }}</label><button type="button" class="ml-auto font-semibold text-danger" @click="removePosition(index)">{{ gt('remove') }}</button></div>
+                        <div class="flex flex-wrap gap-4 text-xs text-secondary sm:col-span-2"><label class="flex items-center gap-2"><input v-model="position.is_required" type="checkbox" class="rounded border-border bg-inputBg">{{ gt('requiredPosition') }}</label><label class="flex items-center gap-2"><input v-model="position.allows_multiple" type="checkbox" class="rounded border-border bg-inputBg">{{ gt('allowsMultiple') }}</label><label class="flex items-center gap-2"><input v-model="position.is_public" type="checkbox" class="rounded border-border bg-inputBg">{{ gt('publicPosition') }}</label><button type="button" class="ml-auto font-semibold text-readable-red" @click="removePosition(index)">{{ gt('remove') }}</button></div>
                     </div>
                     <button type="button" class="w-fit rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary" @click="addPosition">+ {{ gt('addPosition') }}</button>
                 </div>

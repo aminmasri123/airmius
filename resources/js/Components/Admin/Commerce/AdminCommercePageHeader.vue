@@ -20,7 +20,7 @@ defineProps({
     <section class="surface-card p-5">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div class="min-w-0">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ t('adminCommerce.header.eyebrow') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ t('adminCommerce.header.eyebrow') }}</p>
                 <h1 class="mt-1 text-2xl font-bold text-primary">{{ t('adminCommerce.header.title') }}</h1>
                 <p class="mt-2 max-w-3xl text-sm text-secondary">
                     {{ t('adminCommerce.header.subtitle') }}
@@ -35,10 +35,10 @@ defineProps({
                 <span>{{ t('adminCommerce.header.subscriptions') }}</span>
             </Link>
         </div>
-        <div v-if="success" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+        <div v-if="success" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-readable-emerald">
             {{ success }}
         </div>
-        <div v-if="campaignStatusError" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+        <div v-if="campaignStatusError" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-readable-red">
             {{ campaignStatusError }}
         </div>
     </section>

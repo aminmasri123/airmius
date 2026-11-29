@@ -207,45 +207,45 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                 <i class="las la-times text-xl"></i>
             </button>
             <div class="mb-4 pr-12">
-                <p class="text-xs font-semibold uppercase text-air-blue">{{ c('eyebrow') }}</p>
+                <p class="text-xs font-semibold uppercase text-readable-accent">{{ c('eyebrow') }}</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">{{ c('title') }}</h2>
                 <p class="mt-1 text-sm text-secondary">{{ c('intro') }}</p>
             </div>
 
             <div class="grid gap-3">
-                <div v-if="Object.keys(productForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error">
+                <div v-if="Object.keys(productForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
                     {{ c('validation') }}
                 </div>
                 <select v-model="productForm.club_id" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                     <option value="">{{ c('seller') }}</option>
                     <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                 </select>
-                <p v-if="productForm.errors.club_id" class="text-sm text-error">{{ productForm.errors.club_id }}</p>
+                <p v-if="productForm.errors.club_id" class="text-sm text-readable-red">{{ productForm.errors.club_id }}</p>
                 <input v-model="productForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('productTitle')">
-                <p v-if="productForm.errors.title" class="text-sm text-error">{{ productForm.errors.title }}</p>
+                <p v-if="productForm.errors.title" class="text-sm text-readable-red">{{ productForm.errors.title }}</p>
 
                 <div class="grid gap-3 rounded-lg border border-border bg-bg p-3">
                     <div>
                         <label class="text-xs font-semibold uppercase text-secondary">{{ c('mainImageUrl') }}</label>
                         <input v-model="productForm.image_url" type="url" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('commerce.ui.url_placeholder')">
-                        <p v-if="productForm.errors.image_url" class="mt-1 text-sm text-error">{{ productForm.errors.image_url }}</p>
+                        <p v-if="productForm.errors.image_url" class="mt-1 text-sm text-readable-red">{{ productForm.errors.image_url }}</p>
                     </div>
                     <div>
                         <label class="text-xs font-semibold uppercase text-secondary">{{ c('mainImageUpload') }}</label>
                         <input type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary file:mr-3 file:rounded file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary" @change="emit('set-product-image-upload', $event)">
                         <p class="mt-1 text-xs text-secondary">{{ c('uploadReplacesUrl') }}</p>
-                        <p v-if="productForm.errors.image_upload" class="mt-1 text-sm text-error">{{ productForm.errors.image_upload }}</p>
+                        <p v-if="productForm.errors.image_upload" class="mt-1 text-sm text-readable-red">{{ productForm.errors.image_upload }}</p>
                     </div>
                     <div>
                         <label class="text-xs font-semibold uppercase text-secondary">{{ c('extraImageUrls') }}</label>
                         <textarea v-model="productForm.image_urls_text" rows="3" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('oneUrlPerLine')"></textarea>
-                        <p v-if="productForm.errors.image_urls_text" class="mt-1 text-sm text-error">{{ productForm.errors.image_urls_text }}</p>
+                        <p v-if="productForm.errors.image_urls_text" class="mt-1 text-sm text-readable-red">{{ productForm.errors.image_urls_text }}</p>
                     </div>
                     <div>
                         <label class="text-xs font-semibold uppercase text-secondary">{{ c('extraImagesUpload') }}</label>
                         <input type="file" multiple accept="image/jpeg,image/png,image/webp" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary file:mr-3 file:rounded file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary" @change="emit('set-product-gallery-uploads', $event)">
                         <p class="mt-1 text-xs text-secondary">{{ c('galleryLimit') }}</p>
-                        <p v-if="productForm.errors.image_uploads" class="mt-1 text-sm text-error">{{ productForm.errors.image_uploads }}</p>
+                        <p v-if="productForm.errors.image_uploads" class="mt-1 text-sm text-readable-red">{{ productForm.errors.image_uploads }}</p>
                     </div>
                 </div>
 
@@ -259,7 +259,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                     </select>
                     <span class="text-xs text-secondary">{{ c('offerCategoryHelp') }}</span>
                 </label>
-                <p v-if="productForm.errors.offer_type" class="text-sm text-error">{{ productForm.errors.offer_type }}</p>
+                <p v-if="productForm.errors.offer_type" class="text-sm text-readable-red">{{ productForm.errors.offer_type }}</p>
 
                 <label class="grid gap-1">
                     <span class="text-xs font-semibold uppercase text-secondary">{{ c('marketplaceCategory') }}</span>
@@ -270,17 +270,17 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                     </select>
                     <span class="text-xs text-secondary">{{ c('marketplaceCategoryHelp') }}</span>
                 </label>
-                <p v-if="productForm.errors.category" class="text-sm text-error">{{ productForm.errors.category }}</p>
+                <p v-if="productForm.errors.category" class="text-sm text-readable-red">{{ productForm.errors.category }}</p>
 
                 <input v-model="productForm.sku" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('sku')">
-                <p v-if="productForm.errors.sku" class="text-sm text-error">{{ productForm.errors.sku }}</p>
+                <p v-if="productForm.errors.sku" class="text-sm text-readable-red">{{ productForm.errors.sku }}</p>
 
                 <select v-if="productForm.offer_type === 'physical_product'" v-model="productForm.product_type" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                     <option value="single">{{ c('simpleProduct') }}</option>
                     <option value="variable">{{ c('variableProduct') }}</option>
                     <option value="digital">{{ c('digitalProduct') }}</option>
                 </select>
-                <p v-if="productForm.errors.product_type" class="text-sm text-error">{{ productForm.errors.product_type }}</p>
+                <p v-if="productForm.errors.product_type" class="text-sm text-readable-red">{{ productForm.errors.product_type }}</p>
 
                 <textarea
                     v-if="productForm.product_type === 'digital'"
@@ -289,7 +289,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                     class="rounded-lg border-border bg-inputBg text-sm text-primary"
                     :placeholder="c('digitalDelivery')"
                 ></textarea>
-                <p v-if="productForm.errors.digital_delivery_note" class="text-sm text-error">{{ productForm.errors.digital_delivery_note }}</p>
+                <p v-if="productForm.errors.digital_delivery_note" class="text-sm text-readable-red">{{ productForm.errors.digital_delivery_note }}</p>
 
                 <div v-if="isLearningOffer" class="grid gap-3 rounded-lg border border-border bg-bg p-3">
                     <div>
@@ -301,17 +301,17 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                             </option>
                         </select>
                         <p class="mt-1 text-xs text-secondary">{{ c('courseAutoUnlock') }}</p>
-                        <p v-if="productForm.errors.learning_course_id" class="mt-1 text-sm text-error">{{ productForm.errors.learning_course_id }}</p>
+                        <p v-if="productForm.errors.learning_course_id" class="mt-1 text-sm text-readable-red">{{ productForm.errors.learning_course_id }}</p>
                     </div>
                     <div>
                         <label class="text-xs font-semibold uppercase text-secondary">{{ c('courseOutline') }}</label>
                         <textarea v-model="productForm.course_outline_text" rows="4" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('lessonPerLine')"></textarea>
-                        <p v-if="productForm.errors.course_outline_text" class="mt-1 text-sm text-error">{{ productForm.errors.course_outline_text }}</p>
+                        <p v-if="productForm.errors.course_outline_text" class="mt-1 text-sm text-readable-red">{{ productForm.errors.course_outline_text }}</p>
                     </div>
                     <div>
                         <label class="text-xs font-semibold uppercase text-secondary">{{ c('learningGoals') }}</label>
                         <textarea v-model="productForm.learning_goals_text" rows="3" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('goalPerLine')"></textarea>
-                        <p v-if="productForm.errors.learning_goals_text" class="mt-1 text-sm text-error">{{ productForm.errors.learning_goals_text }}</p>
+                        <p v-if="productForm.errors.learning_goals_text" class="mt-1 text-sm text-readable-red">{{ productForm.errors.learning_goals_text }}</p>
                     </div>
                     <label v-if="productForm.offer_type === 'training_plan'" class="flex items-center gap-2 text-sm text-primary">
                         <input v-model="productForm.coaching_enabled" type="checkbox" class="rounded border-border bg-inputBg">
@@ -324,7 +324,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                         class="rounded-lg border-border bg-inputBg text-sm text-primary"
                         :placeholder="c('coachingInstructions')"
                     ></textarea>
-                    <p v-if="productForm.errors.coach_feedback_instructions" class="text-sm text-error">{{ productForm.errors.coach_feedback_instructions }}</p>
+                    <p v-if="productForm.errors.coach_feedback_instructions" class="text-sm text-readable-red">{{ productForm.errors.coach_feedback_instructions }}</p>
                 </div>
 
                 <select v-model="productForm.tax_class" class="rounded-lg border-border bg-inputBg text-sm text-primary">
@@ -332,14 +332,14 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                     <option value="reduced">{{ c('reducedTax') }}</option>
                     <option value="zero">{{ c('zeroTax') }}</option>
                 </select>
-                <p v-if="productForm.errors.tax_class" class="text-sm text-error">{{ productForm.errors.tax_class }}</p>
+                <p v-if="productForm.errors.tax_class" class="text-sm text-readable-red">{{ productForm.errors.tax_class }}</p>
                 <input v-model="productForm.price_cents" v-bind="moneyInputAttrs" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('price')">
-                <p v-if="productForm.errors.price_cents" class="text-sm text-error">{{ productForm.errors.price_cents }}</p>
+                <p v-if="productForm.errors.price_cents" class="text-sm text-readable-red">{{ productForm.errors.price_cents }}</p>
 
                 <div class="rounded-lg border border-air-blue/30 bg-air-blue/10 p-3 text-sm">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <p class="text-xs font-semibold uppercase text-air-blue">{{ c('commission') }}</p>
+                            <p class="text-xs font-semibold uppercase text-readable-accent">{{ c('commission') }}</p>
                             <p class="mt-1 font-semibold text-primary">
                                 {{ selectedProductCommission.label }}: {{ selectedProductCommission.commission_percent }} %
                             </p>
@@ -366,7 +366,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                     <input v-model="productForm.stock_quantity" type="number" min="1" required class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('atLeastOne')">
                 </label>
                 <input v-else-if="productForm.manages_stock" v-model="productForm.stock_quantity" type="number" min="1" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('stock')">
-                <p v-if="productForm.errors.stock_quantity" class="text-sm text-error">{{ productForm.errors.stock_quantity }}</p>
+                <p v-if="productForm.errors.stock_quantity" class="text-sm text-readable-red">{{ productForm.errors.stock_quantity }}</p>
 
                 <div v-if="productForm.manages_stock && productForm.product_type !== 'digital'" class="rounded-lg border border-border bg-bg p-3">
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -393,7 +393,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                         </div>
                     </div>
                     <p class="mt-2 text-xs text-secondary">{{ c('currentCountryStock') }} {{ inventoryTotalStock }}</p>
-                    <p v-if="productForm.errors.inventories" class="mt-2 text-sm text-error">{{ productForm.errors.inventories }}</p>
+                    <p v-if="productForm.errors.inventories" class="mt-2 text-sm text-readable-red">{{ productForm.errors.inventories }}</p>
                 </div>
 
                 <div class="rounded-lg border border-border bg-bg p-3">
@@ -451,7 +451,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                 </div>
 
                 <textarea v-model="productForm.description" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('description')"></textarea>
-                <p v-if="productForm.errors.description" class="text-sm text-error">{{ productForm.errors.description }}</p>
+                <p v-if="productForm.errors.description" class="text-sm text-readable-red">{{ productForm.errors.description }}</p>
                 <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">{{ c('submit') }}</button>
             </div>
         </form>

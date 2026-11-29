@@ -96,7 +96,7 @@ async function send(importing = false) {
                         <p>{{ c(row.status) }} · {{ c(row.has_linked_receipt ? 'linked' : 'unlinked') }}</p>
                         <p v-if="row.outstanding_cents != null">{{ c('outstandingBefore') }}: {{ new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(row.outstanding_cents / 100) }}</p>
                         <p v-if="row.outstanding_after_return_cents != null">{{ c('outstandingAfter') }}: {{ new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(row.outstanding_after_return_cents / 100) }}</p>
-                        <ul v-if="row.errors.length" class="text-error"><li v-for="issue in row.errors" :key="issue">{{ c(issue) }}</li></ul>
+                        <ul v-if="row.errors.length" class="text-readable-red"><li v-for="issue in row.errors" :key="issue">{{ c(issue) }}</li></ul>
                     </li>
                 </ol>
                 <label v-if="report.unlinked_count" class="flex gap-2"><input v-model="confirmUnlinked" type="checkbox">{{ c('unlinkedConfirm') }}</label>
@@ -104,7 +104,7 @@ async function send(importing = false) {
                 <button type="button" :disabled="!report.can_import || !confirmed || (report.unlinked_count > 0 && !confirmUnlinked)" class="rounded border border-border px-3 py-2" @click="send(true)">{{ c('apply') }}</button>
             </template>
         </fieldset>
-        <p v-if="error" role="alert" class="text-error">{{ error }}</p>
+        <p v-if="error" role="alert" class="text-readable-red">{{ error }}</p>
         <p v-if="saved" role="status">{{ c('saved') }}</p>
     </details>
 </template>

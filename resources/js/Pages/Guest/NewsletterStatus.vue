@@ -13,19 +13,19 @@ const props = defineProps({
 const content = computed(() => ({
     confirmed: {
         icon: 'las la-check-circle',
-        tone: 'text-success',
+        tone: 'text-readable-emerald',
         title: 'Newsletter-Anmeldung bestätigt',
         body: `Du erhältst künftig die Newsletter von ${props.clubName || 'diesem Verein'}. In jeder Nachricht kannst du dich mit einem Klick wieder abmelden.`,
     },
     unsubscribed: {
         icon: 'las la-envelope-open',
-        tone: 'text-air-blue',
+        tone: 'text-readable-accent',
         title: 'Newsletter abbestellt',
         body: `Deine Adresse wurde für Newsletter von ${props.clubName || 'diesem Verein'} gesperrt. Du erhältst keine weiteren Newsletter.`,
     },
     invalid: {
         icon: 'las la-exclamation-circle',
-        tone: 'text-warning',
+        tone: 'text-readable-amber',
         title: 'Link nicht mehr gültig',
         body: 'Der Link ist abgelaufen, wurde bereits verwendet oder ist ungültig. Starte die Anmeldung bei Bedarf erneut auf dem Vereinsprofil.',
     },

@@ -182,7 +182,7 @@ const mockupCards = [
         bgClass: 'bg-air-blue/10',
         borderClass: 'border-air-blue/20',
         iconBgClass: 'bg-air-blue/20',
-        iconTextClass: 'text-air-blue',
+        iconTextClass: 'text-readable-accent',
         titleKey: 'guest.welcome.mockup.chat.title',
         textKey: 'guest.welcome.mockup.chat.text',
     },
@@ -192,7 +192,7 @@ const mockupCards = [
         bgClass: 'bg-air-green/10',
         borderClass: 'border-air-green/20',
         iconBgClass: 'bg-air-green/20',
-        iconTextClass: 'text-air-green',
+        iconTextClass: 'text-readable-emerald',
         titleKey: 'guest.welcome.mockup.game.title',
         textKey: 'guest.welcome.mockup.game.text',
     },
@@ -202,7 +202,7 @@ const mockupCards = [
         bgClass: 'bg-air-orange/10',
         borderClass: 'border-air-orange/20',
         iconBgClass: 'bg-air-orange/20',
-        iconTextClass: 'text-air-orange',
+        iconTextClass: 'text-readable-orange',
         titleKey: 'guest.welcome.mockup.stats.title',
         textKey: 'guest.welcome.mockup.stats.text',
     },
@@ -554,13 +554,13 @@ const onBannerSecondaryCtaClick = () => {
             <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-12 lg:gap-32">
                 <div class="flex-1 text-center lg:text-left">
                     <div
-                        class="anim-fade inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 text-xs font-medium text-air-green mb-6">
+                        class="anim-fade inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 text-xs font-medium text-readable-emerald mb-6">
                         <span class="pulse-dot bg-air-green"></span> {{ heroCopy.badge }}
                     </div>
                     <h1 id="hero-title"
                         class="anim-fade-d1 font-heading font-900 text-4xl sm:text-5xl lg:text-6xl leading-tight tracking-tight">
                         {{ heroCopy.title }} <br>
-                        <span class="text-air-blue">{{ heroCopy.highlight }}</span>
+                        <span class="text-readable-accent">{{ heroCopy.highlight }}</span>
                     </h1>
                     <p id="hero-subtitle"
                         class="anim-fade-d2 mt-5 text-secondary text-lg sm:text-xl max-w-xl mx-auto lg:mx-0 leading-relaxed">
@@ -568,7 +568,7 @@ const onBannerSecondaryCtaClick = () => {
                     </p>
                     <div class="anim-fade-d3 mt-8 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
                         <a :href="heroPrimaryCta" :aria-label="heroPrimaryCtaLabel" @click="onHeroPrimaryCtaClick"
-                            class="bg-air-blue hover:bg-blue-600 glow-blue text-white font-bold px-8 py-3.5 rounded-full text-center transition">
+                            class="bg-air-blue hover:bg-blue-600 glow-blue text-on-accent font-bold px-8 py-3.5 rounded-full text-center transition hover:text-white">
                             {{ heroPrimaryCtaLabel }}
                         </a>
                         <button type="button" @click="onHeroSecondaryCtaClick"
@@ -579,13 +579,13 @@ const onBannerSecondaryCtaClick = () => {
                     <div
                         class="anim-fade-d4 mt-8 flex flex-wrap items-center gap-4 justify-center lg:justify-start text-sm text-secondary">
                         <span v-for="item in heroTrustItems" :key="item.key" class="flex items-center gap-1.5">
-                            <i class="las la-check-circle text-air-green" aria-hidden="true"></i>{{ t(item.titleKey) }}
+                            <i class="las la-check-circle text-readable-emerald" aria-hidden="true"></i>{{ t(item.titleKey) }}
                         </span>
                     </div>
                     <div class="anim-fade-d4 mt-6 hidden sm:grid sm:grid-cols-3 gap-3 max-w-2xl mx-auto lg:mx-0">
                         <div v-for="item in heroTrustItems" :key="item.key"
                             class="rounded-2xl border border-border bg-card p-4 text-left">
-                            <i :class="[item.icon, 'text-air-green text-xl mb-2']" aria-hidden="true"></i>
+                            <i :class="[item.icon, 'text-readable-emerald text-xl mb-2']" aria-hidden="true"></i>
                             <div class="font-heading font-700 text-sm text-primary">{{ t(item.titleKey) }}</div>
                             <p class="mt-1 text-xs text-secondary leading-snug">{{ t(item.textKey) }}</p>
                         </div>
@@ -621,7 +621,7 @@ const onBannerSecondaryCtaClick = () => {
 
                             <div class="flex gap-2 mt-2 card-item item-4">
                                 <div v-for="(stat, index) in mockupStats" :key="stat.key" class="flex-1 bg-white/5 rounded-lg p-2 text-center">
-                                    <div :class="['text-2xl font-heading font-bold', index === 0 ? 'text-air-blue' : index === 1 ? 'text-air-green' : 'text-air-orange']">{{ stat.value }}</div>
+                                    <div :class="['text-2xl font-heading font-bold', index === 0 ? 'text-readable-accent' : index === 1 ? 'text-readable-emerald' : 'text-readable-orange']">{{ stat.value }}</div>
                                     <div class="text-[10px] text-gray-500">{{ t(stat.labelKey) }}</div>
                                 </div>
                             </div>
@@ -638,9 +638,9 @@ const onBannerSecondaryCtaClick = () => {
                 <div class="text-center mb-14">
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl">
                         {{ t('guest.welcome.problem.title_before') }}
-                        <span class="text-red-400">{{ t('guest.welcome.problem.title_bad') }}</span>
+                        <span class="text-readable-red">{{ t('guest.welcome.problem.title_bad') }}</span>
                         {{ t('guest.welcome.problem.title_middle') }}
-                        <span class="text-air-green">{{ t('guest.welcome.problem.title_good') }}</span>
+                        <span class="text-readable-emerald">{{ t('guest.welcome.problem.title_good') }}</span>
                     </h2>
                     <p class="text-gray-400 mt-3 max-w-2xl mx-auto">{{ t('guest.welcome.problem.subtitle') }}</p>
                     <p class="text-gray-400 mt-2">{{ t('guest.welcome.problem.description') }}</p>
@@ -648,12 +648,12 @@ const onBannerSecondaryCtaClick = () => {
                 <div class="grid sm:grid-cols-3 gap-6">
                     <div v-for="card in problemCards" :key="card.key" class="grad-card rounded-2xl p-6 text-center">
                         <div class="w-14 h-14 mx-auto rounded-xl bg-red-500/10 flex items-center justify-center mb-4">
-                            <i :class="[card.icon, 'text-red-400 text-3xl']"></i>
+                            <i :class="[card.icon, 'text-readable-red text-3xl']"></i>
                         </div>
                         <h3 class="font-heading font-700 text-lg mb-2">{{ t(card.titleKey) }}</h3>
                         <p class="text-sm text-gray-400">{{ t(card.textKey) }}</p>
                         <div class="mt-4 pt-4 border-t border-white/5">
-                            <span class="text-air-green text-sm font-semibold">→ {{ t(card.solutionKey) }}</span>
+                            <span class="text-readable-emerald text-sm font-semibold">→ {{ t(card.solutionKey) }}</span>
                         </div>
                     </div>
                 </div>
@@ -672,7 +672,7 @@ const onBannerSecondaryCtaClick = () => {
             <div class="max-w-6xl mx-auto">
                 <div class="text-center mb-8 sm:mb-10 px-2">
                     <span
-                        class="text-air-blue text-xs sm:text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.benefits') }}</span>
+                        class="text-readable-accent text-xs sm:text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.benefits') }}</span>
                     <h2 class="font-heading font-800 text-2xl sm:text-3xl lg:text-4xl mt-2 leading-tight">
                         {{ t('guest.welcome.benefits.title_before') }}
                         <span class="bg-gradient-to-r from-air-blue to-air-green bg-clip-text text-transparent">{{ t('guest.welcome.benefits.title_highlight') }}</span>
@@ -705,7 +705,7 @@ const onBannerSecondaryCtaClick = () => {
                         class="benefit-card grad-card rounded-xl sm:rounded-2xl p-3 sm:p-5"
                     >
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-air-blue/15 flex items-center justify-center mb-2 sm:mb-3">
-                            <i :class="[card[0], 'text-air-blue text-lg sm:text-xl']"></i>
+                            <i :class="[card[0], 'text-readable-accent text-lg sm:text-xl']"></i>
                         </div>
                         <h4 class="font-heading font-600 text-xs sm:text-sm mb-1 leading-tight">{{ t(card[1]) }}</h4>
                         <p class="text-xs text-gray-400 leading-snug">{{ t(card[2]) }}</p>
@@ -720,7 +720,7 @@ const onBannerSecondaryCtaClick = () => {
                         class="benefit-card grad-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
                     >
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-air-green/15 flex items-center justify-center mb-2 sm:mb-3">
-                            <i :class="[card[0], 'text-air-green text-lg sm:text-xl']"></i>
+                            <i :class="[card[0], 'text-readable-emerald text-lg sm:text-xl']"></i>
                         </div>
                         <h4 class="font-heading font-600 text-sm mb-1">{{ t(card[1]) }}</h4>
                         <p class="text-xs text-gray-400">{{ t(card[2]) }}</p>
@@ -738,7 +738,7 @@ const onBannerSecondaryCtaClick = () => {
                         class="benefit-card grad-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
                     >
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-air-orange/15 flex items-center justify-center mb-2 sm:mb-3">
-                            <i :class="[card[0], 'text-air-orange text-lg sm:text-xl']"></i>
+                            <i :class="[card[0], 'text-readable-orange text-lg sm:text-xl']"></i>
                         </div>
                         <h4 class="font-heading font-600 text-sm mb-1">{{ t(card[1]) }}</h4>
                         <p class="text-xs text-gray-400">{{ t(card[2]) }}</p>
@@ -756,12 +756,12 @@ const onBannerSecondaryCtaClick = () => {
                         class="benefit-card grad-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
                     >
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-violet-500/15 flex items-center justify-center mb-2 sm:mb-3">
-                            <i :class="[card[0], 'text-violet-300 text-lg sm:text-xl']"></i>
+                            <i :class="[card[0], 'text-readable-violet text-lg sm:text-xl']"></i>
                         </div>
                         <h4 class="font-heading font-600 text-sm mb-1">{{ t(card[1]) }}</h4>
                         <p class="text-xs text-gray-400">{{ t(card[2]) }}</p>
                     </div>
-                    <Link :href="route('register', { account: 'sponsor' })" class="col-span-full mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-violet-500 px-6 py-3 text-sm font-bold text-white">
+                    <Link :href="route('register', { account: 'sponsor' })" class="col-span-full mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-violet-500 px-6 py-3 text-sm font-bold text-black">
                         <i class="las la-arrow-right"></i>{{ t('Als Sponsor starten') }}
                     </Link>
                 </div>
@@ -775,7 +775,7 @@ const onBannerSecondaryCtaClick = () => {
             style="background: radial-gradient(ellipse 60% 40% at 50% 100%, rgba(0,102,255,.08) 0%, transparent 60%);">
             <div class="max-w-6xl mx-auto">
                 <div class="text-center mb-14">
-                    <span class="text-air-green text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.features') }}</span>
+                    <span class="text-readable-emerald text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.features') }}</span>
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.features.title') }}</h2>
                     <p class="text-gray-400 mt-3 max-w-xl mx-auto">{{ t('guest.welcome.features.subtitle') }}</p>
                 </div>
@@ -790,7 +790,7 @@ const onBannerSecondaryCtaClick = () => {
                             :class="card[1] === 'air-blue' ? 'bg-air-blue/15 group-hover:glow-blue' : card[1] === 'air-green' ? 'bg-air-green/15 group-hover:glow-green' : 'bg-air-orange/15 group-hover:glow-orange'"
                             class="w-12 h-12 rounded-xl flex items-center justify-center mb-4 transition"
                         >
-                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-air-blue' : card[1] === 'air-green' ? 'text-air-green' : 'text-air-orange', 'text-2xl']"></i>
+                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-readable-accent' : card[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange', 'text-2xl']"></i>
                         </div>
                         <h3 class="font-heading font-700 mb-2">{{ t(card[2]) }}</h3>
                         <p class="text-sm text-gray-400">{{ t(card[3]) }}</p>
@@ -804,7 +804,7 @@ const onBannerSecondaryCtaClick = () => {
         <!-- SPORTARTEN -->
         <section id="sportarten" class="py-16 sm:py-24 px-4 border-t border-white/5">
             <div class="max-w-6xl mx-auto text-center">
-                <span class="text-air-orange text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.sports') }}</span>
+                <span class="text-readable-orange text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.sports') }}</span>
                 <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.sports.title') }}</h2>
                 <p class="text-gray-400 mt-3 max-w-xl mx-auto">{{ t('guest.welcome.sports.subtitle') }}</p>
                 <div class="mt-12 flex flex-wrap justify-center gap-4">
@@ -826,7 +826,7 @@ const onBannerSecondaryCtaClick = () => {
             style="background: radial-gradient(ellipse 50% 40% at 20% 50%, rgba(0,200,83,.06) 0%, transparent 50%);">
             <div class="max-w-5xl mx-auto">
                 <div class="text-center mb-14">
-                    <span class="text-air-blue text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.about') }}</span>
+                    <span class="text-readable-accent text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.about') }}</span>
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.about.title') }}</h2>
                 </div>
 
@@ -836,7 +836,7 @@ const onBannerSecondaryCtaClick = () => {
                             :class="card[1] === 'air-blue' ? 'bg-air-blue/15' : 'bg-air-green/15'"
                             class="w-12 h-12 rounded-xl flex items-center justify-center mb-4"
                         >
-                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-air-blue' : 'text-air-green', 'text-2xl']"></i>
+                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-readable-accent' : 'text-readable-emerald', 'text-2xl']"></i>
                         </div>
                         <h3 class="font-heading font-700 text-xl mb-3">{{ t(card[2]) }}</h3>
                         <p class="text-gray-400 leading-relaxed">{{ t(card[3]) }}</p>
@@ -846,7 +846,7 @@ const onBannerSecondaryCtaClick = () => {
                 <div class="mt-8 grid sm:grid-cols-3 gap-4">
                     <div v-for="badge in aboutBadges" :key="badge[2]" class="grad-card rounded-xl p-5 text-center">
                         <div class="flex items-center justify-center gap-2 mb-2">
-                            <i :class="[badge[0], badge[1] === 'air-blue' ? 'text-air-blue' : badge[1] === 'air-green' ? 'text-air-green' : 'text-air-orange']"></i>
+                            <i :class="[badge[0], badge[1] === 'air-blue' ? 'text-readable-accent' : badge[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange']"></i>
                             <span class="font-heading font-600">{{ t(badge[2]) }}</span>
                         </div>
                         <p class="text-xs text-gray-500">{{ t(badge[3]) }}</p>
@@ -859,7 +859,7 @@ const onBannerSecondaryCtaClick = () => {
         <section id="blog" class="py-16 sm:py-24 px-4 border-t border-white/5">
             <div class="max-w-6xl mx-auto">
                 <div class="text-center mb-14">
-                    <span class="text-air-green text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.blog') }}</span>
+                    <span class="text-readable-emerald text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.blog') }}</span>
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.blog.title') }}</h2>
                 </div>
                 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -873,11 +873,11 @@ const onBannerSecondaryCtaClick = () => {
                             :class="card[1] === 'air-blue' ? 'from-air-blue/20 to-air-blue/5' : card[1] === 'air-green' ? 'from-air-green/20 to-air-green/5' : 'from-air-orange/20 to-air-orange/5'"
                             class="h-40 bg-gradient-to-br flex items-center justify-center"
                         >
-                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-air-blue' : card[1] === 'air-green' ? 'text-air-green' : 'text-air-orange', 'text-5xl opacity-60']"></i>
+                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-readable-accent' : card[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange', 'text-5xl opacity-60']"></i>
                         </div>
                         <div class="p-5">
-                            <span :class="card[1] === 'air-blue' ? 'text-air-blue' : card[1] === 'air-green' ? 'text-air-green' : 'text-air-orange'" class="text-xs uppercase tracking-wider font-semibold">{{ t(card[2]) }}</span>
-                            <h3 :class="card[1] === 'air-blue' ? 'group-hover:text-air-blue' : card[1] === 'air-green' ? 'group-hover:text-air-green' : 'group-hover:text-air-orange'" class="font-heading font-600 mt-2 mb-2 transition">{{ t(card[3]) }}</h3>
+                            <span :class="card[1] === 'air-blue' ? 'text-readable-accent' : card[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange'" class="text-xs uppercase tracking-wider font-semibold">{{ t(card[2]) }}</span>
+                            <h3 :class="card[1] === 'air-blue' ? 'group-hover:text-readable-accent' : card[1] === 'air-green' ? 'group-hover:text-readable-emerald' : 'group-hover:text-readable-orange'" class="font-heading font-600 mt-2 mb-2 transition">{{ t(card[3]) }}</h3>
                             <p class="text-xs text-gray-500">{{ t(card[4]) }}</p>
                         </div>
                     </div>
@@ -889,7 +889,7 @@ const onBannerSecondaryCtaClick = () => {
         <section id="faq" class="py-16 sm:py-24 px-4 border-t border-white/5">
             <div class="max-w-3xl mx-auto">
                 <div class="text-center mb-10">
-                    <span class="text-air-blue text-xs sm:text-sm font-semibold uppercase tracking-wider">{{ t('guest.welcome.faq.eyebrow') }}</span>
+                    <span class="text-readable-accent text-xs sm:text-sm font-semibold uppercase tracking-wider">{{ t('guest.welcome.faq.eyebrow') }}</span>
                     <h2 class="font-heading font-800 text-2xl sm:text-3xl mt-2">{{ t('guest.welcome.faq.title') }}</h2>
                     <p class="text-gray-400 mt-3 text-sm sm:text-base">{{ t('guest.welcome.faq.subtitle') }}</p>
                 </div>
@@ -898,7 +898,7 @@ const onBannerSecondaryCtaClick = () => {
                         <summary
                             class="cursor-pointer list-none text-sm sm:text-base font-heading font-600 text-primary flex justify-between items-center">
                             {{ faq.question }}
-                            <span aria-hidden="true" class="ml-4 text-xs text-air-green">+</span>
+                            <span aria-hidden="true" class="ml-4 text-xs text-readable-emerald">+</span>
                         </summary>
                         <p class="text-sm text-secondary mt-3 leading-relaxed">{{ faq.answer }}</p>
                     </details>
@@ -911,7 +911,7 @@ const onBannerSecondaryCtaClick = () => {
             style="background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(0,102,255,.08) 0%, transparent 50%);">
             <div class="max-w-3xl mx-auto">
                 <div class="text-center mb-10">
-                    <span class="text-air-blue text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.contact') }}</span>
+                    <span class="text-readable-accent text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.contact') }}</span>
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.contact.title') }}</h2>
                     <p class="text-gray-400 mt-3">{{ t('guest.welcome.contact.subtitle') }}</p>
                 </div>
@@ -930,7 +930,7 @@ const onBannerSecondaryCtaClick = () => {
                                 ref="nameInputRef" :placeholder="t('guest.welcome.contact.name_placeholder')" @input="clearFieldError('name')"
                                 class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-air-blue/50 transition">
                             <p id="cf-name-help" class="sr-only text-gray-500 text-xs mt-1">{{ t('guest.welcome.contact.name_help') }}</p>
-                            <div v-if="form.errors.name" id="cf-name-error" role="alert" class="text-red-400 text-xs mt-1">{{ form.errors.name }}</div>
+                            <div v-if="form.errors.name" id="cf-name-error" role="alert" class="text-readable-red text-xs mt-1">{{ form.errors.name }}</div>
                         </div>
                         <div>
                             <label for="cf-email" class="block text-sm font-medium text-gray-300 mb-1.5">{{ t('guest.welcome.contact.email_label') }}</label>
@@ -942,7 +942,7 @@ const onBannerSecondaryCtaClick = () => {
                                 :placeholder="t('guest.welcome.contact.email_placeholder')"
                                 class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-air-blue/50 transition">
                             <p id="cf-email-help" class="sr-only text-gray-500 text-xs mt-1">{{ t('guest.welcome.contact.email_help') }}</p>
-                            <div v-if="form.errors.email" id="cf-email-error" class="text-red-400 text-xs mt-1">{{ form.errors.email }}
+                            <div v-if="form.errors.email" id="cf-email-error" class="text-readable-red text-xs mt-1">{{ form.errors.email }}
                             </div>
                         </div>
                     </div>
@@ -955,15 +955,15 @@ const onBannerSecondaryCtaClick = () => {
                             ref="messageInputRef" @input="clearFieldError('message')"
                             class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-air-blue/50 transition resize-none"></textarea>
                             <p id="cf-msg-help" class="sr-only text-gray-500 text-xs mt-1">{{ t('guest.welcome.contact.message_help') }}</p>
-                            <div v-if="form.errors.message" id="cf-message-error" class="text-red-400 text-xs mt-1">{{ form.errors.message }}
+                            <div v-if="form.errors.message" id="cf-message-error" class="text-readable-red text-xs mt-1">{{ form.errors.message }}
                             </div>
                     </div>
                     <button type="submit" :disabled="form.processing"
-                        class="w-full bg-air-blue hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-full transition">
+                        class="w-full bg-air-blue hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-on-accent font-bold py-3.5 rounded-full transition hover:text-white">
                         <span v-if="form.processing">{{ t('guest.welcome.contact.sending') }}</span>
                         <span v-else>{{ t('guest.welcome.contact.submit') }}</span>
                     </button>
-                    <div v-show="formSuccess" role="status" aria-live="polite" class="text-center text-air-green text-sm font-medium py-2">
+                    <div v-show="formSuccess" role="status" aria-live="polite" class="text-center text-readable-emerald text-sm font-medium py-2">
                         {{ t('guest.welcome.contact.success') }}
                     </div>
                 </form>
@@ -1004,7 +1004,7 @@ const onBannerSecondaryCtaClick = () => {
                 <p class="text-secondary mt-3 max-w-lg mx-auto">{{ t('guest.welcome.cta.subtitle') }}</p>
                 <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
                     <a :href="heroPrimaryCta" @click="onBannerPrimaryCtaClick"
-                        class="bg-air-blue hover:bg-blue-600 glow-blue text-white font-bold px-8 py-3.5 rounded-full transition">
+                        class="bg-air-blue hover:bg-blue-600 glow-blue text-on-accent font-bold px-8 py-3.5 rounded-full transition hover:text-white">
                         {{ heroCopy.primaryCta }}
                     </a>
                     <button type="button" @click="onBannerSecondaryCtaClick"

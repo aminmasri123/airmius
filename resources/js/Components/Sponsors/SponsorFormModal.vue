@@ -46,7 +46,7 @@ const previewUrl = (source) => {
             <form class="w-full max-w-5xl rounded-lg border border-border bg-card shadow-2xl" @submit.prevent="$emit('submit')">
                 <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-card p-5">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Sponsor</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Sponsor</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">
                             {{ editingSponsor ? 'Sponsor bearbeiten' : 'Sponsor anlegen' }}
                         </h2>
@@ -70,7 +70,7 @@ const previewUrl = (source) => {
                                 <option value="outfit_subscription">{{ $t('Outfit-Abo') }}</option>
                                 <option value="club">Verein</option>
                             </select>
-                            <div v-if="form.errors.scope" class="mt-1 text-sm text-error">{{ form.errors.scope }}</div>
+                            <div v-if="form.errors.scope" class="mt-1 text-sm text-readable-red">{{ form.errors.scope }}</div>
                         </label>
 
                         <label v-if="form.scope === 'club'" class="block">
@@ -79,31 +79,31 @@ const previewUrl = (source) => {
                                 <option value="">Verein auswählen</option>
                                 <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                             </select>
-                            <div v-if="form.errors.club_id" class="mt-1 text-sm text-error">{{ form.errors.club_id }}</div>
+                            <div v-if="form.errors.club_id" class="mt-1 text-sm text-readable-red">{{ form.errors.club_id }}</div>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">Sponsorname</span>
                             <input v-model="form.name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Nike, Stadtwerke, ..." required>
-                            <div v-if="form.errors.name" class="mt-1 text-sm text-error">{{ form.errors.name }}</div>
+                            <div v-if="form.errors.name" class="mt-1 text-sm text-readable-red">{{ form.errors.name }}</div>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">Kontaktperson</span>
                             <input v-model="form.contact_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Ansprechpartner">
-                            <div v-if="form.errors.contact_name" class="mt-1 text-sm text-error">{{ form.errors.contact_name }}</div>
+                            <div v-if="form.errors.contact_name" class="mt-1 text-sm text-readable-red">{{ form.errors.contact_name }}</div>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">{{ $t('E-Mail') }}</span>
                             <input v-model="form.email" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="sponsor@example.com" type="email">
-                            <div v-if="form.errors.email" class="mt-1 text-sm text-error">{{ form.errors.email }}</div>
+                            <div v-if="form.errors.email" class="mt-1 text-sm text-readable-red">{{ form.errors.email }}</div>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">Website</span>
                             <input v-model="form.website" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="$t('commerce.ui.url_placeholder')" type="url">
-                            <div v-if="form.errors.website" class="mt-1 text-sm text-error">{{ form.errors.website }}</div>
+                            <div v-if="form.errors.website" class="mt-1 text-sm text-readable-red">{{ form.errors.website }}</div>
                         </label>
 
                         <div class="rounded-lg border border-border bg-inputBg p-4 xl:col-span-3">
@@ -145,19 +145,19 @@ const previewUrl = (source) => {
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">Budget / Betrag</span>
                             <input v-model="form.amount" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="0,00" type="number" min="0" step="0.01">
-                            <div v-if="form.errors.amount" class="mt-1 text-sm text-error">{{ form.errors.amount }}</div>
+                            <div v-if="form.errors.amount" class="mt-1 text-sm text-readable-red">{{ form.errors.amount }}</div>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">Start</span>
                             <input v-model="form.starts_at" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" type="date">
-                            <div v-if="form.errors.starts_at" class="mt-1 text-sm text-error">{{ form.errors.starts_at }}</div>
+                            <div v-if="form.errors.starts_at" class="mt-1 text-sm text-readable-red">{{ form.errors.starts_at }}</div>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">Ende</span>
                             <input v-model="form.ends_at" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" type="date">
-                            <div v-if="form.errors.ends_at" class="mt-1 text-sm text-error">{{ form.errors.ends_at }}</div>
+                            <div v-if="form.errors.ends_at" class="mt-1 text-sm text-readable-red">{{ form.errors.ends_at }}</div>
                         </label>
                     </div>
                 </div>

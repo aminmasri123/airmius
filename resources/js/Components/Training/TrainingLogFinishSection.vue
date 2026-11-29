@@ -9,7 +9,7 @@ defineEmits(['previous'])
 <template>
     <section class="min-w-0 space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-5 2xl:col-start-1 2xl:row-start-2">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Schritt 3</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Schritt 3</p>
             <h2 class="mt-1 text-xl font-semibold text-primary">Training abschließen</h2>
             <p class="mt-2 text-sm leading-6 text-secondary">
                 Diese Werte sind bewusst am Ende. Du musst nur eintragen, was du wirklich weißt.

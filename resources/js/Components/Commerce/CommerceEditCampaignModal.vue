@@ -41,10 +41,10 @@ const emit = defineEmits([
 
             <div class="mt-5 grid gap-3">
                 <input v-model="form.name" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Kampagnenname">
-                <p v-if="form.errors.name" class="text-sm text-error">{{ form.errors.name }}</p>
+                <p v-if="form.errors.name" class="text-sm text-readable-red">{{ form.errors.name }}</p>
                 <input v-model="form.headline" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Headline, max. 120 Zeichen">
                 <input v-model="form.target_url" type="url" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Ziel-URL">
-                <p v-if="form.errors.target_url" class="text-sm text-error">{{ form.errors.target_url }}</p>
+                <p v-if="form.errors.target_url" class="text-sm text-readable-red">{{ form.errors.target_url }}</p>
                 <textarea v-model="form.primary_text" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Anzeigentext / Primary Text"></textarea>
                 <textarea v-model="form.description" rows="2" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Interne Beschreibung"></textarea>
                 <div class="grid gap-3 sm:grid-cols-2">
@@ -135,7 +135,7 @@ const emit = defineEmits([
                                 <p class="border-b border-border px-3 py-2 text-xs font-semibold uppercase text-secondary">Variantenbild</p>
                                 <img :src="creativePreviewUrl(creative)" :alt="creative.name || 'Variantenbild'" width="480" height="270" loading="lazy" decoding="async" class="max-h-40 w-full bg-inputBg object-contain">
                             </div>
-                            <button v-if="editCampaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="emit('remove-creative-row', index)">
+                            <button v-if="editCampaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" @click="emit('remove-creative-row', index)">
                                 Variante entfernen
                             </button>
                         </div>

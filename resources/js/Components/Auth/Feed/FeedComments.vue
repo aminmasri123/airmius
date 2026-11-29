@@ -163,7 +163,7 @@ defineExpose({ focusComment })
                         <button
                             v-if="canDeleteComment(comment)"
                             type="button"
-                            class="rounded px-1 text-xs text-secondary hover:bg-error/10 hover:text-error"
+                            class="rounded px-1 text-xs text-secondary hover:bg-error/10 hover:text-readable-red"
                             :title="tx('Kommentar löschen', 'Kommentar löschen')"
                             :aria-label="tx('Kommentar löschen', 'Kommentar löschen')"
                             @click="emit('delete-comment', comment)"
@@ -194,7 +194,7 @@ defineExpose({ focusComment })
                         rows="3"
                         class="w-full resize-none rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary"
                     />
-                    <p v-if="commentEditFormFor(comment).errors.content" class="text-xs text-error">
+                    <p v-if="commentEditFormFor(comment).errors.content" class="text-xs text-readable-red">
                         {{ commentEditFormFor(comment).errors.content }}
                     </p>
                     <div class="flex flex-wrap gap-2">
@@ -239,7 +239,7 @@ defineExpose({ focusComment })
             </button>
         </div>
 
-        <div v-if="commentsErrors[post.id]" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
+        <div v-if="commentsErrors[post.id]" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
             {{ commentsErrors[post.id] }}
         </div>
 

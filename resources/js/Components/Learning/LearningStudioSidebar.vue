@@ -19,7 +19,7 @@ defineEmits(['create'])
             <h2 class="text-base font-semibold text-primary">Neuen Kurs planen</h2>
             <form class="mt-4 grid gap-3" @submit.prevent="$emit('create')">
                 <input v-model="newCourseForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Kurstitel">
-                <p v-if="newCourseForm.errors.title" class="text-sm text-error">{{ newCourseForm.errors.title }}</p>
+                <p v-if="newCourseForm.errors.title" class="text-sm text-readable-red">{{ newCourseForm.errors.title }}</p>
                 <input v-model="newCourseForm.subtitle" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Kurzversprechen">
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                     <select v-model="newCourseForm.category" class="rounded-lg border-border bg-inputBg text-sm text-primary">

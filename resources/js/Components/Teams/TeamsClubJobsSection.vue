@@ -56,8 +56,8 @@ defineProps({
                         <span
                             class="rounded-full px-2 py-1 text-xs"
                             :class="job.type === 'volunteer'
-                                ? 'bg-air-green/15 text-air-green'
-                                : 'bg-air-blue/15 text-air-blue'"
+                                ? 'bg-air-green/15 text-readable-emerald'
+                                : 'bg-air-blue/15 text-readable-accent'"
                         >
                             {{ job.type === 'volunteer' ? $t('teams_workspace.jobs.volunteer') : $t('teams_workspace.jobs.professional') }}
                         </span>
@@ -73,7 +73,7 @@ defineProps({
 
                     <span
                         class="rounded-full px-2 py-1 text-xs"
-                        :class="job.is_published ? 'bg-air-green/15 text-air-green' : 'bg-muted text-secondary'"
+                        :class="job.is_published ? 'bg-air-green/15 text-readable-emerald' : 'bg-muted text-secondary'"
                     >
                         {{ job.is_published ? $t('teams_workspace.jobs.published') : $t('teams_workspace.jobs.draft') }}
                     </span>
@@ -99,7 +99,7 @@ defineProps({
                         :href="job.application_url"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="rounded-full border border-air-blue/30 px-3 py-1 text-air-blue hover:bg-air-blue/10"
+                        class="rounded-full border border-air-blue/30 px-3 py-1 text-readable-accent hover:bg-air-blue/10"
                     >
                         {{ $t('teams_workspace.jobs.check_application') }}
                     </a>

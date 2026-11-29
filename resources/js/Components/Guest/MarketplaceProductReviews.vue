@@ -54,7 +54,7 @@ const ratingShare = (count) => `${Math.round((Number(count || 0) / maxRatingCoun
                 <h2 class="mt-1 text-lg font-black text-primary">{{ ratingLabel }}</h2>
             </div>
             <div v-if="hasReviews" class="flex items-center gap-2 rounded bg-card px-3 py-2 text-sm font-black text-primary">
-                <span class="flex text-air-orange">
+                <span class="flex text-readable-orange">
                     <i
                         v-for="star in 5"
                         :key="star"
@@ -80,7 +80,7 @@ const ratingShare = (count) => `${Math.round((Number(count || 0) / maxRatingCoun
             >
                 <span class="flex items-center gap-1 text-primary">
                     {{ item.rating }}
-                    <i class="las la-star text-air-orange"></i>
+                    <i class="las la-star text-readable-orange"></i>
                 </span>
                 <span class="h-2 overflow-hidden rounded-full bg-card">
                     <span
@@ -100,18 +100,18 @@ const ratingShare = (count) => `${Math.round((Number(count || 0) / maxRatingCoun
             >
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-3">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-buttonPrimary/10 text-xs font-black text-buttonPrimary">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-buttonPrimary/10 text-xs font-black text-readable-accent">
                             {{ review.author_initials }}
                         </span>
                         <span class="min-w-0">
                             <span class="block truncate text-sm font-black text-primary">{{ review.author_name }}</span>
-                            <span v-if="review.verified_purchase" class="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-success">
+                            <span v-if="review.verified_purchase" class="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-readable-emerald">
                                 <i class="las la-check-circle text-sm"></i>
                                 {{ $t("Verifizierter Kauf") }}
                             </span>
                         </span>
                     </div>
-                    <span class="shrink-0 text-sm font-black text-air-orange">{{ review.rating }} / 5</span>
+                    <span class="shrink-0 text-sm font-black text-readable-orange">{{ review.rating }} / 5</span>
                 </div>
                 <h3 v-if="review.title" class="mt-3 text-sm font-black text-primary">{{ review.title }}</h3>
                 <p v-if="review.body" class="mt-2 line-clamp-4 text-sm leading-6 text-secondary">{{ review.body }}</p>

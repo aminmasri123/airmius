@@ -40,7 +40,7 @@ defineProps({
     <Modal :show="showDeleteModal" max-width="md" @close="closeDeleteModal">
         <div class="space-y-5 text-primary">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-error">{{ tx('files.delete_final') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">{{ tx('files.delete_final') }}</p>
                 <h2 class="mt-1 text-lg font-bold">
                     {{ deleteType === 'folder' ? tx('files.delete_folder') : tx('files.delete_file') }}
                 </h2>

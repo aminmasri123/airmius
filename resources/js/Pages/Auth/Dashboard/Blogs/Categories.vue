@@ -85,7 +85,7 @@ const destroyCategory = async (category) => {
     <div class="space-y-6">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-                <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ t('blog_categories.eyebrow') }}</p>
+                <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ t('blog_categories.eyebrow') }}</p>
                 <h1 class="mt-1 text-3xl font-bold text-primary">{{ t('blog_categories.title') }}</h1>
                 <p class="mt-2 max-w-2xl text-sm text-secondary">
                     {{ t('blog_categories.intro') }}
@@ -119,7 +119,7 @@ const destroyCategory = async (category) => {
                                 <td class="px-4 py-3">
                                     <span
                                         class="rounded-full px-3 py-1 text-xs font-semibold"
-                                        :class="category.is_active ? 'bg-air-green/15 text-air-green' : 'bg-muted text-secondary'"
+                                        :class="category.is_active ? 'bg-air-green/15 text-readable-emerald' : 'bg-muted text-secondary'"
                                     >
                                 {{ category.is_active ? t('blog_categories.status.active') : t('blog_categories.status.inactive') }}
                                     </span>
@@ -176,13 +176,13 @@ const destroyCategory = async (category) => {
                     <div>
                         <label class="text-sm font-semibold text-primary">{{ t('blog_categories.fields.name') }}</label>
                         <input v-model="form.name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
-                        <p v-if="form.errors.name" class="mt-1 text-sm text-error">{{ form.errors.name }}</p>
+                        <p v-if="form.errors.name" class="mt-1 text-sm text-readable-red">{{ form.errors.name }}</p>
                     </div>
 
                     <div>
                         <label class="text-sm font-semibold text-primary">{{ t('blog_categories.fields.slug') }}</label>
                         <input v-model="form.slug" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('blog_categories.form.slug_placeholder')" />
-                        <p v-if="form.errors.slug" class="mt-1 text-sm text-error">{{ form.errors.slug }}</p>
+                        <p v-if="form.errors.slug" class="mt-1 text-sm text-readable-red">{{ form.errors.slug }}</p>
                     </div>
 
                     <div>
@@ -196,12 +196,12 @@ const destroyCategory = async (category) => {
                             <input v-model.number="form.sort_order" type="number" min="0" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
                         </div>
                         <label class="flex items-center gap-3 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-semibold text-primary">
-                            <input v-model="form.is_active" type="checkbox" class="rounded border-border text-air-blue" />
+                            <input v-model="form.is_active" type="checkbox" class="rounded border-border text-readable-accent" />
                             {{ t('blog_categories.status.active') }}
                         </label>
                     </div>
 
-                    <p v-if="form.errors.category" class="text-sm text-error">{{ form.errors.category }}</p>
+                    <p v-if="form.errors.category" class="text-sm text-readable-red">{{ form.errors.category }}</p>
 
                     <button class="w-full rounded-lg bg-buttonPrimary px-4 py-3 font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="form.processing">
                         {{ editingCategory ? t('blog_categories.actions.update') : t('blog_categories.actions.create') }}

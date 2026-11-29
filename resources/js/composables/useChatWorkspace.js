@@ -813,12 +813,12 @@ export function useChatWorkspace(props) {
         const type = file?.type || ''
         const extension = fileExtension(file)
 
-        if (type.includes('pdf') || extension === 'pdf') return 'las la-file-pdf text-red-500'
-        if (type.includes('word') || ['doc', 'docx'].includes(extension)) return 'las la-file-word text-blue-500'
-        if (type.includes('excel') || type.includes('spreadsheet') || ['xls', 'xlsx', 'csv'].includes(extension)) return 'las la-file-excel text-green-600'
-        if (type.includes('powerpoint') || type.includes('presentation') || ['ppt', 'pptx'].includes(extension)) return 'las la-file-powerpoint text-orange-500'
-        if (type.includes('zip') || ['zip', 'rar', '7z'].includes(extension)) return 'las la-file-archive text-yellow-600'
-        if (type.includes('audio')) return 'las la-file-audio text-purple-500'
+        if (type.includes('pdf') || extension === 'pdf') return 'las la-file-pdf text-readable-red'
+        if (type.includes('word') || ['doc', 'docx'].includes(extension)) return 'las la-file-word text-readable-blue'
+        if (type.includes('excel') || type.includes('spreadsheet') || ['xls', 'xlsx', 'csv'].includes(extension)) return 'las la-file-excel text-readable-green'
+        if (type.includes('powerpoint') || type.includes('presentation') || ['ppt', 'pptx'].includes(extension)) return 'las la-file-powerpoint text-readable-orange'
+        if (type.includes('zip') || ['zip', 'rar', '7z'].includes(extension)) return 'las la-file-archive text-readable-yellow'
+        if (type.includes('audio')) return 'las la-file-audio text-readable-purple'
         if (type.includes('text') || ['txt', 'md'].includes(extension)) return 'las la-file-alt text-secondary'
 
         return 'las la-file text-secondary'

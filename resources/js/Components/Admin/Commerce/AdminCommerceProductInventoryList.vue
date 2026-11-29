@@ -77,7 +77,7 @@ const emit = defineEmits([
                 :disabled="!selectedIds.length || selectedIds.length > 100" @click="openBulkActions">
                 {{ $t('marketplace.bulk.action') }}
             </button>
-            <span v-if="selectedIds.length > 100" class="text-warning">{{ $t('marketplace.bulk.limit') }}</span>
+            <span v-if="selectedIds.length > 100" class="text-readable-amber">{{ $t('marketplace.bulk.limit') }}</span>
         </div>
         <div v-for="product in products" :key="product.id" class="rounded-lg border border-border p-3">
             <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -86,7 +86,7 @@ const emit = defineEmits([
                 <div class="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-inputBg">
                     <img v-if="product.image_url" :src="product.image_url" :alt="product.title" class="h-full w-full object-cover" />
                     <div v-else class="flex h-full items-center justify-center">
-                        <i class="las la-store text-2xl text-air-blue"></i>
+                        <i class="las la-store text-2xl text-readable-accent"></i>
                     </div>
                 </div>
                 <div>
@@ -96,7 +96,7 @@ const emit = defineEmits([
                         <span
                             :class="[
                                 'rounded-full px-2 py-0.5 font-semibold',
-                                product.quality_score >= 86 ? 'bg-success/10 text-success' : (product.quality_score >= 72 ? 'bg-warning/10 text-warning' : 'bg-error/10 text-error')
+                                product.quality_score >= 86 ? 'bg-success/10 text-readable-emerald' : (product.quality_score >= 72 ? 'bg-warning/10 text-readable-amber' : 'bg-error/10 text-readable-red')
                             ]"
                         >
                             Qualität {{ product.quality_score ?? 0 }}%
@@ -104,7 +104,7 @@ const emit = defineEmits([
                     </div>
                     <p v-if="product.seller_name" class="mt-1 text-xs text-secondary">
                         Anbieter {{ product.seller_name }}
-                        <span v-if="product.seller_verified" class="font-semibold text-success">· verifiziert</span>
+                        <span v-if="product.seller_verified" class="font-semibold text-readable-emerald">· verifiziert</span>
                     </p>
                     <p class="text-xs text-secondary">
                         Artikelnummer {{ product.sku || '-' }} · Steuer {{ product.tax_class || 'standard' }} ·
@@ -124,7 +124,7 @@ const emit = defineEmits([
                         <span
                             v-for="issue in product.quality_issues"
                             :key="`${product.id}-${issue}`"
-                            class="rounded bg-warning/10 px-2 py-1 text-[11px] font-semibold text-warning"
+                            class="rounded bg-warning/10 px-2 py-1 text-[11px] font-semibold text-readable-amber"
                         >
                             {{ issue }}
                         </span>
@@ -159,7 +159,7 @@ const emit = defineEmits([
                             </button>
                         </div>
                     </div>
-                    <p v-if="product.rejection_reason" class="mt-1 text-xs text-warning">{{ product.rejection_reason }}</p>
+                    <p v-if="product.rejection_reason" class="mt-1 text-xs text-readable-amber">{{ product.rejection_reason }}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <div v-if="product.manages_stock" class="flex items-center gap-2">
@@ -184,8 +184,8 @@ const emit = defineEmits([
                     </select>
                     <Link :href="route('auth.commerce.my-products.logistics', product.id)" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">Bestand und Versand</Link>
                     <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="emit('open-edit-product', product)">Bearbeiten</button>
-                    <button type="button" class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="emit('update-product-status', product, 'rejected')">Ablehnen</button>
-                    <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger/10" @click="emit('open-delete-product', product)">Löschen</button>
+                    <button type="button" class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" @click="emit('update-product-status', product, 'rejected')">Ablehnen</button>
+                    <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red hover:bg-danger/10" @click="emit('open-delete-product', product)">Löschen</button>
                 </div>
             </div>
         </div>
@@ -229,7 +229,7 @@ const emit = defineEmits([
                 <input v-model="confirmed" type="checkbox" :disabled="form.processing" class="mt-0.5">
                 {{ $t('marketplace.bulk.deleteConfirm') }}
             </label>
-            <ul v-if="form.hasErrors" role="alert" class="space-y-1 text-sm text-danger">
+            <ul v-if="form.hasErrors" role="alert" class="space-y-1 text-sm text-readable-red">
                 <li v-for="(error, field) in form.errors" :key="field">{{ error }}</li>
             </ul>
             <div class="flex flex-wrap justify-end gap-2">

@@ -180,7 +180,7 @@ const emit = defineEmits(['update:filterPanelOpen'])
                     <button type="button" class="h-11 rounded-lg border border-border px-4 text-sm font-semibold text-secondary transition hover:border-borderHover hover:text-primary" @click="resetFilters">
                         Zurücksetzen
                     </button>
-                    <button type="button" class="h-11 rounded-lg border border-buttonPrimary px-4 text-sm font-semibold text-buttonPrimary transition hover:bg-buttonPrimary/10" @click="saveDefaultFilters">
+                    <button type="button" class="h-11 rounded-lg border border-buttonPrimary px-4 text-sm font-semibold text-readable-accent transition hover:bg-buttonPrimary/10" @click="saveDefaultFilters">
                         Als Standard speichern
                     </button>
                     <button class="h-11 rounded-lg bg-buttonPrimary px-5 text-sm font-semibold text-buttonTextPrimary transition hover:bg-buttonPrimaryHover">

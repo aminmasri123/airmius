@@ -501,7 +501,7 @@ async function uploadClubTaskAttachments(task, event) {
         <section class="surface-card overflow-hidden">
             <div class="grid gap-5 p-5 lg:grid-cols-[1fr_340px] lg:items-end">
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-wide text-buttonPrimary">{{ t('Vereinsführung') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('Vereinsführung') }}</p>
                     <h1 class="mt-2 text-2xl font-bold text-primary md:text-3xl">
                         {{ activeCockpitView === 'tasks' ? t('To-dos') : activeCockpitView === 'calendar' ? t('Kalender') : t('Vereins-Cockpit') }}
                     </h1>
@@ -590,7 +590,7 @@ async function uploadClubTaskAttachments(task, event) {
         <section v-if="!selectedClub" class="surface-card overflow-hidden">
             <div class="grid gap-5 p-6 lg:grid-cols-[1fr_auto] lg:items-center">
                 <div>
-                    <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-buttonPrimary/10 text-buttonPrimary"><i class="las la-building text-2xl"></i></span>
+                    <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-buttonPrimary/10 text-readable-accent"><i class="las la-building text-2xl"></i></span>
                     <h2 class="mt-4 text-xl font-bold text-primary">{{ t('Richte deinen Vereinsbereich ein') }}</h2>
                     <p class="mt-2 max-w-2xl text-sm leading-6 text-secondary">
                         {{ can('club.create')
@@ -627,7 +627,7 @@ async function uploadClubTaskAttachments(task, event) {
             <section v-if="selectedClub.locked" class="surface-card border-amber-400/60 bg-amber-500/10 p-5">
                 <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
-                        <p class="text-xs font-bold uppercase text-amber-200">{{ t('Premium-Funktion') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-amber">{{ t('Premium-Funktion') }}</p>
                         <h2 class="mt-1 text-lg font-bold text-primary">{{ t('Vereins-Cockpit ist im Club-Plan enthalten') }}</h2>
                         <p class="mt-1 text-sm text-secondary">
                             {{ t('Du siehst die Vorschau. Operative Steuerung, Warnungen und Priorisierung werden mit dem Club-Plan freigeschaltet.') }}
@@ -642,7 +642,7 @@ async function uploadClubTaskAttachments(task, event) {
             <section v-if="activeCockpitView === 'overview' && onboarding" class="surface-card overflow-hidden">
                 <div class="grid gap-4 p-5 lg:grid-cols-[1fr_auto] lg:items-center">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-wide text-buttonPrimary">{{ onboarding.title }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ onboarding.title }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ onboarding.progress_label }}</h2>
                         <p class="mt-1 max-w-3xl text-sm leading-6 text-secondary">{{ onboarding.subtitle }}</p>
                     </div>
@@ -659,7 +659,7 @@ async function uploadClubTaskAttachments(task, event) {
                         <div class="flex items-start gap-3">
                             <span
                                 class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                                :class="step.done ? 'bg-emerald-500/15 text-emerald-300' : 'bg-buttonPrimary/10 text-buttonPrimary'"
+                                :class="step.done ? 'bg-emerald-500/15 text-readable-emerald' : 'bg-buttonPrimary/10 text-readable-accent'"
                                 aria-hidden="true"
                             >
                                 <i :class="step.done ? 'las la-check' : 'las la-arrow-right'"></i>
@@ -697,7 +697,7 @@ async function uploadClubTaskAttachments(task, event) {
                             <p class="mt-2 text-2xl font-bold text-primary">{{ card.value }}</p>
                             <p v-if="card.sub" class="mt-1 text-xs text-secondary">{{ card.sub }}</p>
                         </div>
-                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-inputBg text-buttonPrimary">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-inputBg text-readable-accent">
                             <i :class="[card.icon, 'text-xl']"></i>
                         </div>
                     </div>
@@ -710,7 +710,7 @@ async function uploadClubTaskAttachments(task, event) {
                     <span class="text-sm text-secondary">{{ volunteerCandidates.length }}</span>
                 </div>
                 <p v-if="volunteerCandidatesLoading" class="mt-3 text-secondary">{{ t('Lädt …') }}</p>
-                <p v-else-if="volunteerCandidatesError" class="mt-3 text-error" role="alert">{{ t(volunteerCandidatesError) }}</p>
+                <p v-else-if="volunteerCandidatesError" class="mt-3 text-readable-red" role="alert">{{ t(volunteerCandidatesError) }}</p>
                 <p v-else-if="!volunteerCandidates.length" class="mt-3 text-sm text-secondary">{{ t('Noch keine freigegebenen Ehrenamtsprofile.') }}</p>
                 <template v-else-if="selectedVolunteerCandidate">
                     <button type="button" class="mt-3 text-sm font-semibold text-link" @click="selectedVolunteerCandidate = null">← {{ t('Alle Kandidaten') }}</button>
@@ -732,11 +732,11 @@ async function uploadClubTaskAttachments(task, event) {
             <section v-if="activeCockpitView === 'overview' && selectedClub.can_view_finance" class="surface-card p-5">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div class="flex items-start gap-3">
-                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary/10 text-buttonPrimary">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary/10 text-readable-accent">
                             <i class="las la-shopping-cart text-2xl"></i>
                         </span>
                         <div>
-                            <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('Finanzen & Bedarf') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Finanzen & Bedarf') }}</p>
                             <h2 class="mt-1 text-lg font-bold text-primary">{{ t('Beschaffung') }}</h2>
                             <p class="mt-1 text-sm leading-6 text-secondary">{{ t('Anträge, Genehmigungen, Bestellungen und Wareneingänge verwalten.') }}</p>
                         </div>
@@ -755,7 +755,7 @@ async function uploadClubTaskAttachments(task, event) {
                 <div class="surface-card p-5">
                     <div class="flex items-center justify-between gap-3">
                         <div>
-                            <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('Heute wichtig') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Heute wichtig') }}</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Nächste Aufgaben') }}</h2>
                         </div>
                         <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-primary">
@@ -770,7 +770,7 @@ async function uploadClubTaskAttachments(task, event) {
                             :href="action.href"
                             class="flex items-center gap-3 rounded-lg border border-border bg-inputBg/50 p-3 transition hover:border-borderHover"
                         >
-                            <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-card text-buttonPrimary">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-card text-readable-accent">
                                 <i :class="[action.icon, 'text-xl']"></i>
                             </span>
                             <span class="min-w-0 flex-1">
@@ -785,10 +785,10 @@ async function uploadClubTaskAttachments(task, event) {
                 <div class="surface-card p-5">
                     <div class="flex items-center justify-between gap-3">
                         <div>
-                            <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('Kalender') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Kalender') }}</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Nächste Termine') }}</h2>
                         </div>
-                        <Link :href="route('auth.events.index')" class="text-sm font-bold text-buttonPrimary">{{ t('Öffnen') }}</Link>
+                        <Link :href="route('auth.events.index')" class="text-sm font-bold text-readable-accent">{{ t('Öffnen') }}</Link>
                     </div>
 
                     <div v-if="selectedClub.upcoming_events.length" class="mt-4 space-y-3">
@@ -808,7 +808,7 @@ async function uploadClubTaskAttachments(task, event) {
             <section v-if="activeCockpitView !== 'overview'" class="surface-card p-5">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
-                        <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('Vereins-To-dos') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Vereins-To-dos') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ activeWorkPanel === 'calendar' ? t('Kalender & Fristen') : t('Aufgaben gemeinsam steuern') }}</h2>
                         <p class="mt-1 max-w-3xl text-sm leading-6 text-secondary">
                             {{ activeWorkPanel === 'calendar'
@@ -818,7 +818,7 @@ async function uploadClubTaskAttachments(task, event) {
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <label v-if="activeWorkPanel === 'tasks'" class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm font-bold text-primary">
-                            <input v-model="showAllClubTasks" type="checkbox" class="rounded border-border text-buttonPrimary focus:ring-buttonPrimary" />
+                            <input v-model="showAllClubTasks" type="checkbox" class="rounded border-border text-readable-accent focus:ring-buttonPrimary" />
                             {{ t('Alle meine Vereine') }}
                         </label>
                         <div class="inline-flex rounded-lg border border-border bg-inputBg p-1">
@@ -841,7 +841,7 @@ async function uploadClubTaskAttachments(task, event) {
                     </div>
                 </div>
 
-                <div v-if="clubTaskError" class="mt-4 rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-sm font-semibold text-red-200">
+                <div v-if="clubTaskError" class="mt-4 rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-sm font-semibold text-readable-red">
                     {{ clubTaskError }}
                 </div>
 
@@ -871,14 +871,14 @@ async function uploadClubTaskAttachments(task, event) {
                             </div>
                             <div class="mt-3 space-y-2">
                                 <div v-for="item in visibleCalendarItems(bucket)" :key="item.id" class="flex items-start gap-3 rounded-lg bg-card px-3 py-2">
-                                    <i :class="[item.icon, item.type === 'task' ? 'text-emerald-300' : 'text-buttonPrimary', 'mt-0.5 text-lg']"></i>
+                                    <i :class="[item.icon, item.type === 'task' ? 'text-readable-emerald' : 'text-readable-accent', 'mt-0.5 text-lg']"></i>
                                     <div class="min-w-0">
                                         <p class="truncate text-sm font-bold text-primary">{{ item.title }}</p>
                                         <p class="text-xs text-secondary">{{ item.label }} · {{ formatDate(item.date) }}</p>
                                     </div>
                                 </div>
                                 <p v-if="!bucket.items.length" class="rounded-lg border border-dashed border-border p-4 text-center text-sm text-secondary">{{ t('Keine Termine oder Fristen.') }}</p>
-                                <button v-if="bucket.items.length > 8" type="button" class="min-h-10 rounded-lg px-2 text-left text-sm font-bold text-buttonPrimary hover:bg-card" :aria-expanded="expandedCalendarBuckets.includes(bucket.key)" @click="toggleCalendarBucket(bucket.key)">
+                                <button v-if="bucket.items.length > 8" type="button" class="min-h-10 rounded-lg px-2 text-left text-sm font-bold text-readable-accent hover:bg-card" :aria-expanded="expandedCalendarBuckets.includes(bucket.key)" @click="toggleCalendarBucket(bucket.key)">
                                     {{ expandedCalendarBuckets.includes(bucket.key) ? t('Weniger anzeigen') : t('{count} weitere anzeigen', { count: bucket.items.length - 8 }) }}
                                 </button>
                             </div>
@@ -981,16 +981,16 @@ async function uploadClubTaskAttachments(task, event) {
                         <div class="space-y-3">
                             <article v-for="task in openClubTasks" :key="task.id" class="rounded-lg border border-border bg-inputBg/40 p-4">
                                 <div class="flex items-start gap-3">
-                                    <button v-if="!task.requires_response" type="button" class="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg border border-border text-secondary hover:text-buttonPrimary" :disabled="clubTasksSaving" @click="updateClubTask(task, { status: 'done' })">
+                                    <button v-if="!task.requires_response" type="button" class="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg border border-border text-secondary hover:text-readable-accent" :disabled="clubTasksSaving" @click="updateClubTask(task, { status: 'done' })">
                                         <i class="las la-check"></i>
                                     </button>
                                     <div class="min-w-0 flex-1">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <h4 class="font-bold text-primary">{{ task.title }}</h4>
                                             <span v-if="showAllClubTasks && task.club?.name" class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-primary"><i class="las la-building mr-1"></i>{{ task.club.name }}</span>
-                                            <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-buttonPrimary">{{ task.visibility === 'shared' ? t('Geteilt') : task.visibility === 'team' ? t('Team') : task.visibility === 'club' ? t('Verein') : t('Privat') }}</span>
+                                            <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-readable-accent">{{ task.visibility === 'shared' ? t('Geteilt') : task.visibility === 'team' ? t('Team') : task.visibility === 'club' ? t('Verein') : t('Privat') }}</span>
                                             <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-secondary">{{ t(taskRelationshipLabels[task.relationship] || 'Vereinsaufgabe') }}</span>
-                                            <span v-if="task.requires_response" class="rounded-full bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-300">{{ t('Antwort ausstehend') }}</span>
+                                            <span v-if="task.requires_response" class="rounded-full bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-readable-amber">{{ t('Antwort ausstehend') }}</span>
                                             <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-secondary">{{ t(taskPriorityLabels[task.priority] || task.priority) }}</span>
                                             <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-secondary">{{ t(taskStatusLabels[task.status] || task.status) }}</span>
                                             <span class="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-secondary">{{ t(taskAssignmentModeLabels[task.assignment_mode] || task.assignment_mode) }}</span>
@@ -1027,7 +1027,7 @@ async function uploadClubTaskAttachments(task, event) {
                                 </details>
                                 <div v-if="task.checklist?.length" class="mt-3 space-y-1">
                                     <div v-for="item in task.checklist" :key="item.title" class="flex items-center gap-2 text-xs text-secondary">
-                                        <i :class="item.done ? 'las la-check-square text-emerald-300' : 'lar la-square'"></i>
+                                        <i :class="item.done ? 'las la-check-square text-readable-emerald' : 'lar la-square'"></i>
                                         <span>{{ item.title }}</span>
                                     </div>
                                 </div>
@@ -1071,12 +1071,12 @@ async function uploadClubTaskAttachments(task, event) {
                         <div class="space-y-3">
                             <article v-for="task in doneClubTasks" :key="task.id" class="rounded-lg border border-border bg-inputBg/30 p-4 opacity-80">
                                 <div class="flex items-start gap-3">
-                                    <button type="button" class="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/50 text-emerald-300" :disabled="clubTasksSaving" @click="updateClubTask(task, { status: 'open' })">
+                                    <button type="button" class="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/50 text-readable-emerald" :disabled="clubTasksSaving" @click="updateClubTask(task, { status: 'open' })">
                                         <i class="las la-undo"></i>
                                     </button>
                                     <div class="min-w-0 flex-1">
                                         <h4 class="font-bold text-primary line-through">{{ task.title }}</h4>
-                                        <p v-if="showAllClubTasks && task.club?.name" class="mt-1 text-xs font-bold text-buttonPrimary">{{ task.club.name }} · {{ t(taskRelationshipLabels[task.relationship] || 'Vereinsaufgabe') }}</p>
+                                        <p v-if="showAllClubTasks && task.club?.name" class="mt-1 text-xs font-bold text-readable-accent">{{ task.club.name }} · {{ t(taskRelationshipLabels[task.relationship] || 'Vereinsaufgabe') }}</p>
                                         <p class="mt-1 text-xs text-secondary">{{ taskResponsibleNames(task) || t('Nicht zugewiesen') }}</p>
                                     </div>
                                 </div>

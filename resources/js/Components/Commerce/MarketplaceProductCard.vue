@@ -77,14 +77,14 @@ const shortDescription = (text, length = 78) => {
         <Link :href="product.show_url" class="flex w-full flex-col">
             <div class="relative h-36 shrink-0 overflow-hidden bg-inputBg sm:h-auto sm:aspect-square">
                 <img v-if="product.image_url" :src="product.image_url" :alt="product.title" width="360" height="360" loading="lazy" decoding="async" class="h-full w-full object-cover transition group-hover:scale-105" />
-                <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-6xl text-buttonPrimary']"></i>
-                <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-buttonPrimary">{{ product.badge }}</span>
+                <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-6xl text-readable-accent']"></i>
+                <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-readable-accent">{{ product.badge }}</span>
             </div>
             <div class="flex flex-1 flex-col p-2 sm:p-3">
                 <p class="text-[11px] font-bold uppercase tracking-wide text-secondary">
                     {{ categoryLabel }}
                 </p>
-                <h3 class="mt-1 line-clamp-2 min-h-[2.25rem] text-xs font-bold text-primary group-hover:text-buttonPrimary sm:min-h-[2.5rem] sm:text-sm">
+                <h3 class="mt-1 line-clamp-2 min-h-[2.25rem] text-xs font-bold text-primary group-hover:text-readable-accent sm:min-h-[2.5rem] sm:text-sm">
                     {{ product.title }}
                 </h3>
                 <p class="mt-1 hidden text-xs leading-5 text-secondary sm:line-clamp-2">
@@ -92,16 +92,16 @@ const shortDescription = (text, length = 78) => {
                 </p>
                 <div class="mt-auto pt-3">
                     <p class="text-base font-black text-primary sm:text-lg">{{ grossPrice }}</p>
-                    <p v-if="reviewCount" class="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs font-bold text-air-orange">
+                    <p v-if="reviewCount" class="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs font-bold text-readable-orange">
                         <i class="las la-star text-sm"></i>
                         <span>{{ reviewSummary.rating_avg }} / 5</span>
                         <span class="text-secondary">({{ reviewCount }})</span>
-                        <span v-if="verifiedPurchaseCount" class="inline-flex items-center gap-1 text-success">
+                        <span v-if="verifiedPurchaseCount" class="inline-flex items-center gap-1 text-readable-emerald">
                             <i class="las la-check-circle text-sm"></i>
                             <span>{{ verifiedPurchaseCount }} {{ $t('verifiziert') }}</span>
                         </span>
                     </p>
-                    <p v-if="wishlistCount" class="mt-1 flex items-center gap-1 text-xs font-bold text-error">
+                    <p v-if="wishlistCount" class="mt-1 flex items-center gap-1 text-xs font-bold text-readable-red">
                         <i :class="[isWishlisted ? 'las' : 'lar', 'la-heart text-sm']"></i>
                         <span>{{ wishlistCount }}</span>
                         <span class="text-secondary">{{ $t('gemerkt') }}</span>
@@ -111,12 +111,12 @@ const shortDescription = (text, length = 78) => {
                 </div>
                 <div class="mt-2 hidden items-center justify-between gap-2 text-xs text-secondary sm:flex">
                     <span class="inline-flex min-w-0 items-center gap-1">
-                        <span class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-buttonPrimary/10 text-[9px] font-black text-buttonPrimary">
+                        <span class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-buttonPrimary/10 text-[9px] font-black text-readable-accent">
                             <img v-if="product.provider_profile?.logo_url" :src="product.provider_profile.logo_url" :alt="product.provider_profile.name" width="20" height="20" loading="lazy" decoding="async" class="h-full w-full object-cover" />
                             <span v-else>{{ product.provider_profile?.initials || 'AM' }}</span>
                         </span>
                         <span class="truncate">{{ providerName }}</span>
-                        <i v-if="product.provider_profile?.verified" class="las la-check-circle text-base text-success"></i>
+                        <i v-if="product.provider_profile?.verified" class="las la-check-circle text-base text-readable-emerald"></i>
                     </span>
                     <span class="shrink-0 font-semibold text-primary">{{ availabilityLabel }}</span>
                 </div>
@@ -129,7 +129,7 @@ const shortDescription = (text, length = 78) => {
                         {{ badge }}
                     </span>
                 </div>
-                <span class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded border border-buttonPrimary/40 px-3 py-2 text-xs font-black text-buttonPrimary transition group-hover:bg-buttonPrimary group-hover:text-buttonTextPrimary">
+                <span class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded border border-buttonPrimary/40 px-3 py-2 text-xs font-black text-readable-accent transition group-hover:bg-buttonPrimary group-hover:text-buttonTextPrimary">
                     {{ $t("Details ansehen") }}
                     <i class="las la-arrow-right text-base"></i>
                 </span>

@@ -146,13 +146,13 @@ export function useAdminInvoices(props) {
     }[status] || status || '-')
 
     const statusClasses = (status) => ({
-        paid: 'bg-air-green/15 text-air-green border-air-green/30',
-        open: 'bg-air-blue/15 text-air-blue border-air-blue/30',
-        pending: 'bg-air-orange/15 text-air-orange border-air-orange/30',
-        awaiting_transfer: 'bg-air-orange/15 text-air-orange border-air-orange/30',
-        overdue: 'bg-error/15 text-error border-error/30',
+        paid: 'bg-air-green/15 text-readable-emerald border-air-green/30',
+        open: 'bg-air-blue/15 text-readable-accent border-air-blue/30',
+        pending: 'bg-air-orange/15 text-readable-orange border-air-orange/30',
+        awaiting_transfer: 'bg-air-orange/15 text-readable-orange border-air-orange/30',
+        overdue: 'bg-error/15 text-readable-red border-error/30',
         cancelled: 'bg-muted text-secondary border-border',
-        failed: 'bg-error/15 text-error border-error/30',
+        failed: 'bg-error/15 text-readable-red border-error/30',
     }[status] || 'bg-muted text-secondary border-border')
 
     const deleteInvoice = async (invoice) => {

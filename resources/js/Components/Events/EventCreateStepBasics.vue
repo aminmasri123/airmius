@@ -25,7 +25,7 @@ defineProps({
             </p>
         </div>
 
-        <div v-if="form.errors.authorization" class="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+        <div v-if="form.errors.authorization" class="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-readable-amber">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p class="font-semibold">
                     {{ form.errors.authorization }}
@@ -36,7 +36,7 @@ defineProps({
             </div>
         </div>
 
-        <div v-else-if="freeEventLimitMessage" class="rounded-lg border border-air-blue/40 bg-air-blue/10 p-3 text-sm text-air-blue">
+        <div v-else-if="freeEventLimitMessage" class="rounded-lg border border-air-blue/40 bg-air-blue/10 p-3 text-sm text-readable-accent">
             <p class="font-semibold">{{ freeEventLimitMessage }}</p>
         </div>
 
@@ -53,7 +53,7 @@ defineProps({
                 required
             />
 
-            <div v-if="form.errors.title" class="mt-1 text-sm text-error">
+            <div v-if="form.errors.title" class="mt-1 text-sm text-readable-red">
                 {{ form.errors.title }}
             </div>
         </div>
@@ -136,11 +136,11 @@ defineProps({
                     {{ $t('events.private_requires_team') }}
                 </p>
 
-                <div v-if="form.errors.club_id" class="mt-1 text-sm text-error">
+                <div v-if="form.errors.club_id" class="mt-1 text-sm text-readable-red">
                     {{ form.errors.club_id }}
                 </div>
 
-                <div v-if="form.errors.team_id" class="mt-1 text-sm text-error">
+                <div v-if="form.errors.team_id" class="mt-1 text-sm text-readable-red">
                     {{ form.errors.team_id }}
                 </div>
             </div>

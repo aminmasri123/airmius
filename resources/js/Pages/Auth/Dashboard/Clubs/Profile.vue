@@ -878,7 +878,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <Link
                                 v-if="viewer.can_manage"
                                 :href="route('auth.clubs.newsletter.show', clubProfile.id)"
-                                class="rounded-lg border border-air-blue/40 px-4 py-2 text-sm font-semibold text-air-blue hover:bg-air-blue/10"
+                                class="rounded-lg border border-air-blue/40 px-4 py-2 text-sm font-semibold text-readable-accent hover:bg-air-blue/10"
                             >
                                 <i class="las la-envelope" aria-hidden="true"></i> {{ tAuto('Newsletter') }}
                             </Link>
@@ -902,7 +902,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <button
                                 v-if="clubProfile.owner_id && (viewer.social?.has_blocked || !viewer.social?.is_blocked)"
                                 type="button"
-                                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                                 @click="toggleClubOwnerBlock"
                             >
                                 <i :class="viewer.social?.has_blocked ? 'las la-unlock' : 'las la-ban'"></i>
@@ -918,7 +918,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             </button>
                             <span
                                 v-if="!viewer.is_member && viewer.has_pending_membership_request"
-                                class="rounded-lg border border-success/40 px-4 py-2 text-sm font-semibold text-success"
+                                class="rounded-lg border border-success/40 px-4 py-2 text-sm font-semibold text-readable-emerald"
                             >
                                 {{ viewer.membership_request?.status === 'waitlisted' ? tAuto('Auf Warteliste') : tAuto('Anfrage gesendet') }}
                             </span>
@@ -930,7 +930,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                 <p class="text-sm font-semibold text-primary">{{ tAuto('Ergänzende Angaben erforderlich') }}</p>
                                 <p class="mt-1 text-sm text-secondary">{{ viewer.membership_request.information_request_message }}</p>
                                 <textarea v-model.trim="membershipResponseForm.message" required maxlength="2000" rows="3" class="mt-3 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="tAuto('Antwort an den Verein')"></textarea>
-                                <p v-if="membershipResponseForm.errors.message" class="mt-1 text-sm text-error">{{ membershipResponseForm.errors.message }}</p>
+                                <p v-if="membershipResponseForm.errors.message" class="mt-1 text-sm text-readable-red">{{ membershipResponseForm.errors.message }}</p>
                                 <button type="submit" class="mt-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="membershipResponseForm.processing">
                                     {{ membershipResponseForm.processing ? tAuto('Wird gespeichert …') : tAuto('Antwort senden') }}
                                 </button>
@@ -938,7 +938,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <button
                                 v-if="!viewer.is_member && viewer.has_pending_membership_request"
                                 type="button"
-                                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                                 @click="withdrawMembershipRequest"
                             >
                                 {{ tAuto('Anfrage zurückziehen') }}
@@ -950,7 +950,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <button
                                 v-if="viewer.is_member"
                                 type="button"
-                                class="rounded-lg border border-air-blue/40 px-4 py-2 text-sm font-semibold text-air-blue hover:bg-air-blue/10"
+                                class="rounded-lg border border-air-blue/40 px-4 py-2 text-sm font-semibold text-readable-accent hover:bg-air-blue/10"
                                 @click="openVolunteerProfile"
                             >
                                 <i class="las la-hands-helping"></i> {{ tAuto('Ehrenamt anbieten') }}
@@ -958,14 +958,14 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <button
                                 v-if="viewer.is_member && !viewer.can_manage && !viewer.has_pending_termination_request"
                                 type="button"
-                                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                                 @click="leaveClub"
                             >
                                 {{ tAuto('Austritt beantragen') }}
                             </button>
                             <span
                                 v-if="viewer.is_member && !viewer.can_manage && viewer.has_pending_termination_request"
-                                class="rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm font-semibold text-warning"
+                                class="rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm font-semibold text-readable-amber"
                             >
                                 {{ tAuto('Austritt ist beantragt') }}<template v-if="viewer.requested_termination_on"> · {{ formatDate(viewer.requested_termination_on) }}</template>
                             </span>
@@ -1009,10 +1009,10 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <span class="rounded-full bg-inputBg px-3 py-1 text-secondary">
                                 {{ volunteerVisibilityLabel(volunteerProfile.visibility) }}
                             </span>
-                            <span v-if="volunteerProfile.availability?.length" class="rounded-full bg-success/10 px-3 py-1 text-success">
+                            <span v-if="volunteerProfile.availability?.length" class="rounded-full bg-success/10 px-3 py-1 text-readable-emerald">
                                 {{ volunteerProfile.availability.length }} {{ tAuto('Verfügbarkeit') }}
                             </span>
-                            <span v-if="volunteerProfile.skills?.length" class="rounded-full bg-info/10 px-3 py-1 text-info">
+                            <span v-if="volunteerProfile.skills?.length" class="rounded-full bg-info/10 px-3 py-1 text-readable-sky">
                                 {{ volunteerProfile.skills.length }} {{ tAuto('Fähigkeiten') }}
                             </span>
                         </div>
@@ -1050,7 +1050,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     </button>
                 </div>
 
-                <p v-if="memberCardError" class="m-5 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error" role="alert">
+                <p v-if="memberCardError" class="m-5 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-readable-red" role="alert">
                     {{ memberCardError }}
                 </p>
 
@@ -1087,7 +1087,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         <p class="mt-3 text-sm font-semibold text-primary">
                             {{ tAuto('Gültig bis') }} {{ formatDateTime(memberCard.token.expires_at) }}
                         </p>
-                        <p v-if="memberCardCountdown" class="mt-1 text-sm font-bold text-air-blue">
+                        <p v-if="memberCardCountdown" class="mt-1 text-sm font-bold text-readable-accent">
                             {{ tAuto('Neuer QR-Code in') }} {{ memberCardCountdown }}
                         </p>
                         <p class="mt-1 text-xs text-secondary">
@@ -1130,7 +1130,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         {{ currentMembershipDepartment?.name || mct('unknownDepartment') }}
                     </span>
                 </div>
-                <p v-if="viewer.has_pending_membership_change_request" class="mt-4 rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-air-blue">
+                <p v-if="viewer.has_pending_membership_change_request" class="mt-4 rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent">
                     {{ mct('pending') }}
                 </p>
                 <form v-else class="mt-4 grid gap-3 md:grid-cols-2" @submit.prevent="requestMembershipChange">
@@ -1152,8 +1152,8 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" :disabled="membershipChangeForm.processing || (!membershipChangeForm.club_membership_type_id && !membershipChangeForm.club_department_id)">
                         {{ mct('submit') }}
                     </button>
-                    <p v-if="membershipChangeForm.errors.club_membership_type_id" class="text-xs text-error md:col-span-3">{{ membershipChangeForm.errors.club_membership_type_id }}</p>
-                    <p v-if="membershipChangeForm.errors.club_department_id" class="text-xs text-error md:col-span-2">{{ membershipChangeForm.errors.club_department_id }}</p>
+                    <p v-if="membershipChangeForm.errors.club_membership_type_id" class="text-xs text-readable-red md:col-span-3">{{ membershipChangeForm.errors.club_membership_type_id }}</p>
+                    <p v-if="membershipChangeForm.errors.club_department_id" class="text-xs text-readable-red md:col-span-2">{{ membershipChangeForm.errors.club_department_id }}</p>
                 </form>
             </section>
 
@@ -1193,7 +1193,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     <button v-if="organizationError" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="loadOrganization">{{ ot('retry') }}</button>
                 </div>
                 <AppLoadingState v-if="organizationLoading" class="mt-4" :label="ot('loading')" inline />
-                <p v-if="organizationError" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger" role="alert">{{ organizationError }}</p>
+                <p v-if="organizationError" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red" role="alert">{{ organizationError }}</p>
 
                 <div v-if="!organizationLoading" class="mt-5 grid gap-5 lg:grid-cols-3">
                     <div>
@@ -1202,7 +1202,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <article v-for="item in organization.departments" :key="item.id" class="rounded-lg border border-border bg-bg p-3 text-sm">
                                 <div class="flex items-start justify-between gap-2"><div><p class="font-semibold text-primary">{{ item.name }}</p><p v-if="item.sport_type" class="text-secondary">{{ item.sport_type }}</p></div><span class="text-xs text-secondary">{{ item.is_public ? ot('publicLabel') : ot('internal') }}</span></div>
                                 <p v-if="item.description" class="mt-2 whitespace-pre-line text-secondary">{{ item.description }}</p>
-                                <div v-if="canEditOrganizationItem(item) || canDeleteOrganizationItem(item)" class="mt-3 flex gap-3"><button v-if="canEditOrganizationItem(item)" type="button" class="text-xs font-semibold text-link" @click="editOrganizationItem('departments', item)">{{ ot('edit') }}</button><button v-if="canDeleteOrganizationItem(item)" type="button" class="text-xs font-semibold text-danger" @click="deleteOrganizationItem('departments', item)">{{ ot('delete') }}</button></div>
+                                <div v-if="canEditOrganizationItem(item) || canDeleteOrganizationItem(item)" class="mt-3 flex gap-3"><button v-if="canEditOrganizationItem(item)" type="button" class="text-xs font-semibold text-link" @click="editOrganizationItem('departments', item)">{{ ot('edit') }}</button><button v-if="canDeleteOrganizationItem(item)" type="button" class="text-xs font-semibold text-readable-red" @click="deleteOrganizationItem('departments', item)">{{ ot('delete') }}</button></div>
                             </article>
                             <p v-if="!organization.departments.length" class="text-sm text-secondary">{{ ot('empty') }}</p>
                         </div>
@@ -1221,7 +1221,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <article v-for="item in organization.locations" :key="item.id" class="rounded-lg border border-border bg-bg p-3 text-sm">
                                 <div class="flex items-start justify-between gap-2"><p class="font-semibold text-primary">{{ item.name }}</p><span class="text-xs text-secondary">{{ item.is_public ? ot('publicLabel') : ot('internal') }}</span></div>
                                 <p class="mt-1 text-secondary">{{ [item.street, item.house_number, item.postal_code, item.city].filter(Boolean).join(' ') }}</p>
-                                <div v-if="canEditOrganizationItem(item) || canDeleteOrganizationItem(item)" class="mt-3 flex gap-3"><button v-if="canEditOrganizationItem(item)" type="button" class="text-xs font-semibold text-link" @click="editOrganizationItem('locations', item)">{{ ot('edit') }}</button><button v-if="canDeleteOrganizationItem(item)" type="button" class="text-xs font-semibold text-danger" @click="deleteOrganizationItem('locations', item)">{{ ot('delete') }}</button></div>
+                                <div v-if="canEditOrganizationItem(item) || canDeleteOrganizationItem(item)" class="mt-3 flex gap-3"><button v-if="canEditOrganizationItem(item)" type="button" class="text-xs font-semibold text-link" @click="editOrganizationItem('locations', item)">{{ ot('edit') }}</button><button v-if="canDeleteOrganizationItem(item)" type="button" class="text-xs font-semibold text-readable-red" @click="deleteOrganizationItem('locations', item)">{{ ot('delete') }}</button></div>
                             </article>
                             <p v-if="!organization.locations.length" class="text-sm text-secondary">{{ ot('empty') }}</p>
                         </div>
@@ -1242,7 +1242,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                 <div class="flex items-start justify-between gap-2"><div><p class="font-semibold text-primary">{{ item.name }}</p><p v-if="item.sport_type" class="text-secondary">{{ item.sport_type }}</p></div><span class="text-xs text-secondary">{{ item.is_public ? ot('publicLabel') : ot('internal') }}</span></div>
                                 <p class="mt-1 text-xs text-secondary">{{ organization.departments.find((entry) => entry.id === item.club_department_id)?.name || ot('unassigned') }} · {{ organization.locations.find((entry) => entry.id === item.club_location_id)?.name || ot('unassigned') }}</p>
                                 <p v-if="item.description" class="mt-2 whitespace-pre-line text-secondary">{{ item.description }}</p>
-                                <div v-if="canEditOrganizationItem(item) || canDeleteOrganizationItem(item)" class="mt-3 flex gap-3"><button v-if="canEditOrganizationItem(item)" type="button" class="text-xs font-semibold text-link" @click="editOrganizationItem('training-groups', item)">{{ ot('edit') }}</button><button v-if="canDeleteOrganizationItem(item)" type="button" class="text-xs font-semibold text-danger" @click="deleteOrganizationItem('training-groups', item)">{{ ot('delete') }}</button></div>
+                                <div v-if="canEditOrganizationItem(item) || canDeleteOrganizationItem(item)" class="mt-3 flex gap-3"><button v-if="canEditOrganizationItem(item)" type="button" class="text-xs font-semibold text-link" @click="editOrganizationItem('training-groups', item)">{{ ot('edit') }}</button><button v-if="canDeleteOrganizationItem(item)" type="button" class="text-xs font-semibold text-readable-red" @click="deleteOrganizationItem('training-groups', item)">{{ ot('delete') }}</button></div>
                             </article>
                             <p v-if="!organization.training_groups.length" class="text-sm text-secondary">{{ ot('empty') }}</p>
                         </div>
@@ -1281,7 +1281,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         <p class="text-xs font-semibold uppercase tracking-wide text-link">{{ tAuto('Offene Stellen') }}</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary">{{ tAuto('Aktuelle Möglichkeiten im Verein') }}</h2>
                     </div>
-                    <span class="rounded-full bg-info/10 px-3 py-1 text-xs font-semibold text-info">
+                    <span class="rounded-full bg-info/10 px-3 py-1 text-xs font-semibold text-readable-sky">
                         {{ openJobs.length }} {{ openJobs.length === 1 ? tAuto('Stelle') : tAuto('Stellen') }}
                     </span>
                 </div>
@@ -1332,7 +1332,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <span class="rounded-full bg-inputBg px-2 py-1 text-xs font-semibold text-secondary">
                                 {{ clubProfile.verification_status === 'pending_verification' ? tAuto('Wartet auf Prüfung') : clubProfile.verification_status === 'verified' ? tAuto('Freigegeben') : clubProfile.verification_status === 'rejected' ? tAuto('Abgelehnt') : tAuto(clubProfile.verification_status) }}
                             </span>
-                            <span v-if="clubProfile.is_official" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">
+                            <span v-if="clubProfile.is_official" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">
                                 {{ tAuto('Offiziell') }}
                             </span>
                         </div>
@@ -1475,7 +1475,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <input v-model="template.header" maxlength="300" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="bt('header')">
                             <input v-model="template.footer" maxlength="500" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="bt('footer')">
                             <label class="flex items-center gap-2 text-xs text-secondary"><input :checked="template.is_default" type="checkbox" class="rounded border-border bg-inputBg" @change="setDefaultDocumentTemplate(index, $event.target.checked)">{{ bt('default') }}</label>
-                            <button type="button" class="justify-self-end text-xs font-semibold text-danger" @click="removeDocumentTemplate(index)">{{ bt('remove') }}</button>
+                            <button type="button" class="justify-self-end text-xs font-semibold text-readable-red" @click="removeDocumentTemplate(index)">{{ bt('remove') }}</button>
                         </div>
                     </div>
                     </template>
@@ -1512,7 +1512,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <input v-model="person.email" type="email" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ct('personEmail')">
                             <input v-model="person.phone" type="tel" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ct('personPhone')">
                             <label class="flex items-center gap-2 text-xs text-secondary"><input v-model="person.is_public" type="checkbox" class="rounded border-border bg-inputBg">{{ ct('personPublic') }}</label>
-                            <button type="button" class="justify-self-end text-xs font-semibold text-danger" @click="removeContactPerson(index)">{{ ct('remove') }}</button>
+                            <button type="button" class="justify-self-end text-xs font-semibold text-readable-red" @click="removeContactPerson(index)">{{ ct('remove') }}</button>
                         </div>
                     </div>
                     </template>
@@ -1572,7 +1572,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <input v-model="affiliation.member_number" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="lt('memberNumber')">
                             <label class="text-xs text-secondary">{{ lt('validFrom') }}<input v-model="affiliation.valid_from" type="date" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"></label>
                             <label class="text-xs text-secondary">{{ lt('validUntil') }}<input v-model="affiliation.valid_until" type="date" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"></label>
-                            <button type="button" class="justify-self-start text-xs font-semibold text-danger md:col-span-2" @click="removeFederationAffiliation(index)">{{ lt('remove') }}</button>
+                            <button type="button" class="justify-self-start text-xs font-semibold text-readable-red md:col-span-2" @click="removeFederationAffiliation(index)">{{ lt('remove') }}</button>
                         </div>
                     </div>
                     </template>
@@ -1730,7 +1730,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     <form class="w-full max-w-lg rounded-lg border border-border bg-card p-5 shadow-2xl" @submit.prevent="submitTerminationRequest">
                         <div class="flex items-start justify-between gap-4">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tAuto('Austritt beantragen') }}</p>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tAuto('Austritt beantragen') }}</p>
                                 <h2 class="mt-1 text-xl font-bold text-primary">{{ clubProfile.name }}</h2>
                             </div>
                             <button type="button" class="rounded-lg p-2 text-secondary hover:bg-muted" :aria-label="tAuto('Abbrechen')" @click="terminationRequestOpen = false">
@@ -1752,7 +1752,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                             />
                         </label>
-                        <p v-if="terminationForm.errors.requested_termination_on" class="mt-1 text-xs text-error">
+                        <p v-if="terminationForm.errors.requested_termination_on" class="mt-1 text-xs text-readable-red">
                             {{ terminationForm.errors.requested_termination_on }}
                         </p>
 
@@ -1765,7 +1765,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                             ></textarea>
                         </label>
-                        <p v-if="terminationForm.errors.termination_reason" class="mt-1 text-xs text-error">
+                        <p v-if="terminationForm.errors.termination_reason" class="mt-1 text-xs text-readable-red">
                             {{ terminationForm.errors.termination_reason }}
                         </p>
 
@@ -1793,7 +1793,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     <form class="airmius-modal-scroll max-h-[calc(100vh-3rem)] w-full max-w-2xl overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-2xl" @submit.prevent="submitVolunteerProfile">
                         <div class="flex items-start justify-between gap-4">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tAuto('Ehrenamt') }}</p>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tAuto('Ehrenamt') }}</p>
                                 <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto('Ehrenamtsprofil') }}</h2>
                                 <p class="mt-1 text-sm text-secondary">
                                     {{ tAuto('Diese Angaben helfen Planern und Vorstand, passende Aufgaben zu finden. Private Kontaktdaten werden hier nicht gespeichert.') }}
@@ -1804,7 +1804,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             </button>
                         </div>
 
-                        <p v-if="volunteerProfileError" class="mt-4 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error" role="alert">
+                        <p v-if="volunteerProfileError" class="mt-4 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red" role="alert">
                             {{ volunteerProfileError }}
                         </p>
 
@@ -1812,12 +1812,12 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <label class="block md:col-span-2">
                                 <span class="text-sm font-semibold text-primary">{{ tAuto('Verfügbarkeit') }}</span>
                                 <textarea v-model="volunteerProfileForm.availability" rows="3" maxlength="1200" class="mt-1 w-full rounded-lg border bg-inputBg px-3 py-2 text-sm text-primary" :class="volunteerFormErrors.availability ? 'border-error' : 'border-border'" :aria-invalid="volunteerFormErrors.availability" :placeholder="tAuto('Samstag 10:00 - 14:00')"></textarea>
-                                <span v-if="volunteerFormErrors.availability" class="text-xs text-error">{{ tAuto('Verfügbarkeit ist erforderlich.') }}</span>
+                                <span v-if="volunteerFormErrors.availability" class="text-xs text-readable-red">{{ tAuto('Verfügbarkeit ist erforderlich.') }}</span>
                             </label>
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ tAuto('Fähigkeiten') }}</span>
                                 <textarea v-model="volunteerProfileForm.skills" rows="4" maxlength="1200" class="mt-1 w-full rounded-lg border bg-inputBg px-3 py-2 text-sm text-primary" :class="volunteerFormErrors.skills ? 'border-error' : 'border-border'" :aria-invalid="volunteerFormErrors.skills" :placeholder="`Grill\nAufbau\nFahrdienst`"></textarea>
-                                <span v-if="volunteerFormErrors.skills" class="text-xs text-error">{{ tAuto('Mindestens eine Fähigkeit ist erforderlich.') }}</span>
+                                <span v-if="volunteerFormErrors.skills" class="text-xs text-readable-red">{{ tAuto('Mindestens eine Fähigkeit ist erforderlich.') }}</span>
                             </label>
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ tAuto('Interessen') }}</span>
@@ -1845,7 +1845,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                         <input type="checkbox" :checked="volunteerProfileForm.preferred_team_ids.includes(team.id)" @change="toggleVolunteerTeam(team.id)"> {{ team.name }}
                                     </label>
                                 </div>
-                                <p v-if="volunteerFormErrors.preferences" class="mt-1 text-xs text-error">{{ tAuto('Bitte ein Team oder einen Aufgabenbereich wählen.') }}</p>
+                                <p v-if="volunteerFormErrors.preferences" class="mt-1 text-xs text-readable-red">{{ tAuto('Bitte ein Team oder einen Aufgabenbereich wählen.') }}</p>
                             </fieldset>
                         </div>
 
@@ -1894,7 +1894,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     <form class="airmius-modal-scroll max-h-[calc(100vh-3rem)] w-full max-w-lg overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-2xl lg:max-w-3xl xl:max-w-4xl" @submit.prevent="submitMembershipRequest">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tAuto('Mitgliedsantrag') }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tAuto('Mitgliedsantrag') }}</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ clubProfile.name }}</h2>
                         </div>
                         <button type="button" class="rounded-lg p-2 text-secondary hover:bg-muted" @click="membershipRequestOpen = false">
@@ -1919,7 +1919,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             {{ tab.label }}
                             <span
                                 v-if="membershipRequestTabHasErrors(index)"
-                                class="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-black leading-none text-white"
+                                class="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-black leading-none text-black"
                                 :aria-label="locale === 'de' ? 'Pflichtangaben fehlen' : 'Required information missing'"
                             >
                                 !
@@ -1945,7 +1945,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                     </template>
                                 </option>
                             </select>
-                            <p v-if="membershipRequestTabHasErrors(0)" class="mt-1 text-xs font-semibold text-red-500">
+                            <p v-if="membershipRequestTabHasErrors(0)" class="mt-1 text-xs font-semibold text-readable-red">
                                 {{ locale === 'de' ? 'Bitte wähle einen Mitgliedschaftstyp aus.' : 'Please select a membership type.' }}
                             </p>
                         </label>
@@ -1967,7 +1967,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                 <label v-for="field in section.fields" :key="field.key" class="block text-sm">
                                     <span class="font-semibold text-primary">
                                         {{ field.label }}
-                                        <span v-if="field.mode === 'required'" class="text-error">*</span>
+                                        <span v-if="field.mode === 'required'" class="text-readable-red">*</span>
                                     </span>
                                     <select
                                         v-if="field.type === 'select'"
@@ -1994,10 +1994,10 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                         :aria-invalid="membershipRequestFieldHasError(field.key)"
                                         :required="field.mode === 'required'"
                                     >
-                                    <p v-if="membershipRequestFieldHasError(field.key)" class="mt-1 text-xs font-semibold text-red-500">
+                                    <p v-if="membershipRequestFieldHasError(field.key)" class="mt-1 text-xs font-semibold text-readable-red">
                                         {{ locale === 'de' ? 'Pflichtfeld fehlt.' : 'Required field is missing.' }}
                                     </p>
-                                    <p v-if="membershipRequestForm.errors[`application_data.${field.key}`]" class="mt-1 text-xs text-error">
+                                    <p v-if="membershipRequestForm.errors[`application_data.${field.key}`]" class="mt-1 text-xs text-readable-red">
                                         {{ membershipRequestForm.errors[`application_data.${field.key}`] }}
                                     </p>
                                 </label>
@@ -2056,7 +2056,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                     <span class="min-w-0">
                                         <span class="block font-semibold text-primary">
                                             {{ document.title }}
-                                            <span v-if="document.is_required" class="text-error">*</span>
+                                            <span v-if="document.is_required" class="text-readable-red">*</span>
                                         </span>
                                         <span v-if="document.description" class="mt-1 block text-xs">{{ document.description }}</span>
                                         <a
@@ -2064,15 +2064,15 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                             :href="document.url"
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            class="mt-2 inline-flex text-xs font-semibold text-air-blue hover:underline"
+                                            class="mt-2 inline-flex text-xs font-semibold text-readable-accent hover:underline"
                                         >
                                             {{ tAuto('Dokument öffnen') }}
                                         </a>
-                                        <span v-else class="mt-2 block text-xs text-error">{{ tAuto('Kein Link hinterlegt') }}</span>
-                                        <span v-if="membershipRequestForm.errors[`accepted_documents.${document.id}`]" class="mt-1 block text-xs text-error">
+                                        <span v-else class="mt-2 block text-xs text-readable-red">{{ tAuto('Kein Link hinterlegt') }}</span>
+                                        <span v-if="membershipRequestForm.errors[`accepted_documents.${document.id}`]" class="mt-1 block text-xs text-readable-red">
                                             {{ membershipRequestForm.errors[`accepted_documents.${document.id}`] }}
                                         </span>
-                                        <span v-if="membershipRequestTabHasErrors(6) && document.is_required && membershipRequestForm.accepted_documents[document.id] !== true" class="mt-1 block text-xs font-semibold text-red-500">
+                                        <span v-if="membershipRequestTabHasErrors(6) && document.is_required && membershipRequestForm.accepted_documents[document.id] !== true" class="mt-1 block text-xs font-semibold text-readable-red">
                                             {{ locale === 'de' ? 'Bitte bestätigen.' : 'Please confirm this document.' }}
                                         </span>
                                     </span>

@@ -87,7 +87,7 @@ onMounted(loadPeriods)
     <section class="rounded-lg border border-border bg-card p-5">
         <div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-lg font-semibold text-primary">{{ pt('title') }}</h2><p class="mt-1 text-sm text-secondary">{{ pt('hint') }}</p></div><button v-if="error" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="loadPeriods">{{ pt('retry') }}</button></div>
         <AppLoadingState v-if="loading" class="mt-4" :label="pt('loading')" inline />
-        <p v-if="error" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger" role="alert">{{ error }}</p>
+        <p v-if="error" class="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red" role="alert">{{ error }}</p>
         <div v-if="!loading" class="mt-5 grid gap-4 lg:grid-cols-3">
             <div v-for="type in types" :key="type">
                 <h3 class="font-semibold text-primary">{{ pt(type) }}</h3>
@@ -95,7 +95,7 @@ onMounted(loadPeriods)
                     <article v-for="period in periodsFor(type)" :key="period.id" class="rounded-lg border border-border bg-bg p-3 text-sm">
                         <div class="flex items-start justify-between gap-2"><p class="font-semibold text-primary">{{ period.name }}</p><span class="text-xs text-secondary">{{ pt(period.status) }}</span></div>
                         <p class="mt-1 text-secondary">{{ period.starts_on }} – {{ period.ends_on }}</p>
-                        <div v-if="canEdit || canDelete || state.can_view_reports" class="mt-3 flex flex-wrap gap-3"><button v-if="state.can_view_reports" type="button" class="text-xs font-semibold text-link" @click="loadReport(type, period.id)">{{ pt('report') }}</button><button v-if="canEdit && !period.finance_closed_at" type="button" class="text-xs font-semibold text-link" @click="editPeriod(period)">{{ pt('edit') }}</button><button v-if="canDelete && !period.finance_closed_at" type="button" class="text-xs font-semibold text-danger" @click="deletePeriod(period)">{{ pt('delete') }}</button></div>
+                        <div v-if="canEdit || canDelete || state.can_view_reports" class="mt-3 flex flex-wrap gap-3"><button v-if="state.can_view_reports" type="button" class="text-xs font-semibold text-link" @click="loadReport(type, period.id)">{{ pt('report') }}</button><button v-if="canEdit && !period.finance_closed_at" type="button" class="text-xs font-semibold text-link" @click="editPeriod(period)">{{ pt('edit') }}</button><button v-if="canDelete && !period.finance_closed_at" type="button" class="text-xs font-semibold text-readable-red" @click="deletePeriod(period)">{{ pt('delete') }}</button></div>
                     </article>
                     <p v-if="!periodsFor(type).length" class="text-sm text-secondary">{{ pt('empty') }}</p>
                     <button v-if="state.can_view_reports" type="button" class="text-left text-xs font-semibold text-link" @click="loadReport(type, 'unassigned')">{{ pt('unassignedReport') }}</button>

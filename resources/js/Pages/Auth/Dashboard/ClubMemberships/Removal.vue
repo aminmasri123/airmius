@@ -22,7 +22,7 @@ function respond(decision) {
             </label>
             <p v-for="error in form.errors" :key="error" role="alert">{{ error }}</p>
             <div class="flex flex-wrap gap-4">
-                <button :disabled="form.processing" class="rounded-lg bg-air-blue p-3 text-white" @click="respond('object')">Widersprechen</button>
+                <button :disabled="form.processing" class="rounded-lg bg-air-blue p-3 text-on-accent" @click="respond('object')">Widersprechen</button>
                 <button :disabled="form.processing" class="rounded-lg border p-3" @click="respond('confirm')">Entfernung bestätigen</button>
             </div>
         </template>

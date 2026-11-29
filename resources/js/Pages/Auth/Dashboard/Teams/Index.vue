@@ -168,9 +168,9 @@ const formatTeamDate = (value) => value
     ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
     : '—'
 const competitionPriorityClass = (priority) => ({
-    high: 'border-error/30 bg-error/10 text-error',
-    medium: 'border-warning/30 bg-warning/10 text-warning',
-    low: 'border-success/30 bg-success/10 text-success',
+    high: 'border-error/30 bg-error/10 text-readable-red',
+    medium: 'border-warning/30 bg-warning/10 text-readable-amber',
+    low: 'border-success/30 bg-success/10 text-readable-emerald',
 }[priority] || 'border-border bg-muted text-secondary')
 
 onMounted(() => {
@@ -227,8 +227,8 @@ onMounted(() => {
             v-if="actionNotice"
             class="rounded-lg border px-4 py-3 text-sm"
             :class="actionNotice.type === 'success'
-                ? 'border-success/30 bg-success/10 text-success'
-                : 'border-error/30 bg-error/10 text-error'"
+                ? 'border-success/30 bg-success/10 text-readable-emerald'
+                : 'border-error/30 bg-error/10 text-readable-red'"
         >
             {{ actionNotice.message }}
         </div>
@@ -436,10 +436,10 @@ onMounted(() => {
                     <span
                         class="w-fit rounded-full px-3 py-1 text-xs font-semibold"
                         :class="club.verification_status === 'verified'
-                            ? 'bg-success/10 text-success'
+                            ? 'bg-success/10 text-readable-emerald'
                             : club.verification_status === 'rejected'
-                                ? 'bg-error/10 text-error'
-                                : 'bg-warning/10 text-warning'"
+                                ? 'bg-error/10 text-readable-red'
+                                : 'bg-warning/10 text-readable-amber'"
                     >
                         {{ club.verification_status === 'verified' ? tAuto('Freigegeben') : club.verification_status === 'rejected' ? tAuto('Abgelehnt') : tAuto('Wartet auf Prüfung') }}
                     </span>
@@ -617,7 +617,7 @@ onMounted(() => {
                             </span>
                         </div>
 
-                        <div v-if="club.subscription_capabilities?.sponsors === false" class="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+                        <div v-if="club.subscription_capabilities?.sponsors === false" class="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-readable-amber">
                             {{ tAuto('Sponsorenverwaltung ist ab dem Club-Plan verfügbar.') }}
                         </div>
 
@@ -703,7 +703,7 @@ onMounted(() => {
                                     <button type="button" class="rounded-lg border border-border px-3 py-1 text-sm font-semibold text-primary" @click="editSponsor(club, sponsor)">
                                         {{ tAuto('Bearbeiten') }}
                                     </button>
-                                    <button type="button" class="rounded-lg border border-error px-3 py-1 text-sm font-semibold text-error" @click="deleteSponsor(club, sponsor)">
+                                    <button type="button" class="rounded-lg border border-error px-3 py-1 text-sm font-semibold text-readable-red" @click="deleteSponsor(club, sponsor)">
                                         {{ tAuto('Löschen') }}
                                     </button>
                                 </div>
@@ -930,7 +930,7 @@ onMounted(() => {
                             <button
                                 v-if="member.id === user?.id || team.can_remove_members"
                                 type="button"
-                                class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-error"
+                                class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
                                 :aria-label="`${member.name}: ${member.id === user?.id ? tAuto('Team verlassen') : tAuto('Entfernen')}`"
                                 @click="removeTeamMember(team, member)"
                             >
@@ -969,15 +969,15 @@ onMounted(() => {
                             v-if="joinRequestNotices[team.id]"
                             class="rounded border px-3 py-2 text-xs font-semibold"
                             :class="joinRequestNotices[team.id].type === 'success'
-                                ? 'border-success/30 bg-success/10 text-success'
-                                : 'border-error/30 bg-error/10 text-error'"
+                                ? 'border-success/30 bg-success/10 text-readable-emerald'
+                                : 'border-error/30 bg-error/10 text-readable-red'"
                         >
                             {{ joinRequestNotices[team.id].message }}
                         </p>
 
                         <p
                             v-else-if="team.viewer_pending_join_request_id"
-                            class="rounded border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs font-semibold text-air-blue"
+                            class="rounded border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs font-semibold text-readable-accent"
                         >
                             {{ tAuto('Deine Beitrittsanfrage wartet auf Freigabe.') }}
                         </p>
@@ -1102,8 +1102,8 @@ onMounted(() => {
                         v-if="inviteNotices[team.id]"
                         class="rounded-lg border px-3 py-2 text-xs font-semibold"
                         :class="inviteNotices[team.id].type === 'success'
-                            ? 'border-success/30 bg-success/10 text-success'
-                            : 'border-error/30 bg-error/10 text-error'"
+                            ? 'border-success/30 bg-success/10 text-readable-emerald'
+                            : 'border-error/30 bg-error/10 text-readable-red'"
                     >
                         {{ inviteNotices[team.id].message }}
                     </p>
@@ -1133,10 +1133,10 @@ onMounted(() => {
                             class="flex flex-col gap-3 rounded-xl border border-error/30 bg-error/10 p-4 sm:flex-row sm:items-center sm:justify-between"
                             role="alert"
                         >
-                            <p class="text-sm font-semibold text-error">{{ teamInsights[team.id].error }}</p>
+                            <p class="text-sm font-semibold text-readable-red">{{ teamInsights[team.id].error }}</p>
                             <button
                                 type="button"
-                                class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-error"
+                                class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-readable-red"
                                 @click="loadTeamInsights(team, true)"
                             >
                                 {{ tl('competition.retry') }}
@@ -1193,7 +1193,7 @@ onMounted(() => {
                                         <span
                                             v-for="member in teamInsights[team.id].participation.missing_responses"
                                             :key="member.id"
-                                            class="rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning"
+                                            class="rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-readable-amber"
                                         >
                                             {{ member.name }}
                                         </span>
@@ -1478,8 +1478,8 @@ onMounted(() => {
                                 <span
                                     class="rounded-full px-2 py-1 text-xs"
                                     :class="job.type === 'volunteer'
-                                        ? 'bg-air-green/15 text-air-green'
-                                        : 'bg-air-blue/15 text-air-blue'"
+                                        ? 'bg-air-green/15 text-readable-emerald'
+                                        : 'bg-air-blue/15 text-readable-accent'"
                                 >
                                     {{ job.type === 'volunteer' ? tAuto('Ehrenamt') : tAuto('Beruf') }}
                                 </span>
@@ -1495,7 +1495,7 @@ onMounted(() => {
 
                             <span
                                 class="rounded-full px-2 py-1 text-xs"
-                                :class="job.is_published ? 'bg-air-green/15 text-air-green' : 'bg-muted text-secondary'"
+                                :class="job.is_published ? 'bg-air-green/15 text-readable-emerald' : 'bg-muted text-secondary'"
                             >
                                 {{ job.is_published ? tAuto('Online') : tAuto('Entwurf') }}
                             </span>
@@ -1521,7 +1521,7 @@ onMounted(() => {
                                 :href="job.application_url"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="rounded-full border border-air-blue/30 px-3 py-1 text-air-blue hover:bg-air-blue/10"
+                                class="rounded-full border border-air-blue/30 px-3 py-1 text-readable-accent hover:bg-air-blue/10"
                             >
                                 {{ tAuto('Bewerbungslink prüfen') }}
                             </a>
@@ -1701,7 +1701,7 @@ onMounted(() => {
                             :class="clubCreateStep === step.number
                                 ? 'bg-buttonPrimary text-buttonTextPrimary'
                                 : clubCreateStep > step.number
-                                    ? 'bg-air-green/15 text-air-green'
+                                    ? 'bg-air-green/15 text-readable-emerald'
                                     : 'bg-inputBg text-secondary'"
                             @click="clubCreateStep = step.number"
                         >
@@ -1713,7 +1713,7 @@ onMounted(() => {
                 <div class="min-h-0 flex-1 overflow-y-auto p-4">
                     <div
                         v-if="clubModalNotice"
-                        class="mb-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-error"
+                        class="mb-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-readable-red"
                     >
                         {{ clubModalNotice }}
                     </div>
@@ -1741,7 +1741,7 @@ onMounted(() => {
                                 :placeholder="tAuto('Vereinsname')"
                                 required
                             >
-                            <p v-if="clubForm.errors.name" class="mt-1 text-xs text-error">{{ clubForm.errors.name }}</p>
+                            <p v-if="clubForm.errors.name" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.name }}</p>
                         </div>
 
                         <div>
@@ -1758,7 +1758,7 @@ onMounted(() => {
                                 category-translation-prefix="sport_categories"
                                 :placeholder="tAuto('Sportart suchen')"
                             />
-                            <p v-if="clubForm.errors.sport_type" class="mt-1 text-xs text-error">{{ clubForm.errors.sport_type }}</p>
+                            <p v-if="clubForm.errors.sport_type" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.sport_type }}</p>
                         </div>
 
                         <label
@@ -1776,7 +1776,7 @@ onMounted(() => {
                                 :class="[
                                     'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-sm transition',
                                     clubForm.is_official
-                                        ? 'border-air-blue bg-air-blue text-white'
+                                        ? 'border-air-blue bg-air-blue text-on-accent'
                                         : 'border-border bg-inputBg text-transparent',
                                 ]"
                             >
@@ -1799,7 +1799,7 @@ onMounted(() => {
                                 :class="clubForm.errors.official_club_number ? 'border-error' : ''"
                                 :placeholder="tAuto('z. B. Vereinsregister- oder Verbandsnummer')"
                             >
-                            <p v-if="clubForm.errors.official_club_number" class="mt-1 text-xs text-error">{{ clubForm.errors.official_club_number }}</p>
+                            <p v-if="clubForm.errors.official_club_number" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.official_club_number }}</p>
                         </div>
 
                         <div>
@@ -1808,7 +1808,7 @@ onMounted(() => {
                             </label>
 
                             <CountrySelect v-model="clubForm.country" label="Land" required />
-                            <p v-if="clubForm.errors.country" class="mt-1 text-xs text-error">{{ clubForm.errors.country }}</p>
+                            <p v-if="clubForm.errors.country" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.country }}</p>
                         </div>
                     </section>
 
@@ -1826,23 +1826,23 @@ onMounted(() => {
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <input v-model="clubForm.city" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.city ? 'border-error' : ''" :placeholder="tAuto('Stadt')">
-                                <p v-if="clubForm.errors.city" class="mt-1 text-xs text-error">{{ clubForm.errors.city }}</p>
+                                <p v-if="clubForm.errors.city" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.city }}</p>
                             </div>
                             <div>
                                 <input v-model="clubForm.postal_code" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.postal_code ? 'border-error' : ''" :placeholder="tAuto('PLZ')">
-                                <p v-if="clubForm.errors.postal_code" class="mt-1 text-xs text-error">{{ clubForm.errors.postal_code }}</p>
+                                <p v-if="clubForm.errors.postal_code" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.postal_code }}</p>
                             </div>
                             <div>
                                 <input v-model="clubForm.state" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.state ? 'border-error' : ''" :placeholder="tAuto('Region')">
-                                <p v-if="clubForm.errors.state" class="mt-1 text-xs text-error">{{ clubForm.errors.state }}</p>
+                                <p v-if="clubForm.errors.state" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.state }}</p>
                             </div>
                             <div>
                                 <input v-model="clubForm.street" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.street ? 'border-error' : ''" :placeholder="tAuto('Straße')">
-                                <p v-if="clubForm.errors.street" class="mt-1 text-xs text-error">{{ clubForm.errors.street }}</p>
+                                <p v-if="clubForm.errors.street" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.street }}</p>
                             </div>
                             <div>
                                 <input v-model="clubForm.house_number" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.house_number ? 'border-error' : ''" :placeholder="tAuto('Hausnummer')">
-                                <p v-if="clubForm.errors.house_number" class="mt-1 text-xs text-error">{{ clubForm.errors.house_number }}</p>
+                                <p v-if="clubForm.errors.house_number" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.house_number }}</p>
                             </div>
                             <div class="rounded-lg border border-border bg-card p-3 sm:col-span-2">
                                 <p class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Bankkonto für Vereinsrechnungen') }}</p>
@@ -1853,15 +1853,15 @@ onMounted(() => {
                                 <div class="mt-3 grid gap-3 sm:grid-cols-3">
                                     <div>
                                         <input v-model="clubForm.sepa_account_holder" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.sepa_account_holder ? 'border-error' : ''" :placeholder="tAuto('Kontoinhaber')">
-                                        <p v-if="clubForm.errors.sepa_account_holder" class="mt-1 text-xs text-error">{{ clubForm.errors.sepa_account_holder }}</p>
+                                        <p v-if="clubForm.errors.sepa_account_holder" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.sepa_account_holder }}</p>
                                     </div>
                                     <div>
                                 <input v-model="clubForm.sepa_iban" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.sepa_iban ? 'border-error' : ''" :placeholder="tAuto('IBAN')">
-                                        <p v-if="clubForm.errors.sepa_iban" class="mt-1 text-xs text-error">{{ clubForm.errors.sepa_iban }}</p>
+                                        <p v-if="clubForm.errors.sepa_iban" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.sepa_iban }}</p>
                                     </div>
                                     <div>
                                 <input v-model="clubForm.sepa_bic" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.sepa_bic ? 'border-error' : ''" :placeholder="tAuto('BIC')">
-                                        <p v-if="clubForm.errors.sepa_bic" class="mt-1 text-xs text-error">{{ clubForm.errors.sepa_bic }}</p>
+                                        <p v-if="clubForm.errors.sepa_bic" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.sepa_bic }}</p>
                                     </div>
                                 </div>
                             </div>
@@ -1951,7 +1951,7 @@ onMounted(() => {
                 :placeholder="tAuto('Teamname')"
             >
 
-            <p v-if="errors.name" class="text-sm text-error">
+            <p v-if="errors.name" class="text-sm text-readable-red">
                 {{ errors.name }}
             </p>
 
@@ -1964,11 +1964,11 @@ onMounted(() => {
                 :placeholder="tAuto('Sportart suchen')"
             />
 
-            <p v-if="errors.club_id" class="text-sm text-error">
+            <p v-if="errors.club_id" class="text-sm text-readable-red">
                 {{ errors.club_id }}
             </p>
 
-            <p v-if="errors.sport_type" class="text-sm text-error">
+            <p v-if="errors.sport_type" class="text-sm text-readable-red">
                 {{ errors.sport_type }}
             </p>
 
@@ -1994,7 +1994,7 @@ onMounted(() => {
                 </select>
             </label>
 
-            <p v-if="errors.club_department_id" class="text-sm text-error">
+            <p v-if="errors.club_department_id" class="text-sm text-readable-red">
                 {{ errors.club_department_id }}
             </p>
 
@@ -2015,7 +2015,7 @@ onMounted(() => {
                 </select>
             </label>
 
-            <p v-if="errors.sport_year_period_id" class="text-sm text-error">
+            <p v-if="errors.sport_year_period_id" class="text-sm text-readable-red">
                 {{ errors.sport_year_period_id }}
             </p>
 
@@ -2052,8 +2052,8 @@ onMounted(() => {
                 class="rounded-lg border px-4 py-3 text-sm"
                 role="alert"
                 :class="jobModalNotice.type === 'success'
-                    ? 'border-success/30 bg-success/10 text-success'
-                    : 'border-error/30 bg-error/10 text-error'"
+                    ? 'border-success/30 bg-success/10 text-readable-emerald'
+                    : 'border-error/30 bg-error/10 text-readable-red'"
             >
                 {{ jobModalNotice.message }}
             </div>
@@ -2071,7 +2071,7 @@ onMounted(() => {
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="tAuto('z.B. Jugendtrainer U15')"
                         >
-                        <span v-if="errors.title" class="mt-1 block text-xs text-error">{{ errors.title }}</span>
+                        <span v-if="errors.title" class="mt-1 block text-xs text-readable-red">{{ errors.title }}</span>
                     </label>
 
                     <label class="block">
@@ -2083,7 +2083,7 @@ onMounted(() => {
                             <option value="volunteer">{{ tAuto('Ehrenamt') }}</option>
                             <option value="professional">{{ tAuto('Beruf / bezahlte Stelle') }}</option>
                         </select>
-                        <span v-if="errors.type" class="mt-1 block text-xs text-error">{{ errors.type }}</span>
+                        <span v-if="errors.type" class="mt-1 block text-xs text-readable-red">{{ errors.type }}</span>
                     </label>
 
                     <label class="block">
@@ -2094,7 +2094,7 @@ onMounted(() => {
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="tAuto('Teilzeit, Minijob, Ehrenamt')"
                         >
-                        <span v-if="errors.employment_type" class="mt-1 block text-xs text-error">{{ errors.employment_type }}</span>
+                        <span v-if="errors.employment_type" class="mt-1 block text-xs text-readable-red">{{ errors.employment_type }}</span>
                     </label>
 
                     <label class="block">
@@ -2103,7 +2103,7 @@ onMounted(() => {
                             <option value="">{{ t('recruiting.criteria.no_sport') }}</option>
                             <option v-for="sport in sports" :key="sport.id" :value="sport.id">{{ sportLabel(sport.slug || sport.name) }}</option>
                         </select>
-                        <span v-if="errors.sport_id" class="mt-1 block text-xs text-error">{{ errors.sport_id }}</span>
+                        <span v-if="errors.sport_id" class="mt-1 block text-xs text-readable-red">{{ errors.sport_id }}</span>
                     </label>
 
                     <label class="block">
@@ -2112,7 +2112,7 @@ onMounted(() => {
                             <option value="">{{ t('recruiting.criteria.no_minimum') }}</option>
                             <option v-for="level in ['beginner', 'intermediate', 'advanced', 'expert', 'elite']" :key="level" :value="level">{{ t(`recruiting.experience.${level}`) }}</option>
                         </select>
-                        <span v-if="errors.minimum_experience_level" class="mt-1 block text-xs text-error">{{ errors.minimum_experience_level }}</span>
+                        <span v-if="errors.minimum_experience_level" class="mt-1 block text-xs text-readable-red">{{ errors.minimum_experience_level }}</span>
                     </label>
                 </div>
             </section>
@@ -2129,7 +2129,7 @@ onMounted(() => {
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="tAuto('Sportanlage, Adresse, Stadt oder Remote')"
                         >
-                        <span v-if="errors.location" class="mt-1 block text-xs text-error">{{ errors.location }}</span>
+                        <span v-if="errors.location" class="mt-1 block text-xs text-readable-red">{{ errors.location }}</span>
                     </label>
 
                     <label class="block">
@@ -2140,7 +2140,7 @@ onMounted(() => {
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="tAuto('z.B. 6 Std./Woche')"
                         >
-                        <span v-if="errors.workload" class="mt-1 block text-xs text-error">{{ errors.workload }}</span>
+                        <span v-if="errors.workload" class="mt-1 block text-xs text-readable-red">{{ errors.workload }}</span>
                     </label>
                 </div>
             </section>
@@ -2157,7 +2157,7 @@ onMounted(() => {
                         class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                         :placeholder="tAuto('Aufgaben, Voraussetzungen, Zeitraum und was die Person wissen sollte.')"
                     ></textarea>
-                    <span v-if="errors.description" class="mt-1 block text-xs text-error">{{ errors.description }}</span>
+                    <span v-if="errors.description" class="mt-1 block text-xs text-readable-red">{{ errors.description }}</span>
                 </label>
 
                 <div class="grid gap-3 sm:grid-cols-2">
@@ -2170,7 +2170,7 @@ onMounted(() => {
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             placeholder="kontakt@verein.de"
                         >
-                        <span v-if="errors.contact_email" class="mt-1 block text-xs text-error">{{ errors.contact_email }}</span>
+                        <span v-if="errors.contact_email" class="mt-1 block text-xs text-readable-red">{{ errors.contact_email }}</span>
                     </label>
 
                     <label class="block">
@@ -2183,7 +2183,7 @@ onMounted(() => {
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="'https://formular.verein.de'"
                         >
-                        <span v-if="errors.application_url" class="mt-1 block text-xs text-error">{{ errors.application_url }}</span>
+                        <span v-if="errors.application_url" class="mt-1 block text-xs text-readable-red">{{ errors.application_url }}</span>
                         <span class="mt-1 block text-xs text-secondary">
                             {{ tAuto('Nur ausfüllen, wenn Interessierte zusätzlich auf ein externes Formular weitergeleitet werden sollen.') }}
                         </span>
@@ -2230,7 +2230,7 @@ onMounted(() => {
                 <p class="mt-2 text-sm text-secondary">{{ deleteTarget.description }}</p>
             </div>
 
-            <div class="rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+            <div class="rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red">
                 {{ tAuto('Bitte gib') }} <strong>{{ deleteTarget.confirmText || 'delete' }}</strong> {{ tAuto('ein, um die Aktion zu bestätigen.') }}
             </div>
 

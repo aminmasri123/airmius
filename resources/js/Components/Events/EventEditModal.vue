@@ -35,7 +35,7 @@ defineEmits(['close'])
                     <div class="md:col-span-2">
                         <label class="text-sm font-semibold text-primary" for="edit-title">Titel</label>
                         <input id="edit-title" v-model="editForm.title" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
-                        <p v-if="editForm.errors.title" class="mt-1 text-sm text-error">{{ editForm.errors.title }}</p>
+                        <p v-if="editForm.errors.title" class="mt-1 text-sm text-readable-red">{{ editForm.errors.title }}</p>
                     </div>
 
                     <div>
@@ -66,25 +66,25 @@ defineEmits(['close'])
                             <option value="">Kein Team</option>
                             <option v-for="team in filteredTeams" :key="team.id" :value="team.id">{{ team.name }}</option>
                         </select>
-                        <p v-if="editForm.errors.team_id" class="mt-1 text-sm text-error">{{ editForm.errors.team_id }}</p>
+                        <p v-if="editForm.errors.team_id" class="mt-1 text-sm text-readable-red">{{ editForm.errors.team_id }}</p>
                     </div>
 
                     <div>
                         <label class="text-sm font-semibold text-primary" for="edit-start">Start</label>
                         <input id="edit-start" v-model="editForm.start_time" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
-                        <p v-if="editForm.errors.start_time" class="mt-1 text-sm text-error">{{ editForm.errors.start_time }}</p>
+                        <p v-if="editForm.errors.start_time" class="mt-1 text-sm text-readable-red">{{ editForm.errors.start_time }}</p>
                     </div>
 
                     <div>
                         <label class="text-sm font-semibold text-primary" for="edit-end">Ende</label>
                         <input id="edit-end" v-model="editForm.end_time" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                        <p v-if="editForm.errors.end_time" class="mt-1 text-sm text-error">{{ editForm.errors.end_time }}</p>
+                        <p v-if="editForm.errors.end_time" class="mt-1 text-sm text-readable-red">{{ editForm.errors.end_time }}</p>
                     </div>
 
                     <div>
                         <label class="text-sm font-semibold text-primary" for="edit-reminder">Erinnerung</label>
                         <input id="edit-reminder" v-model="editForm.reminder_at" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                        <p v-if="editForm.errors.reminder_at" class="mt-1 text-sm text-error">{{ editForm.errors.reminder_at }}</p>
+                        <p v-if="editForm.errors.reminder_at" class="mt-1 text-sm text-readable-red">{{ editForm.errors.reminder_at }}</p>
                     </div>
 
                     <div>
@@ -97,7 +97,7 @@ defineEmits(['close'])
                     <div>
                         <label class="text-sm font-semibold text-primary" for="edit-recurrence-end">Wiederholung bis</label>
                         <input id="edit-recurrence-end" v-model="editForm.recurrence_ends_at" type="date" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                        <p v-if="editForm.errors.recurrence_ends_at" class="mt-1 text-sm text-error">{{ editForm.errors.recurrence_ends_at }}</p>
+                        <p v-if="editForm.errors.recurrence_ends_at" class="mt-1 text-sm text-readable-red">{{ editForm.errors.recurrence_ends_at }}</p>
                     </div>
 
                     <div v-if="['weekly', 'biweekly'].includes(editForm.recurring)" class="md:col-span-2">
@@ -116,7 +116,7 @@ defineEmits(['close'])
                                 {{ day.label }}
                             </button>
                         </div>
-                        <p v-if="editForm.errors.recurrence_days" class="mt-1 text-sm text-error">{{ editForm.errors.recurrence_days }}</p>
+                        <p v-if="editForm.errors.recurrence_days" class="mt-1 text-sm text-readable-red">{{ editForm.errors.recurrence_days }}</p>
                     </div>
 
                     <div class="md:col-span-2">
@@ -153,7 +153,7 @@ defineEmits(['close'])
                         <label class="text-sm font-semibold text-primary" for="edit-max-participants">Maximale Teilnehmerzahl</label>
                         <input id="edit-max-participants" v-model="editForm.max_participants" type="number" min="1" max="100000" inputmode="numeric" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Leer lassen = unbegrenzt" />
                         <p class="mt-1 text-xs text-secondary">Nur Zusagen zählen gegen diese Grenze. Vielleicht und Absagen bleiben möglich.</p>
-                        <p v-if="editForm.errors.max_participants" class="mt-1 text-sm text-error">{{ editForm.errors.max_participants }}</p>
+                        <p v-if="editForm.errors.max_participants" class="mt-1 text-sm text-readable-red">{{ editForm.errors.max_participants }}</p>
                     </div>
 
                     <label class="flex items-start gap-3 rounded-lg border border-border bg-inputBg p-4 text-sm md:col-span-2" :class="editForm.visibility === 'private' && editForm.team_id ? 'text-primary' : 'opacity-60'">
@@ -172,7 +172,7 @@ defineEmits(['close'])
                     </div>
                 </div>
 
-                <div v-if="editForm.errors.authorization" class="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+                <div v-if="editForm.errors.authorization" class="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-readable-amber">
                     {{ editForm.errors.authorization }}
                 </div>
 

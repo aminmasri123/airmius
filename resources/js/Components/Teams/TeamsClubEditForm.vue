@@ -36,10 +36,10 @@ defineProps({
             <span
                 class="w-fit rounded-full px-3 py-1 text-xs font-semibold"
                 :class="club.verification_status === 'verified'
-                    ? 'bg-success/10 text-success'
+                    ? 'bg-success/10 text-readable-emerald'
                     : club.verification_status === 'rejected'
-                        ? 'bg-error/10 text-error'
-                        : 'bg-warning/10 text-warning'"
+                        ? 'bg-error/10 text-readable-red'
+                        : 'bg-warning/10 text-readable-amber'"
             >
                 {{ club.verification_status === 'verified' ? $t('Freigegeben') : club.verification_status === 'rejected' ? $t('Abgelehnt') : $t('Wartet auf Prüfung') }}
             </span>
@@ -213,7 +213,7 @@ defineProps({
                     </span>
                 </div>
 
-                <div v-if="club.subscription_capabilities?.sponsors === false" class="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+                <div v-if="club.subscription_capabilities?.sponsors === false" class="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-readable-amber">
                     {{ $t('Sponsorenverwaltung ist ab dem Club-Plan verfügbar.') }}
                 </div>
 
@@ -299,7 +299,7 @@ defineProps({
                             <button type="button" class="rounded-lg border border-border px-3 py-1 text-sm font-semibold text-primary" @click="editSponsor(club, sponsor)">
                                 {{ $t('Bearbeiten') }}
                             </button>
-                            <button type="button" class="rounded-lg border border-error px-3 py-1 text-sm font-semibold text-error" @click="deleteSponsor(club, sponsor)">
+                            <button type="button" class="rounded-lg border border-error px-3 py-1 text-sm font-semibold text-readable-red" @click="deleteSponsor(club, sponsor)">
                                 {{ $t('Löschen') }}
                             </button>
                         </div>

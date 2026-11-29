@@ -16,9 +16,9 @@ const emit = defineEmits(['create-payout', 'update-payout-profile', 'mark-payout
 <template>
     <section class="surface-card overflow-hidden">
         <div class="border-b border-border p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Marketplace</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Marketplace</p>
             <h2 class="mt-1 text-lg font-semibold text-primary">Auszahlungen</h2>
-            <a :href="route('admin.club-payouts.index')" class="text-air-blue underline">Vereinskonten prüfen und Vereinserlöse auszahlen</a>
+            <a :href="route('admin.club-payouts.index')" class="text-readable-accent underline">Vereinskonten prüfen und Vereinserlöse auszahlen</a>
             <p class="mt-1 text-sm text-secondary">Offene Marketplace-Erlöse sammeln, Provision abziehen und Auszahlung vorbereiten.</p>
         </div>
 
@@ -64,7 +64,7 @@ const emit = defineEmits(['create-payout', 'update-payout-profile', 'mark-payout
                                 <td class="px-4 py-3 text-end">
                                     <div class="flex justify-end gap-2">
                                         <button class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="emit('update-payout-profile', profile, 'approved')">Freigeben</button>
-                                        <button class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger" @click="emit('update-payout-profile', profile, 'blocked')">Sperren</button>
+                                        <button class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="emit('update-payout-profile', profile, 'blocked')">Sperren</button>
                                     </div>
                                 </td>
                             </tr>
@@ -92,8 +92,8 @@ const emit = defineEmits(['create-payout', 'update-payout-profile', 'mark-payout
                             <td class="px-4 py-3 font-semibold text-primary">{{ formatMoney(payout.amount_cents, payout.currency) }}</td>
                             <td class="px-4 py-3 text-secondary">
                                 <p>{{ payout.status }}</p>
-                                <p v-if="payout.adjustment_cents" class="text-xs text-warning">{{ t('commerce_refunds.adjusted', { amount: formatMoney(payout.adjustment_cents, payout.currency) }) }}</p>
-                                <p v-if="payout.recovery_cents" class="text-xs font-semibold text-danger">{{ t('commerce_refunds.recovery_required', { amount: formatMoney(payout.recovery_cents, payout.currency) }) }}</p>
+                                <p v-if="payout.adjustment_cents" class="text-xs text-readable-amber">{{ t('commerce_refunds.adjusted', { amount: formatMoney(payout.adjustment_cents, payout.currency) }) }}</p>
+                                <p v-if="payout.recovery_cents" class="text-xs font-semibold text-readable-red">{{ t('commerce_refunds.recovery_required', { amount: formatMoney(payout.recovery_cents, payout.currency) }) }}</p>
                             </td>
                             <td class="px-4 py-3 text-end">
                                 <button v-if="['requested', 'prepared'].includes(payout.status) && !payout.recovery_cents" class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" @click="emit('mark-payout-paid', payout)">

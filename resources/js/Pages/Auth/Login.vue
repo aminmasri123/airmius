@@ -56,7 +56,7 @@ const goBack = () => {
                     <AuthenticationCardLogo />
                 </div>
 
-                <div v-if="status" class="mb-4 font-medium text-sm text-success">
+                <div v-if="status" class="mb-4 font-medium text-sm text-readable-emerald">
                     {{ status }}
                 </div>
 

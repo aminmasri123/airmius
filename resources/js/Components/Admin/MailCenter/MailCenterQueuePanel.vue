@@ -21,7 +21,7 @@ defineProps({
             </div>
             <div class="rounded-lg border border-border bg-bg p-4">
                 <p class="text-xs font-semibold uppercase text-secondary">Fehlerjobs</p>
-                <p class="mt-2 text-2xl font-bold text-rose-300">{{ queue.failed_jobs || 0 }}</p>
+                <p class="mt-2 text-2xl font-bold text-readable-rose">{{ queue.failed_jobs || 0 }}</p>
             </div>
         </div>
         <div class="mt-4 space-y-3">
@@ -33,7 +33,7 @@ defineProps({
                     <span>Job #{{ job.id }} · {{ job.queue }}</span>
                     <span>{{ job.failed_at }}</span>
                 </div>
-                <p class="mt-2 text-sm text-rose-200">{{ job.error }}</p>
+                <p class="mt-2 text-sm text-readable-rose">{{ job.error }}</p>
             </div>
         </div>
     </div>

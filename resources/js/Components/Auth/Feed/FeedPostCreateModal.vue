@@ -202,7 +202,7 @@ defineExpose({ clearInputs })
                     <p class="text-xs text-secondary">
                         {{ visibilityHint(postForm.visibility) }}
                     </p>
-                    <p v-if="composerNotice" class="text-xs font-semibold text-error">
+                    <p v-if="composerNotice" class="text-xs font-semibold text-readable-red">
                         {{ composerNotice }}
                     </p>
 

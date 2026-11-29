@@ -91,7 +91,7 @@ defineEmits(['close', 'set-type', 'submit', 'toggle-participant'])
                         </div>
                         <i
                             class="las text-xl"
-                            :class="conversationForm.participant_ids.includes(member.id) ? 'la-check-circle text-success' : 'la-circle text-secondary'"
+                            :class="conversationForm.participant_ids.includes(member.id) ? 'la-check-circle text-readable-emerald' : 'la-circle text-secondary'"
                         ></i>
                     </button>
                 </div>

@@ -41,7 +41,7 @@ const submit = () => {
                             class="mt-1 block w-full px-3 py-2 border border-border rounded-lg bg-inputBg text-primary focus:outline-none focus:ring-borderHover focus:border-borderHover"
                             required
                         />
-                        <div v-if="form.errors.name" class="mt-1 text-sm text-error">{{ form.errors.name }}</div>
+                        <div v-if="form.errors.name" class="mt-1 text-sm text-readable-red">{{ form.errors.name }}</div>
                     </div>
 
                     <div>
@@ -52,7 +52,7 @@ const submit = () => {
                             class="mt-1 block w-full px-3 py-2 border border-border rounded-lg bg-inputBg text-primary focus:outline-none focus:ring-borderHover focus:border-borderHover"
                             required
                         />
-                        <div v-if="form.errors.email" class="mt-1 text-sm text-error">{{ form.errors.email }}</div>
+                        <div v-if="form.errors.email" class="mt-1 text-sm text-readable-red">{{ form.errors.email }}</div>
                     </div>
 
                     <div>
@@ -64,7 +64,7 @@ const submit = () => {
                             class="mt-1 block w-full px-3 py-2 border border-border rounded-lg bg-inputBg text-primary focus:outline-none focus:ring-borderHover focus:border-borderHover"
                             :required="!form.generate_password"
                         />
-                        <div v-if="form.errors.password" class="mt-1 text-sm text-error">{{ form.errors.password }}</div>
+                        <div v-if="form.errors.password" class="mt-1 text-sm text-readable-red">{{ form.errors.password }}</div>
                     </div>
 
                     <div>
@@ -109,7 +109,7 @@ const submit = () => {
                             <option value="private">{{ tx('Privat') }}</option>
                             <option value="friends">{{ tx('Nur Freunde') }}</option>
                         </select>
-                        <div v-if="form.errors.profile_visibility" class="mt-1 text-sm text-error">{{ form.errors.profile_visibility }}</div>
+                        <div v-if="form.errors.profile_visibility" class="mt-1 text-sm text-readable-red">{{ form.errors.profile_visibility }}</div>
                     </div>
 
                     <div class="flex gap-2">

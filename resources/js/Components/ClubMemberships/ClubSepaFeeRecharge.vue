@@ -119,7 +119,7 @@ function save() { if (props.canManage && !props.disabled) return submit() }
             </template>
             <button v-if="state.request" type="button" :disabled="state.busy || disabled" @click="emit('saved')">{{ c('reload') }}</button>
             <button v-else type="button" :disabled="state.busy || disabled" @click="reset">{{ c('close') }}</button>
-            <p v-if="state.error" role="alert" class="text-error">{{ state.error }}</p>
+            <p v-if="state.error" role="alert" class="text-readable-red">{{ state.error }}</p>
         </form>
     </section>
 </template>

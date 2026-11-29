@@ -18,7 +18,7 @@ const emit = defineEmits([
     <section class="surface-card p-5">
         <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Marketplace</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Marketplace</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">Statische Bilder verwalten</h2>
                 <p class="mt-1 max-w-3xl text-sm text-secondary">
                     Diese Bilder steuern die festen Marketplace-Flächen wie Seitenbanner, Hero-Banner und Sale-Kachel. Du kannst eine URL eintragen oder direkt ein Bild hochladen.

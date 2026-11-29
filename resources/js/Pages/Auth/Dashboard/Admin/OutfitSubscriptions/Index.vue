@@ -149,18 +149,18 @@ const paymentStatusLabel = (status) => ({
 const paymentProviderLabel = (provider) => tx(`outfit_workspace.payment.${provider}`, provider === 'stripe' ? 'Karte / Stripe' : provider || 'Nicht gesetzt')
 
 const badgeClass = (status) => ({
-    pending: 'border-warning/50 bg-warning/10 text-warning',
-    pending_payment: 'border-warning/50 bg-warning/10 text-warning',
-    paid: 'border-success/50 bg-success/10 text-success',
-    active: 'border-success/50 bg-success/10 text-success',
-    cancels_at_period_end: 'border-warning/50 bg-warning/10 text-warning',
-    payment_paused: 'border-warning/50 bg-warning/10 text-warning',
-    cancelled: 'border-error/50 bg-error/10 text-error',
-    failed: 'border-error/50 bg-error/10 text-error',
+    pending: 'border-warning/50 bg-warning/10 text-readable-amber',
+    pending_payment: 'border-warning/50 bg-warning/10 text-readable-amber',
+    paid: 'border-success/50 bg-success/10 text-readable-emerald',
+    active: 'border-success/50 bg-success/10 text-readable-emerald',
+    cancels_at_period_end: 'border-warning/50 bg-warning/10 text-readable-amber',
+    payment_paused: 'border-warning/50 bg-warning/10 text-readable-amber',
+    cancelled: 'border-error/50 bg-error/10 text-readable-red',
+    failed: 'border-error/50 bg-error/10 text-readable-red',
     planned: 'border-accent/50 bg-accent/10 text-accent',
-    preparing: 'border-warning/50 bg-warning/10 text-warning',
+    preparing: 'border-warning/50 bg-warning/10 text-readable-amber',
     shipped: 'border-accent/50 bg-accent/10 text-accent',
-    delivered: 'border-success/50 bg-success/10 text-success',
+    delivered: 'border-success/50 bg-success/10 text-readable-emerald',
 })[status] || 'border-border bg-inputBg text-secondary'
 
 const toList = (value) => String(value || '')

@@ -37,7 +37,7 @@ const emit = defineEmits(['open-log-page'])
                                     <h3 class="truncate text-base font-semibold text-primary">{{ log.title }}</h3>
                                     <span
                                         v-if="log.status === 'draft'"
-                                        class="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success"
+                                        class="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-readable-emerald"
                                     >
                                         {{ logStatusLabel(log.status) }}
                                     </span>

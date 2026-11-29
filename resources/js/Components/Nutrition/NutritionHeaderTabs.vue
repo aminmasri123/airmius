@@ -14,7 +14,7 @@ defineEmits(['change-date', 'set-active-section', 'update:selectedDateValue'])
         <section class="rounded-2xl border border-border bg-card p-3 sm:p-4 lg:p-5">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div class="min-w-0">
-                    <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Airmius Fuel') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Airmius Fuel') }}</p>
                     <p class="mt-1 hidden max-w-2xl text-sm leading-6 text-secondary sm:block">
                         {{ tAuto('Heute sehen, schnell erfassen, Ziele ruhig anpassen. Kein überladener Tagesflow mehr.') }}
                     </p>

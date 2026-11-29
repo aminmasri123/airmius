@@ -42,8 +42,8 @@ const formatDateTime = (value) => value
     : tx('moderation.unknown_date', 'Unbekannt')
 
 const badgeClass = (severity) => ({
-    high: 'bg-error/10 text-error border-error/30',
-    medium: 'bg-warning/10 text-warning border-warning/30',
+    high: 'bg-error/10 text-readable-red border-error/30',
+    medium: 'bg-warning/10 text-readable-amber border-warning/30',
     low: 'bg-muted text-secondary border-border',
 }[severity] || 'bg-muted text-secondary border-border')
 
@@ -163,7 +163,7 @@ const updateFlag = async (flag, status, removeContent = false) => {
                 </button>
             </div>
 
-            <div v-if="page.props.flash?.success" class="m-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+            <div v-if="page.props.flash?.success" class="m-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-readable-emerald">
                 {{ page.props.flash.success }}
             </div>
 
@@ -235,7 +235,7 @@ const updateFlag = async (flag, status, removeContent = false) => {
                             <span class="rounded border border-border px-2 py-1 text-xs text-secondary">
                                 {{ flag.status }}
                             </span>
-                            <span v-if="flag.automated_action" class="rounded border border-warning/40 bg-warning/10 px-2 py-1 text-xs text-warning">
+                            <span v-if="flag.automated_action" class="rounded border border-warning/40 bg-warning/10 px-2 py-1 text-xs text-readable-amber">
                                 {{ flag.automated_action }}
                             </span>
                         </div>
@@ -314,7 +314,7 @@ const updateFlag = async (flag, status, removeContent = false) => {
                                 <td class="px-4 py-3">
                                     <p class="font-semibold text-primary">{{ warning.user?.name || tx('moderation.unknown_user', 'Unbekannt') }}</p>
                                     <p class="text-xs text-secondary">{{ warning.user?.email || '-' }}</p>
-                                    <p v-if="warning.user?.account_status === 'suspended'" class="mt-1 text-xs font-semibold text-error">
+                                    <p v-if="warning.user?.account_status === 'suspended'" class="mt-1 text-xs font-semibold text-readable-red">
                                         {{ t('users_admin.status.suspended_until', { date: warning.user?.suspended_until || '-' }) }}
                                     </p>
                                 </td>
@@ -326,7 +326,7 @@ const updateFlag = async (flag, status, removeContent = false) => {
                                         <span v-if="!(warning.flag?.categories || []).length" class="text-secondary">-</span>
                                     </div>
                                     <div v-if="(warning.flag?.matched_terms || []).length" class="mt-1 flex flex-wrap gap-1">
-                                        <span v-for="term in warning.flag.matched_terms" :key="term" class="rounded bg-warning/10 px-2 py-1 text-xs text-warning">
+                                        <span v-for="term in warning.flag.matched_terms" :key="term" class="rounded bg-warning/10 px-2 py-1 text-xs text-readable-amber">
                                             {{ term }}
                                         </span>
                                     </div>

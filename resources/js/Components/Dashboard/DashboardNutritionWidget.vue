@@ -15,10 +15,10 @@ defineProps({
     <div class="surface-card p-4 sm:p-5">
         <div class="flex items-start justify-between gap-3">
             <div>
-                <p class="text-xs font-bold uppercase tracking-wide text-orange-300">{{ $t('Ernährung') }}</p>
+                <p class="text-xs font-bold uppercase tracking-wide text-readable-orange">{{ $t('Ernährung') }}</p>
                 <h2 class="mt-1 text-lg font-black text-primary">{{ $t('Heute') }}</h2>
             </div>
-            <Link :href="route('auth.nutrition.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+            <Link :href="route('auth.nutrition.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                 {{ $t('Öffnen') }}
             </Link>
         </div>

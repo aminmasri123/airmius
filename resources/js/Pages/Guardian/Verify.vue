@@ -75,11 +75,11 @@ const resendCode = () => {
                 {{ $t('gesendet, wenn diese Adresse bei uns gespeichert ist.') }}
             </p>
 
-            <div v-if="page.props.flash?.status || page.props.status" class="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success" role="status" aria-live="polite">
+            <div v-if="page.props.flash?.status || page.props.status" class="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-readable-emerald" role="status" aria-live="polite">
                 {{ page.props.flash?.status || page.props.status }}
             </div>
 
-            <div v-if="confirmForm.errors.code || backendError" class="mt-4 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error" role="status" aria-live="polite">
+            <div v-if="confirmForm.errors.code || backendError" class="mt-4 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red" role="status" aria-live="polite">
                 {{ confirmForm.errors.code || backendError }}
             </div>
 

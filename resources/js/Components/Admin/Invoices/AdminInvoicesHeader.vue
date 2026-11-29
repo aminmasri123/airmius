@@ -10,7 +10,7 @@ defineProps({
     <section class="overflow-hidden rounded-2xl border-l-4 border-l-air-blue border-border bg-card">
         <div class="grid gap-6 p-5 lg:grid-cols-[1fr_auto] lg:items-center lg:p-6">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-air-blue">Finanzen</p>
+                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-readable-accent">Finanzen</p>
                 <h1 class="mt-2 text-3xl font-black text-primary">Rechnungszentrale</h1>
                 <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                     Erstelle und prüfe Rechnungen für Konto-Abos, Outfit-Abos, Marketplace-Käufe, Kurse,

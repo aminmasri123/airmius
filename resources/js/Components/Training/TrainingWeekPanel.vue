@@ -25,7 +25,7 @@ const emit = defineEmits([
             <div class="rounded-2xl border border-border bg-card p-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Wochenansicht</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Wochenansicht</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary">Diese Trainingswoche</h2>
                     </div>
                     <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ plannedLogItems.length }} geplante Einheiten</span>
@@ -59,7 +59,7 @@ const emit = defineEmits([
             </div>
 
             <div class="rounded-2xl border border-border bg-card p-4">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Trainer-Dashboard</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Trainer-Dashboard</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">Aufmerksamkeit</h2>
                 <div class="mt-4 grid grid-cols-2 gap-2">
                     <div class="rounded-xl border border-border bg-inputBg/40 p-3">

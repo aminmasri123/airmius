@@ -23,7 +23,7 @@ defineEmits(['close', 'confirm', 'update:confirmation'])
             <div class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl">
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-error">Sponsor löschen</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Sponsor löschen</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary">{{ deleteTarget.name }}</h2>
                         <p class="mt-2 text-sm leading-6 text-secondary">
                             Dieser Sponsor wird dauerhaft gelöscht. Gib zur Bestätigung <span class="font-semibold text-primary">delete</span> ein.

@@ -16,7 +16,7 @@ defineEmits(['update:recipeFilter'])
         <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
             <div class="flex items-center justify-between gap-3">
                 <div>
-                    <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Rezepte') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Rezepte') }}</p>
                     <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto('Schnell übernehmen') }}</h2>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
@@ -53,7 +53,7 @@ defineEmits(['update:recipeFilter'])
         </section>
 
         <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
-            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Training-Bezug') }}</p>
+            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Training-Bezug') }}</p>
             <div class="mt-3 space-y-2">
                 <article v-for="suggestion in trainingSuggestions" :key="suggestion.title + suggestion.body" class="rounded-xl border border-border bg-inputBg p-3">
                     <div class="flex items-start justify-between gap-3">

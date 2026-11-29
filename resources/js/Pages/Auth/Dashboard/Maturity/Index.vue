@@ -124,8 +124,8 @@ const formatUpdatedAt = (value) => {
 const trendClass = (value) => {
     const numericValue = parseDecimal(value, 0)
 
-    if (numericValue > 0) return 'text-success'
-    if (numericValue < 0) return 'text-error'
+    if (numericValue > 0) return 'text-readable-emerald'
+    if (numericValue < 0) return 'text-readable-red'
 
     return 'text-secondary'
 }
@@ -628,7 +628,7 @@ onMounted(async () => {
                 </div>
             </div>
 
-            <p v-if="errors.overview" class="mt-4 text-sm text-error">{{ errors.overview }}</p>
+            <p v-if="errors.overview" class="mt-4 text-sm text-readable-red">{{ errors.overview }}</p>
         </section>
 
         <section class="grid gap-4 xl:grid-cols-2">
@@ -655,7 +655,7 @@ onMounted(async () => {
                 </div>
 
                 <div v-if="loading.discovery" class="mt-4 text-sm text-secondary">{{ $t('maturity.discovery.loading') }}</div>
-                <p v-else-if="errors.discovery" class="mt-4 text-sm text-error">{{ errors.discovery }}</p>
+                <p v-else-if="errors.discovery" class="mt-4 text-sm text-readable-red">{{ errors.discovery }}</p>
                 <div v-else class="mt-4 space-y-3">
                     <article
                         v-for="post in feedDiscovery.items"
@@ -704,7 +704,7 @@ onMounted(async () => {
                 </div>
 
                 <div v-if="loading.trending" class="mt-4 text-sm text-secondary">{{ $t('maturity.trending.loading') }}</div>
-                <p v-else-if="errors.trending" class="mt-4 text-sm text-error">{{ errors.trending }}</p>
+                <p v-else-if="errors.trending" class="mt-4 text-sm text-readable-red">{{ errors.trending }}</p>
                 <div v-else class="mt-4 space-y-3">
                     <article
                         v-for="post in feedTrending.items"
@@ -755,7 +755,7 @@ onMounted(async () => {
                     </button>
                 </form>
 
-                <p v-if="errors.search" class="mt-2 text-sm text-error">{{ errors.search }}</p>
+                <p v-if="errors.search" class="mt-2 text-sm text-readable-red">{{ errors.search }}</p>
                 <div class="mt-3 flex flex-wrap gap-2 text-xs">
                     <button
                         v-for="option in searchTypeOptions"
@@ -809,7 +809,7 @@ onMounted(async () => {
                 <p class="mt-1 text-sm text-secondary">{{ $t('maturity.challenges.subtitle') }}</p>
 
                 <div v-if="loading.challenges" class="mt-4 text-sm text-secondary">{{ $t('maturity.challenges.loading') }}</div>
-                <p v-else-if="errors.challenges" class="mt-4 text-sm text-error">{{ errors.challenges }}</p>
+                <p v-else-if="errors.challenges" class="mt-4 text-sm text-readable-red">{{ errors.challenges }}</p>
                 <div v-else class="mt-4 space-y-3">
                     <article
                         v-for="challenge in challenges.challenges"
@@ -870,7 +870,7 @@ onMounted(async () => {
                     </div>
 
                     <div v-if="loading.routeAnalytics" class="text-sm text-secondary">{{ $t('maturity.routeAnalytics.loading') }}</div>
-                    <p v-else-if="errors.routeAnalytics" class="text-sm text-error">{{ errors.routeAnalytics }}</p>
+                    <p v-else-if="errors.routeAnalytics" class="text-sm text-readable-red">{{ errors.routeAnalytics }}</p>
                     <div v-else-if="routeAnalytics" class="space-y-3">
                         <p class="text-sm text-primary">
                             <Link :href="routeAnalyticsLink" class="underline">{{ $t('maturity.routeAnalytics.openMap') }}</Link>
@@ -930,7 +930,7 @@ onMounted(async () => {
                 <p class="mt-1 text-sm text-secondary">{{ $t('maturity.coach.subtitle') }}</p>
 
                 <div v-if="loading.coachWeekly" class="mt-4 text-sm text-secondary">{{ $t('maturity.coach.loading') }}</div>
-                <p v-else-if="errors.coachWeekly" class="mt-4 text-sm text-error">{{ errors.coachWeekly }}</p>
+                <p v-else-if="errors.coachWeekly" class="mt-4 text-sm text-readable-red">{{ errors.coachWeekly }}</p>
                 <div v-else-if="coachWeekly" class="mt-4 space-y-3 text-sm">
                     <div class="rounded-lg border border-border bg-bg p-3">
                         <p class="font-semibold text-primary">{{ $t('maturity.coach.currentWeek') }}</p>
@@ -971,7 +971,7 @@ onMounted(async () => {
                 <p class="mt-1 text-sm text-secondary">{{ $t('maturity.onboarding.subtitle') }}</p>
 
                 <div v-if="loading.onboarding" class="mt-4 text-sm text-secondary">{{ $t('maturity.onboarding.loading') }}</div>
-                <p v-else-if="errors.onboarding" class="mt-4 text-sm text-error">{{ errors.onboarding }}</p>
+                <p v-else-if="errors.onboarding" class="mt-4 text-sm text-readable-red">{{ errors.onboarding }}</p>
                 <div v-else-if="onboarding" class="mt-4 space-y-2 text-sm">
                     <div class="flex items-center justify-between">
                         <p>
@@ -993,7 +993,7 @@ onMounted(async () => {
                         >
                             <div class="flex items-center justify-between">
                                 <span>{{ item.label }}</span>
-                                <span :class="item.done ? 'text-success' : 'text-error'">
+                                <span :class="item.done ? 'text-readable-emerald' : 'text-readable-red'">
                                     {{ item.done ? $t('maturity.onboarding.done') : $t('maturity.onboarding.open') }}
                                 </span>
                             </div>
@@ -1015,7 +1015,7 @@ onMounted(async () => {
                 <p class="mt-1 text-sm text-secondary">{{ $t('maturity.viral.subtitle') }}</p>
 
                 <div v-if="loading.viral" class="mt-4 text-sm text-secondary">{{ $t('maturity.viral.loading') }}</div>
-                <p v-else-if="errors.viral" class="mt-4 text-sm text-error">{{ errors.viral }}</p>
+                <p v-else-if="errors.viral" class="mt-4 text-sm text-readable-red">{{ errors.viral }}</p>
                 <div v-else-if="viral" class="mt-4 space-y-2 text-sm">
                     <p><strong>{{ $t('maturity.viral.referralCode') }}:</strong> {{ viral.share_code }}</p>
                     <p><strong>{{ $t('maturity.viral.shareLink') }}:</strong> {{ viral.share_url }}</p>
@@ -1051,7 +1051,7 @@ onMounted(async () => {
                 <p class="mt-1 text-sm text-secondary">{{ $t('maturity.safety.subtitle') }}</p>
 
                 <div v-if="loading.safety" class="mt-4 text-sm text-secondary">{{ $t('maturity.safety.loading') }}</div>
-                <p v-else-if="errors.safety" class="mt-4 text-sm text-error">{{ errors.safety }}</p>
+                <p v-else-if="errors.safety" class="mt-4 text-sm text-readable-red">{{ errors.safety }}</p>
                 <div v-else-if="safety" class="mt-4 space-y-2 text-sm">
                     <p><strong>{{ $t('maturity.safety.trustScore') }}:</strong> {{ parseInteger(safety.trust_score || 0, 0) }}/100</p>
                     <p><strong>{{ $t('maturity.safety.riskLevel') }}:</strong> {{ safety.risk_level }}</p>

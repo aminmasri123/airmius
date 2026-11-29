@@ -39,10 +39,10 @@ const submit = () => {
             <h1 class="text-xl font-semibold text-primary">{{ tx('Elternbereich') }}</h1>
             <p class="mt-2 text-sm leading-6 text-secondary">{{ tx('Gib die E-Mail-Adresse ein, die beim Kind als Eltern-/Erziehungsberechtigten-E-Mail gespeichert wurde. Danach senden wir dir einen 6-stelligen Code, der 15 Minuten gültig ist.') }}</p>
 
-            <div v-if="page.props.flash?.status || page.props.status" class="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
+            <div v-if="page.props.flash?.status || page.props.status" class="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-readable-emerald">
                 {{ page.props.flash?.status || page.props.status }}
             </div>
-            <div v-if="form.errors.email" class="mt-4 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error" role="status" aria-live="polite">
+            <div v-if="form.errors.email" class="mt-4 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red" role="status" aria-live="polite">
                 {{ form.errors.email }}
             </div>
 

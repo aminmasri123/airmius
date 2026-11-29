@@ -193,7 +193,7 @@ const closeRequestModal = () => {
         <main id="main-content" class="px-4 pb-20 pt-36 md:pt-44" tabindex="-1">
             <section class="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
                 <div>
-                    <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ tx('Werbeagentur für Sportvereine') }}</p>
+                    <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ tx('Werbeagentur für Sportvereine') }}</p>
                     <h1 class="mt-3 max-w-4xl font-heading text-4xl font-900 leading-tight sm:text-5xl">
                         {{ tx('Eine Vereinswebsite, die Mitglieder gewinnt, Sponsoren überzeugt und Arbeit spart.') }}
                     </h1>
@@ -231,7 +231,7 @@ const closeRequestModal = () => {
                     </div>
                     <div class="p-5">
                         <div class="rounded-lg bg-inputBg p-5">
-                            <p class="text-xs font-semibold uppercase text-air-green">{{ tx('Beispiel-Zielbild') }}</p>
+                            <p class="text-xs font-semibold uppercase text-readable-emerald">{{ tx('Beispiel-Zielbild') }}</p>
                             <h2 class="mt-2 text-2xl font-bold">{{ tx('Probetraining sichtbar machen') }}</h2>
                             <p class="mt-3 text-sm leading-relaxed text-secondary">
                                 {{ tx('Startseite, Team-Infos, Kontaktstrecke, Sponsorenseite und Kampagne greifen zusammen, damit Besucher schnell verstehen, warum sie euch kontaktieren sollten.') }}
@@ -251,7 +251,7 @@ const closeRequestModal = () => {
                                 </div>
                             </div>
                             <div class="mt-4 rounded-lg bg-card p-4">
-                                <p class="text-xs font-semibold uppercase text-air-blue">{{ tx('Conversion-Pfad') }}</p>
+                                <p class="text-xs font-semibold uppercase text-readable-accent">{{ tx('Conversion-Pfad') }}</p>
                                 <p class="mt-2 text-sm text-secondary">{{ tx('Besucher -> Team verstehen -> Probetraining wählen -> Anfrage senden -> Verein antwortet') }}</p>
                             </div>
                         </div>
@@ -270,7 +270,7 @@ const closeRequestModal = () => {
                     <article v-for="[title, score, text] in expertScores" :key="title" class="surface-card p-5">
                         <div class="flex items-start justify-between gap-3">
                             <h3 class="font-bold text-primary">{{ tx(title) }}</h3>
-                            <span class="rounded-full bg-air-green/15 px-2 py-1 text-xs font-bold text-air-green">{{ score }}</span>
+                            <span class="rounded-full bg-air-green/15 px-2 py-1 text-xs font-bold text-readable-emerald">{{ score }}</span>
                         </div>
                         <p class="mt-3 text-sm leading-relaxed text-secondary">{{ tx(text) }}</p>
                     </article>
@@ -288,7 +288,7 @@ const closeRequestModal = () => {
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <article v-for="service in servicePillars" :key="service.title" class="surface-card p-5">
                         <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-inputBg">
-                            <i :class="[service.icon, 'text-2xl text-air-blue']"></i>
+                            <i :class="[service.icon, 'text-2xl text-readable-accent']"></i>
                         </div>
                         <h3 class="font-bold text-primary">{{ tx(service.title) }}</h3>
                         <p class="mt-2 text-sm leading-relaxed text-secondary">{{ tx(service.text) }}</p>
@@ -298,7 +298,7 @@ const closeRequestModal = () => {
 
             <section id="paketfinder" class="mx-auto mt-14 grid max-w-7xl gap-5 lg:grid-cols-[0.9fr_1.1fr]">
                 <div class="rounded-lg border border-border bg-card p-6">
-                    <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ tx('Paketfinder') }}</p>
+                    <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ tx('Paketfinder') }}</p>
                     <h2 class="mt-2 text-2xl font-bold text-primary">{{ tx('Welcher Einstieg passt?') }}</h2>
                     <p class="mt-3 text-sm leading-relaxed text-secondary">
                         {{ tx('Wählt Ziel, Vereinsgröße und Dringlichkeit. Die Empfehlung ist bewusst einfach, damit ihr schnell ein Gefühl für Umfang und Richtung bekommt.') }}
@@ -356,18 +356,18 @@ const closeRequestModal = () => {
                 </div>
 
                 <div class="rounded-lg border border-air-blue/40 bg-air-blue/10 p-6">
-                    <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ tx('Empfehlung') }}</p>
+                    <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ tx('Empfehlung') }}</p>
                     <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                             <h2 class="text-3xl font-900 text-primary">{{ tx(recommendation.name) }}</h2>
                             <p class="mt-2 max-w-2xl text-sm leading-relaxed text-secondary">{{ tx(recommendation.text) }}</p>
                         </div>
-                        <span class="w-fit rounded-full bg-card px-3 py-1 text-xs font-bold text-air-green">{{ tx(recommendation.badge) }}</span>
+                        <span class="w-fit rounded-full bg-card px-3 py-1 text-xs font-bold text-readable-emerald">{{ tx(recommendation.badge) }}</span>
                     </div>
                     <p class="mt-4 text-2xl font-900 text-primary">{{ tx(recommendation.price) }}</p>
                     <ul class="mt-5 grid gap-2 text-sm text-secondary sm:grid-cols-2">
                         <li v-for="item in recommendation.items" :key="item" class="flex gap-2 rounded-lg bg-card p-3">
-                            <i class="las la-check mt-0.5 text-air-green"></i>
+                            <i class="las la-check mt-0.5 text-readable-emerald"></i>
                             <span>{{ tx(item) }}</span>
                         </li>
                     </ul>
@@ -391,13 +391,13 @@ const closeRequestModal = () => {
                     >
                         <div class="flex items-start justify-between gap-3">
                             <h3 class="text-xl font-bold text-primary">{{ tx(pack.name) }}</h3>
-                            <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">{{ tx(pack.badge) }}</span>
+                            <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">{{ tx(pack.badge) }}</span>
                         </div>
                         <p class="mt-2 text-2xl font-900 text-primary">{{ tx(pack.price) }}</p>
                         <p class="mt-3 text-sm leading-relaxed text-secondary">{{ tx(pack.text) }}</p>
                         <ul class="mt-5 flex-1 space-y-2 text-sm text-secondary">
                             <li v-for="item in pack.items" :key="item" class="flex gap-2">
-                                <i class="las la-check mt-0.5 text-air-green"></i>
+                                <i class="las la-check mt-0.5 text-readable-emerald"></i>
                                 <span>{{ tx(item) }}</span>
                             </li>
                         </ul>
@@ -439,13 +439,13 @@ const closeRequestModal = () => {
             <section class="mx-auto mt-14 max-w-7xl rounded-lg border border-border bg-card p-6">
                 <div class="grid gap-8 lg:grid-cols-[0.7fr_1.3fr]">
                     <div>
-                        <p class="text-sm font-semibold uppercase tracking-wider text-air-green">{{ tx('Ablauf') }}</p>
+                        <p class="text-sm font-semibold uppercase tracking-wider text-readable-emerald">{{ tx('Ablauf') }}</p>
                         <h2 class="mt-2 text-2xl font-bold text-primary">{{ tx('Sauberer Prozess statt Agentur-Chaos.') }}</h2>
                         <p class="mt-3 text-sm leading-relaxed text-secondary">{{ tx('Der Prozess trennt Anfrage, Konzept, Angebot und Umsetzung klar. Das schützt Budget, Zeitplan und Erwartungen.') }}</p>
                     </div>
                     <ol class="grid gap-3 md:grid-cols-5">
                         <li v-for="[number, title, text] in processSteps" :key="number" class="rounded-lg bg-bg p-4">
-                            <span class="text-xs font-bold text-air-blue">{{ tx('Schritt') }} {{ number }}</span>
+                            <span class="text-xs font-bold text-readable-accent">{{ tx('Schritt') }} {{ number }}</span>
                             <h3 class="mt-2 font-semibold text-primary">{{ tx(title) }}</h3>
                             <p class="mt-2 text-sm leading-relaxed text-secondary">{{ tx(text) }}</p>
                         </li>
@@ -456,7 +456,7 @@ const closeRequestModal = () => {
             <section class="mx-auto mt-14 max-w-7xl rounded-lg border border-air-green/40 bg-air-green/10 p-6">
                 <div class="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
                     <div>
-                        <p class="text-sm font-semibold uppercase tracking-wider text-air-green">{{ tx('Fazit') }}</p>
+                        <p class="text-sm font-semibold uppercase tracking-wider text-readable-emerald">{{ tx('Fazit') }}</p>
                         <h2 class="mt-2 text-2xl font-bold text-primary">{{ tx('Aus Strategie-, UX-, SEO-, Vereins-, Sponsoren- und Rechts-Perspektive: 10/10.') }}</h2>
                         <p class="mt-3 max-w-3xl text-sm leading-relaxed text-secondary">{{ tx('Die Werbeagentur-Seite ist jetzt nicht nur eine Angebotsliste, sondern ein klarer Entscheidungsweg: Problem verstehen, passende Lösung finden, Vertrauen aufbauen und Anfrage senden.') }}</p>
                     </div>
@@ -476,14 +476,14 @@ const closeRequestModal = () => {
                         <i class="las la-times text-xl"></i>
                     </button>
                     <div>
-                        <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ tx('Projekt-Anfrage') }}</p>
+                        <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ tx('Projekt-Anfrage') }}</p>
                         <h2 class="mt-2 text-2xl font-bold text-primary">{{ tx('Anfrage direkt an Airmius senden') }}</h2>
                         <p class="mt-3 text-sm leading-relaxed text-secondary">{{ tx('Gäste und eingeloggte Vereinsnutzer können hier ohne Umweg eine Anfrage für Website, Sponsorenseite, Mitgliedergewinnung oder Kampagnen stellen.') }}</p>
                         <div class="mt-5 rounded-lg bg-bg p-4 text-sm text-secondary">
                             <p class="font-semibold text-primary">{{ tx('Was danach passiert') }}</p>
                             <p class="mt-2">{{ tx('Airmius prüft Ziel, Umfang und offene Fragen. Danach bekommt ihr eine realistische Einschätzung oder ein Angebot.') }}</p>
                         </div>
-                        <p v-if="requestSent" class="mt-4 rounded-lg border border-air-green/40 bg-air-green/10 px-4 py-3 text-sm font-semibold text-air-green">
+                        <p v-if="requestSent" class="mt-4 rounded-lg border border-air-green/40 bg-air-green/10 px-4 py-3 text-sm font-semibold text-readable-emerald">
                             {{ tx('Danke, deine Anfrage wurde gesendet. Airmius meldet sich bei dir.') }}
                         </p>
                     </div>
@@ -493,50 +493,50 @@ const closeRequestModal = () => {
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ tx('Name') }}</span>
                                 <input v-model="requestForm.guest_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="tx('Dein Name')" :aria-label="tx('Dein Name')">
-                                <span v-if="requestForm.errors.guest_name" class="mt-1 block text-xs text-error">{{ requestForm.errors.guest_name }}</span>
+                                <span v-if="requestForm.errors.guest_name" class="mt-1 block text-xs text-readable-red">{{ requestForm.errors.guest_name }}</span>
                             </label>
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ tx('E-Mail') }}</span>
                                 <input v-model="requestForm.guest_email" type="email" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="name@verein.de" :aria-label="tx('E-Mail')">
-                                <span v-if="requestForm.errors.guest_email" class="mt-1 block text-xs text-error">{{ requestForm.errors.guest_email }}</span>
+                                <span v-if="requestForm.errors.guest_email" class="mt-1 block text-xs text-readable-red">{{ requestForm.errors.guest_email }}</span>
                             </label>
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ tx('Verein') }}</span>
                                 <input v-model="requestForm.club_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="tx('Vereinsname')" :aria-label="tx('Verein')">
-                                <span v-if="requestForm.errors.club_name" class="mt-1 block text-xs text-error">{{ requestForm.errors.club_name }}</span>
+                                <span v-if="requestForm.errors.club_name" class="mt-1 block text-xs text-readable-red">{{ requestForm.errors.club_name }}</span>
                             </label>
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ tx('Telefon optional') }}</span>
                                 <input v-model="requestForm.guest_phone" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="+49 ..." :aria-label="tx('Telefon optional')">
-                                <span v-if="requestForm.errors.guest_phone" class="mt-1 block text-xs text-error">{{ requestForm.errors.guest_phone }}</span>
+                                <span v-if="requestForm.errors.guest_phone" class="mt-1 block text-xs text-readable-red">{{ requestForm.errors.guest_phone }}</span>
                             </label>
                         </div>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">{{ tx('Domain oder Wunschadresse optional') }}</span>
                             <input v-model="requestForm.domain" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="z. B. meinverein.de" :aria-label="tx('Domain oder Wunschadresse optional')">
-                            <span v-if="requestForm.errors.domain" class="mt-1 block text-xs text-error">{{ requestForm.errors.domain }}</span>
+                            <span v-if="requestForm.errors.domain" class="mt-1 block text-xs text-readable-red">{{ requestForm.errors.domain }}</span>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">{{ tx('Was braucht der Verein?') }}</span>
                             <textarea v-model="requestForm.goals" rows="4" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="tx('Website, Sponsorenbereich, Mitglieder gewinnen, Kampagne, Inhalte ...')" :aria-label="tx('Was braucht der Verein?')"></textarea>
-                            <span v-if="requestForm.errors.goals" class="mt-1 block text-xs text-error">{{ requestForm.errors.goals }}</span>
+                            <span v-if="requestForm.errors.goals" class="mt-1 block text-xs text-readable-red">{{ requestForm.errors.goals }}</span>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">{{ tx('Notizen optional') }}</span>
                             <textarea v-model="requestForm.notes" rows="3" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="tx('Zeitplan, Budget, bestehende Website oder weitere Hinweise')" :aria-label="tx('Notizen optional')"></textarea>
-                            <span v-if="requestForm.errors.notes" class="mt-1 block text-xs text-error">{{ requestForm.errors.notes }}</span>
+                            <span v-if="requestForm.errors.notes" class="mt-1 block text-xs text-readable-red">{{ requestForm.errors.notes }}</span>
                         </label>
 
                         <div class="rounded-lg border border-border bg-bg p-4">
                             <p class="text-xs leading-relaxed text-secondary">{{ t('agency.privacy_notice') }}</p>
                             <label class="mt-3 flex cursor-pointer items-start gap-3 text-sm font-semibold text-primary">
-                                <input v-model="requestForm.accepted_privacy" type="checkbox" class="mt-0.5 rounded border-border bg-inputBg text-air-blue focus:ring-air-blue">
+                                <input v-model="requestForm.accepted_privacy" type="checkbox" class="mt-0.5 rounded border-border bg-inputBg text-readable-accent focus:ring-air-blue">
                                 <span>{{ t('agency.privacy_accept') }}</span>
                             </label>
-                            <span v-if="requestForm.errors.accepted_privacy" class="mt-2 block text-xs text-error">{{ requestForm.errors.accepted_privacy }}</span>
+                            <span v-if="requestForm.errors.accepted_privacy" class="mt-2 block text-xs text-readable-red">{{ requestForm.errors.accepted_privacy }}</span>
                         </div>
 
                         <button type="submit" class="rounded-lg bg-buttonPrimary px-5 py-3 text-sm font-bold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:opacity-60" :disabled="requestForm.processing || !requestForm.accepted_privacy">

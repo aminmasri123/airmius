@@ -445,7 +445,7 @@ const updateCountry = () => {
                 aria-live="polite"
             >
                 <div class="flex w-full items-start gap-3 rounded-lg border border-success/40 bg-card p-3 shadow-2xl">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success/15 text-success">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success/15 text-readable-emerald">
                         <i class="las la-check text-xl"></i>
                     </span>
                     <p class="min-w-0 flex-1 self-center text-sm font-bold text-primary">{{ cartFeedback }}</p>
@@ -496,7 +496,7 @@ const updateCountry = () => {
                     <div class="flex shrink-0 items-center justify-end gap-2 text-sm font-black">
                         <Link
                             :href="route('auth.commerce.wishlist.index')"
-                            class="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-primary hover:text-error sm:px-3"
+                            class="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-primary hover:text-readable-red sm:px-3"
                             :aria-label="$t('Wunschliste')"
                             :title="$t('Wunschliste')"
                         >
@@ -546,7 +546,7 @@ const updateCountry = () => {
                             <div class="relative h-[28rem] max-h-[68vh] min-h-[22rem] w-full bg-inputBg">
                                 <img v-if="activeProductImage" :src="activeProductImage" :alt="product.title" loading="eager" decoding="async" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover" />
                                 <div v-else class="absolute inset-0 flex items-center justify-center">
-                                    <i class="las la-store text-7xl text-buttonPrimary"></i>
+                                    <i class="las la-store text-7xl text-readable-accent"></i>
                                 </div>
                                 <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"></div>
                                 <div class="absolute bottom-0 left-0 max-w-3xl p-6 text-white">
@@ -588,11 +588,11 @@ const updateCountry = () => {
                                     </p>
                                     <div class="mt-4 grid gap-2 text-xs font-semibold text-secondary">
                                         <p class="flex items-center gap-2">
-                                            <i class="las la-shield-alt text-lg text-buttonPrimary"></i>
+                                            <i class="las la-shield-alt text-lg text-readable-accent"></i>
                                             {{ $t("Anbieter, Preis und Steuer werden vor Abschluss ausgewiesen.") }}
                                         </p>
                                         <p class="flex items-center gap-2">
-                                            <i class="las la-undo text-lg text-buttonPrimary"></i>
+                                            <i class="las la-undo text-lg text-readable-accent"></i>
                                             {{ $t('Rückgabe:') }} {{ product.return_window_days ?? 14 }} {{ $t('Tage nach Richtlinie.') }}
                                         </p>
                                     </div>
@@ -623,7 +623,7 @@ const updateCountry = () => {
                                 :key="fact.label"
                                 class="flex items-center gap-3 rounded border border-border bg-card p-3"
                             >
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-buttonPrimary/10 text-buttonPrimary">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-buttonPrimary/10 text-readable-accent">
                                     <i :class="[fact.icon, 'text-xl']"></i>
                                 </span>
                                 <span class="min-w-0">
@@ -652,7 +652,7 @@ const updateCountry = () => {
                                         <h3 class="text-sm font-black uppercase text-secondary">{{ $t("Lernziel") }}</h3>
                                         <ul v-if="product.learning_goals?.length" class="mt-3 space-y-2">
                                             <li v-for="goal in product.learning_goals" :key="goal" class="flex gap-2 text-sm text-primary">
-                                                <i class="las la-check mt-0.5 text-lg text-buttonPrimary"></i>
+                                                <i class="las la-check mt-0.5 text-lg text-readable-accent"></i>
                                                 <span>{{ goal }}</span>
                                             </li>
                                         </ul>
@@ -674,7 +674,7 @@ const updateCountry = () => {
                                         >
                                             <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-primary">
                                                 {{ item.question }}
-                                                <i class="las la-angle-down text-lg text-buttonPrimary transition group-open:rotate-180"></i>
+                                                <i class="las la-angle-down text-lg text-readable-accent transition group-open:rotate-180"></i>
                                             </summary>
                                             <p class="mt-2 text-sm leading-6 text-secondary">{{ item.answer }}</p>
                                         </details>
@@ -685,14 +685,14 @@ const updateCountry = () => {
                                 <div class="rounded border border-border bg-bg p-4">
                                     <p class="text-xs font-black uppercase tracking-wide text-secondary">{{ $t("Anbieter") }}</p>
                                     <div class="mt-3 flex items-center gap-3">
-                                        <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded bg-buttonPrimary/10 text-sm font-black text-buttonPrimary">
+                                        <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded bg-buttonPrimary/10 text-sm font-black text-readable-accent">
                                             <img v-if="product.provider_profile?.logo_url" :src="product.provider_profile.logo_url" :alt="product.provider_profile.name" loading="lazy" decoding="async" class="h-full w-full object-cover" />
                                             <span v-else>{{ product.provider_profile?.initials || 'AM' }}</span>
                                         </span>
                                         <span class="min-w-0">
                                             <span class="flex items-center gap-1 text-base font-black text-primary">
                                                 {{ product.provider_profile?.name || product.provider_name || $t('Airmius Anbieter') }}
-                                                <i v-if="product.provider_profile?.verified" class="las la-check-circle text-lg text-success"></i>
+                                                <i v-if="product.provider_profile?.verified" class="las la-check-circle text-lg text-readable-emerald"></i>
                                             </span>
                                             <span class="mt-1 block text-xs font-semibold text-secondary">{{ product.provider_profile?.type || product.provider_type || $t('Marketplace Anbieter') }}</span>
                                             <span class="mt-1 block text-xs text-secondary">{{ product.provider_profile?.location || $t('Online') }}</span>
@@ -718,7 +718,7 @@ const updateCountry = () => {
                                     <Link
                                         v-if="product.provider_profile?.url"
                                         :href="product.provider_profile.url"
-                                        class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded border border-buttonPrimary/40 px-3 py-2 text-xs font-black text-buttonPrimary hover:bg-buttonPrimary hover:text-buttonTextPrimary"
+                                        class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded border border-buttonPrimary/40 px-3 py-2 text-xs font-black text-readable-accent hover:bg-buttonPrimary hover:text-buttonTextPrimary"
                                     >
                                         {{ $t("Anbieterprofil ansehen") }}
                                         <i class="las la-arrow-right text-base"></i>
@@ -746,7 +746,7 @@ const updateCountry = () => {
                                 <h2 class="mt-6 text-lg font-black text-primary">{{ $t("Merkmale") }}</h2>
                                 <ul v-if="product.features?.length" class="mt-3 space-y-2">
                                     <li v-for="feature in product.features" :key="feature" class="flex gap-2 text-sm font-semibold text-primary">
-                                        <i class="las la-check mt-0.5 text-lg text-buttonPrimary"></i>
+                                        <i class="las la-check mt-0.5 text-lg text-readable-accent"></i>
                                         <span>{{ feature }}</span>
                                     </li>
                                 </ul>
@@ -756,7 +756,7 @@ const updateCountry = () => {
                     </article>
 
                     <aside v-if="showCheckout" ref="checkoutSection" class="surface-card h-full p-6">
-                        <div v-if="page.props.flash?.success" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-success">
+                        <div v-if="page.props.flash?.success" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-readable-emerald">
                             {{ page.props.flash.success }}
                         </div>
                         <div class="flex items-start justify-between gap-3">
@@ -800,7 +800,7 @@ const updateCountry = () => {
                                 <span class="block">{{ index + 1 }}. {{ step.label }}</span>
                             </button>
                         </div>
-                        <p v-if="checkoutStepHint" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-warning">
+                        <p v-if="checkoutStepHint" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-readable-amber">
                             {{ checkoutStepHint }}
                         </p>
 
@@ -821,20 +821,20 @@ const updateCountry = () => {
 
                             <div class="rounded-lg border border-buttonPrimary/20 bg-buttonPrimary/10 p-3 text-sm text-primary">
                                 <p class="flex items-center gap-2 font-black">
-                                    <i class="las la-lock text-lg text-buttonPrimary"></i>
+                                    <i class="las la-lock text-lg text-readable-accent"></i>
                                     {{ $t("Sicherer Checkout") }}
                                 </p>
                                 <div class="mt-3 grid gap-2 text-xs font-semibold text-secondary">
                                     <p class="flex items-center gap-2">
-                                        <i :class="[selectedPaymentProvider?.icon || 'las la-credit-card', 'text-base text-buttonPrimary']"></i>
+                                        <i :class="[selectedPaymentProvider?.icon || 'las la-credit-card', 'text-base text-readable-accent']"></i>
                                         {{ $t('Zahlungsart:') }} {{ selectedProviderLabel || $t('Nicht konfiguriert') }}
                                     </p>
                                     <p class="flex items-center gap-2">
-                                        <i class="las la-file-invoice text-base text-buttonPrimary"></i>
+                                        <i class="las la-file-invoice text-base text-readable-accent"></i>
                                         {{ $t("Preis, Steuer und Versand werden vor Abschluss angezeigt.") }}
                                     </p>
                                     <p class="flex items-center gap-2">
-                                        <i class="las la-envelope text-base text-buttonPrimary"></i>
+                                        <i class="las la-envelope text-base text-readable-accent"></i>
                                         {{ $t("Bestellstatus und Rechnung kommen per E-Mail.") }}
                                     </p>
                                 </div>
@@ -848,7 +848,7 @@ const updateCountry = () => {
                                     </option>
                                 </select>
                                 <p class="mt-1 text-xs text-secondary">{{ $t("Die Steuer wird daraus automatisch berechnet.") }}</p>
-                                <p v-if="form.errors.shipping_country" class="mt-1 text-sm text-red-400">{{ form.errors.shipping_country }}</p>
+                                <p v-if="form.errors.shipping_country" class="mt-1 text-sm text-readable-red">{{ form.errors.shipping_country }}</p>
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-[1fr_7rem]">
@@ -890,7 +890,7 @@ const updateCountry = () => {
                             <div v-if="!isAuthenticated">
                                 <label class="text-xs font-semibold uppercase text-secondary">{{ $t("Name") }}</label>
                                 <input v-model="form.guest_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :aria-label="$t('Name')" required autocomplete="name" />
-                                <p v-if="form.errors.guest_name" class="mt-1 text-sm text-red-400">{{ form.errors.guest_name }}</p>
+                                <p v-if="form.errors.guest_name" class="mt-1 text-sm text-readable-red">{{ form.errors.guest_name }}</p>
                             </div>
 
                             <div>
@@ -915,7 +915,7 @@ const updateCountry = () => {
                             <div v-if="!isAuthenticated">
                                 <label class="text-xs font-semibold uppercase text-secondary">{{ $t("E-Mail") }}</label>
                                 <input v-model="form.guest_email" type="email" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :aria-label="$t('E-Mail')" required autocomplete="email" />
-                                <p v-if="form.errors.guest_email" class="mt-1 text-sm text-red-400">{{ form.errors.guest_email }}</p>
+                                <p v-if="form.errors.guest_email" class="mt-1 text-sm text-readable-red">{{ form.errors.guest_email }}</p>
                             </div>
 
                             <div>
@@ -927,7 +927,7 @@ const updateCountry = () => {
                                     </option>
                                 </select>
                                 <p v-if="selectedPaymentProvider?.description" class="mt-1 text-xs text-secondary">{{ selectedPaymentProvider.description }}</p>
-                                <p v-if="form.errors.provider" class="mt-1 text-sm text-red-400">{{ form.errors.provider }}</p>
+                                <p v-if="form.errors.provider" class="mt-1 text-sm text-readable-red">{{ form.errors.provider }}</p>
                             </div>
 
                             <button
@@ -955,7 +955,7 @@ const updateCountry = () => {
                                     :aria-label="$t('Menge')"
                                 />
                                 <p class="mt-1 text-xs text-secondary">{{ $t('Verfügbar:') }} {{ maxQuantity }}</p>
-                                <p v-if="form.errors.quantity" class="mt-1 text-sm text-red-400">{{ form.errors.quantity }}</p>
+                                <p v-if="form.errors.quantity" class="mt-1 text-sm text-readable-red">{{ form.errors.quantity }}</p>
                             </div>
 
                             <div class="flex gap-2">
@@ -1009,28 +1009,28 @@ const updateCountry = () => {
                                     <span>{{ $t("Gesamt") }}</span>
                                     <span>{{ formatMoney(selectedTotalGrossCents, price.currency) }}</span>
                                 </p>
-                                <p v-if="price.reverse_charge" class="mt-2 text-xs text-air-blue">{{ $t("Reverse-Charge: Steuerschuld geht auf den Leistungsempfänger über.") }}</p>
-                                <p v-else-if="price.tax_rule === 'export_outside_eu'" class="mt-2 text-xs text-air-blue">{{ $t("Export außerhalb der EU: keine EU-MwSt. berechnet.") }}</p>
+                                <p v-if="price.reverse_charge" class="mt-2 text-xs text-readable-accent">{{ $t("Reverse-Charge: Steuerschuld geht auf den Leistungsempfänger über.") }}</p>
+                                <p v-else-if="price.tax_rule === 'export_outside_eu'" class="mt-2 text-xs text-readable-accent">{{ $t("Export außerhalb der EU: keine EU-MwSt. berechnet.") }}</p>
                             </div>
 
                             <div v-if="product.learning_course_id" class="rounded-lg border border-border bg-bg p-3">
                                 <label class="text-xs font-semibold uppercase text-secondary">{{ $t("Kurs-Gutschein") }}</label>
                                 <input v-model="form.coupon_code" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('Kurs-Gutschein')" :placeholder="$t('Code eingeben')">
-                                <p v-if="form.errors.coupon_code" class="mt-1 text-sm text-red-400">{{ form.errors.coupon_code }}</p>
+                                <p v-if="form.errors.coupon_code" class="mt-1 text-sm text-readable-red">{{ form.errors.coupon_code }}</p>
                             </div>
 
                             <label class="flex items-start gap-3 rounded-lg border border-border bg-bg p-3 text-sm text-secondary">
                                 <input v-model="form.accepted_terms" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
                                 <span>
                                     {{ $t("Ich akzeptiere") }}
-                                    <Link :href="route('terms.show')" target="_blank" rel="noopener noreferrer" class="font-semibold text-air-blue underline underline-offset-2" @click.stop>{{ $t("AGB") }}</Link>
+                                    <Link :href="route('terms.show')" target="_blank" rel="noopener noreferrer" class="font-semibold text-readable-accent underline underline-offset-2" @click.stop>{{ $t("AGB") }}</Link>
                                     {{ $t("und") }}
-                                    <Link :href="route('legal.withdrawal')" target="_blank" rel="noopener noreferrer" class="font-semibold text-air-blue underline underline-offset-2" @click.stop>{{ $t("Widerrufshinweise") }}</Link>.
+                                    <Link :href="route('legal.withdrawal')" target="_blank" rel="noopener noreferrer" class="font-semibold text-readable-accent underline underline-offset-2" @click.stop>{{ $t("Widerrufshinweise") }}</Link>.
                                     {{ $t('Mir ist bewusst, dass der jeweilige Anbieter für sein Angebot verantwortlich sein kann.') }}
                                 </span>
                             </label>
-                            <p v-if="form.errors.accepted_terms" class="text-sm text-red-400">{{ form.errors.accepted_terms }}</p>
-                            <p v-else-if="checkoutError" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error" role="alert">
+                            <p v-if="form.errors.accepted_terms" class="text-sm text-readable-red">{{ form.errors.accepted_terms }}</p>
+                            <p v-else-if="checkoutError" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red" role="alert">
                                 {{ checkoutError }}
                             </p>
 
@@ -1061,11 +1061,11 @@ const updateCountry = () => {
                                 {{ $t("In den Einkaufswagen") }}
                             </button>
 
-                            <Link v-if="isAuthenticated" :href="route('auth.commerce.cart.index')" class="hidden text-center text-sm font-semibold text-air-blue">
+                            <Link v-if="isAuthenticated" :href="route('auth.commerce.cart.index')" class="hidden text-center text-sm font-semibold text-readable-accent">
                                 Einkaufswagen ansehen ({{ cart.items_count || 0 }})
                             </Link>
 
-                            <Link v-else :href="route('login')" class="hidden text-center text-sm font-semibold text-air-blue">
+                            <Link v-else :href="route('login')" class="hidden text-center text-sm font-semibold text-readable-accent">
                                 {{ $t("Mit Konto anmelden") }}
                             </Link>
                             </section>
@@ -1081,7 +1081,7 @@ const updateCountry = () => {
                             <p class="text-xs font-black uppercase tracking-wide text-secondary">{{ $t("Marketplace") }}</p>
                             <h2 class="text-lg font-black text-primary">{{ $t("Ähnliche Produkte") }}</h2>
                         </div>
-                        <Link :href="route('guest.marketplace')" class="text-sm font-bold text-buttonPrimary hover:text-buttonPrimaryHover">
+                        <Link :href="route('guest.marketplace')" class="text-sm font-bold text-readable-accent hover:text-buttonPrimaryHover">
                             {{ $t("Alle Angebote ansehen") }}
                         </Link>
                     </div>
@@ -1102,8 +1102,8 @@ const updateCountry = () => {
                                     decoding="async"
                                     class="h-full w-full object-cover transition group-hover:scale-105"
                                 />
-                                <i v-else :class="[relatedProduct.visual_icon, 'flex h-full items-center justify-center text-5xl text-buttonPrimary']"></i>
-                                <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-buttonPrimary">
+                                <i v-else :class="[relatedProduct.visual_icon, 'flex h-full items-center justify-center text-5xl text-readable-accent']"></i>
+                                <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-readable-accent">
                                     {{ relatedProduct.badge }}
                                 </span>
                             </div>
@@ -1111,7 +1111,7 @@ const updateCountry = () => {
                                 <p class="text-[11px] font-bold uppercase tracking-wide text-secondary">
                                     {{ categoryLabels[relatedProduct.category] || relatedProduct.category }}
                                 </p>
-                                <h3 class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-bold text-primary group-hover:text-buttonPrimary">
+                                <h3 class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-bold text-primary group-hover:text-readable-accent">
                                     {{ relatedProduct.title }}
                                 </h3>
                                 <p class="mt-3 text-lg font-black text-primary">

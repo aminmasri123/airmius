@@ -18,7 +18,7 @@ defineEmits(['submitQuestionReply', 'updateQuestionStatus'])
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="rounded-full bg-bg px-2 py-1 text-xs font-semibold text-secondary">{{ question.lesson_title }}</span>
-                        <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="question.status === 'resolved' ? 'bg-success/10 text-success' : question.status === 'answered' ? 'bg-air-blue/10 text-air-blue' : 'bg-warning/10 text-warning'">
+                        <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="question.status === 'resolved' ? 'bg-success/10 text-readable-emerald' : question.status === 'answered' ? 'bg-air-blue/10 text-readable-accent' : 'bg-warning/10 text-readable-amber'">
                             {{ question.status }}
                         </span>
                     </div>
@@ -26,7 +26,7 @@ defineEmits(['submitQuestionReply', 'updateQuestionStatus'])
                     <p class="mt-1 text-sm leading-relaxed text-secondary">{{ question.body }}</p>
                     <div v-if="question.replies?.length" class="mt-3 grid gap-2 border-l border-border pl-3">
                         <div v-for="reply in question.replies" :key="reply.id" class="rounded-lg bg-bg p-3">
-                            <p class="text-xs font-semibold text-air-blue">{{ reply.user?.name || 'Tutor' }}</p>
+                            <p class="text-xs font-semibold text-readable-accent">{{ reply.user?.name || 'Tutor' }}</p>
                             <p class="mt-1 text-sm leading-relaxed text-secondary">{{ reply.body }}</p>
                         </div>
                     </div>
@@ -38,10 +38,10 @@ defineEmits(['submitQuestionReply', 'updateQuestionStatus'])
                     </form>
                 </div>
                 <div class="flex flex-wrap items-start gap-2 lg:justify-end">
-                    <button class="rounded-lg border border-air-blue/40 px-3 py-2 text-xs font-semibold text-air-blue" @click="$emit('updateQuestionStatus', question, 'answered')">
+                    <button class="rounded-lg border border-air-blue/40 px-3 py-2 text-xs font-semibold text-readable-accent" @click="$emit('updateQuestionStatus', question, 'answered')">
                         Beantwortet
                     </button>
-                    <button class="rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-success" @click="$emit('updateQuestionStatus', question, 'resolved')">
+                    <button class="rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald" @click="$emit('updateQuestionStatus', question, 'resolved')">
                         Erledigt
                     </button>
                 </div>

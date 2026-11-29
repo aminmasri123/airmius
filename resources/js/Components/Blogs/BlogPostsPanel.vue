@@ -39,7 +39,7 @@ defineProps({
                         <Link
                             v-if="post.category && can.manageCategories"
                             :href="route('blog-categories.index')"
-                            class="rounded-full border border-border px-3 py-1 text-xs text-secondary hover:border-air-blue hover:text-air-blue"
+                            class="rounded-full border border-border px-3 py-1 text-xs text-secondary hover:border-air-blue hover:text-readable-accent"
                         >
                             {{ post.category }}
                         </Link>

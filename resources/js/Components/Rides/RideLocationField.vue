@@ -39,6 +39,6 @@ onBeforeUnmount(() => { clearTimeout(timer); request?.abort(); ++version })
             <li v-for="(item, index) in results" :key="index"><button type="button" class="w-full border-b border-border px-3 py-3 text-start text-sm text-primary hover:bg-inputBg focus:bg-inputBg" @click="select(item)">{{ item.label }}</button></li>
         </ul>
         <p v-else-if="queried" role="status" class="text-sm text-secondary">{{ c('empty') }}</p>
-        <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
+        <p v-if="error" role="alert" class="text-sm text-readable-red">{{ error }}</p>
     </div>
 </template>

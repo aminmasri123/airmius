@@ -87,7 +87,7 @@ const stepModel = computed({
                             :class="clubCreateStep === step.number
                                 ? 'bg-buttonPrimary text-buttonTextPrimary'
                                 : clubCreateStep > step.number
-                                    ? 'bg-air-green/15 text-air-green'
+                                    ? 'bg-air-green/15 text-readable-emerald'
                                     : 'bg-inputBg text-secondary'"
                             @click="stepModel = step.number"
                         >
@@ -99,7 +99,7 @@ const stepModel = computed({
                 <div class="min-h-0 flex-1 overflow-y-auto p-4">
                     <div
                         v-if="clubModalNotice"
-                        class="mb-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-error"
+                        class="mb-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-readable-red"
                     >
                         {{ clubModalNotice }}
                     </div>
@@ -127,7 +127,7 @@ const stepModel = computed({
                                 :placeholder="$t('Vereinsname')"
                                 required
                             >
-                            <p v-if="clubForm.errors.name" class="mt-1 text-xs text-error">{{ clubForm.errors.name }}</p>
+                            <p v-if="clubForm.errors.name" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.name }}</p>
                         </div>
 
                         <div>
@@ -144,7 +144,7 @@ const stepModel = computed({
                                 category-translation-prefix="sport_categories"
                                 :placeholder="$t('Sportart suchen')"
                             />
-                            <p v-if="clubForm.errors.sport_type" class="mt-1 text-xs text-error">{{ clubForm.errors.sport_type }}</p>
+                            <p v-if="clubForm.errors.sport_type" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.sport_type }}</p>
                         </div>
 
                         <label
@@ -162,7 +162,7 @@ const stepModel = computed({
                                 :class="[
                                     'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-sm transition',
                                     clubForm.is_official
-                                        ? 'border-air-blue bg-air-blue text-white'
+                                        ? 'border-air-blue bg-air-blue text-on-accent'
                                         : 'border-border bg-inputBg text-transparent',
                                 ]"
                             >
@@ -185,7 +185,7 @@ const stepModel = computed({
                                 :class="clubForm.errors.official_club_number ? 'border-error' : ''"
                                 :placeholder="$t('z. B. Vereinsregister- oder Verbandsnummer')"
                             >
-                            <p v-if="clubForm.errors.official_club_number" class="mt-1 text-xs text-error">{{ clubForm.errors.official_club_number }}</p>
+                            <p v-if="clubForm.errors.official_club_number" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.official_club_number }}</p>
                         </div>
 
                         <div>
@@ -194,7 +194,7 @@ const stepModel = computed({
                             </label>
 
                             <CountrySelect v-model="clubForm.country" label="Land" required />
-                            <p v-if="clubForm.errors.country" class="mt-1 text-xs text-error">{{ clubForm.errors.country }}</p>
+                            <p v-if="clubForm.errors.country" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.country }}</p>
                         </div>
                     </section>
 
@@ -212,23 +212,23 @@ const stepModel = computed({
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <input v-model="clubForm.city" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.city ? 'border-error' : ''" :placeholder="$t('Stadt')">
-                                <p v-if="clubForm.errors.city" class="mt-1 text-xs text-error">{{ clubForm.errors.city }}</p>
+                                <p v-if="clubForm.errors.city" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.city }}</p>
                             </div>
                             <div>
                                 <input v-model="clubForm.postal_code" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.postal_code ? 'border-error' : ''" :placeholder="$t('PLZ')">
-                                <p v-if="clubForm.errors.postal_code" class="mt-1 text-xs text-error">{{ clubForm.errors.postal_code }}</p>
+                                <p v-if="clubForm.errors.postal_code" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.postal_code }}</p>
                             </div>
                             <div>
                                 <input v-model="clubForm.state" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.state ? 'border-error' : ''" :placeholder="$t('Region')">
-                                <p v-if="clubForm.errors.state" class="mt-1 text-xs text-error">{{ clubForm.errors.state }}</p>
+                                <p v-if="clubForm.errors.state" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.state }}</p>
                             </div>
                             <div>
                                 <input v-model="clubForm.street" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.street ? 'border-error' : ''" :placeholder="$t('Straße')">
-                                <p v-if="clubForm.errors.street" class="mt-1 text-xs text-error">{{ clubForm.errors.street }}</p>
+                                <p v-if="clubForm.errors.street" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.street }}</p>
                             </div>
                             <div>
                                 <input v-model="clubForm.house_number" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.house_number ? 'border-error' : ''" :placeholder="$t('Hausnummer')">
-                                <p v-if="clubForm.errors.house_number" class="mt-1 text-xs text-error">{{ clubForm.errors.house_number }}</p>
+                                <p v-if="clubForm.errors.house_number" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.house_number }}</p>
                             </div>
                             <div class="rounded-lg border border-border bg-card p-3 sm:col-span-2">
                                 <p class="text-xs font-semibold uppercase text-secondary">{{ $t('Bankkonto für Vereinsrechnungen') }}</p>
@@ -239,15 +239,15 @@ const stepModel = computed({
                                 <div class="mt-3 grid gap-3 sm:grid-cols-3">
                                     <div>
                                         <input v-model="clubForm.sepa_account_holder" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.sepa_account_holder ? 'border-error' : ''" :placeholder="$t('Kontoinhaber')">
-                                        <p v-if="clubForm.errors.sepa_account_holder" class="mt-1 text-xs text-error">{{ clubForm.errors.sepa_account_holder }}</p>
+                                        <p v-if="clubForm.errors.sepa_account_holder" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.sepa_account_holder }}</p>
                                     </div>
                                     <div>
                                         <input v-model="clubForm.sepa_iban" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.sepa_iban ? 'border-error' : ''" :placeholder="$t('IBAN')">
-                                        <p v-if="clubForm.errors.sepa_iban" class="mt-1 text-xs text-error">{{ clubForm.errors.sepa_iban }}</p>
+                                        <p v-if="clubForm.errors.sepa_iban" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.sepa_iban }}</p>
                                     </div>
                                     <div>
                                         <input v-model="clubForm.sepa_bic" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary" :class="clubForm.errors.sepa_bic ? 'border-error' : ''" :placeholder="$t('BIC')">
-                                        <p v-if="clubForm.errors.sepa_bic" class="mt-1 text-xs text-error">{{ clubForm.errors.sepa_bic }}</p>
+                                        <p v-if="clubForm.errors.sepa_bic" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.sepa_bic }}</p>
                                     </div>
                                 </div>
                             </div>

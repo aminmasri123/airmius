@@ -235,7 +235,7 @@ const blockCurrent = () => {
         <div class="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-air-green/10 blur-3xl"></div>
 
         <div class="relative z-10 mx-auto max-w-2xl text-center">
-            <div class="inline-flex items-center gap-2 rounded-full border border-air-blue/30 bg-air-blue/10 px-3 py-1 text-xs font-black uppercase tracking-[0.18em] text-air-blue">
+            <div class="inline-flex items-center gap-2 rounded-full border border-air-blue/30 bg-air-blue/10 px-3 py-1 text-xs font-black uppercase tracking-[0.18em] text-readable-accent">
                 <i class="las la-bolt"></i>
                 {{ t('sport_matching.deck.eyebrow') }}
             </div>
@@ -244,10 +244,10 @@ const blockCurrent = () => {
         </div>
 
         <div v-if="feedback" class="relative z-30 mx-auto mt-4 max-w-xl rounded-xl border px-4 py-3 text-center text-sm font-bold" :class="{
-            'border-emerald-400/40 bg-emerald-400/10 text-emerald-300': feedback.type === 'success',
-            'border-amber-400/40 bg-amber-400/10 text-amber-200': feedback.type === 'warning',
-            'border-red-400/40 bg-red-400/10 text-red-300': feedback.type === 'error',
-            'border-air-blue/40 bg-air-blue/10 text-air-blue': feedback.type === 'neutral',
+            'border-emerald-400/40 bg-emerald-400/10 text-readable-emerald': feedback.type === 'success',
+            'border-amber-400/40 bg-amber-400/10 text-readable-amber': feedback.type === 'warning',
+            'border-red-400/40 bg-red-400/10 text-readable-red': feedback.type === 'error',
+            'border-air-blue/40 bg-air-blue/10 text-readable-accent': feedback.type === 'neutral',
         }">
             {{ feedback.text }}
         </div>
@@ -286,23 +286,23 @@ const blockCurrent = () => {
                     <div class="flex min-h-0 flex-1 flex-col p-5 sm:p-7">
                         <div class="flex items-start justify-between gap-3">
                             <div>
-                                <p class="text-xs font-black uppercase tracking-wider text-air-blue">{{ currentCard.sport?.name || t('sport_matching.common.offer') }}</p>
+                                <p class="text-xs font-black uppercase tracking-wider text-readable-accent">{{ currentCard.sport?.name || t('sport_matching.common.offer') }}</p>
                                 <h3 class="mt-2 text-2xl font-black leading-tight text-primary sm:text-3xl">{{ currentCard.title }}</h3>
                             </div>
-                            <span class="shrink-0 rounded-full bg-air-blue/10 px-3 py-1 text-xs font-bold text-air-blue">{{ skillLabel(currentCard.skill_level) }}</span>
+                            <span class="shrink-0 rounded-full bg-air-blue/10 px-3 py-1 text-xs font-bold text-readable-accent">{{ skillLabel(currentCard.skill_level) }}</span>
                         </div>
 
                         <p v-if="currentCard.description" class="mt-4 line-clamp-3 text-sm leading-6 text-secondary">{{ currentCard.description }}</p>
 
                         <div class="mt-5 grid gap-3 text-sm text-secondary">
-                            <div class="flex items-center gap-3"><i class="las la-calendar text-xl text-air-blue"></i><span>{{ formatDate(currentCard.starts_at) }}</span></div>
-                            <div class="flex items-start gap-3"><i class="las la-map-marker mt-0.5 text-xl text-air-blue"></i><span class="min-w-0 break-words">{{ formatLocation(currentCard) }}</span></div>
-                            <div class="flex items-center gap-3"><i class="las la-users text-xl text-air-blue"></i><span>{{ currentCard.mode === 'team' ? `${currentCard.own_team_size || currentCard.team_size} vs. ${currentCard.opponent_size_type === 'minimum' ? 'min. ' : ''}${currentCard.team_size}` : t(currentCard.participants_needed === 1 ? 'sport_matching.deck.person_one' : 'sport_matching.deck.person_many', { count: currentCard.participants_needed }) }}</span></div>
+                            <div class="flex items-center gap-3"><i class="las la-calendar text-xl text-readable-accent"></i><span>{{ formatDate(currentCard.starts_at) }}</span></div>
+                            <div class="flex items-start gap-3"><i class="las la-map-marker mt-0.5 text-xl text-readable-accent"></i><span class="min-w-0 break-words">{{ formatLocation(currentCard) }}</span></div>
+                            <div class="flex items-center gap-3"><i class="las la-users text-xl text-readable-accent"></i><span>{{ currentCard.mode === 'team' ? `${currentCard.own_team_size || currentCard.team_size} vs. ${currentCard.opponent_size_type === 'minimum' ? 'min. ' : ''}${currentCard.team_size}` : t(currentCard.participants_needed === 1 ? 'sport_matching.deck.person_one' : 'sport_matching.deck.person_many', { count: currentCard.participants_needed }) }}</span></div>
                         </div>
 
                         <div class="mt-auto border-t border-border pt-4">
                             <div class="flex items-center gap-3">
-                                <div class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-air-blue/15 text-sm font-black text-air-blue">
+                                <div class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-air-blue/15 text-sm font-black text-readable-accent">
                                     <img v-if="currentCard.owner?.profile_photo_url" :src="currentCard.owner.profile_photo_url" :alt="currentCard.owner.name" class="h-full w-full object-cover">
                                     <span v-else>{{ ownerInitials(currentCard.owner?.name) }}</span>
                                 </div>
@@ -326,21 +326,21 @@ const blockCurrent = () => {
             </div>
 
             <div class="mt-4 flex items-center justify-center gap-4 text-xs font-bold text-secondary">
-                <span class="flex items-center gap-1"><i class="las la-arrow-left text-air-blue"></i> {{ t('sport_matching.deck.not_now') }}</span>
+                <span class="flex items-center gap-1"><i class="las la-arrow-left text-readable-accent"></i> {{ t('sport_matching.deck.not_now') }}</span>
                 <span class="h-1 w-1 rounded-full bg-secondary/50"></span>
                 <span>{{ actionHint }}</span>
                 <span class="h-1 w-1 rounded-full bg-secondary/50"></span>
-                <span>{{ t('sport_matching.deck.interest') }} <i class="las la-arrow-right text-air-blue"></i></span>
+                <span>{{ t('sport_matching.deck.interest') }} <i class="las la-arrow-right text-readable-accent"></i></span>
             </div>
 
             <div class="mt-5 flex items-center justify-center gap-4">
                 <button type="button" class="flex h-14 w-14 items-center justify-center rounded-full border border-border bg-inputBg text-secondary shadow-lg transition hover:-translate-y-1 hover:border-air-blue hover:text-primary" :disabled="!skippedIds.length || isAnimating" :aria-label="t('sport_matching.deck.undo_label')" @click="undo">
                     <i class="las la-undo text-xl"></i>
                 </button>
-                <button type="button" class="flex h-16 w-16 items-center justify-center rounded-full border-2 border-red-400/50 bg-red-400/10 text-red-300 shadow-lg transition hover:-translate-y-1 hover:bg-red-400/20" :disabled="isAnimating" :aria-label="t('sport_matching.deck.skip_label')" @click="commitSwipe('left')">
+                <button type="button" class="flex h-16 w-16 items-center justify-center rounded-full border-2 border-red-400/50 bg-red-400/10 text-readable-red shadow-lg transition hover:-translate-y-1 hover:bg-red-400/20" :disabled="isAnimating" :aria-label="t('sport_matching.deck.skip_label')" @click="commitSwipe('left')">
                     <i class="las la-times text-3xl"></i>
                 </button>
-                <button type="button" class="flex h-20 w-20 items-center justify-center rounded-full border-2 border-emerald-400/60 bg-emerald-400/15 text-emerald-300 shadow-lg transition hover:-translate-y-1 hover:bg-emerald-400/25" :disabled="isAnimating" :aria-label="t('sport_matching.deck.interest_label')" @click="commitSwipe('right')">
+                <button type="button" class="flex h-20 w-20 items-center justify-center rounded-full border-2 border-emerald-400/60 bg-emerald-400/15 text-readable-emerald shadow-lg transition hover:-translate-y-1 hover:bg-emerald-400/25" :disabled="isAnimating" :aria-label="t('sport_matching.deck.interest_label')" @click="commitSwipe('right')">
                     <i class="las la-check text-3xl"></i>
                 </button>
                 <button type="button" class="flex h-14 w-14 items-center justify-center rounded-full border border-border bg-inputBg text-secondary shadow-lg transition hover:-translate-y-1 hover:border-air-blue hover:text-primary" :aria-label="t('sport_matching.deck.details_label')" @click="showFeedback('neutral', t('sport_matching.deck.details_text'))">
@@ -354,7 +354,7 @@ const blockCurrent = () => {
         </div>
 
         <div v-else class="relative z-10 mx-auto mt-8 max-w-lg rounded-3xl border border-dashed border-border bg-muted p-8 text-center">
-            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-air-blue/10 text-3xl text-air-blue"><i class="las la-check-double"></i></div>
+            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-air-blue/10 text-3xl text-readable-accent"><i class="las la-check-double"></i></div>
             <h3 class="mt-4 text-xl font-black text-primary">{{ t('sport_matching.deck.latest_title') }}</h3>
             <p class="mt-2 text-sm leading-6 text-secondary">{{ t('sport_matching.deck.latest_text') }}</p>
         </div>

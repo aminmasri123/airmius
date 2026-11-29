@@ -28,7 +28,7 @@ defineProps({
             >
                 <div class="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
                     <div class="min-w-0">
-                        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">Betriebskosten</p>
+                        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">Betriebskosten</p>
                         <h2 class="mt-1 text-xl font-black text-primary sm:text-2xl">
                             {{ editingContract ? 'Vertrag bearbeiten' : 'Vertrag anlegen' }}
                         </h2>
@@ -52,26 +52,26 @@ defineProps({
                                 <label class="block md:col-span-2">
                                     <span class="text-sm font-semibold text-primary">{{ $t('Name') }}</span>
                                     <input v-model="form.name" class="mt-1 w-full rounded-xl border-border bg-card text-primary" placeholder="WLAN Büro, Handyvertrag, Fahrzeugleasing ..." required>
-                                    <p v-if="form.errors.name" class="mt-1 text-xs text-error">{{ form.errors.name }}</p>
+                                    <p v-if="form.errors.name" class="mt-1 text-xs text-readable-red">{{ form.errors.name }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Anbieter</span>
                                     <input v-model="form.vendor" class="mt-1 w-full rounded-xl border-border bg-card text-primary" placeholder="Telekom, Vodafone, Leasingfirma ...">
-                                    <p v-if="form.errors.vendor" class="mt-1 text-xs text-error">{{ form.errors.vendor }}</p>
+                                    <p v-if="form.errors.vendor" class="mt-1 text-xs text-readable-red">{{ form.errors.vendor }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">{{ $t('Kategorie') }}</span>
                                     <select v-model="form.category" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
                                         <option v-for="category in categoryOptions" :key="category.value" :value="category.value">{{ category.label }}</option>
                                     </select>
-                                    <p v-if="form.errors.category" class="mt-1 text-xs text-error">{{ form.errors.category }}</p>
+                                    <p v-if="form.errors.category" class="mt-1 text-xs text-readable-red">{{ form.errors.category }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Status</span>
                                     <select v-model="form.status" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
                                         <option v-for="status in statusOptions" :key="status.value" :value="status.value">{{ status.label }}</option>
                                     </select>
-                                    <p v-if="form.errors.status" class="mt-1 text-xs text-error">{{ form.errors.status }}</p>
+                                    <p v-if="form.errors.status" class="mt-1 text-xs text-readable-red">{{ form.errors.status }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Verantwortlich</span>
@@ -79,7 +79,7 @@ defineProps({
                                         <option value="">Nicht zugewiesen</option>
                                         <option v-for="owner in owners" :key="owner.id" :value="owner.id">{{ ownerLabel(owner) }}</option>
                                     </select>
-                                    <p v-if="form.errors.owner_user_id" class="mt-1 text-xs text-error">{{ form.errors.owner_user_id }}</p>
+                                    <p v-if="form.errors.owner_user_id" class="mt-1 text-xs text-readable-red">{{ form.errors.owner_user_id }}</p>
                                 </label>
                             </section>
 
@@ -87,19 +87,19 @@ defineProps({
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Betrag</span>
                                     <input v-model="form.amount" class="mt-1 w-full rounded-xl border-border bg-card text-primary" min="0" step="0.01" type="number" required>
-                                    <p v-if="form.errors.amount" class="mt-1 text-xs text-error">{{ form.errors.amount }}</p>
+                                    <p v-if="form.errors.amount" class="mt-1 text-xs text-readable-red">{{ form.errors.amount }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Währung</span>
                                     <input v-model="form.currency" class="mt-1 w-full rounded-xl border-border bg-card text-primary uppercase" maxlength="3" placeholder="EUR">
-                                    <p v-if="form.errors.currency" class="mt-1 text-xs text-error">{{ form.errors.currency }}</p>
+                                    <p v-if="form.errors.currency" class="mt-1 text-xs text-readable-red">{{ form.errors.currency }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Rhythmus</span>
                                     <select v-model="form.billing_interval" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
                                         <option v-for="interval in intervalOptions" :key="interval.value" :value="interval.value">{{ interval.label }}</option>
                                     </select>
-                                    <p v-if="form.errors.billing_interval" class="mt-1 text-xs text-error">{{ form.errors.billing_interval }}</p>
+                                    <p v-if="form.errors.billing_interval" class="mt-1 text-xs text-readable-red">{{ form.errors.billing_interval }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Zahlungsart</span>
@@ -107,7 +107,7 @@ defineProps({
                                         <option value="">Keine Angabe</option>
                                         <option v-for="method in paymentMethodOptions" :key="method.value" :value="method.value">{{ method.label }}</option>
                                     </select>
-                                    <p v-if="form.errors.payment_method" class="mt-1 text-xs text-error">{{ form.errors.payment_method }}</p>
+                                    <p v-if="form.errors.payment_method" class="mt-1 text-xs text-readable-red">{{ form.errors.payment_method }}</p>
                                 </label>
                             </section>
 
@@ -115,30 +115,30 @@ defineProps({
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Start</span>
                                     <input v-model="form.starts_on" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="date">
-                                    <p v-if="form.errors.starts_on" class="mt-1 text-xs text-error">{{ form.errors.starts_on }}</p>
+                                    <p v-if="form.errors.starts_on" class="mt-1 text-xs text-readable-red">{{ form.errors.starts_on }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Ende</span>
                                     <input v-model="form.ends_on" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="date">
-                                    <p v-if="form.errors.ends_on" class="mt-1 text-xs text-error">{{ form.errors.ends_on }}</p>
+                                    <p v-if="form.errors.ends_on" class="mt-1 text-xs text-readable-red">{{ form.errors.ends_on }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Nächste Zahlung</span>
                                     <input v-model="form.next_due_on" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="date">
-                                    <p v-if="form.errors.next_due_on" class="mt-1 text-xs text-error">{{ form.errors.next_due_on }}</p>
+                                    <p v-if="form.errors.next_due_on" class="mt-1 text-xs text-readable-red">{{ form.errors.next_due_on }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Kündigungsfrist Tage</span>
                                     <input v-model="form.cancellation_period_days" class="mt-1 w-full rounded-xl border-border bg-card text-primary" min="0" step="1" type="number">
-                                    <p v-if="form.errors.cancellation_period_days" class="mt-1 text-xs text-error">{{ form.errors.cancellation_period_days }}</p>
+                                    <p v-if="form.errors.cancellation_period_days" class="mt-1 text-xs text-readable-red">{{ form.errors.cancellation_period_days }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Kündigen bis</span>
                                     <input v-model="form.notice_until_on" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="date">
-                                    <p v-if="form.errors.notice_until_on" class="mt-1 text-xs text-error">{{ form.errors.notice_until_on }}</p>
+                                    <p v-if="form.errors.notice_until_on" class="mt-1 text-xs text-readable-red">{{ form.errors.notice_until_on }}</p>
                                 </label>
                                 <label class="flex items-center gap-3 rounded-xl border border-border bg-card p-3 md:col-span-2">
-                                    <input v-model="form.auto_renews" type="checkbox" class="rounded border-border bg-inputBg text-air-blue">
+                                    <input v-model="form.auto_renews" type="checkbox" class="rounded border-border bg-inputBg text-readable-accent">
                                     <span>
                                         <span class="block text-sm font-semibold text-primary">Automatische Verlängerung</span>
                                         <span class="block text-xs text-secondary">Bei aktiven Abos und Leasingverträgen eingeschaltet lassen.</span>
@@ -150,38 +150,38 @@ defineProps({
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Vertragsnummer</span>
                                     <input v-model="form.contract_number" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
-                                    <p v-if="form.errors.contract_number" class="mt-1 text-xs text-error">{{ form.errors.contract_number }}</p>
+                                    <p v-if="form.errors.contract_number" class="mt-1 text-xs text-readable-red">{{ form.errors.contract_number }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Kunden-/Accountreferenz</span>
                                     <input v-model="form.account_reference" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
-                                    <p v-if="form.errors.account_reference" class="mt-1 text-xs text-error">{{ form.errors.account_reference }}</p>
+                                    <p v-if="form.errors.account_reference" class="mt-1 text-xs text-readable-red">{{ form.errors.account_reference }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Kontakt E-Mail</span>
                                     <input v-model="form.contact_email" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="email">
-                                    <p v-if="form.errors.contact_email" class="mt-1 text-xs text-error">{{ form.errors.contact_email }}</p>
+                                    <p v-if="form.errors.contact_email" class="mt-1 text-xs text-readable-red">{{ form.errors.contact_email }}</p>
                                 </label>
                                 <label class="block">
                                     <span class="text-sm font-semibold text-primary">Website / Portal</span>
                                     <input v-model="form.website" class="mt-1 w-full rounded-xl border-border bg-card text-primary" :placeholder="$t('commerce.ui.url_placeholder')" type="url">
-                                    <p v-if="form.errors.website" class="mt-1 text-xs text-error">{{ form.errors.website }}</p>
+                                    <p v-if="form.errors.website" class="mt-1 text-xs text-readable-red">{{ form.errors.website }}</p>
                                 </label>
                                 <label class="block md:col-span-2">
                                     <span class="text-sm font-semibold text-primary">Beleg-/Dokumentenlink</span>
                                     <input v-model="form.document_url" class="mt-1 w-full rounded-xl border-border bg-card text-primary" placeholder="Ablagepfad oder Link">
-                                    <p v-if="form.errors.document_url" class="mt-1 text-xs text-error">{{ form.errors.document_url }}</p>
+                                    <p v-if="form.errors.document_url" class="mt-1 text-xs text-readable-red">{{ form.errors.document_url }}</p>
                                 </label>
                                 <label class="block md:col-span-2">
                                     <span class="text-sm font-semibold text-primary">Notizen</span>
                                     <textarea v-model="form.notes" class="mt-1 min-h-28 w-full rounded-xl border-border bg-card text-primary" placeholder="Interne Hinweise, Konditionen, Kontaktweg, Besonderheiten ..."></textarea>
-                                    <p v-if="form.errors.notes" class="mt-1 text-xs text-error">{{ form.errors.notes }}</p>
+                                    <p v-if="form.errors.notes" class="mt-1 text-xs text-readable-red">{{ form.errors.notes }}</p>
                                 </label>
                             </section>
                         </div>
 
                         <aside class="rounded-2xl border border-border bg-inputBg p-5 xl:sticky xl:top-0 xl:self-start">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">Vorschau</p>
+                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">Vorschau</p>
                             <h3 class="mt-2 text-lg font-black text-primary">{{ form.name || 'Neuer Vertrag' }}</h3>
                             <div class="mt-4 space-y-3 text-sm">
                                 <div class="rounded-xl bg-card p-3">

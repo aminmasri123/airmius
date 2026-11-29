@@ -31,7 +31,7 @@ const confirmationModel = computed({
                 </button>
                 <button
                     type="button"
-                    class="rounded-lg border border-danger/50 px-4 py-2 text-sm font-semibold text-danger disabled:cursor-not-allowed disabled:opacity-50"
+                    class="rounded-lg border border-danger/50 px-4 py-2 text-sm font-semibold text-readable-red disabled:cursor-not-allowed disabled:opacity-50"
                     :disabled="confirmationModel !== 'delete'"
                     @click="emit('confirm')"
                 >

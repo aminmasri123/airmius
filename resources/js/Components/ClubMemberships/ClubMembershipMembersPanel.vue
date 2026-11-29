@@ -77,7 +77,7 @@ defineProps({
                     </select>
                 </div>
             </div>
-            <div v-if="endingSoonMembersCount" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
+            <div v-if="endingSoonMembersCount" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-readable-amber">
                 {{ endingSoonMembersCount }} Mitgliedschaft{{ endingSoonMembersCount === 1 ? '' : 'en' }} endet innerhalb der nächsten 30 Tage.
             </div>
         </div>
@@ -95,7 +95,7 @@ defineProps({
                             </span>
                             <span
                                 v-if="endLabel(formFor(member).membership_ends_on)"
-                                class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-warning"
+                                class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-readable-amber"
                             >
                                 {{ endLabel(formFor(member).membership_ends_on) }}
                             </span>
@@ -124,7 +124,7 @@ defineProps({
                         </button>
                         <button
                             type="button"
-                            class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                            class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                             @click="removeMember(member)"
                         >
                             Aus Verein entfernen

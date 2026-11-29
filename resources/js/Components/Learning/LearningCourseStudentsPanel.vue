@@ -35,11 +35,11 @@ defineEmits(['grantEnrollment', 'revokeEnrollment'])
                         {{ enrollment.completion_requirements.quizzes.completed }}/{{ enrollment.completion_requirements.quizzes.total }} Quiz,
                         {{ enrollment.completion_requirements.assignments.completed }}/{{ enrollment.completion_requirements.assignments.total }} Pflicht-Aufgaben
                     </p>
-                    <p v-if="enrollment.certificate" class="mt-1 text-xs font-semibold text-success">Zertifikat {{ enrollment.certificate.code }}</p>
+                    <p v-if="enrollment.certificate" class="mt-1 text-xs font-semibold text-readable-emerald">Zertifikat {{ enrollment.certificate.code }}</p>
                 </div>
                 <p class="text-sm font-semibold text-secondary">{{ enrollment.status }}</p>
                 <p class="text-sm font-semibold text-primary">{{ enrollment.progress_percent }}%</p>
-                <button class="rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-error" @click="$emit('revokeEnrollment', enrollment)">Deaktivieren</button>
+                <button class="rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="$emit('revokeEnrollment', enrollment)">Deaktivieren</button>
             </div>
             <p v-if="!selectedCourse.enrollments?.length" class="p-5 text-sm text-secondary">Noch keine Teilnehmer eingeschrieben.</p>
         </div>

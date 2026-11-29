@@ -96,21 +96,21 @@ const statusBadge = (child) => {
     if (child.approved_at) {
         return {
             text: t('Zugestimmt am {date}', { date: formatDate(child.approved_at) }),
-            className: 'rounded border border-success/30 bg-success/10 px-2 py-1 text-success',
+            className: 'rounded border border-success/30 bg-success/10 px-2 py-1 text-readable-emerald',
         }
     }
 
     if (child.revoked_at) {
         return {
             text: t('Widerrufen am {date}', { date: formatDate(child.revoked_at) }),
-            className: 'rounded border border-warning/30 bg-warning/10 px-2 py-1 text-warning',
+            className: 'rounded border border-warning/30 bg-warning/10 px-2 py-1 text-readable-amber',
         }
     }
 
     if (child.rejected_at) {
         return {
             text: t('Abgelehnt am {date}', { date: formatDate(child.rejected_at) }),
-            className: 'rounded border border-error/30 bg-error/10 px-2 py-1 text-error',
+            className: 'rounded border border-error/30 bg-error/10 px-2 py-1 text-readable-red',
         }
     }
 
@@ -203,11 +203,11 @@ const answerInvitation = (invitation, decision) => {
                 <button class="btn" @click="logout" :aria-label="$t('Elternbereich schließen')">{{ $t('Schließen') }}</button>
             </header>
 
-            <div v-if="page.props.flash?.success" class="mt-5 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
+            <div v-if="page.props.flash?.success" class="mt-5 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-readable-emerald">
                 {{ page.props.flash.success }}
             </div>
 
-            <div v-if="actionError || backendActionError" class="mt-5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error" role="status" aria-live="polite">
+            <div v-if="actionError || backendActionError" class="mt-5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red" role="status" aria-live="polite">
                 {{ actionError || backendActionError }}
             </div>
 

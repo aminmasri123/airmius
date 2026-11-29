@@ -74,7 +74,7 @@ const submit = () => {
                 <div class="mt-3 grid grid-cols-2 gap-2">
                     <label v-for="type in accountTypes" :key="type.value" class="cursor-pointer rounded-lg border p-3" :class="form.account_type === type.value ? 'border-buttonPrimary bg-buttonPrimary/10' : 'border-border bg-inputBg'">
                         <input v-model="form.account_type" type="radio" :value="type.value" class="sr-only" />
-                        <span class="flex items-center gap-2 text-sm font-bold text-primary"><i :class="[type.icon, 'text-buttonPrimary']"></i>{{ $t(type.label) }}</span>
+                        <span class="flex items-center gap-2 text-sm font-bold text-primary"><i :class="[type.icon, 'text-readable-accent']"></i>{{ $t(type.label) }}</span>
                     </label>
                 </div>
                 <InputError class="mt-2" :message="form.errors.account_type" />

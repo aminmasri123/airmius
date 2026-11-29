@@ -22,7 +22,7 @@ const selectedStep = computed({
                 :key="step.id"
                 type="button"
                 class="rounded-xl px-2 py-2 text-left transition sm:px-3 sm:py-3"
-                :class="selectedStep === step.id ? 'bg-air-blue text-white shadow-sm shadow-air-blue/20' : 'bg-inputBg/40 text-secondary hover:bg-muted hover:text-primary'"
+                :class="selectedStep === step.id ? 'bg-air-blue text-on-accent shadow-sm shadow-air-blue/20' : 'bg-inputBg/40 text-secondary hover:bg-muted hover:text-primary'"
                 @click="selectedStep = step.id"
             >
                 <span class="block text-[10px] font-semibold uppercase tracking-wide sm:text-[11px]">Schritt {{ step.id }}</span>

@@ -25,7 +25,7 @@ const panels = [
     <article class="surface-card overflow-hidden">
         <div class="grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
             <div class="min-w-0">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Aktueller Kurs</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Aktueller Kurs</p>
                 <h2 class="mt-1 break-words text-2xl font-bold text-primary">{{ selectedCourse.title }}</h2>
                 <p class="mt-2 text-sm text-secondary">
                     {{ selectedCourse.subtitle || selectedCourse.description || 'Beschreibe den Kurs, damit Sportler sofort wissen, was sie lernen.' }}
@@ -95,20 +95,20 @@ const panels = [
                         ({{ selectedCourse.publish_checklist?.score ?? formatPercent(selectedCourse.publish_checklist?.done_count, selectedCourse.publish_checklist?.total_count) }}%)
                     </p>
                 </div>
-                <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="selectedCourse.publish_checklist?.ready ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'">
+                <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="selectedCourse.publish_checklist?.ready ? 'bg-success/10 text-readable-emerald' : 'bg-warning/10 text-readable-amber'">
                     {{ selectedCourse.publish_checklist?.ready ? 'Bereit' : 'Noch offen' }}
                 </span>
             </div>
             <div class="mt-4 grid gap-2 md:grid-cols-3">
                 <div v-for="item in selectedCourse.publish_checklist?.items || []" :key="item.key" class="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm">
-                    <i :class="item.done ? 'las la-check-circle text-success' : 'las la-circle text-secondary'"></i>
+                    <i :class="item.done ? 'las la-check-circle text-readable-emerald' : 'las la-circle text-secondary'"></i>
                     <span :class="item.done ? 'text-primary' : 'text-secondary'">{{ item.label }}</span>
                 </div>
             </div>
             <div v-if="selectedCourse.security_events?.length" class="mt-5 rounded-lg border border-border bg-bg p-4">
                 <div class="flex items-center justify-between gap-3">
                     <p class="text-xs font-semibold uppercase text-secondary">Monitoring</p>
-                    <span v-if="selectedCourse.analytics?.critical_security_events_24h" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-error">
+                    <span v-if="selectedCourse.analytics?.critical_security_events_24h" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red">
                         {{ selectedCourse.analytics.critical_security_events_24h }} kritisch
                     </span>
                 </div>
@@ -117,7 +117,7 @@ const panels = [
                         <span class="font-semibold text-primary">{{ event.type }}</span>
                         <span class="text-secondary">{{ event.lesson_title || 'Kurs' }}</span>
                         <span class="text-secondary">{{ event.user?.email || 'Unbekannt' }}</span>
-                        <span :class="event.severity === 'critical' ? 'text-error' : 'text-warning'" class="font-semibold">{{ event.severity }}</span>
+                        <span :class="event.severity === 'critical' ? 'text-readable-red' : 'text-readable-amber'" class="font-semibold">{{ event.severity }}</span>
                     </div>
                 </div>
             </div>

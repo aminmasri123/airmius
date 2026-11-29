@@ -100,15 +100,15 @@ export function useAiTrainingPlanBuilder({
     const aiSafetyCanSave = computed(() => Boolean(aiTrainingPlanPreview.value && aiSafetyAccepted.value && (aiSafetyGate.value?.can_save ?? true)))
 
     const qualityStatusClass = (status) => ({
-        ok: 'border-success/30 bg-success/10 text-success',
-        warning: 'border-warning/30 bg-warning/10 text-warning',
-        danger: 'border-danger/30 bg-danger/10 text-danger',
+        ok: 'border-success/30 bg-success/10 text-readable-emerald',
+        warning: 'border-warning/30 bg-warning/10 text-readable-amber',
+        danger: 'border-danger/30 bg-danger/10 text-readable-red',
     }[status] || 'border-border bg-inputBg text-secondary')
 
     const qualityRiskClass = (risk) => ({
-        niedrig: 'border-success/30 bg-success/10 text-success',
-        mittel: 'border-warning/30 bg-warning/10 text-warning',
-        hoch: 'border-danger/30 bg-danger/10 text-danger',
+        niedrig: 'border-success/30 bg-success/10 text-readable-emerald',
+        mittel: 'border-warning/30 bg-warning/10 text-readable-amber',
+        hoch: 'border-danger/30 bg-danger/10 text-readable-red',
     }[risk] || 'border-border bg-inputBg text-secondary')
 
     const resetAiTrainingPlanForm = () => {

@@ -285,13 +285,13 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
         >
             <header class="flex shrink-0 items-center justify-between gap-3">
                 <div class="min-w-0">
-                    <p class="text-[11px] font-black uppercase tracking-[0.2em] text-air-blue">{{ tx('auto.Airmius Track', 'Airmius Track') }}</p>
+                    <p class="text-[11px] font-black uppercase tracking-[0.2em] text-readable-accent">{{ tx('auto.Airmius Track', 'Airmius Track') }}</p>
                     <h2 class="truncate text-xl font-black text-primary">{{ tx('auto.Live-Tracking', 'Live-Tracking') }}</h2>
                 </div>
                 <div class="flex items-center gap-2">
                     <span
                         class="rounded-full border px-3 py-1 text-xs font-bold"
-                        :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300' : 'border-border bg-card text-secondary'"
+                        :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-readable-emerald' : 'border-border bg-card text-secondary'"
                     >
                         {{ trackingLiveStatusLabel }}
                     </span>
@@ -321,7 +321,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     <section class="flex min-w-full flex-col justify-between p-5">
                         <div class="space-y-5">
                             <div class="rounded-3xl border border-white/10 bg-white/[0.03] p-4">
-                                <p class="text-xs font-black uppercase tracking-wide text-air-blue">{{ tx('auto.Aktueller Lauf', 'Aktueller Lauf') }}</p>
+                                <p class="text-xs font-black uppercase tracking-wide text-readable-accent">{{ tx('auto.Aktueller Lauf', 'Aktueller Lauf') }}</p>
                                 <label class="mt-3 block">
                                     <span class="sr-only">{{ tx('auto.Bezeichnung', 'Bezeichnung') }}</span>
                                     <input
@@ -369,7 +369,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             <button
                                 v-else
                                 type="button"
-                                class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 text-base font-black text-amber-200"
+                                class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 text-base font-black text-readable-amber"
                                 @click="stopTracking"
                             >
                                 <i class="las la-pause text-2xl"></i>
@@ -378,7 +378,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             <div v-if="trackingPoints.length" class="grid grid-cols-2 gap-3">
                                 <button
                                     type="button"
-                                    class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-4 text-sm font-black text-emerald-200 disabled:opacity-50"
+                                    class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-4 text-sm font-black text-readable-emerald disabled:opacity-50"
                                     :disabled="trackForm.processing"
                                     @click="saveTrack"
                                 >
@@ -387,7 +387,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 </button>
                                 <button
                                     type="button"
-                                    class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-red-400/40 bg-red-500/10 px-4 text-sm font-black text-red-300"
+                                    class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-red-400/40 bg-red-500/10 px-4 text-sm font-black text-readable-red"
                                     @click="deleteCurrentTrackDraft"
                                 >
                                     <i class="las la-trash"></i>
@@ -400,7 +400,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     <section class="flex min-w-full flex-col overflow-hidden bg-card">
                         <div class="flex shrink-0 items-center justify-between gap-3 px-5 py-4">
                             <div>
-                            <p class="text-xs font-black uppercase tracking-wide text-air-blue">{{ tx('auto.Karte', 'Karte') }}</p>
+                            <p class="text-xs font-black uppercase tracking-wide text-readable-accent">{{ tx('auto.Karte', 'Karte') }}</p>
                             <h3 class="text-lg font-black text-primary">{{ tx('auto.Live-Position', 'Live-Position') }}</h3>
                         </div>
                             <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-secondary">{{ tx('auto.Live', 'Live') }}</span>
@@ -447,7 +447,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             </svg>
                             <div
                                 v-if="currentLocationPoint"
-                                class="absolute z-40 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-white shadow-lg"
+                                class="absolute z-40 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-on-accent shadow-lg"
                                 :style="markerStyle(currentLocationPoint)"
                             >
                                 <span class="absolute h-11 w-11 rounded-full bg-air-blue/25"></span>
@@ -455,7 +455,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             </div>
                             <button
                                 type="button"
-                                class="absolute left-4 top-4 z-[80] inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/95 text-blue-600 shadow-lg"
+                                class="absolute left-4 top-4 z-[80] inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/95 text-readable-blue shadow-lg"
                                 :aria-label="tx('auto.Mein Standort anzeigen', 'Mein Standort anzeigen')"
                                 @click.stop.prevent="showCurrentLocationOnMap"
                             >
@@ -465,7 +465,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     </section>
 
                     <section class="flex min-w-full flex-col p-5">
-                        <p class="text-xs font-black uppercase tracking-wide text-air-blue">{{ tx('auto.Analyse', 'Analyse') }}</p>
+                        <p class="text-xs font-black uppercase tracking-wide text-readable-accent">{{ tx('auto.Analyse', 'Analyse') }}</p>
                         <h3 class="mt-1 text-2xl font-black text-primary">{{ tx('auto.Live-Werte', 'Live-Werte') }}</h3>
                         <div class="mt-5 grid flex-1 grid-cols-2 content-start gap-3">
                             <div class="rounded-3xl border border-white/10 bg-white/[0.03] p-4">
@@ -529,7 +529,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
             <section class="rounded-lg border border-border bg-card p-4 shadow-sm sm:p-5">
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="max-w-3xl">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">
                             {{ tx('sport_map_ui.hero_step', 'Schritt 1: Sportkarte starten') }}
                         </p>
                         <h2 class="mt-2 text-2xl font-bold text-primary sm:text-3xl">
@@ -695,7 +695,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                         >
                             <button
                                 type="button"
-                                class="flex h-10 w-10 items-center justify-center text-lg font-black text-slate-950 transition hover:bg-air-blue hover:text-white"
+                                class="flex h-10 w-10 items-center justify-center text-lg font-black text-slate-950 transition hover:bg-air-blue hover:text-on-accent"
                                 :aria-label="tx('sport_map_ui.zoom_in', 'Karte vergrößern')"
                                 @click.stop.prevent="zoomMap(1)"
                             >
@@ -703,7 +703,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             </button>
                             <button
                                 type="button"
-                                class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-lg font-black text-slate-950 transition hover:bg-air-blue hover:text-white"
+                                class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-lg font-black text-slate-950 transition hover:bg-air-blue hover:text-on-accent"
                                 :aria-label="tx('sport_map_ui.zoom_out', 'Karte verkleinern')"
                                 @click.stop.prevent="zoomMap(-1)"
                             >
@@ -719,7 +719,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             </button>
                             <button
                                 type="button"
-                                class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-blue-600 transition hover:bg-blue-600 hover:text-white"
+                                class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-readable-blue transition hover:bg-blue-600 hover:text-white"
                                 :aria-label="tx('auto.Mein Standort anzeigen', 'Mein Standort anzeigen')"
                                 :title="tx('sport_map_ui.my_location', 'Mein Standort')"
                                 @click.stop.prevent="showCurrentLocationOnMap"
@@ -736,7 +736,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             </button>
                             <button
                                 type="button"
-                                class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-red-600 transition hover:bg-red-600 hover:text-white"
+                                class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-readable-red transition hover:bg-red-600 hover:text-white"
                                 :aria-label="tx('sport_map_ui.reset_points', 'Punkte zurücksetzen')"
                                 @click.stop.prevent="resetActiveMapPoints"
                             >
@@ -786,7 +786,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
 
                         <div
                             v-if="currentLocationPoint"
-                            class="absolute z-40 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-white shadow-lg"
+                            class="absolute z-40 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-on-accent shadow-lg"
                             :style="markerStyle(currentLocationPoint)"
                             :title="currentLocationPoint.name"
                             @pointerdown.stop
@@ -811,8 +811,8 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             :key="`${point.kind}-${index}-${point.latitude}-${point.longitude}`"
                             class="absolute z-30 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-card text-xs font-bold shadow"
                             :class="{
-                                'bg-blue-500 text-white': point.kind === 'route',
-                                'bg-emerald-500 text-white': point.kind === 'track',
+                                'bg-blue-500 text-black': point.kind === 'route',
+                                'bg-emerald-500 text-black': point.kind === 'track',
                                 'bg-amber-400 text-slate-950': point.kind === 'place',
                             }"
                             :style="markerStyle(point)"
@@ -822,7 +822,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             <button
                                 v-if="point.removable"
                                 type="button"
-                                class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-card bg-red-500 text-[10px] leading-none text-white shadow hover:bg-red-600"
+                                class="absolute -right-8 -top-8 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-card bg-red-700 text-base leading-none text-white shadow hover:bg-red-800"
                                 :aria-label="tx('sport_map_ui.remove_point', 'Punkt entfernen')"
                                 @click.stop="removeMapPoint(point)"
                                 @pointerdown.stop
@@ -950,12 +950,12 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             :class="routeGeneratorStep === item.step ? 'border-air-blue bg-air-blue/15 text-primary' : 'border-border bg-inputBg text-secondary hover:text-primary'"
                             @click="setGeneratorStep(item.step)"
                         >
-                        <span class="text-xs font-bold uppercase text-air-blue">{{ tx('sport_map_ui.step', 'Schritt') }} {{ item.step }}</span>
+                        <span class="text-xs font-bold uppercase text-readable-accent">{{ tx('sport_map_ui.step', 'Schritt') }} {{ item.step }}</span>
                             <p class="mt-1 text-sm font-bold">{{ generatorLabel(item) }}</p>
                         </button>
                     </div>
 
-                    <p v-if="routeGeneratorStatus && routeGeneratorStep !== 3" class="rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-air-blue">
+                    <p v-if="routeGeneratorStatus && routeGeneratorStep !== 3" class="rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent">
                         {{ routeGeneratorStatus }}
                     </p>
                     <p class="rounded-lg border border-border bg-inputBg px-3 py-2 text-xs font-semibold text-secondary">
@@ -1032,7 +1032,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                         <button
                                             type="button"
                                             class="px-3 py-2 text-xs font-bold"
-                                            :class="routeGeneratorMapTarget === 'start' ? 'bg-air-blue text-white' : 'bg-card text-secondary hover:text-primary'"
+                                            :class="routeGeneratorMapTarget === 'start' ? 'bg-air-blue text-on-accent' : 'bg-card text-secondary hover:text-primary'"
                                             @click="routeGeneratorMapTarget = 'start'"
                                         >
                                             {{ tx('sport_map_ui.set_start', 'Start setzen') }}
@@ -1040,7 +1040,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                         <button
                                             type="button"
                                             class="border-l border-border px-3 py-2 text-xs font-bold"
-                                            :class="routeGeneratorMapTarget === 'destination' ? 'bg-air-blue text-white' : 'bg-card text-secondary hover:text-primary'"
+                                            :class="routeGeneratorMapTarget === 'destination' ? 'bg-air-blue text-on-accent' : 'bg-card text-secondary hover:text-primary'"
                                             @click="routeGeneratorMapTarget = 'destination'"
                                         >
                                             {{ tx('sport_map_ui.set_destination', 'Ziel setzen') }}
@@ -1060,7 +1060,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                     <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-muted" @click="clearGeneratorDestination">
                                         {{ tx('sport_map_ui.remove_destination', 'Ziel entfernen') }}
                                     </button>
-                                    <span v-if="routeGeneratorDestinationPoint" class="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-500">
+                                    <span v-if="routeGeneratorDestinationPoint" class="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-bold text-readable-emerald">
                                         {{ tx('sport_map_ui.destination_set', 'Ziel gesetzt: {latitude}, {longitude}', { latitude: Number(routeGeneratorDestinationPoint.latitude).toFixed(5), longitude: Number(routeGeneratorDestinationPoint.longitude).toFixed(5) }) }}
                                     </span>
                                 </div>
@@ -1281,7 +1281,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                     </div>
                                     <div>
                                         <p class="text-xs font-semibold text-secondary">{{ tx('sport_map_ui.route_shape', 'Routenform') }}</p>
-                                        <p class="mt-1 font-bold" :class="generatedRouteActualSummary.shapeAcceptable ? 'text-emerald-400' : 'text-amber-400'">
+                                        <p class="mt-1 font-bold" :class="generatedRouteActualSummary.shapeAcceptable ? 'text-readable-emerald' : 'text-readable-amber'">
                                             {{ generatedRouteActualSummary.shapeAcceptable ? tx('sport_map_ui.acceptable', 'passt') : tx('sport_map_ui.check', 'prüfen') }}
                                         </p>
                                     </div>
@@ -1299,7 +1299,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 </button>
                             </div>
 
-                            <p v-if="routeGeneratorStatus" class="rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-air-blue">
+                            <p v-if="routeGeneratorStatus" class="rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent">
                                 {{ routeGeneratorStatus }}
                             </p>
                         </div>
@@ -1323,7 +1323,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                         <p class="font-semibold text-primary">{{ point.name }}</p>
                                         <p class="text-xs text-secondary">{{ Number(point.latitude).toFixed(5) }}, {{ Number(point.longitude).toFixed(5) }}</p>
                                     </div>
-                                    <button v-if="point.removable" type="button" class="text-red-400 hover:text-red-300" :aria-label="tx('sport_map_ui.remove_point', 'Punkt entfernen')" @click="removeGeneratedRoutePoint(index)">
+                                    <button v-if="point.removable" type="button" class="text-readable-red hover:text-red-300" :aria-label="tx('sport_map_ui.remove_point', 'Punkt entfernen')" @click="removeGeneratedRoutePoint(index)">
                                         <i class="las la-times"></i>
                                     </button>
                                 </div>
@@ -1344,7 +1344,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                         :key="`${cue.type || cue.maneuver_type}-${index}`"
                                         class="flex gap-2 rounded-lg border border-border bg-inputBg px-3 py-2 text-xs text-secondary"
                                     >
-                                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-air-blue/15 text-[10px] font-bold text-air-blue">{{ index + 1 }}</span>
+                                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-air-blue/15 text-[10px] font-bold text-readable-accent">{{ index + 1 }}</span>
                                         <span>{{ cueText(cue, index) }}</span>
                                     </li>
                                 </ol>
@@ -1465,13 +1465,13 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                         <div v-if="false" class="fixed inset-0 z-[9999] flex flex-col bg-[#07101c] px-4 py-5 text-primary sm:hidden">
                             <div class="flex items-center justify-between gap-3">
                                 <div>
-                                    <p class="text-xs font-black uppercase tracking-wide text-air-blue">Airmius Track</p>
+                                    <p class="text-xs font-black uppercase tracking-wide text-readable-accent">Airmius Track</p>
                                     <h2 class="text-xl font-black text-primary">Live-Tracking</h2>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <span
                                         class="rounded-full border px-3 py-1 text-xs font-bold"
-                                        :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300' : 'border-border bg-card text-secondary'"
+                                        :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-readable-emerald' : 'border-border bg-card text-secondary'"
                                     >
                                         {{ trackingLiveStatusLabel }}
                                     </span>
@@ -1502,16 +1502,16 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                                 <i class="las la-play text-2xl"></i>
                                                 {{ trackingPoints.length ? 'Weiter' : 'Starten' }}
                                             </button>
-                                            <button v-else type="button" class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 text-base font-black text-amber-200" @click="stopTracking">
+                                            <button v-else type="button" class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 text-base font-black text-readable-amber" @click="stopTracking">
                                                 <i class="las la-pause text-2xl"></i>
                                                 Pause
                                             </button>
                                             <div v-if="trackingPoints.length" class="grid grid-cols-2 gap-3">
-                                                <button type="button" class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-4 text-sm font-black text-emerald-200" :disabled="trackForm.processing" @click="saveTrack">
+                                                <button type="button" class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-4 text-sm font-black text-readable-emerald" :disabled="trackForm.processing" @click="saveTrack">
                                                     <i class="las la-save"></i>
                                                     Speichern
                                                 </button>
-                                                <button type="button" class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-red-400/40 bg-red-500/10 px-4 text-sm font-black text-red-300" @click="deleteCurrentTrackDraft">
+                                                <button type="button" class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-red-400/40 bg-red-500/10 px-4 text-sm font-black text-readable-red" @click="deleteCurrentTrackDraft">
                                                     <i class="las la-trash"></i>
                                                     Löschen
                                                 </button>
@@ -1522,7 +1522,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                     <article class="min-w-full overflow-hidden bg-card">
                                         <div class="flex items-center justify-between gap-3 px-5 py-4">
                                             <div>
-                                                <p class="text-xs font-black uppercase tracking-wide text-air-blue">Karte</p>
+                                                <p class="text-xs font-black uppercase tracking-wide text-readable-accent">Karte</p>
                                                 <h3 class="text-lg font-black text-primary">Position</h3>
                                             </div>
                                             <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-secondary">Live</span>
@@ -1537,14 +1537,14 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                                 <polyline v-if="routePolyline" :points="routePolyline" fill="none" stroke="rgb(59,130,246)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
                                                 <polyline v-if="trackPolyline" :points="trackPolyline" fill="none" stroke="rgb(34,197,94)" stroke-width="1.1" stroke-dasharray="2 1" stroke-linecap="round" stroke-linejoin="round" />
                                             </svg>
-                                            <button type="button" class="absolute left-4 top-4 z-[80] inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/95 text-blue-600 shadow-lg" aria-label="Mein Standort anzeigen" @click.stop.prevent="showCurrentLocationOnMap">
+                                            <button type="button" class="absolute left-4 top-4 z-[80] inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/95 text-readable-blue shadow-lg" aria-label="Mein Standort anzeigen" @click.stop.prevent="showCurrentLocationOnMap">
                                                 <i class="las la-location-arrow text-xl"></i>
                                             </button>
                                         </div>
                                     </article>
 
                                     <article class="flex min-w-full flex-col p-5">
-                                        <p class="text-xs font-black uppercase tracking-wide text-air-blue">Analyse</p>
+                                        <p class="text-xs font-black uppercase tracking-wide text-readable-accent">Analyse</p>
                                         <h3 class="mt-1 text-2xl font-black text-primary">Live-Werte</h3>
                                         <div class="mt-5 grid flex-1 grid-cols-2 gap-3">
                                             <div class="rounded-3xl border border-border bg-inputBg p-4">
@@ -1586,13 +1586,13 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <div>
-                                    <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ tx('auto.Live-Tracking', 'Live-Tracking') }}</p>
+                                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ tx('auto.Live-Tracking', 'Live-Tracking') }}</p>
                                     <h3 class="mt-1 text-lg font-bold text-primary sm:text-xl">{{ tx('sport_map_ui.track_title', 'Strecke aufzeichnen') }}</h3>
                                     <p class="mt-1 hidden text-sm leading-5 text-secondary sm:block">{{ tx('sport_map_ui.track_hint', 'Starten, Handy einstecken und nach dem Training speichern.') }}</p>
                                 </div>
                                 <span
                                     class="shrink-0 rounded-full border px-3 py-1 text-xs font-bold"
-                                    :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300' : 'border-border bg-card text-secondary'"
+                                    :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-readable-emerald' : 'border-border bg-card text-secondary'"
                                 >
                                     {{ trackingLiveStatusLabel }}
                                 </span>
@@ -1621,7 +1621,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 <article class="flex min-h-[380px] min-w-full flex-col justify-between p-5">
                                     <div>
                                         <div class="flex items-center justify-between gap-3">
-                                            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-black uppercase tracking-wide text-air-blue">Airmius Track</span>
+                                            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-black uppercase tracking-wide text-readable-accent">Airmius Track</span>
                                             <span class="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-secondary">{{ trackingLiveStatusLabel }}</span>
                                         </div>
                                     <div class="mt-8 text-center">
@@ -1635,15 +1635,15 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                             <i class="las la-play text-xl"></i>
                                             {{ trackingPoints.length ? tx('auto.Weiter', 'Weiter') : tx('auto.Starten', 'Starten') }}
                                         </button>
-                                        <button v-else type="button" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-black text-amber-200" @click="stopTracking">
+                                        <button v-else type="button" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-black text-readable-amber" @click="stopTracking">
                                             <i class="las la-pause text-xl"></i>
                                             {{ tx('auto.Pause', 'Pause') }}
                                         </button>
-                                        <button v-if="trackingPoints.length" type="button" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-black text-emerald-200 disabled:opacity-50" :disabled="trackForm.processing || trackingPoints.length < 1" @click="saveTrack">
+                                        <button v-if="trackingPoints.length" type="button" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-black text-readable-emerald disabled:opacity-50" :disabled="trackForm.processing || trackingPoints.length < 1" @click="saveTrack">
                                             <i class="las la-save text-xl"></i>
                                             {{ tx('auto.Speichern', 'Speichern') }}
                                         </button>
-                                        <button v-if="trackingPoints.length" type="button" class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-black text-red-300" @click="deleteCurrentTrackDraft">
+                                        <button v-if="trackingPoints.length" type="button" class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-black text-readable-red" @click="deleteCurrentTrackDraft">
                                             <i class="las la-trash"></i>
                                             {{ tx('sport_map_ui.delete_run', 'Lauf löschen') }}
                                         </button>
@@ -1654,7 +1654,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 <article class="min-h-[380px] min-w-full overflow-hidden bg-card">
                                     <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                                         <div>
-                                            <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ tx('sport_map_ui.slide', 'Ansicht {number}', { number: 2 }) }}</p>
+                                            <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ tx('sport_map_ui.slide', 'Ansicht {number}', { number: 2 }) }}</p>
                                             <h4 class="text-base font-black text-primary">{{ tx('auto.Karte', 'Karte') }}</h4>
                                         </div>
                                         <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-secondary">{{ tx('auto.Karte', 'Karte') }}</span>
@@ -1701,13 +1701,13 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                         </svg>
                                         <div
                                             v-if="currentLocationPoint"
-                                            class="absolute z-40 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-white shadow-lg"
+                                            class="absolute z-40 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-on-accent shadow-lg"
                                             :style="markerStyle(currentLocationPoint)"
                                         >
                                             <span class="absolute h-11 w-11 rounded-full bg-air-blue/25"></span>
                                             <i class="las la-location-arrow relative text-base"></i>
                                         </div>
-                                        <button type="button" class="absolute left-3 top-3 z-[80] inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/70 bg-white/95 text-blue-600 shadow-lg" :aria-label="tx('auto.Mein Standort anzeigen', 'Mein Standort anzeigen')" @click.stop.prevent="showCurrentLocationOnMap">
+                                        <button type="button" class="absolute left-3 top-3 z-[80] inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/70 bg-white/95 text-readable-blue shadow-lg" :aria-label="tx('auto.Mein Standort anzeigen', 'Mein Standort anzeigen')" @click.stop.prevent="showCurrentLocationOnMap">
                                             <i class="las la-location-arrow text-lg"></i>
                                         </button>
                                     </div>
@@ -1715,7 +1715,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 </article>
 
                                 <article class="flex min-h-[380px] min-w-full flex-col p-5">
-                                    <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ tx('sport_map_ui.slide', 'Ansicht {number}', { number: 3 }) }}</p>
+                                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ tx('sport_map_ui.slide', 'Ansicht {number}', { number: 3 }) }}</p>
                                     <h4 class="mt-1 text-lg font-black text-primary">{{ tx('sport_map_ui.live_values', 'Live-Werte') }}</h4>
                                     <div class="mt-4 grid grid-cols-2 gap-3">
                                         <div class="rounded-2xl border border-border bg-inputBg p-4">
@@ -1785,7 +1785,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 </div>
                             </div>
 
-                            <p v-if="trackingError" class="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-500">
+                            <p v-if="trackingError" class="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm font-semibold text-readable-red">
                                 {{ trackingError }}
                             </p>
 
@@ -1794,11 +1794,11 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                     <i class="las la-play text-lg"></i>
                                     {{ trackingPoints.length ? tx('sport_map_ui.continue_tracking', 'Weiter tracken') : tx('sport_map_ui.start_tracking', 'Tracking starten') }}
                                 </button>
-                                <button v-else type="button" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-amber-200" @click="stopTracking">
+                                <button v-else type="button" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-readable-amber" @click="stopTracking">
                                     <i class="las la-pause text-lg"></i>
                                     {{ tx('auto.Pause', 'Pause') }}
                                 </button>
-                                <button v-if="trackingPoints.length" type="button" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-emerald-200 disabled:opacity-50" :disabled="trackForm.processing || trackingPoints.length < 1" @click="saveTrack">
+                                <button v-if="trackingPoints.length" type="button" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-readable-emerald disabled:opacity-50" :disabled="trackForm.processing || trackingPoints.length < 1" @click="saveTrack">
                                     <i class="las la-save text-lg"></i>
                                     {{ tx('auto.Speichern', 'Speichern') }}
                                 </button>
@@ -1861,14 +1861,14 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                             class="w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-sm font-semibold text-primary"
                                             :placeholder="tx('sport_map_ui.track_title_placeholder_short', 'z. B. Morgenlauf, 5-km-Runde')"
                                         >
-                                        <span v-if="editTrackForm.errors.title" class="text-xs font-semibold text-red-500">{{ editTrackForm.errors.title }}</span>
+                                        <span v-if="editTrackForm.errors.title" class="text-xs font-semibold text-readable-red">{{ editTrackForm.errors.title }}</span>
                                     </label>
                                     <label class="space-y-1">
                                         <span class="text-xs font-semibold text-secondary">{{ tx('auto.Sportart', 'Sportart') }}</span>
                                         <select v-model="editTrackForm.sport_type" class="w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-sm font-semibold text-primary">
                                             <option v-for="sport in sportTypes" :key="sport.key" :value="sport.key">{{ catalogLabel(sport, sport.key) }}</option>
                                         </select>
-                                        <span v-if="editTrackForm.errors.sport_type" class="text-xs font-semibold text-red-500">{{ editTrackForm.errors.sport_type }}</span>
+                                        <span v-if="editTrackForm.errors.sport_type" class="text-xs font-semibold text-readable-red">{{ editTrackForm.errors.sport_type }}</span>
                                     </label>
                                     <div class="grid grid-cols-2 gap-2">
                                         <button
@@ -1955,10 +1955,10 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 <i class="las la-crosshairs"></i>
                                 {{ $t('sport_map.places.use_location') }}
                             </button>
-                            <p v-if="placeLocationStatus" class="mt-2 rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-air-blue">
+                            <p v-if="placeLocationStatus" class="mt-2 rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent">
                                 {{ placeLocationStatus }}
                             </p>
-                            <p v-if="placeLocationError" class="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600">
+                            <p v-if="placeLocationError" class="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-readable-red">
                                 {{ placeLocationError }}
                             </p>
                         </div>
@@ -1971,10 +1971,10 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                         <div class="grid gap-3 sm:grid-cols-2">
                             
                             
-                            <label class="space-y-1"><span class="text-sm font-semibold">{{ $t('sport_map.places.address') }} *</span><input v-model="placeForm.address" required maxlength="255"  class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm"><p v-if="placeForm.errors.address" class="text-sm text-red-600">{{ placeForm.errors.address }}</p></label>
-<label class="space-y-1"><span class="text-sm font-semibold">{{ $t('sport_map.places.postal_code') }} *</span><input v-model="placeForm.postal_code" required maxlength="20"  class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm"><p v-if="placeForm.errors.postal_code" class="text-sm text-red-600">{{ placeForm.errors.postal_code }}</p></label>
-<label class="space-y-1"><span class="text-sm font-semibold">{{ $t('sport_map.places.city') }} *</span><input v-model="placeForm.city" required maxlength="120"  class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm"><p v-if="placeForm.errors.city" class="text-sm text-red-600">{{ placeForm.errors.city }}</p></label>
-<label class="space-y-1"><span class="text-sm font-semibold">{{ $t('sport_map.places.country') }} *</span><input v-model="placeForm.country_code" required maxlength="2" pattern="[A-Za-z]{2}" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm"><p v-if="placeForm.errors.country_code" class="text-sm text-red-600">{{ placeForm.errors.country_code }}</p></label>
+                            <label class="space-y-1"><span class="text-sm font-semibold">{{ $t('sport_map.places.address') }} *</span><input v-model="placeForm.address" required maxlength="255"  class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm"><p v-if="placeForm.errors.address" class="text-sm text-readable-red">{{ placeForm.errors.address }}</p></label>
+<label class="space-y-1"><span class="text-sm font-semibold">{{ $t('sport_map.places.postal_code') }} *</span><input v-model="placeForm.postal_code" required maxlength="20"  class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm"><p v-if="placeForm.errors.postal_code" class="text-sm text-readable-red">{{ placeForm.errors.postal_code }}</p></label>
+<label class="space-y-1"><span class="text-sm font-semibold">{{ $t('sport_map.places.city') }} *</span><input v-model="placeForm.city" required maxlength="120"  class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm"><p v-if="placeForm.errors.city" class="text-sm text-readable-red">{{ placeForm.errors.city }}</p></label>
+<label class="space-y-1"><span class="text-sm font-semibold">{{ $t('sport_map.places.country') }} *</span><input v-model="placeForm.country_code" required maxlength="2" pattern="[A-Za-z]{2}" class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm"><p v-if="placeForm.errors.country_code" class="text-sm text-readable-red">{{ placeForm.errors.country_code }}</p></label>
 <input v-model="placeSportTypesText" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm" :placeholder="$t('sport_map.places.sports_placeholder')">
                             <input v-model="placeAmenitiesText" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm" :placeholder="$t('sport_map.places.amenities_placeholder')">
                             <input v-model="placeSurfacesText" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm" :placeholder="$t('sport_map.places.surfaces_placeholder')">

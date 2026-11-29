@@ -14,7 +14,7 @@ defineEmits(['close', 'select'])
         <div class="mt-auto max-h-[78vh] overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
             <div class="flex items-center justify-between gap-3 border-b border-border p-4">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Trainingsart</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Trainingsart</p>
                     <h3 class="text-lg font-semibold text-primary">Was machst du heute?</h3>
                 </div>
                 <button

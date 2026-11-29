@@ -23,10 +23,10 @@ const { t } = useI18n()
                 class="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-xs font-semibold text-primary hover:border-air-blue"
                 @click="emit('apply', view)"
             >
-                <i class="las la-star text-amber-500" aria-hidden="true"></i>
+                <i class="las la-star text-readable-amber" aria-hidden="true"></i>
                 {{ view.name }}
             </button>
-            <button type="button" class="rounded-lg border border-dashed border-air-blue px-2 py-1 text-xs font-bold text-air-blue" @click="emit('save')">
+            <button type="button" class="rounded-lg border border-dashed border-air-blue px-2 py-1 text-xs font-bold text-readable-accent" @click="emit('save')">
                 <i class="las la-bookmark" aria-hidden="true"></i> {{ t('search.save_view') }}
             </button>
         </div>
@@ -35,12 +35,12 @@ const { t } = useI18n()
                 v-for="view in views"
                 :key="`remove-${view.id}`"
                 type="button"
-                class="text-[11px] font-semibold text-secondary hover:text-error"
+                class="text-[11px] font-semibold text-secondary hover:text-readable-red"
                 @click="emit('remove', view)"
             >
                 × {{ t('search.delete_saved_view', { name: view.name }) }}
             </button>
         </div>
-        <p v-if="error" class="mt-2 text-xs font-semibold text-error" role="alert">{{ error }}</p>
+        <p v-if="error" class="mt-2 text-xs font-semibold text-readable-red" role="alert">{{ error }}</p>
     </div>
 </template>

@@ -206,11 +206,11 @@ export function useClubMembershipsWorkspace(props) {
     }[status] || status)
     
     const statusClass = (status) => ({
-        active: 'bg-air-green/15 text-air-green',
+        active: 'bg-air-green/15 text-readable-emerald',
         non_member: 'bg-muted text-secondary',
-        pending: 'bg-air-blue/15 text-air-blue',
-        paused: 'bg-warning/10 text-warning',
-        former: 'bg-error/10 text-error',
+        pending: 'bg-air-blue/15 text-readable-accent',
+        paused: 'bg-warning/10 text-readable-amber',
+        former: 'bg-error/10 text-readable-red',
     }[status] || 'bg-muted text-secondary')
     
     const clubRoleOptions = [

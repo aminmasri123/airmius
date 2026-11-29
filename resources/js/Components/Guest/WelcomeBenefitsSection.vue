@@ -12,10 +12,10 @@ const props = defineProps({
 const { t } = useI18n()
 
 const accentByTab = {
-    sportler: 'text-air-blue bg-air-blue/15',
-    trainer: 'text-air-green bg-air-green/15',
-    vereine: 'text-air-orange bg-air-orange/15',
-    marketplace: 'text-air-blue bg-air-blue/15',
+    sportler: 'text-readable-accent bg-air-blue/15',
+    trainer: 'text-readable-emerald bg-air-green/15',
+    vereine: 'text-readable-orange bg-air-orange/15',
+    marketplace: 'text-readable-accent bg-air-blue/15',
 }
 
 const gridByTab = {
@@ -34,7 +34,7 @@ function cardsFor(tab) {
     <section id="vorteile" class="border-t border-white/5 px-4 py-16 sm:py-24">
         <div class="mx-auto max-w-6xl">
             <div class="mb-8 px-2 text-center sm:mb-10">
-                <span class="text-xs font-semibold uppercase tracking-wider text-air-blue sm:text-sm">{{ t('guest.nav.benefits') }}</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-readable-accent sm:text-sm">{{ t('guest.nav.benefits') }}</span>
                 <h2 class="mt-2 font-heading text-2xl font-800 leading-tight sm:text-3xl lg:text-4xl">
                     {{ t('guest.welcome.benefits.title_before') }}
                     <span class="bg-gradient-to-r from-air-blue to-air-green bg-clip-text text-transparent">{{ t('guest.welcome.benefits.title_highlight') }}</span>

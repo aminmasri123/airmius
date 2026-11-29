@@ -330,7 +330,7 @@ const initials = (name) => (name || '?')
                 </button>
             </form>
 
-            <p v-if="inviteForm.errors.email" id="friend-invite-email-error" role="alert" class="mt-2 text-sm text-error">
+            <p v-if="inviteForm.errors.email" id="friend-invite-email-error" role="alert" class="mt-2 text-sm text-readable-red">
                 {{ inviteForm.errors.email }}
             </p>
 
@@ -338,8 +338,8 @@ const initials = (name) => (name || '?')
                 v-if="inviteNotice"
                 class="mt-3 rounded-lg border px-3 py-2 text-sm font-semibold"
                 :class="inviteNotice.type === 'success'
-                    ? 'border-success/30 bg-success/10 text-success'
-                    : 'border-error/30 bg-error/10 text-error'"
+                    ? 'border-success/30 bg-success/10 text-readable-emerald'
+                    : 'border-error/30 bg-error/10 text-readable-red'"
             >
                 {{ inviteNotice.message }}
             </p>
@@ -350,8 +350,8 @@ const initials = (name) => (name || '?')
             :class="[
                 'rounded-lg border px-4 py-3 text-sm font-semibold',
                 acceptNotice.type === 'error'
-                    ? 'border-error/30 bg-error/10 text-error'
-                    : 'border-success/30 bg-success/10 text-success',
+                    ? 'border-error/30 bg-error/10 text-readable-red'
+                    : 'border-success/30 bg-success/10 text-readable-emerald',
             ]"
         >
             {{ acceptNotice.message }}
@@ -485,7 +485,7 @@ const initials = (name) => (name || '?')
                                 </button>
                                 <button
                                     type="button"
-                                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-error transition hover:bg-error/10"
+                                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-readable-red transition hover:bg-error/10"
                                     @click="reportFriend(friend)"
                                 >
                                     <i class="las la-flag text-lg"></i>

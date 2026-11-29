@@ -41,7 +41,7 @@ defineEmits(['close', 'create'])
                 :placeholder="$t('teams_workspace.team_create.name')"
             >
 
-            <p v-if="errors.name" class="text-sm text-error">
+            <p v-if="errors.name" class="text-sm text-readable-red">
                 {{ errors.name }}
             </p>
 
@@ -54,11 +54,11 @@ defineEmits(['close', 'create'])
                 :placeholder="$t('teams_workspace.team_create.sport')"
             />
 
-            <p v-if="errors.club_id" class="text-sm text-error">
+            <p v-if="errors.club_id" class="text-sm text-readable-red">
                 {{ errors.club_id }}
             </p>
 
-            <p v-if="errors.sport_type" class="text-sm text-error">
+            <p v-if="errors.sport_type" class="text-sm text-readable-red">
                 {{ errors.sport_type }}
             </p>
 

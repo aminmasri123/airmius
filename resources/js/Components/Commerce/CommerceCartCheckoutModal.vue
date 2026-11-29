@@ -43,7 +43,7 @@ const emit = defineEmits(['close', 'submit'])
                     <div v-for="item in cartItems" :key="`checkout-${item.id}`" class="flex items-center gap-3">
                         <img v-if="item.product?.image_url" :src="item.product.image_url" :alt="item.product.title" class="h-12 w-12 rounded-lg object-cover">
                         <div v-else class="flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-inputBg">
-                            <i class="las la-store text-xl text-air-blue"></i>
+                            <i class="las la-store text-xl text-readable-accent"></i>
                         </div>
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-semibold text-primary">{{ item.product?.title }}</p>

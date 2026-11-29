@@ -30,9 +30,9 @@ const formatDateTime = (value) => value
     ? new Intl.DateTimeFormat(localeCode.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
     : t('team_home.not_scheduled')
 const priorityTone = (priority) => ({
-    high: 'border-error/30 bg-error/10 text-error',
-    medium: 'border-warning/30 bg-warning/10 text-warning',
-    low: 'border-success/30 bg-success/10 text-success',
+    high: 'border-error/30 bg-error/10 text-readable-red',
+    medium: 'border-warning/30 bg-warning/10 text-readable-amber',
+    low: 'border-success/30 bg-success/10 text-readable-emerald',
 }[priority] || 'border-border bg-inputBg text-secondary')
 
 const load = async () => {
@@ -69,13 +69,13 @@ watch(locale, load)
         <div class="border-b border-border bg-gradient-to-r from-air-blue/15 via-card to-emerald-400/10 p-4 sm:p-5">
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ t('team_home.eyebrow') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('team_home.eyebrow') }}</p>
                     <h2 class="mt-1 text-xl font-black text-primary">{{ t('team_home.title') }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ t('team_home.description') }}</p>
                 </div>
                 <button
                     type="button"
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-primary transition hover:border-air-blue hover:text-air-blue disabled:opacity-50"
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-primary transition hover:border-air-blue hover:text-readable-accent disabled:opacity-50"
                     :disabled="loading"
                     :aria-label="t('team_home.refresh')"
                     @click="load"
@@ -90,7 +90,7 @@ watch(locale, load)
         </div>
 
         <div v-else-if="error && !flow" class="p-5">
-            <div class="rounded-xl border border-error/30 bg-error/10 p-4 text-sm text-error">
+            <div class="rounded-xl border border-error/30 bg-error/10 p-4 text-sm text-readable-red">
                 <p>{{ error }}</p>
                 <button type="button" class="mt-3 font-bold underline" @click="load">{{ t('team_home.retry') }}</button>
             </div>
@@ -107,11 +107,11 @@ watch(locale, load)
                         <i :class="primaryAction.icon" aria-hidden="true"></i>
                     </span>
                     <span class="min-w-0 flex-1">
-                        <span class="block text-xs font-bold uppercase tracking-wide text-air-blue">{{ t('team_home.primary_action') }}</span>
+                        <span class="block text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('team_home.primary_action') }}</span>
                         <span class="mt-0.5 block font-black text-primary">{{ primaryAction.label }}</span>
                         <span class="mt-1 block text-sm leading-5 text-secondary">{{ primaryAction.reason }}</span>
                     </span>
-                    <i class="las la-arrow-right shrink-0 text-air-blue rtl:rotate-180" aria-hidden="true"></i>
+                    <i class="las la-arrow-right shrink-0 text-readable-accent rtl:rotate-180" aria-hidden="true"></i>
                 </Link>
 
                 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -141,7 +141,7 @@ watch(locale, load)
                             <p class="mt-1 text-sm text-secondary">{{ formatDateTime(nextEvent.start_time) }}</p>
                             <p v-if="nextEvent.location_name" class="mt-1 truncate text-sm text-secondary"><i class="las la-map-marker me-1" aria-hidden="true"></i>{{ nextEvent.location_name }}</p>
                         </div>
-                        <Link :href="route('auth.events.show', nextEvent.id)" class="shrink-0 rounded-lg border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+                        <Link :href="route('auth.events.show', nextEvent.id)" class="shrink-0 rounded-lg border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                             {{ t('team_home.open_event') }}
                         </Link>
                     </div>
@@ -153,7 +153,7 @@ watch(locale, load)
                 <div v-if="missingResponses.length" class="rounded-xl border border-border p-4">
                     <p class="text-sm font-black text-primary">{{ t('team_home.missing_responses') }}</p>
                     <div class="mt-3 flex flex-wrap gap-2">
-                        <span v-for="member in missingResponses" :key="member.id" class="rounded-full border border-warning/30 bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
+                        <span v-for="member in missingResponses" :key="member.id" class="rounded-full border border-warning/30 bg-warning/10 px-3 py-1 text-xs font-semibold text-readable-amber">
                             {{ member.name }}
                         </span>
                     </div>
@@ -180,7 +180,7 @@ watch(locale, load)
                 </div>
 
                 <div class="mt-4 rounded-xl border border-border bg-card p-3 text-xs leading-5 text-secondary">
-                    <i class="las la-shield-alt me-1 text-success" aria-hidden="true"></i>
+                    <i class="las la-shield-alt me-1 text-readable-emerald" aria-hidden="true"></i>
                     {{ flow.access.can_manage_operations ? t('team_home.team_scope_notice') : t('team_home.personal_scope_notice') }}
                     <span v-if="cashBox.counts?.open" class="mt-1 block font-semibold text-primary">
                         {{ t('team_home.open_amount') }}: {{ formatMoney(cashBox.totals?.open, cashBox.open_items?.[0]?.currency || 'EUR') }}

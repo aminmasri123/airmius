@@ -47,8 +47,8 @@ defineEmits([
                             <button type="button" class="min-w-0 text-left" @click="$emit('editLesson', lesson)">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-secondary">{{ lesson.type }}</span>
-                                    <span v-if="lesson.is_preview" class="rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">Preview</span>
-                                    <span v-if="lesson.unlock_after_days" class="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-warning">Tag {{ lesson.unlock_after_days }}</span>
+                                    <span v-if="lesson.is_preview" class="rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-readable-emerald">Preview</span>
+                                    <span v-if="lesson.unlock_after_days" class="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-readable-amber">Tag {{ lesson.unlock_after_days }}</span>
                                 </div>
                                 <p class="mt-2 font-semibold text-primary">{{ lesson.title }}</p>
                                 <p v-if="lesson.summary" class="mt-1 line-clamp-2 text-sm text-secondary">{{ lesson.summary }}</p>
@@ -57,7 +57,7 @@ defineEmits([
                             <div class="flex items-center justify-end gap-1">
                                 <button type="button" class="rounded border border-border px-2 py-1 text-xs text-secondary" @click="$emit('moveLesson', section, lesson, -1)">Hoch</button>
                                 <button type="button" class="rounded border border-border px-2 py-1 text-xs text-secondary" @click="$emit('moveLesson', section, lesson, 1)">Runter</button>
-                                <button type="button" class="rounded border border-error/40 px-2 py-1 text-xs text-error" @click="$emit('deleteLesson', lesson)">Löschen</button>
+                                <button type="button" class="rounded border border-error/40 px-2 py-1 text-xs text-readable-red" @click="$emit('deleteLesson', lesson)">Löschen</button>
                             </div>
                         </div>
                         <p v-if="!section.lessons?.length" class="rounded-lg border border-dashed border-border bg-bg p-4 text-sm text-secondary">Noch keine Lektionen in diesem Kapitel.</p>
@@ -98,7 +98,7 @@ defineEmits([
                             <input type="file" accept="video/*" class="sr-only" @change="$emit('uploadLessonVideo', $event)">
                         </label>
                         <p v-if="uploadState.key === 'lesson_video'" class="text-xs text-secondary">Video wird hochgeladen...</p>
-                        <p v-if="uploadState.error && uploadState.key === 'lesson_video'" class="text-xs text-error">{{ uploadState.error }}</p>
+                        <p v-if="uploadState.error && uploadState.key === 'lesson_video'" class="text-xs text-readable-red">{{ uploadState.error }}</p>
                     </div>
                     <div class="grid gap-2">
                         <textarea v-model="lessonForm.attachments_text" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Anhang-URLs, je Zeile eine"></textarea>
@@ -108,7 +108,7 @@ defineEmits([
                             <input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,image/*,video/*" class="sr-only" @change="$emit('uploadLessonAttachment', $event)">
                         </label>
                         <p v-if="uploadState.key === 'lesson_attachment'" class="text-xs text-secondary">Material wird hochgeladen...</p>
-                        <p v-if="uploadState.error && uploadState.key === 'lesson_attachment'" class="text-xs text-error">{{ uploadState.error }}</p>
+                        <p v-if="uploadState.error && uploadState.key === 'lesson_attachment'" class="text-xs text-readable-red">{{ uploadState.error }}</p>
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <input v-model="lessonForm.duration_minutes" type="number" min="0" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Dauer in Minuten">

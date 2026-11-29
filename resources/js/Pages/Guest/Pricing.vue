@@ -486,7 +486,7 @@ const startCheckout = async () => {
                 <div v-if="checkoutModal.plan" class="p-2 sm:p-3">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('Abo kostenpflichtig bestellen') }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('Abo kostenpflichtig bestellen') }}</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ tx(checkoutModal.plan.name) }}</h2>
                             <p class="mt-2 text-sm leading-6 text-secondary">
                                 {{ tx('Bitte prüfe dein Abo, bevor du zur Zahlung weitergeleitet wirst.') }}
@@ -523,7 +523,7 @@ const startCheckout = async () => {
                                 <option value="">{{ checkoutText('choose_club') }}</option>
                                 <option v-for="club in checkoutClubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                             </select>
-                            <span v-if="!checkoutClubs.length" class="text-xs leading-5 text-warning">{{ checkoutText('no_club') }}</span>
+                            <span v-if="!checkoutClubs.length" class="text-xs leading-5 text-readable-amber">{{ checkoutText('no_club') }}</span>
                         </label>
                     </div>
 
@@ -537,13 +537,13 @@ const startCheckout = async () => {
                         <input v-model="checkoutModal.accepted" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
                         <span>
                             {{ tx('Ich akzeptiere') }}
-                            <a :href="route('terms.show')" target="_blank" rel="noopener noreferrer" class="font-semibold text-air-blue underline underline-offset-2" @click.stop>{{ tx('AGB') }}</a>,
-                            <a :href="route('legal.withdrawal')" target="_blank" rel="noopener noreferrer" class="font-semibold text-air-blue underline underline-offset-2" @click.stop>{{ tx('Widerrufshinweise') }}</a>
+                            <a :href="route('terms.show')" target="_blank" rel="noopener noreferrer" class="font-semibold text-readable-accent underline underline-offset-2" @click.stop>{{ tx('AGB') }}</a>,
+                            <a :href="route('legal.withdrawal')" target="_blank" rel="noopener noreferrer" class="font-semibold text-readable-accent underline underline-offset-2" @click.stop>{{ tx('Widerrufshinweise') }}</a>
                             {{ tx('und weiß, dass ich ein kostenpflichtiges Abo abschließe.') }}
                         </span>
                     </label>
 
-                    <p v-if="checkoutModal.error" class="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+                    <p v-if="checkoutModal.error" class="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-readable-red">
                         {{ checkoutModal.error }}
                     </p>
 

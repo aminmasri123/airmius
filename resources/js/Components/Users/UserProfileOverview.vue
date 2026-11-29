@@ -5,7 +5,7 @@ import UserProfilePrivacyMatrix from '@/Components/Users/UserProfilePrivacyMatri
 defineProps({
     profileUser: { type: Object, required: true },
     visibleBadges: { type: Array, default: () => [] },
-    trustTone: { type: String, default: 'text-air-blue' },
+    trustTone: { type: String, default: 'text-readable-accent' },
 })
 </script>
 

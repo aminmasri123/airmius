@@ -48,7 +48,7 @@ const submitReturn = () => {
 
         <main id="main-content" class="px-4 pb-24 pt-36 md:pb-12 md:pt-44" tabindex="-1">
             <section class="surface-card mx-auto max-w-2xl p-8 text-center">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ $t("Marketplace") }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ $t("Marketplace") }}</p>
                 <h1 class="mt-2 text-3xl font-bold text-primary">{{ title }}</h1>
                 <p class="mt-3 text-sm leading-6 text-secondary">
                     <span v-if="status === 'success'">
@@ -71,12 +71,12 @@ const submitReturn = () => {
 
                 <div v-for="item in order.items" :key="item.id" class="mt-3 rounded border border-border p-3 text-left">
                     <p>{{ item.title }} · {{ item.shipping_status }}</p>
-                    <a v-if="item.tracking_url && /^https?:\/\//i.test(item.tracking_url)" :href="item.tracking_url" target="_blank" rel="noopener noreferrer" class="text-air-blue">{{ item.shipping_carrier }} · {{ item.tracking_number }}</a>
+                    <a v-if="item.tracking_url && /^https?:\/\//i.test(item.tracking_url)" :href="item.tracking_url" target="_blank" rel="noopener noreferrer" class="text-readable-accent">{{ item.shipping_carrier }} · {{ item.tracking_number }}</a>
                 </div>
                 <form v-if="status === 'success' && order.return_url" class="mt-6 rounded-lg border border-border bg-bg p-4 text-left" @submit.prevent="submitReturn">
                     <h2 class="font-semibold text-primary">{{ $t("Rücksendung anfragen") }}</h2>
                     <textarea v-model="returnForm.reason" rows="4" class="mt-3 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('Grund für die Rücksendung')" :placeholder="$t('Grund für die Rücksendung')"></textarea>
-                    <button type="submit" class="mt-3 rounded-lg border border-warning/40 px-4 py-2 text-sm font-semibold text-warning" :disabled="returnForm.processing">
+                    <button type="submit" class="mt-3 rounded-lg border border-warning/40 px-4 py-2 text-sm font-semibold text-readable-amber" :disabled="returnForm.processing">
                         {{ $t("Rücksendung senden") }}
                     </button>
                 </form>
@@ -84,7 +84,7 @@ const submitReturn = () => {
                 <Link :href="route('guest.marketplace')" class="mt-6 inline-flex rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover">
                     {{ $t("Zurück zum Marketplace") }}
                 </Link>
-                <Link v-if="order.learning_course?.url" :href="order.learning_course.url" class="ml-2 mt-6 inline-flex rounded-lg border border-success/40 px-4 py-3 text-sm font-semibold text-success hover:bg-success/10">
+                <Link v-if="order.learning_course?.url" :href="order.learning_course.url" class="ml-2 mt-6 inline-flex rounded-lg border border-success/40 px-4 py-3 text-sm font-semibold text-readable-emerald hover:bg-success/10">
                     {{ $t("Zum Kurs") }}
                 </Link>
             </section>

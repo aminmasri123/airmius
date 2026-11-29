@@ -45,11 +45,11 @@ const stage = computed({
 })
 
 const inactiveCards = computed(() => [
-    { label: '12+ Monate', value: props.inactiveSummary.inactive_12 || 0, tone: 'text-warning' },
-    { label: '18+ Monate', value: props.inactiveSummary.inactive_18 || 0, tone: 'text-warning' },
-    { label: '24+ Monate', value: props.inactiveSummary.inactive_24 || 0, tone: 'text-error' },
-    { label: '36+ Monate', value: props.inactiveSummary.inactive_36 || 0, tone: 'text-error' },
-    { label: 'Mail-Fehler', value: props.inactiveSummary.mail_failed || 0, tone: 'text-error' },
+    { label: '12+ Monate', value: props.inactiveSummary.inactive_12 || 0, tone: 'text-readable-amber' },
+    { label: '18+ Monate', value: props.inactiveSummary.inactive_18 || 0, tone: 'text-readable-amber' },
+    { label: '24+ Monate', value: props.inactiveSummary.inactive_24 || 0, tone: 'text-readable-red' },
+    { label: '36+ Monate', value: props.inactiveSummary.inactive_36 || 0, tone: 'text-readable-red' },
+    { label: 'Mail-Fehler', value: props.inactiveSummary.mail_failed || 0, tone: 'text-readable-red' },
 ])
 
 const initials = (name) => (name || '?')
@@ -70,15 +70,15 @@ const stageLabel = (value) => ({
 }[value] || value)
 
 const stageClass = (value) => {
-    if (['anonymize', 'scheduled'].includes(value)) return 'bg-error/10 text-error'
-    if (['first', 'second', 'check'].includes(value)) return 'bg-warning/10 text-warning'
-    return 'bg-success/10 text-success'
+    if (['anonymize', 'scheduled'].includes(value)) return 'bg-error/10 text-readable-red'
+    if (['first', 'second', 'check'].includes(value)) return 'bg-warning/10 text-readable-amber'
+    return 'bg-success/10 text-readable-emerald'
 }
 
 const mailBadgeClass = (status) => {
-    if (status === 'sent') return 'bg-success/10 text-success'
-    if (status === 'failed') return 'bg-error/10 text-error'
-    if (status === 'skipped') return 'bg-warning/10 text-warning'
+    if (status === 'sent') return 'bg-success/10 text-readable-emerald'
+    if (status === 'failed') return 'bg-error/10 text-readable-red'
+    if (status === 'skipped') return 'bg-warning/10 text-readable-amber'
     return 'bg-secondary/20 text-secondary'
 }
 </script>
@@ -120,7 +120,7 @@ const mailBadgeClass = (status) => {
                     :key="rule.month"
                     class="rounded-lg border border-border bg-inputBg p-4"
                 >
-                    <p class="text-xs font-bold uppercase text-buttonPrimary">{{ rule.month }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ rule.month }}</p>
                     <h3 class="mt-2 text-sm font-semibold text-primary">{{ rule.title }}</h3>
                     <p class="mt-2 text-xs leading-5 text-secondary">{{ rule.description }}</p>
                 </article>
@@ -208,7 +208,7 @@ const mailBadgeClass = (status) => {
                                 <p class="mt-2 text-xs text-secondary">
                                     Datenschutz: {{ user.privacy_status }} · Profil: {{ user.profile_visibility }}
                                 </p>
-                                <p v-if="user.deletion_scheduled_at" class="mt-1 text-xs text-error">
+                                <p v-if="user.deletion_scheduled_at" class="mt-1 text-xs text-readable-red">
                                     Anonymisierung geplant: {{ user.deletion_scheduled_at }}
                                 </p>
                             </td>
@@ -225,7 +225,7 @@ const mailBadgeClass = (status) => {
                                     <p class="mt-1 max-w-xs truncate text-xs text-secondary">
                                         {{ user.last_mail.type }} · {{ user.last_mail.created_at }}
                                     </p>
-                                    <p v-if="user.last_mail.error_message" class="mt-1 max-w-xs truncate text-xs text-error">
+                                    <p v-if="user.last_mail.error_message" class="mt-1 max-w-xs truncate text-xs text-readable-red">
                                         {{ user.last_mail.error_message }}
                                     </p>
                                 </div>
@@ -251,7 +251,7 @@ const mailBadgeClass = (status) => {
                                     </button>
                                     <button
                                         type="button"
-                                        class="rounded-md border border-error/40 bg-error/10 px-3 py-2 text-xs font-semibold text-error transition hover:bg-error/20 disabled:cursor-not-allowed disabled:opacity-60"
+                                        class="rounded-md border border-error/40 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red transition hover:bg-error/20 disabled:cursor-not-allowed disabled:opacity-60"
                                         :disabled="sendingNoticeId === `${user.id}-scheduled`"
                                         @click="emit('send-notice', user, 'scheduled')"
                                     >

@@ -59,7 +59,7 @@ const searchModel = computed({
                             <p class="text-xs">{{ club.teams_count }} Teams</p>
                         </td>
                         <td class="px-5 py-3">
-                            <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">
+                            <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">
                                 {{ club.plan?.name || 'Free' }}
                             </span>
                             <p v-if="club.subscription?.payment_provider" class="mt-1 text-xs text-secondary">{{ club.subscription.payment_provider }}</p>
@@ -85,7 +85,7 @@ const searchModel = computed({
                                 <input v-model="formForClub(club).trial_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary" title="Testphase bis">
                                 <input v-model="formForClub(club).current_period_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary" title="Aktuelle Periode bis">
                             </div>
-                            <p v-if="club.subscription?.cancels_at" class="mt-1 text-xs text-warning">Endet {{ club.subscription.cancels_at }}</p>
+                            <p v-if="club.subscription?.cancels_at" class="mt-1 text-xs text-readable-amber">Endet {{ club.subscription.cancels_at }}</p>
                         </td>
                         <td class="px-5 py-3 text-right">
                             <div class="flex justify-end gap-2">

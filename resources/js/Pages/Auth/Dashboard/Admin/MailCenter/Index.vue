@@ -178,10 +178,10 @@ const statusLabel = (status) => ({
 }[status] || status || '-')
 
 const statusClass = (status) => ({
-    sent: 'border-success/30 bg-success/10 text-success',
-    failed: 'border-error/30 bg-error/10 text-error',
-    skipped: 'border-warning/30 bg-warning/10 text-warning',
-    resolved: 'border-info/30 bg-info/10 text-info',
+    sent: 'border-success/30 bg-success/10 text-readable-emerald',
+    failed: 'border-error/30 bg-error/10 text-readable-red',
+    skipped: 'border-warning/30 bg-warning/10 text-readable-amber',
+    resolved: 'border-info/30 bg-info/10 text-readable-sky',
 }[status] || 'border-border bg-muted text-secondary')
 
 const readyLabel = (sender) => {
@@ -200,7 +200,7 @@ const readyLabel = (sender) => {
         <section class="surface-card p-5">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ t('mail_center.eyebrow') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ t('mail_center.eyebrow') }}</p>
                     <h1 class="mt-1 text-2xl font-bold text-primary">{{ t('mail_center.title') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm text-secondary">
                         {{ t('mail_center.intro') }}
@@ -219,19 +219,19 @@ const readyLabel = (sender) => {
             </div>
             <div class="surface-card p-4">
                 <p class="text-xs font-semibold uppercase text-secondary">{{ t('mail_center.summary.sent') }}</p>
-                <p class="mt-2 text-2xl font-bold text-success">{{ formatNumber(summary.sent) }}</p>
+                <p class="mt-2 text-2xl font-bold text-readable-emerald">{{ formatNumber(summary.sent) }}</p>
             </div>
             <div class="surface-card p-4">
                 <p class="text-xs font-semibold uppercase text-secondary">{{ t('mail_center.summary.failed') }}</p>
-                <p class="mt-2 text-2xl font-bold text-error">{{ formatNumber(summary.failed) }}</p>
+                <p class="mt-2 text-2xl font-bold text-readable-red">{{ formatNumber(summary.failed) }}</p>
             </div>
             <div class="surface-card p-4">
                 <p class="text-xs font-semibold uppercase text-secondary">{{ t('mail_center.summary.skipped') }}</p>
-                <p class="mt-2 text-2xl font-bold text-warning">{{ formatNumber(summary.skipped) }}</p>
+                <p class="mt-2 text-2xl font-bold text-readable-amber">{{ formatNumber(summary.skipped) }}</p>
             </div>
             <div class="surface-card p-4">
                 <p class="text-xs font-semibold uppercase text-secondary">{{ t('mail_center.summary.resolved') }}</p>
-                <p class="mt-2 text-2xl font-bold text-info">{{ formatNumber(summary.resolved) }}</p>
+                <p class="mt-2 text-2xl font-bold text-readable-sky">{{ formatNumber(summary.resolved) }}</p>
             </div>
         </section>
 
@@ -275,7 +275,7 @@ const readyLabel = (sender) => {
                                 <p class="text-sm font-semibold text-primary">{{ categoryLabel(sender.category) }}</p>
                                 <p class="mt-1 text-xs text-secondary">{{ sender.address }}</p>
                             </div>
-                            <span class="rounded-full border px-2 py-1 text-xs font-semibold" :class="sender.ready || sender.resolved?.mailer === 'log' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'">
+                            <span class="rounded-full border px-2 py-1 text-xs font-semibold" :class="sender.ready || sender.resolved?.mailer === 'log' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-warning/30 bg-warning/10 text-readable-amber'">
                                 {{ sender.disabled ? t('mail_center.sender.disabled') : readyLabel(sender) }}
                             </span>
                         </div>
@@ -327,7 +327,7 @@ const readyLabel = (sender) => {
 
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <label class="inline-flex items-center gap-2 text-xs font-semibold text-secondary">
-                                    <input v-model="senderForms[sender.category].active" type="checkbox" class="h-4 w-4 rounded border-border bg-inputBg text-buttonPrimary accent-buttonPrimary">
+                                    <input v-model="senderForms[sender.category].active" type="checkbox" class="h-4 w-4 rounded border-border bg-inputBg text-readable-accent accent-buttonPrimary">
                                     {{ t('mail_center.sender.active') }}
                                 </label>
                                 <div class="flex gap-2">
@@ -362,7 +362,7 @@ const readyLabel = (sender) => {
                     </div>
                     <div class="rounded-lg border border-border bg-bg p-4">
                         <p class="text-xs font-semibold uppercase text-secondary">{{ t('mail_center.queue.failed') }}</p>
-                        <p class="mt-2 text-2xl font-bold text-error">{{ formatNumber(queue.failed_jobs) }}</p>
+                        <p class="mt-2 text-2xl font-bold text-readable-red">{{ formatNumber(queue.failed_jobs) }}</p>
                     </div>
                 </div>
                 <div class="mt-4 space-y-3">
@@ -405,7 +405,7 @@ const readyLabel = (sender) => {
                             <span>{{ t('mail_center.queue.job') }} #{{ job.id }} · {{ job.queue }}</span>
                             <span>{{ formatDate(job.failed_at) }}</span>
                         </div>
-                        <p class="mt-2 text-sm text-error">{{ job.error }}</p>
+                        <p class="mt-2 text-sm text-readable-red">{{ job.error }}</p>
                     </div>
                 </div>
             </div>

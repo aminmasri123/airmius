@@ -172,11 +172,11 @@ const localeCode = computed(() => ({ ar: 'ar-EG', fr: 'fr-FR', en: 'en-US', de: 
 const formatDate = (value) => value ? new Intl.DateTimeFormat(localeCode.value, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)) : '-'
 
 const inactiveCards = computed(() => [
-    { label: tx('users_admin.inactivity.12', '12+ Monate'), value: props.inactiveSummary.inactive_12 || 0, tone: 'text-warning' },
-    { label: tx('users_admin.inactivity.18', '18+ Monate'), value: props.inactiveSummary.inactive_18 || 0, tone: 'text-warning' },
-    { label: tx('users_admin.inactivity.24', '24+ Monate'), value: props.inactiveSummary.inactive_24 || 0, tone: 'text-error' },
-    { label: tx('users_admin.inactivity.36', '36+ Monate'), value: props.inactiveSummary.inactive_36 || 0, tone: 'text-error' },
-    { label: tx('users_admin.inactivity.mail_failed', 'Mail-Fehler'), value: props.inactiveSummary.mail_failed || 0, tone: 'text-error' },
+    { label: tx('users_admin.inactivity.12', '12+ Monate'), value: props.inactiveSummary.inactive_12 || 0, tone: 'text-readable-amber' },
+    { label: tx('users_admin.inactivity.18', '18+ Monate'), value: props.inactiveSummary.inactive_18 || 0, tone: 'text-readable-amber' },
+    { label: tx('users_admin.inactivity.24', '24+ Monate'), value: props.inactiveSummary.inactive_24 || 0, tone: 'text-readable-red' },
+    { label: tx('users_admin.inactivity.36', '36+ Monate'), value: props.inactiveSummary.inactive_36 || 0, tone: 'text-readable-red' },
+    { label: tx('users_admin.inactivity.mail_failed', 'Mail-Fehler'), value: props.inactiveSummary.mail_failed || 0, tone: 'text-readable-red' },
 ])
 
 const statusLabel = (user) => {
@@ -208,8 +208,8 @@ const filteredWarnings = computed(() => {
 })
 
 const badgeClass = (severity) => {
-    if (severity === 'high') return 'bg-error/10 text-error'
-    if (severity === 'medium') return 'bg-warning/10 text-warning'
+    if (severity === 'high') return 'bg-error/10 text-readable-red'
+    if (severity === 'medium') return 'bg-warning/10 text-readable-amber'
     return 'bg-secondary/20 text-secondary'
 }
 
@@ -231,15 +231,15 @@ const stageLabel = (stage) => ({
 }[stage] || stage)
 
 const stageClass = (stage) => {
-    if (['anonymize', 'scheduled'].includes(stage)) return 'bg-error/10 text-error'
-    if (['first', 'second', 'check'].includes(stage)) return 'bg-warning/10 text-warning'
-    return 'bg-success/10 text-success'
+    if (['anonymize', 'scheduled'].includes(stage)) return 'bg-error/10 text-readable-red'
+    if (['first', 'second', 'check'].includes(stage)) return 'bg-warning/10 text-readable-amber'
+    return 'bg-success/10 text-readable-emerald'
 }
 
 const mailBadgeClass = (status) => {
-    if (status === 'sent') return 'bg-success/10 text-success'
-    if (status === 'failed') return 'bg-error/10 text-error'
-    if (status === 'skipped') return 'bg-warning/10 text-warning'
+    if (status === 'sent') return 'bg-success/10 text-readable-emerald'
+    if (status === 'failed') return 'bg-error/10 text-readable-red'
+    if (status === 'skipped') return 'bg-warning/10 text-readable-amber'
     return 'bg-secondary/20 text-secondary'
 }
 
@@ -353,7 +353,7 @@ const sendInactivityNotice = (user, stage) => {
                             <td class="px-4 py-4 text-sm">
                                 <span
                                     class="rounded-full px-3 py-1 text-xs font-semibold"
-                                    :class="user.account_status === 'suspended' ? 'bg-error/10 text-error' : 'bg-success/10 text-success'"
+                                    :class="user.account_status === 'suspended' ? 'bg-error/10 text-readable-red' : 'bg-success/10 text-readable-emerald'"
                                 >
                                     {{ statusLabel(user) }}
                                 </span>
@@ -465,7 +465,7 @@ const sendInactivityNotice = (user, stage) => {
                                     <div class="text-xs text-secondary">{{ warning.user?.email || '-' }}</div>
                                     <span
                                         v-if="warning.user?.account_status === 'suspended'"
-                                        class="mt-2 inline-flex rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-error"
+                                        class="mt-2 inline-flex rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red"
                                     >
                                         Gesperrt bis {{ formatDate(warning.user?.suspended_until) }}
                                     </span>
@@ -550,7 +550,7 @@ const sendInactivityNotice = (user, stage) => {
                             :key="rule.month"
                             class="rounded-lg border border-border bg-inputBg p-4"
                         >
-                            <p class="text-xs font-bold uppercase text-buttonPrimary">{{ rule.month }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ rule.month }}</p>
                             <h3 class="mt-2 text-sm font-semibold text-primary">{{ rule.title }}</h3>
                             <p class="mt-2 text-xs leading-5 text-secondary">{{ rule.description }}</p>
                         </article>
@@ -638,7 +638,7 @@ const sendInactivityNotice = (user, stage) => {
                                         <p class="mt-2 text-xs text-secondary">
                                             Datenschutz: {{ user.privacy_status }} · Profil: {{ user.profile_visibility }}
                                         </p>
-                                        <p v-if="user.deletion_scheduled_at" class="mt-1 text-xs text-error">
+                                        <p v-if="user.deletion_scheduled_at" class="mt-1 text-xs text-readable-red">
                                             Anonymisierung geplant: {{ user.deletion_scheduled_at }}
                                         </p>
                                     </td>
@@ -655,7 +655,7 @@ const sendInactivityNotice = (user, stage) => {
                                             <p class="mt-1 max-w-xs truncate text-xs text-secondary">
                                                 {{ user.last_mail.type }} · {{ user.last_mail.created_at }}
                                             </p>
-                                            <p v-if="user.last_mail.error_message" class="mt-1 max-w-xs truncate text-xs text-error">
+                                            <p v-if="user.last_mail.error_message" class="mt-1 max-w-xs truncate text-xs text-readable-red">
                                                 {{ user.last_mail.error_message }}
                                             </p>
                                         </div>
@@ -681,7 +681,7 @@ const sendInactivityNotice = (user, stage) => {
                                             </button>
                                             <button
                                                 type="button"
-                                                class="rounded-md border border-error/40 bg-error/10 px-3 py-2 text-xs font-semibold text-error transition hover:bg-error/20 disabled:cursor-not-allowed disabled:opacity-60"
+                                                class="rounded-md border border-error/40 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red transition hover:bg-error/20 disabled:cursor-not-allowed disabled:opacity-60"
                                                 :disabled="sendingNoticeId === `${user.id}-scheduled`"
                                                 @click="sendInactivityNotice(user, 'scheduled')"
                                             >

@@ -64,8 +64,8 @@ defineEmits(['close', 'submit'])
                 class="rounded-lg border px-4 py-3 text-sm"
                 role="alert"
                 :class="jobModalNotice.type === 'success'
-                    ? 'border-success/30 bg-success/10 text-success'
-                    : 'border-error/30 bg-error/10 text-error'"
+                    ? 'border-success/30 bg-success/10 text-readable-emerald'
+                    : 'border-error/30 bg-error/10 text-readable-red'"
             >
                 {{ jobModalNotice.message }}
             </div>
@@ -83,7 +83,7 @@ defineEmits(['close', 'submit'])
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="$t('teams_workspace.jobs.modal.title_placeholder')"
                         >
-                        <span v-if="errors.title" class="mt-1 block text-xs text-error">{{ errors.title }}</span>
+                        <span v-if="errors.title" class="mt-1 block text-xs text-readable-red">{{ errors.title }}</span>
                     </label>
 
                     <label class="block">
@@ -95,7 +95,7 @@ defineEmits(['close', 'submit'])
                             <option value="volunteer">{{ $t('teams_workspace.jobs.volunteer') }}</option>
                             <option value="professional">{{ $t('teams_workspace.jobs.modal.professional') }}</option>
                         </select>
-                        <span v-if="errors.type" class="mt-1 block text-xs text-error">{{ errors.type }}</span>
+                        <span v-if="errors.type" class="mt-1 block text-xs text-readable-red">{{ errors.type }}</span>
                     </label>
 
                     <label class="block">
@@ -106,7 +106,7 @@ defineEmits(['close', 'submit'])
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="$t('teams_workspace.jobs.modal.kind_placeholder')"
                         >
-                        <span v-if="errors.employment_type" class="mt-1 block text-xs text-error">{{ errors.employment_type }}</span>
+                        <span v-if="errors.employment_type" class="mt-1 block text-xs text-readable-red">{{ errors.employment_type }}</span>
                     </label>
                 </div>
 
@@ -117,7 +117,7 @@ defineEmits(['close', 'submit'])
                             <option value="">{{ $t('recruiting.criteria.no_sport') }}</option>
                             <option v-for="sport in sports" :key="sport.id" :value="sport.id">{{ sport.name }}</option>
                         </select>
-                        <span v-if="errors.sport_id" class="mt-1 block text-xs text-error">{{ errors.sport_id }}</span>
+                        <span v-if="errors.sport_id" class="mt-1 block text-xs text-readable-red">{{ errors.sport_id }}</span>
                     </label>
                     <label class="block">
                         <span class="text-xs font-semibold uppercase text-secondary">{{ $t('recruiting.criteria.minimum_experience') }}</span>
@@ -125,7 +125,7 @@ defineEmits(['close', 'submit'])
                             <option value="">{{ $t('recruiting.criteria.no_minimum') }}</option>
                             <option v-for="level in ['beginner', 'intermediate', 'advanced', 'expert', 'elite']" :key="level" :value="level">{{ $t(`recruiting.experience.${level}`) }}</option>
                         </select>
-                        <span v-if="errors.minimum_experience_level" class="mt-1 block text-xs text-error">{{ errors.minimum_experience_level }}</span>
+                        <span v-if="errors.minimum_experience_level" class="mt-1 block text-xs text-readable-red">{{ errors.minimum_experience_level }}</span>
                     </label>
                 </div>
             </section>
@@ -142,7 +142,7 @@ defineEmits(['close', 'submit'])
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="$t('teams_workspace.jobs.modal.location_placeholder')"
                         >
-                        <span v-if="errors.location" class="mt-1 block text-xs text-error">{{ errors.location }}</span>
+                        <span v-if="errors.location" class="mt-1 block text-xs text-readable-red">{{ errors.location }}</span>
                     </label>
 
                     <label class="block">
@@ -153,7 +153,7 @@ defineEmits(['close', 'submit'])
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="$t('teams_workspace.jobs.modal.workload_placeholder')"
                         >
-                        <span v-if="errors.workload" class="mt-1 block text-xs text-error">{{ errors.workload }}</span>
+                        <span v-if="errors.workload" class="mt-1 block text-xs text-readable-red">{{ errors.workload }}</span>
                     </label>
                 </div>
             </section>
@@ -170,7 +170,7 @@ defineEmits(['close', 'submit'])
                         class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                         :placeholder="$t('teams_workspace.jobs.modal.description_placeholder')"
                     ></textarea>
-                    <span v-if="errors.description" class="mt-1 block text-xs text-error">{{ errors.description }}</span>
+                    <span v-if="errors.description" class="mt-1 block text-xs text-readable-red">{{ errors.description }}</span>
                 </label>
 
                 <div class="grid gap-3 sm:grid-cols-2">
@@ -183,7 +183,7 @@ defineEmits(['close', 'submit'])
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="$t('teams_workspace.jobs.modal.contact_placeholder')"
                         >
-                        <span v-if="errors.contact_email" class="mt-1 block text-xs text-error">{{ errors.contact_email }}</span>
+                        <span v-if="errors.contact_email" class="mt-1 block text-xs text-readable-red">{{ errors.contact_email }}</span>
                     </label>
 
                     <label class="block">
@@ -196,7 +196,7 @@ defineEmits(['close', 'submit'])
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             :placeholder="$t('teams_workspace.jobs.modal.application_url_placeholder')"
                         >
-                        <span v-if="errors.application_url" class="mt-1 block text-xs text-error">{{ errors.application_url }}</span>
+                        <span v-if="errors.application_url" class="mt-1 block text-xs text-readable-red">{{ errors.application_url }}</span>
                         <span class="mt-1 block text-xs text-secondary">
                             {{ $t('teams_workspace.jobs.modal.application_url_hint') }}
                         </span>

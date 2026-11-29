@@ -20,7 +20,7 @@ const { t } = useI18n()
         <div class="mx-auto flex max-w-7xl flex-col items-center gap-12 lg:flex-row lg:gap-32">
             <div class="flex-1 text-center lg:text-left">
                 <div
-                    class="anim-fade mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-air-green"
+                    class="anim-fade mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-readable-emerald"
                 >
                     <span class="pulse-dot bg-air-green"></span>
                     {{ heroCopy.badge }}
@@ -42,7 +42,7 @@ const { t } = useI18n()
                     <a
                         :href="heroPrimaryCta"
                         :aria-label="heroPrimaryCtaLabel"
-                        class="glow-blue rounded-full bg-air-blue px-8 py-3.5 text-center font-bold text-white transition hover:bg-blue-600"
+                        class="glow-blue rounded-full bg-air-blue px-8 py-3.5 text-center font-bold text-on-accent transition hover:bg-blue-600 hover:text-white"
                         @click="onPrimaryCtaClick"
                     >
                         {{ heroPrimaryCtaLabel }}
@@ -57,7 +57,7 @@ const { t } = useI18n()
                 </div>
                 <div class="anim-fade-d4 mt-8 flex flex-wrap items-center justify-center gap-4 text-sm text-gray-500 lg:justify-start">
                     <span v-for="item in heroTrustItems" :key="item.key" class="flex items-center gap-1.5">
-                        <i class="las la-check-circle text-air-green" aria-hidden="true"></i>{{ t(item.titleKey) }}
+                        <i class="las la-check-circle text-readable-emerald" aria-hidden="true"></i>{{ t(item.titleKey) }}
                     </span>
                 </div>
                 <div class="anim-fade-d4 mx-auto mt-6 hidden max-w-2xl gap-3 sm:grid sm:grid-cols-3 lg:mx-0">
@@ -66,7 +66,7 @@ const { t } = useI18n()
                         :key="item.key"
                         class="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left"
                     >
-                        <i :class="[item.icon, 'text-air-green text-xl mb-2']" aria-hidden="true"></i>
+                        <i :class="[item.icon, 'text-readable-emerald text-xl mb-2']" aria-hidden="true"></i>
                         <div class="font-heading text-sm font-700 text-white">{{ t(item.titleKey) }}</div>
                         <p class="mt-1 text-xs leading-snug text-gray-500">{{ t(item.textKey) }}</p>
                     </div>
@@ -98,7 +98,7 @@ const { t } = useI18n()
 
                         <div class="card-item item-4 mt-2 flex gap-2">
                             <div v-for="(stat, index) in mockupStats" :key="stat.key" class="flex-1 rounded-lg bg-white/5 p-2 text-center">
-                                <div :class="['font-heading text-2xl font-bold', index === 0 ? 'text-air-blue' : index === 1 ? 'text-air-green' : 'text-air-orange']">{{ stat.value }}</div>
+                                <div :class="['font-heading text-2xl font-bold', index === 0 ? 'text-readable-accent' : index === 1 ? 'text-readable-emerald' : 'text-readable-orange']">{{ stat.value }}</div>
                                 <div class="text-[10px] text-gray-500">{{ t(stat.labelKey) }}</div>
                             </div>
                         </div>

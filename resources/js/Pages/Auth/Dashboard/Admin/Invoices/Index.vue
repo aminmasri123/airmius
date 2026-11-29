@@ -151,13 +151,13 @@ const recipientLabel = (invoice) => {
 const statusLabel = (status) => tx(`admin_finance.status.${status}`, status || '-')
 
 const statusClasses = (status) => ({
-    paid: 'bg-air-green/15 text-air-green border-air-green/30',
-    open: 'bg-air-blue/15 text-air-blue border-air-blue/30',
-    pending: 'bg-air-orange/15 text-air-orange border-air-orange/30',
-    awaiting_transfer: 'bg-air-orange/15 text-air-orange border-air-orange/30',
-    overdue: 'bg-error/15 text-error border-error/30',
+    paid: 'bg-air-green/15 text-readable-emerald border-air-green/30',
+    open: 'bg-air-blue/15 text-readable-accent border-air-blue/30',
+    pending: 'bg-air-orange/15 text-readable-orange border-air-orange/30',
+    awaiting_transfer: 'bg-air-orange/15 text-readable-orange border-air-orange/30',
+    overdue: 'bg-error/15 text-readable-red border-error/30',
     cancelled: 'bg-muted text-secondary border-border',
-    failed: 'bg-error/15 text-error border-error/30',
+    failed: 'bg-error/15 text-readable-red border-error/30',
 }[status] || 'bg-muted text-secondary border-border')
 
 const statusOptions = [
@@ -195,7 +195,7 @@ const deleteInvoice = async (invoice) => {
         <section class="overflow-hidden rounded-2xl border-l-4 border-l-air-blue border-border bg-card">
             <div class="grid gap-6 p-5 lg:grid-cols-[1fr_auto] lg:items-center lg:p-6">
                 <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-air-blue">{{ tx('admin_finance.eyebrow', 'Finanzen') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-readable-accent">{{ tx('admin_finance.eyebrow', 'Finanzen') }}</p>
                         <h1 class="mt-2 text-3xl font-black text-primary">{{ tx('admin_finance.invoices_title', 'Rechnungszentrale') }}</h1>
                         <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                         {{ tx('admin_finance.invoices_intro', 'Erstelle und prüfe Rechnungen für Konto-Abos, Outfit-Abos, Marketplace-Käufe, Kurse, ADS, Sponsoring und Werbeagentur-Leistungen wie Website, Logo oder Branding.') }}
@@ -240,7 +240,7 @@ const deleteInvoice = async (invoice) => {
         <section class="rounded-2xl border-l-4 border-l-air-blue border border-border bg-card">
             <div class="flex flex-col gap-2 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">{{ tx('admin_finance.invoice_list', 'Rechnungsliste') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">{{ tx('admin_finance.invoice_list', 'Rechnungsliste') }}</p>
                     <h2 class="mt-1 text-lg font-black text-primary">{{ tx('admin_finance.all_sources', 'Alle Quellen zentral') }}</h2>
                 </div>
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -376,7 +376,7 @@ const deleteInvoice = async (invoice) => {
                 >
                     <div class="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
                         <div class="min-w-0">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">Status aktualisieren</p>
+                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">Status aktualisieren</p>
                             <h2 class="mt-1 truncate text-xl font-black text-primary">
                                 {{ statusModal.invoice?.number || 'Rechnung' }}
                             </h2>
@@ -409,7 +409,7 @@ const deleteInvoice = async (invoice) => {
                                 <span class="mt-1 block text-xs leading-5">{{ tx(option.hint, option.hint) }}</span>
                             </button>
                         </div>
-                        <p v-if="statusForm.errors.status" class="text-sm text-error">{{ statusForm.errors.status }}</p>
+                        <p v-if="statusForm.errors.status" class="text-sm text-readable-red">{{ statusForm.errors.status }}</p>
 
                         <div class="rounded-xl border border-border bg-inputBg p-4 text-sm">
                             <div class="flex items-center justify-between gap-4">
@@ -456,7 +456,7 @@ const deleteInvoice = async (invoice) => {
                 >
                     <div class="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
                         <div class="min-w-0">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">{{ tx('admin_finance.new_invoice', 'Neue Rechnung') }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">{{ tx('admin_finance.new_invoice', 'Neue Rechnung') }}</p>
                             <h2 class="mt-1 text-xl font-black text-primary sm:text-2xl">{{ tx('admin_finance.create_invoice', 'Rechnung erstellen') }}</h2>
                             <p class="mt-1 text-sm text-secondary">
                                 {{ tx('admin_finance.invoice_create_hint', 'Grund, Empfänger und Leistungsdetails erfassen. Danach wird die Person automatisch informiert.') }}
@@ -491,7 +491,7 @@ const deleteInvoice = async (invoice) => {
                                             <span class="mt-1 block text-xs leading-5">{{ type.hint }}</span>
                                         </button>
                                     </div>
-                                    <p v-if="form.errors.source" class="mt-1 text-xs text-error">{{ form.errors.source }}</p>
+                                    <p v-if="form.errors.source" class="mt-1 text-xs text-readable-red">{{ form.errors.source }}</p>
                                 </section>
 
                                 <section class="rounded-2xl border border-border bg-inputBg p-4">
@@ -517,7 +517,7 @@ const deleteInvoice = async (invoice) => {
                                                 <option value="">Sportler, Trainer, Sponsor oder Kursanbieter wählen</option>
                                                 <option v-for="user in users" :key="user.id" :value="user.id">{{ userLabel(user) }}</option>
                                             </select>
-                                            <p v-if="form.errors.user_id" class="mt-1 text-xs text-error">{{ form.errors.user_id }}</p>
+                                            <p v-if="form.errors.user_id" class="mt-1 text-xs text-readable-red">{{ form.errors.user_id }}</p>
                                         </label>
 
                                         <label v-if="recipientMode === 'club'" class="block">
@@ -526,7 +526,7 @@ const deleteInvoice = async (invoice) => {
                                                 <option value="">Verein wählen</option>
                                                 <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                                             </select>
-                                            <p v-if="form.errors.club_id" class="mt-1 text-xs text-error">{{ form.errors.club_id }}</p>
+                                            <p v-if="form.errors.club_id" class="mt-1 text-xs text-readable-red">{{ form.errors.club_id }}</p>
                                         </label>
 
                                         <label class="block">
@@ -538,7 +538,7 @@ const deleteInvoice = async (invoice) => {
                                                 <option value="overdue">Überfällig</option>
                                                 <option value="cancelled">Storniert</option>
                                             </select>
-                                            <p v-if="form.errors.status" class="mt-1 text-xs text-error">{{ form.errors.status }}</p>
+                                            <p v-if="form.errors.status" class="mt-1 text-xs text-readable-red">{{ form.errors.status }}</p>
                                         </label>
                                     </div>
                                 </section>
@@ -547,43 +547,43 @@ const deleteInvoice = async (invoice) => {
                                     <label class="block md:col-span-2">
                                         <span class="text-sm font-semibold text-primary">Titel</span>
                                         <input v-model="form.title" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" :placeholder="exampleTitles[form.source] || 'Rechnungstitel'" required>
-                                        <p v-if="form.errors.title" class="mt-1 text-xs text-error">{{ form.errors.title }}</p>
+                                        <p v-if="form.errors.title" class="mt-1 text-xs text-readable-red">{{ form.errors.title }}</p>
                                     </label>
 
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">Betrag EUR</span>
                                         <input v-model="form.amount" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" min="0.01" step="0.01" type="number" required>
-                                        <p v-if="form.errors.amount" class="mt-1 text-xs text-error">{{ form.errors.amount }}</p>
+                                        <p v-if="form.errors.amount" class="mt-1 text-xs text-readable-red">{{ form.errors.amount }}</p>
                                     </label>
 
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">Rechnungsnummer</span>
                                         <input v-model="form.number" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" placeholder="Optional, sonst automatisch">
-                                        <p v-if="form.errors.number" class="mt-1 text-xs text-error">{{ form.errors.number }}</p>
+                                        <p v-if="form.errors.number" class="mt-1 text-xs text-readable-red">{{ form.errors.number }}</p>
                                     </label>
 
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">Ausgestellt am</span>
                                         <input v-model="form.issued_at" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" type="date">
-                                        <p v-if="form.errors.issued_at" class="mt-1 text-xs text-error">{{ form.errors.issued_at }}</p>
+                                        <p v-if="form.errors.issued_at" class="mt-1 text-xs text-readable-red">{{ form.errors.issued_at }}</p>
                                     </label>
 
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">Fällig am</span>
                                         <input v-model="form.due_date" class="mt-1 w-full rounded-xl border-border bg-inputBg text-primary" type="date" required>
-                                        <p v-if="form.errors.due_date" class="mt-1 text-xs text-error">{{ form.errors.due_date }}</p>
+                                        <p v-if="form.errors.due_date" class="mt-1 text-xs text-readable-red">{{ form.errors.due_date }}</p>
                                     </label>
 
                                     <label class="block md:col-span-2">
                                         <span class="text-sm font-semibold text-primary">Beschreibung / Leistungsdetails</span>
                                         <textarea v-model="form.description" class="mt-1 min-h-28 w-full rounded-xl border-border bg-inputBg text-primary" placeholder="z.B. Website-Konzept, Logo-Entwurf, Kursgebühr, Sponsoring-Paket, Outfit-Abo, Marketplace-Kauf ..."></textarea>
-                                        <p v-if="form.errors.description" class="mt-1 text-xs text-error">{{ form.errors.description }}</p>
+                                        <p v-if="form.errors.description" class="mt-1 text-xs text-readable-red">{{ form.errors.description }}</p>
                                     </label>
                                 </section>
                             </div>
 
                             <aside class="rounded-2xl border border-border bg-inputBg p-5 xl:sticky xl:top-0 xl:self-start">
-                                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">Vorschau</p>
+                                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">Vorschau</p>
                                 <h3 class="mt-2 text-lg font-black text-primary">{{ form.title || exampleTitles[form.source] || 'Neue Rechnung' }}</h3>
                                 <div class="mt-4 space-y-3 text-sm">
                                     <div class="rounded-xl bg-card p-3">

@@ -115,7 +115,7 @@ const statusLabel = (user) => {
                             <td class="px-4 py-4 text-sm">
                                 <span
                                     class="rounded-full px-3 py-1 text-xs font-semibold"
-                                    :class="user.account_status === 'suspended' ? 'bg-error/10 text-error' : 'bg-success/10 text-success'"
+                                    :class="user.account_status === 'suspended' ? 'bg-error/10 text-readable-red' : 'bg-success/10 text-readable-emerald'"
                                 >
                                     {{ statusLabel(user) }}
                                 </span>

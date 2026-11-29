@@ -128,24 +128,24 @@ const responsePill = computed(() => props.currentParticipantStatus
                 </div>
             </div>
 
-            <p v-if="participationLocked" class="mt-3 rounded-lg border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100">
+            <p v-if="participationLocked" class="mt-3 rounded-lg border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-readable-amber">
                 {{ labels.expired }}
             </p>
 
             <div class="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-                <div class="rounded-lg bg-success/10 p-3 text-success">
+                <div class="rounded-lg bg-success/10 p-3 text-readable-emerald">
                     <p class="text-2xl font-bold">{{ yesCount }}</p>
                     <p class="text-xs font-semibold">{{ labels.yes }}</p>
                 </div>
-                <div class="rounded-lg bg-amber-500/10 p-3 text-amber-200">
+                <div class="rounded-lg bg-amber-500/10 p-3 text-readable-amber">
                     <p class="text-2xl font-bold">{{ lateCount }}</p>
                     <p class="text-xs font-semibold">{{ labels.late }}</p>
                 </div>
-                <div class="rounded-lg bg-air-blue/10 p-3 text-air-blue">
+                <div class="rounded-lg bg-air-blue/10 p-3 text-readable-accent">
                     <p class="text-2xl font-bold">{{ maybeCount }}</p>
                     <p class="text-xs font-semibold">{{ labels.maybe }}</p>
                 </div>
-                <div class="rounded-lg bg-error/10 p-3 text-error">
+                <div class="rounded-lg bg-error/10 p-3 text-readable-red">
                     <p class="text-2xl font-bold">{{ noCount }}</p>
                     <p class="text-xs font-semibold">{{ labels.no }}</p>
                 </div>
@@ -175,7 +175,7 @@ const responsePill = computed(() => props.currentParticipantStatus
                     class="mt-2 w-full rounded-lg border-border bg-card text-primary"
                     :placeholder="labels.reasonPlaceholder"
                 ></textarea>
-                <p v-if="participationForm.errors.response_reason" class="mt-1 text-sm text-error">
+                <p v-if="participationForm.errors.response_reason" class="mt-1 text-sm text-readable-red">
                     {{ participationForm.errors.response_reason }}
                 </p>
                 <button
@@ -194,7 +194,7 @@ const responsePill = computed(() => props.currentParticipantStatus
                 <span v-if="currentParticipantResponse.reason"> - {{ currentParticipantResponse.reason }}</span>
             </p>
 
-            <p v-if="participationForm.errors.status" class="mt-2 text-sm text-error">
+            <p v-if="participationForm.errors.status" class="mt-2 text-sm text-readable-red">
                 {{ participationForm.errors.status }}
             </p>
         </section>

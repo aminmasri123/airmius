@@ -99,7 +99,7 @@ defineProps({
                         <p v-if="subscription.payment_status !== 'paid'" class="mt-1 text-xs text-secondary">
                             {{ subscription.payment_reminders_sent || 0 }}/3 gesendet
                         </p>
-                        <p v-if="subscription.dunning_level" class="mt-1 text-xs text-amber-200">
+                        <p v-if="subscription.dunning_level" class="mt-1 text-xs text-readable-amber">
                             Mahnstufe {{ subscription.dunning_level }}/3
                         </p>
                         <p v-if="subscription.last_dunning_sent_at" class="mt-1 text-xs text-secondary">
@@ -126,7 +126,7 @@ defineProps({
                         <a v-if="subscription.latest_delivery?.tracking_url" :href="subscription.latest_delivery.tracking_url" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex break-all text-xs font-semibold text-accent underline underline-offset-2">
                             Tracking öffnen
                         </a>
-                        <p v-if="subscription.latest_delivery?.issue" class="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-200">
+                        <p v-if="subscription.latest_delivery?.issue" class="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-xs font-semibold text-readable-amber">
                             {{ issueTypeLabel(subscription.latest_delivery.issue.type) }}: {{ issueStatusLabel(subscription.latest_delivery.issue.status) }}
                         </p>
                     </div>
@@ -170,7 +170,7 @@ defineProps({
                         <button
                             v-if="subscription.payment_status === 'paid' && subscription.status === 'active'"
                             type="button"
-                            class="rounded-lg border border-amber-400/50 px-3 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-400/10"
+                            class="rounded-lg border border-amber-400/50 px-3 py-2 text-sm font-semibold text-readable-amber hover:bg-amber-400/10"
                             @click="markPaymentOpen(subscription)"
                         >
                             Zahlung offen
@@ -178,14 +178,14 @@ defineProps({
                         <button
                             v-if="subscription.status !== 'cancelled'"
                             type="button"
-                            class="rounded-lg border border-red-500/50 px-3 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/10"
+                            class="rounded-lg border border-red-500/50 px-3 py-2 text-sm font-semibold text-readable-red hover:bg-red-500/10"
                             @click="openCancelSubscriptionModal(subscription)"
                         >
                             Abbrechen
                         </button>
                         <button
                             type="button"
-                            class="rounded-lg border border-red-500/50 px-3 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/10"
+                            class="rounded-lg border border-red-500/50 px-3 py-2 text-sm font-semibold text-readable-red hover:bg-red-500/10"
                             @click="openDeleteSubscriptionModal(subscription)"
                         >
                             Löschen
@@ -272,13 +272,13 @@ defineProps({
                         <label class="block md:col-span-2">
                             <span class="text-sm font-semibold text-primary">{{ t('outfit_ui.name') }}</span>
                             <input v-model="shippingAddressForm.shipping_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Vor- und Nachname">
-                            <span v-if="shippingAddressForm.errors.shipping_name" class="mt-1 block text-xs text-red-300">{{ shippingAddressForm.errors.shipping_name }}</span>
+                            <span v-if="shippingAddressForm.errors.shipping_name" class="mt-1 block text-xs text-readable-red">{{ shippingAddressForm.errors.shipping_name }}</span>
                         </label>
 
                         <label class="block md:col-span-2">
                             <span class="text-sm font-semibold text-primary">Straße</span>
                             <input v-model="shippingAddressForm.shipping_street" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Straße">
-                            <span v-if="shippingAddressForm.errors.shipping_street" class="mt-1 block text-xs text-red-300">{{ shippingAddressForm.errors.shipping_street }}</span>
+                            <span v-if="shippingAddressForm.errors.shipping_street" class="mt-1 block text-xs text-readable-red">{{ shippingAddressForm.errors.shipping_street }}</span>
                         </label>
 
                         <label class="block">
@@ -289,19 +289,19 @@ defineProps({
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">Land</span>
                             <input v-model="shippingAddressForm.shipping_country" maxlength="2" class="mt-1 w-full rounded-lg border-border bg-inputBg uppercase text-primary" placeholder="DE">
-                            <span v-if="shippingAddressForm.errors.shipping_country" class="mt-1 block text-xs text-red-300">{{ shippingAddressForm.errors.shipping_country }}</span>
+                            <span v-if="shippingAddressForm.errors.shipping_country" class="mt-1 block text-xs text-readable-red">{{ shippingAddressForm.errors.shipping_country }}</span>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">PLZ</span>
                             <input v-model="shippingAddressForm.shipping_postal_code" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="12345">
-                            <span v-if="shippingAddressForm.errors.shipping_postal_code" class="mt-1 block text-xs text-red-300">{{ shippingAddressForm.errors.shipping_postal_code }}</span>
+                            <span v-if="shippingAddressForm.errors.shipping_postal_code" class="mt-1 block text-xs text-readable-red">{{ shippingAddressForm.errors.shipping_postal_code }}</span>
                         </label>
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">Stadt</span>
                             <input v-model="shippingAddressForm.shipping_city" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Berlin">
-                            <span v-if="shippingAddressForm.errors.shipping_city" class="mt-1 block text-xs text-red-300">{{ shippingAddressForm.errors.shipping_city }}</span>
+                            <span v-if="shippingAddressForm.errors.shipping_city" class="mt-1 block text-xs text-readable-red">{{ shippingAddressForm.errors.shipping_city }}</span>
                         </label>
 
                         <label class="block md:col-span-2">
@@ -332,7 +332,7 @@ defineProps({
                 <div class="w-full max-w-lg rounded-lg border border-border bg-card p-5 shadow-2xl">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-red-300">Abo-Anfrage abbrechen</p>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Abo-Anfrage abbrechen</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ cancelSubscriptionModal.subscription?.plan?.name }}</h2>
                             <p class="mt-2 text-sm leading-6 text-secondary">
                                 Die Anfrage wird beendet und der Kunde bekommt eine In-App-Benachrichtigung.
@@ -357,7 +357,7 @@ defineProps({
                         <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted" @click="closeCancelSubscriptionModal">
                             Zurück
                         </button>
-                        <button type="button" class="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500/90" @click="cancelSubscription">
+                        <button type="button" class="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-black hover:bg-red-500/90" @click="cancelSubscription">
                             Anfrage abbrechen
                         </button>
                     </div>
@@ -370,7 +370,7 @@ defineProps({
                 <div class="w-full max-w-lg rounded-lg border border-border bg-card p-5 shadow-2xl">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-red-300">Outfit-Abo löschen</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Outfit-Abo löschen</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ deleteSubscriptionModal.subscription?.plan?.name }}</h2>
                             <p class="mt-2 text-sm leading-6 text-secondary">
                             Das Abo von {{ deleteSubscriptionModal.subscription?.user?.name || 'diesem Kunden' }} wird dauerhaft entfernt. Zugehörige Lieferungen werden ebenfalls gelöscht.
@@ -396,7 +396,7 @@ defineProps({
                         </button>
                         <button
                             type="button"
-                            class="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500/90 disabled:opacity-50"
+                            class="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-black hover:bg-red-500/90 disabled:opacity-50"
                             :disabled="deleteSubscriptionModal.confirmation !== 'delete'"
                             @click="deleteSubscription"
                         >

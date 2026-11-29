@@ -20,7 +20,7 @@ const logout = () => router.post(route('logout'))
             <div class="mx-auto h-24 w-24">
                 <AuthenticationCardLogo />
             </div>
-            <p class="mt-6 text-xs font-semibold uppercase tracking-wide text-danger">{{ $t('Konto vorübergehend gesperrt') }}</p>
+            <p class="mt-6 text-xs font-semibold uppercase tracking-wide text-readable-red">{{ $t('Konto vorübergehend gesperrt') }}</p>
             <h1 class="mt-2 text-3xl font-bold text-primary">{{ $t('Airmius schützt die Community') }}</h1>
             <p class="mt-4 text-sm leading-6 text-secondary">
                 {{ $t('Dein Konto wurde wegen wiederholter oder schwerer Regelverstöße automatisch eingeschränkt. Ein zuständiges Teammitglied kann den Fall prüfen.') }}
@@ -51,7 +51,7 @@ const logout = () => router.post(route('logout'))
                     <i class="las la-times text-xl"></i>
                 </button>
 
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ $t('Support') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ $t('Support') }}</p>
                 <h2 class="mt-2 pr-8 text-2xl font-bold text-primary">{{ $t('Sperre prüfen lassen') }}</h2>
                 <p class="mt-3 text-sm leading-6 text-secondary">
                     {{ $t('Wenn du glaubst, dass die Sperre falsch ist, kontaktiere den Support mit einer kurzen Erklärung. Bitte nenne deine Konto-E-Mail und beschreibe, was passiert ist.') }}

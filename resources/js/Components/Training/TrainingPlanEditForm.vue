@@ -96,17 +96,17 @@ const { t } = useI18n()
             <p class="mt-1 text-xs text-secondary">{{ t('training_workspace.plan_audience.intro') }}</p>
 
             <div class="mt-3 grid gap-2 md:grid-cols-3">
-                <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.target_type === 'self' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('self', form)">
+                <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.target_type === 'self' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('self', form)">
                     <i class="las la-user text-lg"></i>
                     <span class="mt-1 block text-sm font-semibold">{{ t('training_workspace.plan_audience.self_title') }}</span>
                     <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.self_hint') }}</span>
                 </button>
-                <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.target_type === 'private' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('private', form)">
+                <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.target_type === 'private' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('private', form)">
                     <i class="las la-user-friends text-lg"></i>
                     <span class="mt-1 block text-sm font-semibold">{{ t('training_workspace.plan_audience.private_title') }}</span>
                     <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.private_hint') }}</span>
                 </button>
-                <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.target_type === 'team' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('team', form)">
+                <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.target_type === 'team' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('team', form)">
                     <i class="las la-users text-lg"></i>
                     <span class="mt-1 block text-sm font-semibold">{{ t('training_workspace.plan_audience.team_title') }}</span>
                     <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.team_hint') }}</span>
@@ -140,11 +140,11 @@ const { t } = useI18n()
                 </label>
 
                 <div v-if="form.team_id" class="mt-4 grid gap-2 sm:grid-cols-2">
-                    <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.team_mode === 'all' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTeamMode('all', form)">
+                    <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.team_mode === 'all' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTeamMode('all', form)">
                         <span class="block text-sm font-semibold">{{ t('training_workspace.plan_audience.all_title') }}</span>
                         <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.all_hint') }}</span>
                     </button>
-                    <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.team_mode === 'individual' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTeamMode('individual', form)">
+                    <button type="button" class="rounded-xl border p-3 text-start transition" :class="form.team_mode === 'individual' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTeamMode('individual', form)">
                         <span class="block text-sm font-semibold">{{ t('training_workspace.plan_audience.individual_title') }}</span>
                         <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.individual_hint') }}</span>
                     </button>

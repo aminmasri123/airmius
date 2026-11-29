@@ -78,9 +78,9 @@ export function useEventsWorkspace(props) {
     }
 
     const rsvpOptions = [
-        { value: 'yes', label: 'events.rsvp.yes', active: 'border-air-green bg-air-green/15 text-air-green' },
-        { value: 'maybe', label: 'events.rsvp.maybe', active: 'border-air-blue bg-air-blue/15 text-air-blue' },
-        { value: 'no', label: 'events.rsvp.no', active: 'border-error bg-error/15 text-error' },
+        { value: 'yes', label: 'events.rsvp.yes', active: 'border-air-green bg-air-green/15 text-readable-emerald' },
+        { value: 'maybe', label: 'events.rsvp.maybe', active: 'border-air-blue bg-air-blue/15 text-readable-accent' },
+        { value: 'no', label: 'events.rsvp.no', active: 'border-error bg-error/15 text-readable-red' },
     ]
 
     const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'

@@ -87,7 +87,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
             >
                 <input
                     type="checkbox"
-                    class="mt-0.5 rounded border-border bg-inputBg text-buttonPrimary"
+                    class="mt-0.5 rounded border-border bg-inputBg text-readable-accent"
                     :checked="selectedValues.has(String(option[valueKey]))"
                     @change="toggle(option)"
                 />

@@ -25,7 +25,7 @@ function changeGroup(event) {
                 <option value="">{{ translate(buyer ? 'Alle Hauptkategorien' : 'Hauptkategorie wählen') }}</option>
                 <option v-for="(group, key) in taxonomy.groups" :key="key" :value="key">{{ translate(group.label) }}</option>
             </select>
-            <span v-if="form.errors?.catalog_group" class="text-sm text-error">{{ form.errors.catalog_group }}</span>
+            <span v-if="form.errors?.catalog_group" class="text-sm text-readable-red">{{ form.errors.catalog_group }}</span>
         </label>
         <label class="grid gap-1 text-sm font-semibold text-primary">
             {{ translate('Unterkategorie') }}
@@ -33,7 +33,7 @@ function changeGroup(event) {
                 <option value="">{{ translate(buyer ? 'Alle Unterkategorien' : 'Unterkategorie wählen') }}</option>
                 <option v-for="(label, key) in children" :key="key" :value="key">{{ translate(label) }}</option>
             </select>
-            <span v-if="form.errors?.catalog_subcategory" class="text-sm text-error">{{ form.errors.catalog_subcategory }}</span>
+            <span v-if="form.errors?.catalog_subcategory" class="text-sm text-readable-red">{{ form.errors.catalog_subcategory }}</span>
         </label>
         <label v-if="buyer" class="grid gap-1 text-sm font-semibold text-primary sm:col-span-2">
             {{ translate('Sportart') }}
@@ -50,7 +50,7 @@ function changeGroup(event) {
                     {{ translate(label) }}
                 </label>
             </div>
-            <p v-if="form.errors?.sports" class="text-sm text-error">{{ form.errors.sports }}</p>
+            <p v-if="form.errors?.sports" class="text-sm text-readable-red">{{ form.errors.sports }}</p>
         </fieldset>
     </div>
 </template>

@@ -23,48 +23,48 @@ defineProps({
                 v-if="addressNotice"
                 class="md:col-span-2 rounded-lg border px-4 py-3 text-sm"
                 :class="addressNotice.type === 'success'
-                    ? 'border-success/30 bg-success/10 text-success'
-                    : 'border-error/30 bg-error/10 text-error'"
+                    ? 'border-success/30 bg-success/10 text-readable-emerald'
+                    : 'border-error/30 bg-error/10 text-readable-red'"
             >
                 {{ addressNotice.message }}
             </div>
 
             <div>
                 <label class="text-sm font-semibold text-primary">
-                    {{ settingsText('address.country', 'Land') }} <span class="text-error">*</span>
+                    {{ settingsText('address.country', 'Land') }} <span class="text-readable-red">*</span>
                 </label>
                 <CountrySelect v-model="form.country" required :label="settingsText('address.country', 'Land')" />
-                <p v-if="form.errors.country" class="mt-1 text-sm text-error">{{ form.errors.country }}</p>
+                <p v-if="form.errors.country" class="mt-1 text-sm text-readable-red">{{ form.errors.country }}</p>
             </div>
 
             <div>
                 <label class="text-sm font-semibold text-primary">{{ settingsText('address.city', 'Stadt') }}</label>
                 <input v-model="form.city" class="input" />
-                <p v-if="form.errors.city" class="mt-1 text-sm text-error">{{ form.errors.city }}</p>
+                <p v-if="form.errors.city" class="mt-1 text-sm text-readable-red">{{ form.errors.city }}</p>
             </div>
 
             <div>
                 <label class="text-sm font-semibold text-primary">{{ settingsText('address.postal_code', 'PLZ') }}</label>
                 <input v-model="form.postal_code" class="input" />
-                <p v-if="form.errors.postal_code" class="mt-1 text-sm text-error">{{ form.errors.postal_code }}</p>
+                <p v-if="form.errors.postal_code" class="mt-1 text-sm text-readable-red">{{ form.errors.postal_code }}</p>
             </div>
 
             <div>
                 <label class="text-sm font-semibold text-primary">{{ settingsText('address.state', 'Bundesland') }}</label>
                 <input v-model="form.state" class="input" />
-                <p v-if="form.errors.state" class="mt-1 text-sm text-error">{{ form.errors.state }}</p>
+                <p v-if="form.errors.state" class="mt-1 text-sm text-readable-red">{{ form.errors.state }}</p>
             </div>
 
             <div>
                 <label class="text-sm font-semibold text-primary">{{ settingsText('address.street', 'Straße') }}</label>
                 <input v-model="form.street" class="input" />
-                <p v-if="form.errors.street" class="mt-1 text-sm text-error">{{ form.errors.street }}</p>
+                <p v-if="form.errors.street" class="mt-1 text-sm text-readable-red">{{ form.errors.street }}</p>
             </div>
 
             <div>
                 <label class="text-sm font-semibold text-primary">{{ settingsText('address.house_number', 'Hausnummer') }}</label>
                 <input v-model="form.house_number" class="input" />
-                <p v-if="form.errors.house_number" class="mt-1 text-sm text-error">{{ form.errors.house_number }}</p>
+                <p v-if="form.errors.house_number" class="mt-1 text-sm text-readable-red">{{ form.errors.house_number }}</p>
             </div>
 
             <div class="mt-4 border-t border-border pt-5 md:col-span-2">
@@ -91,7 +91,7 @@ defineProps({
                 <p class="mt-1 text-xs text-secondary">
                     {{ settingsText('address.event_zone_help', 'Aktuell adressbasiert über PLZ/Stadt/Vereinsadresse.') }}
                 </p>
-                <p v-if="form.errors.event_radius_km" class="mt-1 text-sm text-error">{{ form.errors.event_radius_km }}</p>
+                <p v-if="form.errors.event_radius_km" class="mt-1 text-sm text-readable-red">{{ form.errors.event_radius_km }}</p>
             </div>
 
             <div class="md:col-span-2">
@@ -111,7 +111,7 @@ defineProps({
                         <span class="text-xs">{{ sport.category || settingsText('address.sport_fallback', 'Sport') }}</span>
                     </button>
                 </div>
-                <p v-if="form.errors.event_default_sport_ids" class="mt-1 text-sm text-error">{{ form.errors.event_default_sport_ids }}</p>
+                <p v-if="form.errors.event_default_sport_ids" class="mt-1 text-sm text-readable-red">{{ form.errors.event_default_sport_ids }}</p>
             </div>
 
             <div class="md:col-span-2">

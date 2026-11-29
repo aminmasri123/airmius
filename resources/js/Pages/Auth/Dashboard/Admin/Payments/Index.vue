@@ -104,7 +104,7 @@ const methodLabel = (method) => tx(`admin_finance.method.${method}`, method || '
         <section class="surface-card p-5">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('admin_finance.eyebrow', 'Finanzen') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('admin_finance.eyebrow', 'Finanzen') }}</p>
                     <h1 class="mt-1 text-2xl font-bold text-primary">{{ tx('admin_finance.payments_title', 'Zahlungen') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm text-secondary">
                         {{ tx('admin_finance.payments_intro', 'Alle erfassten Vereins- und Plattformzahlungen an einem Ort.') }}
@@ -159,7 +159,7 @@ const methodLabel = (method) => tx(`admin_finance.method.${method}`, method || '
                         <option value="">Verein wählen</option>
                         <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                     </select>
-                    <p v-if="form.errors.club_id" class="mt-1 text-xs text-error">{{ form.errors.club_id }}</p>
+                    <p v-if="form.errors.club_id" class="mt-1 text-xs text-readable-red">{{ form.errors.club_id }}</p>
                 </label>
 
                 <label class="block">
@@ -168,7 +168,7 @@ const methodLabel = (method) => tx(`admin_finance.method.${method}`, method || '
                         <option value="">Nutzer wählen</option>
                         <option v-for="user in users" :key="user.id" :value="user.id">{{ userLabel(user) }}</option>
                     </select>
-                    <p v-if="form.errors.user_id" class="mt-1 text-xs text-error">{{ form.errors.user_id }}</p>
+                    <p v-if="form.errors.user_id" class="mt-1 text-xs text-readable-red">{{ form.errors.user_id }}</p>
                 </label>
 
                 <label class="block md:col-span-2">
@@ -177,13 +177,13 @@ const methodLabel = (method) => tx(`admin_finance.method.${method}`, method || '
                         <option value="">Keine Rechnung zuordnen</option>
                         <option v-for="invoice in invoices" :key="invoice.id" :value="invoice.id">{{ invoiceLabel(invoice) }}</option>
                     </select>
-                    <p v-if="form.errors.invoice_id" class="mt-1 text-xs text-error">{{ form.errors.invoice_id }}</p>
+                    <p v-if="form.errors.invoice_id" class="mt-1 text-xs text-readable-red">{{ form.errors.invoice_id }}</p>
                 </label>
 
                 <label class="block">
                     <span class="text-sm font-semibold text-primary">Betrag EUR</span>
                     <input v-model="form.amount" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" min="0.01" step="0.01" type="number" required>
-                    <p v-if="form.errors.amount" class="mt-1 text-xs text-error">{{ form.errors.amount }}</p>
+                    <p v-if="form.errors.amount" class="mt-1 text-xs text-readable-red">{{ form.errors.amount }}</p>
                 </label>
 
                 <label class="block">
@@ -195,7 +195,7 @@ const methodLabel = (method) => tx(`admin_finance.method.${method}`, method || '
                         <option value="failed">Fehlgeschlagen</option>
                         <option value="cancelled">Storniert</option>
                     </select>
-                    <p v-if="form.errors.status" class="mt-1 text-xs text-error">{{ form.errors.status }}</p>
+                    <p v-if="form.errors.status" class="mt-1 text-xs text-readable-red">{{ form.errors.status }}</p>
                 </label>
 
                 <label class="block">
@@ -208,25 +208,25 @@ const methodLabel = (method) => tx(`admin_finance.method.${method}`, method || '
                         <option value="stripe">{{ t('Stripe') }}</option>
                         <option value="manual">Manuell</option>
                     </select>
-                    <p v-if="form.errors.method" class="mt-1 text-xs text-error">{{ form.errors.method }}</p>
+                    <p v-if="form.errors.method" class="mt-1 text-xs text-readable-red">{{ form.errors.method }}</p>
                 </label>
 
                 <label class="block">
                     <span class="text-sm font-semibold text-primary">Bezahlt am</span>
                     <input v-model="form.paid_at" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" type="date">
-                    <p v-if="form.errors.paid_at" class="mt-1 text-xs text-error">{{ form.errors.paid_at }}</p>
+                    <p v-if="form.errors.paid_at" class="mt-1 text-xs text-readable-red">{{ form.errors.paid_at }}</p>
                 </label>
 
                 <label class="block md:col-span-2">
                     <span class="text-sm font-semibold text-primary">Referenz</span>
                     <input v-model="form.reference" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Verwendungszweck, Transaktions-ID oder Buchungsvermerk">
-                    <p v-if="form.errors.reference" class="mt-1 text-xs text-error">{{ form.errors.reference }}</p>
+                    <p v-if="form.errors.reference" class="mt-1 text-xs text-readable-red">{{ form.errors.reference }}</p>
                 </label>
 
                 <label class="block md:col-span-2">
                     <span class="text-sm font-semibold text-primary">Notiz</span>
                     <textarea v-model="form.notes" class="mt-1 min-h-24 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Optionale interne Notiz"></textarea>
-                    <p v-if="form.errors.notes" class="mt-1 text-xs text-error">{{ form.errors.notes }}</p>
+                    <p v-if="form.errors.notes" class="mt-1 text-xs text-readable-red">{{ form.errors.notes }}</p>
                 </label>
             </div>
         </form>

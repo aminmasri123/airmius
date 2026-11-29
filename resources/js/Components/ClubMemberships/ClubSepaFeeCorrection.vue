@@ -57,7 +57,7 @@ function save() { if (props.available && props.canManage && !props.disabled) ret
                 </template>
                 <button v-if="state.request" type="button" :disabled="state.busy || disabled" class="ml-2 rounded border border-border px-3 py-2" @click="emit('saved')">{{ c('reload') }}</button>
             </form>
-            <p v-if="state.error" role="alert" class="text-error">{{ state.error }}</p>
+            <p v-if="state.error" role="alert" class="text-readable-red">{{ state.error }}</p>
         </details>
     </section>
 </template>

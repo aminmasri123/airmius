@@ -28,7 +28,7 @@ defineEmits(['close'])
                 class="mt-1 w-full resize-none rounded-lg border border-border bg-inputBg px-3 py-3 text-primary placeholder-secondary focus:border-borderHover focus:ring-borderHover"
                 placeholder="Optionaler Grund"
             />
-            <p v-if="cancelForm.errors.reason" class="mt-1 text-sm text-error">{{ cancelForm.errors.reason }}</p>
+            <p v-if="cancelForm.errors.reason" class="mt-1 text-sm text-readable-red">{{ cancelForm.errors.reason }}</p>
 
             <div class="mt-5 flex justify-end gap-3">
                 <button type="button" class="rounded-lg border border-border px-4 py-2 text-primary hover:bg-muted" @click="$emit('close')">

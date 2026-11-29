@@ -267,7 +267,7 @@ const checkoutCart = async () => {
 
             <section class="mx-auto max-w-7xl px-4 py-5">
                 <div class="rounded bg-card p-5 shadow-sm">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ $t("Marketplace") }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ $t("Marketplace") }}</p>
                     <div class="mt-1 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                         <div>
                             <h1 class="font-heading text-3xl font-900 text-primary">{{ $t("Warenkorb") }}</h1>
@@ -294,7 +294,7 @@ const checkoutCart = async () => {
                             <Link :href="item.product?.show_url || route('auth.commerce.products.show', item.product?.id)" class="block overflow-hidden rounded border border-border bg-inputBg">
                                 <img v-if="item.product?.image_url" :src="item.product.image_url" :alt="item.product.title" width="192" height="192" loading="lazy" decoding="async" class="aspect-square h-full w-full object-cover">
                                 <div v-else class="flex aspect-square items-center justify-center">
-                                    <i class="las la-store text-4xl text-buttonPrimary"></i>
+                                    <i class="las la-store text-4xl text-readable-accent"></i>
                                 </div>
                             </Link>
 
@@ -303,11 +303,11 @@ const checkoutCart = async () => {
                                     <span class="rounded-full bg-muted px-2.5 py-1 text-xs font-bold uppercase text-secondary">{{ item.product?.category || $t('Produkt') }}</span>
                                     <span v-if="item.product?.sku" class="text-xs text-secondary">{{ $t('Art.-Nr.') }} {{ item.product.sku }}</span>
                                 </div>
-                                <Link :href="item.product?.show_url || route('auth.commerce.products.show', item.product?.id)" class="mt-2 block break-words text-base font-black text-primary hover:text-buttonPrimary">
+                                <Link :href="item.product?.show_url || route('auth.commerce.products.show', item.product?.id)" class="mt-2 block break-words text-base font-black text-primary hover:text-readable-accent">
                                     {{ item.product?.title }}
                                 </Link>
                                 <p class="mt-1 line-clamp-2 text-sm text-secondary">{{ item.product?.description }}</p>
-                                <p class="mt-2 text-xs font-bold text-success">{{ $t('Verfügbar:') }} {{ item.product?.stock_quantity }} {{ $t('Stück') }}</p>
+                                <p class="mt-2 text-xs font-bold text-readable-emerald">{{ $t('Verfügbar:') }} {{ item.product?.stock_quantity }} {{ $t('Stück') }}</p>
                             </div>
 
                             <div>
@@ -325,7 +325,7 @@ const checkoutCart = async () => {
 
                             <div class="flex items-center justify-between gap-3 md:block md:text-right">
                                 <p class="text-lg font-black text-primary">{{ formatMoney(item.line_total_cents, item.product?.currency || localCart.summary?.currency || 'EUR') }}</p>
-                                <button class="mt-0 rounded border border-error/40 px-3 py-2 text-xs font-bold text-error hover:bg-error/10 disabled:opacity-50 md:mt-3" :disabled="Boolean(cartAction)" :aria-busy="cartAction === `remove:${item.id}`" @click="removeCartItem(item)">
+                                <button class="mt-0 rounded border border-error/40 px-3 py-2 text-xs font-bold text-readable-red hover:bg-error/10 disabled:opacity-50 md:mt-3" :disabled="Boolean(cartAction)" :aria-busy="cartAction === `remove:${item.id}`" @click="removeCartItem(item)">
                                     {{ cartAction === `remove:${item.id}` ? $t('Wird entfernt...') : $t("Entfernen") }}
                                 </button>
                             </div>
@@ -411,18 +411,18 @@ const checkoutCart = async () => {
                         <input v-model="cartCheckoutForm.accepted_terms" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
                         <span>
                             {{ $t("Ich akzeptiere") }}
-                            <Link :href="route('terms.show')" target="_blank" rel="noopener noreferrer" class="font-semibold text-air-blue underline underline-offset-2" @click.stop>{{ $t("AGB") }}</Link>
+                            <Link :href="route('terms.show')" target="_blank" rel="noopener noreferrer" class="font-semibold text-readable-accent underline underline-offset-2" @click.stop>{{ $t("AGB") }}</Link>
                             {{ $t("und") }}
-                            <Link :href="route('legal.withdrawal')" target="_blank" rel="noopener noreferrer" class="font-semibold text-air-blue underline underline-offset-2" @click.stop>{{ $t("Widerrufshinweise") }}</Link>.
+                            <Link :href="route('legal.withdrawal')" target="_blank" rel="noopener noreferrer" class="font-semibold text-readable-accent underline underline-offset-2" @click.stop>{{ $t("Widerrufshinweise") }}</Link>.
                         </span>
                     </label>
-                    <p v-if="cartCheckoutForm.errors.accepted_terms" class="mt-2 rounded border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error">
+                    <p v-if="cartCheckoutForm.errors.accepted_terms" class="mt-2 rounded border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red">
                         {{ cartCheckoutForm.errors.accepted_terms }}
                     </p>
-                    <p v-if="cartFeedback" class="mt-2 rounded border px-3 py-2 text-sm font-semibold" :class="cartFeedback.type === 'success' ? 'border-success/30 bg-success/10 text-success' : 'border-error/30 bg-error/10 text-error'" role="status" aria-live="polite">
+                    <p v-if="cartFeedback" class="mt-2 rounded border px-3 py-2 text-sm font-semibold" :class="cartFeedback.type === 'success' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-error/30 bg-error/10 text-readable-red'" role="status" aria-live="polite">
                         {{ cartFeedback.message }}
                     </p>
-                    <p v-else-if="checkoutError" class="mt-2 rounded border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error">
+                    <p v-else-if="checkoutError" class="mt-2 rounded border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red">
                         {{ checkoutError }}
                     </p>
 
@@ -435,7 +435,7 @@ const checkoutCart = async () => {
             <section v-else class="mx-auto max-w-7xl px-4">
                 <div class="grid gap-4 rounded bg-card p-10 text-center shadow-sm">
                     <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-border bg-bg">
-                        <i class="las la-shopping-bag text-3xl text-buttonPrimary"></i>
+                        <i class="las la-shopping-bag text-3xl text-readable-accent"></i>
                     </div>
                     <div>
                         <h2 class="text-xl font-black text-primary">{{ $t("Dein Warenkorb ist leer") }}</h2>

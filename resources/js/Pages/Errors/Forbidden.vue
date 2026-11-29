@@ -28,11 +28,11 @@ defineProps({
 
     <div class="flex min-h-[70vh] items-center justify-center px-4 py-10">
         <section class="w-full max-w-2xl rounded-2xl border border-border bg-card p-8 text-center shadow-xl">
-            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-warning/15 text-warning">
+            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-warning/15 text-readable-amber">
                 <i class="las la-lock text-4xl"></i>
             </div>
 
-            <p class="mt-6 text-sm font-semibold uppercase tracking-wide text-warning">
+            <p class="mt-6 text-sm font-semibold uppercase tracking-wide text-readable-amber">
                 {{ status }}
             </p>
 

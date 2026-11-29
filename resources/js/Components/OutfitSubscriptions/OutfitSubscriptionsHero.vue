@@ -60,7 +60,7 @@ defineProps({
                     </div>
                     <div class="rounded-lg border border-border bg-inputBg p-4">
                         <p class="text-xs uppercase text-secondary">Style-Profil</p>
-                        <p class="mt-2 text-lg font-bold" :class="hasStyleProfile ? 'text-success' : 'text-warning'">
+                        <p class="mt-2 text-lg font-bold" :class="hasStyleProfile ? 'text-readable-emerald' : 'text-readable-amber'">
                             {{ hasStyleProfile ? 'Bereit' : 'Noch offen' }}
                         </p>
                     </div>

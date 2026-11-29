@@ -55,9 +55,9 @@ const statusOptions = [
     'rejected',
 ]
 const statusClass = (status) => ({
-    verified: 'border-success/30 bg-success/10 text-success',
-    pending_verification: 'border-warning/30 bg-warning/10 text-warning',
-    rejected: 'border-error/30 bg-error/10 text-error',
+    verified: 'border-success/30 bg-success/10 text-readable-emerald',
+    pending_verification: 'border-warning/30 bg-warning/10 text-readable-amber',
+    rejected: 'border-error/30 bg-error/10 text-readable-red',
 }[status] || 'border-border bg-muted text-secondary')
 
 const dateLabel = (value) => {
@@ -189,7 +189,7 @@ const changeVerificationStatus = async (club, nextStatus, event = null) => {
         <section class="surface-card p-5">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase text-air-blue">{{ t('admin_clubs.eyebrow') }}</p>
+                    <p class="text-xs font-semibold uppercase text-readable-accent">{{ t('admin_clubs.eyebrow') }}</p>
                     <h1 class="mt-1 text-2xl font-bold text-primary">{{ t('admin_clubs.title') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm text-secondary">{{ t('admin_clubs.intro') }}</p>
                 </div>
@@ -210,11 +210,11 @@ const changeVerificationStatus = async (club, nextStatus, event = null) => {
             </div>
             <div class="p-4">
                 <p class="text-xs font-semibold uppercase text-secondary">{{ t('admin_clubs.summary.verified') }}</p>
-                <p class="mt-1 text-2xl font-bold text-success">{{ summary.verified || 0 }}</p>
+                <p class="mt-1 text-2xl font-bold text-readable-emerald">{{ summary.verified || 0 }}</p>
             </div>
             <div class="p-4">
                 <p class="text-xs font-semibold uppercase text-secondary">{{ t('admin_clubs.summary.pending') }}</p>
-                <p class="mt-1 text-2xl font-bold text-warning">{{ summary.pending || 0 }}</p>
+                <p class="mt-1 text-2xl font-bold text-readable-amber">{{ summary.pending || 0 }}</p>
             </div>
             <div class="p-4">
                 <p class="text-xs font-semibold uppercase text-secondary">{{ t('admin_clubs.summary.unlisted') }}</p>
@@ -225,7 +225,7 @@ const changeVerificationStatus = async (club, nextStatus, event = null) => {
         <div
             v-if="notice"
             class="rounded-lg border px-4 py-3 text-sm"
-            :class="notice.type === 'success' ? 'border-success/30 bg-success/10 text-success' : 'border-error/30 bg-error/10 text-error'"
+            :class="notice.type === 'success' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-error/30 bg-error/10 text-readable-red'"
             role="status"
         >
             {{ notice.message }}
@@ -279,7 +279,7 @@ const changeVerificationStatus = async (club, nextStatus, event = null) => {
                     <tbody class="divide-y divide-border">
                         <tr v-for="club in clubs.data" :key="club.id" class="hover:bg-muted/40">
                             <td class="px-5 py-4">
-                                <Link :href="route('admin.clubs.show', club.id)" class="font-semibold text-air-blue">{{ club.name }} →</Link>
+                                <Link :href="route('admin.clubs.show', club.id)" class="font-semibold text-readable-accent">{{ club.name }} →</Link>
                                 <p class="mt-1 text-xs text-secondary">
                                     {{ [club.city, club.country].filter(Boolean).join(', ') || '-' }} · {{ t('admin_clubs.created', { date: dateLabel(club.created_at) }) }}
                                 </p>
@@ -338,7 +338,7 @@ const changeVerificationStatus = async (club, nextStatus, event = null) => {
                                     <button
                                         v-if="canDeleteClubs"
                                         type="button"
-                                        class="inline-flex size-10 items-center justify-center rounded-lg border border-error/40 text-error hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-50"
+                                        class="inline-flex size-10 items-center justify-center rounded-lg border border-error/40 text-readable-red hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-50"
                                         :disabled="deletingClubId === club.id"
                                         :aria-label="t('admin_clubs.actions.delete')"
                                         :title="t('admin_clubs.actions.delete')"
@@ -357,7 +357,7 @@ const changeVerificationStatus = async (club, nextStatus, event = null) => {
                 <article v-for="club in clubs.data" :key="club.id" class="space-y-4 p-4">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <Link :href="route('admin.clubs.show', club.id)" class="truncate font-semibold text-air-blue">{{ club.name }} →</Link>
+                            <Link :href="route('admin.clubs.show', club.id)" class="truncate font-semibold text-readable-accent">{{ club.name }} →</Link>
                             <p class="mt-1 text-xs text-secondary">{{ [club.city, club.country].filter(Boolean).join(', ') || '-' }}</p>
                         </div>
                         <label class="sr-only" :for="`club-mobile-status-${club.id}`">{{ t('admin_clubs.status_change.select_label') }}</label>
@@ -419,7 +419,7 @@ const changeVerificationStatus = async (club, nextStatus, event = null) => {
                         <button
                             v-if="canDeleteClubs"
                             type="button"
-                            class="inline-flex size-10 items-center justify-center rounded-lg border border-error/40 text-error disabled:opacity-50"
+                            class="inline-flex size-10 items-center justify-center rounded-lg border border-error/40 text-readable-red disabled:opacity-50"
                             :disabled="deletingClubId === club.id"
                             :aria-label="t('admin_clubs.actions.delete')"
                             :title="t('admin_clubs.actions.delete')"

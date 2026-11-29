@@ -39,7 +39,7 @@ defineProps({
                 :class="createStep === step.number
                     ? 'bg-buttonPrimary text-buttonTextPrimary'
                     : createStep > step.number
-                        ? 'bg-air-green/15 text-air-green'
+                        ? 'bg-air-green/15 text-readable-emerald'
                         : 'bg-inputBg text-secondary'"
                 :disabled="!canEnterStep(step.number)"
                 @click="goToStep(step.number)"

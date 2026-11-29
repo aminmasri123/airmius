@@ -160,8 +160,8 @@ const selectedCountForGroup = (group) => {
                 v-if="notice"
                 class="rounded-lg border px-4 py-3 text-sm"
                 :class="notice.type === 'success'
-                    ? 'border-success/30 bg-success/10 text-success'
-                    : 'border-error/30 bg-error/10 text-error'"
+                    ? 'border-success/30 bg-success/10 text-readable-emerald'
+                    : 'border-error/30 bg-error/10 text-readable-red'"
             >
                 {{ notice.message }}
             </div>
@@ -239,7 +239,7 @@ const selectedCountForGroup = (group) => {
                                 type="text"
                                 class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"
                             >
-                            <div v-if="roleForm.errors.description" class="mt-1 text-sm text-error">{{ roleForm.errors.description }}</div>
+                            <div v-if="roleForm.errors.description" class="mt-1 text-sm text-readable-red">{{ roleForm.errors.description }}</div>
                         </div>
 
                         <div class="rounded-lg border border-border bg-inputBg p-3">
@@ -313,7 +313,7 @@ const selectedCountForGroup = (group) => {
                                     </button>
                                 </div>
                             </div>
-                            <div v-if="roleForm.errors.permissions" class="text-sm text-error">{{ roleForm.errors.permissions }}</div>
+                            <div v-if="roleForm.errors.permissions" class="text-sm text-readable-red">{{ roleForm.errors.permissions }}</div>
                         </div>
                     </div>
                 </section>
@@ -329,7 +329,7 @@ const selectedCountForGroup = (group) => {
                             placeholder="z.B. sport_director"
                             class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"
                         >
-                        <div v-if="createRoleForm.errors.name" class="text-sm text-error">{{ createRoleForm.errors.name }}</div>
+                        <div v-if="createRoleForm.errors.name" class="text-sm text-readable-red">{{ createRoleForm.errors.name }}</div>
 
                         <input
                             v-model="createRoleForm.description"
@@ -337,7 +337,7 @@ const selectedCountForGroup = (group) => {
                             :placeholder="$t('common.description')"
                             class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"
                         >
-                        <div v-if="createRoleForm.errors.description" class="text-sm text-error">{{ createRoleForm.errors.description }}</div>
+                        <div v-if="createRoleForm.errors.description" class="text-sm text-readable-red">{{ createRoleForm.errors.description }}</div>
 
                         <button type="submit" class="rounded bg-buttonPrimary px-4 py-2 text-sm text-buttonTextPrimary hover:bg-primary/80 disabled:opacity-50" :disabled="createRoleForm.processing">
                             {{ $t('roles.create_role') }}
@@ -354,7 +354,7 @@ const selectedCountForGroup = (group) => {
                             placeholder="z.B. reports.view"
                             class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"
                         >
-                        <div v-if="createPermissionForm.errors.name" class="text-sm text-error">{{ createPermissionForm.errors.name }}</div>
+                        <div v-if="createPermissionForm.errors.name" class="text-sm text-readable-red">{{ createPermissionForm.errors.name }}</div>
 
                         <input
                             v-model="createPermissionForm.description"
@@ -362,7 +362,7 @@ const selectedCountForGroup = (group) => {
                             :placeholder="$t('common.description')"
                             class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"
                         >
-                        <div v-if="createPermissionForm.errors.description" class="text-sm text-error">{{ createPermissionForm.errors.description }}</div>
+                        <div v-if="createPermissionForm.errors.description" class="text-sm text-readable-red">{{ createPermissionForm.errors.description }}</div>
 
                         <button type="submit" class="rounded bg-buttonPrimary px-4 py-2 text-sm text-buttonTextPrimary hover:bg-primary/80 disabled:opacity-50" :disabled="createPermissionForm.processing">
                             {{ $t('roles.create_permission') }}

@@ -30,7 +30,7 @@ const { t } = useI18n()
 
         <main id="main-content" class="px-4 pb-16 pt-36 md:pt-44" tabindex="-1">
             <section class="mx-auto max-w-6xl overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-card via-card to-buttonPrimary/10 p-6 md:p-10">
-                <p class="text-xs font-black uppercase tracking-[0.2em] text-buttonPrimary">{{ t('public_discovery.cities.eyebrow') }}</p>
+                <p class="text-xs font-black uppercase tracking-[0.2em] text-readable-accent">{{ t('public_discovery.cities.eyebrow') }}</p>
                 <h1 class="mt-3 max-w-4xl font-heading text-4xl font-black leading-tight sm:text-5xl">{{ t('public_discovery.cities.title') }}</h1>
                 <p class="mt-4 max-w-3xl text-base leading-7 text-secondary">{{ t('public_discovery.cities.subtitle') }}</p>
             </section>
@@ -45,9 +45,9 @@ const { t } = useI18n()
                     <div class="flex items-start justify-between gap-4">
                         <div>
                             <p class="text-xs font-bold uppercase tracking-wide text-secondary">{{ city.country || t('public_discovery.common.country_open') }}</p>
-                            <h2 class="mt-1 text-2xl font-black text-primary group-hover:text-buttonPrimary">{{ city.name }}</h2>
+                            <h2 class="mt-1 text-2xl font-black text-primary group-hover:text-readable-accent">{{ city.name }}</h2>
                         </div>
-                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-buttonPrimary/10 text-buttonPrimary">
+                        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-buttonPrimary/10 text-readable-accent">
                             <i class="las la-map-marker-alt text-2xl" aria-hidden="true"></i>
                         </span>
                     </div>
@@ -61,7 +61,7 @@ const { t } = useI18n()
                             <p class="mt-1 text-xl font-black">{{ city.events_count }}</p>
                         </div>
                     </div>
-                    <p class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-buttonPrimary">
+                    <p class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-readable-accent">
                         {{ t('public_discovery.common.view_details') }}
                         <i class="las la-arrow-right rtl:rotate-180" aria-hidden="true"></i>
                     </p>

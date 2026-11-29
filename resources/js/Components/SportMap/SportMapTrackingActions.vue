@@ -36,11 +36,11 @@ const props = defineProps({
     },
     pauseButtonClass: {
         type: [String, Array, Object],
-        default: 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-amber-200',
+        default: 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-readable-amber',
     },
     saveButtonClass: {
         type: [String, Array, Object],
-        default: 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-emerald-200 disabled:opacity-50',
+        default: 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-readable-emerald disabled:opacity-50',
     },
     secondaryGridClass: {
         type: [String, Array, Object],

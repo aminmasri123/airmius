@@ -130,10 +130,10 @@ const submit = () => {
                 >
                     {{ $t(emailSent ? 'Neuen E-Mail-Code senden' : 'Code per E-Mail senden') }}
                 </button>
-                <p v-if="emailSent" class="mb-3 text-sm text-green-700">
+                <p v-if="emailSent" class="mb-3 text-sm text-readable-green">
                     {{ $t('Der Code wurde gesendet und ist 10 Minuten gültig.') }}
                 </p>
-                <p v-if="emailError" class="mb-3 text-sm text-red-600">{{ emailError }}</p>
+                <p v-if="emailError" class="mb-3 text-sm text-readable-red">{{ emailError }}</p>
                 <InputLabel for="email_code" :value="$t('E-Mail-Code')" />
                 <TextInput
                     id="email_code"

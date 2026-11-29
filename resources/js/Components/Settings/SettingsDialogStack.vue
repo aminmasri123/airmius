@@ -122,7 +122,7 @@ defineProps({
                 class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary"
                 required
             />
-            <p v-if="sportActivityEditForm.errors.title" class="mt-2 text-sm text-danger">
+            <p v-if="sportActivityEditForm.errors.title" class="mt-2 text-sm text-readable-red">
                 {{ sportActivityEditForm.errors.title }}
             </p>
 

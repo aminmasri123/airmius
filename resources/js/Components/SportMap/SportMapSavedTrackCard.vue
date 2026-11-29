@@ -63,7 +63,7 @@ const emit = defineEmits(['cancel-edit', 'edit', 'update'])
                     class="w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-sm font-semibold text-primary"
                     :placeholder="$t('sport_map.tracks.edit_title_placeholder')"
                 >
-                <span v-if="editForm.errors.title" class="text-xs font-semibold text-red-500">{{ editForm.errors.title }}</span>
+                <span v-if="editForm.errors.title" class="text-xs font-semibold text-readable-red">{{ editForm.errors.title }}</span>
             </label>
 
             <label class="space-y-1">
@@ -71,7 +71,7 @@ const emit = defineEmits(['cancel-edit', 'edit', 'update'])
                 <select v-model="editForm.sport_type" class="w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-sm font-semibold text-primary">
                     <option v-for="sport in sportTypes" :key="sport.key" :value="sport.key">{{ catalogLabel(sport, sport.key) }}</option>
                 </select>
-                <span v-if="editForm.errors.sport_type" class="text-xs font-semibold text-red-500">{{ editForm.errors.sport_type }}</span>
+                <span v-if="editForm.errors.sport_type" class="text-xs font-semibold text-readable-red">{{ editForm.errors.sport_type }}</span>
             </label>
 
             <div class="grid grid-cols-2 gap-2">

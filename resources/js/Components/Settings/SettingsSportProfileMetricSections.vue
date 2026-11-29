@@ -59,7 +59,7 @@ defineProps({
                     v-if="field.required"
                     type="button"
                     class="mt-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
-                    :class="isMetricUnknown(form, field) ? 'border-air-blue/50 bg-air-blue/10 text-air-blue' : 'border-border text-secondary hover:text-primary'"
+                    :class="isMetricUnknown(form, field) ? 'border-air-blue/50 bg-air-blue/10 text-readable-accent' : 'border-border text-secondary hover:text-primary'"
                     @click="toggleMetricUnknown(form, field)"
                 >
                     {{ isMetricUnknown(form, field) ? sportProfileText('unknown_marked', 'Wird geschätzt') : sportProfileText('unknown_action', 'Weiß ich nicht') }}

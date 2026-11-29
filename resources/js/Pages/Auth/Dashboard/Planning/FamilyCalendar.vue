@@ -135,7 +135,7 @@ onMounted(load)
             <button type="button" :disabled="busy || loading" :title="l('reload')" :aria-label="l('reload')" @click="load"><i class="las la-sync text-xl" /></button>
             <button v-if="calendar.self" type="button" :disabled="busy || loading" class="rounded bg-buttonPrimary px-3 py-2 text-sm text-buttonTextPrimary" @click="editEntry()"><i class="las la-plus" /> {{ l('new') }}</button>
         </div>
-        <p v-if="error" role="alert" class="text-error">{{ error }}</p><p v-if="success" role="status" class="text-success">{{ success }}</p><p v-if="loading" role="status">{{ l('loading') }}</p>
+        <p v-if="error" role="alert" class="text-readable-red">{{ error }}</p><p v-if="success" role="status" class="text-readable-emerald">{{ success }}</p><p v-if="loading" role="status">{{ l('loading') }}</p>
         <form v-if="entryForm" class="space-y-4 border-b border-border pb-5" @submit.prevent="saveEntry">
             <h2 class="text-lg font-bold">{{ l('new') }}</h2><PlanningFields :model="entryForm" :fields="entryFields" :disabled="busy" />
             <div class="flex gap-3"><button :disabled="busy" class="rounded bg-buttonPrimary px-4 py-2 text-buttonTextPrimary"><i class="las la-save" /> {{ l('save') }}</button><button type="button" :disabled="busy" @click="entryForm = null">{{ l('cancel') }}</button></div>

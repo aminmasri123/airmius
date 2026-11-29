@@ -39,7 +39,7 @@ const emit = defineEmits([
                 <i class="las la-times text-xl"></i>
             </button>
             <div class="pr-12">
-                <p class="text-xs font-semibold uppercase text-air-blue">Verkaufen</p>
+                <p class="text-xs font-semibold uppercase text-readable-accent">Verkaufen</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">Produkt bearbeiten</h2>
                 <p class="mt-1 text-sm text-secondary">Änderungen werden danach erneut geprüft, bevor sie im Marketplace sichtbar sind.</p>
             </div>
@@ -87,7 +87,7 @@ const emit = defineEmits([
                 <p v-if="!form.inventories.length" class="mt-3 text-sm text-secondary">Noch kein Länderbestand gepflegt.</p>
             </div>
 
-            <div v-if="Object.keys(form.errors || {}).length" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
+            <div v-if="Object.keys(form.errors || {}).length" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red">
                 <p v-for="(error, key) in form.errors" :key="key">{{ error }}</p>
             </div>
 
