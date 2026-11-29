@@ -735,8 +735,8 @@ const visitPage = (url) => url && router.visit(url, {
                 </div>
 
                 <div class="flex flex-col gap-1 border-y border-border px-4 py-2 text-xs text-secondary sm:flex-row sm:items-center sm:justify-between sm:text-sm">
-                    <span>{{ post.likes_count }} Likes</span>
-                    <span>{{ post.helpfuls_count }} hilfreich · {{ post.comments_count }} Kommentare</span>
+                    <span>{{ post.likes_count }} {{ tx('Likes', 'Likes') }}</span>
+                    <span>{{ post.helpfuls_count }} {{ tx('hilfreich', 'hilfreich') }} · {{ post.comments_count }} {{ tx('Kommentare', 'Kommentare') }}</span>
                 </div>
 
                 <div class="grid grid-cols-3 border-b border-border text-xs sm:text-sm">
@@ -757,7 +757,7 @@ const visitPage = (url) => url && router.visit(url, {
                         @click="toggleHelpful(post)"
                     >
                         <i :class="post.helpful_by_me ? 'las la-check-circle' : 'lar la-check-circle'"></i>
-                        Hilfreich
+                        {{ tx('Hilfreich', 'Hilfreich') }}
                     </button>
 
                     <button

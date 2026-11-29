@@ -49,7 +49,7 @@ const statusClass = (status) => ({
 }[status] || 'border-border bg-muted text-secondary')
 
 const dateLabel = (value) => value
-    ? new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'de-DE', { dateStyle: 'medium' }).format(new Date(value))
+    ? new Intl.DateTimeFormat(({ en: 'en-US', fr: 'fr-FR', ar: 'ar-EG' }[locale.value] || 'de-DE'), { dateStyle: 'medium' }).format(new Date(value))
     : '-'
 
 const submit = (application, action) => {

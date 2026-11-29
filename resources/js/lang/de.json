@@ -75,7 +75,7 @@
       "remove_checkin": "Haken entfernen",
       "less": "Weniger",
       "details": "Details & Kommentare",
-      "cancel": "Challenge abbrechen"
+      "cancel": "Challenge abbrechen", "delete": "Löschen"
     },
     "form": {
       "title": "Neue Challenge",
@@ -96,7 +96,7 @@
       "frequency": "Rhythmus",
       "start": "Start",
       "end": "Ende",
-      "description": "Beschreibung"
+      "description": "Beschreibung", "status": "Status"
     },
     "metrics": {
       "steps": "Schritte",
@@ -119,6 +119,7 @@
       "invite_only": "Privat / Einladungen"
     },
     "states": {
+      "draft": "Entwurf",
       "active": "Aktiv",
       "upcoming": "Demnächst",
       "finished": "Beendet",
@@ -3342,6 +3343,7 @@
   "Für Aktionen": "Für Aktionen",
   "ab Anfrage": "ab Anfrage",
   "individuell": "individuell",
+  "kostenlos": "kostenlos",
   "projektbasiert": "projektbasiert",
   "Airmius Level-System": "Airmius Level-System",
   "Gamification System für Sportler, Trainer, Teams und Vereine": "Gamification System für Sportler, Trainer, Teams und Vereine",
@@ -3522,6 +3524,8 @@
   "Werbeagentur ansehen": "Werbeagentur ansehen",
   "Websites und Kampagnen hängen stark von Umfang, Inhalten, Domain, Seitenanzahl und gewünschter Betreuung ab. Deshalb arbeitet Airmius hier mit Anfrage und Angebot.": "Websites und Kampagnen hängen stark von Umfang, Inhalten, Domain, Seitenanzahl und gewünschter Betreuung ab. Deshalb arbeitet Airmius hier mit Anfrage und Angebot.",
   "Airmius Blog": "Airmius Blog",
+  "Ideen, Updates und Praxiswissen für moderne Sportorganisation.": "Ideen, Updates und Praxiswissen für moderne Sportorganisation.",
+  "Min. Lesezeit": "Min. Lesezeit",
   "Blog durchsuchen...": "Blog durchsuchen...",
   "Keine passenden Blogbeiträge gefunden.": "Keine passenden Blogbeiträge gefunden.",
   "Lesen": "Lesen",
@@ -5659,6 +5663,8 @@
     },
     "categories": {
       "system": "System",
+      "operations": "Betriebsübersicht",
+      "subscription_management": "Abo-Verwaltung",
       "billing": "Abrechnung",
       "support": "Support",
       "marketplace": "Marketplace",
@@ -6303,6 +6309,7 @@
       "club_todos": "To-dos",
       "club_calendar": "Kalender",
       "family_calendar": "Familienkalender",
+      "work_automation": "Arbeitsautomation",
       "members": "Mitglieder",
       "files": "Dateien",
       "sponsor": "Sponsor-Cockpit",

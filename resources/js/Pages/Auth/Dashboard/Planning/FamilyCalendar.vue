@@ -28,7 +28,24 @@ const labels = {
     relationship: ['Beziehung', 'Relationship'], dietary: ['Verpflegungshinweise', 'Dietary Notes'],
     readOnly: ['Antwort geschlossen', 'Responses Closed'], club: ['Verein', 'Club'],
 }
-const l = (key) => labels[key]?.[locale.value === 'de' ? 0 : 1] || key
+const localizedLabels = {
+    fr: {
+        title: 'Calendrier familial', planning: 'Saison et compétition', month: 'Mois', person: 'Personne', all: 'Tous', self: 'Mon rendez-vous',
+        private: 'Rendez-vous privés', events: 'Événements du club et de l’équipe', new: 'Rendez-vous privé', name: 'Titre', start: 'Début', end: 'Fin', location: 'Lieu',
+        save: 'Enregistrer', cancel: 'Annuler', edit: 'Modifier', remove: 'Supprimer', confirmDelete: 'Supprimer le rendez-vous privé ?', reload: 'Recharger',
+        previous: 'Mois précédent', next: 'Mois suivant', empty: 'Aucun rendez-vous ce mois-ci', loading: 'Chargement', saved: 'Enregistré', respond: 'Répondre à l’événement',
+        yes: 'Présent', no: 'Absent', maybe: 'Peut-être', late: 'En retard', waitlist: 'Liste d’attente', unanswered: 'Sans réponse', response: 'Réponse', responseReason: 'Commentaire', absenceReason: 'Motif de l’absence',
+        requirements: 'Conditions de participation acceptées', consent: 'Consentement à la participation', group: 'Groupe du camp', privacy: 'Avis de confidentialité accepté', travel: 'Consentement au voyage', emergency: 'Contact d’urgence', contactName: 'Nom du contact', phone: 'Téléphone', relationship: 'Relation', dietary: 'Informations alimentaires', readOnly: 'Réponses fermées', club: 'Club',
+    },
+    ar: {
+        title: 'تقويم العائلة', planning: 'الموسم والمنافسات', month: 'الشهر', person: 'الشخص', all: 'الكل', self: 'موعدي',
+        private: 'المواعيد الخاصة', events: 'فعاليات النادي والفريق', new: 'موعد خاص', name: 'العنوان', start: 'البداية', end: 'النهاية', location: 'المكان',
+        save: 'حفظ', cancel: 'إلغاء', edit: 'تعديل', remove: 'حذف', confirmDelete: 'حذف الموعد الخاص؟', reload: 'إعادة التحميل', previous: 'الشهر السابق', next: 'الشهر التالي', empty: 'لا توجد مواعيد هذا الشهر', loading: 'جارٍ التحميل', saved: 'تم الحفظ', respond: 'الرد على الفعالية',
+        yes: 'حاضر', no: 'لن أحضر', maybe: 'ربما', late: 'متأخر', waitlist: 'قائمة الانتظار', unanswered: 'دون رد', response: 'الرد', responseReason: 'تعليق', absenceReason: 'سبب الغياب',
+        requirements: 'تم قبول متطلبات المشاركة', consent: 'موافقة المشاركة', group: 'مجموعة المعسكر', privacy: 'تم قبول إشعار الخصوصية', travel: 'موافقة السفر', emergency: 'جهة اتصال للطوارئ', contactName: 'اسم جهة الاتصال', phone: 'الهاتف', relationship: 'صلة القرابة', dietary: 'ملاحظات غذائية', readOnly: 'أُغلقت الردود', club: 'النادي',
+    },
+}
+const l = (key) => localizedLabels[locale.value]?.[key] || labels[key]?.[locale.value === 'de' ? 0 : 1] || key
 const now = new Date()
 const month = ref(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
 const emptyCalendar = () => ({ self: null, children: [], events: [], entries: [] })

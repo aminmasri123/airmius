@@ -75,7 +75,7 @@
       "remove_checkin": "Annuler la validation",
       "less": "Afficher moins",
       "details": "Détails et commentaires",
-      "cancel": "Annuler le défi"
+      "cancel": "Annuler le défi", "delete": "Supprimer"
     },
     "form": {
       "title": "Nouveau défi",
@@ -96,7 +96,7 @@
       "frequency": "Fréquence",
       "start": "Début",
       "end": "Fin",
-      "description": "Description"
+      "description": "Description", "status": "Statut"
     },
     "metrics": {
       "steps": "Pas",
@@ -119,6 +119,7 @@
       "invite_only": "Privé / invitations"
     },
     "states": {
+      "draft": "Brouillon",
       "active": "Actif",
       "upcoming": "À venir",
       "finished": "Terminé",
@@ -3336,6 +3337,7 @@
   "Für Aktionen": "Pour campagnes",
   "ab Anfrage": "sur demande",
   "individuell": "personnalisé",
+  "kostenlos": "gratuit",
   "projektbasiert": "par projet",
   "Airmius Level-System": "Système de niveaux Airmius",
   "Gamification System für Sportler, Trainer, Teams und Vereine": "Système de gamification pour sportifs, coachs, Équipes et clubs",
@@ -3515,6 +3517,8 @@
   "Werbeagentur ansehen": "Voir l'agence",
   "Websites und Kampagnen hängen stark von Umfang, Inhalten, Domain, Seitenanzahl und gewünschter Betreuung ab. Deshalb arbeitet Airmius hier mit Anfrage und Angebot.": "Sites et campagnes dépendent fortement du périmètre, des contenus, du domaine, du nombre de pages et de l'accompagnement souhaité. Airmius travaille donc par demande et offre.",
   "Airmius Blog": "Blog Airmius",
+  "Ideen, Updates und Praxiswissen für moderne Sportorganisation.": "Idées, actualités et savoir pratique pour l’organisation sportive moderne.",
+  "Min. Lesezeit": "min de lecture",
   "Blog durchsuchen...": "Rechercher dans le blog...",
   "Keine passenden Blogbeiträge gefunden.": "Aucun article correspondant trouvé.",
   "Lesen": "Lire",
@@ -5644,6 +5648,8 @@
     },
     "categories": {
       "system": "Système",
+      "operations": "Vue d’ensemble des opérations",
+      "subscription_management": "Gestion des abonnements",
       "billing": "Facturation",
       "support": "Support",
       "marketplace": "Marketplace",
@@ -6269,6 +6275,7 @@
       "club_todos": "Tâches",
       "club_calendar": "Calendrier",
       "family_calendar": "Calendrier familial",
+      "work_automation": "Automatisation du travail",
       "members": "Membres",
       "files": "Fichiers",
       "sponsor": "Cockpit sponsor",

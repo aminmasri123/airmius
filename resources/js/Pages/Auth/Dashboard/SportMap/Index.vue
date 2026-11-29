@@ -4,7 +4,7 @@ import { useSportMapWorkspace } from "@/composables/useSportMapWorkspace"
 import sportMapLocalization from '@/i18n/sportMapLocalization.json'
 import { useI18n } from 'vue-i18n'
 
-const { mergeLocaleMessage } = useI18n({ useScope: 'global' })
+const { mergeLocaleMessage, locale } = useI18n({ useScope: 'global' })
 
 Object.entries(sportMapLocalization).forEach(([locale, messages]) => {
     mergeLocaleMessage(locale, { sport_map: messages })
@@ -525,7 +525,11 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
     </Teleport>
 
     <AppLayout :title="$t('sport_map.title')">
-        <div class="mx-auto flex w-full max-w-7xl flex-col gap-5">
+        <div
+            class="mx-auto flex w-full max-w-7xl flex-col gap-5"
+            :dir="locale === 'ar' ? 'rtl' : 'ltr'"
+            :class="locale === 'ar' ? 'text-right' : ''"
+        >
             <section class="rounded-lg border border-border bg-card p-4 shadow-sm sm:p-5">
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="max-w-3xl">
@@ -562,7 +566,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     v-for="action in landingActions"
                     :key="`${action.key}-${action.title}`"
                     type="button"
-                    class="group rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-xl"
+                    class="group rounded-2xl border p-4 transition hover:-translate-y-0.5 hover:shadow-xl"
                     :class="action.color"
                     @click="setActiveTab(action.key)"
                 >

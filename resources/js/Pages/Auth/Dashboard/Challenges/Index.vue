@@ -10,6 +10,7 @@ defineOptions({ layout: AppLayout })
 const props = defineProps({ initialInviteeId: { type: Number, default: null } })
 const { t, te, locale, mergeLocaleMessage } = useI18n({ useScope: 'global' })
 mergeLocaleMessage('ar', { challenges: challengeArabicLocalization })
+mergeLocaleMessage('ar', { challenges: { fields: { status: 'الحالة' }, states: { draft: 'مسودة' }, actions: { delete: 'حذف' } } })
 const tx = (key, fallback) => te(key) ? t(key) : fallback
 
 const loading = ref(true)

@@ -3240,6 +3240,7 @@
   "Für Aktionen": "للحملات",
   "ab Anfrage": "حسب الطلب",
   "individuell": "مخصص",
+  "kostenlos": "مجاني",
   "projektbasiert": "حسب المشروع",
   "Airmius Level-System": "نظام مستويات Airmius",
   "Gamification System für Sportler, Trainer, Teams und Vereine": "نظام التحفيز للرياضيين والمدربين والفرق والأندية",
@@ -3420,6 +3421,8 @@
   "Werbeagentur ansehen": "عرض الوكالة",
   "Websites und Kampagnen hängen stark von Umfang, Inhalten, Domain, Seitenanzahl und gewünschter Betreuung ab. Deshalb arbeitet Airmius hier mit Anfrage und Angebot.": "تعتمد المواقع والحملات كثيراً على النطاق والمحتوى والنطاق وعدد الصفحات والدعم المطلوب. لذلك يعمل Airmius هنا بنظام الطلب والعرض.",
   "Airmius Blog": "مدونة Airmius",
+  "Ideen, Updates und Praxiswissen für moderne Sportorganisation.": "أفكار وتحديثات ومعرفة عملية للتنظيم الرياضي الحديث.",
+  "Min. Lesezeit": "دقيقة قراءة",
   "Blog durchsuchen...": "البحث في المدونة...",
   "Keine passenden Blogbeiträge gefunden.": "لم يتم العثور على مقالات مناسبة.",
   "Lesen": "قراءة",
@@ -6171,6 +6174,7 @@
       "club_todos": "المهام",
       "club_calendar": "التقويم",
       "family_calendar": "تقويم العائلة",
+      "work_automation": "أتمتة العمل",
       "members": "الأعضاء",
       "files": "الملفات",
       "sponsor": "لوحة الراعي",
@@ -6188,6 +6192,8 @@
       "system": "النظام",
       "settings": "الإعدادات",
       "guest_page": "الموقع العام",
+      "operations": "نظرة عامة للتشغيل",
+      "subscription_management": "إدارة الاشتراكات",
       "support": "الدعم"
     }
   },

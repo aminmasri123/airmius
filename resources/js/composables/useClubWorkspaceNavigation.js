@@ -1,15 +1,17 @@
 ﻿import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { usePermissions } from '@/composables/usePermissions'
+import { useI18n } from 'vue-i18n'
 
 export const useClubWorkspaceNavigation = () => {
     const page = usePage()
     const { can } = usePermissions()
+    const { t } = useI18n()
     const hasClubMembership = computed(() => Boolean(page.props.workspaceContext?.clubs?.length || page.props.auth?.user?.clubs?.length || page.props.auth?.user?.club_count))
 
     const items = computed(() => [
         page.props.workAutomationAvailable
-            ? { key: 'automation', label: 'Arbeitsautomation', href: route('auth.work-automation.index'), icon: 'las la-cogs', activePaths: ['/club-work-automation'] }
+            ? { key: 'automation', label: t('shell.items.work_automation'), href: route('auth.work-automation.index'), icon: 'las la-cogs', activePaths: ['/club-work-automation'] }
             : null,
         can('club-cockpit.view')
             ? {
