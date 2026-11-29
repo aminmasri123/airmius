@@ -283,7 +283,10 @@ class MobileApiContractTest extends TestCase
 
         $this->patchJson('/api/v1/settings', ['app_footer_navigation' => ['profile', 'profile', 'invalid']])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['app_footer_navigation']);
+            ->assertJsonValidationErrors([
+                'app_footer_navigation.1',
+                'app_footer_navigation.2',
+            ]);
     }
 
     public function test_notification_preferences_are_saved_server_side_and_returned_with_settings(): void
