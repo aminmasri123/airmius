@@ -149,7 +149,7 @@ const removeFromWishlist = (product) => {
             </section>
 
             <section class="mx-auto max-w-7xl px-3 py-4 sm:px-4">
-                <div v-if="page.props.flash?.success" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-success">
+                <div v-if="page.props.flash?.success" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-readable-emerald">
                     {{ page.props.flash.success }}
                 </div>
 
@@ -173,8 +173,8 @@ const removeFromWishlist = (product) => {
                             <component :is="product.show_url ? Link : 'div'" :href="product.show_url || undefined" class="group block">
                                 <div class="relative aspect-[4/3] overflow-hidden bg-inputBg">
                                     <img v-if="product.image_url" :src="product.image_url" :alt="product.title" loading="lazy" decoding="async" class="h-full w-full object-cover transition group-hover:scale-105" />
-                                    <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-6xl text-buttonPrimary']"></i>
-                                    <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-buttonPrimary">
+                                    <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-6xl text-readable-accent']"></i>
+                                    <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-readable-accent">
                                         {{ product.badge }}
                                     </span>
                                 </div>
@@ -184,7 +184,7 @@ const removeFromWishlist = (product) => {
                                 <p class="text-[11px] font-bold uppercase tracking-wide text-secondary">
                                     {{ categoryLabels[product.category] || product.category }}
                                 </p>
-                                <component :is="product.show_url ? Link : 'p'" :href="product.show_url || undefined" class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-black text-primary hover:text-buttonPrimary">
+                                <component :is="product.show_url ? Link : 'p'" :href="product.show_url || undefined" class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-black text-primary hover:text-readable-accent">
                                     {{ product.title }}
                                 </component>
 
@@ -194,7 +194,7 @@ const removeFromWishlist = (product) => {
                                     </p>
                                     <div class="mt-2 flex items-center justify-between gap-2 text-xs text-secondary">
                                         <span class="inline-flex min-w-0 items-center gap-1">
-                                            <span class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-buttonPrimary/10 text-[9px] font-black text-buttonPrimary">
+                                            <span class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-buttonPrimary/10 text-[9px] font-black text-readable-accent">
                                                 <img v-if="product.provider_profile?.logo_url" :src="product.provider_profile.logo_url" :alt="product.provider_profile.name" loading="lazy" decoding="async" class="h-full w-full object-cover" />
                                                 <span v-else>{{ product.provider_profile?.initials || 'AM' }}</span>
                                             </span>
@@ -211,7 +211,7 @@ const removeFromWishlist = (product) => {
                                     </Link>
                                     <button
                                         type="button"
-                                        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-error/30 bg-error/10 text-error transition hover:bg-error/15"
+                                        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-error/30 bg-error/10 text-readable-red transition hover:bg-error/15"
                                         :aria-label="$t('Aus Wunschliste entfernen')"
                                         :title="$t('Aus Wunschliste entfernen')"
                                         :disabled="removingProductId !== null"
@@ -225,7 +225,7 @@ const removeFromWishlist = (product) => {
                     </div>
 
                     <div v-else class="p-8 text-center">
-                        <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-buttonPrimary/10 text-buttonPrimary">
+                        <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-buttonPrimary/10 text-readable-accent">
                             <i class="lar la-heart text-3xl"></i>
                         </span>
                         <p class="mt-4 text-lg font-black text-primary">{{ $t("Noch keine gemerkten Angebote") }}</p>

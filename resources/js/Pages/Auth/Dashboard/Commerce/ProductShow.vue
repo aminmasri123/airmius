@@ -121,18 +121,18 @@ const attributeOptions = (value) => String(value || '')
     <Head :title="product.title" />
 
     <div class="space-y-6">
-        <div v-if="page.props.flash?.success" class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-success">
+        <div v-if="page.props.flash?.success" class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-readable-emerald">
             {{ page.props.flash.success }}
         </div>
 
         <section class="surface-card p-5">
-            <Link :href="route('auth.commerce.index')" class="text-sm font-semibold text-air-blue">{{ $t("Zurück zum Marketplace") }}</Link>
+            <Link :href="route('auth.commerce.index')" class="text-sm font-semibold text-readable-accent">{{ $t("Zurück zum Marketplace") }}</Link>
             <div class="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <article>
                     <div class="mb-5 overflow-hidden rounded-xl border border-border bg-inputBg">
                         <img v-if="activeProductImage" :src="activeProductImage" :alt="product.title" class="aspect-[16/10] w-full object-cover" />
                         <div v-else class="flex aspect-[16/10] items-center justify-center">
-                            <i class="las la-store text-7xl text-air-blue"></i>
+                            <i class="las la-store text-7xl text-readable-accent"></i>
                         </div>
                     </div>
                     <div v-if="galleryImages.length > 1" class="mb-5 grid grid-cols-5 gap-2">
@@ -231,7 +231,7 @@ const attributeOptions = (value) => String(value || '')
                         <div v-if="product.learning_course_id">
                             <label class="text-xs font-semibold uppercase text-secondary">{{ $t("Kurs-Gutschein") }}</label>
                             <input v-model="form.coupon_code" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('Code eingeben')">
-                            <p v-if="form.errors.coupon_code" class="mt-1 text-sm text-error">{{ form.errors.coupon_code }}</p>
+                            <p v-if="form.errors.coupon_code" class="mt-1 text-sm text-readable-red">{{ form.errors.coupon_code }}</p>
                         </div>
 
                         <label class="flex items-start gap-3 text-sm text-secondary">
@@ -241,7 +241,7 @@ const attributeOptions = (value) => String(value || '')
                             </span>
                         </label>
 
-                        <p v-if="checkoutError" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error" role="alert">
+                        <p v-if="checkoutError" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red" role="alert">
                             {{ checkoutError }}
                         </p>
 
@@ -258,7 +258,7 @@ const attributeOptions = (value) => String(value || '')
                         >
                             {{ $t("In den Warenkorb") }}
                         </button>
-                        <Link :href="route('auth.commerce.cart.index')" class="block text-center text-sm font-semibold text-air-blue">
+                        <Link :href="route('auth.commerce.cart.index')" class="block text-center text-sm font-semibold text-readable-accent">
                             {{ $t("Einkaufswagen ansehen") }}
                         </Link>
                     </form>

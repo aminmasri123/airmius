@@ -114,7 +114,7 @@ onUnmounted(() => {
         <div class="rounded-lg border border-border bg-card p-6 text-center">
             <div
                 class="mx-auto flex h-14 w-14 items-center justify-center rounded-lg"
-                :class="rejectedAt || revokedAt ? 'bg-error/10 text-error' : 'bg-inputBg text-primary'"
+                :class="rejectedAt || revokedAt ? 'bg-error/10 text-readable-red' : 'bg-inputBg text-primary'"
             >
                 <i :class="rejectedAt || revokedAt ? 'las la-times-circle text-3xl' : 'las la-envelope-open-text text-3xl'"></i>
             </div>
@@ -167,7 +167,7 @@ onUnmounted(() => {
                     {{ resendLabel }}
                 </PrimaryButton>
 
-                <p v-if="page.props.errors?.resend" class="text-sm text-error">
+                <p v-if="page.props.errors?.resend" class="text-sm text-readable-red">
                     {{ page.props.errors.resend }}
                 </p>
                 <p v-else class="text-xs text-secondary">

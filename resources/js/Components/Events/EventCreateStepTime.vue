@@ -33,7 +33,7 @@ defineProps({
                 Zeitzone: {{ form.event_timezone }}
             </p>
 
-            <div v-if="form.errors.start_time" class="mt-1 text-sm text-error">
+            <div v-if="form.errors.start_time" class="mt-1 text-sm text-readable-red">
                 {{ form.errors.start_time }}
             </div>
         </div>
@@ -50,7 +50,7 @@ defineProps({
                 type="datetime-local"
             />
 
-            <div v-if="form.errors.end_time" class="mt-1 text-sm text-error">
+            <div v-if="form.errors.end_time" class="mt-1 text-sm text-readable-red">
                 {{ form.errors.end_time }}
             </div>
         </div>
@@ -67,7 +67,7 @@ defineProps({
                 type="datetime-local"
             />
 
-            <div v-if="form.errors.reminder_at" class="mt-1 text-sm text-error">
+            <div v-if="form.errors.reminder_at" class="mt-1 text-sm text-readable-red">
                 {{ form.errors.reminder_at }}
             </div>
         </div>

@@ -31,7 +31,7 @@ defineExpose({
             <i class="las la-bell text-xl"></i>
             <span
                 v-if="unreadCount"
-                class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+                class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-black"
             >
                 {{ unreadCount > 99 ? '99+' : unreadCount }}
             </span>

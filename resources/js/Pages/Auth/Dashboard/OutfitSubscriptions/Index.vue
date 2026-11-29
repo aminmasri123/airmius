@@ -431,8 +431,8 @@ const submitIssue = async () => {
             v-if="page.props.flash?.success || page.props.flash?.error"
             class="rounded-lg border px-4 py-3 text-sm font-semibold"
             :class="page.props.flash?.success
-                ? 'border-success/30 bg-success/10 text-success'
-                : 'border-error/30 bg-error/10 text-error'"
+                ? 'border-success/30 bg-success/10 text-readable-emerald'
+                : 'border-error/30 bg-error/10 text-readable-red'"
             role="status"
         >
             {{ page.props.flash?.success || page.props.flash?.error }}
@@ -488,7 +488,7 @@ const submitIssue = async () => {
                         </div>
                         <div class="rounded-lg border border-border bg-inputBg p-4">
                             <p class="text-xs uppercase text-secondary">{{ tx('outfit_workspace.style_profile', 'Style-Profil') }}</p>
-                            <p class="mt-2 text-lg font-bold" :class="hasStyleProfile ? 'text-success' : 'text-warning'">
+                            <p class="mt-2 text-lg font-bold" :class="hasStyleProfile ? 'text-readable-emerald' : 'text-readable-amber'">
                                 {{ hasStyleProfile ? tx('outfit_ui.ready', 'Bereit') : tx('outfit_ui.open', 'Noch offen') }}
                             </p>
                         </div>
@@ -520,8 +520,8 @@ const submitIssue = async () => {
                     v-if="profileFeedback"
                     class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
                     :class="profileFeedback.type === 'success'
-                        ? 'border-success/30 bg-success/10 text-success'
-                        : 'border-error/30 bg-error/10 text-error'"
+                        ? 'border-success/30 bg-success/10 text-readable-emerald'
+                        : 'border-error/30 bg-error/10 text-readable-red'"
                     role="status"
                 >
                     {{ profileFeedback.message }}
@@ -589,8 +589,8 @@ const submitIssue = async () => {
                     v-if="subscriptionFeedback"
                     class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
                     :class="subscriptionFeedback.type === 'success'
-                        ? 'border-success/30 bg-success/10 text-success'
-                        : 'border-error/30 bg-error/10 text-error'"
+                        ? 'border-success/30 bg-success/10 text-readable-emerald'
+                        : 'border-error/30 bg-error/10 text-readable-red'"
                     role="status"
                 >
                     {{ subscriptionFeedback.message }}
@@ -610,11 +610,11 @@ const submitIssue = async () => {
                                 <p v-if="subscription.selected_size" class="mt-1 text-sm text-secondary">
                                     {{ tx('auto.Gewählte Größe', 'Gewählte Größe') }}: <span class="font-semibold text-primary">{{ subscription.selected_size }}</span>
                                 </p>
-                                <p v-if="subscription.dunning_level" class="mt-1 text-sm text-amber-200">
+                                <p v-if="subscription.dunning_level" class="mt-1 text-sm text-readable-amber">
                                     {{ tx('outfit_ui.warning_level', 'Mahnstufe') }} {{ subscription.dunning_level }}/3
                                     <span v-if="subscription.last_dunning_sent_at"> - {{ tx('outfit_ui.last_warning', 'letzte Mahnung') }}: {{ formatDate(subscription.last_dunning_sent_at) }}</span>
                                 </p>
-                                <p v-if="subscription.status === 'payment_paused'" class="mt-1 text-sm text-amber-200">
+                                <p v-if="subscription.status === 'payment_paused'" class="mt-1 text-sm text-readable-amber">
                                     {{ tx('auto.Dieses Abo ist bis zum Zahlungseingang pausiert. Es werden keine weiteren Lieferungen vorbereitet.', 'Dieses Abo ist bis zum Zahlungseingang pausiert. Es werden keine weiteren Lieferungen vorbereitet.') }}
                                 </p>
                                 <p class="mt-1 text-sm font-semibold text-primary">{{ formatMoney(subscription.monthly_price_cents, subscription.currency) }} / {{ tx('auto.Monat', 'Monat') }}</p>
@@ -622,11 +622,11 @@ const submitIssue = async () => {
                             <div class="flex flex-wrap gap-2">
                                 <button v-if="subscription.status === 'active'" type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-card disabled:opacity-50" :disabled="Boolean(subscriptionAction)" :aria-busy="subscriptionAction === `${subscription.id}:pause`" @click="pause(subscription)">{{ subscriptionAction === `${subscription.id}:pause` ? tx('outfit_ui.sending', 'Wird pausiert...') : tx('auto.Pausieren', 'Pausieren') }}</button>
                                 <button v-if="subscription.status === 'paused'" type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-card disabled:opacity-50" :disabled="Boolean(subscriptionAction)" :aria-busy="subscriptionAction === `${subscription.id}:resume`" @click="resume(subscription)">{{ subscriptionAction === `${subscription.id}:resume` ? tx('outfit_ui.sending', 'Wird fortgesetzt...') : tx('auto.Fortsetzen', 'Fortsetzen') }}</button>
-                                <button v-if="!['cancelled', 'cancels_at_period_end'].includes(subscription.status)" type="button" class="rounded-lg border border-error/50 px-3 py-2 text-sm text-error hover:bg-error/10 disabled:opacity-50" :disabled="Boolean(subscriptionAction)" @click="requestCancel(subscription)">
+                                <button v-if="!['cancelled', 'cancels_at_period_end'].includes(subscription.status)" type="button" class="rounded-lg border border-error/50 px-3 py-2 text-sm text-readable-red hover:bg-error/10 disabled:opacity-50" :disabled="Boolean(subscriptionAction)" @click="requestCancel(subscription)">
                                     {{ cancelActionLabel(subscription) }}
                                 </button>
                             </div>
-                            <p v-if="subscription.status === 'cancels_at_period_end'" class="mt-2 text-sm text-amber-200">
+                            <p v-if="subscription.status === 'cancels_at_period_end'" class="mt-2 text-sm text-readable-amber">
                                 {{ tx('outfit_ui.cancelled_at', 'Gekündigt zum') }} {{ formatDate(subscription.current_period_ends_at) }}. {{ tx('outfit_ui.active_until', 'Bis dahin bleibt das Abo aktiv.') }}
                             </p>
                         </div>
@@ -642,7 +642,7 @@ const submitIssue = async () => {
                                         {{ tx('auto.Bitte nutze exakt diesen Verwendungszweck, damit deine Zahlung zugeordnet werden kann.', 'Bitte nutze exakt diesen Verwendungszweck, damit deine Zahlung zugeordnet werden kann.') }}
                                     </p>
                                 </div>
-                                <span class="rounded-full bg-card px-3 py-1 text-xs font-semibold text-warning">{{ tx('outfit_workspace.status.pending_payment', 'Zahlung offen') }}</span>
+                                <span class="rounded-full bg-card px-3 py-1 text-xs font-semibold text-readable-amber">{{ tx('outfit_workspace.status.pending_payment', 'Zahlung offen') }}</span>
                             </div>
 
                             <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
@@ -783,11 +783,11 @@ const submitIssue = async () => {
                     </div>
                     <div v-if="pendingSubscribePlan.sponsor_discount_cents" class="flex items-center justify-between gap-4">
                         <span class="text-sm text-secondary">{{ tx('auto.Sponsor-Rabatt', 'Sponsor-Rabatt') }}</span>
-                        <span class="text-sm font-semibold text-success">- {{ formatMoney(pendingSubscribePlan.sponsor_discount_cents, pendingSubscribePlan.currency) }}</span>
+                        <span class="text-sm font-semibold text-readable-emerald">- {{ formatMoney(pendingSubscribePlan.sponsor_discount_cents, pendingSubscribePlan.currency) }}</span>
                     </div>
                     <div class="flex items-center justify-between gap-4">
                         <span class="text-sm text-secondary">{{ tx('auto.Status nach Klick', 'Status nach Klick') }}</span>
-                        <span class="text-sm font-semibold text-warning">{{ tx('outfit_workspace.status.pending_payment', 'Zahlung offen') }}</span>
+                        <span class="text-sm font-semibold text-readable-amber">{{ tx('outfit_workspace.status.pending_payment', 'Zahlung offen') }}</span>
                     </div>
                 </div>
 
@@ -916,7 +916,7 @@ const submitIssue = async () => {
                     </span>
                 </label>
 
-                <p v-if="subscribeFeedback" class="mt-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">
+                <p v-if="subscribeFeedback" class="mt-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-readable-red" role="alert">
                     {{ subscribeFeedback }}
                 </p>
 
@@ -1003,7 +1003,7 @@ const submitIssue = async () => {
                     <label class="block">
                         <span class="text-sm font-semibold text-primary">{{ tx('outfit_ui.description', 'Beschreibung') }}</span>
                         <textarea v-model="issueForm.issue_description" rows="4" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="tx('auto.Was ist passiert? Welche Artikel sind betroffen?', 'Was ist passiert? Welche Artikel sind betroffen?')"></textarea>
-                        <span v-if="issueForm.errors.issue_description" class="mt-1 block text-xs text-error">{{ issueForm.errors.issue_description }}</span>
+                        <span v-if="issueForm.errors.issue_description" class="mt-1 block text-xs text-readable-red">{{ issueForm.errors.issue_description }}</span>
                     </label>
 
                     <label class="block">

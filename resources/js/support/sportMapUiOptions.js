@@ -176,7 +176,7 @@ export const sportMapLandingActions = [
         titleKey: 'sport_map.landing.generate_route_title',
         descriptionKey: 'sport_map.landing.generate_route_description',
         icon: 'las la-magic',
-        color: 'border-indigo-400/40 bg-indigo-500/10 text-indigo-100',
+        color: 'border-indigo-400/40 bg-indigo-500/10 text-readable-indigo',
     },
     {
         key: 'plan-route',
@@ -184,7 +184,7 @@ export const sportMapLandingActions = [
         titleKey: 'sport_map.landing.plan_route_title',
         descriptionKey: 'sport_map.landing.plan_route_description',
         icon: 'las la-route',
-        color: 'border-sky-400/40 bg-sky-500/10 text-sky-100',
+        color: 'border-sky-400/40 bg-sky-500/10 text-readable-sky',
     },
     {
         key: 'track-route',
@@ -192,7 +192,7 @@ export const sportMapLandingActions = [
         titleKey: 'sport_map.landing.track_route_title',
         descriptionKey: 'sport_map.landing.track_route_description',
         icon: 'las la-location-arrow',
-        color: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-100',
+        color: 'border-emerald-400/40 bg-emerald-500/10 text-readable-emerald',
     },
     {
         key: 'find-place',
@@ -200,7 +200,7 @@ export const sportMapLandingActions = [
         titleKey: 'sport_map.landing.find_place_title',
         descriptionKey: 'sport_map.landing.find_place_description',
         icon: 'las la-search-location',
-        color: 'border-amber-400/40 bg-amber-500/10 text-amber-100',
+        color: 'border-amber-400/40 bg-amber-500/10 text-readable-amber',
     },
     {
         key: 'add-place',
@@ -208,7 +208,7 @@ export const sportMapLandingActions = [
         titleKey: 'sport_map.landing.add_place_title',
         descriptionKey: 'sport_map.landing.add_place_description',
         icon: 'las la-map-pin',
-        color: 'border-fuchsia-400/40 bg-fuchsia-500/10 text-fuchsia-100',
+        color: 'border-fuchsia-400/40 bg-fuchsia-500/10 text-readable-fuchsia',
     },
 ]
 

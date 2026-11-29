@@ -78,7 +78,7 @@ async function save() {
                     <button type="submit" :disabled="!confirmed || !mode || (mode === 'existing' && !selected)" class="rounded border border-border px-3 py-2">{{ c(mode === 'existing' ? 'link' : 'save') }}</button>
                 </fieldset>
             </form>
-            <p v-if="error" role="alert" class="text-error">{{ error }}</p>
+            <p v-if="error" role="alert" class="text-readable-red">{{ error }}</p>
         </details>
     </div>
 </template>

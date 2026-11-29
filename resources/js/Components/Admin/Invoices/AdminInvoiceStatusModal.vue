@@ -23,7 +23,7 @@ defineProps({
             >
                 <div class="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
                     <div class="min-w-0">
-                        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">Status aktualisieren</p>
+                        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">Status aktualisieren</p>
                         <h2 class="mt-1 truncate text-xl font-black text-primary">
                             {{ statusModal.invoice?.number || 'Rechnung' }}
                         </h2>
@@ -56,7 +56,7 @@ defineProps({
                             <span class="mt-1 block text-xs leading-5">{{ option.hint }}</span>
                         </button>
                     </div>
-                    <p v-if="statusForm.errors.status" class="text-sm text-error">{{ statusForm.errors.status }}</p>
+                    <p v-if="statusForm.errors.status" class="text-sm text-readable-red">{{ statusForm.errors.status }}</p>
 
                     <div class="rounded-xl border border-border bg-inputBg p-4 text-sm">
                         <div class="flex items-center justify-between gap-4">

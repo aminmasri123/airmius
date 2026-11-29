@@ -20,11 +20,11 @@ const confirmationModel = computed({
     <div v-if="modal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
         <div class="w-full max-w-lg rounded-xl border border-danger/30 bg-card p-5 shadow-2xl">
             <div class="flex items-start gap-3">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-danger">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-readable-red">
                     <i class="las la-trash text-2xl"></i>
                 </div>
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-danger">Produkt löschen</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Produkt löschen</p>
                     <h2 class="mt-1 text-lg font-semibold text-primary">{{ modal.product?.title }}</h2>
                     <p class="mt-2 text-sm leading-6 text-secondary">
                         Produkte ohne Bestellungen werden endgültig gelöscht. Wenn bereits Bestellungen existieren, wird das Produkt aus Sicherheitsgründen archiviert, damit Rechnungen und Käufe nachvollziehbar bleiben.

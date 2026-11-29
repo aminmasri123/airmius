@@ -138,10 +138,10 @@ const formatDate = (value) => value
     : '—'
 const slaLabel = (ticket) => text(`sla_${ticket.sla?.state || 'on_track'}`)
 const slaTone = (ticket) => ({
-    breached: 'border-error/30 bg-error/10 text-error',
-    at_risk: 'border-warning/30 bg-warning/10 text-warning',
-    met: 'border-success/30 bg-success/10 text-success',
-}[ticket.sla?.state] || 'border-air-blue/30 bg-air-blue/10 text-air-blue')
+    breached: 'border-error/30 bg-error/10 text-readable-red',
+    at_risk: 'border-warning/30 bg-warning/10 text-readable-amber',
+    met: 'border-success/30 bg-success/10 text-readable-emerald',
+}[ticket.sla?.state] || 'border-air-blue/30 bg-air-blue/10 text-readable-accent')
 const isSaving = (ticket) => savingIds.value.includes(ticket.id)
 const validationMessage = (field) => formErrors.value[field]?.[0] || ''
 const conversationBusy = (id) => conversationBusyIds.value.includes(id)
@@ -400,13 +400,13 @@ onBeforeUnmount(() => {
         <header class="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-air-blue/15 via-card to-emerald-400/10 p-5 shadow-sm sm:p-8">
             <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                 <div class="max-w-3xl">
-                    <p class="text-xs font-black uppercase tracking-[0.18em] text-air-blue">{{ text('eyebrow') }}</p>
+                    <p class="text-xs font-black uppercase tracking-[0.18em] text-readable-accent">{{ text('eyebrow') }}</p>
                     <h1 id="support-title" class="mt-2 text-3xl font-black text-primary sm:text-4xl">{{ text('title') }}</h1>
                     <p class="mt-3 text-sm leading-6 text-secondary sm:text-base">{{ text('subtitle') }}</p>
                 </div>
                 <aside class="max-w-xl rounded-2xl border border-success/25 bg-success/10 p-4" aria-labelledby="support-privacy-title">
                     <h2 id="support-privacy-title" class="flex items-center gap-2 text-sm font-bold text-primary">
-                        <i class="las la-user-shield text-xl text-success" aria-hidden="true"></i>
+                        <i class="las la-user-shield text-xl text-readable-emerald" aria-hidden="true"></i>
                         {{ text('privacy_title') }}
                     </h2>
                     <p class="mt-1 text-xs leading-5 text-secondary">{{ text('privacy_body') }}</p>
@@ -438,8 +438,8 @@ onBeforeUnmount(() => {
             </button>
         </div>
 
-        <p v-if="notice" class="rounded-xl border border-success/30 bg-success/10 p-3 text-sm font-semibold text-success" role="status" aria-live="polite">{{ notice }}</p>
-        <div v-if="error" class="flex items-center justify-between gap-4 rounded-xl border border-error/30 bg-error/10 p-3 text-sm font-semibold text-error" role="alert" aria-live="assertive">
+        <p v-if="notice" class="rounded-xl border border-success/30 bg-success/10 p-3 text-sm font-semibold text-readable-emerald" role="status" aria-live="polite">{{ notice }}</p>
+        <div v-if="error" class="flex items-center justify-between gap-4 rounded-xl border border-error/30 bg-error/10 p-3 text-sm font-semibold text-readable-red" role="alert" aria-live="assertive">
             <span>{{ error }}</span>
             <button type="button" class="shrink-0 underline" @click="activeTab === 'operations' ? loadOperations() : loadTickets()">{{ text('retry') }}</button>
         </div>
@@ -453,12 +453,12 @@ onBeforeUnmount(() => {
                     <label class="block text-sm font-bold text-primary">
                         {{ text('subject') }}
                         <input v-model.trim="form.subject" type="text" maxlength="160" required class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-primary focus:border-air-blue focus:ring-air-blue" :aria-invalid="Boolean(validationMessage('subject'))">
-                        <span v-if="validationMessage('subject')" class="mt-1 block text-xs text-error">{{ validationMessage('subject') }}</span>
+                        <span v-if="validationMessage('subject')" class="mt-1 block text-xs text-readable-red">{{ validationMessage('subject') }}</span>
                     </label>
                     <label class="block text-sm font-bold text-primary">
                         {{ text('message') }}
                         <textarea v-model.trim="form.message" rows="6" minlength="10" maxlength="10000" required class="mt-1 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary focus:border-air-blue focus:ring-air-blue" :aria-invalid="Boolean(validationMessage('message'))"></textarea>
-                        <span v-if="validationMessage('message')" class="mt-1 block text-xs text-error">{{ validationMessage('message') }}</span>
+                        <span v-if="validationMessage('message')" class="mt-1 block text-xs text-readable-red">{{ validationMessage('message') }}</span>
                     </label>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <label class="block text-sm font-bold text-primary">
@@ -511,7 +511,7 @@ onBeforeUnmount(() => {
                         <h2 id="ticket-history-title" class="text-xl font-black text-primary">{{ text('history_title') }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ text('history_body') }}</p>
                     </div>
-                    <button type="button" :disabled="ticketsLoading" class="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-border px-3 text-sm font-bold text-primary hover:border-air-blue hover:text-air-blue disabled:opacity-50" @click="loadTickets">
+                    <button type="button" :disabled="ticketsLoading" class="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-border px-3 text-sm font-bold text-primary hover:border-air-blue hover:text-readable-accent disabled:opacity-50" @click="loadTickets">
                         <i class="las la-sync me-2" :class="{ 'animate-spin': ticketsLoading }" aria-hidden="true"></i>{{ text('reload') }}
                     </button>
                 </div>
@@ -542,7 +542,7 @@ onBeforeUnmount(() => {
                             <span>{{ text('response_due', { date: formatDate(ticket.response_due_at) }) }}</span>
                             <span>{{ text('resolution_due', { date: formatDate(ticket.due_at) }) }}</span>
                         </div>
-                        <button type="button" class="mt-4 inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-bold text-primary hover:border-air-blue hover:text-air-blue" @click="toggleConversation(ticket)">
+                        <button type="button" class="mt-4 inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-bold text-primary hover:border-air-blue hover:text-readable-accent" @click="toggleConversation(ticket)">
                             <i class="las la-comments me-2" aria-hidden="true"></i>{{ openTicketId === ticket.id ? text('close_ticket') : text('open_ticket') }}
                         </button>
                         <div class="mt-3 flex flex-wrap gap-3">
@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
                     <label v-if="filterClub" class="text-xs font-bold text-secondary">{{ text('team') }}
                         <select v-model="filters.team_id" class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-sm text-primary"><option value="">{{ text('all_teams') }}</option><option v-for="team in filterTeams" :key="team.id" :value="team.id">{{ team.name }}</option></select>
                     </label>
-                    <label class="flex min-h-11 items-center gap-2 self-end rounded-xl border border-border bg-inputBg px-3 text-sm font-bold text-primary"><input v-model="filters.overdue" type="checkbox" class="rounded border-border text-air-blue focus:ring-air-blue">{{ text('overdue_only') }}</label>
+                    <label class="flex min-h-11 items-center gap-2 self-end rounded-xl border border-border bg-inputBg px-3 text-sm font-bold text-primary"><input v-model="filters.overdue" type="checkbox" class="rounded border-border text-readable-accent focus:ring-air-blue">{{ text('overdue_only') }}</label>
                 </div>
                 <div class="mt-4 flex flex-wrap gap-2">
                     <button type="submit" :disabled="operationsLoading" class="min-h-10 rounded-xl bg-buttonPrimary px-4 text-sm font-black text-buttonTextPrimary disabled:opacity-50">{{ text('apply_filters') }}</button>
@@ -645,7 +645,7 @@ onBeforeUnmount(() => {
                     <p class="mt-1 text-sm text-secondary">{{ text('tenants_body') }}</p>
                     <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                         <article v-for="tenant in operations.tenants" :key="tenant.club_id" class="rounded-2xl border border-border bg-inputBg p-4">
-                            <div class="flex items-start justify-between gap-3"><h4 class="font-black text-primary">{{ tenant.club_name }}</h4><span class="text-sm font-black text-air-blue">{{ tenant.sla_health_percent }}%</span></div>
+                            <div class="flex items-start justify-between gap-3"><h4 class="font-black text-primary">{{ tenant.club_name }}</h4><span class="text-sm font-black text-readable-accent">{{ tenant.sla_health_percent }}%</span></div>
                             <div class="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-secondary"><span>{{ text('tenant_total', { count: tenant.total }) }}</span><span>{{ text('tenant_open', { count: tenant.open }) }}</span><span>{{ text('tenant_overdue', { count: tenant.overdue }) }}</span></div>
                         </article>
                     </div>
@@ -675,7 +675,7 @@ onBeforeUnmount(() => {
                                         <label class="text-xs font-bold text-secondary">{{ text('status') }}<select v-model="ticket.form.status" :disabled="!!ticket.withdrawn_at || (!ticket.can_edit && !ticket.can_resolve)" class="mt-1 min-h-10 w-full rounded-lg border border-border bg-card px-2 text-sm text-primary disabled:cursor-not-allowed disabled:opacity-60"><option v-for="option in options.statuses" :key="option.value" :value="option.value" :disabled="statusOptionDisabled(ticket, option.value)">{{ option.label }}</option></select></label>
                                         <label class="text-xs font-bold text-secondary">{{ text('priority') }}<select v-model="ticket.form.priority" :disabled="!ticket.can_edit" class="mt-1 min-h-10 w-full rounded-lg border border-border bg-card px-2 text-sm text-primary disabled:cursor-not-allowed disabled:opacity-60"><option v-for="option in options.priorities" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
                                     </div>
-                                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm"><span class="text-secondary"><strong>{{ text('assignee') }}:</strong> {{ ticket.form.assigned_to === currentUser.id ? currentUser.name : (ticket.assignee?.name || text('unassigned')) }}</span><button v-if="ticket.can_assign && ticket.form.assigned_to !== currentUser.id" type="button" class="font-bold text-air-blue underline" @click="assignToMe(ticket)">{{ text('assign_me') }}</button></div>
+                                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm"><span class="text-secondary"><strong>{{ text('assignee') }}:</strong> {{ ticket.form.assigned_to === currentUser.id ? currentUser.name : (ticket.assignee?.name || text('unassigned')) }}</span><button v-if="ticket.can_assign && ticket.form.assigned_to !== currentUser.id" type="button" class="font-bold text-readable-accent underline" @click="assignToMe(ticket)">{{ text('assign_me') }}</button></div>
                                     <label v-if="ticket.can_assign && ticketDetails[ticket.id]?.assignees?.length" class="mt-3 block text-sm text-primary">
                                         {{ text('assignee') }}
                                         <select v-model="ticket.form.assigned_to" :disabled="isSaving(ticket)" class="block w-full rounded-lg border border-border bg-card p-2">
@@ -684,12 +684,12 @@ onBeforeUnmount(() => {
                                         </select>
                                     </label>
                                     <label class="mt-3 block text-xs font-bold text-secondary">{{ text('internal_note') }}<textarea v-model.trim="ticket.form.admin_note" :disabled="!ticket.can_edit" rows="3" maxlength="4000" class="mt-1 w-full rounded-lg border border-border bg-card px-2 py-2 text-sm text-primary disabled:cursor-not-allowed disabled:opacity-60"></textarea><span class="mt-1 block font-normal">{{ text('internal_note_hint') }}</span></label>
-                                    <label class="mt-3 flex items-center gap-2 text-sm font-bold text-primary"><input v-model="ticket.form.escalated" :disabled="!ticket.can_edit" type="checkbox" class="rounded border-border text-air-blue focus:ring-air-blue disabled:cursor-not-allowed disabled:opacity-60">{{ text('escalated') }}</label>
+                                    <label class="mt-3 flex items-center gap-2 text-sm font-bold text-primary"><input v-model="ticket.form.escalated" :disabled="!ticket.can_edit" type="checkbox" class="rounded border-border text-readable-accent focus:ring-air-blue disabled:cursor-not-allowed disabled:opacity-60">{{ text('escalated') }}</label>
                                     <button v-if="canChangeTicket(ticket)" type="button" :disabled="isSaving(ticket)" class="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-buttonPrimary px-4 text-sm font-black text-buttonTextPrimary disabled:opacity-50" @click="saveTicket(ticket)"><i class="las me-2" :class="isSaving(ticket) ? 'la-circle-notch animate-spin' : 'la-save'" aria-hidden="true"></i>{{ isSaving(ticket) ? text('saving') : text('save') }}</button>
                                 </div>
                             </div>
                             <div class="mt-4 border-t border-border pt-4">
-                                <button type="button" class="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-bold text-primary hover:border-air-blue hover:text-air-blue" @click="toggleConversation(ticket)"><i class="las la-comments me-2" aria-hidden="true"></i>{{ openTicketId === ticket.id ? text('close_ticket') : text('open_ticket') }}</button>
+                                <button type="button" class="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-bold text-primary hover:border-air-blue hover:text-readable-accent" @click="toggleConversation(ticket)"><i class="las la-comments me-2" aria-hidden="true"></i>{{ openTicketId === ticket.id ? text('close_ticket') : text('open_ticket') }}</button>
                                 <section v-if="openTicketId === ticket.id" class="mt-3 rounded-2xl border border-border bg-inputBg p-4" :aria-label="text('conversation_title')">
                                     <div v-if="conversationBusy(ticket.id) && !ticketDetails[ticket.id]" class="h-20 animate-pulse rounded-xl bg-muted"></div>
                                     <template v-else-if="ticketDetails[ticket.id]">

@@ -59,7 +59,7 @@ const searchModel = computed({
                             <p class="text-xs text-secondary">{{ user.email || '-' }}</p>
                         </td>
                         <td class="px-5 py-3">
-                            <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">
+                            <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">
                                 {{ subscriptionForUser(user)?.plan?.name || 'Kein Abo' }}
                             </span>
                             <p v-if="subscriptionForUser(user)?.payment_provider" class="mt-1 text-xs text-secondary">{{ subscriptionForUser(user).payment_provider }}</p>
@@ -84,7 +84,7 @@ const searchModel = computed({
                                 <input v-model="formForUser(user).trial_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary">
                                 <input v-model="formForUser(user).current_period_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary">
                             </div>
-                            <p v-if="subscriptionForUser(user)?.cancels_at" class="mt-1 text-xs text-warning">Endet {{ subscriptionForUser(user).cancels_at }}</p>
+                            <p v-if="subscriptionForUser(user)?.cancels_at" class="mt-1 text-xs text-readable-amber">Endet {{ subscriptionForUser(user).cancels_at }}</p>
                         </td>
                         <td class="px-5 py-3 text-right">
                             <div class="flex justify-end gap-2">
@@ -106,7 +106,7 @@ const searchModel = computed({
             <p v-if="!filteredUsers.length" class="px-5 py-8 text-sm text-secondary">
                 Keine Nutzer gefunden.
             </p>
-            <p v-else-if="!selectedUserPlans.length" class="px-5 pb-5 text-sm text-warning">
+            <p v-else-if="!selectedUserPlans.length" class="px-5 pb-5 text-sm text-readable-amber">
                 Für {{ actorLabels[selectedActor] }} sind noch keine Abo-Pläne vorhanden.
             </p>
         </div>

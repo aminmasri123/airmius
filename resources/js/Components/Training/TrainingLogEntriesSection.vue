@@ -81,7 +81,7 @@ defineProps({
                     <label class="block text-sm font-semibold text-primary">Übung {{ exerciseIndex + 1 }}
                         <input v-model="exercise.title" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" placeholder="z. B. Kniebeugen" />
                     </label>
-                    <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10" @click="removeGymExercise(exerciseIndex)">
+                    <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10" @click="removeGymExercise(exerciseIndex)">
                         Übung entfernen
                     </button>
                 </div>
@@ -138,7 +138,7 @@ defineProps({
                             :key="`set-step-${exerciseIndex}-${setIndex}`"
                             type="button"
                             class="min-w-28 rounded-xl border px-3 py-2 text-left text-sm transition"
-                            :class="activeGymExerciseIndex === exerciseIndex && activeGymSetIndex === setIndex ? 'border-air-blue bg-air-blue/10 text-primary ring-1 ring-air-blue/30' : set.completed ? 'border-success/40 bg-success/10 text-success' : 'border-border bg-inputBg/40 text-secondary hover:bg-muted hover:text-primary'"
+                            :class="activeGymExerciseIndex === exerciseIndex && activeGymSetIndex === setIndex ? 'border-air-blue bg-air-blue/10 text-primary ring-1 ring-air-blue/30' : set.completed ? 'border-success/40 bg-success/10 text-readable-emerald' : 'border-border bg-inputBg/40 text-secondary hover:bg-muted hover:text-primary'"
                             @click="setActiveGymSet(exerciseIndex, setIndex)"
                         >
                             <span class="block text-[11px] font-semibold uppercase tracking-wide">Satz {{ setIndex + 1 }}</span>
@@ -159,8 +159,8 @@ defineProps({
                         <div class="flex items-center justify-between gap-2 lg:block lg:pt-8">
                             <p class="text-sm font-semibold text-primary">Satz {{ setIndex + 1 }}</p>
                             <div class="flex flex-wrap gap-1">
-                                <span v-if="activeGymExerciseIndex === exerciseIndex && activeGymSetIndex === setIndex" class="rounded-full bg-air-blue/10 px-2 py-1 text-xs font-semibold text-air-blue">aktiv</span>
-                                <span v-if="set.completed" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">erledigt</span>
+                                <span v-if="activeGymExerciseIndex === exerciseIndex && activeGymSetIndex === setIndex" class="rounded-full bg-air-blue/10 px-2 py-1 text-xs font-semibold text-readable-accent">aktiv</span>
+                                <span v-if="set.completed" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">erledigt</span>
                             </div>
                         </div>
                         <label class="block text-sm font-semibold text-primary">Wdh.
@@ -176,12 +176,12 @@ defineProps({
                             <button
                                 type="button"
                                 class="rounded-xl border px-3 py-2 text-sm font-semibold transition"
-                                :class="set.completed ? 'border-success/40 text-success hover:bg-success/10' : 'border-border text-primary hover:bg-muted'"
+                                :class="set.completed ? 'border-success/40 text-readable-emerald hover:bg-success/10' : 'border-border text-primary hover:bg-muted'"
                                 @click="toggleGymSetDone(exerciseIndex, setIndex)"
                             >
                                 {{ set.completed ? 'Erledigt' : 'Satz erledigt' }}
                             </button>
-                            <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10" @click.stop="removeGymSet(exerciseIndex, setIndex)">
+                            <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10" @click.stop="removeGymSet(exerciseIndex, setIndex)">
                                 Entfernen
                             </button>
                         </div>
@@ -283,7 +283,7 @@ defineProps({
                 <label class="block text-sm font-semibold text-primary lg:col-span-4">Datei hochladen
                     <input type="file" accept="image/*,video/*" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary file:mr-3 file:rounded-md file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary" @change="entry.media_file = $event.target.files?.[0] || null" />
                 </label>
-                <button type="button" class="self-end rounded-xl border border-border px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10" @click="removeEntry(index)">
+                <button type="button" class="self-end rounded-xl border border-border px-3 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10" @click="removeEntry(index)">
                     Entfernen
                 </button>
             </div>

@@ -73,7 +73,7 @@ const readyLabel = (sender) => {
                         <p class="text-sm font-semibold text-primary">{{ sender.category }}</p>
                         <p class="mt-1 text-xs text-secondary">{{ sender.address }}</p>
                     </div>
-                    <span class="rounded-full border px-2 py-1 text-xs font-semibold" :class="sender.ready || sender.resolved?.mailer === 'log' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'">
+                    <span class="rounded-full border px-2 py-1 text-xs font-semibold" :class="sender.ready || sender.resolved?.mailer === 'log' ? 'border-emerald-500/30 bg-emerald-500/10 text-readable-emerald' : 'border-amber-500/30 bg-amber-500/10 text-readable-amber'">
                         {{ sender.disabled ? 'Deaktiviert' : readyLabel(sender) }}
                     </span>
                 </div>
@@ -125,7 +125,7 @@ const readyLabel = (sender) => {
 
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <label class="inline-flex items-center gap-2 text-xs font-semibold text-secondary">
-                            <input v-model="senderForms[sender.category].active" type="checkbox" class="h-4 w-4 rounded border-border bg-inputBg text-buttonPrimary accent-buttonPrimary">
+                            <input v-model="senderForms[sender.category].active" type="checkbox" class="h-4 w-4 rounded border-border bg-inputBg text-readable-accent accent-buttonPrimary">
                             Mailbox aktiv
                         </label>
                         <div class="flex gap-2">

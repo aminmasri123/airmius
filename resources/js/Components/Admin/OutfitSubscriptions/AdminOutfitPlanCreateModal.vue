@@ -164,7 +164,7 @@ const selectSport = (sport) => {
                                         class="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 text-xs font-semibold text-primary"
                                     >
                                         {{ sportLabel(sport) }}
-                                        <button type="button" class="text-secondary hover:text-error" @click="removeSport(newPlan, sport)">
+                                        <button type="button" class="text-secondary hover:text-readable-red" @click="removeSport(newPlan, sport)">
                                             <i class="las la-times"></i>
                                         </button>
                                     </span>

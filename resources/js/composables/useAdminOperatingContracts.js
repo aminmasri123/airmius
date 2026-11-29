@@ -145,17 +145,17 @@ export function useAdminOperatingContracts({ props }) {
     }
 
     const statusClass = (status) => ({
-        active: 'border-success/30 bg-success/10 text-success',
-        paused: 'border-air-orange/30 bg-air-orange/10 text-air-orange',
+        active: 'border-success/30 bg-success/10 text-readable-emerald',
+        paused: 'border-air-orange/30 bg-air-orange/10 text-readable-orange',
         cancelled: 'border-secondary/30 bg-muted text-secondary',
         ended: 'border-border bg-inputBg text-secondary',
     }[status] || 'border-border bg-inputBg text-secondary')
 
     const deadlineClass = (days) => {
         if (days === null || days === undefined) return 'text-secondary'
-        if (days < 0) return 'text-error'
-        if (days <= 14) return 'text-air-orange'
-        if (days <= 30) return 'text-air-blue'
+        if (days < 0) return 'text-readable-red'
+        if (days <= 14) return 'text-readable-orange'
+        if (days <= 30) return 'text-readable-accent'
 
         return 'text-secondary'
     }

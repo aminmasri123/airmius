@@ -46,7 +46,7 @@ const applyFilters = () => {
 
         <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1">
             <section class="mx-auto max-w-6xl">
-                <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ t('guest.sports.eyebrow') }}</p>
+                <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ t('guest.sports.eyebrow') }}</p>
                 <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <h1 class="max-w-3xl font-heading text-4xl font-900 leading-tight sm:text-5xl">
                         {{ t('guest.sports.title') }}
@@ -77,10 +77,10 @@ const applyFilters = () => {
                 <article v-for="sport in sports" :key="sport.id" class="surface-card p-5">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ sport.category || t('guest.sports.sport') }}</p>
-                            <Link :href="sport.detail_url" class="mt-2 block text-xl font-bold text-primary hover:text-buttonPrimary hover:underline">{{ sport.name }}</Link>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ sport.category || t('guest.sports.sport') }}</p>
+                            <Link :href="sport.detail_url" class="mt-2 block text-xl font-bold text-primary hover:text-readable-accent hover:underline">{{ sport.name }}</Link>
                         </div>
-                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-buttonPrimary/10 text-buttonPrimary">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-buttonPrimary/10 text-readable-accent">
                             <i class="las la-running text-2xl"></i>
                         </div>
                     </div>
@@ -97,7 +97,7 @@ const applyFilters = () => {
                     </div>
 
                     <div class="mt-5 flex flex-wrap gap-2">
-                        <Link :href="sport.detail_url" class="rounded-lg border border-buttonPrimary/40 px-3 py-2 text-sm font-semibold text-buttonPrimary hover:bg-buttonPrimary/10">
+                        <Link :href="sport.detail_url" class="rounded-lg border border-buttonPrimary/40 px-3 py-2 text-sm font-semibold text-readable-accent hover:bg-buttonPrimary/10">
                             {{ t('public_discovery.common.view_details') }}
                         </Link>
                         <Link :href="route('guest.vereine', { sport_type: sport.slug })" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">

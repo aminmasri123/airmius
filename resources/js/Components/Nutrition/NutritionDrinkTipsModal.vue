@@ -18,7 +18,7 @@ defineProps({
         <section class="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-border bg-card shadow-2xl sm:rounded-2xl">
             <header class="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
                 <div class="min-w-0">
-                    <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Trinken') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Trinken') }}</p>
                     <h2 class="mt-1 text-xl font-black text-primary sm:text-2xl">{{ tAuto('Tipps rund ums Trinken') }}</h2>
                     <p class="mt-1 text-sm leading-6 text-secondary">
                         {{ tAuto('Einfache Orientierung für Alltag, Training und Regeneration.') }}
@@ -38,7 +38,7 @@ defineProps({
                 <div class="grid gap-3">
                     <article v-for="tip in drinkTips" :key="tip.title" class="rounded-2xl border border-border bg-inputBg p-4">
                         <div class="flex gap-3">
-                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-air-blue">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-readable-accent">
                                 <i :class="[tip.icon, 'text-xl']"></i>
                             </span>
                             <div>

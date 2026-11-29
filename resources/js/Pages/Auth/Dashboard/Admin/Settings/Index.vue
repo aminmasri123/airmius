@@ -60,9 +60,9 @@ const billingBrandBadge = computed(() => {
 })
 
 const tokenSeverityClass = (severity) => ({
-    success: 'border-success/30 bg-success/10 text-success',
-    warning: 'border-warning/35 bg-warning/10 text-warning',
-    danger: 'border-error/35 bg-error/10 text-error',
+    success: 'border-success/30 bg-success/10 text-readable-emerald',
+    warning: 'border-warning/35 bg-warning/10 text-readable-amber',
+    danger: 'border-error/35 bg-error/10 text-readable-red',
     neutral: 'border-border bg-muted text-secondary',
 }[severity] || 'border-border bg-card text-secondary')
 
@@ -191,7 +191,7 @@ const save = () => {
                                     {{ t('Kontrolliere Ablaufdatum und Konfiguration deiner KI-Anbieter. Tokens werden aus Sicherheitsgründen nie angezeigt.') }}
                                 </p>
                             </div>
-                            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-air-blue">
+                            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-readable-accent">
                                 {{ formatNumber(aiProviderTokens.length) }} {{ t('Anbieter') }}
                             </span>
                         </div>
@@ -216,7 +216,7 @@ const save = () => {
                                 <dl class="mt-4 space-y-2 text-sm">
                                     <div class="flex justify-between gap-3">
                                         <dt class="text-secondary">{{ t('API-Key') }}</dt>
-                                        <dd class="font-semibold" :class="token.has_api_key ? 'text-success' : 'text-error'">
+                                        <dd class="font-semibold" :class="token.has_api_key ? 'text-readable-emerald' : 'text-readable-red'">
                                             {{ token.has_api_key ? t('admin_settings.ai_tokens.set') : t('admin_settings.ai_tokens.missing') }}
                                         </dd>
                                     </div>
@@ -279,16 +279,16 @@ const save = () => {
                             <p class="mb-4 text-sm text-secondary">Die Vorlage ändert nur die Texte. Aktiviert wird der Modus erst beim Speichern mit eingeschaltetem Schalter.</p>
                             <label class="block text-sm font-semibold">Logo (PNG, JPG oder WebP, maximal 2 MB)</label>
                             <input type="file" accept="image/png,image/jpeg,image/webp" @change="selectLogo" class="my-3 block w-full" />
-                            <p v-if="form.errors.maintenance_logo" class="text-error">{{ form.errors.maintenance_logo }}</p>
+                            <p v-if="form.errors.maintenance_logo" class="text-readable-red">{{ form.errors.maintenance_logo }}</p>
                             <label class="block text-sm">Logo-URL (optional; leer = Airmius-Logo)</label>
                             <input v-model="form.maintenance_logo_url" type="url" class="my-2 w-full rounded-lg border-border bg-inputBg" />
-                            <p v-if="form.errors.maintenance_logo_url" class="text-error">{{ form.errors.maintenance_logo_url }}</p>
+                            <p v-if="form.errors.maintenance_logo_url" class="text-readable-red">{{ form.errors.maintenance_logo_url }}</p>
                             <label class="block text-sm">Voraussichtlich verfügbar ab (optional, mit Zeitzone)</label>
                             <input v-model="form.maintenance_ends_at" placeholder="2026-11-05T10:00:00+01:00" class="my-2 w-full rounded-lg border-border bg-inputBg" />
-                            <p v-if="form.errors.maintenance_ends_at" class="text-error">{{ form.errors.maintenance_ends_at }}</p>
+                            <p v-if="form.errors.maintenance_ends_at" class="text-readable-red">{{ form.errors.maintenance_ends_at }}</p>
                             <label class="block text-sm">Support- oder Statusseite (optional)</label>
                             <input v-model="form.maintenance_support_url" type="url" placeholder="https://…" class="my-2 mb-5 w-full rounded-lg border-border bg-inputBg" />
-                            <p v-if="form.errors.maintenance_support_url" class="text-error">{{ form.errors.maintenance_support_url }}</p>
+                            <p v-if="form.errors.maintenance_support_url" class="text-readable-red">{{ form.errors.maintenance_support_url }}</p>
                             <label for="maintenance_title" class="text-sm font-semibold text-primary">{{ t('Titel') }}</label>
                             <input
                                 id="maintenance_title"
@@ -298,7 +298,7 @@ const save = () => {
                                 maxlength="120"
                                 required
                             >
-                            <p v-if="form.errors.maintenance_title" class="mt-1 text-sm text-error">
+                            <p v-if="form.errors.maintenance_title" class="mt-1 text-sm text-readable-red">
                                 {{ form.errors.maintenance_title }}
                             </p>
                         </div>
@@ -313,7 +313,7 @@ const save = () => {
                                 maxlength="500"
                                 required
                             />
-                            <p v-if="form.errors.maintenance_message" class="mt-1 text-sm text-error">
+                            <p v-if="form.errors.maintenance_message" class="mt-1 text-sm text-readable-red">
                                 {{ form.errors.maintenance_message }}
                             </p>
                         </div>
@@ -327,7 +327,7 @@ const save = () => {
                                     {{ t('Diese Angaben erscheinen auf allen Airmius-PDFs. Leere Felder werden im PDF als Platzhalter markiert.') }}
                                 </p>
                             </div>
-                            <span class="rounded-full bg-air-orange/15 px-3 py-1 text-xs font-semibold text-air-orange">
+                            <span class="rounded-full bg-air-orange/15 px-3 py-1 text-xs font-semibold text-readable-orange">
                                 PDF
                             </span>
                         </div>
@@ -343,7 +343,7 @@ const save = () => {
                                     placeholder="Airmius"
                                     maxlength="120"
                                 >
-                                <p v-if="form.errors.billing_brand_name" class="mt-1 text-sm text-error">
+                                <p v-if="form.errors.billing_brand_name" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.billing_brand_name }}
                                 </p>
                             </div>
@@ -420,7 +420,7 @@ const save = () => {
                                     {{ t('Diese Bankdaten werden bei Abo-Zahlung per Rechnung/Überweisung angezeigt.') }}
                                 </p>
                             </div>
-                            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-air-blue">
+                            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-readable-accent">
                                 Rechnung
                             </span>
                         </div>
@@ -429,7 +429,7 @@ const save = () => {
                             <div>
                                 <label for="billing_bank_account_holder" class="text-sm font-semibold text-primary">{{ t('Kontoinhaber') }}</label>
                                 <input id="billing_bank_account_holder" v-model="form.billing_bank_account_holder" type="text" class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary">
-                                <p v-if="form.errors.billing_bank_account_holder" class="mt-1 text-sm text-error">
+                                <p v-if="form.errors.billing_bank_account_holder" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.billing_bank_account_holder }}
                                 </p>
                             </div>
@@ -437,7 +437,7 @@ const save = () => {
                             <div>
                                 <label for="billing_bank_name" class="text-sm font-semibold text-primary">{{ t('Bank') }}</label>
                                 <input id="billing_bank_name" v-model="form.billing_bank_name" type="text" class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary">
-                                <p v-if="form.errors.billing_bank_name" class="mt-1 text-sm text-error">
+                                <p v-if="form.errors.billing_bank_name" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.billing_bank_name }}
                                 </p>
                             </div>
@@ -445,7 +445,7 @@ const save = () => {
                             <div>
                                 <label for="billing_iban" class="text-sm font-semibold text-primary">{{ t('IBAN') }}</label>
                                 <input id="billing_iban" v-model="form.billing_iban" type="text" class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary" placeholder="DE...">
-                                <p v-if="form.errors.billing_iban" class="mt-1 text-sm text-error">
+                                <p v-if="form.errors.billing_iban" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.billing_iban }}
                                 </p>
                             </div>
@@ -453,7 +453,7 @@ const save = () => {
                             <div>
                                 <label for="billing_bic" class="text-sm font-semibold text-primary">{{ t('BIC') }}</label>
                                 <input id="billing_bic" v-model="form.billing_bic" type="text" class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary">
-                                <p v-if="form.errors.billing_bic" class="mt-1 text-sm text-error">
+                                <p v-if="form.errors.billing_bic" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.billing_bic }}
                                 </p>
                             </div>
@@ -461,7 +461,7 @@ const save = () => {
                             <div>
                                 <label for="billing_payment_terms_days" class="text-sm font-semibold text-primary">{{ t('Zahlungsziel in Tagen') }}</label>
                                 <input id="billing_payment_terms_days" v-model="form.billing_payment_terms_days" type="number" min="1" max="60" class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary">
-                                <p v-if="form.errors.billing_payment_terms_days" class="mt-1 text-sm text-error">
+                                <p v-if="form.errors.billing_payment_terms_days" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.billing_payment_terms_days }}
                                 </p>
                             </div>
@@ -476,7 +476,7 @@ const save = () => {
                                     {{ t('Bearbeite Betreff, Anrede, Inhalt und Buttontexte aller System-E-Mails.') }}
                                 </p>
                             </div>
-                            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-air-blue">
+                            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-readable-accent">
                                 {{ formatNumber(emailTemplates.length) }} {{ t('Vorlagen') }}
                             </span>
                         </div>
@@ -561,7 +561,7 @@ const save = () => {
                         </div>
                     </div>
 
-                    <div v-if="page.props.flash?.success" class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+                    <div v-if="page.props.flash?.success" class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-readable-emerald">
                         {{ page.props.flash.success }}
                     </div>
 
@@ -592,7 +592,7 @@ const save = () => {
                                 {{ form.maintenance_message }}
                             </p>
                             <p v-if="form.maintenance_ends_at" class="mt-4 text-sm">Voraussichtlich verfügbar ab: {{ form.maintenance_ends_at }}</p>
-                            <p v-if="form.maintenance_support_url" class="mt-3 text-sm text-buttonPrimary">Support / Status</p>
+                            <p v-if="form.maintenance_support_url" class="mt-3 text-sm text-readable-accent">Support / Status</p>
                         </div>
                     </div>
 

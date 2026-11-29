@@ -34,13 +34,13 @@ const dateLocale = computed(() => ({ de: 'de-DE', en: 'en-US', fr: 'fr-FR', ar: 
 const statusLabel = (status) => t(`recruiting_pipeline.status.${status || 'all'}`)
 const experienceLabel = (level) => level ? t(`recruiting.experience.${level}`) : t('recruiting_pipeline.not_available')
 const statusTone = (status) => ({
-    new: 'border-sky-400/40 bg-sky-500/10 text-sky-300',
-    reviewing: 'border-violet-400/40 bg-violet-500/10 text-violet-300',
-    contacted: 'border-cyan-400/40 bg-cyan-500/10 text-cyan-300',
-    interview: 'border-amber-400/40 bg-amber-500/10 text-amber-300',
-    offered: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-300',
-    hired: 'border-air-green/40 bg-air-green/10 text-air-green',
-    rejected: 'border-rose-400/40 bg-rose-500/10 text-rose-300',
+    new: 'border-sky-400/40 bg-sky-500/10 text-readable-sky',
+    reviewing: 'border-violet-400/40 bg-violet-500/10 text-readable-violet',
+    contacted: 'border-cyan-400/40 bg-cyan-500/10 text-readable-cyan',
+    interview: 'border-amber-400/40 bg-amber-500/10 text-readable-amber',
+    offered: 'border-emerald-400/40 bg-emerald-500/10 text-readable-emerald',
+    hired: 'border-air-green/40 bg-air-green/10 text-readable-emerald',
+    rejected: 'border-rose-400/40 bg-rose-500/10 text-readable-rose',
 }[status] || 'border-border bg-inputBg text-secondary')
 
 const formatDate = (value) => value
@@ -128,7 +128,7 @@ const openPage = (link) => {
         <section class="surface-card overflow-hidden">
             <div class="grid gap-5 p-5 lg:grid-cols-[1fr_auto] lg:items-end">
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-wide text-air-green">{{ t('recruiting_pipeline.eyebrow') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-wide text-readable-emerald">{{ t('recruiting_pipeline.eyebrow') }}</p>
                     <h1 class="mt-2 text-2xl font-bold text-primary md:text-3xl">{{ t('recruiting_pipeline.title') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">{{ t('recruiting_pipeline.intro') }}</p>
                 </div>
@@ -148,15 +148,15 @@ const openPage = (link) => {
             </article>
             <article class="surface-card p-4">
                 <p class="text-xs font-bold uppercase text-secondary">{{ t('recruiting_pipeline.stats.new') }}</p>
-                <p class="mt-2 text-2xl font-bold text-sky-300">{{ stats.new || 0 }}</p>
+                <p class="mt-2 text-2xl font-bold text-readable-sky">{{ stats.new || 0 }}</p>
             </article>
             <article class="surface-card p-4">
                 <p class="text-xs font-bold uppercase text-secondary">{{ t('recruiting_pipeline.stats.in_progress') }}</p>
-                <p class="mt-2 text-2xl font-bold text-amber-300">{{ (stats.reviewing || 0) + (stats.contacted || 0) + (stats.interview || 0) + (stats.offered || 0) }}</p>
+                <p class="mt-2 text-2xl font-bold text-readable-amber">{{ (stats.reviewing || 0) + (stats.contacted || 0) + (stats.interview || 0) + (stats.offered || 0) }}</p>
             </article>
             <article class="surface-card p-4">
                 <p class="text-xs font-bold uppercase text-secondary">{{ t('recruiting_pipeline.stats.hired') }}</p>
-                <p class="mt-2 text-2xl font-bold text-air-green">{{ stats.hired || 0 }}</p>
+                <p class="mt-2 text-2xl font-bold text-readable-emerald">{{ stats.hired || 0 }}</p>
             </article>
         </section>
 
@@ -195,8 +195,8 @@ const openPage = (link) => {
                 </div>
 
                 <div class="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-                    <a :href="`mailto:${application.email}`" class="truncate rounded-lg border border-border bg-inputBg/50 px-3 py-2 text-buttonPrimary">{{ application.email }}</a>
-                    <a v-if="application.phone" :href="`tel:${application.phone}`" class="truncate rounded-lg border border-border bg-inputBg/50 px-3 py-2 text-buttonPrimary">{{ application.phone }}</a>
+                    <a :href="`mailto:${application.email}`" class="truncate rounded-lg border border-border bg-inputBg/50 px-3 py-2 text-readable-accent">{{ application.email }}</a>
+                    <a v-if="application.phone" :href="`tel:${application.phone}`" class="truncate rounded-lg border border-border bg-inputBg/50 px-3 py-2 text-readable-accent">{{ application.phone }}</a>
                     <p v-else class="rounded-lg border border-border bg-inputBg/50 px-3 py-2 text-secondary">{{ t('recruiting_pipeline.no_phone') }}</p>
                 </div>
                 <p class="mt-3 whitespace-pre-line rounded-lg border border-border bg-inputBg/40 p-3 text-sm leading-6 text-secondary">
@@ -210,7 +210,7 @@ const openPage = (link) => {
                             <p class="text-sm font-bold text-primary">{{ t('recruiting_pipeline.match.title') }}</p>
                             <p class="mt-0.5 text-xs text-secondary">{{ t('recruiting_pipeline.match.assistive') }}</p>
                         </div>
-                        <span v-if="application.profile_match.score !== null" class="rounded-full bg-air-blue/15 px-3 py-1 text-sm font-bold text-air-blue">
+                        <span v-if="application.profile_match.score !== null" class="rounded-full bg-air-blue/15 px-3 py-1 text-sm font-bold text-readable-accent">
                             {{ t('recruiting_pipeline.match.score', { score: application.profile_match.score }) }}
                         </span>
                     </div>
@@ -218,7 +218,7 @@ const openPage = (link) => {
                         <article v-for="dimension in application.profile_match.dimensions" :key="dimension.key" class="rounded-lg border border-border bg-card/60 p-2.5 text-xs">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-bold text-primary">{{ t(`recruiting_pipeline.match.dimension.${dimension.key}`) }}</span>
-                                <span :class="dimension.matched ? 'text-air-green' : 'text-amber-300'">
+                                <span :class="dimension.matched ? 'text-readable-emerald' : 'text-readable-amber'">
                                     {{ t(`recruiting_pipeline.match.${dimension.matched ? 'matched' : 'not_matched'}`) }}
                                 </span>
                             </div>
@@ -254,7 +254,7 @@ const openPage = (link) => {
                     <button
                         v-if="application.can_open_chat"
                         type="button"
-                        class="rounded-lg border border-air-blue/40 px-3 py-2 text-sm font-bold text-air-blue hover:bg-air-blue/10 disabled:opacity-60"
+                        class="rounded-lg border border-air-blue/40 px-3 py-2 text-sm font-bold text-readable-accent hover:bg-air-blue/10 disabled:opacity-60"
                         :disabled="openingChatIds.has(application.id)"
                         @click="openChat(application)"
                     >
@@ -262,14 +262,14 @@ const openPage = (link) => {
                     </button>
                     <span
                         v-if="application.membership_handoff"
-                        class="rounded-lg border border-air-green/40 bg-air-green/5 px-3 py-2 text-sm font-bold text-air-green"
+                        class="rounded-lg border border-air-green/40 bg-air-green/5 px-3 py-2 text-sm font-bold text-readable-emerald"
                     >
                         {{ t('recruiting_pipeline.actions.membership') }}
                     </span>
                 </div>
 
                 <div v-if="application.can_edit || application.can_delete" class="mt-auto flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-between">
-                    <button v-if="application.can_delete" type="button" class="rounded-lg border border-error/40 px-3 py-2 text-sm font-bold text-error hover:bg-error/10" @click="deleteTarget = application">
+                    <button v-if="application.can_delete" type="button" class="rounded-lg border border-error/40 px-3 py-2 text-sm font-bold text-readable-red hover:bg-error/10" @click="deleteTarget = application">
                         {{ t('recruiting_pipeline.erase') }}
                     </button>
                     <button v-if="application.can_edit" type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary disabled:opacity-60" :disabled="savingIds.has(application.id)" @click="save(application)">
@@ -280,7 +280,7 @@ const openPage = (link) => {
         </section>
 
         <section v-else class="surface-card p-10 text-center">
-            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-inputBg text-air-green"><i class="las la-user-check text-2xl"></i></span>
+            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-inputBg text-readable-emerald"><i class="las la-user-check text-2xl"></i></span>
             <h2 class="mt-4 text-xl font-bold text-primary">{{ t('recruiting_pipeline.empty_title') }}</h2>
             <p class="mt-2 text-sm text-secondary">{{ t('recruiting_pipeline.empty_body') }}</p>
         </section>

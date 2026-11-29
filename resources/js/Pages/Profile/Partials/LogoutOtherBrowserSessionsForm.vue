@@ -86,7 +86,7 @@ const closeModal = () => {
                             <div class="text-xs text-secondary">
                                 {{ session.ip_address }},
 
-                                <span v-if="session.is_current_device" class="text-success font-semibold">{{ t('settings.sessions.this_device') }}</span>
+                                <span v-if="session.is_current_device" class="text-readable-emerald font-semibold">{{ t('settings.sessions.this_device') }}</span>
                                 <span v-else>{{ t('settings.sessions.last_active', { time: session.last_active }) }}</span>
                             </div>
                         </div>

@@ -140,12 +140,12 @@ defineEmits([
                 :class="step === item.step ? 'border-air-blue bg-air-blue/15 text-primary' : 'border-border bg-inputBg text-secondary hover:text-primary'"
                 @click="$emit('set-step', item.step)"
             >
-                <span class="text-xs font-bold uppercase text-air-blue">{{ $t('sport_map.generator.step_label', { step: item.step }) }}</span>
+                <span class="text-xs font-bold uppercase text-readable-accent">{{ $t('sport_map.generator.step_label', { step: item.step }) }}</span>
                 <p class="mt-1 text-sm font-bold">{{ item.labelKey ? $t(item.labelKey) : item.label }}</p>
             </button>
         </div>
 
-        <p v-if="status && step !== 3" class="rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-air-blue">
+        <p v-if="status && step !== 3" class="rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent">
             {{ status }}
         </p>
         <p class="rounded-lg border border-border bg-inputBg px-3 py-2 text-xs font-semibold text-secondary">

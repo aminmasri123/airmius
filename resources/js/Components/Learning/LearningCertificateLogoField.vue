@@ -41,6 +41,6 @@ const upload = async event => {
         </label>
         <p class="text-xs text-secondary">{{ labels.certificate_logo_hint }}</p>
         <progress v-if="busy" class="w-full" :aria-label="labels.certificate_logo_upload"></progress>
-        <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
+        <p v-if="error" role="alert" class="text-sm text-readable-red">{{ error }}</p>
     </div>
 </template>

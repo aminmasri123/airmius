@@ -231,10 +231,10 @@ const documentationScore = computed(() => Math.round(
 ))
 
 const documentationScoreClass = computed(() => {
-    if (documentationScore.value >= 85) return 'text-success'
-    if (documentationScore.value >= 60) return 'text-warning'
+    if (documentationScore.value >= 85) return 'text-readable-emerald'
+    if (documentationScore.value >= 60) return 'text-readable-amber'
 
-    return 'text-danger'
+    return 'text-readable-red'
 })
 
 const toLocalDateTime = (value) => {

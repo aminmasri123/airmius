@@ -16,7 +16,7 @@ defineProps({
                     Kontrolliere Ablaufdatum und Konfiguration deiner KI-Anbieter. Tokens werden aus Sicherheitsgründen nie angezeigt.
                 </p>
             </div>
-            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-air-blue">
+            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-readable-accent">
                 {{ aiProviderTokens.length }} Anbieter
             </span>
         </div>
@@ -41,7 +41,7 @@ defineProps({
                 <dl class="mt-4 space-y-2 text-sm">
                     <div class="flex justify-between gap-3">
                         <dt class="text-secondary">API-Key</dt>
-                        <dd class="font-semibold" :class="token.has_api_key ? 'text-success' : 'text-error'">
+                        <dd class="font-semibold" :class="token.has_api_key ? 'text-readable-emerald' : 'text-readable-red'">
                             {{ token.has_api_key ? 'gesetzt' : 'fehlt' }}
                         </dd>
                     </div>

@@ -46,9 +46,9 @@ const statusLabel = (status) => ({
 }[status] || tAuto(status))
 
 const statusClass = (status) => ({
-    pending_verification: 'border-warning/30 bg-warning/10 text-warning',
-    verified: 'border-success/30 bg-success/10 text-success',
-    rejected: 'border-error/30 bg-error/10 text-error',
+    pending_verification: 'border-warning/30 bg-warning/10 text-readable-amber',
+    verified: 'border-success/30 bg-success/10 text-readable-emerald',
+    rejected: 'border-error/30 bg-error/10 text-readable-red',
 }[status] || 'border-border bg-muted text-secondary')
 
 const dateLabel = (value) => {
@@ -105,7 +105,7 @@ const submit = (club, action) => {
         <div
             v-if="notice"
             class="rounded-lg border px-4 py-3 text-sm"
-            :class="notice.type === 'success' ? 'border-success/30 bg-success/10 text-success' : 'border-error/30 bg-error/10 text-error'"
+            :class="notice.type === 'success' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-error/30 bg-error/10 text-readable-red'"
         >
             {{ notice.message }}
         </div>
@@ -181,7 +181,7 @@ const submit = (club, action) => {
                             </button>
                             <button
                                 type="button"
-                                class="rounded-lg border border-error px-4 py-2 text-sm font-semibold text-error disabled:opacity-50"
+                                class="rounded-lg border border-error px-4 py-2 text-sm font-semibold text-readable-red disabled:opacity-50"
                                 :disabled="forms[club.id].processing"
                                 @click="submit(club, 'reject')"
                             >

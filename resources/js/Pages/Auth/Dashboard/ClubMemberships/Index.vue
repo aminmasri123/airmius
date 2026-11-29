@@ -354,8 +354,8 @@ const receiptPayments = computed(() => {
 const receiptReceivedAmount = computed(() => receiptInvoice.value?.received_amount ?? receiptPayments.value
     .filter((payment) => payment.status === 'paid' && payment.counts_toward_balance !== false)
     .reduce((sum, payment) => sum + Number(payment.amount || 0), 0))
-const paymentStateClass = (payment) => payment.status === 'paid' ? 'text-air-green'
-    : ['cancelled', 'failed'].includes(payment.status) ? 'text-danger' : 'text-warning'
+const paymentStateClass = (payment) => payment.status === 'paid' ? 'text-readable-emerald'
+    : ['cancelled', 'failed'].includes(payment.status) ? 'text-readable-red' : 'text-readable-amber'
 const paymentStateLabel = (payment) => ({
     paid: invoiceStatusLabel('paid'), cancelled: invoiceStatusLabel('cancelled'),
     failed: ledgerText('failed'), pending: ledgerText('pending'),
@@ -521,10 +521,10 @@ const paymentDueLabel = (days) => {
 
 const paymentDueClass = (days) => {
     if (days === null) return 'bg-secondary/10 text-secondary'
-    if (days < 0) return 'bg-error/10 text-error'
-    if (days <= 14) return 'bg-warning/10 text-warning'
+    if (days < 0) return 'bg-error/10 text-readable-red'
+    if (days <= 14) return 'bg-warning/10 text-readable-amber'
 
-    return 'bg-success/10 text-success'
+    return 'bg-success/10 text-readable-emerald'
 }
 
 const paymentSchedule = computed(() => members.value
@@ -793,20 +793,20 @@ const statusLabel = (status) => ({
 }[status] || status)
 
 const statusClass = (status) => ({
-    active: 'bg-air-green/15 text-air-green',
+    active: 'bg-air-green/15 text-readable-emerald',
     non_member: 'bg-muted text-secondary',
-    pending: 'bg-air-blue/15 text-air-blue',
-    paused: 'bg-warning/10 text-warning',
-    former: 'bg-error/10 text-error',
+    pending: 'bg-air-blue/15 text-readable-accent',
+    paused: 'bg-warning/10 text-readable-amber',
+    former: 'bg-error/10 text-readable-red',
 }[status] || 'bg-muted text-secondary')
 
 const invoiceStatusLabel = (status) => props.invoiceStatusOptions.find((option) => option.value === status)?.label || status || '-'
 const invoiceStatusClass = (status) => ({
-    open: 'bg-air-blue/15 text-air-blue',
-    paid: 'bg-air-green/15 text-air-green',
-    overdue: 'bg-error/15 text-error',
+    open: 'bg-air-blue/15 text-readable-accent',
+    paid: 'bg-air-green/15 text-readable-emerald',
+    overdue: 'bg-error/15 text-readable-red',
     cancelled: 'bg-muted text-secondary',
-    waived: 'bg-air-green/10 text-air-green',
+    waived: 'bg-air-green/10 text-readable-emerald',
 }[status] || 'bg-muted text-secondary')
 
 const auditDetail = (entry) => {
@@ -1018,8 +1018,8 @@ const financeTypeLabel = (type) => tx(`club_memberships.finance.type.${type}`, t
 const financeAccountLabel = (account) => tx(`club_memberships.finance.account.${account}`, account)
 
 const financeEntryClasses = (entry) => entry.type === 'income'
-    ? 'border-air-green/30 bg-air-green/5 text-air-green'
-    : 'border-error/30 bg-error/5 text-error'
+    ? 'border-air-green/30 bg-air-green/5 text-readable-emerald'
+    : 'border-error/30 bg-error/5 text-readable-red'
 
 const normalizedFinanceCategory = (value) => String(value || '').trim().toLowerCase()
 const financeCategoryBaseList = computed(() => financeEntryForm.type === 'income' ? financeIncomeCategories : financeExpenseCategories)
@@ -2372,7 +2372,7 @@ const saveExternalMember = async () => {
     <div class="space-y-6">
         <div
             v-if="page.props.flash?.success"
-            class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-success"
+            class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-readable-emerald"
         >
             {{ page.props.flash.success }}
         </div>
@@ -2401,7 +2401,7 @@ const saveExternalMember = async () => {
             role="status"
             aria-live="polite"
         >
-            <p class="font-semibold text-success">{{ importOutcome.message }}</p>
+            <p class="font-semibold text-readable-emerald">{{ importOutcome.message }}</p>
             <p v-if="importOutcome.errors.length" class="mt-1 text-secondary">
                 {{ tx('club_memberships.workspace.import_error_summary', '{count} Meldungen wurden protokolliert; betroffene Datensätze wurden übersprungen.', { count: importOutcome.errors.length }) }}
             </p>
@@ -2414,7 +2414,7 @@ const saveExternalMember = async () => {
 
         <div
             v-if="membershipActionFeedback"
-            class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-success"
+            class="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-readable-emerald"
             role="status"
             aria-live="polite"
         >
@@ -2423,7 +2423,7 @@ const saveExternalMember = async () => {
 
         <div
             v-if="membershipActionError"
-            class="rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error"
+            class="rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-readable-red"
             role="alert"
         >
             {{ membershipActionError }}
@@ -2431,7 +2431,7 @@ const saveExternalMember = async () => {
 
         <div
             v-if="pageError"
-            class="rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error"
+            class="rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-readable-red"
         >
             {{ pageError }}
         </div>
@@ -2569,7 +2569,7 @@ const saveExternalMember = async () => {
                         </button>
                     </div>
 
-                    <p v-if="surveysError" class="mt-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error" role="alert">
+                    <p v-if="surveysError" class="mt-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-readable-red" role="alert">
                         {{ surveysError }}
                     </p>
                     <p v-if="surveysLoading" class="mt-5 text-sm text-secondary" role="status">
@@ -2586,7 +2586,7 @@ const saveExternalMember = async () => {
                                     <h3 class="font-semibold text-primary">{{ survey.question }}</h3>
                                     <p v-if="survey.description" class="mt-1 text-sm text-secondary">{{ survey.description }}</p>
                                 </div>
-                                <span class="self-start rounded-full px-2.5 py-1 text-xs font-semibold" :class="survey.status === 'open' ? 'bg-success/10 text-success' : 'bg-muted text-secondary'">
+                                <span class="self-start rounded-full px-2.5 py-1 text-xs font-semibold" :class="survey.status === 'open' ? 'bg-success/10 text-readable-emerald' : 'bg-muted text-secondary'">
                                     {{ survey.status === 'open' ? tx('auto.Offen', 'Offen') : tx('auto.Geschlossen', 'Geschlossen') }}
                                 </span>
                             </div>
@@ -2699,7 +2699,7 @@ const saveExternalMember = async () => {
                             <tr v-for="entry in auditLogs" :key="entry.id">
                                 <td class="py-3 pr-4 text-secondary">{{ formatDateTime(entry.created_at) }}</td>
                                 <td class="py-3 pr-4">
-                                    <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">
+                                    <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">
                                         {{ entry.label }}
                                     </span>
                                 </td>
@@ -2714,10 +2714,10 @@ const saveExternalMember = async () => {
 
             <section v-if="activeTab === 'exports'" class="surface-card p-5">
                 <ClubSepaBatches v-if="capabilities.sepa_export !== false" :key="selectedClub.id" :club-id="selectedClub.id" :invoices="invoices" />
-                <p v-if="financeActionFeedback" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-success" aria-live="polite">
+                <p v-if="financeActionFeedback" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-readable-emerald" aria-live="polite">
                     {{ financeActionFeedback }}
                 </p>
-                <p v-if="financeActionError" class="mb-4 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error" role="alert">
+                <p v-if="financeActionError" class="mb-4 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red" role="alert">
                     {{ financeActionError }}
                 </p>
                 <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -2856,7 +2856,7 @@ const saveExternalMember = async () => {
                                 {{ invoiceForm.processing ? tx('auto.Wird gespeichert …', 'Wird gespeichert …') : tx('auto.Erstellen', 'Erstellen') }}
                             </button>
                             <label class="flex items-start gap-3 rounded-lg border border-air-green/30 bg-air-green/10 p-3 text-sm text-primary sm:col-span-2 lg:col-span-4">
-                                <input v-model="invoiceForm.waived" type="checkbox" class="mt-1 rounded border-border text-air-green">
+                                <input v-model="invoiceForm.waived" type="checkbox" class="mt-1 rounded border-border text-readable-emerald">
                                 <span>
                                     <span class="block font-semibold">{{ tx('club_memberships.workspace.waive_invoice', 'Kulanz-Erlass buchen') }}</span>
                                     <span class="block text-xs text-secondary">{{ tx('club_memberships.workspace.waive_invoice_hint', 'Für diesen Zeitraum wird 0,00 € verbucht und keine Zahlung als bezahlt erfasst.') }}</span>
@@ -2864,7 +2864,7 @@ const saveExternalMember = async () => {
                             </label>
                             <input v-if="invoiceForm.waived" v-model="invoiceForm.waiver_reason" :aria-label="tx('club_memberships.workspace.waiver_reason', 'Grund für den Erlass')" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary sm:col-span-2 lg:col-span-4" :placeholder="tx('club_memberships.workspace.waiver_reason_placeholder', 'Grund, z. B. Kulanz für Oktober')">
                             <textarea v-model="invoiceForm.description" rows="2" :aria-label="tx('auto.Beschreibung optional', 'Beschreibung optional')" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary sm:col-span-2 lg:col-span-4" :placeholder="tx('auto.Beschreibung optional', 'Beschreibung optional')"></textarea>
-                            <p v-if="Object.keys(invoiceForm.errors).length" class="text-sm font-semibold text-error sm:col-span-2 lg:col-span-4" role="alert">{{ Object.values(invoiceForm.errors)[0] }}</p>
+                            <p v-if="Object.keys(invoiceForm.errors).length" class="text-sm font-semibold text-readable-red sm:col-span-2 lg:col-span-4" role="alert">{{ Object.values(invoiceForm.errors)[0] }}</p>
                         </form>
                         <ClubMetadataSubjectEditor v-if="selectedClub.can_view_metadata" class="mt-3" :club-id="selectedClub.id" subject-type="external_member" :subject-id="member.id" :subject-label="member.name || member.email" />
                     </article>
@@ -2896,9 +2896,9 @@ const saveExternalMember = async () => {
                     <div>
                         <label for="duplicate-confirm-email" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.confirm_external_email', 'Externe E-Mail zur Bestätigung eingeben') }}</label>
                         <input id="duplicate-confirm-email" v-model.trim="duplicateMergeForm.confirm_email" type="email" required autocomplete="off" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="duplicateMergeMember.email">
-                        <p v-if="duplicateMergeForm.errors.confirm_email" class="mt-1 text-sm text-error">{{ duplicateMergeForm.errors.confirm_email }}</p>
-                        <p v-if="duplicateMergeForm.errors.target_user_id" class="mt-1 text-sm text-error">{{ duplicateMergeForm.errors.target_user_id }}</p>
-                        <p v-if="duplicateMergeForm.errors.member_number" class="mt-1 text-sm text-error">{{ duplicateMergeForm.errors.member_number }}</p>
+                        <p v-if="duplicateMergeForm.errors.confirm_email" class="mt-1 text-sm text-readable-red">{{ duplicateMergeForm.errors.confirm_email }}</p>
+                        <p v-if="duplicateMergeForm.errors.target_user_id" class="mt-1 text-sm text-readable-red">{{ duplicateMergeForm.errors.target_user_id }}</p>
+                        <p v-if="duplicateMergeForm.errors.member_number" class="mt-1 text-sm text-readable-red">{{ duplicateMergeForm.errors.member_number }}</p>
                     </div>
 
                     <div class="flex justify-end gap-2">
@@ -2923,7 +2923,7 @@ const saveExternalMember = async () => {
                                     <p v-if="entry.description" class="mt-1 text-sm text-secondary">{{ entry.description }}</p>
                                     <p v-if="entry.from_value !== null || entry.to_value !== null" class="mt-1 text-xs text-secondary">{{ entry.from_value || '–' }} → {{ entry.to_value || '–' }}</p>
                                 </div>
-                                <button v-if="['honor', 'anniversary', 'note'].includes(entry.type)" type="button" class="text-xs font-semibold text-error" @click="deleteTimelineEntry(entry)">{{ tx('auto.Löschen', 'Löschen') }}</button>
+                                <button v-if="['honor', 'anniversary', 'note'].includes(entry.type)" type="button" class="text-xs font-semibold text-readable-red" @click="deleteTimelineEntry(entry)">{{ tx('auto.Löschen', 'Löschen') }}</button>
                             </div>
                         </article>
                         <p v-if="!timelineEntriesFor(timelineMember).length" class="text-sm text-secondary">{{ tx('club_memberships.workspace.timeline_empty', 'Noch keine Verlaufseinträge.') }}</p>
@@ -2944,7 +2944,7 @@ const saveExternalMember = async () => {
                         <div class="md:col-span-2">
                             <label class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Titel', 'Titel') }}</label>
                             <input v-model.trim="timelineForm.title" required maxlength="255" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                            <p v-if="timelineForm.errors.title" class="mt-1 text-sm text-error">{{ timelineForm.errors.title }}</p>
+                            <p v-if="timelineForm.errors.title" class="mt-1 text-sm text-readable-red">{{ timelineForm.errors.title }}</p>
                         </div>
                         <div class="md:col-span-2">
                             <label class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Beschreibung', 'Beschreibung') }}</label>
@@ -2970,7 +2970,7 @@ const saveExternalMember = async () => {
                         </label>
                         <label class="text-sm text-primary">{{ tx('club_memberships.workspace.email', 'E-Mail') }}
                             <input v-model.trim="externalMemberForm.email" type="email" required class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
-                            <span v-if="externalMemberForm.errors.email" class="mt-1 block text-xs text-error">{{ externalMemberForm.errors.email }}</span>
+                            <span v-if="externalMemberForm.errors.email" class="mt-1 block text-xs text-readable-red">{{ externalMemberForm.errors.email }}</span>
                         </label>
                         <label class="text-sm text-primary">{{ tx('auto.Telefon', 'Telefon') }}
                             <input v-model.trim="externalMemberForm.phone" maxlength="40" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
@@ -3143,7 +3143,7 @@ const saveExternalMember = async () => {
                     <div class="border-b border-border bg-gradient-to-r from-buttonPrimary/10 to-transparent p-5">
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('club_memberships.workspace.wizard_title', 'Beitrittsregeln einrichten') }}</p>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('club_memberships.workspace.wizard_title', 'Beitrittsregeln einrichten') }}</p>
                                 <h2 class="mt-1 text-xl font-bold text-primary">{{ rulesWizardSteps[rulesWizardStep].label }}</h2>
                                 <p class="mt-1 max-w-2xl text-sm leading-6 text-secondary">{{ rulesWizardSteps[rulesWizardStep].hint }}</p>
                             </div>
@@ -3151,26 +3151,27 @@ const saveExternalMember = async () => {
                                 <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-secondary hover:bg-inputBg" @click="cancelRulesWizard">
                                     {{ tx('club_memberships.workspace.wizard_cancel', 'Abbrechen') }}
                                 </button>
-                                <span class="rounded-full bg-buttonPrimary/15 px-3 py-1.5 text-xs font-bold text-air-blue">
+                                <span class="rounded-full bg-buttonPrimary/15 px-3 py-1.5 text-xs font-bold text-readable-accent">
                                     {{ tx('club_memberships.workspace.wizard_step', 'Schritt') }} {{ rulesWizardStep + 1 }} / {{ rulesWizardSteps.length }}
                                 </span>
                             </div>
                         </div>
-                        <div class="mt-5 grid grid-cols-6 gap-2">
+                        <div class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                             <button
                                 v-for="(step, index) in rulesWizardSteps"
                                 :key="step.key"
                                 type="button"
-                                class="group text-left"
+                                class="group min-h-11 rounded-lg p-2 text-left"
+                                :aria-current="index === rulesWizardStep ? 'step' : undefined"
                                 @click="rulesWizardStep = index"
                             >
                                 <div class="h-1.5 rounded-full transition" :class="index <= rulesWizardStep ? 'bg-buttonPrimary' : 'bg-inputBg'"></div>
-                                <div class="mt-2 hidden text-xs font-semibold text-secondary sm:block">{{ index + 1 }}. {{ step.label }}</div>
+                                <div class="mt-2 break-words text-xs font-semibold text-secondary">{{ index + 1 }}. {{ step.label }}</div>
                             </button>
                         </div>
                     </div>
                     <div class="flex items-center gap-3 p-4 text-sm text-secondary">
-                        <i class="las la-lightbulb text-lg text-warning"></i>
+                        <i class="las la-lightbulb text-lg text-readable-amber"></i>
                         <span>{{ tx('club_memberships.workspace.wizard_intro', 'Du kannst jederzeit zurückgehen. Deine Eingaben bleiben erhalten, bis du am Ende speicherst.') }}</span>
                     </div>
                 </section>
@@ -3263,7 +3264,7 @@ const saveExternalMember = async () => {
                                         <div v-for="(type, index) in membershipDocumentTypes" :key="type.value" class="rounded-lg border border-border bg-card p-3">
                                             <div class="mb-2 flex items-center justify-between gap-3">
                                                 <span class="text-xs font-semibold text-secondary">{{ type.value }}</span>
-                                                <button v-if="!['privacy', 'statutes', 'rules', 'fees', 'sepa', 'other'].includes(type.value)" type="button" class="text-xs font-semibold text-error hover:underline" @click="removeMembershipDocumentType(index)">{{ tx('club_memberships.workspace.remove', 'Entfernen') }}</button>
+                                                <button v-if="!['privacy', 'statutes', 'rules', 'fees', 'sepa', 'other'].includes(type.value)" type="button" class="text-xs font-semibold text-readable-red hover:underline" @click="removeMembershipDocumentType(index)">{{ tx('club_memberships.workspace.remove', 'Entfernen') }}</button>
                                             </div>
                                             <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                                                 <label v-for="language in [{key:'de',label:'Deutsch'},{key:'en',label:'English'},{key:'fr',label:'Français'},{key:'ar',label:'العربية'}]" :key="language.key" class="text-xs font-semibold text-primary">{{ language.label }}<input v-model="type.labels[language.key]" class="mt-1 w-full rounded-lg border-border bg-inputBg text-sm font-normal text-primary" :placeholder="language.label"></label>
@@ -3289,14 +3290,14 @@ const saveExternalMember = async () => {
                                         class="overflow-hidden rounded-xl border border-border bg-card"
                                     >
                                         <button type="button" class="flex w-full items-center gap-3 p-3 text-left hover:bg-inputBg" @click="toggleMembershipDocument(item.document.id)">
-                                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary/10 text-air-blue"><i class="las la-file-alt text-lg"></i></span>
+                                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary/10 text-readable-accent"><i class="las la-file-alt text-lg"></i></span>
                                             <span class="min-w-0 flex-1">
                                                 <span class="block truncate text-sm font-semibold text-primary">{{ item.document.title || 'Dokument ohne Titel' }}</span>
                                                 <span class="mt-1 flex flex-wrap gap-1.5 text-[11px] text-secondary">
                                                     <span class="rounded-full bg-bg px-2 py-0.5">{{ documentTypeLabel(item.document.type) }}</span>
                                                     <span class="rounded-full bg-bg px-2 py-0.5">{{ item.document.membership_type_id ? (membershipTypes.find((type) => type.id === item.document.membership_type_id)?.name || 'Typ') : 'Alle Typen' }}</span>
-                                                    <span v-if="item.document.is_required" class="rounded-full bg-warning/15 px-2 py-0.5 text-warning">{{ tx('club_memberships.workspace.confirmation_required', 'Bestätigung erforderlich') }}</span>
-                                                    <span v-if="item.document.is_visible" class="rounded-full bg-air-green/15 px-2 py-0.5 text-air-green">{{ tx('club_memberships.workspace.application_visible', 'Im Antrag sichtbar') }}</span>
+                                                    <span v-if="item.document.is_required" class="rounded-full bg-warning/15 px-2 py-0.5 text-readable-amber">{{ tx('club_memberships.workspace.confirmation_required', 'Bestätigung erforderlich') }}</span>
+                                                    <span v-if="item.document.is_visible" class="rounded-full bg-air-green/15 px-2 py-0.5 text-readable-emerald">{{ tx('club_memberships.workspace.application_visible', 'Im Antrag sichtbar') }}</span>
                                                 </span>
                                             </span>
                                             <i class="las text-lg text-secondary" :class="expandedDocumentId === item.document.id ? 'la-angle-up' : 'la-angle-down'"></i>
@@ -3327,8 +3328,8 @@ const saveExternalMember = async () => {
                                                 <label class="block text-sm md:col-span-2">
                                                     <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.upload_file', 'Oder Datei hochladen') }}</span>
                                                     <input type="file" class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" @change="attachMembershipDocumentFile(item.document, $event)">
-                                                    <span v-if="item.document.file" class="mt-1 block text-xs text-air-blue">{{ tx('club_memberships.workspace.new_file', 'Neue Datei') }}: {{ item.document.file.name }}</span>
-                                                    <a v-else-if="item.document.file_id" :href="item.document.url || '#'" target="_blank" rel="noreferrer" class="mt-1 inline-flex text-xs font-semibold text-air-blue hover:underline">{{ tx('club_memberships.workspace.open_saved_file', 'Gespeicherte Datei öffnen') }}: {{ item.document.file_name || item.document.title }}</a>
+                                                    <span v-if="item.document.file" class="mt-1 block text-xs text-readable-accent">{{ tx('club_memberships.workspace.new_file', 'Neue Datei') }}: {{ item.document.file.name }}</span>
+                                                    <a v-else-if="item.document.file_id" :href="item.document.url || '#'" target="_blank" rel="noreferrer" class="mt-1 inline-flex text-xs font-semibold text-readable-accent hover:underline">{{ tx('club_memberships.workspace.open_saved_file', 'Gespeicherte Datei öffnen') }}: {{ item.document.file_name || item.document.title }}</a>
                                                     <span class="mt-1 block text-xs text-secondary">{{ tx('club_memberships.workspace.upload_location', 'Hochgeladene Dateien landen im Vereins-Dateimanager im Ordner „Mitgliedsantrag“.') }}</span>
                                                 </label>
                                                 <label class="block text-sm md:col-span-2">
@@ -3338,7 +3339,7 @@ const saveExternalMember = async () => {
                                                 <label class="flex items-start gap-2 rounded-lg border border-border bg-bg p-3 text-sm text-primary"><input v-model="item.document.is_visible" type="checkbox" class="mt-1 rounded border-border bg-inputBg"><span><span class="block font-semibold">{{ tx('club_memberships.workspace.show_in_application', 'Im Antrag anzeigen') }}</span><span class="block text-xs text-secondary">{{ tx('club_memberships.workspace.show_in_application_hint', 'User sehen dieses Dokument vor dem Absenden.') }}</span></span></label>
                                                 <label class="flex items-start gap-2 rounded-lg border border-border bg-bg p-3 text-sm text-primary"><input v-model="item.document.is_required" type="checkbox" class="mt-1 rounded border-border bg-inputBg"><span><span class="block font-semibold">{{ tx('club_memberships.workspace.confirmation_required', 'Bestätigung erforderlich') }}</span><span class="block text-xs text-secondary">{{ tx('club_memberships.workspace.confirmation_hint', 'Ohne Häkchen kann der Antrag nicht gesendet werden.') }}</span></span></label>
                                             </div>
-                                            <div class="mt-3 flex items-center justify-between gap-3"><span class="text-xs text-secondary">{{ documentTypeLabel(item.document.type) }}</span><button type="button" class="rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-error hover:bg-error/10" @click="removeMembershipDocument(item.index)">{{ tx('club_memberships.workspace.remove', 'Entfernen') }}</button></div>
+                                            <div class="mt-3 flex items-center justify-between gap-3"><span class="text-xs text-secondary">{{ documentTypeLabel(item.document.type) }}</span><button type="button" class="rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-readable-red hover:bg-error/10" @click="removeMembershipDocument(item.index)">{{ tx('club_memberships.workspace.remove', 'Entfernen') }}</button></div>
                                         </div>
                                     </article>
                                     <p v-if="!filteredMembershipDocuments.length" class="rounded-lg border border-dashed border-border p-4 text-sm text-secondary">
@@ -3382,7 +3383,7 @@ const saveExternalMember = async () => {
                                                     class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                                                     @change="attachMembershipDocumentFile(document, $event)"
                                                 >
-                                                <span v-if="document.file" class="mt-1 block text-xs text-air-blue">
+                                                <span v-if="document.file" class="mt-1 block text-xs text-readable-accent">
                                                     {{ tx('club_memberships.workspace.new_file', 'Neue Datei') }}: {{ document.file.name }}
                                                 </span>
                                                 <a
@@ -3390,7 +3391,7 @@ const saveExternalMember = async () => {
                                                     :href="document.url || '#'"
                                                     target="_blank"
                                                     rel="noreferrer"
-                                                    class="mt-1 inline-flex text-xs font-semibold text-air-blue hover:underline"
+                                                    class="mt-1 inline-flex text-xs font-semibold text-readable-accent hover:underline"
                                                 >
                                                     {{ tx('club_memberships.workspace.open_saved_file', 'Gespeicherte Datei öffnen') }}: {{ document.file_name || document.title }}
                                                 </a>
@@ -3419,7 +3420,7 @@ const saveExternalMember = async () => {
                                         </div>
                                         <div class="mt-3 flex items-center justify-between gap-3">
                                             <span class="text-xs text-secondary">{{ documentTypeLabel(document.type) }}</span>
-                                            <button type="button" class="rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-error hover:bg-error/10" @click="removeMembershipDocument(index)">
+                                            <button type="button" class="rounded-lg border border-error/40 px-3 py-1.5 text-xs font-semibold text-readable-red hover:bg-error/10" @click="removeMembershipDocument(index)">
                                                 {{ tx('club_memberships.workspace.remove', 'Entfernen') }}
                                             </button>
                                         </div>
@@ -3434,7 +3435,7 @@ const saveExternalMember = async () => {
                     <section v-if="rulesWizardStep === 1" class="surface-card p-5">
                         <div class="flex items-start justify-between gap-4">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-air-blue">Schritt 2</p>
+                                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-readable-accent">Schritt 2</p>
                                 <h2 class="mt-1 text-lg font-semibold text-primary">{{ tx('club_memberships.workspace.application_fields', 'Antragsfelder für diesen Typ') }}</h2>
                                 <p class="mt-1 text-sm text-secondary">{{ tx('club_memberships.workspace.wizard_club_standard_hint', 'Der Vereinsstandard wird nur für den ausgewählten Typ angepasst. Der Mitgliedschaftstyp selbst wird im vorherigen Schritt bearbeitet.') }}</p>
                             </div>
@@ -3460,7 +3461,7 @@ const saveExternalMember = async () => {
                     </section>
 
                     <section v-if="rulesWizardStep === 6" class="surface-card p-5">
-                        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-air-blue">{{ tx('club_memberships.workspace.last_step', 'Letzter Schritt') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-readable-accent">{{ tx('club_memberships.workspace.last_step', 'Letzter Schritt') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ tx('club_memberships.workspace.summary', 'Zusammenfassung') }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ tx('club_memberships.workspace.review_summary', 'Bitte prüfe die wichtigsten Einstellungen. Mit „Fertig“ werden die Vereinsregeln gespeichert.') }}</p>
                         <div class="mt-5 grid gap-3 md:grid-cols-2">
@@ -3489,7 +3490,7 @@ const saveExternalMember = async () => {
 	                                            <span class="rounded-full bg-muted px-2 py-1 font-semibold text-secondary">
 	                                                {{ rule.factor_label || contributionRuleTypeLabel(rule.factor_key) }}
 	                                            </span>
-	                                            <span v-if="rule.factor_key === 'discount' && rule.factor_value" class="rounded-full bg-warning/10 px-2 py-1 font-semibold text-warning">
+	                                            <span v-if="rule.factor_key === 'discount' && rule.factor_value" class="rounded-full bg-warning/10 px-2 py-1 font-semibold text-readable-amber">
 	                                                {{ rule.factor_operator_label || contributionDiscountOperatorLabel(rule.factor_operator) }}: {{ rule.factor_value }}
 	                                            </span>
 	                                        </p>
@@ -3498,7 +3499,7 @@ const saveExternalMember = async () => {
 	                                        </p>
 	                                    </div>
                                     <div class="flex items-center gap-2">
-                                        <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="rule.is_active ? 'bg-air-green/15 text-air-green' : 'bg-muted text-secondary'">
+                                        <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="rule.is_active ? 'bg-air-green/15 text-readable-emerald' : 'bg-muted text-secondary'">
                                             {{ rule.is_active ? tx('auto.aktiv', 'aktiv') : tx('club_memberships.workspace.inactive', 'inaktiv') }}
                                         </span>
                                         <button type="button" class="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-inputBg" @click="editContributionRule(rule)">
@@ -3527,7 +3528,7 @@ const saveExternalMember = async () => {
                                 <span class="mt-1 block text-xs leading-5 text-secondary">{{ tx('club_memberships.workspace.create_type_choice_hint', 'Starte mit einem neuen Mitgliedschaftsmodell.') }}</span>
                             </button>
                             <button type="button" class="group rounded-xl border border-emerald-400/50 bg-emerald-500/10 p-4 text-left transition hover:border-emerald-400 hover:bg-emerald-500/15" @click="applySolidarityMembershipTemplate">
-                                <span class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500 text-xl text-white">
+                                <span class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500 text-xl text-black">
                                     <i class="las la-hands-helping" aria-hidden="true"></i>
                                 </span>
                                 <span class="mt-3 block font-semibold text-primary">{{ tx('club_memberships.workspace.solidarity_type_name', 'Solidarische Mitgliedschaft') }}</span>
@@ -3553,7 +3554,7 @@ const saveExternalMember = async () => {
                         </div>
                         <form v-else class="mt-4 grid gap-3" @submit.prevent="storeMembershipType">
                             <input v-model="membershipTypeForm.name" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('auto.z. B. Jugendmitglied', 'z. B. Jugendmitglied')" required>
-                            <p v-if="membershipTypeForm.errors.name" class="text-xs font-semibold text-error">{{ membershipTypeForm.errors.name }}</p>
+                            <p v-if="membershipTypeForm.errors.name" class="text-xs font-semibold text-readable-red">{{ membershipTypeForm.errors.name }}</p>
                             <input v-model="membershipTypeForm.slug" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('auto.slug optional', 'slug optional')">
                             <textarea v-model="membershipTypeForm.description" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('Beschreibung', 'Beschreibung')"></textarea>
                             <label class="flex items-center gap-2 text-sm text-primary"><input v-model="membershipTypeForm.is_public" type="checkbox" class="rounded border-border bg-inputBg"> {{ tx('auto.Öffentlich sichtbar', 'Öffentlich sichtbar') }}</label>
@@ -3562,7 +3563,7 @@ const saveExternalMember = async () => {
                         <div class="mt-4 flex flex-wrap gap-2">
                             <div v-for="type in membershipTypes" :key="type.id" class="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2">
                                 <span class="text-xs font-semibold text-secondary">{{ type.name }}</span>
-                                <button type="button" class="text-xs font-semibold text-air-blue hover:underline" @click="editMembershipType(type)">
+                                <button type="button" class="text-xs font-semibold text-readable-accent hover:underline" @click="editMembershipType(type)">
                                     {{ tx('club_memberships.workspace.edit', 'Bearbeiten') }}
                                 </button>
                             </div>
@@ -3589,7 +3590,7 @@ const saveExternalMember = async () => {
                                         {{ document.title }} · {{ document.version_label }} ({{ formatDate(document.valid_from) }}–{{ formatDate(document.valid_until) }})
                                     </option>
                                 </select>
-                                <span v-if="contributionRuleForm.errors.club_policy_document_id" class="text-xs font-semibold text-error">{{ contributionRuleForm.errors.club_policy_document_id }}</span>
+                                <span v-if="contributionRuleForm.errors.club_policy_document_id" class="text-xs font-semibold text-readable-red">{{ contributionRuleForm.errors.club_policy_document_id }}</span>
                             </label>
                             <input v-model="contributionRuleForm.name" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('club_memberships.workspace.rule_name', 'Regelname')" :aria-label="tx('club_memberships.workspace.rule_name', 'Regelname')" required>
                             <input v-model="contributionRuleForm.amount" type="number" min="0" step="0.01" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('club_memberships.workspace.amount_eur', 'Beitrag EUR')" :aria-label="tx('club_memberships.workspace.amount_eur', 'Beitrag EUR')" required>
@@ -3699,7 +3700,7 @@ const saveExternalMember = async () => {
                         @save="saveMemberView"
                         @remove="memberSavedViews.remove"
                     />
-                    <div v-if="endingSoonMembersCount" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
+                    <div v-if="endingSoonMembersCount" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-readable-amber">
                         {{ endingSoonMembersCount }} Mitgliedschaft{{ endingSoonMembersCount === 1 ? '' : 'en' }} endet innerhalb der nächsten 30 Tage.
                     </div>
                 </div>
@@ -3717,7 +3718,7 @@ const saveExternalMember = async () => {
                                     </span>
                                     <span
                                         v-if="endLabel(formFor(member).membership_ends_on)"
-                                        class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-warning"
+                                        class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-readable-amber"
                                     >
                                         {{ endLabel(formFor(member).membership_ends_on) }}
                                     </span>
@@ -3737,7 +3738,7 @@ const saveExternalMember = async () => {
                                 <button
                                     v-if="selectedClub.can_manage_access"
                                     type="button"
-                                    class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:border-buttonPrimary hover:text-buttonPrimary"
+                                    class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:border-buttonPrimary hover:text-readable-accent"
                                     @click="accessMember = member"
                                 >
                                     <i class="las la-user-shield me-1" aria-hidden="true"></i>{{ tx('club_memberships.workspace.access', 'Zugriff') }}
@@ -3759,7 +3760,7 @@ const saveExternalMember = async () => {
                                 </button>
                                 <button
                                     type="button"
-                                    class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                                    class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                                     @click="removeMember(member)"
                                 >
                                     {{ tx('auto.Aus Verein entfernen', 'Aus Verein entfernen') }}
@@ -3945,7 +3946,7 @@ const saveExternalMember = async () => {
                                 {{ invoiceForm.processing ? tx('auto.Wird gespeichert …', 'Wird gespeichert …') : tx('auto.Erstellen', 'Erstellen') }}
                             </button>
                             <label class="flex items-start gap-3 rounded-lg border border-air-green/30 bg-air-green/10 p-3 text-sm text-primary sm:col-span-2 lg:col-span-4">
-                                <input v-model="invoiceForm.waived" type="checkbox" class="mt-1 rounded border-border text-air-green">
+                                <input v-model="invoiceForm.waived" type="checkbox" class="mt-1 rounded border-border text-readable-emerald">
                                 <span>
                                     <span class="block font-semibold">{{ tx('club_memberships.workspace.waive_invoice', 'Kulanz-Erlass buchen') }}</span>
                                     <span class="block text-xs text-secondary">{{ tx('club_memberships.workspace.waive_invoice_hint', 'Für diesen Zeitraum wird 0,00 € verbucht und keine Zahlung als bezahlt erfasst.') }}</span>
@@ -3953,7 +3954,7 @@ const saveExternalMember = async () => {
                             </label>
                             <input v-if="invoiceForm.waived" v-model="invoiceForm.waiver_reason" :aria-label="tx('club_memberships.workspace.waiver_reason', 'Grund für den Erlass')" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary sm:col-span-2 lg:col-span-4" :placeholder="tx('club_memberships.workspace.waiver_reason_placeholder', 'Grund, z. B. Kulanz für Oktober')">
                             <textarea v-model="invoiceForm.description" rows="2" :aria-label="tx('auto.Beschreibung optional', 'Beschreibung optional')" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary sm:col-span-2 lg:col-span-4" :placeholder="tx('auto.Beschreibung optional', 'Beschreibung optional')"></textarea>
-                            <p v-if="Object.keys(invoiceForm.errors).length" class="text-sm font-semibold text-error sm:col-span-2 lg:col-span-4" role="alert">{{ Object.values(invoiceForm.errors)[0] }}</p>
+                            <p v-if="Object.keys(invoiceForm.errors).length" class="text-sm font-semibold text-readable-red sm:col-span-2 lg:col-span-4" role="alert">{{ Object.values(invoiceForm.errors)[0] }}</p>
                         </form>
                     </article>
                     <p v-if="!filteredMembers.length" class="p-6 text-sm text-secondary">
@@ -4019,8 +4020,8 @@ const saveExternalMember = async () => {
 
             <section v-if="activeTab === 'invoices'" class="surface-card p-5">
                 <h2 class="text-lg font-semibold text-primary">{{ tx('auto.Rechnungen', 'Rechnungen') }}</h2>
-                <p v-if="invoiceActionFeedback" class="mt-3 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-success" aria-live="polite">{{ invoiceActionFeedback }}</p>
-                <p v-if="invoiceActionError" class="mt-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error" role="alert">{{ invoiceActionError }}</p>
+                <p v-if="invoiceActionFeedback" class="mt-3 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-readable-emerald" aria-live="polite">{{ invoiceActionFeedback }}</p>
+                <p v-if="invoiceActionError" class="mt-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red" role="alert">{{ invoiceActionError }}</p>
                 <div class="mt-4 rounded-xl border border-border bg-bg p-4">
                     <div class="flex flex-col gap-3 lg:flex-row lg:items-end">
                         <label class="flex-1 text-xs font-semibold uppercase text-secondary">
@@ -4042,7 +4043,7 @@ const saveExternalMember = async () => {
                             {{ invoiceRunForm.processing ? tx('auto.Wird gespeichert …', 'Wird gespeichert …') : tx('club_memberships.workspace.create_invoice_run', 'Rechnungslauf erstellen') }}
                         </button>
                     </div>
-                    <p v-if="invoiceRunForm.errors.run_date || invoiceRunForm.errors.due_date || invoiceRunForm.errors.title" class="mt-2 text-sm font-semibold text-error">
+                    <p v-if="invoiceRunForm.errors.run_date || invoiceRunForm.errors.due_date || invoiceRunForm.errors.title" class="mt-2 text-sm font-semibold text-readable-red">
                         {{ invoiceRunForm.errors.run_date || invoiceRunForm.errors.due_date || invoiceRunForm.errors.title }}
                     </p>
                     <div v-if="invoiceRunPreview" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -4063,8 +4064,8 @@ const saveExternalMember = async () => {
                             <p class="mt-1 text-lg font-bold text-primary">{{ invoiceRunPreview.direct_debit_count }}</p>
                         </div>
                         <div class="rounded-lg border p-3" :class="invoiceRunBlockingCount ? 'border-error/40 bg-error/10' : 'border-border bg-inputBg'">
-                            <p class="text-xs font-semibold uppercase" :class="invoiceRunBlockingCount ? 'text-error' : 'text-secondary'">{{ tx('club_memberships.workspace.skipped', 'Übersprungen') }}</p>
-                            <p class="mt-1 text-lg font-bold" :class="invoiceRunBlockingCount ? 'text-error' : 'text-primary'">{{ invoiceRunPreview.skipped_count }}</p>
+                            <p class="text-xs font-semibold uppercase" :class="invoiceRunBlockingCount ? 'text-readable-red' : 'text-secondary'">{{ tx('club_memberships.workspace.skipped', 'Übersprungen') }}</p>
+                            <p class="mt-1 text-lg font-bold" :class="invoiceRunBlockingCount ? 'text-readable-red' : 'text-primary'">{{ invoiceRunPreview.skipped_count }}</p>
                         </div>
                     </div>
                     <div v-if="invoiceRunPreview?.rows?.length" class="mt-4 max-h-80 overflow-auto rounded-lg border border-border">
@@ -4101,8 +4102,8 @@ const saveExternalMember = async () => {
                                     <td class="px-3 py-2 text-secondary">{{ row.payment_flow === 'direct_debit' ? tx('club_memberships.workspace.direct_debit', 'Lastschrift') : tx('club_memberships.workspace.bank_transfer', 'Überweisung') }}</td>
                                     <td class="px-3 py-2">
                                         <span class="rounded-full px-2 py-1 font-semibold" :class="row.can_create
-                                            ? 'bg-success/10 text-success'
-                                            : (row.skip_reason === 'missing_recipient' ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning')">
+                                            ? 'bg-success/10 text-readable-emerald'
+                                            : (row.skip_reason === 'missing_recipient' ? 'bg-error/10 text-readable-red' : 'bg-warning/10 text-readable-amber')">
                                             {{ row.can_create
                                                 ? tx('club_memberships.workspace.ready', 'Bereit')
                                                 : (row.skip_reason === 'duplicate'
@@ -4111,7 +4112,7 @@ const saveExternalMember = async () => {
                                                         ? tx('club_memberships.workspace.missing_recipient', 'Zahlungs- oder Empfängerdaten fehlen')
                                                         : tx('club_memberships.workspace.skipped', 'Übersprungen'))) }}
                                         </span>
-                                        <span v-if="row.skip_reason === 'missing_recipient'" class="mt-2 block font-semibold text-error">
+                                        <span v-if="row.skip_reason === 'missing_recipient'" class="mt-2 block font-semibold text-readable-red">
                                             {{ row.payment_flow === 'direct_debit'
                                                 ? tx('club_memberships.workspace.missing_sepa_details', 'Lastschriftangaben oder Mandat fehlen.')
                                                 : tx('club_memberships.workspace.missing_invoice_email', 'Für den Rechnungsversand fehlt eine E-Mail-Adresse.') }}
@@ -4177,7 +4178,7 @@ const saveExternalMember = async () => {
                         <tbody class="divide-y divide-border">
                             <tr v-for="invoice in filteredInvoices" :key="invoice.id">
                                 <td class="py-3 pr-4">
-                                    <button type="button" class="font-semibold text-air-blue underline-offset-2 hover:underline" @click="openInvoiceReceipt(invoice)">
+                                    <button type="button" class="font-semibold text-readable-accent underline-offset-2 hover:underline" @click="openInvoiceReceipt(invoice)">
                                         {{ invoice.number }}
                                     </button>
                                 </td>
@@ -4193,7 +4194,7 @@ const saveExternalMember = async () => {
                                     <span v-if="['recurring_contribution', 'membership_contribution'].includes(invoice.source)" class="mt-1 block text-xs text-secondary">
                                         {{ tx('club_memberships.workspace.contribution_year', 'Beitragsjahr') }}: {{ invoice.contribution_year_period?.name || tx('club_memberships.workspace.historically_unassigned', 'historisch unzugeordnet') }}
                                     </span>
-                                    <span v-if="invoice.reminder_sent_at" class="mt-1 block text-xs font-semibold text-warning">
+                                    <span v-if="invoice.reminder_sent_at" class="mt-1 block text-xs font-semibold text-readable-amber">
                                         {{ tx('club_memberships.workspace.reminder_sent_on', 'Erinnert am {date}', { date: formatDate(invoice.reminder_sent_at) }) }}
                                     </span>
                                 </td>
@@ -4255,7 +4256,7 @@ const saveExternalMember = async () => {
             <section v-if="activeTab === 'payments'" class="surface-card p-5">
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('club_memberships.workspace.treasury_eyebrow', 'Vereinskasse') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('club_memberships.workspace.treasury_eyebrow', 'Vereinskasse') }}</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary">{{ tx('club_memberships.workspace.treasury_title', 'Einnahmen, Ausgaben und Bestände') }}</h2>
                         <p class="mt-1 max-w-2xl text-sm text-secondary">
                             {{ tx('club_memberships.workspace.treasury_intro', 'Mitgliedszahlungen, Spenden und Vorauszahlungen fließen automatisch ein. Zusätzliche Einnahmen und Ausgaben werden im Kassenbuch erfasst.') }}
@@ -4267,14 +4268,14 @@ const saveExternalMember = async () => {
                         </button>
                         <button
                             type="button"
-                            class="rounded-lg border border-air-green/50 px-4 py-2 text-sm font-semibold text-air-green hover:bg-air-green/10"
+                            class="rounded-lg border border-air-green/50 px-4 py-2 text-sm font-semibold text-readable-emerald hover:bg-air-green/10"
                             @click="openFinanceEntryModal('income')"
                         >
                             {{ tx('club_memberships.workspace.book_income', 'Einnahme buchen') }}
                         </button>
                         <button
                             type="button"
-                            class="rounded-lg border border-error/50 px-4 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                            class="rounded-lg border border-error/50 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                             @click="openFinanceEntryModal('expense')"
                         >
                             {{ tx('club_memberships.workspace.book_expense', 'Ausgabe buchen') }}
@@ -4282,14 +4283,14 @@ const saveExternalMember = async () => {
                     </div>
                 </div>
 
-                <p v-if="bankImportFeedback" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-success" aria-live="polite">
+                <p v-if="bankImportFeedback" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-readable-emerald" aria-live="polite">
                     {{ bankImportFeedback }}
                 </p>
                 <ClubDonationForm v-if="donationOpen" :key="selectedClub.id" :club="selectedClub" @recorded="donationRecorded" @cancel="donationOpen = false" />
-                <p v-if="financeActionFeedback" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-success" aria-live="polite">
+                <p v-if="financeActionFeedback" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-readable-emerald" aria-live="polite">
                     {{ financeActionFeedback }}
                 </p>
-                <p v-if="financeActionError" class="mt-4 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-error" role="alert">
+                <p v-if="financeActionError" class="mt-4 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red" role="alert">
                     {{ financeActionError }}
                 </p>
 
@@ -4314,12 +4315,12 @@ const saveExternalMember = async () => {
                     </div>
                     <div class="rounded-lg border border-air-green/25 bg-air-green/5 p-4">
                         <div class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.income', 'Einnahmen') }}</div>
-                        <div class="mt-2 text-2xl font-bold text-air-green">{{ formatMoney(incomePeriodTotal) }}</div>
+                        <div class="mt-2 text-2xl font-bold text-readable-emerald">{{ formatMoney(incomePeriodTotal) }}</div>
                         <div class="mt-1 text-xs text-secondary">{{ financePeriodLabel }}</div>
                     </div>
                     <div class="rounded-lg border border-error/25 bg-error/5 p-4">
                         <div class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.expenses', 'Ausgaben') }}</div>
-                        <div class="mt-2 text-2xl font-bold text-error">{{ formatMoney(expensePeriodTotal) }}</div>
+                        <div class="mt-2 text-2xl font-bold text-readable-red">{{ formatMoney(expensePeriodTotal) }}</div>
                         <div class="mt-1 text-xs text-secondary">{{ financePeriodLabel }}</div>
                     </div>
                 </div>
@@ -4348,7 +4349,7 @@ const saveExternalMember = async () => {
                         <tbody class="divide-y divide-border">
                             <tr v-for="payment in payments" :key="payment.id" class="cursor-pointer hover:bg-inputBg/50" @click="openPaymentReceipt(payment)">
                                 <td class="py-3 pr-4">
-                                    <button type="button" class="font-semibold text-air-blue underline-offset-2 hover:underline" @click.stop="openPaymentReceipt(payment)">
+                                    <button type="button" class="font-semibold text-readable-accent underline-offset-2 hover:underline" @click.stop="openPaymentReceipt(payment)">
                                         {{ payment.receipt_number || `#${payment.id}` }}
                                     </button>
                                     <span v-if="payment.invoice?.number" class="mt-1 block text-xs text-secondary">
@@ -4495,8 +4496,8 @@ const saveExternalMember = async () => {
                                 </td>
                                 <td class="py-3 pr-4">
                                     <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="{
-                                        'bg-air-green/15 text-air-green': transaction.status === 'matched',
-                                        'bg-air-blue/15 text-air-blue': transaction.status === 'suggested',
+                                        'bg-air-green/15 text-readable-emerald': transaction.status === 'matched',
+                                        'bg-air-blue/15 text-readable-accent': transaction.status === 'suggested',
                                         'bg-muted text-secondary': transaction.status === 'unmatched',
                                     }">
                                         {{ transaction.status === 'matched' ? tx('club_memberships.workspace.matched', 'Verbucht') : transaction.status === 'suggested' ? tx('club_memberships.workspace.suggested', 'Vorschlag') : tx('auto.Offen', 'Offen') }}
@@ -4605,7 +4606,7 @@ const saveExternalMember = async () => {
             <div class="p-2">
                 <div class="rounded-lg border border-border bg-bg p-5 sm:p-7">
                     <div class="text-center">
-                        <i class="las la-receipt text-4xl text-air-blue" aria-hidden="true"></i>
+                        <i class="las la-receipt text-4xl text-readable-accent" aria-hidden="true"></i>
                         <h2 class="mt-2 text-2xl font-bold text-primary">
                             {{ receiptInvoice
                                 ? tx('club_memberships.workspace.invoice_payment_details', 'Rechnung & Zahlungen')
@@ -4655,11 +4656,11 @@ const saveExternalMember = async () => {
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.amount_received', 'Eingegangen') }}</span>
-                            <span class="font-bold text-air-green">{{ formatMoney(receiptReceivedAmount) }}</span>
+                            <span class="font-bold text-readable-emerald">{{ formatMoney(receiptReceivedAmount) }}</span>
                         </div>
                         <div v-if="receiptInvoice" class="flex items-center justify-between gap-4">
                             <span class="font-semibold text-primary">{{ tx('club_memberships.workspace.outstanding_balance', 'Restbetrag') }}</span>
-                            <span class="font-bold" :class="Number(receiptInvoice.outstanding_amount) > 0 ? 'text-warning' : 'text-air-green'">
+                            <span class="font-bold" :class="Number(receiptInvoice.outstanding_amount) > 0 ? 'text-readable-amber' : 'text-readable-emerald'">
                                 {{ formatMoney(receiptInvoice.outstanding_amount) }}
                             </span>
                         </div>
@@ -5028,8 +5029,8 @@ const saveExternalMember = async () => {
                             class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                             @change="selectImportFile"
                         >
-                        <p v-if="importForm.errors.file" class="mt-2 text-sm text-error">{{ importForm.errors.file }}</p>
-                        <p v-if="importPreviewError" class="mt-2 text-sm font-semibold text-error" role="alert">{{ importPreviewError }}</p>
+                        <p v-if="importForm.errors.file" class="mt-2 text-sm text-readable-red">{{ importForm.errors.file }}</p>
+                        <p v-if="importPreviewError" class="mt-2 text-sm font-semibold text-readable-red" role="alert">{{ importPreviewError }}</p>
                     </div>
 
                     <section
@@ -5072,12 +5073,12 @@ const saveExternalMember = async () => {
                             </table>
                         </div>
 
-                        <ul v-if="importPreview.errors?.length" class="mt-3 space-y-1 text-xs text-error">
+                        <ul v-if="importPreview.errors?.length" class="mt-3 space-y-1 text-xs text-readable-red">
                             <li v-for="error in importPreview.errors" :key="`${error.row}-${error.email}-${error.reason}`">
                                 {{ tx('club_memberships.workspace.preview_error_row', 'Zeile {row}: {reason}', { row: error.row, reason: error.reason }) }}
                             </li>
                         </ul>
-                        <p v-if="!importPreview.can_import" class="mt-3 text-sm font-semibold text-error" role="alert">
+                        <p v-if="!importPreview.can_import" class="mt-3 text-sm font-semibold text-readable-red" role="alert">
                             {{ tx('club_memberships.workspace.preview_empty', 'Es wurden keine importierbaren Mitglieder gefunden.') }}
                         </p>
                     </section>
@@ -5139,7 +5140,7 @@ const saveExternalMember = async () => {
                         <input
                             v-model="paymentForm.partial_payment"
                             type="checkbox"
-                            class="mt-1 rounded border-border text-buttonPrimary focus:ring-buttonPrimary"
+                            class="mt-1 rounded border-border text-readable-accent focus:ring-buttonPrimary"
                             @change="paymentForm.amount = paymentForm.partial_payment ? '' : paymentOutstanding; paymentForm.clearErrors('amount')"
                         >
                         <span>
@@ -5162,7 +5163,7 @@ const saveExternalMember = async () => {
                                 required
                                 @input="paymentForm.clearErrors('amount')"
                             >
-                            <p v-if="paymentForm.errors.amount" class="mt-1 text-xs text-error">{{ paymentForm.errors.amount }}</p>
+                            <p v-if="paymentForm.errors.amount" class="mt-1 text-xs text-readable-red">{{ paymentForm.errors.amount }}</p>
                         </div>
                         <div>
                             <label for="club-invoice-payment-method" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.payment_method', 'Zahlungsart') }}</label>
@@ -5173,7 +5174,7 @@ const saveExternalMember = async () => {
                                 <option value="manual">{{ tx('club_memberships.payment_method.manual', 'Manuell') }}</option>
                             </select>
                         </div>
-                        <label v-if="paymentForm.method !== 'manual'" class="text-sm text-secondary">Kasse / Konto<select v-model="paymentForm.club_money_account_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option :value="null">Nicht zugeordnet</option><option v-for="a in financeOptions.accounts.filter(a => a.is_active !== false && a.type === (paymentForm.method === 'cash' ? 'cash' : 'bank'))" :key="a.id" :value="a.id">{{ a.name }}</option></select><span v-if="paymentForm.errors.club_money_account_id" class="text-error">{{ paymentForm.errors.club_money_account_id }}</span></label>
+                        <label v-if="paymentForm.method !== 'manual'" class="text-sm text-secondary">Kasse / Konto<select v-model="paymentForm.club_money_account_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option :value="null">Nicht zugeordnet</option><option v-for="a in financeOptions.accounts.filter(a => a.is_active !== false && a.type === (paymentForm.method === 'cash' ? 'cash' : 'bank'))" :key="a.id" :value="a.id">{{ a.name }}</option></select><span v-if="paymentForm.errors.club_money_account_id" class="text-readable-red">{{ paymentForm.errors.club_money_account_id }}</span></label>
                         <dl class="grid gap-3 rounded-lg border border-border bg-bg p-3 sm:col-span-2 sm:grid-cols-2">
                             <div>
                                 <dt class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.current_outstanding', 'Aktuell offen') }}</dt>
@@ -5181,13 +5182,13 @@ const saveExternalMember = async () => {
                             </div>
                             <div>
                                 <dt class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.remaining_after_payment', 'Danach offen') }}</dt>
-                                <dd class="mt-1 text-sm font-bold text-buttonPrimary">{{ formatMoney(paymentRemaining) }}</dd>
+                                <dd class="mt-1 text-sm font-bold text-readable-accent">{{ formatMoney(paymentRemaining) }}</dd>
                             </div>
                         </dl>
                         <div>
                             <label for="club-invoice-payment-date" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.paid_at', 'Zahlungsdatum') }}</label>
                             <input id="club-invoice-payment-date" v-model="paymentForm.paid_at" type="date" :max="localDateString()" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" @input="paymentForm.clearErrors('paid_at')">
-                            <p v-if="paymentForm.errors.paid_at" class="mt-1 text-xs text-error">{{ paymentForm.errors.paid_at }}</p>
+                            <p v-if="paymentForm.errors.paid_at" class="mt-1 text-xs text-readable-red">{{ paymentForm.errors.paid_at }}</p>
                         </div>
                         <div>
                             <label for="club-invoice-payment-reference" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.reference', 'Referenz') }}</label>
@@ -5198,7 +5199,7 @@ const saveExternalMember = async () => {
                             <textarea id="club-invoice-payment-notes" v-model="paymentForm.notes" rows="3" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"></textarea>
                         </div>
                     </div>
-                    <p v-if="Object.keys(paymentForm.errors).length" class="text-sm font-semibold text-error" role="alert">{{ Object.values(paymentForm.errors)[0] }}</p>
+                    <p v-if="Object.keys(paymentForm.errors).length" class="text-sm font-semibold text-readable-red" role="alert">{{ Object.values(paymentForm.errors)[0] }}</p>
                     <div class="flex flex-wrap justify-end gap-3">
                         <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" :disabled="paymentForm.processing" @click="paymentInvoice = null">{{ tx('auto.Abbrechen', 'Abbrechen') }}</button>
                         <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-wait disabled:opacity-60" :disabled="paymentForm.processing">
@@ -5276,7 +5277,7 @@ const saveExternalMember = async () => {
                                 <option value="income">{{ tx('club_memberships.finance.type.income', 'Einnahme') }}</option>
                                 <option value="expense">{{ tx('club_memberships.finance.type.expense', 'Ausgabe') }}</option>
                             </select>
-                            <p v-if="financeEntryForm.errors.type" class="mt-1 text-xs text-error">{{ financeEntryForm.errors.type }}</p>
+                            <p v-if="financeEntryForm.errors.type" class="mt-1 text-xs text-readable-red">{{ financeEntryForm.errors.type }}</p>
                         </div>
                         <div>
                             <label class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.account', 'Konto') }}</label>
@@ -5284,7 +5285,7 @@ const saveExternalMember = async () => {
                                 <option value="cash">{{ tx('club_memberships.finance.account.cash', 'Bar') }}</option>
                                 <option value="bank">{{ tx('club_memberships.finance.account.bank', 'Bank') }}</option>
                             </select>
-                            <p v-if="financeEntryForm.errors.account" class="mt-1 text-xs text-error">{{ financeEntryForm.errors.account }}</p>
+                            <p v-if="financeEntryForm.errors.account" class="mt-1 text-xs text-readable-red">{{ financeEntryForm.errors.account }}</p>
                         </div>
                         <label class="text-sm text-secondary">Kasse / Bankkonto
                             <select v-model="financeEntryForm.club_money_account_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option :value="null">Allgemein</option><option v-for="a in financeOptions.accounts.filter(a => a.is_active !== false && a.type === financeEntryForm.account)" :key="a.id" :value="a.id">{{ a.name }}</option></select>
@@ -5312,7 +5313,7 @@ const saveExternalMember = async () => {
                                 :placeholder="tx('club_memberships.workspace.category_placeholder', 'z. B. Hallenmiete')"
                                 required
                             >
-                            <p v-if="financeEntryForm.errors.title" class="mt-1 text-xs text-error">{{ financeEntryForm.errors.title }}</p>
+                            <p v-if="financeEntryForm.errors.title" class="mt-1 text-xs text-readable-red">{{ financeEntryForm.errors.title }}</p>
                         </div>
                         <div>
                             <label class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.category', 'Kategorie') }}</label>
@@ -5324,7 +5325,7 @@ const saveExternalMember = async () => {
                                 :allow-custom="false"
                                 class="mt-1"
                             />
-                            <p v-if="financeEntryForm.errors.category" class="mt-1 text-xs text-error">{{ financeEntryForm.errors.category }}</p>
+                            <p v-if="financeEntryForm.errors.category" class="mt-1 text-xs text-readable-red">{{ financeEntryForm.errors.category }}</p>
                         </div>
                         <div>
                             <label class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.amount_eur', 'Betrag EUR') }}</label>
@@ -5336,7 +5337,7 @@ const saveExternalMember = async () => {
                                 class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                                 required
                             >
-                            <p v-if="financeEntryForm.errors.amount" class="mt-1 text-xs text-error">{{ financeEntryForm.errors.amount }}</p>
+                            <p v-if="financeEntryForm.errors.amount" class="mt-1 text-xs text-readable-red">{{ financeEntryForm.errors.amount }}</p>
                         </div>
                         <div>
                             <label class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Datum', 'Datum') }}</label>
@@ -5395,7 +5396,7 @@ const saveExternalMember = async () => {
                             class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                             @input="resetBankImportPreview($event.target.files[0])"
                         >
-                        <p v-if="bankImportForm.errors.file" class="mt-2 text-sm text-error">{{ bankImportForm.errors.file }}</p>
+                        <p v-if="bankImportForm.errors.file" class="mt-2 text-sm text-readable-red">{{ bankImportForm.errors.file }}</p>
                     </div>
 
                     <p class="rounded-lg border border-border bg-bg p-3 text-xs text-secondary">
@@ -5422,7 +5423,7 @@ const saveExternalMember = async () => {
                             </label>
                         </div>
                     </div>
-                    <p v-if="bankImportPreview?.needs_mapping && !bankImportPreview.columns?.length" class="text-sm text-error">
+                    <p v-if="bankImportPreview?.needs_mapping && !bankImportPreview.columns?.length" class="text-sm text-readable-red">
                         {{ tx('club_memberships.workspace.bank_map_no_columns', 'Keine CSV-Spalten erkannt. Bitte eine CSV-Datei mit Spaltenüberschriften auswählen.') }}
                     </p>
 
@@ -5453,7 +5454,7 @@ const saveExternalMember = async () => {
                                 </tbody>
                             </table>
                         </div>
-                        <ul v-if="bankImportPreview.errors?.length" class="mt-3 space-y-1 text-xs text-error">
+                        <ul v-if="bankImportPreview.errors?.length" class="mt-3 space-y-1 text-xs text-readable-red">
                             <li v-for="error in bankImportPreview.errors" :key="`${error.row}-${error.reason}`">
                                 {{ tx('club_memberships.workspace.bank_preview_error_row', 'Zeile {row}: {reason}', { row: error.row, reason: error.reason }) }}
                             </li>

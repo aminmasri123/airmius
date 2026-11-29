@@ -15,14 +15,14 @@ defineEmits(['edit', 'cancel', 'delete'])
 <template>
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <Link :href="route('auth.events.index')" class="text-sm font-semibold text-air-blue hover:underline">
+            <Link :href="route('auth.events.index')" class="text-sm font-semibold text-readable-accent hover:underline">
                 Zurück zu Events
             </Link>
             <h1 class="mt-2 text-3xl font-bold text-primary">{{ event.title }}</h1>
             <p class="mt-2">
                 <span
                     class="rounded-full px-2 py-1 text-xs font-semibold"
-                    :class="event.status === 'cancelled' ? 'bg-error/10 text-error' : 'bg-success/10 text-success'"
+                    :class="event.status === 'cancelled' ? 'bg-error/10 text-readable-red' : 'bg-success/10 text-readable-emerald'"
                 >
                     {{ eventStatusLabels[event.status || 'scheduled'] || event.status }}
                 </span>
@@ -53,7 +53,7 @@ defineEmits(['edit', 'cancel', 'delete'])
             <button
                 v-if="can.cancel && event.status !== 'cancelled'"
                 type="button"
-                class="rounded-lg border border-warning/40 px-4 py-2 text-sm font-semibold text-warning hover:bg-warning/10"
+                class="rounded-lg border border-warning/40 px-4 py-2 text-sm font-semibold text-readable-amber hover:bg-warning/10"
                 @click="$emit('cancel')"
             >
                 <i class="las la-calendar-times mr-1"></i>
@@ -62,7 +62,7 @@ defineEmits(['edit', 'cancel', 'delete'])
             <button
                 v-if="can.delete"
                 type="button"
-                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                 @click="$emit('delete')"
             >
                 <i class="las la-trash mr-1"></i>

@@ -241,10 +241,10 @@ const relationshipLabel = (relationship) => ({
 const trustTone = computed(() => {
     const trust = props.profileUser.gamification.trust_score
 
-    if (trust >= 115) return 'text-air-green'
-    if (trust < 90) return 'text-error'
+    if (trust >= 115) return 'text-readable-emerald'
+    if (trust < 90) return 'text-readable-red'
 
-    return 'text-air-blue'
+    return 'text-readable-accent'
 })
 
 const profileStats = computed(() => [
@@ -387,7 +387,7 @@ const rejectRecommendation = (recommendation) => {
                                     <span v-if="profileUser.gamification.rank" class="rounded-full bg-buttonPrimary px-3 py-1 text-xs font-bold text-buttonTextPrimary">
                                         {{ profileUser.gamification.rank }}
                                     </span>
-                                    <span v-if="viewer.friendship_status === 'friends'" class="rounded-full border border-success/40 bg-success/10 px-3 py-1 text-xs font-semibold text-success">
+                                    <span v-if="viewer.friendship_status === 'friends'" class="rounded-full border border-success/40 bg-success/10 px-3 py-1 text-xs font-semibold text-readable-emerald">
                                         Befreundet
                                     </span>
                                 </div>
@@ -454,7 +454,7 @@ const rejectRecommendation = (recommendation) => {
                                 <Link
                                     v-if="friendshipStatus === 'friends'"
                                     :href="route('auth.challenges.index', { invite_user: profileUser.id })"
-                                    class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-air-blue/40 bg-air-blue/10 px-2.5 py-2 text-xs font-bold text-air-blue hover:bg-air-blue/15 sm:gap-2 sm:px-4 sm:text-sm lg:flex-none"
+                                    class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-air-blue/40 bg-air-blue/10 px-2.5 py-2 text-xs font-bold text-readable-accent hover:bg-air-blue/15 sm:gap-2 sm:px-4 sm:text-sm lg:flex-none"
                                 >
                                     <i class="las la-flag-checkered text-lg"></i>
                                     <span>{{ t('shell.items.challenges') }}</span>
@@ -499,14 +499,14 @@ const rejectRecommendation = (recommendation) => {
                                     <i class="las la-check text-lg"></i>
                                     <span>Annehmen</span>
                                 </button>
-                                <span v-else-if="friendshipStatus === 'sent'" class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-success/35 bg-success/10 px-2.5 py-2 text-center text-xs font-bold text-success sm:gap-2 sm:px-4 sm:text-sm lg:flex-none">
+                                <span v-else-if="friendshipStatus === 'sent'" class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-success/35 bg-success/10 px-2.5 py-2 text-center text-xs font-bold text-readable-emerald sm:gap-2 sm:px-4 sm:text-sm lg:flex-none">
                                     <i class="las la-check-circle text-lg"></i>
                                     <span>Anfrage</span>
                                 </span>
                                 <button
                                     v-else-if="friendshipStatus === 'friends'"
                                     type="button"
-                                    class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-error/40 px-2.5 py-2 text-xs font-bold text-error hover:bg-error/10 sm:gap-2 sm:px-4 sm:text-sm lg:flex-none"
+                                    class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-error/40 px-2.5 py-2 text-xs font-bold text-readable-red hover:bg-error/10 sm:gap-2 sm:px-4 sm:text-sm lg:flex-none"
                                     @click="removeFriend"
                                 >
                                     <i class="las la-user-times text-lg"></i>
@@ -545,7 +545,7 @@ const rejectRecommendation = (recommendation) => {
                                     <button
                                         v-else
                                         type="button"
-                                        class="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-bold text-error hover:bg-error/10"
+                                        class="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-bold text-readable-red hover:bg-error/10"
                                         @click="profileActionMenuOpen = false; blockUser()"
                                     >
                                         <i class="las la-ban text-lg"></i>
@@ -557,7 +557,7 @@ const rejectRecommendation = (recommendation) => {
                                     v-if="friendshipNotice"
                                     :class="[
                                         'rounded-xl border px-3 py-2 text-center text-xs font-bold lg:w-full lg:border-0 lg:p-0 lg:text-left lg:text-sm',
-                                        friendshipNotice.type === 'error' ? 'text-error' : 'text-success',
+                                        friendshipNotice.type === 'error' ? 'text-readable-red' : 'text-readable-emerald',
                                         friendshipNotice.type === 'error' ? 'border-error/30 bg-error/10' : 'border-success/30 bg-success/10',
                                     ]"
                                 >
@@ -899,12 +899,12 @@ const rejectRecommendation = (recommendation) => {
                                         <option value="trainer">Trainer</option>
                                         <option value="club_admin">Verein</option>
                                     </select>
-                                    <p v-if="recommendationForm.errors.relationship" class="mt-1 text-xs text-error">{{ recommendationForm.errors.relationship }}</p>
+                                    <p v-if="recommendationForm.errors.relationship" class="mt-1 text-xs text-readable-red">{{ recommendationForm.errors.relationship }}</p>
                                 </div>
 
                                 <div>
                                     <textarea v-model="recommendationForm.body" rows="4" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="Empfehlung schreiben"></textarea>
-                                    <p class="mt-1 text-xs" :class="recommendationForm.errors.body ? 'text-error' : 'text-secondary'">
+                                    <p class="mt-1 text-xs" :class="recommendationForm.errors.body ? 'text-readable-red' : 'text-secondary'">
                                         {{ recommendationForm.errors.body || 'Mindestens 20 Zeichen.' }}
                                     </p>
                                 </div>
@@ -989,7 +989,7 @@ const rejectRecommendation = (recommendation) => {
                             <option value="spam">Spam</option>
                             <option value="other">Sonstiges</option>
                         </select>
-                        <p v-if="reportForm.errors.reason" class="text-sm text-error">{{ reportForm.errors.reason }}</p>
+                        <p v-if="reportForm.errors.reason" class="text-sm text-readable-red">{{ reportForm.errors.reason }}</p>
 
                         <textarea
                             v-model="reportForm.details"
@@ -997,7 +997,7 @@ const rejectRecommendation = (recommendation) => {
                             class="w-full rounded-lg border-border bg-inputBg text-primary"
                             placeholder="Details optional"
                         />
-                        <p v-if="reportForm.errors.details" class="text-sm text-error">{{ reportForm.errors.details }}</p>
+                        <p v-if="reportForm.errors.details" class="text-sm text-readable-red">{{ reportForm.errors.details }}</p>
                     </div>
 
                     <div class="mt-5 flex justify-end gap-2">

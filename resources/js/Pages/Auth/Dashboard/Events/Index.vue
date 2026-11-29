@@ -108,9 +108,9 @@ const visibilityLabels = {
 }
 
 const rsvpOptions = [
-    { value: 'yes', label: 'events.rsvp.yes', active: 'border-air-green bg-air-green/15 text-air-green' },
-    { value: 'maybe', label: 'events.rsvp.maybe', active: 'border-air-blue bg-air-blue/15 text-air-blue' },
-    { value: 'no', label: 'events.rsvp.no', active: 'border-error bg-error/15 text-error' },
+    { value: 'yes', label: 'events.rsvp.yes', active: 'border-air-green bg-air-green/15 text-readable-emerald' },
+    { value: 'maybe', label: 'events.rsvp.maybe', active: 'border-air-blue bg-air-blue/15 text-readable-accent' },
+    { value: 'no', label: 'events.rsvp.no', active: 'border-error bg-error/15 text-readable-red' },
 ]
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -838,7 +838,7 @@ const resetFilters = () => {
                     </p>
 
                     <div v-if="nextEvent" class="mt-4 flex flex-wrap items-center gap-2 text-sm">
-                        <span class="rounded-full bg-air-green/10 px-3 py-1 font-semibold text-air-green">
+                        <span class="rounded-full bg-air-green/10 px-3 py-1 font-semibold text-readable-emerald">
                             {{ $t('events.next_occurrence') }}
                         </span>
                         <span class="text-secondary">
@@ -873,7 +873,7 @@ const resetFilters = () => {
             </div>
         </section>
 
-        <div v-if="authorizationMessage" class="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
+        <div v-if="authorizationMessage" class="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-readable-amber">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p class="font-semibold">
                     {{ authorizationMessage }}
@@ -1052,7 +1052,7 @@ const resetFilters = () => {
                         <button type="button" class="h-11 rounded-lg border border-border px-4 text-sm font-semibold text-secondary transition hover:border-borderHover hover:text-primary" @click="resetFilters">
                             {{ $t('Zurücksetzen') }}
                         </button>
-                        <button type="button" class="h-11 rounded-lg border border-buttonPrimary px-4 text-sm font-semibold text-buttonPrimary transition hover:bg-buttonPrimary/10" @click="saveDefaultFilters">
+                        <button type="button" class="h-11 rounded-lg border border-buttonPrimary px-4 text-sm font-semibold text-readable-accent transition hover:bg-buttonPrimary/10" @click="saveDefaultFilters">
                             {{ $t('Als Standard speichern') }}
                         </button>
                         <button class="h-11 rounded-lg bg-buttonPrimary px-5 text-sm font-semibold text-buttonTextPrimary transition hover:bg-buttonPrimaryHover">
@@ -1159,7 +1159,7 @@ const resetFilters = () => {
                                     v-for="event in day.events.slice(0, 2)"
                                     :key="event.id"
                                     class="block truncate rounded px-2 py-1 text-[11px] font-semibold"
-                                    :class="event.status === 'cancelled' ? 'bg-error/10 text-error line-through' : 'bg-buttonPrimary/10 text-buttonPrimary'"
+                                    :class="event.status === 'cancelled' ? 'bg-error/10 text-readable-red line-through' : 'bg-buttonPrimary/10 text-readable-accent'"
                                 >
                                     {{ formatTime(event.start_time, event) }} {{ event.title }}
                                 </span>
@@ -1187,7 +1187,7 @@ const resetFilters = () => {
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <Link :href="route('auth.events.show', event.id)" class="font-bold text-primary hover:text-buttonPrimary hover:underline">
+                                    <Link :href="route('auth.events.show', event.id)" class="font-bold text-primary hover:text-readable-accent hover:underline">
                                         {{ event.title }}
                                     </Link>
                                     <p class="mt-1 text-sm text-secondary">
@@ -1199,10 +1199,10 @@ const resetFilters = () => {
                                 </span>
                             </div>
                             <p class="mt-2 truncate text-sm text-secondary">
-                                <i class="las la-map-marker-alt text-buttonPrimary"></i>
+                                <i class="las la-map-marker-alt text-readable-accent"></i>
                                 {{ event.location || 'Keine Eingabe' }}
                             </p>
-                            <p v-if="event.sport_route_reference" class="mt-1 truncate text-xs font-semibold text-buttonPrimary">
+                            <p v-if="event.sport_route_reference" class="mt-1 truncate text-xs font-semibold text-readable-accent">
                                 <i class="las la-route"></i>
                                 {{ event.sport_route_reference.title }}
                             </p>
@@ -1249,7 +1249,7 @@ const resetFilters = () => {
                                 class="rounded-full px-2 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45" :class="createStep === step.number
                                     ? 'bg-buttonPrimary text-buttonTextPrimary'
                                     : createStep > step.number
-                                        ? 'bg-air-green/15 text-air-green'
+                                        ? 'bg-air-green/15 text-readable-emerald'
                                         : 'bg-inputBg text-secondary'"
                                 :disabled="!canEnterStep(step.number)"
                                 @click="goToStep(step.number)">
@@ -1272,7 +1272,7 @@ const resetFilters = () => {
                                 </p>
                             </div>
 
-                            <div v-if="form.errors.authorization" class="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+                            <div v-if="form.errors.authorization" class="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-readable-amber">
                                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                     <p class="font-semibold">
                                         {{ form.errors.authorization }}
@@ -1283,7 +1283,7 @@ const resetFilters = () => {
                                 </div>
                             </div>
 
-                            <div v-else-if="freeEventLimitMessage" class="rounded-lg border border-air-blue/40 bg-air-blue/10 p-3 text-sm text-air-blue">
+                            <div v-else-if="freeEventLimitMessage" class="rounded-lg border border-air-blue/40 bg-air-blue/10 p-3 text-sm text-readable-accent">
                                 <p class="font-semibold">{{ freeEventLimitMessage }}</p>
                             </div>
 
@@ -1296,7 +1296,7 @@ const resetFilters = () => {
                                     class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-primary placeholder-secondary focus:border-borderHover focus:ring-borderHover"
                                     :placeholder="$t('events.placeholders.title')" required>
 
-                                <div v-if="form.errors.title" class="mt-1 text-sm text-error">
+                                <div v-if="form.errors.title" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.title }}
                                 </div>
                             </div>
@@ -1321,7 +1321,7 @@ const resetFilters = () => {
                                 <p class="mt-2 text-xs leading-relaxed text-secondary">
                                     {{ $t('events.route.share_hint') }}
                                 </p>
-                                <p v-if="form.errors.sport_route_id" class="mt-2 text-sm text-error">{{ form.errors.sport_route_id }}</p>
+                                <p v-if="form.errors.sport_route_id" class="mt-2 text-sm text-readable-red">{{ form.errors.sport_route_id }}</p>
                             </div>
 
                             <div v-if="form.type === 'training'" class="rounded-lg border border-border bg-inputBg p-4">
@@ -1337,7 +1337,7 @@ const resetFilters = () => {
                                 <p class="mt-2 text-xs leading-relaxed text-secondary">
                                     {{ $t('Der aktuelle Trainingsplan wird beim Termin als unveränderlicher Stand gespeichert.') }}
                                 </p>
-                                <p v-if="form.errors.training_session_id" class="mt-2 text-sm text-error">{{ form.errors.training_session_id }}</p>
+                                <p v-if="form.errors.training_session_id" class="mt-2 text-sm text-readable-red">{{ form.errors.training_session_id }}</p>
                             </div>
 
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1407,11 +1407,11 @@ const resetFilters = () => {
                                         {{ $t('events.private_requires_team') }}
                                     </p>
 
-                                    <div v-if="form.errors.club_id" class="mt-1 text-sm text-error">
+                                    <div v-if="form.errors.club_id" class="mt-1 text-sm text-readable-red">
                                         {{ form.errors.club_id }}
                                     </div>
 
-                                    <div v-if="form.errors.team_id" class="mt-1 text-sm text-error">
+                                    <div v-if="form.errors.team_id" class="mt-1 text-sm text-readable-red">
                                         {{ form.errors.team_id }}
                                     </div>
                                 </div>
@@ -1443,7 +1443,7 @@ const resetFilters = () => {
                                     Zeitzone: {{ form.event_timezone }}
                                 </p>
 
-                                <div v-if="form.errors.start_time" class="mt-1 text-sm text-error">
+                                <div v-if="form.errors.start_time" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.start_time }}
                                 </div>
                             </div>
@@ -1457,7 +1457,7 @@ const resetFilters = () => {
                                     class="date-input mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-primary focus:border-borderHover focus:ring-borderHover"
                                     type="datetime-local">
 
-                                <div v-if="form.errors.end_time" class="mt-1 text-sm text-error">
+                                <div v-if="form.errors.end_time" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.end_time }}
                                 </div>
                             </div>
@@ -1471,7 +1471,7 @@ const resetFilters = () => {
                                     class="date-input mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-primary focus:border-borderHover focus:ring-borderHover"
                                     type="datetime-local">
 
-                                <div v-if="form.errors.reminder_at" class="mt-1 text-sm text-error">
+                                <div v-if="form.errors.reminder_at" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.reminder_at }}
                                 </div>
                             </div>
@@ -1517,7 +1517,7 @@ const resetFilters = () => {
                                     class="date-input mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-primary focus:border-borderHover focus:ring-borderHover"
                                     type="date">
 
-                                <div v-if="form.errors.recurrence_ends_at" class="mt-1 text-sm text-error">
+                                <div v-if="form.errors.recurrence_ends_at" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.recurrence_ends_at }}
                                 </div>
                             </div>
@@ -1537,7 +1537,7 @@ const resetFilters = () => {
                                     </button>
                                 </div>
 
-                                <div v-if="form.errors.recurrence_days" class="mt-1 text-sm text-error">
+                                <div v-if="form.errors.recurrence_days" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.recurrence_days }}
                                 </div>
 
@@ -1603,7 +1603,7 @@ const resetFilters = () => {
                                     Nur Zusagen zählen gegen diese Grenze. Vielleicht und Absagen bleiben möglich.
                                 </p>
 
-                                <div v-if="form.errors.max_participants" class="mt-1 text-sm text-error">
+                                <div v-if="form.errors.max_participants" class="mt-1 text-sm text-readable-red">
                                     {{ form.errors.max_participants }}
                                 </div>
                             </div>
@@ -1823,7 +1823,7 @@ const resetFilters = () => {
 
                     <!-- Modal Footer -->
                     <div class="shrink-0 border-t border-border bg-card p-4">
-                        <div v-if="currentStepValidationMessage" class="mb-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm font-semibold text-warning">
+                        <div v-if="currentStepValidationMessage" class="mb-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm font-semibold text-readable-amber">
                             {{ currentStepValidationMessage }}
                         </div>
 
@@ -1875,7 +1875,7 @@ const resetFilters = () => {
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <Link :href="route('auth.events.show', event.id)"
-                                    class="line-clamp-2 text-base font-bold text-primary transition group-hover:text-buttonPrimary hover:underline">
+                                    class="line-clamp-2 text-base font-bold text-primary transition group-hover:text-readable-accent hover:underline">
                                     <span>{{ event.title }}</span>
                                 </Link>
 
@@ -1890,7 +1890,7 @@ const resetFilters = () => {
                         </div>
 
                         <div class="mt-3 flex flex-wrap gap-2">
-                            <span class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-buttonPrimary">
+                            <span class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-readable-accent">
                                 {{ $t(typeLabels[event.type] || event.type) }}
                             </span>
                             <span class="rounded-full bg-inputBg px-2 py-1 text-xs font-semibold text-secondary">
@@ -1899,16 +1899,16 @@ const resetFilters = () => {
                             <span v-if="event.comments_count" class="rounded-full bg-inputBg px-2 py-1 text-xs font-semibold text-secondary">
                                 {{ event.comments_count }} Kommentare
                             </span>
-                            <span v-if="event.sport_route_reference" class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-buttonPrimary">
+                            <span v-if="event.sport_route_reference" class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-readable-accent">
                                 <i class="las la-route"></i> {{ event.sport_route_reference.title }}
                             </span>
                             <span v-if="hasParticipantLimit(event)" class="rounded-full bg-inputBg px-2 py-1 text-xs font-semibold text-secondary">
                                 Max. {{ event.max_participants }}
                             </span>
-                            <span v-if="event.can_update" class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-buttonPrimary">
+                            <span v-if="event.can_update" class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-readable-accent">
                                 Bearbeitbar
                             </span>
-                            <span v-if="event.status === 'cancelled'" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-error">
+                            <span v-if="event.status === 'cancelled'" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red">
                                 Abgesagt
                             </span>
                         </div>
@@ -1923,7 +1923,7 @@ const resetFilters = () => {
                             </p>
 
                             <p class="flex items-center gap-1 text-sm text-secondary">
-                                <i class="las la-map-marker-alt text-base text-buttonPrimary"></i>
+                                <i class="las la-map-marker-alt text-base text-readable-accent"></i>
                                 <span class="truncate">{{ event.location || 'Keine Eingabe' }}</span>
                             </p>
                         </div>

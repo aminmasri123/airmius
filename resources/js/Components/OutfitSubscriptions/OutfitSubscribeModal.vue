@@ -81,11 +81,11 @@ const shippingNoteModel = model('shippingNote', 'update:shippingNote')
                 </div>
                 <div v-if="plan.sponsor_discount_cents" class="flex items-center justify-between gap-4">
                     <span class="text-sm text-secondary">Sponsor-Rabatt</span>
-                    <span class="text-sm font-semibold text-success">- {{ formatMoney(plan.sponsor_discount_cents, plan.currency) }}</span>
+                    <span class="text-sm font-semibold text-readable-emerald">- {{ formatMoney(plan.sponsor_discount_cents, plan.currency) }}</span>
                 </div>
                 <div class="flex items-center justify-between gap-4">
                     <span class="text-sm text-secondary">Status nach Klick</span>
-                    <span class="text-sm font-semibold text-warning">Zahlung offen</span>
+                    <span class="text-sm font-semibold text-readable-amber">Zahlung offen</span>
                 </div>
             </div>
 

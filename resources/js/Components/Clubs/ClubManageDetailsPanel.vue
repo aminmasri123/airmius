@@ -26,7 +26,7 @@ defineEmits(['update-club-profile'])
                     <span class="rounded-full bg-inputBg px-2 py-1 text-xs font-semibold text-secondary">
                         {{ clubProfile.verification_status === 'pending_verification' ? $t('Wartet auf Prüfung') : clubProfile.verification_status === 'verified' ? $t('Freigegeben') : clubProfile.verification_status === 'rejected' ? $t('Abgelehnt') : clubProfile.verification_status }}
                     </span>
-                    <span v-if="clubProfile.is_official" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">
+                    <span v-if="clubProfile.is_official" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">
                         {{ $t('Offiziell') }}
                     </span>
                 </div>

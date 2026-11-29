@@ -32,14 +32,14 @@ const emit = defineEmits([
                         <span class="rounded-full bg-muted px-2 py-1 text-xs font-semibold text-secondary">
                             {{ offerTypeLabel(product.offer_type, product.category) }}
                         </span>
-                        <span class="rounded-full bg-air-blue/10 px-2 py-1 text-xs font-semibold text-air-blue">
+                        <span class="rounded-full bg-air-blue/10 px-2 py-1 text-xs font-semibold text-readable-accent">
                             {{ productStatusLabel(product.status) }}
                         </span>
                     </div>
                     <p class="mt-1 text-xs text-secondary">
                         {{ product.sku || 'Keine Artikelnummer' }} · erstellt {{ formatDateTime(product.created_at) }}
                     </p>
-                    <p v-if="product.rejection_reason" class="mt-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+                    <p v-if="product.rejection_reason" class="mt-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-readable-red">
                         {{ product.rejection_reason }}
                     </p>
                 </div>
@@ -87,12 +87,12 @@ const emit = defineEmits([
                 <button
                     v-if="product.status !== 'archived'"
                     type="button"
-                    class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning"
+                    class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber"
                     @click="emit('update-own-product-status', product, 'archived')"
                 >
                     Archivieren
                 </button>
-                <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger" @click="emit('open-delete-product-modal', product)">
+                <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="emit('open-delete-product-modal', product)">
                     Löschen
                 </button>
             </div>

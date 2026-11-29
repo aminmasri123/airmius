@@ -711,10 +711,10 @@ export function useSettingsWorkspace({ props, t, te }) {
     }[status] || status))
 
     const integrationStatusClass = (status) => ({
-        connected: 'border-success/40 bg-success/15 text-success',
-        native_ready: 'border-air-blue/40 bg-air-blue/15 text-air-blue',
-        requested: 'border-warning/40 bg-warning/15 text-warning',
-        error: 'border-danger/40 bg-danger/15 text-danger',
+        connected: 'border-success/40 bg-success/15 text-readable-emerald',
+        native_ready: 'border-air-blue/40 bg-air-blue/15 text-readable-accent',
+        requested: 'border-warning/40 bg-warning/15 text-readable-amber',
+        error: 'border-danger/40 bg-danger/15 text-readable-red',
     }[status] || 'border-border bg-muted text-secondary')
 
     const integrationProviderActionLabel = (provider) => provider.status === 'live_oauth'

@@ -25,8 +25,8 @@ defineProps({
             v-if="profileFeedback"
             class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
             :class="profileFeedback.type === 'success'
-                ? 'border-success/30 bg-success/10 text-success'
-                : 'border-error/30 bg-error/10 text-error'"
+                ? 'border-success/30 bg-success/10 text-readable-emerald'
+                : 'border-error/30 bg-error/10 text-readable-red'"
             role="status"
         >
             {{ profileFeedback.message }}

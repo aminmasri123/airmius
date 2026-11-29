@@ -22,7 +22,7 @@ defineProps({
     <section class="rounded-2xl border-l-4 border-l-air-blue border border-border bg-card">
         <div class="flex flex-col gap-2 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">Rechnungsliste</p>
+                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">Rechnungsliste</p>
                 <h2 class="mt-1 text-lg font-black text-primary">Alle Quellen zentral</h2>
             </div>
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center">

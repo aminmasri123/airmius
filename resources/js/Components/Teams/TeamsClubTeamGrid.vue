@@ -219,7 +219,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                     <button
                         v-if="member.id === user?.id || team.can_remove_members"
                         type="button"
-                        class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-error"
+                        class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
                         @click="removeTeamMember(team, member)"
                     >
                         {{ member.id === user?.id ? $t('teams_workspace.ui.leave_team') : $t('teams_workspace.ui.remove_member') }}
@@ -281,7 +281,7 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                     </span>
                 </button>
 
-                <div v-if="insightFor(team)?.error" class="mt-3 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+                <div v-if="insightFor(team)?.error" class="mt-3 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red">
                     {{ insightFor(team).error || labels.error }}
                 </div>
 
@@ -359,15 +359,15 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                     v-if="joinRequestNotices[team.id]"
                     class="rounded border px-3 py-2 text-xs font-semibold"
                     :class="joinRequestNotices[team.id].type === 'success'
-                        ? 'border-success/30 bg-success/10 text-success'
-                        : 'border-error/30 bg-error/10 text-error'"
+                        ? 'border-success/30 bg-success/10 text-readable-emerald'
+                        : 'border-error/30 bg-error/10 text-readable-red'"
                 >
                     {{ joinRequestNotices[team.id].message }}
                 </p>
 
                 <p
                     v-else-if="team.viewer_pending_join_request_id"
-                    class="rounded border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs font-semibold text-air-blue"
+                    class="rounded border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs font-semibold text-readable-accent"
                 >
                     {{ $t('teams_workspace.ui.pending_join') }}
                 </p>
@@ -449,8 +449,8 @@ const actionLabel = (key) => labels.value.actionLabels[key] || key
                 v-if="inviteNotices[team.id]"
                 class="rounded-lg border px-3 py-2 text-xs font-semibold"
                 :class="inviteNotices[team.id].type === 'success'
-                    ? 'border-success/30 bg-success/10 text-success'
-                    : 'border-error/30 bg-error/10 text-error'"
+                    ? 'border-success/30 bg-success/10 text-readable-emerald'
+                    : 'border-error/30 bg-error/10 text-readable-red'"
             >
                 {{ inviteNotices[team.id].message }}
             </p>

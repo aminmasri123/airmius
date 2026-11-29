@@ -170,17 +170,17 @@ const deleteContract = async (contract) => {
 }
 
 const statusClass = (status) => ({
-    active: 'border-success/30 bg-success/10 text-success',
-    paused: 'border-air-orange/30 bg-air-orange/10 text-air-orange',
+    active: 'border-success/30 bg-success/10 text-readable-emerald',
+    paused: 'border-air-orange/30 bg-air-orange/10 text-readable-orange',
     cancelled: 'border-secondary/30 bg-muted text-secondary',
     ended: 'border-border bg-inputBg text-secondary',
 }[status] || 'border-border bg-inputBg text-secondary')
 
 const deadlineClass = (days) => {
     if (days === null || days === undefined) return 'text-secondary'
-    if (days < 0) return 'text-error'
-    if (days <= 14) return 'text-air-orange'
-    if (days <= 30) return 'text-air-blue'
+    if (days < 0) return 'text-readable-red'
+    if (days <= 14) return 'text-readable-orange'
+    if (days <= 30) return 'text-readable-accent'
 
     return 'text-secondary'
 }
@@ -296,7 +296,7 @@ const paginationLabel = (label) => {
         <section class="overflow-hidden rounded-2xl border-l-4 border-l-air-blue border-border bg-card">
             <div class="grid gap-5 p-5 lg:grid-cols-[1fr_auto] lg:items-center lg:p-6">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-air-blue">{{ tAuto('Interne Kontrolle') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-readable-accent">{{ tAuto('Interne Kontrolle') }}</p>
                     <h1 class="mt-2 text-3xl font-black text-primary">{{ tAuto('Betriebskosten & Verträge') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                         {{ tAuto('WLAN, Handy, Leasing, Hosting, Software und Dienstleister mit Kosten, Fristen und nächsten Zahlungen im Blick.') }}
@@ -376,7 +376,7 @@ const paginationLabel = (label) => {
                 <section class="overflow-hidden rounded-2xl border border-border bg-card">
                     <div class="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">{{ tAuto('Vertragsliste') }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">{{ tAuto('Vertragsliste') }}</p>
                             <h2 class="mt-1 text-lg font-black text-primary">{{ tAuto('Externe Abos und laufende Kosten') }}</h2>
                         </div>
                         <button
@@ -526,7 +526,7 @@ const paginationLabel = (label) => {
 
             <aside class="space-y-5">
                 <section class="rounded-2xl border border-border bg-card p-5">
-                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">{{ tAuto('Nächste Termine') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">{{ tAuto('Nächste Termine') }}</p>
                     <div class="mt-4 space-y-3">
                         <article v-for="item in upcoming" :key="`${item.id}-${item.type}`" class="rounded-xl border border-border bg-inputBg p-3">
                             <div class="flex items-start justify-between gap-3">
@@ -548,7 +548,7 @@ const paginationLabel = (label) => {
                 </section>
 
                 <section class="rounded-2xl border border-border bg-card p-5">
-                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">{{ tAuto('Kosten nach Kategorie') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">{{ tAuto('Kosten nach Kategorie') }}</p>
                     <div class="mt-4 space-y-3">
                         <article v-for="category in categories" :key="category.category" class="rounded-xl border border-border bg-inputBg p-3">
                             <div class="flex items-center justify-between gap-3">
@@ -575,7 +575,7 @@ const paginationLabel = (label) => {
                 >
                     <div class="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
                         <div class="min-w-0">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">{{ tAuto('Betriebskosten') }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">{{ tAuto('Betriebskosten') }}</p>
                             <h2 class="mt-1 text-xl font-black text-primary sm:text-2xl">
                                 {{ editingContract ? tAuto('Vertrag bearbeiten') : tAuto('Vertrag anlegen') }}
                             </h2>
@@ -599,26 +599,26 @@ const paginationLabel = (label) => {
                                     <label class="block md:col-span-2">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Name') }}</span>
                                         <input v-model="form.name" class="mt-1 w-full rounded-xl border-border bg-card text-primary" :placeholder="tAuto('WLAN Büro, Handyvertrag, Fahrzeugleasing ...')" required>
-                                        <p v-if="form.errors.name" class="mt-1 text-xs text-error">{{ form.errors.name }}</p>
+                                        <p v-if="form.errors.name" class="mt-1 text-xs text-readable-red">{{ form.errors.name }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Anbieter') }}</span>
                                         <input v-model="form.vendor" class="mt-1 w-full rounded-xl border-border bg-card text-primary" :placeholder="tAuto('Telekom, Vodafone, Leasingfirma ...')">
-                                        <p v-if="form.errors.vendor" class="mt-1 text-xs text-error">{{ form.errors.vendor }}</p>
+                                        <p v-if="form.errors.vendor" class="mt-1 text-xs text-readable-red">{{ form.errors.vendor }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Kategorie') }}</span>
                                         <select v-model="form.category" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
                                             <option v-for="category in categoryOptions" :key="category.value" :value="category.value">{{ categoryLabel(category.value) }}</option>
                                         </select>
-                                        <p v-if="form.errors.category" class="mt-1 text-xs text-error">{{ form.errors.category }}</p>
+                                        <p v-if="form.errors.category" class="mt-1 text-xs text-readable-red">{{ form.errors.category }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Status') }}</span>
                                         <select v-model="form.status" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
                                             <option v-for="status in statusOptions" :key="status.value" :value="status.value">{{ statusLabel(status.value) }}</option>
                                         </select>
-                                        <p v-if="form.errors.status" class="mt-1 text-xs text-error">{{ form.errors.status }}</p>
+                                        <p v-if="form.errors.status" class="mt-1 text-xs text-readable-red">{{ form.errors.status }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Verantwortlich') }}</span>
@@ -626,7 +626,7 @@ const paginationLabel = (label) => {
                                             <option value="">{{ tAuto('Nicht zugewiesen') }}</option>
                                             <option v-for="owner in owners" :key="owner.id" :value="owner.id">{{ ownerLabel(owner) }}</option>
                                         </select>
-                                        <p v-if="form.errors.owner_user_id" class="mt-1 text-xs text-error">{{ form.errors.owner_user_id }}</p>
+                                        <p v-if="form.errors.owner_user_id" class="mt-1 text-xs text-readable-red">{{ form.errors.owner_user_id }}</p>
                                     </label>
                                 </section>
 
@@ -634,19 +634,19 @@ const paginationLabel = (label) => {
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Betrag') }}</span>
                                         <input v-model="form.amount" class="mt-1 w-full rounded-xl border-border bg-card text-primary" min="0" step="0.01" type="number" required>
-                                        <p v-if="form.errors.amount" class="mt-1 text-xs text-error">{{ form.errors.amount }}</p>
+                                        <p v-if="form.errors.amount" class="mt-1 text-xs text-readable-red">{{ form.errors.amount }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Währung') }}</span>
                                         <input v-model="form.currency" class="mt-1 w-full rounded-xl border-border bg-card text-primary uppercase" maxlength="3" placeholder="EUR">
-                                        <p v-if="form.errors.currency" class="mt-1 text-xs text-error">{{ form.errors.currency }}</p>
+                                        <p v-if="form.errors.currency" class="mt-1 text-xs text-readable-red">{{ form.errors.currency }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Rhythmus') }}</span>
                                         <select v-model="form.billing_interval" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
                                             <option v-for="interval in intervalOptions" :key="interval.value" :value="interval.value">{{ intervalLabel(interval.value) }}</option>
                                         </select>
-                                        <p v-if="form.errors.billing_interval" class="mt-1 text-xs text-error">{{ form.errors.billing_interval }}</p>
+                                        <p v-if="form.errors.billing_interval" class="mt-1 text-xs text-readable-red">{{ form.errors.billing_interval }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Zahlungsart') }}</span>
@@ -654,7 +654,7 @@ const paginationLabel = (label) => {
                                             <option value="">{{ tAuto('Keine Angabe') }}</option>
                                             <option v-for="method in paymentMethodOptions" :key="method.value" :value="method.value">{{ paymentMethodLabel(method.value) }}</option>
                                         </select>
-                                        <p v-if="form.errors.payment_method" class="mt-1 text-xs text-error">{{ form.errors.payment_method }}</p>
+                                        <p v-if="form.errors.payment_method" class="mt-1 text-xs text-readable-red">{{ form.errors.payment_method }}</p>
                                     </label>
                                 </section>
 
@@ -662,30 +662,30 @@ const paginationLabel = (label) => {
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Start') }}</span>
                                         <input v-model="form.starts_on" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="date">
-                                        <p v-if="form.errors.starts_on" class="mt-1 text-xs text-error">{{ form.errors.starts_on }}</p>
+                                        <p v-if="form.errors.starts_on" class="mt-1 text-xs text-readable-red">{{ form.errors.starts_on }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Ende') }}</span>
                                         <input v-model="form.ends_on" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="date">
-                                        <p v-if="form.errors.ends_on" class="mt-1 text-xs text-error">{{ form.errors.ends_on }}</p>
+                                        <p v-if="form.errors.ends_on" class="mt-1 text-xs text-readable-red">{{ form.errors.ends_on }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Nächste Zahlung') }}</span>
                                         <input v-model="form.next_due_on" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="date">
-                                        <p v-if="form.errors.next_due_on" class="mt-1 text-xs text-error">{{ form.errors.next_due_on }}</p>
+                                        <p v-if="form.errors.next_due_on" class="mt-1 text-xs text-readable-red">{{ form.errors.next_due_on }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Kündigungsfrist Tage') }}</span>
                                         <input v-model="form.cancellation_period_days" class="mt-1 w-full rounded-xl border-border bg-card text-primary" min="0" step="1" type="number">
-                                        <p v-if="form.errors.cancellation_period_days" class="mt-1 text-xs text-error">{{ form.errors.cancellation_period_days }}</p>
+                                        <p v-if="form.errors.cancellation_period_days" class="mt-1 text-xs text-readable-red">{{ form.errors.cancellation_period_days }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Kündigen bis') }}</span>
                                         <input v-model="form.notice_until_on" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="date">
-                                        <p v-if="form.errors.notice_until_on" class="mt-1 text-xs text-error">{{ form.errors.notice_until_on }}</p>
+                                        <p v-if="form.errors.notice_until_on" class="mt-1 text-xs text-readable-red">{{ form.errors.notice_until_on }}</p>
                                     </label>
                                     <label class="flex items-center gap-3 rounded-xl border border-border bg-card p-3 md:col-span-2">
-                                        <input v-model="form.auto_renews" type="checkbox" class="rounded border-border bg-inputBg text-air-blue">
+                                        <input v-model="form.auto_renews" type="checkbox" class="rounded border-border bg-inputBg text-readable-accent">
                                         <span>
                                             <span class="block text-sm font-semibold text-primary">{{ tAuto('Automatische Verlängerung') }}</span>
                                             <span class="block text-xs text-secondary">{{ tAuto('Bei aktiven Abos und Leasingverträgen eingeschaltet lassen.') }}</span>
@@ -697,38 +697,38 @@ const paginationLabel = (label) => {
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Vertragsnummer') }}</span>
                                         <input v-model="form.contract_number" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
-                                        <p v-if="form.errors.contract_number" class="mt-1 text-xs text-error">{{ form.errors.contract_number }}</p>
+                                        <p v-if="form.errors.contract_number" class="mt-1 text-xs text-readable-red">{{ form.errors.contract_number }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Kunden-/Accountreferenz') }}</span>
                                         <input v-model="form.account_reference" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
-                                        <p v-if="form.errors.account_reference" class="mt-1 text-xs text-error">{{ form.errors.account_reference }}</p>
+                                        <p v-if="form.errors.account_reference" class="mt-1 text-xs text-readable-red">{{ form.errors.account_reference }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Kontakt E-Mail') }}</span>
                                         <input v-model="form.contact_email" class="mt-1 w-full rounded-xl border-border bg-card text-primary" type="email">
-                                        <p v-if="form.errors.contact_email" class="mt-1 text-xs text-error">{{ form.errors.contact_email }}</p>
+                                        <p v-if="form.errors.contact_email" class="mt-1 text-xs text-readable-red">{{ form.errors.contact_email }}</p>
                                     </label>
                                     <label class="block">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Website / Portal') }}</span>
                                         <input v-model="form.website" class="mt-1 w-full rounded-xl border-border bg-card text-primary" :placeholder="t('commerce.ui.url_placeholder')" type="url">
-                                        <p v-if="form.errors.website" class="mt-1 text-xs text-error">{{ form.errors.website }}</p>
+                                        <p v-if="form.errors.website" class="mt-1 text-xs text-readable-red">{{ form.errors.website }}</p>
                                     </label>
                                     <label class="block md:col-span-2">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Beleg-/Dokumentenlink') }}</span>
                                         <input v-model="form.document_url" class="mt-1 w-full rounded-xl border-border bg-card text-primary" :placeholder="tAuto('Ablagepfad oder Link')">
-                                        <p v-if="form.errors.document_url" class="mt-1 text-xs text-error">{{ form.errors.document_url }}</p>
+                                        <p v-if="form.errors.document_url" class="mt-1 text-xs text-readable-red">{{ form.errors.document_url }}</p>
                                     </label>
                                     <label class="block md:col-span-2">
                                         <span class="text-sm font-semibold text-primary">{{ tAuto('Notizen') }}</span>
                                         <textarea v-model="form.notes" class="mt-1 min-h-28 w-full rounded-xl border-border bg-card text-primary" :placeholder="tAuto('Interne Hinweise, Konditionen, Kontaktweg, Besonderheiten ...')"></textarea>
-                                        <p v-if="form.errors.notes" class="mt-1 text-xs text-error">{{ form.errors.notes }}</p>
+                                        <p v-if="form.errors.notes" class="mt-1 text-xs text-readable-red">{{ form.errors.notes }}</p>
                                     </label>
                                 </section>
                             </div>
 
                             <aside class="rounded-2xl border border-border bg-inputBg p-5 xl:sticky xl:top-0 xl:self-start">
-                                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">{{ tAuto('Vorschau') }}</p>
+                                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">{{ tAuto('Vorschau') }}</p>
                                 <h3 class="mt-2 text-lg font-black text-primary">{{ form.name || tAuto('Neuer Vertrag') }}</h3>
                                 <div class="mt-4 space-y-3 text-sm">
                                     <div class="rounded-xl bg-card p-3">

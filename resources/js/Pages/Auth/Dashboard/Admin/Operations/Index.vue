@@ -56,9 +56,9 @@ const formatMoney = (meta) => new Intl.NumberFormat(localeCode.value, {
 }).format(Number(meta?.amount_cents || 0) / 100)
 const replaceCount = (value, count) => String(value || '').replace(':count', String(count))
 const priorityClass = (value) => ({
-    urgent: 'border-danger/30 bg-danger/10 text-danger',
-    high: 'border-warning/40 bg-warning/10 text-warning',
-    normal: 'border-info/30 bg-info/10 text-info',
+    urgent: 'border-danger/30 bg-danger/10 text-readable-red',
+    high: 'border-warning/40 bg-warning/10 text-readable-amber',
+    normal: 'border-info/30 bg-info/10 text-readable-sky',
     low: 'border-border bg-muted text-secondary',
 }[value] || 'border-border bg-muted text-secondary')
 
@@ -123,12 +123,12 @@ onUnmounted(() => activeRequest?.abort())
             <div class="pointer-events-none absolute -bottom-28 left-1/4 h-64 w-64 rounded-full bg-violet-500/20 blur-3xl"></div>
             <div class="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-3xl">
-                    <p class="text-xs font-bold uppercase tracking-[0.22em] text-cyan-300">{{ copy.eyebrow }}</p>
+                    <p class="text-xs font-bold uppercase tracking-[0.22em] text-readable-cyan">{{ copy.eyebrow }}</p>
                     <h1 class="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{{ copy.title }}</h1>
                     <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">{{ copy.intro }}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <span class="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-200">
+                    <span class="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-readable-emerald">
                         <i class="las la-user-shield text-base" aria-hidden="true"></i>
                         {{ copy.privacy_badge }}
                     </span>
@@ -175,7 +175,7 @@ onUnmounted(() => activeRequest?.abort())
         </div>
 
         <section v-else-if="currentError && !currentData" class="surface-card p-8 text-center">
-            <i class="las la-exclamation-circle text-4xl text-danger" aria-hidden="true"></i>
+            <i class="las la-exclamation-circle text-4xl text-readable-red" aria-hidden="true"></i>
             <p class="mt-3 text-sm font-semibold text-primary">{{ currentError }}</p>
             <button type="button" class="btn-primary mt-4" @click="loadWorkspace(activeWorkspace, true)">{{ copy.retry }}</button>
         </section>
@@ -188,11 +188,11 @@ onUnmounted(() => activeRequest?.abort())
                 </article>
                 <article class="surface-card border-danger/20 p-5">
                     <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ copy.metrics.urgent }}</p>
-                    <p class="mt-2 text-3xl font-semibold text-danger">{{ currentData.summary.urgent }}</p>
+                    <p class="mt-2 text-3xl font-semibold text-readable-red">{{ currentData.summary.urgent }}</p>
                 </article>
                 <article class="surface-card border-warning/30 p-5">
                     <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ copy.metrics.overdue }}</p>
-                    <p class="mt-2 text-3xl font-semibold text-warning">{{ currentData.summary.overdue }}</p>
+                    <p class="mt-2 text-3xl font-semibold text-readable-amber">{{ currentData.summary.overdue }}</p>
                 </article>
                 <article class="surface-card p-5">
                     <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ copy.metrics.sources }}</p>
@@ -275,7 +275,7 @@ onUnmounted(() => activeRequest?.abort())
                                 </div>
                                 <div>
                                     <dt class="text-secondary">{{ copy.cases.due }}</dt>
-                                    <dd class="mt-1 font-medium" :class="item.is_overdue ? 'text-danger' : 'text-primary'">{{ formatDate(item.due_at) }}</dd>
+                                    <dd class="mt-1 font-medium" :class="item.is_overdue ? 'text-readable-red' : 'text-primary'">{{ formatDate(item.due_at) }}</dd>
                                 </div>
                                 <div v-if="item.meta?.amount_cents !== undefined">
                                     <dt class="text-secondary">{{ copy.cases.amount }}</dt>
@@ -289,11 +289,11 @@ onUnmounted(() => activeRequest?.abort())
                         </article>
                     </div>
                     <div v-else class="px-5 py-12 text-center text-sm text-secondary">
-                        <i class="las la-check-circle mb-2 block text-4xl text-success" aria-hidden="true"></i>
+                        <i class="las la-check-circle mb-2 block text-4xl text-readable-emerald" aria-hidden="true"></i>
                         {{ copy.cases.empty }}
                     </div>
                     <p v-if="currentData.summary.has_more" class="border-t border-border bg-info/5 px-5 py-3 text-xs text-secondary">
-                        <i class="las la-info-circle me-1 text-info" aria-hidden="true"></i>{{ copy.cases.more_available }}
+                        <i class="las la-info-circle me-1 text-readable-sky" aria-hidden="true"></i>{{ copy.cases.more_available }}
                     </p>
                 </section>
 
@@ -312,9 +312,9 @@ onUnmounted(() => activeRequest?.abort())
                         <p v-else class="mt-5 text-sm text-secondary">{{ copy.timeline.empty }}</p>
                     </section>
 
-                    <section class="rounded-2xl border border-emerald-300/30 bg-emerald-50 p-5 text-emerald-950 dark:bg-emerald-950/20 dark:text-emerald-100">
+                    <section class="rounded-2xl border border-emerald-300/30 bg-emerald-50 p-5 text-readable-emerald dark:bg-emerald-950/20 dark:text-emerald-100">
                         <div class="flex items-start gap-3">
-                            <i class="las la-shield-alt mt-0.5 text-2xl text-emerald-600" aria-hidden="true"></i>
+                            <i class="las la-shield-alt mt-0.5 text-2xl text-readable-emerald" aria-hidden="true"></i>
                             <div>
                                 <h2 class="font-semibold">{{ copy.privacy.title }}</h2>
                                 <p class="mt-2 text-xs leading-5 opacity-80">{{ copy.privacy.text }}</p>

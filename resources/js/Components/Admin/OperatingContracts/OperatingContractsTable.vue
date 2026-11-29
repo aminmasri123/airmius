@@ -88,7 +88,7 @@ const filterSearchModel = computed({
         <section class="overflow-hidden rounded-2xl border border-border bg-card">
             <div class="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">Vertragsliste</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">Vertragsliste</p>
                     <h2 class="mt-1 text-lg font-black text-primary">Externe Abos und laufende Kosten</h2>
                 </div>
                 <button

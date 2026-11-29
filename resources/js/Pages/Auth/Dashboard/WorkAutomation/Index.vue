@@ -176,7 +176,7 @@ onUnmounted(() => { revision++; window.clearInterval(poll) })
                 <select v-model="clubId" :disabled="busy" class="max-w-full rounded-lg border-border bg-inputBg"><option v-for="item in clubs" :key="item.id" :value="item.id">{{ item.name }}</option></select>
             </label>
         </header>
-        <p v-if="error" role="alert" class="break-words text-sm text-red-600">{{ error }}</p>
+        <p v-if="error" role="alert" class="break-words text-sm text-readable-red">{{ error }}</p>
         <section v-if="pending" class="space-y-2 border-y border-border py-4">
             <p class="text-sm text-primary">{{ tx('uncertain') }}</p>
             <p class="break-words text-sm text-secondary">{{ pending.payload.title }} · {{ pending.idempotency_key }}</p>
@@ -200,11 +200,11 @@ onUnmounted(() => { revision++; window.clearInterval(poll) })
             <p v-else-if="!jobs.length && !error" class="py-8 text-center text-secondary">{{ tx('empty') }}</p>
             <ul class="divide-y divide-border">
                 <li v-for="job in jobs" :key="job.id" class="flex flex-wrap items-center gap-3 py-4">
-                    <div class="min-w-0 flex-1"><button class="max-w-full break-words text-start font-semibold text-primary" @click="showDetails(job.id)">{{ job.title || tx(job.kind) }} #{{ job.id }}</button><p class="text-xs text-secondary">{{ tx(job.kind) }} · {{ tx('attempts') }}: {{ job.attempts }} · {{ date(job.scheduled_at || job.queued_at) }}</p><p v-if="job.error_code" class="text-sm text-red-600">{{ errorLabel(job.error_code) }}</p></div>
-                    <span :class="job.status === 'failed' ? 'text-red-600' : 'text-primary'" class="text-sm font-semibold">{{ tx(job.status) }}</span>
+                    <div class="min-w-0 flex-1"><button class="max-w-full break-words text-start font-semibold text-primary" @click="showDetails(job.id)">{{ job.title || tx(job.kind) }} #{{ job.id }}</button><p class="text-xs text-secondary">{{ tx(job.kind) }} · {{ tx('attempts') }}: {{ job.attempts }} · {{ date(job.scheduled_at || job.queued_at) }}</p><p v-if="job.error_code" class="text-sm text-readable-red">{{ errorLabel(job.error_code) }}</p></div>
+                    <span :class="job.status === 'failed' ? 'text-readable-red' : 'text-primary'" class="text-sm font-semibold">{{ tx(job.status) }}</span>
                     <button v-if="job.can_retry" :disabled="busy" :title="tx('retry')" :aria-label="tx('retry')" class="h-10 w-10 text-xl text-primary" @click="retry(job)"><i class="las la-redo-alt" aria-hidden="true" /></button>
                     <button v-if="job.can_edit" :disabled="busy" :title="tx('edit')" :aria-label="tx('edit')" class="h-10 w-10 text-xl text-primary" @click="beginEdit(job)"><i class="las la-pen" aria-hidden="true" /></button>
-                    <button v-if="job.can_delete" :disabled="busy" :title="tx('delete')" :aria-label="tx('delete')" class="h-10 w-10 text-xl text-red-600" @click="remove(job)"><i class="las la-trash" aria-hidden="true" /></button>
+                    <button v-if="job.can_delete" :disabled="busy" :title="tx('delete')" :aria-label="tx('delete')" class="h-10 w-10 text-xl text-readable-red" @click="remove(job)"><i class="las la-trash" aria-hidden="true" /></button>
                     <button :title="tx('details')" :aria-label="tx('details')" class="h-10 w-10 text-xl text-primary" @click="showDetails(job.id)"><i class="las la-info-circle" aria-hidden="true" /></button>
                 </li>
             </ul>
@@ -215,13 +215,13 @@ onUnmounted(() => { revision++; window.clearInterval(poll) })
                 <div class="flex items-start justify-between gap-3"><h2 id="automation-detail-title" class="break-words text-lg font-semibold">{{ detail.title || tx(detail.kind) }} #{{ detail.id }}</h2><button :aria-label="tx('close')" :title="tx('close')" class="h-8 w-8 shrink-0 text-xl" @click="dialog.close()"><i class="las la-times" /></button></div>
                 <p class="my-3 text-sm font-semibold">{{ tx(detail.status) }} · {{ tx('attempts') }}: {{ detail.attempts }}</p>
                 <p class="whitespace-pre-wrap break-words text-sm">{{ detail.body }}</p>
-                <p v-if="detail.error_code" role="status" class="mt-3 text-sm text-red-600">{{ errorLabel(detail.error_code) }}</p>
+                <p v-if="detail.error_code" role="status" class="mt-3 text-sm text-readable-red">{{ errorLabel(detail.error_code) }}</p>
                 <dl class="my-4 space-y-2 text-sm"><div v-for="[field, key] in [['idempotency_key','key'],['scheduled_at','when'],['queued_at','created'],['started_at','started'],['completed_at','finished'],['failed_at','failedAt'],['retry_queued_at','retryAt']]" :key="field"><template v-if="detail[field]"><dt class="text-secondary">{{ tx(key) }}</dt><dd class="break-words">{{ field === 'idempotency_key' ? detail[field] : date(detail[field]) }}</dd></template></div></dl>
                 <p class="break-words text-sm">{{ tx('recipients') }}: {{ detail.recipient_roles.length ? detail.recipient_roles.join(', ') : tx('defaultRecipients') }}</p>
                 <template v-if="detail.result"><p class="mt-3 text-sm">{{ tx('stored') }}: {{ detail.result.stored_notifications }}</p><p class="text-sm">{{ tx('skipped') }}: {{ detail.result.skipped_notifications }}</p></template>
-                <h3 class="mt-5 font-semibold">{{ tx('history') }}</h3><ol class="mt-2 space-y-2 text-sm"><li v-for="(event, index) in detail.history" :key="index">{{ tx(event.event.split('.').pop()) }} · {{ date(event.at) }}<span v-if="event.data.error_code" class="block text-red-600">{{ errorLabel(event.data.error_code) }}</span></li></ol>
+                <h3 class="mt-5 font-semibold">{{ tx('history') }}</h3><ol class="mt-2 space-y-2 text-sm"><li v-for="(event, index) in detail.history" :key="index">{{ tx(event.event.split('.').pop()) }} · {{ date(event.at) }}<span v-if="event.data.error_code" class="block text-readable-red">{{ errorLabel(event.data.error_code) }}</span></li></ol>
                 <button v-if="detail.can_retry" :disabled="busy" class="mt-4 text-sm font-semibold" @click="retry(detail)"><i class="las la-redo-alt" /> {{ tx('retry') }}</button>
-                <div v-if="detail.can_edit || detail.can_delete" class="mt-4 flex flex-wrap gap-4"><button v-if="detail.can_edit" :disabled="busy" class="text-sm font-semibold" @click="beginEdit(detail)"><i class="las la-pen" /> {{ tx('edit') }}</button><button v-if="detail.can_delete" :disabled="busy" class="text-sm font-semibold text-red-600" @click="remove(detail)"><i class="las la-trash" /> {{ tx('delete') }}</button></div>
+                <div v-if="detail.can_edit || detail.can_delete" class="mt-4 flex flex-wrap gap-4"><button v-if="detail.can_edit" :disabled="busy" class="text-sm font-semibold" @click="beginEdit(detail)"><i class="las la-pen" /> {{ tx('edit') }}</button><button v-if="detail.can_delete" :disabled="busy" class="text-sm font-semibold text-readable-red" @click="remove(detail)"><i class="las la-trash" /> {{ tx('delete') }}</button></div>
             </template>
         </dialog>
         <dialog ref="editDialog" class="max-h-[85vh] w-[calc(100%-2rem)] max-w-xl overflow-auto rounded-lg border border-border bg-card p-5 text-primary backdrop:bg-black/40" aria-labelledby="automation-edit-title">

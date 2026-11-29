@@ -23,7 +23,7 @@ const updateStatus = (event) => {
     <div class="surface-card overflow-hidden">
         <div class="grid gap-5 p-5 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>
-                <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">Website CMS</p>
+                <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">Website CMS</p>
                 <h1 class="mt-1 text-3xl font-bold text-primary">Blog Studio</h1>
                 <p class="mt-2 max-w-3xl text-sm leading-relaxed text-secondary">
                     Schreibe Beiträge mit Überschriften, Listen, Markierungen, Links, Zitaten und sauberer öffentlicher Darstellung.

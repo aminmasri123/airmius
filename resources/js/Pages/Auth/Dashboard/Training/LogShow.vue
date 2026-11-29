@@ -89,7 +89,7 @@ const formatDeltaNumber = (value) => {
 const deltaClass = (value) => {
     if (value === null || value === undefined || Number(value) === 0) return 'text-secondary'
 
-    return Number(value) > 0 ? 'text-success' : 'text-warning'
+    return Number(value) > 0 ? 'text-readable-emerald' : 'text-readable-amber'
 }
 
 const roleLabels = {
@@ -183,7 +183,7 @@ const comparisonRows = computed(() => {
         <section
             v-if="$page.props.flash?.success || $page.props.flash?.error"
             class="rounded-xl border px-4 py-3 text-sm font-semibold"
-            :class="$page.props.flash?.success ? 'border-success/40 bg-success/10 text-success' : 'border-danger/40 bg-danger/10 text-danger'"
+            :class="$page.props.flash?.success ? 'border-success/40 bg-success/10 text-readable-emerald' : 'border-danger/40 bg-danger/10 text-readable-red'"
         >
             {{ $page.props.flash?.success || $page.props.flash?.error }}
         </section>
@@ -191,7 +191,7 @@ const comparisonRows = computed(() => {
         <section class="rounded-2xl border border-border bg-card p-5">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="min-w-0">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_log.title') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_log.title') }}</p>
                     <h1 class="mt-1 text-2xl font-semibold text-primary">{{ log.title }}</h1>
                     <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-secondary">
                         <span class="rounded-full border border-border px-3 py-1 font-semibold text-primary">{{ statusLabels[log.status] || log.status }}</span>
@@ -213,12 +213,12 @@ const comparisonRows = computed(() => {
 
         <section v-if="log.sport_route || log.sport_route_track" class="grid gap-3 md:grid-cols-2">
             <Link v-if="log.sport_route" :href="log.sport_route.navigation_url" class="rounded-2xl border border-air-blue/35 bg-air-blue/10 p-4 hover:border-air-blue">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.route_link.planned_route') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.route_link.planned_route') }}</p>
                 <p class="mt-1 truncate font-semibold text-primary">{{ log.sport_route.title }}</p>
                 <p class="mt-1 text-xs text-secondary">{{ formatDistance(log.sport_route.distance_meters) }} · {{ tx('training_workspace.route_link.navigate') }}</p>
             </Link>
             <article v-if="log.sport_route_track" class="rounded-2xl border border-success/35 bg-success/10 p-4">
-                <p class="text-xs font-semibold uppercase tracking-wide text-success">{{ tx('training_workspace.route_link.recorded_track') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-emerald">{{ tx('training_workspace.route_link.recorded_track') }}</p>
                 <p class="mt-1 truncate font-semibold text-primary">{{ log.sport_route_track.title }}</p>
                 <p class="mt-1 text-xs text-secondary">{{ formatDistance(log.sport_route_track.distance_meters) }} · {{ formatDuration(log.sport_route_track.duration_seconds) }}</p>
             </article>
@@ -294,7 +294,7 @@ const comparisonRows = computed(() => {
                             <p class="text-sm text-secondary">{{ tx('training_log.labels.distance') }} <span class="font-semibold text-primary">{{ formatDistance(entry.distance_meters) }}</span></p>
                             <p class="text-sm text-secondary">{{ tx('training_log.labels.intensity') }} <span class="font-semibold text-primary">{{ entry.intensity || '-' }}</span></p>
                             <p v-if="entry.notes" class="text-sm text-secondary sm:col-span-2 lg:col-span-6">{{ entry.notes }}</p>
-                            <a v-if="entry.metrics?.media_url" :href="entry.metrics.media_url" target="_blank" rel="noopener noreferrer" class="text-sm font-semibold text-air-blue underline sm:col-span-2 lg:col-span-6">
+                            <a v-if="entry.metrics?.media_url" :href="entry.metrics.media_url" target="_blank" rel="noopener noreferrer" class="text-sm font-semibold text-readable-accent underline sm:col-span-2 lg:col-span-6">
                                 {{ tx('training_log.media') }}
                             </a>
                         </div>
@@ -367,7 +367,7 @@ const comparisonRows = computed(() => {
                             required
                         />
                     </label>
-                    <p v-if="feedbackForm.errors.body" class="mt-2 text-sm font-semibold text-danger">{{ feedbackForm.errors.body }}</p>
+                    <p v-if="feedbackForm.errors.body" class="mt-2 text-sm font-semibold text-readable-red">{{ feedbackForm.errors.body }}</p>
                     <div class="mt-3 flex justify-end">
                         <button type="submit" class="rounded-xl bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="feedbackForm.processing">
                             {{ tx('training_log.send') }}

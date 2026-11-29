@@ -19,7 +19,7 @@ defineProps({
     <section class="rounded-lg border border-border bg-card p-4 shadow-sm sm:p-5">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div class="max-w-3xl">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">
                     {{ $t('sport_map.landing.eyebrow') }}
                 </p>
                 <h2 class="mt-2 text-2xl font-bold text-primary sm:text-3xl">

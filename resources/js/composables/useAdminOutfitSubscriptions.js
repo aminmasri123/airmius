@@ -151,18 +151,18 @@ const paymentProviderLabel = (provider) => ({
 })[provider] || provider || 'Nicht gesetzt'
 
 const badgeClass = (status) => ({
-    pending: 'border-amber-400/50 bg-amber-400/10 text-amber-200',
-    pending_payment: 'border-amber-400/50 bg-amber-400/10 text-amber-200',
-    paid: 'border-emerald-400/50 bg-emerald-400/10 text-emerald-200',
-    active: 'border-emerald-400/50 bg-emerald-400/10 text-emerald-200',
-    cancels_at_period_end: 'border-amber-400/50 bg-amber-400/10 text-amber-200',
-    payment_paused: 'border-amber-400/50 bg-amber-400/10 text-amber-200',
-    cancelled: 'border-red-400/50 bg-red-400/10 text-red-200',
-    failed: 'border-red-400/50 bg-red-400/10 text-red-200',
-    planned: 'border-sky-400/50 bg-sky-400/10 text-sky-200',
-    preparing: 'border-amber-400/50 bg-amber-400/10 text-amber-200',
-    shipped: 'border-blue-400/50 bg-blue-400/10 text-blue-200',
-    delivered: 'border-emerald-400/50 bg-emerald-400/10 text-emerald-200',
+    pending: 'border-amber-400/50 bg-amber-400/10 text-readable-amber',
+    pending_payment: 'border-amber-400/50 bg-amber-400/10 text-readable-amber',
+    paid: 'border-emerald-400/50 bg-emerald-400/10 text-readable-emerald',
+    active: 'border-emerald-400/50 bg-emerald-400/10 text-readable-emerald',
+    cancels_at_period_end: 'border-amber-400/50 bg-amber-400/10 text-readable-amber',
+    payment_paused: 'border-amber-400/50 bg-amber-400/10 text-readable-amber',
+    cancelled: 'border-red-400/50 bg-red-400/10 text-readable-red',
+    failed: 'border-red-400/50 bg-red-400/10 text-readable-red',
+    planned: 'border-sky-400/50 bg-sky-400/10 text-readable-sky',
+    preparing: 'border-amber-400/50 bg-amber-400/10 text-readable-amber',
+    shipped: 'border-blue-400/50 bg-blue-400/10 text-readable-blue',
+    delivered: 'border-emerald-400/50 bg-emerald-400/10 text-readable-emerald',
 })[status] || 'border-border bg-inputBg text-secondary'
 
 const toList = (value) => String(value || '')

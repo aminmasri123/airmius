@@ -132,7 +132,7 @@ const emit = defineEmits([
                     </label>
                     <button
                         type="button"
-                        class="self-end rounded-xl border border-border px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10"
+                        class="self-end rounded-xl border border-border px-3 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10"
                         @click="emit('remove-entry', index)"
                     >
                         Entfernen

@@ -148,7 +148,7 @@ const usageLabel = (sport) => {
             <!-- HEADER -->
             <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0">
-                    <p class="text-sm font-semibold uppercase tracking-wide text-air-blue">
+                    <p class="text-sm font-semibold uppercase tracking-wide text-readable-accent">
                         {{ t('sports_admin.eyebrow') }}
                     </p>
 
@@ -260,7 +260,7 @@ const usageLabel = (sport) => {
                                     </span>
 
                                     <span class="shrink-0 rounded px-2 py-0.5 text-xs"
-                                        :class="sport.is_active ? 'bg-success/10 text-success' : 'bg-error/10 text-error'">
+                                        :class="sport.is_active ? 'bg-success/10 text-readable-emerald' : 'bg-error/10 text-readable-red'">
                                         {{ sport.is_active ? t('sports_admin.filters.active') : t('sports_admin.filters.inactive') }}
                                     </span>
                                 </span>
@@ -325,7 +325,7 @@ const usageLabel = (sport) => {
                                 <input v-model="form.name" type="text"
                                     class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
 
-                                <span v-if="form.errors.name" class="text-sm text-error">
+                                <span v-if="form.errors.name" class="text-sm text-readable-red">
                                     {{ form.errors.name }}
                                 </span>
                             </label>
@@ -338,7 +338,7 @@ const usageLabel = (sport) => {
                                 <input v-model="form.slug" type="text" :placeholder="t('sports_admin.fields.slug_placeholder')"
                                     class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
 
-                                <span v-if="form.errors.slug" class="text-sm text-error">
+                                <span v-if="form.errors.slug" class="text-sm text-readable-red">
                                     {{ form.errors.slug }}
                                 </span>
                             </label>
@@ -351,7 +351,7 @@ const usageLabel = (sport) => {
                                 <input v-model="form.category" list="sport-categories" type="text"
                                     class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
 
-                                <span v-if="form.errors.category" class="text-sm text-error">
+                                <span v-if="form.errors.category" class="text-sm text-readable-red">
                                     {{ form.errors.category }}
                                 </span>
                             </label>
@@ -364,7 +364,7 @@ const usageLabel = (sport) => {
                                 <input v-model.number="form.sort_order" type="number" min="0"
                                     class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
 
-                                <span v-if="form.errors.sort_order" class="text-sm text-error">
+                                <span v-if="form.errors.sort_order" class="text-sm text-readable-red">
                                     {{ form.errors.sort_order }}
                                 </span>
                             </label>
@@ -372,7 +372,7 @@ const usageLabel = (sport) => {
                             <label
                                 class="flex items-center gap-3 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
                                 <input v-model="form.is_active" type="checkbox"
-                                    class="rounded border-border text-buttonPrimary focus:ring-buttonPrimary">
+                                    class="rounded border-border text-readable-accent focus:ring-buttonPrimary">
 
                                 {{ t('sports_admin.fields.active_in_selects') }}
                             </label>
@@ -440,7 +440,7 @@ const usageLabel = (sport) => {
                                 class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                                 placeholder="z. B. Fußball">
 
-                            <span v-if="createForm.errors.name" class="text-sm text-error">
+                            <span v-if="createForm.errors.name" class="text-sm text-readable-red">
                                 {{ createForm.errors.name }}
                             </span>
                         </label>
@@ -453,7 +453,7 @@ const usageLabel = (sport) => {
                             <input v-model="createForm.slug" type="text" :placeholder="t('sports_admin.fields.optional')"
                                 class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary">
 
-                            <span v-if="createForm.errors.slug" class="text-sm text-error">
+                            <span v-if="createForm.errors.slug" class="text-sm text-readable-red">
                                 {{ createForm.errors.slug }}
                             </span>
                         </label>
@@ -480,7 +480,7 @@ const usageLabel = (sport) => {
                         <label
                             class="flex items-center gap-3 rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary">
                             <input v-model="createForm.is_active" type="checkbox"
-                                class="rounded border-border text-buttonPrimary focus:ring-buttonPrimary">
+                                class="rounded border-border text-readable-accent focus:ring-buttonPrimary">
 
                             {{ t('sports_admin.fields.active_in_selects') }}
                         </label>

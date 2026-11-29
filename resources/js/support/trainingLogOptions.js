@@ -191,39 +191,39 @@ export const trainingLogSteps = [
 
 export const trainingLogTypeThemes = {
     gym: {
-        active: 'border-sky-400 bg-sky-500 text-white shadow-sm shadow-sky-500/20',
-        idle: 'border-sky-500/30 bg-sky-500/10 text-sky-100 hover:border-sky-400/70 hover:bg-sky-500/20',
-        icon: 'bg-sky-400/20 text-sky-100',
+        active: 'border-sky-400 bg-sky-500 text-black shadow-sm shadow-sky-500/20',
+        idle: 'border-sky-500/30 bg-sky-500/10 text-readable-sky hover:border-sky-400/70 hover:bg-sky-500/20',
+        icon: 'bg-sky-400/20 text-readable-sky',
     },
     run_interval: {
         active: 'border-amber-300 bg-amber-400 text-slate-950 shadow-sm shadow-amber-400/20',
-        idle: 'border-amber-400/30 bg-amber-400/10 text-amber-100 hover:border-amber-300/70 hover:bg-amber-400/20',
-        icon: 'bg-amber-300/20 text-amber-100',
+        idle: 'border-amber-400/30 bg-amber-400/10 text-readable-amber hover:border-amber-300/70 hover:bg-amber-400/20',
+        icon: 'bg-amber-300/20 text-readable-amber',
     },
     long_run: {
-        active: 'border-emerald-300 bg-emerald-500 text-white shadow-sm shadow-emerald-500/20',
-        idle: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-100 hover:border-emerald-300/70 hover:bg-emerald-500/20',
-        icon: 'bg-emerald-400/20 text-emerald-100',
+        active: 'border-emerald-300 bg-emerald-500 text-black shadow-sm shadow-emerald-500/20',
+        idle: 'border-emerald-400/30 bg-emerald-500/10 text-readable-emerald hover:border-emerald-300/70 hover:bg-emerald-500/20',
+        icon: 'bg-emerald-400/20 text-readable-emerald',
     },
     swim: {
         active: 'border-cyan-300 bg-cyan-500 text-slate-950 shadow-sm shadow-cyan-500/20',
-        idle: 'border-cyan-400/30 bg-cyan-500/10 text-cyan-100 hover:border-cyan-300/70 hover:bg-cyan-500/20',
-        icon: 'bg-cyan-300/20 text-cyan-100',
+        idle: 'border-cyan-400/30 bg-cyan-500/10 text-readable-cyan hover:border-cyan-300/70 hover:bg-cyan-500/20',
+        icon: 'bg-cyan-300/20 text-readable-cyan',
     },
     football: {
         active: 'border-lime-300 bg-lime-500 text-slate-950 shadow-sm shadow-lime-500/20',
-        idle: 'border-lime-400/30 bg-lime-500/10 text-lime-100 hover:border-lime-300/70 hover:bg-lime-500/20',
-        icon: 'bg-lime-300/20 text-lime-100',
+        idle: 'border-lime-400/30 bg-lime-500/10 text-readable-lime hover:border-lime-300/70 hover:bg-lime-500/20',
+        icon: 'bg-lime-300/20 text-readable-lime',
     },
     cycling: {
-        active: 'border-fuchsia-300 bg-fuchsia-500 text-white shadow-sm shadow-fuchsia-500/20',
-        idle: 'border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-100 hover:border-fuchsia-300/70 hover:bg-fuchsia-500/20',
-        icon: 'bg-fuchsia-400/20 text-fuchsia-100',
+        active: 'border-fuchsia-300 bg-fuchsia-500 text-black shadow-sm shadow-fuchsia-500/20',
+        idle: 'border-fuchsia-400/30 bg-fuchsia-500/10 text-readable-fuchsia hover:border-fuchsia-300/70 hover:bg-fuchsia-500/20',
+        icon: 'bg-fuchsia-400/20 text-readable-fuchsia',
     },
     generic: {
-        active: 'border-indigo-300 bg-indigo-500 text-white shadow-sm shadow-indigo-500/20',
-        idle: 'border-indigo-400/30 bg-indigo-500/10 text-indigo-100 hover:border-indigo-300/70 hover:bg-indigo-500/20',
-        icon: 'bg-indigo-400/20 text-indigo-100',
+        active: 'border-indigo-300 bg-indigo-500 text-black shadow-sm shadow-indigo-500/20',
+        idle: 'border-indigo-400/30 bg-indigo-500/10 text-readable-indigo hover:border-indigo-300/70 hover:bg-indigo-500/20',
+        icon: 'bg-indigo-400/20 text-readable-indigo',
     },
 }
 

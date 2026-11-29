@@ -240,7 +240,7 @@ const updateDeleteText = (value) => {
             <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
                 <div class="space-y-2.5 sm:space-y-3">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="rounded-full border border-air-blue/40 bg-air-blue/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-air-blue">
+                        <span class="rounded-full border border-air-blue/40 bg-air-blue/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-readable-accent">
                             {{ tx('training_workspace.eyebrow') }}
                         </span>
                         <span class="hidden rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary sm:inline-flex">
@@ -259,16 +259,16 @@ const updateDeleteText = (value) => {
                                 <i :class="sportIcon(nextTrainingItem.sport_type)" class="text-lg sm:text-xl"></i>
                             </span>
                             <div class="min-w-0 flex-1">
-                                <p class="text-[11px] font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.next_training') }}</p>
+                                <p class="text-[11px] font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.next_training') }}</p>
                                 <p class="truncate text-sm font-semibold text-primary">{{ nextTrainingItem.title }}</p>
                                 <p class="truncate text-xs text-secondary">{{ nextTrainingItem.plan.title }} · {{ formatDate(nextTrainingItem.scheduled_at) }} {{ formatTime(nextTrainingItem.scheduled_at) }}</p>
                             </div>
-                            <button type="button" class="hidden rounded-xl border border-success/40 px-3 py-2 text-xs font-semibold text-success hover:bg-success/10 sm:inline-flex" @click="documentPlanItem(nextTrainingItem)">
+                            <button type="button" class="hidden rounded-xl border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald hover:bg-success/10 sm:inline-flex" @click="documentPlanItem(nextTrainingItem)">
                                 {{ tx('training_workspace.actions.start') }}
                             </button>
                         </div>
                         <div v-else class="flex items-center gap-3">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-air-blue sm:h-11 sm:w-11 sm:rounded-2xl">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-readable-accent sm:h-11 sm:w-11 sm:rounded-2xl">
                                 <i class="las la-calendar-plus text-lg sm:text-xl"></i>
                             </span>
                             <div class="min-w-0">
@@ -283,7 +283,7 @@ const updateDeleteText = (value) => {
                             <i class="las la-plus-circle text-lg"></i>
                             {{ tx('training_workspace.actions.create_plan') }}
                         </button>
-                        <button v-if="canManageTrainingPlans" type="button" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-air-blue/50 bg-air-blue/10 px-3 py-2 text-sm font-semibold text-air-blue hover:bg-air-blue/15 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-11 sm:px-4" :disabled="!aiTrainingPlanAvailable" @click="openAiTrainingPlanModal()">
+                        <button v-if="canManageTrainingPlans" type="button" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-air-blue/50 bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent hover:bg-air-blue/15 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-11 sm:px-4" :disabled="!aiTrainingPlanAvailable" @click="openAiTrainingPlanModal()">
                             <i class="las la-magic text-lg"></i>
                             {{ tx('training_workspace.actions.ai_plan') }}
                         </button>
@@ -337,7 +337,7 @@ const updateDeleteText = (value) => {
         <div
             v-if="$page.props.flash?.success || $page.props.flash?.error"
             class="rounded-xl border px-4 py-3 text-sm font-semibold"
-            :class="$page.props.flash?.success ? 'border-success/40 bg-success/10 text-success' : 'border-danger/40 bg-danger/10 text-danger'"
+            :class="$page.props.flash?.success ? 'border-success/40 bg-success/10 text-readable-emerald' : 'border-danger/40 bg-danger/10 text-readable-red'"
             :role="$page.props.flash?.error ? 'alert' : 'status'"
             :aria-live="$page.props.flash?.error ? 'assertive' : 'polite'"
         >
@@ -352,8 +352,8 @@ const updateDeleteText = (value) => {
                     </span>
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ wc('draft.continue') }}</p>
-                            <span class="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('draft.continue') }}</p>
+                            <span class="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-readable-emerald">
                                 {{ wc('draft.autosaved') }}
                             </span>
                         </div>
@@ -367,7 +367,7 @@ const updateDeleteText = (value) => {
                     <button type="button" class="rounded-xl bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" @click="openLogPage">
                         {{ wc('draft.resume') }}
                     </button>
-                    <button type="button" class="rounded-xl border border-danger/40 px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/10" @click="openDraftDelete">
+                    <button type="button" class="rounded-xl border border-danger/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10" @click="openDraftDelete">
                         {{ wc('draft.discard') }}
                     </button>
                 </div>
@@ -421,7 +421,7 @@ const updateDeleteText = (value) => {
             <div v-if="upcomingItems.length" class="rounded-2xl border border-border bg-card p-3 sm:p-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ wc('overview.eyebrow') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('overview.eyebrow') }}</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary sm:text-xl">{{ wc('overview.title') }}</h2>
                     </div>
                     <button type="button" class="rounded-xl bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary sm:px-4" @click="activeTrainingSection = 'plans'">
@@ -437,11 +437,11 @@ const updateDeleteText = (value) => {
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold text-primary">{{ item.title }}</p>
                                 <p class="mt-1 text-xs text-secondary">{{ item.plan.title }} &middot; {{ formatDate(item.scheduled_at) }} {{ formatTime(item.scheduled_at) }}</p>
-                                <p v-if="item.sport_route" class="mt-1 truncate text-xs font-semibold text-air-blue">
+                                <p v-if="item.sport_route" class="mt-1 truncate text-xs font-semibold text-readable-accent">
                                     <i class="las la-route me-1"></i>{{ item.sport_route.title }}
                                 </p>
                                 <div class="mt-3 flex flex-wrap gap-2">
-                                    <button type="button" class="rounded-lg border border-success/40 px-3 py-1.5 text-xs font-semibold text-success hover:bg-success/10" @click="documentPlanItem(item)">
+                                    <button type="button" class="rounded-lg border border-success/40 px-3 py-1.5 text-xs font-semibold text-readable-emerald hover:bg-success/10" @click="documentPlanItem(item)">
                                         {{ wc('actions.document') }}
                                     </button>
                                     <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-primary hover:bg-muted" @click="openPlanItem(item)">
@@ -469,7 +469,7 @@ const updateDeleteText = (value) => {
 
             <aside class="hidden space-y-3 sm:block">
                 <section class="rounded-2xl border border-border bg-card p-4">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ wc('attention.title') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('attention.title') }}</p>
                     <div class="mt-3 grid grid-cols-2 gap-2">
                         <span class="rounded-xl border border-border bg-inputBg/40 p-3 text-xs text-secondary"><b class="block text-xl text-primary">{{ trainerDashboard.overdue.length }}</b>{{ wc('attention.overdue') }}</span>
                         <span class="rounded-xl border border-border bg-inputBg/40 p-3 text-xs text-secondary"><b class="block text-xl text-primary">{{ trainerDashboard.feedbackOpen.length }}</b>{{ wc('attention.feedback_open') }}</span>
@@ -500,7 +500,7 @@ const updateDeleteText = (value) => {
                                     <h3 class="truncate text-base font-semibold text-primary">{{ log.title }}</h3>
                                     <span
                                         v-if="log.status === 'draft'"
-                                        class="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success"
+                                        class="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-readable-emerald"
                                     >
                                         {{ logStatusLabel(log.status) }}
                                     </span>
@@ -508,7 +508,7 @@ const updateDeleteText = (value) => {
                                 <p class="text-xs text-secondary">
                                     {{ sportLabel(log.sport_type) }} · {{ formatDate(log.performed_at) }} {{ formatTime(log.performed_at) }}
                                 </p>
-                                <p v-if="log.sport_route" class="mt-1 truncate text-xs font-semibold text-air-blue">
+                                <p v-if="log.sport_route" class="mt-1 truncate text-xs font-semibold text-readable-accent">
                                     <i class="las la-route me-1"></i>{{ log.sport_route.title }}
                                 </p>
                             </div>
@@ -548,7 +548,7 @@ const updateDeleteText = (value) => {
             <div class="rounded-2xl border border-border bg-card p-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ wc('week.eyebrow') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('week.eyebrow') }}</p>
                     <h2 class="mt-1 text-lg font-semibold text-primary">{{ wc('week.title') }}</h2>
                     </div>
                     <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ wc('week.planned_count', { count: plannedThisWeekCount }) }}</span>
@@ -590,7 +590,7 @@ const updateDeleteText = (value) => {
             </div>
 
             <div class="rounded-2xl border border-border bg-card p-4">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ wc('attention.trainer_dashboard') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('attention.trainer_dashboard') }}</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">{{ wc('attention.title') }}</h2>
                 <div class="mt-4 grid grid-cols-2 gap-2">
                     <div class="rounded-xl border border-border bg-inputBg/40 p-3">
@@ -624,7 +624,7 @@ const updateDeleteText = (value) => {
             <div class="rounded-2xl border border-border bg-card p-4">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ wc('analysis.cockpit') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('analysis.cockpit') }}</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary">{{ wc('analysis.cockpit_title') }}</h2>
                     </div>
                     <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ athleteCockpit.length }} {{ wc('analysis.profiles') }}</span>
@@ -652,19 +652,19 @@ const updateDeleteText = (value) => {
             <div class="rounded-2xl border border-air-blue/30 bg-air-blue/10 p-4">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ wc('analysis.ai_coach') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('analysis.ai_coach') }}</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary">{{ wc('analysis.ai_title') }}</h2>
                     </div>
-                    <span class="rounded-full border border-air-blue/30 px-3 py-1 text-xs font-semibold text-air-blue">{{ aiGeneratedPlans.length }} {{ wc('analysis.plans') }}</span>
+                    <span class="rounded-full border border-air-blue/30 px-3 py-1 text-xs font-semibold text-readable-accent">{{ aiGeneratedPlans.length }} {{ wc('analysis.plans') }}</span>
                 </div>
                 <div class="mt-4 space-y-2">
                     <article v-for="insight in aiGeneratedPlanInsights" :key="`${insight.plan.id}-${insight.label}-${insight.text}`" class="rounded-xl border border-air-blue/25 bg-bg/50 p-3">
                         <div class="flex items-start gap-3">
-                            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-air-blue text-white">
+                            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-air-blue text-on-accent">
                                 <i class="las la-lightbulb"></i>
                             </span>
                             <div class="min-w-0">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ insight.label }} · {{ insight.plan.title }}</p>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ insight.label }} · {{ insight.plan.title }}</p>
                                 <p class="mt-1 text-sm text-primary">{{ insight.text }}</p>
                             </div>
                         </div>
@@ -674,7 +674,7 @@ const updateDeleteText = (value) => {
             </div>
 
             <div class="rounded-2xl border border-border bg-card p-4">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ wc('analysis.statistics') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('analysis.statistics') }}</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">{{ wc('analysis.distribution') }}</h2>
                 <div class="mt-4 space-y-3">
                     <div v-for="row in sportStats.slice(0, 6)" :key="row.key">
@@ -699,7 +699,7 @@ const updateDeleteText = (value) => {
                         <h2 class="text-xl font-semibold text-primary">{{ wc('plans.title') }}</h2>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <button v-if="canManageTrainingPlans" type="button" class="rounded-xl border border-air-blue/50 bg-air-blue/10 px-4 py-2 text-sm font-semibold text-air-blue hover:bg-air-blue/15 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!aiTrainingPlanAvailable" @click="openAiTrainingPlanModal()">
+                        <button v-if="canManageTrainingPlans" type="button" class="rounded-xl border border-air-blue/50 bg-air-blue/10 px-4 py-2 text-sm font-semibold text-readable-accent hover:bg-air-blue/15 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!aiTrainingPlanAvailable" @click="openAiTrainingPlanModal()">
                             {{ wc('plans.ai_plan') }}
                         </button>
                         <button v-if="canCreatePersonalTrainingPlans" type="button" class="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted" @click="openModal('plan')">
@@ -717,13 +717,13 @@ const updateDeleteText = (value) => {
                                         <span class="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-secondary">
                                             {{ cadenceLabels[plan.cadence] || plan.cadence }}
                                         </span>
-                                        <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="plan.status === 'published' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'">
+                                        <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="plan.status === 'published' ? 'bg-success/10 text-readable-emerald' : 'bg-warning/10 text-readable-amber'">
                                             {{ plan.status === 'published' ? wc('plans.published') : wc('plans.draft') }}
                                         </span>
-                                        <span v-if="plan.settings?.ai_generation" class="rounded-full border border-air-blue/40 bg-air-blue/10 px-2.5 py-1 text-xs font-semibold text-air-blue">
+                                        <span v-if="plan.settings?.ai_generation" class="rounded-full border border-air-blue/40 bg-air-blue/10 px-2.5 py-1 text-xs font-semibold text-readable-accent">
                                             {{ wc('plans.ai_generated') }}
                                         </span>
-                                        <span v-if="plan.settings?.ai_generation?.profile_estimate_mode" class="rounded-full border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-semibold text-warning">
+                                        <span v-if="plan.settings?.ai_generation?.profile_estimate_mode" class="rounded-full border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-semibold text-readable-amber">
                                             {{ wc('plans.estimate_mode') }}
                                         </span>
                                     </div>
@@ -809,15 +809,15 @@ const updateDeleteText = (value) => {
                                             </div>
                                             <p class="mt-1 text-xs text-secondary">{{ item.scheduled_at ? formatDate(item.scheduled_at) : wc('plans.open_date') }}</p>
                                             <p class="mt-1 text-xs text-secondary">{{ sportLabel(item.sport_type) }} · {{ formatDuration(item.duration_minutes) }}</p>
-                                            <Link v-if="item.sport_route" :href="item.sport_route.navigation_url" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-air-blue hover:underline">
+                                            <Link v-if="item.sport_route" :href="item.sport_route.navigation_url" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-readable-accent hover:underline">
                                                 <i class="las la-route"></i>{{ item.sport_route.title }}
                                             </Link>
                                             <div class="mt-2 flex flex-wrap gap-1">
-                                                <span v-if="item.metrics?.Abschnitt" class="rounded-full bg-air-blue/10 px-2 py-0.5 text-[11px] font-semibold text-air-blue">{{ item.metrics.Abschnitt }}</span>
-                                                <span v-if="item.metrics?.Trainingsziel" class="rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">{{ item.metrics.Trainingsziel }}</span>
+                                                <span v-if="item.metrics?.Abschnitt" class="rounded-full bg-air-blue/10 px-2 py-0.5 text-[11px] font-semibold text-readable-accent">{{ item.metrics.Abschnitt }}</span>
+                                                <span v-if="item.metrics?.Trainingsziel" class="rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-readable-emerald">{{ item.metrics.Trainingsziel }}</span>
                                                 <span v-if="item.metrics?.Niveau" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-secondary">{{ item.metrics.Niveau }}</span>
                                                 <span v-if="item.metrics?.Equipment" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-secondary">{{ item.metrics.Equipment }}</span>
-                                                <span v-if="item.metrics?.Woche" class="rounded-full bg-air-blue/10 px-2 py-0.5 text-[11px] font-semibold text-air-blue">{{ wc('plans.week_metric', { week: item.metrics.Woche }) }}</span>
+                                                <span v-if="item.metrics?.Woche" class="rounded-full bg-air-blue/10 px-2 py-0.5 text-[11px] font-semibold text-readable-accent">{{ wc('plans.week_metric', { week: item.metrics.Woche }) }}</span>
                                                 <span v-if="item.metrics?.Belastung" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-secondary">{{ loadLabels[item.metrics.Belastung] || item.metrics.Belastung }}</span>
                                                 <span v-if="item.metrics?.Fokus" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-secondary">{{ item.metrics.Fokus }}</span>
                                             </div>
@@ -830,10 +830,10 @@ const updateDeleteText = (value) => {
                                                 <button type="button" class="rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-muted" @click="openPlanItem({ ...item, plan })">
                                                     {{ wc('actions.details') }}
                                                 </button>
-                                                <button type="button" class="rounded-lg border border-success/40 px-2.5 py-1.5 text-[11px] font-semibold text-success hover:bg-success/10" @click="documentPlanItem(item)">
+                                                <button type="button" class="rounded-lg border border-success/40 px-2.5 py-1.5 text-[11px] font-semibold text-readable-emerald hover:bg-success/10" @click="documentPlanItem(item)">
                                                     {{ wc('actions.document') }}
                                                 </button>
-                                                <button type="button" class="rounded-lg border border-warning/40 px-2.5 py-1.5 text-[11px] font-semibold text-warning hover:bg-warning/10" @click="openModal('item-missed', plan, item)">
+                                                <button type="button" class="rounded-lg border border-warning/40 px-2.5 py-1.5 text-[11px] font-semibold text-readable-amber hover:bg-warning/10" @click="openModal('item-missed', plan, item)">
                                                     {{ wc('actions.missed') }}
                                                 </button>
                                                 <button type="button" class="rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-muted" @click="openModal('item-edit', plan, item)">
@@ -842,7 +842,7 @@ const updateDeleteText = (value) => {
                                                 <button type="button" class="rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-muted" @click="duplicatePlanItem(plan, item)">
                                                     {{ wc('actions.copy') }}
                                                 </button>
-                                                <button type="button" class="rounded-lg border border-danger/40 px-2.5 py-1.5 text-[11px] font-semibold text-danger hover:bg-danger/10" @click="openModal('item-delete', plan, item)">
+                                                <button type="button" class="rounded-lg border border-danger/40 px-2.5 py-1.5 text-[11px] font-semibold text-readable-red hover:bg-danger/10" @click="openModal('item-delete', plan, item)">
                                                     {{ wc('actions.delete') }}
                                                 </button>
                                             </div>
@@ -859,16 +859,16 @@ const updateDeleteText = (value) => {
                             <button v-if="plan.can_write" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-muted" @click="openModal('edit', plan)">
                                 {{ wc('actions.edit') }}
                             </button>
-                            <button v-if="plan.can_write && plan.settings?.ai_generation && aiTrainingPlanAvailable" type="button" class="rounded-lg border border-air-blue/40 bg-air-blue/10 px-3 py-2 text-xs font-semibold text-air-blue hover:bg-air-blue/15" @click="openAiTrainingPlanModal(plan)">
+                            <button v-if="plan.can_write && plan.settings?.ai_generation && aiTrainingPlanAvailable" type="button" class="rounded-lg border border-air-blue/40 bg-air-blue/10 px-3 py-2 text-xs font-semibold text-readable-accent hover:bg-air-blue/15" @click="openAiTrainingPlanModal(plan)">
                                 {{ wc('actions.adapt_ai') }}
                             </button>
                             <button v-if="plan.can_write" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-muted" @click="duplicatePlan(plan)">
                                 {{ wc('actions.copy_template') }}
                             </button>
-                            <button v-if="plan.status !== 'published' && plan.can_write" type="button" class="rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-success hover:bg-success/10" @click="publishPlan(plan)">
+                            <button v-if="plan.status !== 'published' && plan.can_write" type="button" class="rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald hover:bg-success/10" @click="publishPlan(plan)">
                                 {{ wc('actions.publish') }}
                             </button>
-                            <button v-if="plan.can_delete" type="button" class="ms-auto rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger/10" @click="openModal('delete', plan)">
+                            <button v-if="plan.can_delete" type="button" class="ms-auto rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red hover:bg-danger/10" @click="openModal('delete', plan)">
                                 {{ wc('actions.delete') }}
                             </button>
                         </div>
@@ -878,7 +878,7 @@ const updateDeleteText = (value) => {
                         <p class="text-lg font-semibold text-primary">{{ wc('plans.empty_title') }}</p>
                         <p class="mt-2 text-sm text-secondary">{{ canManageTrainingPlans ? wc('plans.empty_manager') : wc('plans.empty_athlete') }}</p>
                         <div v-if="canCreatePersonalTrainingPlans" class="mt-4 flex flex-wrap justify-center gap-2">
-                            <button v-if="canManageTrainingPlans" type="button" class="rounded-xl border border-air-blue/50 bg-air-blue/10 px-4 py-2 text-sm font-semibold text-air-blue disabled:opacity-50" :disabled="!aiTrainingPlanAvailable" @click="openAiTrainingPlanModal()">
+                            <button v-if="canManageTrainingPlans" type="button" class="rounded-xl border border-air-blue/50 bg-air-blue/10 px-4 py-2 text-sm font-semibold text-readable-accent disabled:opacity-50" :disabled="!aiTrainingPlanAvailable" @click="openAiTrainingPlanModal()">
                                 {{ wc('plans.create_ai') }}
                             </button>
                             <button type="button" class="rounded-xl bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" @click="openModal('plan')">
@@ -1052,7 +1052,7 @@ const updateDeleteText = (value) => {
                     <i class="las la-plus-circle text-lg"></i>
                     {{ wc('mobile.plan') }}
                 </button>
-                <button v-if="canManageTrainingPlans" type="button" class="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-air-blue/50 bg-air-blue/10 px-3 text-sm font-semibold text-air-blue disabled:opacity-50" :disabled="!aiTrainingPlanAvailable" @click="openAiTrainingPlanModal()">
+                <button v-if="canManageTrainingPlans" type="button" class="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-air-blue/50 bg-air-blue/10 px-3 text-sm font-semibold text-readable-accent disabled:opacity-50" :disabled="!aiTrainingPlanAvailable" @click="openAiTrainingPlanModal()">
                     <i class="las la-magic text-lg"></i>
                     {{ wc('mobile.ai') }}
                 </button>

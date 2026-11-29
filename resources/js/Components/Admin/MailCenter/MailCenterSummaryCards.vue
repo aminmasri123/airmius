@@ -10,10 +10,10 @@ const props = defineProps({
 
 const cards = computed(() => [
     { key: 'total', label: 'Protokoll', value: props.summary.total || 0, class: 'text-primary' },
-    { key: 'sent', label: 'Gesendet', value: props.summary.sent || 0, class: 'text-emerald-300' },
-    { key: 'failed', label: 'Fehlgeschlagen', value: props.summary.failed || 0, class: 'text-rose-300' },
-    { key: 'skipped', label: 'Gedrosselt', value: props.summary.skipped || 0, class: 'text-amber-300' },
-    { key: 'resolved', label: 'Erledigt', value: props.summary.resolved || 0, class: 'text-sky-300' },
+    { key: 'sent', label: 'Gesendet', value: props.summary.sent || 0, class: 'text-readable-emerald' },
+    { key: 'failed', label: 'Fehlgeschlagen', value: props.summary.failed || 0, class: 'text-readable-rose' },
+    { key: 'skipped', label: 'Gedrosselt', value: props.summary.skipped || 0, class: 'text-readable-amber' },
+    { key: 'resolved', label: 'Erledigt', value: props.summary.resolved || 0, class: 'text-readable-sky' },
 ])
 </script>
 

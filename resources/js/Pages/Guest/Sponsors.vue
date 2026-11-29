@@ -104,8 +104,8 @@ const scopeDescription = (sponsor) => ({
             <section v-if="!clubOptions.length" class="relative mx-auto min-h-[32rem] max-w-6xl overflow-hidden rounded-xl border border-border bg-card sm:min-h-[36rem]">
                 <img src="/images/sponsors/community-impact-hero.png" alt="Jugendliche Sportler, Trainer und eine Unternehmensvertreterin bei einem lokalen Vereinsprojekt" class="absolute inset-0 h-full w-full object-cover object-center" fetchpriority="high" decoding="async">
                 <div class="absolute inset-0 bg-gradient-to-r from-black/90 via-black/65 to-black/10"></div>
-                <div class="relative flex min-h-[32rem] max-w-3xl flex-col justify-end p-6 sm:min-h-[36rem] sm:p-10 lg:p-14">
-                    <p class="text-sm font-semibold uppercase tracking-[0.18em] text-sky-300">Partnerschaften mit Wirkung</p>
+                <div class="contrast-dark relative flex min-h-[32rem] max-w-3xl flex-col justify-end p-6 sm:min-h-[36rem] sm:p-10 lg:p-14">
+                    <p class="text-sm font-semibold uppercase tracking-[0.18em] text-readable-sky">Partnerschaften mit Wirkung</p>
                     <h1 class="mt-4 font-heading text-4xl font-900 leading-tight text-white sm:text-6xl">
                         Sport fördern. Region stärken. Marke sichtbar machen.
                     </h1>
@@ -154,7 +154,7 @@ const scopeDescription = (sponsor) => ({
             <section v-if="!clubOptions.length" class="mx-auto mt-10 max-w-6xl">
                 <div class="grid gap-6 md:grid-cols-3">
                     <article v-for="benefit in benefits" :key="benefit[1]" class="border-t border-border pt-5">
-                        <i :class="benefit[0]" class="text-3xl text-air-blue" aria-hidden="true"></i>
+                        <i :class="benefit[0]" class="text-3xl text-readable-accent" aria-hidden="true"></i>
                         <h2 class="mt-3 text-lg font-bold text-primary">{{ benefit[1] }}</h2>
                         <p class="mt-2 text-sm leading-6 text-secondary">{{ benefit[2] }}</p>
                     </article>
@@ -164,14 +164,14 @@ const scopeDescription = (sponsor) => ({
             <section v-if="!clubOptions.length" class="mx-auto mt-12 max-w-6xl border-y border-border py-8">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                        <p class="text-sm font-semibold uppercase text-air-blue">So kannst du unterstützen</p>
+                        <p class="text-sm font-semibold uppercase text-readable-accent">So kannst du unterstützen</p>
                         <h2 class="mt-2 text-2xl font-black text-primary">Engagement, das zu deinem Unternehmen passt</h2>
                     </div>
                     <p class="max-w-xl text-sm leading-6 text-secondary">Vom konkreten Jugendprojekt bis zur langfristigen Vereinspartnerschaft: Wähle einen klaren Einstieg und stimme die Leistung anschließend direkt ab.</p>
                 </div>
                 <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <article v-for="item in opportunities" :key="item[1]" class="rounded-lg border border-border bg-card p-5">
-                        <i :class="item[0]" class="text-2xl text-air-blue" aria-hidden="true"></i>
+                        <i :class="item[0]" class="text-2xl text-readable-accent" aria-hidden="true"></i>
                         <h3 class="mt-4 font-bold text-primary">{{ item[1] }}</h3>
                         <p class="mt-2 text-sm leading-6 text-secondary">{{ item[2] }}</p>
                     </article>
@@ -244,7 +244,7 @@ const scopeDescription = (sponsor) => ({
                     </div>
                     <div class="p-5">
                         <div class="flex flex-wrap gap-2">
-                            <span class="rounded-full bg-air-blue/10 px-3 py-1 text-xs font-semibold text-air-blue">
+                            <span class="rounded-full bg-air-blue/10 px-3 py-1 text-xs font-semibold text-readable-accent">
                                 {{ scopeLabel(sponsor) }}
                             </span>
                             <span v-if="sponsor.club" class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">
@@ -261,12 +261,12 @@ const scopeDescription = (sponsor) => ({
                             :href="sponsor.website"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-air-blue hover:text-borderHover"
+                            class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-readable-accent hover:text-borderHover"
                         >
                             {{ t('guest.sponsors.website') }}
                             <i class="las la-arrow-right transition group-hover:translate-x-1"></i>
                         </a>
-                        <button type="button" class="mt-4 block min-h-10 rounded-lg border border-border px-3 text-sm font-bold text-buttonPrimary" @click="openSponsor(sponsor)">Profil ansehen</button>
+                        <button type="button" class="mt-4 block min-h-10 rounded-lg border border-border px-3 text-sm font-bold text-readable-accent" @click="openSponsor(sponsor)">Profil ansehen</button>
                     </div>
                 </article>
             </section>
@@ -292,7 +292,7 @@ const scopeDescription = (sponsor) => ({
                             <p class="mt-1 text-sm text-secondary">
                                 {{ [sponsor.city, sponsor.region, scopeLabel(sponsor)].filter(Boolean).join(' · ') }}
                             </p>
-                            <button type="button" class="mt-2 text-sm font-bold text-buttonPrimary" @click="openSponsor(sponsor)">Profil ansehen</button>
+                            <button type="button" class="mt-2 text-sm font-bold text-readable-accent" @click="openSponsor(sponsor)">Profil ansehen</button>
                         </div>
                         <a
                             v-if="sponsor.website"
@@ -323,20 +323,20 @@ const scopeDescription = (sponsor) => ({
                     <button type="button" class="rounded-md border border-border p-2" aria-label="Schließen" @click="selectedSponsor = null"><i class="las la-times" /></button>
                 </div>
                 <img v-if="sponsorLogoUrl(selectedSponsor)" :src="sponsorLogoUrl(selectedSponsor)" :alt="selectedSponsor.name" class="mt-5 h-28 w-full bg-inputBg object-contain p-3" loading="lazy" decoding="async">
-                <a v-if="selectedSponsor.website" :href="selectedSponsor.website" target="_blank" rel="noopener noreferrer" class="mt-4 block text-sm font-bold text-buttonPrimary">Website öffnen <i class="las la-external-link-alt" /></a>
+                <a v-if="selectedSponsor.website" :href="selectedSponsor.website" target="_blank" rel="noopener noreferrer" class="mt-4 block text-sm font-bold text-readable-accent">Website öffnen <i class="las la-external-link-alt" /></a>
                 <label v-if="clubOptions.length && selectedSponsor.scope === 'platform'" class="mt-5 block text-sm text-primary">Verein
                     <select v-model="inquiryForm.club_id" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option v-for="club in clubOptions" :key="club.id" :value="club.id">{{ club.name }}</option></select>
                 </label>
                 <div v-if="inquiryFor(selectedSponsor)" class="mt-5 rounded-lg border border-border bg-inputBg p-4 text-sm text-primary">
                     <p class="font-bold">Anfrage gesendet · Antwort ausstehend</p>
-                    <button type="button" class="mt-2 text-error underline" @click="withdrawInquiry(inquiryFor(selectedSponsor))">Anfrage zurückziehen</button>
+                    <button type="button" class="mt-2 text-readable-red underline" @click="withdrawInquiry(inquiryFor(selectedSponsor))">Anfrage zurückziehen</button>
                 </div>
                 <form v-else-if="clubOptions.length && selectedSponsor.scope === 'platform'" class="mt-5 space-y-3" @submit.prevent="sendInquiry">
                     <h3 class="font-bold text-primary">Sponsoring anfragen</h3>
                     <p v-if="latestInquiryFor(selectedSponsor)" class="text-sm text-secondary">Letzte Antwort: {{ latestInquiryFor(selectedSponsor).response_note || latestInquiryFor(selectedSponsor).status }}</p>
                     <label class="block text-sm text-primary">Betreff<input v-model="inquiryForm.subject" required minlength="5" maxlength="160" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label>
                     <label class="block text-sm text-primary">Projekt und gewünschte Unterstützung<textarea v-model="inquiryForm.message" required minlength="20" maxlength="5000" rows="5" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></textarea></label>
-                    <p v-if="Object.keys(inquiryForm.errors).length" class="text-sm text-error" role="alert">{{ Object.values(inquiryForm.errors)[0] }}</p>
+                    <p v-if="Object.keys(inquiryForm.errors).length" class="text-sm text-readable-red" role="alert">{{ Object.values(inquiryForm.errors)[0] }}</p>
                     <button type="submit" :disabled="inquiryForm.processing" class="min-h-11 rounded-lg bg-buttonPrimary px-4 font-bold text-buttonTextPrimary disabled:opacity-50">Anfrage senden</button>
                 </form>
                 <p v-else-if="!clubOptions.length" class="mt-5 text-sm text-secondary">Für eine Sponsoring-Anfrage benötigst du einen Verein mit Sponsoren-Berechtigung.</p>

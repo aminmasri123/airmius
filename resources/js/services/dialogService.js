@@ -120,7 +120,7 @@ const openDialog = ({
         const iconWrap = createElement(
             'div',
             danger
-                ? 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600'
+                ? 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-readable-red'
                 : 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0B5FFF]/10 text-[#0B5FFF]'
         );
         const icon = createElement('i', danger ? 'la la-exclamation-triangle text-xl' : 'la la-info-circle text-xl');

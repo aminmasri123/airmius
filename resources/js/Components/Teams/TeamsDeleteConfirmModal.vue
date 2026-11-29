@@ -47,7 +47,7 @@ const reasonModel = computed({
                 <p class="mt-2 text-sm text-secondary">{{ deleteTarget.description }}</p>
             </div>
 
-            <div class="rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+            <div class="rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red">
                 {{ $t('teams_workspace.delete.instruction', { confirmation: deleteTarget.confirmText || 'delete' }) }}
             </div>
 

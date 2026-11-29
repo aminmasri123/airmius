@@ -87,8 +87,8 @@ async function act(path, data = {}, download = false) {
         <p class="my-2 text-sm text-secondary">{{ c(approvalMode === 'single' ? 'introSingle' : 'intro') }}</p>
         <p class="my-2 text-sm text-secondary">{{ c('exportHelp') }}</p>
         <button type="button" class="rounded border border-border px-3 py-2" :disabled="busy" @click="load()">{{ c(open ? 'refresh' : 'load') }}</button>
-        <p v-if="error" class="mt-3 text-error" role="alert">{{ error }}</p>
-        <p v-if="feedback" class="mt-3 text-success" role="status">{{ feedback }}</p>
+        <p v-if="error" class="mt-3 text-readable-red" role="alert">{{ error }}</p>
+        <p v-if="feedback" class="mt-3 text-readable-emerald" role="status">{{ feedback }}</p>
         <template v-if="open">
             <form v-if="canManage" class="my-4 space-y-3" @submit.prevent="act('', { invoice_ids: selected, collection_date: collectionDate, notice_days: noticeDays })">
                 <fieldset :disabled="busy" class="space-y-2">
@@ -119,7 +119,7 @@ async function act(path, data = {}, download = false) {
                 <p>{{ batch.creditor_name }} · {{ batch.creditor_id }}</p>
                 <p>{{ c('date') }}: {{ batch.collection_date }} · {{ c('total') }}: {{ money(batch.total_cents) }}</p>
                 <p v-if="batch.notice_deadline_on">{{ c('noticeDeadline') }}: {{ batch.notice_deadline_on }} · {{ c('days') }}: {{ batch.notice_days }}</p>
-                <p v-if="batch.status === 'approved' && batch.notice_window_open === false" class="text-error" role="alert">{{ c('noticeExpired') }}</p>
+                <p v-if="batch.status === 'approved' && batch.notice_window_open === false" class="text-readable-red" role="alert">{{ c('noticeExpired') }}</p>
                 <ClubSepaReturnImport v-if="canManage && resultsAvailable && batch.status === 'exported'" :club-id="clubId" :batch-id="batch.id" :disabled="busy" @imported="load()" />
                 <ul class="text-sm">
                     <li v-for="item in batch.items" :key="item.invoice_id">
@@ -135,16 +135,16 @@ async function act(path, data = {}, download = false) {
                 </template>
                 <template v-if="canManage && noticesAvailable">
                     <button v-if="batch.status === 'approved' && !batch.notices?.length" type="button" :disabled="busy || batch.notice_window_open === false" class="rounded border border-border px-3 py-2" @click="act(`/${batch.id}/notices`)">{{ c('prepareMessages') }}</button>
-                    <p v-if="batch.notices?.some(n => ['blocked', 'uncertain'].includes(n.status) || n.provider_status === 'bounced')" class="text-error" role="alert">{{ c('noticeAttention') }}</p>
+                    <p v-if="batch.notices?.some(n => ['blocked', 'uncertain'].includes(n.status) || n.provider_status === 'bounced')" class="text-readable-red" role="alert">{{ c('noticeAttention') }}</p>
                     <details v-if="batch.notices?.length" class="rounded border border-border p-3">
                         <summary>{{ c('noticePreview') }}</summary>
                         <div v-for="notice in batch.notices" :key="notice.id" class="my-3 border-b border-border pb-3">
                             <p>{{ notice.content?.email }} · {{ c(`mail_${notice.status}`) }}</p>
                             <p v-if="notice.sent_at">{{ notice.sent_at }} · {{ notice.message_id }}</p>
-                            <p v-if="notice.provider_status" :class="notice.provider_status === 'bounced' ? 'text-error' : 'text-secondary'">
+                            <p v-if="notice.provider_status" :class="notice.provider_status === 'bounced' ? 'text-readable-red' : 'text-secondary'">
                                 {{ c(`provider_${notice.provider_status}`) }}<template v-if="notice.provider_status === 'bounced' && notice.bounce_type"> · {{ notice.bounce_type }}</template>
                             </p>
-                            <p v-if="notice.error_code" class="text-error">{{ c(notice.error_code) }}</p>
+                            <p v-if="notice.error_code" class="text-readable-red">{{ c(notice.error_code) }}</p>
                             <p class="font-semibold">{{ notice.content?.subject }}</p>
                             <p class="whitespace-pre-wrap">{{ notice.content?.body }}</p>
                         </div>

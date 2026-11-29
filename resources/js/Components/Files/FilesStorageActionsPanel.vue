@@ -62,10 +62,10 @@ defineProps({
                 <span class="truncate">{{ uploadFileName }}</span>
                 <i class="las la-paperclip text-lg text-secondary"></i>
             </button>
-            <p v-if="isStorageFull" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-warning">
+            <p v-if="isStorageFull" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-readable-amber">
                 {{ tx('files.storage_full') }}
             </p>
-            <p v-if="uploadForm.errors.file || uploadForm.errors.general" class="mt-2 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
+            <p v-if="uploadForm.errors.file || uploadForm.errors.general" class="mt-2 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
                 {{ uploadForm.errors.file || uploadForm.errors.general }}
             </p>
             <AppLoadingState v-if="uploadForm.processing" class="mt-2" :label="tx('files.upload_running')" inline />

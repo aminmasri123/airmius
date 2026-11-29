@@ -16,19 +16,19 @@ const { t } = useI18n({ useScope: 'global' })
 const highlights = [
     {
         icon: 'las la-calendar-check',
-        color: 'text-air-blue',
+        color: 'text-readable-accent',
         title: 'guest.top.cards.planning.title',
         text: 'guest.top.cards.planning.text',
     },
     {
         icon: 'las la-comments',
-        color: 'text-air-green',
+        color: 'text-readable-emerald',
         title: 'guest.top.cards.communication.title',
         text: 'guest.top.cards.communication.text',
     },
     {
         icon: 'las la-chart-line',
-        color: 'text-air-orange',
+        color: 'text-readable-orange',
         title: 'guest.top.cards.performance.title',
         text: 'guest.top.cards.performance.text',
     },
@@ -54,7 +54,7 @@ const articles = [
         <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1">
             <section class="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1.05fr_.95fr]">
                 <div>
-                    <span class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ $t('Top Inhalte') }}</span>
+                    <span class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ $t('Top Inhalte') }}</span>
                     <h1 class="mt-3 font-heading text-4xl font-900 leading-tight sm:text-5xl">
                         {{ $t('guest.top.hero.title') }}
                     </h1>
@@ -65,7 +65,7 @@ const articles = [
                         <Link
                             v-if="canRegister"
                             :href="route('register')"
-                            class="rounded-full bg-air-blue px-6 py-3 text-center font-bold text-white transition hover:bg-blue-600"
+                            class="rounded-full bg-air-blue px-6 py-3 text-center font-bold text-on-accent transition hover:bg-blue-600 hover:text-white"
                         >
                             {{ $t('guest.cta.start') }}
                         </Link>
@@ -85,7 +85,7 @@ const articles = [
                                 <p class="text-xs uppercase tracking-wider text-secondary">{{ $t('guest.top.preview.label') }}</p>
                                 <h2 class="mt-1 text-xl font-bold text-primary">{{ $t('guest.top.preview.title') }}</h2>
                             </div>
-                            <i class="las la-fire text-4xl text-air-orange"></i>
+                            <i class="las la-fire text-4xl text-readable-orange"></i>
                         </div>
                         <div class="mt-4 space-y-3">
                             <div v-for="item in highlights" :key="item.title" class="flex gap-3 rounded-lg bg-card p-3">
@@ -111,7 +111,7 @@ const articles = [
                 <div class="grid gap-5 md:grid-cols-3">
                     <article v-for="[tag, title, text, icon] in articles" :key="title" class="surface-card p-5 transition hover:border-air-blue/40">
                         <div class="mb-5 flex h-12 w-12 items-center justify-center rounded-lg bg-inputBg">
-                            <i :class="[icon, 'text-2xl text-air-blue']"></i>
+                            <i :class="[icon, 'text-2xl text-readable-accent']"></i>
                         </div>
                         <span class="text-xs font-semibold uppercase tracking-wider text-secondary">{{ t(tag) }}</span>
                         <h3 class="mt-2 text-lg font-bold text-primary">{{ $t(title) }}</h3>

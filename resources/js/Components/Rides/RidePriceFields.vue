@@ -20,12 +20,12 @@ const currencies = computed(() => Object.keys(rideCurrencyCatalog(props.catalog)
                 <option value="contribution">{{ text('contribution') }}</option>
             </select>
         </label>
-        <p v-if="form.errors.cost_mode" class="text-sm text-error">{{ form.errors.cost_mode }}</p>
+        <p v-if="form.errors.cost_mode" class="text-sm text-readable-red">{{ form.errors.cost_mode }}</p>
         <template v-if="form.cost_mode === 'contribution'">
             <label class="block text-sm text-secondary">{{ text('amount') }}
                 <input v-model="form.cost_amount" type="text" inputmode="decimal" required maxlength="30" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
             </label>
-            <p v-if="form.errors.cost_amount" class="text-sm text-error">{{ form.errors.cost_amount }}</p>
+            <p v-if="form.errors.cost_amount" class="text-sm text-readable-red">{{ form.errors.cost_amount }}</p>
             <label class="block text-sm text-secondary">{{ text('search_currency') }}
                 <input v-model="search" type="search" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
             </label>
@@ -35,7 +35,7 @@ const currencies = computed(() => Object.keys(rideCurrencyCatalog(props.catalog)
                     <option v-for="code in currencies" :key="code" :value="code">{{ code }}</option>
                 </select>
             </label>
-            <p v-if="form.errors.cost_currency" class="text-sm text-error">{{ form.errors.cost_currency }}</p>
+            <p v-if="form.errors.cost_currency" class="text-sm text-readable-red">{{ form.errors.cost_currency }}</p>
             <p class="text-sm text-secondary">{{ text('country_hint') }}</p>
             <p class="text-sm text-secondary">{{ text('all_included') }}</p>
             <p class="text-sm text-secondary">{{ text('direct_payment') }}</p>

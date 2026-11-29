@@ -720,7 +720,7 @@ onMounted(async () => {
         <section class="surface-card overflow-hidden">
             <div class="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-center">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('learning_studio.eyebrow', 'Airmius Lernplattform') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('learning_studio.eyebrow', 'Airmius Lernplattform') }}</p>
                     <h1 class="mt-1 text-2xl font-bold text-primary">{{ tx('learning_studio.title', 'Kurs-Studio für Trainer und Tutoren') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm text-secondary">
                         {{ tx('learning_studio.intro', 'Plane echte Online-Kurse mit Kapiteln, Lektionen, Aufgaben, Anhängen, Quiz, Notizen und Kurskommunikation.') }}
@@ -733,7 +733,7 @@ onMounted(async () => {
                     </div>
                 </div>
             </div>
-            <div v-if="page.props.flash?.success" class="border-t border-success/30 bg-success/10 px-5 py-3 text-sm font-semibold text-success">
+            <div v-if="page.props.flash?.success" class="border-t border-success/30 bg-success/10 px-5 py-3 text-sm font-semibold text-readable-emerald">
                 {{ page.props.flash.success }}
             </div>
         </section>
@@ -743,11 +743,11 @@ onMounted(async () => {
                 <article ref="newCoursePanel" class="surface-card p-4">
                     <h2 class="text-base font-semibold text-primary">{{ tx('learning_studio.new_course', 'Neuen Kurs planen') }}</h2>
                     <form class="mt-4 grid gap-3" @submit.prevent="createCourse">
-                        <p v-if="newCourseForm.translation_of_id" class="rounded-lg border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs leading-relaxed text-air-blue">
+                        <p v-if="newCourseForm.translation_of_id" class="rounded-lg border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs leading-relaxed text-readable-accent">
                             {{ lx('translation_source', { title: courses.find((course) => course.id === newCourseForm.translation_of_id)?.title || selectedCourse?.title || '' }) }}
                         </p>
                         <input ref="newCourseTitleInput" v-model="newCourseForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.course_title', 'Kurstitel')">
-                        <p v-if="newCourseForm.errors.title" class="text-sm text-error">{{ newCourseForm.errors.title }}</p>
+                        <p v-if="newCourseForm.errors.title" class="text-sm text-readable-red">{{ newCourseForm.errors.title }}</p>
                         <input v-model="newCourseForm.subtitle" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.course_subtitle', 'Kurzversprechen')">
                         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                             <select v-model="newCourseForm.category" :aria-label="tx('learning_studio_form.category', 'Kategorie')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
@@ -763,7 +763,7 @@ onMounted(async () => {
                                 <option v-for="supportedLocale in supportedLocales" :key="supportedLocale" :value="supportedLocale">{{ languageName(supportedLocale) }}</option>
                             </select>
                         </div>
-                        <p v-if="newCourseForm.errors.language" class="text-sm text-error">{{ newCourseForm.errors.language }}</p>
+                        <p v-if="newCourseForm.errors.language" class="text-sm text-readable-red">{{ newCourseForm.errors.language }}</p>
                         <p v-if="newCourseForm.translation_of_id" class="text-xs leading-relaxed text-secondary">{{ lx('translation_hint') }}</p>
                         <input v-model="newCourseForm.sport_type" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.sport', 'Sportart, z. B. Fußball')">
                         <textarea v-model="newCourseForm.description" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.course_description', 'Worum geht es in diesem Kurs?')"></textarea>
@@ -811,7 +811,7 @@ onMounted(async () => {
                 <article class="surface-card overflow-hidden">
                     <div class="grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
                         <div class="min-w-0">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('learning_studio_ui.current_course', 'Aktueller Kurs') }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('learning_studio_ui.current_course', 'Aktueller Kurs') }}</p>
                             <h2 class="mt-1 break-words text-2xl font-bold text-primary">{{ selectedCourse.title }}</h2>
                             <p class="mt-2 text-sm text-secondary">{{ selectedCourse.subtitle || selectedCourse.description || tx('learning_studio_ui.course_fallback', 'Beschreibe den Kurs, damit Sportler sofort wissen, was sie lernen.') }}</p>
                             <div class="mt-4 flex flex-wrap items-center gap-2">
@@ -820,7 +820,7 @@ onMounted(async () => {
                                     v-for="targetLocale in supportedLocales.filter((item) => !courseVariantLocales(selectedCourse).has(item))"
                                     :key="targetLocale"
                                     type="button"
-                                    class="rounded-full border border-air-blue/40 px-3 py-1 text-xs font-semibold text-air-blue hover:bg-air-blue/10"
+                                    class="rounded-full border border-air-blue/40 px-3 py-1 text-xs font-semibold text-readable-accent hover:bg-air-blue/10"
                                     @click="startTranslation(selectedCourse, targetLocale)"
                                 >
                                     {{ lx('create_translation') }}: {{ languageName(targetLocale) }}
@@ -888,20 +888,20 @@ onMounted(async () => {
                                     {{ tx('learning_studio_ui.checklist_progress', '{done} of {total} points complete ({score}%)', { done: selectedCourse.publish_checklist?.done_count || 0, total: selectedCourse.publish_checklist?.total_count || 0, score: selectedCourse.publish_checklist?.score ?? formatPercent(selectedCourse.publish_checklist?.done_count, selectedCourse.publish_checklist?.total_count) }) }}
                                 </p>
                             </div>
-                            <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="selectedCourse.publish_checklist?.ready ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'">
+                            <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="selectedCourse.publish_checklist?.ready ? 'bg-success/10 text-readable-emerald' : 'bg-warning/10 text-readable-amber'">
                                 {{ selectedCourse.publish_checklist?.ready ? tx('learning_studio_ui.ready', 'Bereit') : tx('learning_studio_ui.still_open', 'Noch offen') }}
                             </span>
                         </div>
                         <div class="mt-4 grid gap-2 md:grid-cols-3">
                             <div v-for="item in selectedCourse.publish_checklist?.items || []" :key="item.key" class="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm">
-                                <i :class="item.done ? 'las la-check-circle text-success' : 'las la-circle text-secondary'"></i>
+                                <i :class="item.done ? 'las la-check-circle text-readable-emerald' : 'las la-circle text-secondary'"></i>
                                 <span :class="item.done ? 'text-primary' : 'text-secondary'">{{ item.label }}</span>
                             </div>
                         </div>
                         <div v-if="selectedCourse.security_events?.length" class="mt-5 rounded-lg border border-border bg-bg p-4">
                             <div class="flex items-center justify-between gap-3">
                                 <p class="text-xs font-semibold uppercase text-secondary">{{ tx('learning_studio_ui.monitoring', 'Monitoring') }}</p>
-                                <span v-if="selectedCourse.analytics?.critical_security_events_24h" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-error">
+                                <span v-if="selectedCourse.analytics?.critical_security_events_24h" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red">
                                     {{ selectedCourse.analytics.critical_security_events_24h }} {{ tx('learning_studio_ui.critical', 'kritisch') }}
                                 </span>
                             </div>
@@ -910,7 +910,7 @@ onMounted(async () => {
                                     <span class="font-semibold text-primary">{{ event.type }}</span>
                                     <span class="text-secondary">{{ event.lesson_title || 'Kurs' }}</span>
                                     <span class="text-secondary">{{ event.user?.email || 'Unbekannt' }}</span>
-                                    <span :class="event.severity === 'critical' ? 'text-error' : 'text-warning'" class="font-semibold">{{ event.severity }}</span>
+                                    <span :class="event.severity === 'critical' ? 'text-readable-red' : 'text-readable-amber'" class="font-semibold">{{ event.severity }}</span>
                                 </div>
                             </div>
                         </div>
@@ -957,7 +957,7 @@ onMounted(async () => {
                                         <p v-if="section.description" class="mt-1 text-sm text-secondary">{{ section.description }}</p>
                                     </div>
                                     <span class="rounded-full bg-bg px-3 py-1 text-xs font-semibold text-secondary">{{ section.lessons?.length || 0 }} {{ tx('learning_studio_ui.lessons', 'Lektionen') }}</span>
-                                    <button type="button" :disabled="deleting" class="rounded-lg border border-error px-3 py-2 text-sm text-error" @click="deleteTarget = { kind: 'section', id: section.id, courseId: selectedCourse.id, title: section.title }">{{ deletionLabels.remove_section }}</button>
+                                    <button type="button" :disabled="deleting" class="rounded-lg border border-error px-3 py-2 text-sm text-readable-red" @click="deleteTarget = { kind: 'section', id: section.id, courseId: selectedCourse.id, title: section.title }">{{ deletionLabels.remove_section }}</button>
                                 </div>
                                 <div class="mt-4 grid gap-3">
                                     <div
@@ -968,8 +968,8 @@ onMounted(async () => {
                                         <button type="button" class="min-w-0 text-left" @click="editLesson(lesson)">
                                             <div class="flex flex-wrap items-center gap-2">
                                                 <span class="rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-secondary">{{ lesson.type }}</span>
-                                                <span v-if="lesson.is_preview" class="rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">{{ tx('learning_studio_ui.preview', 'Preview') }}</span>
-                                                <span v-if="lesson.unlock_after_days" class="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-warning">{{ tx('learning_studio_ui.unlock_day', 'Tag') }} {{ lesson.unlock_after_days }}</span>
+                                                <span v-if="lesson.is_preview" class="rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-readable-emerald">{{ tx('learning_studio_ui.preview', 'Preview') }}</span>
+                                                <span v-if="lesson.unlock_after_days" class="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-readable-amber">{{ tx('learning_studio_ui.unlock_day', 'Tag') }} {{ lesson.unlock_after_days }}</span>
                                             </div>
                                             <p class="mt-2 font-semibold text-primary">{{ lesson.title }}</p>
                                             <p v-if="lesson.summary" class="mt-1 line-clamp-2 text-sm text-secondary">{{ lesson.summary }}</p>
@@ -978,7 +978,7 @@ onMounted(async () => {
                                         <div class="flex items-center justify-end gap-1">
                                             <button type="button" class="rounded border border-border px-2 py-1 text-xs text-secondary" @click="moveLesson(section, lesson, -1)">{{ tx('learning_studio_ui.move_up', 'Hoch') }}</button>
                                             <button type="button" class="rounded border border-border px-2 py-1 text-xs text-secondary" @click="moveLesson(section, lesson, 1)">{{ tx('learning_studio_ui.move_down', 'Runter') }}</button>
-                                            <button type="button" class="rounded border border-error/40 px-2 py-1 text-xs text-error" @click="deleteLesson(lesson)">{{ tx('learning_studio_ui.delete', 'Löschen') }}</button>
+                                            <button type="button" class="rounded border border-error/40 px-2 py-1 text-xs text-readable-red" @click="deleteLesson(lesson)">{{ tx('learning_studio_ui.delete', 'Löschen') }}</button>
                                         </div>
                                     </div>
                                     <p v-if="!section.lessons?.length" class="rounded-lg border border-dashed border-border bg-bg p-4 text-sm text-secondary">{{ tx('learning_studio_ui.no_lessons', 'Noch keine Lektionen in diesem Kapitel.') }}</p>
@@ -1019,7 +1019,7 @@ onMounted(async () => {
                                         <input type="file" accept=".mp4,.webm,.mov,.m4v,.mkv,.avi" :disabled="assetUploading || lessonForm.processing" class="sr-only" @change="uploadLessonVideo">
                                     </label>
                                     <p v-if="assetUploading && uploadState.key === 'lesson_video'" class="text-xs text-secondary">{{ tx('learning_studio_form.video_uploading', 'Video wird hochgeladen...') }}</p>
-                                    <p v-if="uploadState.error && uploadState.key === 'lesson_video'" class="text-xs text-error">{{ uploadState.error }}</p>
+                                    <p v-if="uploadState.error && uploadState.key === 'lesson_video'" class="text-xs text-readable-red">{{ uploadState.error }}</p>
                                 </div>
                                 <div class="grid gap-2">
                                     <textarea v-model="lessonForm.attachments_text" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.attachment_urls', 'Anhang-URLs, je Zeile eine')"></textarea>
@@ -1029,7 +1029,7 @@ onMounted(async () => {
                                         <input type="file" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.mp4,.webm,.mov,.m4v,.mkv,.avi,.mp3,.wav,.ogg,.m4a" :disabled="assetUploading || lessonForm.processing" class="sr-only" @change="uploadLessonAttachment">
                                     </label>
                                     <p v-if="assetUploading && uploadState.key === 'lesson_attachment'" class="text-xs text-secondary">{{ tx('learning_studio_form.material_uploading', 'Material wird hochgeladen...') }}</p>
-                                    <p v-if="uploadState.error && uploadState.key === 'lesson_attachment'" class="text-xs text-error">{{ uploadState.error }}</p>
+                                    <p v-if="uploadState.error && uploadState.key === 'lesson_attachment'" class="text-xs text-readable-red">{{ uploadState.error }}</p>
                                 </div>
                                 <div class="grid gap-3 sm:grid-cols-2">
                                     <input v-model="lessonForm.duration_minutes" type="number" min="0" :aria-label="tx('learning_studio_form.duration', 'Dauer in Minuten')" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.duration', 'Dauer in Minuten')">
@@ -1055,7 +1055,7 @@ onMounted(async () => {
 
                 <article id="learning-studio-panel-details" v-show="activePanel === 'details'" role="tabpanel" aria-labelledby="learning-studio-tab-details" class="surface-card p-5">
                     <h2 class="text-lg font-semibold text-primary">{{ tx('learning_studio_form.course_data_title', 'Kursdaten und Veröffentlichung') }}</h2>
-                    <button type="button" :disabled="deleting || certificateUploading" class="mt-4 rounded-lg border border-error px-4 py-2 text-sm text-error" @click="deleteTarget = { kind: 'course', id: selectedCourse.id, title: selectedCourse.title }">{{ deletionLabels.remove_course }}</button>
+                    <button type="button" :disabled="deleting || certificateUploading" class="mt-4 rounded-lg border border-error px-4 py-2 text-sm text-readable-red" @click="deleteTarget = { kind: 'course', id: selectedCourse.id, title: selectedCourse.title }">{{ deletionLabels.remove_course }}</button>
                     <form class="mt-5 grid gap-4" @submit.prevent="updateCourse">
                         <div class="grid gap-3 lg:grid-cols-2">
                             <input v-model="courseForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.course_title', 'Kurstitel')">
@@ -1073,7 +1073,7 @@ onMounted(async () => {
                             <select v-model="courseForm.language" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="lx('content_language')">
                                 <option v-for="supportedLocale in supportedLocales" :key="supportedLocale" :value="supportedLocale">{{ languageName(supportedLocale) }}</option>
                             </select>
-                            <p v-if="courseForm.errors.language" class="text-sm text-error">{{ courseForm.errors.language }}</p>
+                            <p v-if="courseForm.errors.language" class="text-sm text-readable-red">{{ courseForm.errors.language }}</p>
                         </div>
                         <div class="grid gap-2">
                             <input v-model="courseForm.cover_image" type="url" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.cover_url', 'Cover-Bild URL')">
@@ -1083,7 +1083,7 @@ onMounted(async () => {
                                 <input type="file" accept="image/*" class="sr-only" @change="uploadCourseCover">
                             </label>
                             <p v-if="uploadState.key === 'cover'" class="text-xs text-secondary">{{ tx('learning_studio_form.cover_uploading', 'Cover wird hochgeladen...') }}</p>
-                            <p v-if="uploadState.error && uploadState.key === 'cover'" class="text-xs text-error">{{ uploadState.error }}</p>
+                            <p v-if="uploadState.error && uploadState.key === 'cover'" class="text-xs text-readable-red">{{ uploadState.error }}</p>
                         </div>
                         <textarea v-model="courseForm.description" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.description', 'Beschreibung')"></textarea>
                         <div class="grid gap-3 lg:grid-cols-4">
@@ -1192,7 +1192,7 @@ onMounted(async () => {
                                 <p class="mt-3 text-xs text-secondary">{{ quiz.questions?.length || 0 }} {{ tx('learning_studio_ui.questions', 'Fragen') }}</p>
                                 <button type="button" class="mt-3 rounded-lg border border-border px-3 py-2 text-sm" @click="editQuiz(quiz)">{{ ax('edit') }}</button>
                                 <LearningQuizReview v-for="attempt in (quiz.attempts||[]).filter(a=>a.review_status==='pending')" :key="attempt.id" class="mt-4" :attempt="attempt" @grade="gradeQuiz(quiz,attempt,$event)" />
-                                <button type="button" class="mt-3 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-error" @click="deleteQuiz(quiz)">
+                                <button type="button" class="mt-3 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="deleteQuiz(quiz)">
                                     {{ tx('learning_studio_ui.delete_quiz', 'Quiz löschen') }}
                                 </button>
                             </div>
@@ -1208,7 +1208,7 @@ onMounted(async () => {
                             <textarea v-model="quizForm.description" rows="2" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.description', 'Beschreibung')" :aria-label="tx('learning_studio_ui.description', 'Beschreibung')"></textarea>
                             <input v-model="quizForm.pass_percent" type="number" min="1" max="100" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.pass_percent', 'Bestehensgrenze in %')" :aria-label="tx('learning_studio_ui.pass_percent', 'Bestehensgrenze in %')">
                             <LearningAssessmentEditor v-model="quizForm.questions" :solutions="true" :course-id="selectedCourse.id" @busy="quizImageBusy=$event" />
-                            <p v-for="(error,key) in quizForm.errors" :key="key" role="alert" class="text-sm text-error">{{ error }}</p>
+                            <p v-for="(error,key) in quizForm.errors" :key="key" role="alert" class="text-sm text-readable-red">{{ error }}</p>
                             <button v-if="quizEditing" type="button" :disabled="quizImageBusy" class="rounded-lg border border-border p-2" @click="quizEditing=null;quizForm.reset();quizForm.questions=[newAssessmentQuestion()]">{{ ax('cancel') }}</button>
                             <button :disabled="quizImageBusy || quizForm.processing" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50">{{ tx('learning_studio_ui.save_quiz', 'Quiz speichern') }}</button>
                         </form>
@@ -1236,7 +1236,7 @@ onMounted(async () => {
                                         <p class="text-sm font-semibold text-primary">{{ submission.user?.name || tx('learning_studio_ui.participant', 'Teilnehmer') }}</p>
                                         <p class="mt-1 text-sm text-secondary whitespace-pre-line">{{ submission.body }}</p>
                                         <LearningAnswersSummary :questions="submission.question_snapshot||[]" :answers="submission.answers||{}" />
-                                        <a v-if="submission.attachment_url" :href="submission.attachment_url" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-xs font-semibold text-air-blue">{{ tx('learning_studio_ui.open_attachment', 'Anhang öffnen') }}</a>
+                                        <a v-if="submission.attachment_url" :href="submission.attachment_url" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-xs font-semibold text-readable-accent">{{ tx('learning_studio_ui.open_attachment', 'Anhang öffnen') }}</a>
                                         <div class="mt-3 grid gap-2 md:grid-cols-[8rem_7rem_minmax(0,1fr)_auto]">
                                             <select v-model="gradingForms[String(submission.id)].status" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tx('learning_studio_ui.status', 'Status')">
                                                 <option value="passed">{{ tx('learning_studio_ui.passed', 'Bestanden') }}</option>
@@ -1245,7 +1245,7 @@ onMounted(async () => {
                                             </select>
                                             <input v-model="gradingForms[String(submission.id)].score" type="number" min="0" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.score', 'Score')" :aria-label="tx('learning_studio_ui.score', 'Score')">
                                             <input v-model="gradingForms[String(submission.id)].feedback" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.feedback', 'Feedback')" :aria-label="tx('learning_studio_ui.feedback', 'Feedback')">
-                                            <button class="rounded-lg border border-air-blue/40 px-3 py-2 text-xs font-semibold text-air-blue" @click="gradeSubmission(submission)">{{ tx('learning_studio_ui.grade', 'Bewerten') }}</button>
+                                            <button class="rounded-lg border border-air-blue/40 px-3 py-2 text-xs font-semibold text-readable-accent" @click="gradeSubmission(submission)">{{ tx('learning_studio_ui.grade', 'Bewerten') }}</button>
                                         </div>
                                     </div>
                                 </div>
@@ -1272,7 +1272,7 @@ onMounted(async () => {
                             <p class="text-sm text-secondary">{{ ax('automatic_help') }}</p>
                             <label v-if="assignmentForm.grading_mode==='automatic'" class="block">{{ ax('pass_percent') }}<input v-model.number="assignmentForm.pass_percent" type="number" min="1" max="100" class="rounded border border-border bg-inputBg" /></label>
                             <LearningAssessmentEditor v-model="assignmentForm.questions" :solutions="assignmentForm.grading_mode==='automatic'" :course-id="selectedCourse.id" @busy="assignmentImageBusy=$event" />
-                            <p v-for="(error,key) in assignmentForm.errors" :key="key" role="alert" class="text-sm text-error">{{ error }}</p>
+                            <p v-for="(error,key) in assignmentForm.errors" :key="key" role="alert" class="text-sm text-readable-red">{{ error }}</p>
                             <button v-if="assignmentEditing" type="button" :disabled="assignmentImageBusy" class="rounded-lg border border-border p-2" @click="assignmentEditing=null;assignmentForm.reset();assignmentForm.questions=[newAssessmentQuestion('long_text')]">{{ ax('cancel') }}</button>
                             <button :disabled="assignmentImageBusy || assignmentForm.processing" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50">{{ tx('learning_studio_ui.save_assignment', 'Aufgabe speichern') }}</button>
                         </form>
@@ -1306,11 +1306,11 @@ onMounted(async () => {
                                     {{ enrollment.completion_requirements.quizzes.completed }}/{{ enrollment.completion_requirements.quizzes.total }} {{ tx('learning_studio_ui.quiz', 'Quiz') }},
                                     {{ enrollment.completion_requirements.assignments.completed }}/{{ enrollment.completion_requirements.assignments.total }} {{ tx('learning_studio_ui.required_assignments', 'Pflicht-Aufgaben') }}
                                 </p>
-                                <p v-if="enrollment.certificate" class="mt-1 text-xs font-semibold text-success">{{ tx('learning_studio_ui.certificate', 'Zertifikat') }} {{ enrollment.certificate.code }}</p>
+                                <p v-if="enrollment.certificate" class="mt-1 text-xs font-semibold text-readable-emerald">{{ tx('learning_studio_ui.certificate', 'Zertifikat') }} {{ enrollment.certificate.code }}</p>
                             </div>
                             <p class="text-sm font-semibold text-secondary">{{ enrollmentStatusLabel(enrollment.status) }}</p>
                             <p class="text-sm font-semibold text-primary">{{ enrollment.progress_percent }}%</p>
-                            <button class="rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-error" @click="revokeEnrollment(enrollment)">{{ tx('learning_studio_ui.deactivate', 'Deaktivieren') }}</button>
+                            <button class="rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="revokeEnrollment(enrollment)">{{ tx('learning_studio_ui.deactivate', 'Deaktivieren') }}</button>
                         </div>
                         <p v-if="!selectedCourse.enrollments?.length" class="p-5 text-sm text-secondary">{{ tx('learning_studio_ui.no_enrollments', 'Noch keine Teilnehmer eingeschrieben.') }}</p>
                     </div>
@@ -1326,7 +1326,7 @@ onMounted(async () => {
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="rounded-full bg-bg px-2 py-1 text-xs font-semibold text-secondary">{{ question.lesson_title }}</span>
-                                    <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="question.status === 'resolved' ? 'bg-success/10 text-success' : question.status === 'answered' ? 'bg-air-blue/10 text-air-blue' : 'bg-warning/10 text-warning'">
+                                    <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="question.status === 'resolved' ? 'bg-success/10 text-readable-emerald' : question.status === 'answered' ? 'bg-air-blue/10 text-readable-accent' : 'bg-warning/10 text-readable-amber'">
                                         {{ questionStatusLabel(question.status) }}
                                     </span>
                                 </div>
@@ -1334,7 +1334,7 @@ onMounted(async () => {
                                 <p class="mt-1 text-sm leading-relaxed text-secondary">{{ question.body }}</p>
                                 <div v-if="question.replies?.length" class="mt-3 grid gap-2 border-l border-border pl-3">
                                     <div v-for="reply in question.replies" :key="reply.id" class="rounded-lg bg-bg p-3">
-                                        <p class="text-xs font-semibold text-air-blue">{{ reply.user?.name || tx('learning_studio_ui.tutor', 'Tutor') }}</p>
+                                        <p class="text-xs font-semibold text-readable-accent">{{ reply.user?.name || tx('learning_studio_ui.tutor', 'Tutor') }}</p>
                                         <p class="mt-1 text-sm leading-relaxed text-secondary">{{ reply.body }}</p>
                                     </div>
                                 </div>
@@ -1346,10 +1346,10 @@ onMounted(async () => {
                                 </form>
                             </div>
                             <div class="flex flex-wrap items-start gap-2 lg:justify-end">
-                                <button class="rounded-lg border border-air-blue/40 px-3 py-2 text-xs font-semibold text-air-blue" @click="updateQuestionStatus(question, 'answered')">
+                                <button class="rounded-lg border border-air-blue/40 px-3 py-2 text-xs font-semibold text-readable-accent" @click="updateQuestionStatus(question, 'answered')">
                                     {{ tx('learning_studio_ui.answered', 'Beantwortet') }}
                                 </button>
-                                <button class="rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-success" @click="updateQuestionStatus(question, 'resolved')">
+                                <button class="rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald" @click="updateQuestionStatus(question, 'resolved')">
                                     {{ tx('learning_studio_ui.resolved', 'Erledigt') }}
                                 </button>
                             </div>
@@ -1362,7 +1362,7 @@ onMounted(async () => {
             <section v-else class="surface-card flex min-h-[28rem] items-center justify-center p-8 text-center">
                 <div class="max-w-md">
                     <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-border bg-bg">
-                        <i class="las la-graduation-cap text-4xl text-air-blue"></i>
+                        <i class="las la-graduation-cap text-4xl text-readable-accent"></i>
                     </div>
                     <h2 class="mt-4 text-xl font-bold text-primary">{{ tx('learning_studio_ui.start_title', 'Starte deine Online-Lernplattform') }}</h2>
                     <p class="mt-2 text-sm text-secondary">{{ tx('learning_studio_ui.start_intro', 'Lege links deinen ersten Kurs an. Danach kannst du Kapitel, Lektionen und Quiz direkt im Studio bauen.') }}</p>

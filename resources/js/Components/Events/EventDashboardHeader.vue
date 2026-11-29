@@ -32,7 +32,7 @@ defineProps({
                 </p>
 
                 <div v-if="nextEvent" class="mt-4 flex flex-wrap items-center gap-2 text-sm">
-                    <span class="rounded-full bg-air-green/10 px-3 py-1 font-semibold text-air-green">
+                    <span class="rounded-full bg-air-green/10 px-3 py-1 font-semibold text-readable-emerald">
                         Nächstes Event
                     </span>
                     <span class="text-secondary">
@@ -67,7 +67,7 @@ defineProps({
         </div>
     </section>
 
-    <div v-if="authorizationMessage" class="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
+    <div v-if="authorizationMessage" class="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-readable-amber">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p class="font-semibold">
                 {{ authorizationMessage }}

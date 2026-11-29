@@ -75,10 +75,10 @@ const safetyWarnings = computed(() => intelligence.value.safety_warnings || [])
 const elevationProfile = computed(() => intelligence.value.elevation_profile || [])
 const readinessLabel = computed(() => labels.value[navigationReadiness.value.level] || labels.value.basic)
 const readinessClass = computed(() => ({
-    ready: 'bg-success/10 text-success',
-    basic: 'bg-buttonPrimary/10 text-buttonPrimary',
-    watch: 'bg-warning/10 text-warning',
-    risk: 'bg-error/10 text-error',
+    ready: 'bg-success/10 text-readable-emerald',
+    basic: 'bg-buttonPrimary/10 text-readable-accent',
+    watch: 'bg-warning/10 text-readable-amber',
+    risk: 'bg-error/10 text-readable-red',
 }[navigationReadiness.value.level] || 'bg-muted text-secondary'))
 </script>
 
@@ -118,7 +118,7 @@ const readinessClass = computed(() => ({
         <div v-if="routeItem.gpx?.web_export_url || routeItem.gpx?.export_url" class="mt-3 flex flex-wrap gap-2">
             <a
                 :href="routeItem.gpx?.web_export_url || routeItem.gpx?.export_url"
-                class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold text-primary hover:border-buttonPrimary hover:text-buttonPrimary"
+                class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold text-primary hover:border-buttonPrimary hover:text-readable-accent"
             >
                 <i class="las la-file-download"></i>
                 {{ $t('sport_map.gpx.export') }}

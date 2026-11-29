@@ -62,7 +62,7 @@ defineProps({
                             <span v-if="profileUser.gamification.rank" class="rounded-full bg-buttonPrimary px-3 py-1 text-xs font-bold text-buttonTextPrimary">
                                 {{ profileUser.gamification.rank }}
                             </span>
-                            <span v-if="viewer.friendship_status === 'friends'" class="rounded-full border border-success/40 bg-success/10 px-3 py-1 text-xs font-semibold text-success">
+                            <span v-if="viewer.friendship_status === 'friends'" class="rounded-full border border-success/40 bg-success/10 px-3 py-1 text-xs font-semibold text-readable-emerald">
                                 Befreundet
                             </span>
                         </div>
@@ -165,14 +165,14 @@ defineProps({
                             <i class="las la-check text-lg"></i>
                             <span>Annehmen</span>
                         </button>
-                        <span v-else-if="friendshipStatus === 'sent'" class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-success/35 bg-success/10 px-2.5 py-2 text-center text-xs font-bold text-success sm:gap-2 sm:px-4 sm:text-sm lg:flex-none">
+                        <span v-else-if="friendshipStatus === 'sent'" class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-success/35 bg-success/10 px-2.5 py-2 text-center text-xs font-bold text-readable-emerald sm:gap-2 sm:px-4 sm:text-sm lg:flex-none">
                             <i class="las la-check-circle text-lg"></i>
                             <span>Anfrage</span>
                         </span>
                         <button
                             v-else-if="friendshipStatus === 'friends'"
                             type="button"
-                            class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-error/40 px-2.5 py-2 text-xs font-bold text-error hover:bg-error/10 sm:gap-2 sm:px-4 sm:text-sm lg:flex-none"
+                            class="inline-flex min-h-11 min-w-[7.25rem] flex-1 items-center justify-center gap-1 rounded-xl border border-error/40 px-2.5 py-2 text-xs font-bold text-readable-red hover:bg-error/10 sm:gap-2 sm:px-4 sm:text-sm lg:flex-none"
                             @click="removeFriend"
                         >
                             <i class="las la-user-times text-lg"></i>
@@ -211,7 +211,7 @@ defineProps({
                             <button
                                 v-else
                                 type="button"
-                                class="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-bold text-error hover:bg-error/10"
+                                class="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-bold text-readable-red hover:bg-error/10"
                                 @click="setProfileActionMenuOpen(false); blockUser()"
                             >
                                 <i class="las la-ban text-lg"></i>
@@ -223,7 +223,7 @@ defineProps({
                             v-if="friendshipNotice"
                             :class="[
                                 'rounded-xl border px-3 py-2 text-center text-xs font-bold lg:w-full lg:border-0 lg:p-0 lg:text-left lg:text-sm',
-                                friendshipNotice.type === 'error' ? 'text-error' : 'text-success',
+                                friendshipNotice.type === 'error' ? 'text-readable-red' : 'text-readable-emerald',
                                 friendshipNotice.type === 'error' ? 'border-error/30 bg-error/10' : 'border-success/30 bg-success/10',
                             ]"
                         >

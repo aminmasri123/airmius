@@ -178,16 +178,16 @@ const statusLabel = (status) => ({
 }[status] || status || t('Offen'))
 
 const statusTone = (status) => ({
-    active: 'border-success/30 bg-success/10 text-success',
-    upcoming: 'border-air-blue/30 bg-air-blue/10 text-air-blue',
-    pending_review: 'border-warning/30 bg-warning/10 text-warning',
-    pending_club_review: 'border-warning/30 bg-warning/10 text-warning',
-    paused: 'border-warning/30 bg-warning/10 text-warning',
+    active: 'border-success/30 bg-success/10 text-readable-emerald',
+    upcoming: 'border-air-blue/30 bg-air-blue/10 text-readable-accent',
+    pending_review: 'border-warning/30 bg-warning/10 text-readable-amber',
+    pending_club_review: 'border-warning/30 bg-warning/10 text-readable-amber',
+    paused: 'border-warning/30 bg-warning/10 text-readable-amber',
     ended: 'border-border bg-inputBg text-secondary',
     completed: 'border-border bg-inputBg text-secondary',
-    rejected: 'border-error/30 bg-error/10 text-error',
+    rejected: 'border-error/30 bg-error/10 text-readable-red',
     withdrawn: 'border-border bg-inputBg text-secondary',
-    verified: 'border-success/30 bg-success/10 text-success',
+    verified: 'border-success/30 bg-success/10 text-readable-emerald',
 }[status] || 'border-border bg-inputBg text-secondary')
 
 const formatDate = (value) => value
@@ -389,7 +389,7 @@ const roleLabel = (role) => ({
     <div class="space-y-5">
         <section v-if="organizations.length" class="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0">
-                <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('Sponsor-Organisation') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Sponsor-Organisation') }}</p>
                 <p class="mt-1 truncate text-lg font-bold text-primary">{{ currentOrganization?.name }}</p>
                 <p class="text-xs text-secondary">{{ roleLabel(currentOrganization?.role) }}</p>
             </div>
@@ -420,7 +420,7 @@ const roleLabel = (role) => ({
         <section class="surface-card overflow-hidden">
             <div class="grid gap-5 p-5 lg:grid-cols-[1fr_auto] lg:items-end">
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-wide text-buttonPrimary">{{ t('Sponsoring & Reichweite') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('Sponsoring & Reichweite') }}</p>
                     <h1 class="mt-2 text-2xl font-bold text-primary md:text-3xl">{{ t('Sponsor-Cockpit') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                         {{ t('Steuere dein Markenprofil, Partnerschaften und Kampagnen. Reichweite und Wirkung bleiben dabei jederzeit nachvollziehbar.') }}
@@ -461,7 +461,7 @@ const roleLabel = (role) => ({
                         <p class="font-bold text-primary">{{ t('Dein Markenprofil ist noch nicht vollständig') }}</p>
                         <p class="mt-1 text-sm text-secondary">{{ t('Füge Logo, Website und Kontakt hinzu, damit Vereine und Sportler deine Marke klar erkennen.') }}</p>
                     </div>
-                    <button type="button" class="shrink-0 text-sm font-bold text-buttonPrimary" @click="openProfile">
+                    <button type="button" class="shrink-0 text-sm font-bold text-readable-accent" @click="openProfile">
                         {{ t('Jetzt einrichten') }}
                     </button>
                 </div>
@@ -470,7 +470,7 @@ const roleLabel = (role) => ({
                 <div>
                     <p class="font-bold text-primary">{{ t('sponsor_workspace.verification_title') }}</p>
                     <p class="mt-1 text-sm text-secondary">{{ t(`sponsor_workspace.verification_${ownProfile.verification_status || 'pending_review'}`) }}</p>
-                    <p v-if="ownProfile.verification_note" class="mt-1 text-sm text-warning">{{ ownProfile.verification_note }}</p>
+                    <p v-if="ownProfile.verification_note" class="mt-1 text-sm text-readable-amber">{{ ownProfile.verification_note }}</p>
                 </div>
                 <span class="w-fit rounded-full border px-3 py-1 text-xs font-bold" :class="statusTone(ownProfile.verification_status)">{{ statusLabel(ownProfile.verification_status) }}</span>
             </div>
@@ -502,7 +502,7 @@ const roleLabel = (role) => ({
                         <p class="mt-2 truncate text-2xl font-bold text-primary">{{ card.value }}</p>
                         <p class="mt-1 text-xs text-secondary">{{ card.sub }}</p>
                     </div>
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-inputBg text-buttonPrimary">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-inputBg text-readable-accent">
                         <i :class="[card.icon, 'text-xl']"></i>
                     </span>
                 </div>
@@ -512,7 +512,7 @@ const roleLabel = (role) => ({
         <section v-show="activeSection === 'overview'" class="surface-card overflow-hidden">
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-gradient-to-r from-violet-500/10 to-transparent p-5">
                 <div class="max-w-3xl">
-                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-buttonPrimary">{{ t('sponsor_workspace.growth_eyebrow') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-readable-accent">{{ t('sponsor_workspace.growth_eyebrow') }}</p>
                     <h2 class="mt-1 text-xl font-bold text-primary md:text-2xl">{{ t('sponsor_workspace.growth_title') }}</h2>
                     <p class="mt-1 text-sm leading-6 text-secondary">{{ t('sponsor_workspace.growth_description') }}</p>
                 </div>
@@ -535,13 +535,13 @@ const roleLabel = (role) => ({
                     class="group relative flex min-h-32 flex-col justify-between rounded-xl border border-border bg-bg p-4 transition hover:-translate-y-0.5 hover:border-violet-400/60"
                 >
                     <div class="flex items-start justify-between gap-3">
-                        <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-500/10 text-violet-300"><i :class="[stageIcon(stage.key), 'text-xl']"></i></span>
+                        <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-500/10 text-readable-violet"><i :class="[stageIcon(stage.key), 'text-xl']"></i></span>
                         <span class="text-xs font-black text-secondary">0{{ index + 1 }}</span>
                     </div>
                     <div class="mt-4">
                         <p class="font-bold text-primary">{{ t(`sponsor_workspace.stage_${stage.key}`) }}</p>
                         <p class="mt-1 text-xs text-secondary">{{ t('sponsor_workspace.stage_total', { count: numberFormat.format(stage.count || 0) }) }}</p>
-                        <p class="text-xs font-bold text-buttonPrimary">{{ t('sponsor_workspace.stage_open', { count: numberFormat.format(stage.open_count || 0) }) }}</p>
+                        <p class="text-xs font-bold text-readable-accent">{{ t('sponsor_workspace.stage_open', { count: numberFormat.format(stage.open_count || 0) }) }}</p>
                     </div>
                 </Link>
             </div>
@@ -560,7 +560,7 @@ const roleLabel = (role) => ({
                                 <p class="truncate font-bold text-primary">{{ deal.partner_name }}</p>
                                 <p class="mt-1 truncate text-xs text-secondary">{{ deal.club?.name || t('Airmius Plattform') }}</p>
                             </div>
-                            <span class="rounded-full border px-2 py-1 text-[10px] font-bold" :class="statusTone(deal.status)">{{ statusLabel(deal.status) }}</span>
+                            <span class="rounded-full border px-2 py-1 text-xs font-bold" :class="statusTone(deal.status)">{{ statusLabel(deal.status) }}</span>
                         </div>
                         <div class="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold text-secondary">
                             <span>{{ deal.campaigns_count }} {{ t('sponsor_workspace.stage_campaign') }}</span>
@@ -569,7 +569,7 @@ const roleLabel = (role) => ({
                             <span>·</span>
                             <span>{{ deal.outcomes_28d }} {{ t('sponsor_workspace.stage_outcome') }}</span>
                         </div>
-                        <p class="mt-2 text-xs font-bold text-buttonPrimary">{{ dealStateLabel(deal.workflow_state) }}</p>
+                        <p class="mt-2 text-xs font-bold text-readable-accent">{{ dealStateLabel(deal.workflow_state) }}</p>
                     </Link>
                 </div>
                 <p v-else class="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-secondary">{{ t('sponsor_workspace.empty_deals') }}</p>
@@ -584,7 +584,7 @@ const roleLabel = (role) => ({
                     <Link v-for="asset in assets.slice(0, 4)" :key="asset.key" :href="asset.action_url" class="group overflow-hidden rounded-lg border border-border bg-inputBg/50 hover:border-borderHover">
                         <div class="aspect-[4/3] overflow-hidden bg-bg">
                             <img v-if="asset.preview_url" :src="asset.preview_url" :alt="asset.name" loading="lazy" decoding="async" class="h-full w-full object-cover transition group-hover:scale-105" />
-                            <i v-else class="las la-photo-video flex h-full items-center justify-center text-4xl text-violet-300"></i>
+                            <i v-else class="las la-photo-video flex h-full items-center justify-center text-4xl text-readable-violet"></i>
                         </div>
                         <div class="p-2.5">
                             <p class="truncate text-xs font-bold text-primary">{{ asset.name }}</p>
@@ -603,12 +603,12 @@ const roleLabel = (role) => ({
                 <p class="mt-2 text-xs leading-5 text-secondary">{{ t('sponsor_workspace.privacy_minimized_briefs') }}</p>
                 <div v-if="agencyBriefs.length" class="mt-4 space-y-3">
                     <Link v-for="brief in agencyBriefs.slice(0, 4)" :key="brief.key" :href="brief.action_url" class="flex items-center gap-3 rounded-lg border border-border bg-inputBg/50 p-3 hover:border-borderHover">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-500/10 text-violet-300"><i class="las la-clipboard-check text-xl"></i></span>
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-500/10 text-readable-violet"><i class="las la-clipboard-check text-xl"></i></span>
                         <span class="min-w-0 flex-1">
                             <span class="block truncate text-sm font-bold text-primary">{{ brief.project_title || brief.club?.name || brief.request_type || brief.package }}</span>
                             <span class="block text-xs text-secondary">{{ brief.request_type || 'website' }} · {{ formatDate(brief.submitted_at) }}</span>
                         </span>
-                        <span class="rounded-full border px-2 py-1 text-[10px] font-bold" :class="statusTone(brief.status)">{{ statusLabel(brief.status) }}</span>
+                        <span class="rounded-full border px-2 py-1 text-xs font-bold" :class="statusTone(brief.status)">{{ statusLabel(brief.status) }}</span>
                     </Link>
                 </div>
                 <p v-else class="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-secondary">{{ t('sponsor_workspace.empty_briefs') }}</p>
@@ -619,10 +619,10 @@ const roleLabel = (role) => ({
             <div v-show="activeSection === 'campaigns'" class="surface-card p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase text-violet-300">{{ t('Performance') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-violet">{{ t('Performance') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Letzte Kampagnen') }}</h2>
                     </div>
-                    <Link :href="route('auth.commerce.index', { tab: 'ads', sponsor_id: currentOrganization?.id })" class="text-sm font-bold text-buttonPrimary">{{ t('Alle Kampagnen') }}</Link>
+                    <Link :href="route('auth.commerce.index', { tab: 'ads', sponsor_id: currentOrganization?.id })" class="text-sm font-bold text-readable-accent">{{ t('Alle Kampagnen') }}</Link>
                 </div>
 
                 <div v-if="campaigns.length" class="mt-4 space-y-3">
@@ -656,7 +656,7 @@ const roleLabel = (role) => ({
                 </div>
 
                 <div v-else class="mt-4 rounded-lg border border-dashed border-border p-7 text-center">
-                    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-inputBg text-buttonPrimary"><i class="las la-bullhorn text-2xl"></i></span>
+                    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-inputBg text-readable-accent"><i class="las la-bullhorn text-2xl"></i></span>
                     <p class="mt-3 font-bold text-primary">{{ t('Noch keine Kampagne vorhanden') }}</p>
                     <p class="mt-1 text-sm text-secondary">{{ t('Starte mit einem klaren Ziel, einer Region und einem kontrollierbaren Budget.') }}</p>
                     <Link v-if="capabilities.manage_campaigns" :href="route('auth.commerce.index', { tab: 'ads', sponsor_id: currentOrganization?.id })" class="mt-4 inline-flex rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary">{{ t('Erste Kampagne erstellen') }}</Link>
@@ -667,14 +667,14 @@ const roleLabel = (role) => ({
                 <section class="surface-card p-5">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs font-bold uppercase text-violet-300">{{ t('Netzwerk') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-violet">{{ t('Netzwerk') }}</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Partnerschaften') }}</h2>
                         </div>
                         <div class="flex flex-wrap items-center justify-end gap-2">
                             <button v-if="capabilities.manage_partnerships" type="button" class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-buttonPrimary px-3 text-sm font-bold text-buttonTextPrimary" @click="openPartnership">
                                 <i class="las la-plus"></i>{{ t('Partnerschaft anfragen') }}
                             </button>
-                            <Link :href="route('guest.sponsors')" class="text-sm font-bold text-buttonPrimary">{{ t('Öffentlich ansehen') }}</Link>
+                            <Link :href="route('guest.sponsors')" class="text-sm font-bold text-readable-accent">{{ t('Öffentlich ansehen') }}</Link>
                         </div>
                     </div>
 
@@ -699,7 +699,7 @@ const roleLabel = (role) => ({
                                     <button type="button" class="min-h-10 rounded-lg border border-border px-3 text-sm font-bold text-primary" @click="ignoreInquiry(inquiry)">Ignorieren</button>
                                 </div>
                             </div>
-                            <button v-if="capabilities.manage_partnerships" type="button" class="mt-3 min-h-10 rounded-lg border border-red-500/50 px-3 text-sm font-bold text-red-300" @click="deleteInquiry(inquiry)">Löschen</button>
+                            <button v-if="capabilities.manage_partnerships" type="button" class="mt-3 min-h-10 rounded-lg border border-red-500/50 px-3 text-sm font-bold text-readable-red" @click="deleteInquiry(inquiry)">Löschen</button>
                         </article>
                     </div>
 
@@ -707,7 +707,7 @@ const roleLabel = (role) => ({
                         <details v-for="partner in partners.slice(0, 5)" :key="partner.id" :open="Boolean(isTargetPartner(partner))" class="group rounded-lg border border-border bg-inputBg/50 p-3">
                             <summary class="flex cursor-pointer list-none items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-buttonPrimary">
                                 <img v-if="partner.logo_url" :src="partner.logo_url" :alt="partner.name" class="h-11 w-11 rounded-lg bg-white object-contain p-1.5" />
-                                <span v-else class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-card text-violet-300"><i class="las la-handshake text-xl"></i></span>
+                                <span v-else class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-card text-readable-violet"><i class="las la-handshake text-xl"></i></span>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate font-bold text-primary">{{ partner.name }}</p>
                                     <p class="truncate text-xs text-secondary">{{ t('Details und Vereinbarung öffnen') }}</p>
@@ -729,7 +729,7 @@ const roleLabel = (role) => ({
                             <div class="mt-3 border-t border-border pt-3">
                                 <div class="flex items-center justify-between gap-2">
                                     <h3 class="text-xs font-bold text-primary">{{ t('Vereinbarte Leistungen') }} ({{ partner.deliverables?.length || 0 }})</h3>
-                                    <button v-if="partner.can_edit_deliverables" type="button" class="flex h-9 w-9 items-center justify-center rounded-md border border-border text-buttonPrimary" :aria-label="t('Leistung hinzufügen')" @click="openDeliverable(partner)"><i class="las la-plus"></i></button>
+                                    <button v-if="partner.can_edit_deliverables" type="button" class="flex h-9 w-9 items-center justify-center rounded-md border border-border text-readable-accent" :aria-label="t('Leistung hinzufügen')" @click="openDeliverable(partner)"><i class="las la-plus"></i></button>
                                 </div>
                                 <p v-if="!partner.deliverables?.length" class="mt-2 text-xs text-secondary">{{ t('Noch keine Leistung erfasst.') }}</p>
                                 <div class="mt-3 space-y-2">
@@ -740,17 +740,17 @@ const roleLabel = (role) => ({
                                                 <p class="mt-1 text-xs text-secondary">{{ deliverable.location || t('Kein Ort angegeben') }} · {{ t('Fällig') }}: {{ formatDate(deliverable.due_at) }}</p>
                                                 <p v-if="deliverable.responsible" class="mt-1 text-xs text-secondary">{{ t('Verantwortlich') }}: {{ deliverable.responsible.name }}</p>
                                             </div>
-                                            <span class="rounded-full border px-2 py-1 text-[10px] font-bold" :class="deliverable.is_overdue ? 'border-error/30 bg-error/10 text-error' : statusTone(deliverable.status)">{{ deliverableStatusLabel(deliverable.status) }}</span>
+                                            <span class="rounded-full border px-2 py-1 text-xs font-bold" :class="deliverable.is_overdue ? 'border-error/30 bg-error/10 text-readable-red' : statusTone(deliverable.status)">{{ deliverableStatusLabel(deliverable.status) }}</span>
                                         </div>
                                         <p v-if="deliverable.fulfillment_evidence" class="mt-2 rounded-lg bg-inputBg px-2.5 py-2 text-xs leading-5 text-secondary"><span class="font-bold text-primary">{{ t('Nachweis') }}:</span> {{ deliverable.fulfillment_evidence }}</p>
                                         <div v-if="partner.can_edit_deliverables || partner.can_delete_deliverables" class="mt-2 flex gap-2">
-                                            <button v-if="partner.can_edit_deliverables" type="button" class="min-h-9 rounded-md border border-border px-3 text-xs font-bold text-buttonPrimary" @click="openDeliverable(partner, deliverable)">{{ t('Bearbeiten') }}</button>
-                                            <button v-if="partner.can_delete_deliverables" type="button" class="min-h-9 rounded-md border border-danger/40 px-3 text-xs font-bold text-danger" @click="deleteDeliverable(partner, deliverable)">{{ t('Löschen') }}</button>
+                                            <button v-if="partner.can_edit_deliverables" type="button" class="min-h-9 rounded-md border border-border px-3 text-xs font-bold text-readable-accent" @click="openDeliverable(partner, deliverable)">{{ t('Bearbeiten') }}</button>
+                                            <button v-if="partner.can_delete_deliverables" type="button" class="min-h-9 rounded-md border border-danger/40 px-3 text-xs font-bold text-readable-red" @click="deleteDeliverable(partner, deliverable)">{{ t('Löschen') }}</button>
                                         </div>
                                     </article>
                                 </div>
                             </div>
-                            <button v-if="partner.can_withdraw" type="button" class="mt-3 min-h-10 rounded-lg border border-danger/40 px-3 text-xs font-bold text-danger" @click="withdrawPartnership(partner)">{{ t('Anfrage zurückziehen') }}</button>
+                            <button v-if="partner.can_withdraw" type="button" class="mt-3 min-h-10 rounded-lg border border-danger/40 px-3 text-xs font-bold text-readable-red" @click="withdrawPartnership(partner)">{{ t('Anfrage zurückziehen') }}</button>
                         </details>
                     </div>
                     <p v-else class="mt-4 rounded-lg border border-dashed border-border p-5 text-sm text-secondary">
@@ -759,7 +759,7 @@ const roleLabel = (role) => ({
                 </section>
 
                 <section class="surface-card p-5">
-                    <p class="text-xs font-bold uppercase text-violet-300">{{ t('Nächster sinnvoller Schritt') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-violet">{{ t('Nächster sinnvoller Schritt') }}</p>
                     <h2 class="mt-1 text-lg font-bold text-primary">
                         {{ !ownProfile && capabilities.edit_own_profile ? t('Markenprofil vervollständigen') : (summary.active_campaigns ? t('Performance regelmäßig prüfen') : t('Erste Reichweite aufbauen')) }}
                     </h2>
@@ -774,7 +774,7 @@ const roleLabel = (role) => ({
             <article class="surface-card p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('Organisation') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Organisation') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Team & Zugänge') }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ t('Mitarbeiter verwalten dieses Unternehmen mit klar getrennten Rollen.') }}</p>
                     </div>
@@ -785,23 +785,23 @@ const roleLabel = (role) => ({
                     <label><span class="mb-1 block text-xs font-bold text-secondary">{{ t('E-Mail') }}</span><input v-model="inviteForm.email" required type="email" class="min-h-11 w-full rounded-lg border-border bg-card text-primary" /></label>
                     <label><span class="mb-1 block text-xs font-bold text-secondary">{{ t('Rolle') }}</span><select v-model="inviteForm.role" class="min-h-11 w-full rounded-lg border-border bg-card text-primary"><option value="administrator">{{ roleLabel('administrator') }}</option><option value="campaign_manager">{{ roleLabel('campaign_manager') }}</option><option value="finance">{{ roleLabel('finance') }}</option><option value="viewer">{{ roleLabel('viewer') }}</option></select></label>
                     <button type="submit" :disabled="inviteForm.processing" class="min-h-11 self-end rounded-lg bg-buttonPrimary px-4 text-sm font-bold text-buttonTextPrimary disabled:opacity-60"><i class="las la-user-plus mr-1"></i>{{ t('Einladen') }}</button>
-                    <p v-if="inviteForm.errors.email || inviteForm.errors.role" class="text-xs text-danger sm:col-span-3">{{ inviteForm.errors.email || inviteForm.errors.role }}</p>
+                    <p v-if="inviteForm.errors.email || inviteForm.errors.role" class="text-xs text-readable-red sm:col-span-3">{{ inviteForm.errors.email || inviteForm.errors.role }}</p>
                 </form>
 
                 <div class="mt-4 divide-y divide-border rounded-lg border border-border">
                     <div v-for="member in team" :key="member.id" class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-inputBg font-black text-buttonPrimary">{{ (member.name || member.email).slice(0, 2).toUpperCase() }}</span>
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-inputBg font-black text-readable-accent">{{ (member.name || member.email).slice(0, 2).toUpperCase() }}</span>
                         <div class="min-w-0 flex-1"><p class="truncate font-bold text-primary">{{ member.name || member.email }}</p><p class="truncate text-xs text-secondary">{{ member.email }} · {{ member.status === 'pending' ? t('Einladung offen') : t('Aktiv') }}</p></div>
                         <span v-if="member.role === 'owner' || !capabilities.manage_team" class="rounded-full border border-border px-3 py-1 text-xs font-bold text-secondary">{{ roleLabel(member.role) }}</span>
                         <select v-else :value="member.role" class="min-h-10 rounded-lg border-border bg-inputBg text-sm font-bold text-primary" @change="updateMemberRole(member, $event.target.value)"><option value="administrator">{{ roleLabel('administrator') }}</option><option value="campaign_manager">{{ roleLabel('campaign_manager') }}</option><option value="finance">{{ roleLabel('finance') }}</option><option value="viewer">{{ roleLabel('viewer') }}</option></select>
                         <button v-if="currentOrganization.role === 'owner' && member.role !== 'owner' && member.status === 'active' && !member.is_current_user" type="button" class="min-h-10 rounded-lg border border-border px-3 text-xs font-bold text-primary" @click="transferOwnership(member)">{{ t('Zum Inhaber machen') }}</button>
-                        <button v-if="capabilities.manage_team && member.role !== 'owner'" type="button" class="flex h-10 w-10 items-center justify-center rounded-lg border border-danger/40 text-danger" :aria-label="t('Mitarbeiter entfernen')" @click="removeMember(member)"><i class="las la-user-minus"></i></button>
+                        <button v-if="capabilities.manage_team && member.role !== 'owner'" type="button" class="flex h-10 w-10 items-center justify-center rounded-lg border border-danger/40 text-readable-red" :aria-label="t('Mitarbeiter entfernen')" @click="removeMember(member)"><i class="las la-user-minus"></i></button>
                     </div>
                 </div>
             </article>
 
             <article class="surface-card p-5">
-                <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('Nachvollziehbarkeit') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Nachvollziehbarkeit') }}</p>
                 <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Letzte Aktivitäten') }}</h2>
                 <div v-if="activities.length" class="mt-4 space-y-3">
                     <div v-for="activity in activities" :key="activity.id" class="border-l-2 border-buttonPrimary pl-3"><p class="text-sm font-bold text-primary">{{ activity.action }}</p><p class="text-xs text-secondary">{{ activity.actor_name || t('System') }} · {{ formatDate(activity.created_at) }}</p></div>
@@ -811,7 +811,7 @@ const roleLabel = (role) => ({
         </section>
         <section v-else v-show="activeSection === 'team'" class="surface-card p-5">
             <div class="flex items-start gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-inputBg text-buttonPrimary"><i class="las la-users-cog text-2xl"></i></span>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-inputBg text-readable-accent"><i class="las la-users-cog text-2xl"></i></span>
                 <div class="min-w-0 flex-1">
                     <h2 class="text-xl font-bold text-primary">{{ t('Team & Zugänge') }}</h2>
                     <p class="mt-1 text-sm leading-6 text-secondary">{{ t('Richte zuerst das Unternehmensprofil ein. Danach kannst du Mitarbeiter einladen und Zugriffsrollen vergeben.') }}</p>
@@ -833,7 +833,7 @@ const roleLabel = (role) => ({
                 <label><span class="mb-1 block text-sm font-bold text-primary">{{ t('Fällig') }}</span><input v-model="deliverableForm.due_at" type="date" class="w-full rounded-md border-border bg-inputBg text-primary" /></label>
                 <label><span class="mb-1 block text-sm font-bold text-primary">{{ t('Status') }}</span><select v-model="deliverableForm.status" class="w-full rounded-md border-border bg-inputBg text-primary"><option value="planned">{{ deliverableStatusLabel('planned') }}</option><option value="in_progress">{{ deliverableStatusLabel('in_progress') }}</option><option value="fulfilled">{{ deliverableStatusLabel('fulfilled') }}</option><option value="waived">{{ deliverableStatusLabel('waived') }}</option><option value="cancelled">{{ deliverableStatusLabel('cancelled') }}</option></select></label>
                 <label><span class="mb-1 block text-sm font-bold text-primary">{{ t('Nachweis') }} {{ deliverableForm.status === 'fulfilled' ? '*' : '' }}</span><textarea v-model.trim="deliverableForm.fulfillment_evidence" :required="deliverableForm.status === 'fulfilled'" maxlength="5000" rows="3" class="w-full rounded-md border-border bg-inputBg text-primary" /></label>
-                <p v-if="deliverableError" role="alert" class="text-sm text-danger">{{ deliverableError }}</p>
+                <p v-if="deliverableError" role="alert" class="text-sm text-readable-red">{{ deliverableError }}</p>
                 <div v-if="deliverableId">
                     <button type="button" :disabled="deliverableSaving || sponsorNotified" class="min-h-10 rounded-md border border-border px-4 font-bold disabled:opacity-60" @click="notifySponsor">{{ t(sponsorNotified ? 'Sponsor benachrichtigt' : 'Sponsor benachrichtigen') }}</button>
                     <p class="text-sm text-secondary">{{ t('Die Nachricht bezieht sich auf den zuletzt gespeicherten Stand.') }}</p>
@@ -847,12 +847,12 @@ const roleLabel = (role) => ({
         <section class="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-border bg-card p-5 shadow-2xl sm:max-w-2xl sm:rounded-2xl">
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <p class="text-xs font-bold uppercase text-violet-300">{{ t('Kooperation') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-violet">{{ t('Kooperation') }}</p>
                     <div class="mt-1 flex items-center gap-2">
                         <h2 class="text-xl font-bold text-primary">{{ t('Partnerschaft anfragen') }}</h2>
                         <button
                             type="button"
-                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-buttonPrimary hover:bg-inputBg"
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-readable-accent hover:bg-inputBg"
                             :aria-label="t('Wie funktioniert eine Partnerschaftsanfrage?')"
                             :aria-expanded="partnershipHelpOpen"
                             aria-controls="sponsor-partnership-help"
@@ -882,7 +882,7 @@ const roleLabel = (role) => ({
                         :empty-text="t('Kein passender Verein gefunden.')"
                     />
                     <span class="mt-1.5 block text-xs text-secondary">{{ t('Angezeigt werden verifizierte, öffentlich gelistete Vereine sowie Vereine, mit denen du verbunden bist.') }}</span>
-                    <span v-if="partnershipForm.errors.club_id" class="mt-1 block text-xs text-danger">{{ partnershipForm.errors.club_id }}</span>
+                    <span v-if="partnershipForm.errors.club_id" class="mt-1 block text-xs text-readable-red">{{ partnershipForm.errors.club_id }}</span>
                 </label>
                 <label><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Beginn') }}</span><input v-model="partnershipForm.starts_at" type="date" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
                 <label><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Ende') }}</span><input v-model="partnershipForm.ends_at" type="date" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
@@ -891,7 +891,7 @@ const roleLabel = (role) => ({
                 <label class="sm:col-span-2"><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Vereinbarung und Nachricht') }}</span><textarea v-model="partnershipForm.individual_offer_terms" rows="4" maxlength="5000" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
                 <label><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Verlängerungsfrist') }}</span><input v-model="partnershipForm.renewal_deadline" type="date" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
                 <label><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Kündigungsfrist in Tagen') }}</span><input v-model="partnershipForm.renewal_notice_days" type="number" min="0" max="730" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
-                <p v-if="Object.keys(partnershipForm.errors).length" class="text-sm text-danger sm:col-span-2">{{ Object.values(partnershipForm.errors)[0] }}</p>
+                <p v-if="Object.keys(partnershipForm.errors).length" class="text-sm text-readable-red sm:col-span-2">{{ Object.values(partnershipForm.errors)[0] }}</p>
                 <div class="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
                     <button type="button" class="min-h-11 rounded-lg border border-border px-4 text-sm font-bold text-primary" @click="partnershipOpen = false">{{ t('Abbrechen') }}</button>
                     <button type="submit" :disabled="partnershipForm.processing" class="min-h-11 rounded-lg bg-buttonPrimary px-5 text-sm font-bold text-buttonTextPrimary disabled:opacity-60">{{ partnershipForm.processing ? t('Wird gesendet …') : t('Anfrage senden') }}</button>
@@ -904,7 +904,7 @@ const roleLabel = (role) => ({
         <section class="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-border bg-card p-5 shadow-2xl sm:max-w-2xl sm:rounded-2xl">
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <p class="text-xs font-bold uppercase text-violet-300">{{ t('Deine Marke') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-violet">{{ t('Deine Marke') }}</p>
                     <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Markenprofil bearbeiten') }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ t('Diese Angaben sind für Sportler, Vereine und öffentliche Sponsorenseiten sichtbar.') }}</p>
                 </div>
@@ -912,7 +912,7 @@ const roleLabel = (role) => ({
             </div>
 
             <form class="mt-5 grid gap-4 sm:grid-cols-2" @submit.prevent="submitProfile">
-                <label class="sm:col-span-2"><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Markenname') }}</span><input v-model="profileForm.name" required class="w-full rounded-lg border-border bg-inputBg text-primary" /><span v-if="profileForm.errors.name" class="mt-1 block text-xs text-danger">{{ profileForm.errors.name }}</span></label>
+                <label class="sm:col-span-2"><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Markenname') }}</span><input v-model="profileForm.name" required class="w-full rounded-lg border-border bg-inputBg text-primary" /><span v-if="profileForm.errors.name" class="mt-1 block text-xs text-readable-red">{{ profileForm.errors.name }}</span></label>
                 <label class="sm:col-span-2"><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('sponsor_workspace.legal_name') }}</span><input v-model="profileForm.legal_name" required class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
                 <div><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('sponsor_workspace.country') }}</span><CountrySelect v-model="profileForm.country_code" :label="t('sponsor_workspace.country')" required /></div>
                 <label><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Region') }}</span><input v-model="profileForm.region" maxlength="120" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
@@ -921,7 +921,7 @@ const roleLabel = (role) => ({
                 <label class="sm:col-span-2"><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('sponsor_workspace.vat_id') }}</span><input v-model="profileForm.vat_id" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
                 <label><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Ansprechperson') }}</span><input v-model="profileForm.contact_name" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
                 <label><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('E-Mail') }}</span><input v-model="profileForm.email" type="email" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
-                <label class="sm:col-span-2"><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Website') }} ({{ t('optional') }})</span><input v-model="profileForm.website" type="url" :placeholder="t('commerce.ui.url_placeholder')" class="w-full rounded-lg border-border bg-inputBg text-primary" /><span v-if="profileForm.errors.website" class="mt-1 block text-xs text-danger">{{ profileForm.errors.website }}</span></label>
+                <label class="sm:col-span-2"><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('Website') }} ({{ t('optional') }})</span><input v-model="profileForm.website" type="url" :placeholder="t('commerce.ui.url_placeholder')" class="w-full rounded-lg border-border bg-inputBg text-primary" /><span v-if="profileForm.errors.website" class="mt-1 block text-xs text-readable-red">{{ profileForm.errors.website }}</span></label>
                 <section class="grid gap-3 rounded-lg border border-border bg-inputBg/50 p-3 sm:col-span-2">
                     <div>
                         <p class="text-sm font-bold text-primary">{{ t('Logos hochladen') }}</p>
@@ -940,8 +940,8 @@ const roleLabel = (role) => ({
                             <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="logoUploadForm.processing || !currentOrganization?.id" @change="uploadLogo($event, variant.key)" />
                         </label>
                     </div>
-                    <p v-if="!currentOrganization?.id" class="text-xs text-warning">{{ t('Speichere zuerst das Sponsorprofil. Danach kannst du Logos hochladen.') }}</p>
-                    <p v-if="logoUploadForm.errors.logo" class="text-xs text-danger">{{ logoUploadForm.errors.logo }}</p>
+                    <p v-if="!currentOrganization?.id" class="text-xs text-readable-amber">{{ t('Speichere zuerst das Sponsorprofil. Danach kannst du Logos hochladen.') }}</p>
+                    <p v-if="logoUploadForm.errors.logo" class="text-xs text-readable-red">{{ logoUploadForm.errors.logo }}</p>
                 </section>
                 <details class="sm:col-span-2 rounded-lg border border-border bg-inputBg/50 p-3">
                     <summary class="cursor-pointer text-sm font-bold text-primary">{{ t('Optional: externe Logo-URLs') }}</summary>

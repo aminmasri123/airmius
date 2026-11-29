@@ -64,7 +64,7 @@ const withdraw = () => withdrawForm.delete(route('auth.role-applications.withdra
         <section class="surface-card p-5 sm:p-6">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                    <p class="text-sm font-semibold uppercase text-air-blue">Sponsor-Partnerschaft</p>
+                    <p class="text-sm font-semibold uppercase text-readable-accent">Sponsor-Partnerschaft</p>
                     <h1 class="mt-2 text-2xl font-bold text-primary">Sponsor werden</h1>
                     <p class="mt-2 max-w-2xl text-sm leading-6 text-secondary">
                         Stelle deinen Antrag in wenigen Schritten. Nach der Prüfung wird dein Sponsor-Cockpit automatisch freigeschaltet.
@@ -87,7 +87,7 @@ const withdraw = () => withdrawForm.delete(route('auth.role-applications.withdra
         <section v-else-if="application" class="surface-card p-5 sm:p-6">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                    <p class="text-sm font-semibold uppercase text-air-blue">Antragsstatus</p>
+                    <p class="text-sm font-semibold uppercase text-readable-accent">Antragsstatus</p>
                     <h2 class="mt-2 text-xl font-bold text-primary">{{ statusLabel }}</h2>
                     <p v-if="requestedAt" class="mt-2 text-sm text-secondary">Eingereicht am {{ requestedAt }}</p>
                     <p v-if="status === 'pending'" class="mt-2 max-w-2xl text-sm leading-6 text-secondary">Deine Angaben werden geprüft. Änderungen kannst du unten direkt speichern.</p>
@@ -97,7 +97,7 @@ const withdraw = () => withdrawForm.delete(route('auth.role-applications.withdra
                 <span class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-semibold text-primary">{{ statusLabel }}</span>
             </div>
             <div v-if="status === 'pending'" class="mt-5 border-t border-border pt-5">
-                <button v-if="!confirmWithdrawal" type="button" class="text-sm font-semibold text-error hover:underline" @click="confirmWithdrawal = true">Antrag zurückziehen</button>
+                <button v-if="!confirmWithdrawal" type="button" class="text-sm font-semibold text-readable-red hover:underline" @click="confirmWithdrawal = true">Antrag zurückziehen</button>
                 <div v-else class="rounded-lg border border-error/30 bg-error/10 p-4">
                     <p class="text-sm font-semibold text-primary">Sponsor-Antrag wirklich zurückziehen?</p>
                     <p class="mt-1 text-sm text-secondary">Die Prüfung wird beendet. Später kannst du einen neuen Antrag stellen.</p>
@@ -116,7 +116,7 @@ const withdraw = () => withdrawForm.delete(route('auth.role-applications.withdra
                     <label class="block">
                         <span class="text-sm font-semibold text-primary">Markenname *</span>
                         <input v-model="form.application_data.company_name" required maxlength="255" class="input mt-1" autocomplete="organization">
-                        <span v-if="form.errors['application_data.company_name']" class="mt-1 block text-sm text-error">{{ form.errors['application_data.company_name'] }}</span>
+                        <span v-if="form.errors['application_data.company_name']" class="mt-1 block text-sm text-readable-red">{{ form.errors['application_data.company_name'] }}</span>
                     </label>
                     <label class="block">
                         <span class="text-sm font-semibold text-primary">Rechtlicher Unternehmensname</span>
@@ -125,12 +125,12 @@ const withdraw = () => withdrawForm.delete(route('auth.role-applications.withdra
                     <label class="block">
                         <span class="text-sm font-semibold text-primary">Website</span>
                         <input v-model="form.application_data.website" type="url" maxlength="2048" class="input mt-1" placeholder="https://">
-                        <span v-if="form.errors['application_data.website']" class="mt-1 block text-sm text-error">{{ form.errors['application_data.website'] }}</span>
+                        <span v-if="form.errors['application_data.website']" class="mt-1 block text-sm text-readable-red">{{ form.errors['application_data.website'] }}</span>
                     </label>
                     <div class="block">
                         <span class="text-sm font-semibold text-primary">Land *</span>
                         <CountrySelect v-model="form.application_data.country_code" label="Land" required />
-                        <span v-if="form.errors['application_data.country_code']" class="mt-1 block text-sm text-error">{{ form.errors['application_data.country_code'] }}</span>
+                        <span v-if="form.errors['application_data.country_code']" class="mt-1 block text-sm text-readable-red">{{ form.errors['application_data.country_code'] }}</span>
                     </div>
                 </div>
             </section>

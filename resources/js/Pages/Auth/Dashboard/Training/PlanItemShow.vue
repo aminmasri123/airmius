@@ -64,7 +64,7 @@ const documentItem = () => {
         <section class="rounded-2xl border border-border bg-card p-5">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="min-w-0">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('Plan-Einheit') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('Plan-Einheit') }}</p>
                     <h1 class="mt-2 text-2xl font-semibold text-primary">{{ displayItem.title }}</h1>
                     <p class="mt-2 text-sm text-secondary">{{ plan.title }} · {{ displayItem.scheduled_at ? formatDate(displayItem.scheduled_at) : tx('ohne Termin') }}</p>
                 </div>
@@ -104,8 +104,8 @@ const documentItem = () => {
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <span v-if="displayItem.metrics?.Abschnitt" class="rounded-full border border-air-blue/30 bg-air-blue/10 px-3 py-1 text-xs font-semibold text-air-blue">{{ displayItem.metrics.Abschnitt }}</span>
-                        <span v-if="displayItem.metrics?.Trainingsziel" class="rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-semibold text-success">{{ displayItem.metrics.Trainingsziel }}</span>
+                        <span v-if="displayItem.metrics?.Abschnitt" class="rounded-full border border-air-blue/30 bg-air-blue/10 px-3 py-1 text-xs font-semibold text-readable-accent">{{ displayItem.metrics.Abschnitt }}</span>
+                        <span v-if="displayItem.metrics?.Trainingsziel" class="rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-semibold text-readable-emerald">{{ displayItem.metrics.Trainingsziel }}</span>
                         <span v-if="displayItem.metrics?.Niveau" class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ displayItem.metrics.Niveau }}</span>
                         <span v-if="displayItem.metrics?.Equipment" class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ displayItem.metrics.Equipment }}</span>
                         <span v-for="(value, key) in displayItem.metrics || {}" v-show="!structuredMetricKeys.includes(key)" :key="key" class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">
@@ -117,11 +117,11 @@ const documentItem = () => {
                     </a>
                     <Link v-if="displayItem.sport_route" :href="displayItem.sport_route.navigation_url" class="flex items-center justify-between gap-3 rounded-2xl border border-air-blue/35 bg-air-blue/10 p-4 text-primary hover:border-air-blue">
                         <span class="min-w-0">
-                            <span class="block text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.route_link.label') }}</span>
+                            <span class="block text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.route_link.label') }}</span>
                             <span class="mt-1 block truncate font-semibold">{{ displayItem.sport_route.title }}</span>
                             <span class="mt-1 block text-xs text-secondary">{{ formatDistance(displayItem.sport_route.distance_meters) }}</span>
                         </span>
-                        <span class="inline-flex items-center gap-2 text-sm font-semibold text-air-blue">{{ tx('training_workspace.route_link.navigate') }} <i class="las la-arrow-right"></i></span>
+                        <span class="inline-flex items-center gap-2 text-sm font-semibold text-readable-accent">{{ tx('training_workspace.route_link.navigate') }} <i class="las la-arrow-right"></i></span>
                     </Link>
                 </div>
             </div>

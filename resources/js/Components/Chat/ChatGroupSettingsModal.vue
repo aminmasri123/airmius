@@ -50,7 +50,7 @@ defineEmits(['close', 'mute', 'remove-member', 'save', 'transfer-owner'])
                             :placeholder="tx('chat.ui.group_name_placeholder')"
                             :disabled="!canManageSelectedGroup"
                         >
-                        <p v-if="groupProfileForm.errors.name" class="mt-1 text-sm text-error">{{ groupProfileForm.errors.name }}</p>
+                        <p v-if="groupProfileForm.errors.name" class="mt-1 text-sm text-readable-red">{{ groupProfileForm.errors.name }}</p>
                     </label>
 
                     <label class="block">
@@ -63,7 +63,7 @@ defineEmits(['close', 'mute', 'remove-member', 'save', 'transfer-owner'])
                             :placeholder="tx('chat.ui.group_description_placeholder')"
                             :disabled="!canManageSelectedGroup"
                         />
-                        <p v-if="groupProfileForm.errors.description" class="mt-1 text-sm text-error">{{ groupProfileForm.errors.description }}</p>
+                        <p v-if="groupProfileForm.errors.description" class="mt-1 text-sm text-readable-red">{{ groupProfileForm.errors.description }}</p>
                     </label>
 
                     <div class="rounded-lg border border-border bg-inputBg p-3">
@@ -105,7 +105,7 @@ defineEmits(['close', 'mute', 'remove-member', 'save', 'transfer-owner'])
                                 <button
                                     v-if="canManageSelectedGroup && member.id !== authUser?.id && member.id !== selectedConversation?.owner_id"
                                     type="button"
-                                    class="rounded-lg border border-danger/40 px-2 py-1 text-xs font-semibold text-danger"
+                                    class="rounded-lg border border-danger/40 px-2 py-1 text-xs font-semibold text-readable-red"
                                     @click="$emit('remove-member', member)"
                                 >
                                     {{ tx('chat.ui.remove') }}

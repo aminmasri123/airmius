@@ -127,13 +127,13 @@ defineEmits([
         >
             <header class="flex shrink-0 items-center justify-between gap-3">
                 <div class="min-w-0">
-                    <p class="text-[11px] font-black uppercase tracking-[0.2em] text-air-blue">Airmius Track</p>
+                    <p class="text-[11px] font-black uppercase tracking-[0.2em] text-readable-accent">Airmius Track</p>
                     <h2 class="truncate text-xl font-black text-primary">{{ $t('sport_map.tracks.fullscreen_title') }}</h2>
                 </div>
                 <div class="flex items-center gap-2">
                     <span
                         class="rounded-full border px-3 py-1 text-xs font-bold"
-                        :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300' : 'border-border bg-card text-secondary'"
+                        :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-readable-emerald' : 'border-border bg-card text-secondary'"
                     >
                         {{ liveStatusLabel }}
                     </span>
@@ -165,7 +165,7 @@ defineEmits([
                             <details v-if="!isTracking && !hasPoints" class="group rounded-3xl border border-white/10 bg-white/[0.03]">
                                 <summary class="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
                                     <span class="min-w-0">
-                                        <span class="block text-[11px] font-black uppercase tracking-wide text-air-blue">{{ $t('sport_map.tracks.prepare_start') }}</span>
+                                        <span class="block text-[11px] font-black uppercase tracking-wide text-readable-accent">{{ $t('sport_map.tracks.prepare_start') }}</span>
                                         <span class="block truncate text-base font-black text-primary">{{ form.title || defaultTrackTitle() }}</span>
                                         <span class="block text-xs font-bold text-secondary">{{ sportLabel(form.sport_type) }}</span>
                                     </span>
@@ -229,9 +229,9 @@ defineEmits([
                             variant="stacked"
                             wrapper-class="grid gap-3"
                             start-button-class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full bg-buttonPrimary px-5 text-base font-black text-buttonTextPrimary shadow-lg"
-                            pause-button-class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 text-base font-black text-amber-200"
-                            save-button-class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-4 text-sm font-black text-emerald-200 disabled:opacity-50"
-                            delete-button-class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-red-400/40 bg-red-500/10 px-4 text-sm font-black text-red-300"
+                            pause-button-class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 text-base font-black text-readable-amber"
+                            save-button-class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-4 text-sm font-black text-readable-emerald disabled:opacity-50"
+                            delete-button-class="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border border-red-400/40 bg-red-500/10 px-4 text-sm font-black text-readable-red"
                             :delete-label="$t('sport_map.tracks.delete_draft_short')"
                             @delete="$emit('delete-current-draft')"
                             @pause="$emit('pause')"
@@ -243,7 +243,7 @@ defineEmits([
                     <section class="flex min-w-full flex-col overflow-hidden bg-card">
                         <div class="flex shrink-0 items-center justify-between gap-3 px-5 py-4">
                             <div>
-                                <p class="text-xs font-black uppercase tracking-wide text-air-blue">{{ $t('sport_map.tracks.map_slide') }}</p>
+                                <p class="text-xs font-black uppercase tracking-wide text-readable-accent">{{ $t('sport_map.tracks.map_slide') }}</p>
                                 <h3 class="text-lg font-black text-primary">{{ $t('sport_map.tracks.live_position') }}</h3>
                             </div>
                             <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-secondary">{{ $t('sport_map.tracks.live_status.live') }}</span>
@@ -262,7 +262,7 @@ defineEmits([
                     </section>
 
                     <section class="flex min-w-full flex-col p-5">
-                        <p class="text-xs font-black uppercase tracking-wide text-air-blue">{{ $t('sport_map.tracks.analysis') }}</p>
+                        <p class="text-xs font-black uppercase tracking-wide text-readable-accent">{{ $t('sport_map.tracks.analysis') }}</p>
                         <h3 class="mt-1 text-2xl font-black text-primary">{{ $t('sport_map.tracks.live_values') }}</h3>
                         <SportMapTrackingMetricGrid
                             :metrics="analysisMetrics"

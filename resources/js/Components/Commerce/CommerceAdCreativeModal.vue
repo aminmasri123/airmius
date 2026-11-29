@@ -25,7 +25,7 @@ const emit = defineEmits([
                 <i class="las la-times text-xl"></i>
             </button>
             <div class="pr-12">
-                <p class="text-xs font-semibold uppercase text-air-blue">Schritt 3</p>
+                <p class="text-xs font-semibold uppercase text-readable-accent">Schritt 3</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">Anzeige und A/B-Varianten erstellen</h2>
                 <p class="mt-1 text-sm text-secondary">
                     Kampagne: {{ modal.campaign?.name }} · Anzeigegruppe: {{ modal.group?.name }}
@@ -37,7 +37,7 @@ const emit = defineEmits([
                     <span class="text-xs font-semibold uppercase text-secondary">Anzeigenname</span>
                     <input v-model="form.ad_name" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="z. B. Sommeraktion Anzeige 1">
                 </label>
-                <p v-if="form.errors.ad_name" class="text-sm text-error">{{ form.errors.ad_name }}</p>
+                <p v-if="form.errors.ad_name" class="text-sm text-readable-red">{{ form.errors.ad_name }}</p>
 
                 <div class="rounded-lg border border-border bg-bg p-3">
                     <div class="flex items-center justify-between gap-3">
@@ -67,14 +67,14 @@ const emit = defineEmits([
                                 <input v-model="creative.cta_label" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="CTA, z. B. Jetzt ansehen">
                             </div>
                             <input v-model="creative.creative_image_url" type="url" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Bild-URL dieser Variante">
-                            <button v-if="adCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="emit('remove-row', index)">
+                            <button v-if="adCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" @click="emit('remove-row', index)">
                                 Variante entfernen
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <div v-if="form.errors.creatives" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error">
+                <div v-if="form.errors.creatives" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
                     {{ form.errors.creatives }}
                 </div>
             </div>

@@ -21,7 +21,7 @@ const bankFields = [
                     Diese Bankdaten werden bei Abo-Zahlung per Rechnung/Überweisung angezeigt.
                 </p>
             </div>
-            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-air-blue">
+            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-readable-accent">
                 Rechnung
             </span>
         </div>
@@ -38,7 +38,7 @@ const bankFields = [
                     class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary"
                     :placeholder="field.placeholder || ''"
                 >
-                <p v-if="form.errors[field.model]" class="mt-1 text-sm text-error">
+                <p v-if="form.errors[field.model]" class="mt-1 text-sm text-readable-red">
                     {{ form.errors[field.model] }}
                 </p>
             </div>

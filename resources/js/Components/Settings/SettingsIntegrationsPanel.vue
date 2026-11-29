@@ -118,7 +118,7 @@ watch(
                         </div>
                         <span
                             v-if="connectedAccountFor(key)"
-                            class="shrink-0 whitespace-nowrap rounded-full border border-success/40 bg-success/15 px-2.5 py-1 text-xs font-semibold text-success"
+                            class="shrink-0 whitespace-nowrap rounded-full border border-success/40 bg-success/15 px-2.5 py-1 text-xs font-semibold text-readable-emerald"
                         >
                             {{ integrationStatusLabel(connectedAccountFor(key).status) }}
                         </span>
@@ -164,7 +164,7 @@ watch(
                         <button
                             v-if="connectedAccountFor(key)"
                             type="button"
-                            class="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-danger"
+                            class="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-readable-red"
                             @click="openDisconnectIntegrationModal(connectedAccountFor(key))"
                         >
                             {{ settingsText('actions.remove', 'Entfernen') }}
@@ -180,7 +180,7 @@ watch(
                 <button
                     v-if="sportIntegrations.activities.length"
                     type="button"
-                    class="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-danger"
+                    class="rounded-lg border border-danger/40 px-3 py-2 text-sm font-semibold text-readable-red"
                     @click="openSportActivityDeleteModal()"
                 >
                     {{ settingsText('integrations.activities.delete_all', 'Alle löschen') }}
@@ -214,7 +214,7 @@ watch(
                             :placeholder="settingsText('integrations.manual_activity.name_placeholder', 'z. B. Lauftraining')"
                             required
                         />
-                        <span v-if="manualActivityForm.errors.title" class="mt-1 block text-xs text-danger">
+                        <span v-if="manualActivityForm.errors.title" class="mt-1 block text-xs text-readable-red">
                             {{ manualActivityForm.errors.title }}
                         </span>
                     </label>
@@ -239,7 +239,7 @@ watch(
                             class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary"
                             required
                         />
-                        <span v-if="manualActivityForm.errors.started_at" class="mt-1 block text-xs text-danger">
+                        <span v-if="manualActivityForm.errors.started_at" class="mt-1 block text-xs text-readable-red">
                             {{ manualActivityForm.errors.started_at }}
                         </span>
                     </label>
@@ -253,7 +253,7 @@ watch(
                             class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary file:mr-3 file:rounded-md file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary"
                             @change="setManualActivityImage"
                         />
-                        <span v-if="manualActivityForm.errors.image" class="mt-1 block text-xs text-danger">
+                        <span v-if="manualActivityForm.errors.image" class="mt-1 block text-xs text-readable-red">
                             {{ manualActivityForm.errors.image }}
                         </span>
                     </label>
@@ -349,7 +349,7 @@ watch(
                                     </button>
                                     <button
                                         type="button"
-                                        class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger"
+                                        class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red"
                                         @click="openSportActivityDeleteModal(activity)"
                                     >
                                         {{ settingsText('actions.delete', 'Löschen') }}

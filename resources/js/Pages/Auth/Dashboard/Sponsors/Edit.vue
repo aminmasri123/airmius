@@ -53,7 +53,7 @@ const submit = () => {
 <template><Head :title="editingSponsor ? t('sponsors_admin.modal_edit_title') : t('sponsors_admin.modal_create_title')" /><main class="p-4 md:p-6"><form class="w-full max-w-5xl mx-auto rounded-lg border border-border bg-card shadow-2xl" @submit.prevent="submit"><fieldset :disabled="form.processing">
                     <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-card p-5">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ t('sponsors_admin.modal_eyebrow') }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ t('sponsors_admin.modal_eyebrow') }}</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">
                                 {{ editingSponsor ? t('sponsors_admin.modal_edit_title') : t('sponsors_admin.modal_create_title') }}
                             </h2>
@@ -69,7 +69,7 @@ const submit = () => {
                             {{ t('sponsors_admin.plan_notice') }}
                         </div>
 
-                        <div v-if="Object.keys(form.errors).length" role="alert" class="mb-4 rounded-lg border border-error p-4 text-error">
+                        <div v-if="Object.keys(form.errors).length" role="alert" class="mb-4 rounded-lg border border-error p-4 text-readable-red">
 <p>{{ t('sponsors_admin.save_failed') }}</p><ul><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
 </div>
 <label class="mb-5 block text-primary"><span class="font-semibold">{{ t('sponsors_admin.contract_title') }}</span>
@@ -86,7 +86,7 @@ const submit = () => {
                                     <option value="outfit_subscription">{{ t('sponsors_admin.scope_outfit') }}</option>
                                     <option value="club">{{ t('sponsors_admin.scope_club') }}</option>
                                 </select>
-                                <div v-if="form.errors.scope" class="mt-1 text-sm text-error">{{ form.errors.scope }}</div>
+                                <div v-if="form.errors.scope" class="mt-1 text-sm text-readable-red">{{ form.errors.scope }}</div>
                             </label>
 
                             <label v-if="form.scope === 'club'" class="block">
@@ -96,13 +96,13 @@ const submit = () => {
                                     <option value="">{{ t('sponsors_admin.club_placeholder') }}</option>
                                     <option v-for="club in filteredClubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                                 </select>
-                                <div v-if="form.errors.club_id" class="mt-1 text-sm text-error">{{ form.errors.club_id }}</div>
+                                <div v-if="form.errors.club_id" class="mt-1 text-sm text-readable-red">{{ form.errors.club_id }}</div>
                             </label>
 
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_name') }}</span>
                                 <input v-model="form.name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.name_placeholder')" required>
-                                <div v-if="form.errors.name" class="mt-1 text-sm text-error">{{ form.errors.name }}</div>
+                                <div v-if="form.errors.name" class="mt-1 text-sm text-readable-red">{{ form.errors.name }}</div>
                             </label>
 
                             <label class="block">
@@ -132,7 +132,7 @@ const submit = () => {
                                     <option value="verified">{{ t('sponsors_admin.verification_verified') }}</option>
                                     <option value="rejected">{{ t('sponsors_admin.verification_rejected') }}</option>
                                 </select>
-                                <div v-if="form.errors.verification_status" class="mt-1 text-sm text-error">{{ form.errors.verification_status }}</div>
+                                <div v-if="form.errors.verification_status" class="mt-1 text-sm text-readable-red">{{ form.errors.verification_status }}</div>
                             </label>
 
                             <label v-if="!editingSponsor" class="block xl:col-span-2">
@@ -143,19 +143,19 @@ const submit = () => {
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_contact') }}</span>
                                 <input v-model="form.contact_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.contact_placeholder')">
-                                <div v-if="form.errors.contact_name" class="mt-1 text-sm text-error">{{ form.errors.contact_name }}</div>
+                                <div v-if="form.errors.contact_name" class="mt-1 text-sm text-readable-red">{{ form.errors.contact_name }}</div>
                             </label>
 
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_email') }}</span>
                                 <input v-model="form.email" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.email_placeholder')" type="email">
-                                <div v-if="form.errors.email" class="mt-1 text-sm text-error">{{ form.errors.email }}</div>
+                                <div v-if="form.errors.email" class="mt-1 text-sm text-readable-red">{{ form.errors.email }}</div>
                             </label>
 
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_website') }}</span>
                                 <input v-model="form.website" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.website_placeholder')" type="url">
-                                <div v-if="form.errors.website" class="mt-1 text-sm text-error">{{ form.errors.website }}</div>
+                                <div v-if="form.errors.website" class="mt-1 text-sm text-readable-red">{{ form.errors.website }}</div>
                             </label>
 
                             <div class="rounded-lg border border-border bg-inputBg p-4 xl:col-span-3">
@@ -197,19 +197,19 @@ const submit = () => {
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_amount') }}</span>
                                 <input v-model="form.amount" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.amount_placeholder')" type="number" min="0" step="0.01">
-                                <div v-if="form.errors.amount" class="mt-1 text-sm text-error">{{ form.errors.amount }}</div>
+                                <div v-if="form.errors.amount" class="mt-1 text-sm text-readable-red">{{ form.errors.amount }}</div>
                             </label>
 
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_start') }}</span>
                                 <input v-model="form.starts_at" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" type="date">
-                                <div v-if="form.errors.starts_at" class="mt-1 text-sm text-error">{{ form.errors.starts_at }}</div>
+                                <div v-if="form.errors.starts_at" class="mt-1 text-sm text-readable-red">{{ form.errors.starts_at }}</div>
                             </label>
 
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_end') }}</span>
                                 <input v-model="form.ends_at" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" type="date">
-                                <div v-if="form.errors.ends_at" class="mt-1 text-sm text-error">{{ form.errors.ends_at }}</div>
+                                <div v-if="form.errors.ends_at" class="mt-1 text-sm text-readable-red">{{ form.errors.ends_at }}</div>
                             </label>
                         </div>
                     </div>

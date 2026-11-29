@@ -233,7 +233,7 @@ onBeforeUnmount(() => {
         >
             <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-bg/95 p-4 backdrop-blur">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">
                         {{ modalEyebrow }}
                     </p>
                     <h2 id="training-modal-title" class="mt-1 text-xl font-semibold text-primary">

@@ -19,7 +19,7 @@ defineProps({
         <div class="border-b border-border bg-inputBg/30 p-4 sm:p-5">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="min-w-0">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Training</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Training</p>
                     <h1 class="mt-1 text-2xl font-semibold text-primary sm:text-3xl">Dokumentieren</h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                         Schnell erfassen, Sätze abhaken, bei Bedarf später Details ergänzen.
@@ -52,7 +52,7 @@ defineProps({
                 <p
                     v-if="draftLog"
                     class="inline-flex rounded-full border px-3 py-1 text-xs font-semibold"
-                    :class="autosaveStatus === 'error' ? 'border-danger/40 bg-danger/10 text-danger' : autosaveStatus === 'saving' || autosaveStatus === 'dirty' ? 'border-air-blue/40 bg-air-blue/10 text-air-blue' : 'border-success/40 bg-success/10 text-success'"
+                    :class="autosaveStatus === 'error' ? 'border-danger/40 bg-danger/10 text-readable-red' : autosaveStatus === 'saving' || autosaveStatus === 'dirty' ? 'border-air-blue/40 bg-air-blue/10 text-readable-accent' : 'border-success/40 bg-success/10 text-readable-emerald'"
                 >
                     <span v-if="autosaveStatus === 'saving'">Entwurf wird gespeichert...</span>
                     <span v-else-if="autosaveStatus === 'dirty'">Änderungen werden gleich gespeichert</span>

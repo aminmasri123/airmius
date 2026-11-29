@@ -12,10 +12,10 @@ defineProps({
     <div class="surface-card p-4 sm:p-5 xl:col-span-5">
         <div class="flex items-start justify-between gap-3">
             <div>
-                <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ $t('Heute wichtig') }}</p>
+                <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ $t('Heute wichtig') }}</p>
                 <h2 class="mt-1 text-xl font-black text-primary">{{ $t('Nächste Schritte') }}</h2>
             </div>
-            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-bold text-air-blue">{{ focusItems.length }}</span>
+            <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-bold text-readable-accent">{{ focusItems.length }}</span>
         </div>
 
         <div v-if="focusItems.length" class="mt-5 divide-y divide-border">
@@ -23,9 +23,9 @@ defineProps({
                 v-for="item in focusItems"
                 :key="`${item.title}-${item.body}`"
                 :href="item.href"
-                class="flex items-center gap-3 py-3 transition hover:text-air-blue"
+                class="flex items-center gap-3 py-3 transition hover:text-readable-accent"
             >
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-inputBg text-air-blue">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-inputBg text-readable-accent">
                     <i :class="[item.icon, 'text-xl']"></i>
                 </span>
                 <span class="min-w-0 flex-1">

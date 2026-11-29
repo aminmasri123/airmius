@@ -12,7 +12,7 @@ defineProps({
 
 <template>
     <div class="shrink-0 border-t border-border bg-card p-4">
-        <div v-if="currentStepValidationMessage" class="mb-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm font-semibold text-warning">
+        <div v-if="currentStepValidationMessage" class="mb-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm font-semibold text-readable-amber">
             {{ currentStepValidationMessage }}
         </div>
 

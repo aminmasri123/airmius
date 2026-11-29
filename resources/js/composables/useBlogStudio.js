@@ -47,9 +47,9 @@ export function useBlogStudio(props) {
 
     const statusClasses = {
         draft: 'bg-muted text-secondary',
-        review: 'bg-air-orange/15 text-air-orange',
-        published: 'bg-air-green/15 text-air-green',
-        archived: 'bg-error/15 text-error',
+        review: 'bg-air-orange/15 text-readable-orange',
+        published: 'bg-air-green/15 text-readable-emerald',
+        archived: 'bg-error/15 text-readable-red',
     }
 
     const toolbarGroups = [
@@ -315,10 +315,10 @@ export function useBlogStudio(props) {
     })
 
     const seoScoreClass = computed(() => {
-        if (seoScore.value >= 85) return 'text-air-green'
-        if (seoScore.value >= 65) return 'text-air-orange'
+        if (seoScore.value >= 85) return 'text-readable-emerald'
+        if (seoScore.value >= 65) return 'text-readable-orange'
 
-        return 'text-error'
+        return 'text-readable-red'
     })
 
     const publishBlocked = computed(() => form.status === 'published' && seoScore.value < 85)

@@ -20,7 +20,7 @@ defineEmits([
     >
         <button
             type="button"
-            class="flex h-10 w-10 items-center justify-center text-lg font-black text-slate-950 transition hover:bg-air-blue hover:text-white"
+            class="flex h-10 w-10 items-center justify-center text-lg font-black text-slate-950 transition hover:bg-air-blue hover:text-on-accent"
             :aria-label="$t('sport_map.map_status.zoom_in')"
             @click.stop.prevent="$emit('zoom-in')"
         >
@@ -28,7 +28,7 @@ defineEmits([
         </button>
         <button
             type="button"
-            class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-lg font-black text-slate-950 transition hover:bg-air-blue hover:text-white"
+            class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-lg font-black text-slate-950 transition hover:bg-air-blue hover:text-on-accent"
             :aria-label="$t('sport_map.map_status.zoom_out')"
             @click.stop.prevent="$emit('zoom-out')"
         >
@@ -44,7 +44,7 @@ defineEmits([
         </button>
         <button
             type="button"
-            class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-blue-600 transition hover:bg-blue-600 hover:text-white"
+            class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-readable-blue transition hover:bg-blue-600 hover:text-white"
             :aria-label="$t('sport_map.map_status.show_location')"
             :title="$t('sport_map.map_status.my_location')"
             @click.stop.prevent="$emit('show-location')"
@@ -61,7 +61,7 @@ defineEmits([
         </button>
         <button
             type="button"
-            class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-red-600 transition hover:bg-red-600 hover:text-white"
+            class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-readable-red transition hover:bg-red-600 hover:text-white"
             :aria-label="$t('sport_map.map_status.reset_points')"
             @click.stop.prevent="$emit('reset')"
         >

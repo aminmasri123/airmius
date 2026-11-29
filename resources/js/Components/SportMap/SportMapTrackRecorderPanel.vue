@@ -114,13 +114,13 @@ defineEmits([
     >
         <div class="flex items-start justify-between gap-3">
             <div>
-                <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ $t('sport_map.tracks.fullscreen_title') }}</p>
+                <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ $t('sport_map.tracks.fullscreen_title') }}</p>
                 <h3 class="mt-1 text-lg font-bold text-primary sm:text-xl">{{ $t('sport_map.tracks.record_title') }}</h3>
                 <p class="mt-1 hidden text-sm leading-5 text-secondary sm:block">{{ $t('sport_map.tracks.record_hint') }}</p>
             </div>
             <span
                 class="shrink-0 rounded-full border px-3 py-1 text-xs font-bold"
-                :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300' : 'border-border bg-card text-secondary'"
+                :class="isTracking ? 'border-emerald-400/40 bg-emerald-500/15 text-readable-emerald' : 'border-border bg-card text-secondary'"
             >
                 {{ liveStatusLabel }}
             </span>
@@ -149,7 +149,7 @@ defineEmits([
                     <article class="flex min-h-[380px] min-w-full flex-col justify-between p-5">
                         <div>
                             <div class="flex items-center justify-between gap-3">
-                                <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-black uppercase tracking-wide text-air-blue">Airmius Track</span>
+                                <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-black uppercase tracking-wide text-readable-accent">Airmius Track</span>
                                 <span class="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-secondary">{{ liveStatusLabel }}</span>
                             </div>
                             <div class="mt-8 text-center">
@@ -166,9 +166,9 @@ defineEmits([
                             :start-label="startLabel"
                             wrapper-class="mt-5 grid gap-2"
                             start-button-class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-buttonPrimary px-4 py-3 text-sm font-black text-buttonTextPrimary shadow-sm"
-                            pause-button-class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-black text-amber-200"
-                            save-button-class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-black text-emerald-200 disabled:opacity-50"
-                            delete-button-class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-black text-red-300"
+                            pause-button-class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-black text-readable-amber"
+                            save-button-class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-black text-readable-emerald disabled:opacity-50"
+                            delete-button-class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-black text-readable-red"
                             :delete-label="$t('sport_map.tracks.delete_draft')"
                             @delete="$emit('delete-current-draft')"
                             @pause="$emit('pause')"
@@ -181,14 +181,14 @@ defineEmits([
                     <article class="min-h-[380px] min-w-full overflow-hidden bg-card">
                         <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                             <div>
-                                <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ $t('sport_map.tracks.slide_number', { number: 2 }) }}</p>
+                                <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ $t('sport_map.tracks.slide_number', { number: 2 }) }}</p>
                                 <h4 class="text-base font-black text-primary">{{ $t('sport_map.tracks.map_slide') }}</h4>
                             </div>
                             <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-secondary">{{ $t('sport_map.tracks.map_slide') }}</span>
                         </div>
                         <SportMapTrackingMapSurface
                             :current-location-point="currentLocationPoint"
-                            location-button-class="absolute left-3 top-3 z-[80] inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/70 bg-white/95 text-blue-600 shadow-lg"
+                            location-button-class="absolute left-3 top-3 z-[80] inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/70 bg-white/95 text-readable-blue shadow-lg"
                             location-icon-class="text-lg"
                             :map-overlay-tiles="mapOverlayTiles"
                             :map-tiles="mapTiles"
@@ -204,7 +204,7 @@ defineEmits([
                     </article>
 
                     <article class="flex min-h-[380px] min-w-full flex-col p-5">
-                        <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ $t('sport_map.tracks.slide_number', { number: 3 }) }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ $t('sport_map.tracks.slide_number', { number: 3 }) }}</p>
                         <h4 class="mt-1 text-lg font-black text-primary">{{ $t('sport_map.tracks.live_values') }}</h4>
                         <SportMapTrackingMetricGrid
                             :metrics="mobileMetrics"
@@ -243,7 +243,7 @@ defineEmits([
             value-class="mt-1 text-xl font-bold text-primary"
         />
 
-        <p v-if="error" class="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-500">
+        <p v-if="error" class="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm font-semibold text-readable-red">
             {{ error }}
         </p>
 

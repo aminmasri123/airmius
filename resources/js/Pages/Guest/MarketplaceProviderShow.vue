@@ -192,7 +192,7 @@ const shortDescription = (text, length = 110) => {
                                         <h3 class="font-black text-primary">{{ location.name }}</h3>
                                         <p class="mt-1 text-sm text-secondary">{{ location.address }}</p>
                                     </div>
-                                    <span v-if="location.pickup_enabled" class="rounded bg-buttonPrimary/10 px-2 py-1 text-[11px] font-black text-buttonPrimary">{{ $t('Abholung') }}</span>
+                                    <span v-if="location.pickup_enabled" class="rounded bg-buttonPrimary/10 px-2 py-1 text-[11px] font-black text-readable-accent">{{ $t('Abholung') }}</span>
                                 </div>
                                 <p v-if="location.opening_hours" class="mt-3 text-xs text-secondary">{{ location.opening_hours }}</p>
                                 <p v-if="location.note" class="mt-2 text-xs text-secondary">{{ location.note }}</p>
@@ -223,14 +223,14 @@ const shortDescription = (text, length = 110) => {
                             <Link :href="product.show_url" class="block">
                                 <div class="relative aspect-[4/3] overflow-hidden bg-inputBg">
                                     <img v-if="product.image_url" :src="product.image_url" :alt="product.title" loading="lazy" decoding="async" class="h-full w-full object-cover transition group-hover:scale-105" />
-                                    <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-6xl text-buttonPrimary']"></i>
-                                    <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-buttonPrimary">{{ product.badge }}</span>
+                                    <i v-else :class="[product.visual_icon, 'flex h-full items-center justify-center text-6xl text-readable-accent']"></i>
+                                    <span class="absolute left-2 top-2 rounded bg-card/90 px-2 py-1 text-[11px] font-black text-readable-accent">{{ product.badge }}</span>
                                 </div>
                                 <div class="p-3">
                                     <p class="text-[11px] font-bold uppercase tracking-wide text-secondary">
                                         {{ categoryLabels[product.category] || product.category }}
                                     </p>
-                                    <h3 class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-bold text-primary group-hover:text-buttonPrimary">
+                                    <h3 class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-bold text-primary group-hover:text-readable-accent">
                                         {{ product.title }}
                                     </h3>
                                     <p class="mt-1 hidden text-xs leading-5 text-secondary sm:line-clamp-2">

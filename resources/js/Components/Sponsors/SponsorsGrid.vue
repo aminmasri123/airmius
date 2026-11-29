@@ -25,10 +25,10 @@ const scopeLabel = (sponsor) => ({
 }[sponsorScope(sponsor)] || 'Airmius Plattform')
 
 const scopeBadgeClass = (sponsor) => ({
-    platform: 'bg-air-blue/10 text-air-blue',
+    platform: 'bg-air-blue/10 text-readable-accent',
     outfit_subscription: 'bg-accent/10 text-accent',
-    club: 'bg-success/10 text-success',
-}[sponsorScope(sponsor)] || 'bg-air-blue/10 text-air-blue')
+    club: 'bg-success/10 text-readable-emerald',
+}[sponsorScope(sponsor)] || 'bg-air-blue/10 text-readable-accent')
 
 const sponsorLogoUrl = (sponsor) => props.isDark
     ? (sponsor.logo_dark_url || sponsor.logo_light_url || sponsor.logo_url || sponsor.logo)
@@ -95,7 +95,7 @@ const formatAmount = (amount) => {
                 <button class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-secondary/10" @click="$emit('edit', sponsor)">
                     Bearbeiten
                 </button>
-                <button class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-error hover:bg-error/10" @click="$emit('delete', sponsor)">
+                <button class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-readable-red hover:bg-error/10" @click="$emit('delete', sponsor)">
                     Löschen
                 </button>
             </div>

@@ -31,7 +31,7 @@ defineEmits(['delete-meal', 'edit-meal', 'set-active-section', 'submit-drink'])
             <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                 <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                     <div>
-                        <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Heute') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Heute') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto(`${formatNumber(todaySummary.calories || 0)} kcal gegessen`) }}</h2>
                         <p class="mt-1 text-sm text-secondary">
                             {{ tAuto(`${formatNumber(caloriesLeft)} kcal bis zu deinem Tagesziel.`) }}
@@ -70,7 +70,7 @@ defineEmits(['delete-meal', 'edit-meal', 'set-active-section', 'submit-drink'])
                 <div class="mt-4 rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4">
                     <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                         <div>
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Trinken') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Trinken') }}</p>
                             <h3 class="mt-1 text-xl font-black text-primary">{{ tAuto(`${formatWater(waterConsumedMl)} getrunken`) }}</h3>
                             <p class="mt-1 text-sm text-secondary">
                                 {{ tAuto(`${formatWater(waterLeftMl)} bis zu deinem Tagesziel von ${formatWater(waterTargetMl)}.`) }}
@@ -92,7 +92,7 @@ defineEmits(['delete-meal', 'edit-meal', 'set-active-section', 'submit-drink'])
                     <div class="mt-4 h-3 overflow-hidden rounded-full bg-card">
                         <div class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-air-blue" :style="{ width: `${waterProgress}%` }"></div>
                     </div>
-                    <button type="button" class="mt-3 text-sm font-bold text-air-blue hover:text-primary" @click="$emit('set-active-section', 'drink')">
+                    <button type="button" class="mt-3 text-sm font-bold text-readable-accent hover:text-primary" @click="$emit('set-active-section', 'drink')">
                         {{ tAuto('Trinken genau verwalten') }}
                     </button>
                 </div>
@@ -101,7 +101,7 @@ defineEmits(['delete-meal', 'edit-meal', 'set-active-section', 'submit-drink'])
             <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Verlauf') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Verlauf') }}</p>
                         <h2 class="mt-1 text-lg font-bold text-primary">{{ tAuto('Letzte 7 Tage') }}</h2>
                     </div>
                     <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-secondary">{{ tAuto(`${formatNumber(todaySummary.water_ml || 0)} ml Wasser`) }}</span>
@@ -120,7 +120,7 @@ defineEmits(['delete-meal', 'edit-meal', 'set-active-section', 'submit-drink'])
         <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Tageslog') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Tageslog') }}</p>
                     <h2 class="mt-1 text-lg font-bold text-primary">{{ tAuto('Mahlzeiten') }}</h2>
                 </div>
                 <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-primary">{{ tAuto(`${sortedMeals.length} Einträge`) }}</span>
@@ -140,7 +140,7 @@ defineEmits(['delete-meal', 'edit-meal', 'set-active-section', 'submit-drink'])
                                 <span
                                     v-for="nutrient in mealMicronutrients(meal)"
                                     :key="`${meal.id}-${nutrient.key || nutrient.label}`"
-                                    class="rounded-full border border-air-blue/30 bg-air-blue/10 px-2 py-1 text-[11px] font-bold text-air-blue"
+                                    class="rounded-full border border-air-blue/30 bg-air-blue/10 px-2 py-1 text-[11px] font-bold text-readable-accent"
                                 >
                                     {{ nutrient.label }} {{ formatNumber(nutrient.amount, nutrient.amount < 10 ? 2 : 1) }} {{ nutrient.unit }}
                                 </span>
@@ -150,7 +150,7 @@ defineEmits(['delete-meal', 'edit-meal', 'set-active-section', 'submit-drink'])
                             <button type="button" class="rounded-lg border border-border px-2.5 py-2 text-primary hover:bg-muted" :title="tAuto('Bearbeiten')" @click="$emit('edit-meal', meal)">
                                 <i class="las la-pen"></i>
                             </button>
-                            <button type="button" class="rounded-lg border border-danger/30 px-2.5 py-2 text-danger hover:bg-danger/10" :title="tAuto('Löschen')" @click="$emit('delete-meal', meal)">
+                            <button type="button" class="rounded-lg border border-danger/30 px-2.5 py-2 text-readable-red hover:bg-danger/10" :title="tAuto('Löschen')" @click="$emit('delete-meal', meal)">
                                 <i class="las la-trash"></i>
                             </button>
                         </div>
@@ -158,7 +158,7 @@ defineEmits(['delete-meal', 'edit-meal', 'set-active-section', 'submit-drink'])
                 </article>
 
                 <div v-if="!sortedMeals.length" class="rounded-xl border border-dashed border-border bg-inputBg p-6 text-center">
-                    <i class="las la-apple-alt text-4xl text-air-blue"></i>
+                    <i class="las la-apple-alt text-4xl text-readable-accent"></i>
                     <p class="mt-3 text-base font-bold text-primary">{{ tAuto('Noch nichts erfasst.') }}</p>
                     <p class="mt-1 text-sm text-secondary">{{ tAuto('Eine grobe Mahlzeit reicht für den Anfang.') }}</p>
                 </div>

@@ -119,7 +119,7 @@ const emit = defineEmits([
                         <button
                             type="button"
                             class="px-3 py-2 text-xs font-bold"
-                            :class="mapTarget === 'start' ? 'bg-air-blue text-white' : 'bg-card text-secondary hover:text-primary'"
+                            :class="mapTarget === 'start' ? 'bg-air-blue text-on-accent' : 'bg-card text-secondary hover:text-primary'"
                             @click="emit('set-map-target', 'start')"
                         >
                             {{ $t('sport_map.generator.set_start') }}
@@ -127,7 +127,7 @@ const emit = defineEmits([
                         <button
                             type="button"
                             class="border-l border-border px-3 py-2 text-xs font-bold"
-                            :class="mapTarget === 'destination' ? 'bg-air-blue text-white' : 'bg-card text-secondary hover:text-primary'"
+                            :class="mapTarget === 'destination' ? 'bg-air-blue text-on-accent' : 'bg-card text-secondary hover:text-primary'"
                             @click="emit('set-map-target', 'destination')"
                         >
                             {{ $t('sport_map.generator.set_destination') }}
@@ -147,7 +147,7 @@ const emit = defineEmits([
                     <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-muted" @click="emit('clear-destination')">
                         {{ $t('sport_map.generator.clear_destination') }}
                     </button>
-                    <span v-if="destinationPoint" class="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-500">
+                    <span v-if="destinationPoint" class="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-bold text-readable-emerald">
                         {{ $t('sport_map.generator.destination_set', { latitude: Number(destinationPoint.latitude).toFixed(5), longitude: Number(destinationPoint.longitude).toFixed(5) }) }}
                     </span>
                 </div>

@@ -45,12 +45,12 @@ defineEmits(['set-duration-from-live', 'finish-live', 'stop-rest'])
                 <div class="mt-3 grid gap-1.5">
                     <div v-for="item in documentationChecklist" :key="item.label" class="flex items-center justify-between gap-2 text-xs">
                         <span class="text-secondary">{{ item.label }}</span>
-                        <span class="font-semibold" :class="item.done ? 'text-success' : 'text-warning'">{{ item.done ? 'ok' : 'offen' }}</span>
+                        <span class="font-semibold" :class="item.done ? 'text-readable-emerald' : 'text-readable-amber'">{{ item.done ? 'ok' : 'offen' }}</span>
                     </div>
                 </div>
             </div>
             <div v-if="isLiveTraining" class="mt-3 rounded-xl border border-success/40 bg-success/10 p-3">
-                <p class="text-xs font-semibold uppercase tracking-wide text-success">Läuft gerade</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-emerald">Läuft gerade</p>
                 <p class="mt-1 text-2xl font-semibold text-primary">{{ liveElapsedLabel }}</p>
                 <div class="mt-3 grid grid-cols-2 gap-2">
                     <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-muted" @click="$emit('set-duration-from-live')">
@@ -71,20 +71,20 @@ defineEmits(['set-duration-from-live', 'finish-live', 'stop-rest'])
                     <p class="mt-1 text-sm font-semibold text-primary">{{ sessionDistanceKm ? `${formatNumber(sessionDistanceKm, 2)} km` : '-' }}</p>
                 </div>
                 <div v-if="sessionPace" class="rounded-xl border border-air-blue/30 bg-air-blue/10 p-3">
-                    <p class="text-[11px] font-semibold uppercase tracking-wide text-air-blue">Pace</p>
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-readable-accent">Pace</p>
                     <p class="mt-1 text-sm font-semibold text-primary">{{ sessionPace }}</p>
                 </div>
                 <div v-if="sessionSpeedKmh" class="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3">
-                    <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">km/h</p>
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-readable-emerald">km/h</p>
                     <p class="mt-1 text-sm font-semibold text-primary">{{ sessionSpeedKmh }}</p>
                 </div>
                 <div v-if="usesGymSets && gymVolumeKg" class="rounded-xl border border-air-blue/30 bg-air-blue/10 p-3">
-                    <p class="text-[11px] font-semibold uppercase tracking-wide text-air-blue">Volumen</p>
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-readable-accent">Volumen</p>
                     <p class="mt-1 text-sm font-semibold text-primary">{{ formatNumber(gymVolumeKg, 0) }} kg</p>
                 </div>
             </div>
             <div v-if="restSeconds > 0" class="mt-3 rounded-xl border border-air-blue/40 bg-air-blue/10 p-3">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Pause läuft</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Pause läuft</p>
                 <div class="mt-1 flex items-center justify-between gap-3">
                     <p class="text-2xl font-semibold text-primary">{{ restTimerLabel }}</p>
                     <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-primary hover:bg-muted" @click="$emit('stop-rest')">

@@ -26,7 +26,7 @@ defineProps({
     <div class="mx-auto max-w-4xl space-y-5">
         <section class="surface-card overflow-hidden">
             <div class="border-b border-border p-5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('Airmius Abo') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('Airmius Abo') }}</p>
                 <h1 class="mt-1 text-2xl font-bold text-primary">{{ tx('Zahlung per Überweisung') }}</h1>
                 <p class="mt-2 max-w-2xl text-sm leading-6 text-secondary">{{ tx('Bitte überweise den Betrag mit exakt diesem Verwendungszweck. Dein Abo wird freigeschaltet, sobald die Zahlung eingegangen und bestätigt wurde.') }}</p>
             </div>
@@ -78,11 +78,11 @@ defineProps({
                         <h2 class="mt-2 text-lg font-semibold text-primary">{{ checkout.plan?.name }}</h2>
                         <p v-if="checkout.club" class="mt-1 text-sm text-secondary">{{ checkout.club.name }}</p>
                         <p class="mt-3 text-sm text-secondary">
-                            {{ tx('Status:') }} <span class="font-semibold text-air-blue">{{ tx('Warte auf Zahlungseingang') }}</span>
+                            {{ tx('Status:') }} <span class="font-semibold text-readable-accent">{{ tx('Warte auf Zahlungseingang') }}</span>
                         </p>
                     </div>
 
-                    <div class="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-warning">
+                    <div class="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-readable-amber">
                         {{ tx('Achte darauf, den Verwendungszweck nicht zu verändern. Sonst kann die Zahlung nicht automatisch oder eindeutig zugeordnet werden.') }}
                     </div>
 

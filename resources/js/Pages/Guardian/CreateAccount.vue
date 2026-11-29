@@ -62,7 +62,7 @@ const submit = () => {
                 {{ $t('Zu dieser E-Mail existiert bereits ein Konto. Wenn du fortfährst, verknüpfen wir es als Elternkonto mit den Kindern, die diese Eltern-E-Mail verwenden.') }}
             </div>
 
-            <div v-if="page.props.errors?.email" class="mt-4 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error" role="status" aria-live="polite">
+            <div v-if="page.props.errors?.email" class="mt-4 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red" role="status" aria-live="polite">
                 {{ page.props.errors.email }}
             </div>
 

@@ -26,7 +26,7 @@ defineProps({
                 <p class="mt-1 text-xs text-secondary">
                     {{ settingsText('privacy.profile_visibility_help', 'Diese Einstellung steuert, ob andere dein Profil und deine Profilinhalte sehen können.') }}
                 </p>
-                <p v-if="form.errors.profile_visibility" class="mt-1 text-sm text-error">{{ form.errors.profile_visibility }}</p>
+                <p v-if="form.errors.profile_visibility" class="mt-1 text-sm text-readable-red">{{ form.errors.profile_visibility }}</p>
             </label>
 
             <label class="block">
@@ -35,7 +35,7 @@ defineProps({
                     <option value="everyone">{{ settingsText('privacy.options.everyone', 'Alle angemeldeten Personen') }}</option>
                     <option value="friends">{{ settingsText('privacy.options.friends', 'Nur Freunde') }}</option>
                 </select>
-                <p v-if="form.errors.direct_message_privacy" class="mt-1 text-sm text-error">{{ form.errors.direct_message_privacy }}</p>
+                <p v-if="form.errors.direct_message_privacy" class="mt-1 text-sm text-readable-red">{{ form.errors.direct_message_privacy }}</p>
             </label>
 
             <label class="block">
@@ -44,7 +44,7 @@ defineProps({
                     <option value="everyone">{{ settingsText('privacy.options.everyone', 'Alle angemeldeten Personen') }}</option>
                     <option value="friends">{{ settingsText('privacy.options.friends', 'Nur Freunde') }}</option>
                 </select>
-                <p v-if="form.errors.friend_request_privacy" class="mt-1 text-sm text-error">{{ form.errors.friend_request_privacy }}</p>
+                <p v-if="form.errors.friend_request_privacy" class="mt-1 text-sm text-readable-red">{{ form.errors.friend_request_privacy }}</p>
             </label>
 
             <div class="rounded-lg border border-border bg-bg p-4">

@@ -93,9 +93,9 @@ const formatDuration = (minutes) => Number(minutes || 0)
 
 const readinessLabel = (level) => t(`trainerCockpit.readiness.${level || 'empty'}`)
 const readinessTone = (level) => ({
-    good: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-100',
-    watch: 'border-amber-400/40 bg-amber-500/10 text-amber-100',
-    risk: 'border-rose-400/40 bg-rose-500/10 text-rose-100',
+    good: 'border-emerald-400/40 bg-emerald-500/10 text-readable-emerald',
+    watch: 'border-amber-400/40 bg-amber-500/10 text-readable-amber',
+    risk: 'border-rose-400/40 bg-rose-500/10 text-readable-rose',
     empty: 'border-border bg-inputBg text-secondary',
 }[level || 'empty'])
 const actionTone = (tone) => ({
@@ -121,11 +121,11 @@ const switchTab = (tab) => {
     <Head :title="t('Trainer-Cockpit')" />
 
     <div class="space-y-5">
-        <Link :href="route('auth.trainer-resignation.index')" class="inline-block text-buttonPrimary">Trainerrollen verwalten</Link>
+        <Link :href="route('auth.trainer-resignation.index')" class="inline-block text-readable-accent">Trainerrollen verwalten</Link>
         <section class="surface-card overflow-hidden">
             <div class="grid gap-5 p-5 lg:grid-cols-[1fr_auto] lg:items-end">
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-wide text-buttonPrimary">{{ t('trainerCockpit.eyebrow') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('trainerCockpit.eyebrow') }}</p>
                     <h1 class="mt-2 text-2xl font-bold text-primary md:text-3xl">{{ t('trainerCockpit.title') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">{{ t('trainerCockpit.subtitle') }}</p>
                 </div>
@@ -147,7 +147,7 @@ const switchTab = (tab) => {
             </div>
 
             <div v-if="props.teams.length" class="border-t border-border p-4">
-                <p class="mb-3 text-xs font-bold uppercase text-buttonPrimary">{{ t('trainerCockpit.quickActions') }}</p>
+                <p class="mb-3 text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.quickActions') }}</p>
                 <div class="flex gap-3 overflow-x-auto pb-1">
                     <Link
                         v-for="action in quickActions"
@@ -155,7 +155,7 @@ const switchTab = (tab) => {
                         :href="action.href"
                         class="inline-flex min-w-[180px] items-center gap-3 rounded-lg border border-border bg-inputBg px-4 py-3 text-sm font-bold text-primary transition hover:border-borderHover"
                     >
-                        <i :class="[action.icon, 'text-lg text-buttonPrimary']"></i>
+                        <i :class="[action.icon, 'text-lg text-readable-accent']"></i>
                         {{ action.label }}
                     </Link>
                 </div>
@@ -163,7 +163,7 @@ const switchTab = (tab) => {
         </section>
 
         <section v-if="!props.teams.length && activeTab !== 'evaluation'" class="surface-card border border-dashed border-buttonPrimary/40 p-6 text-center">
-            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-buttonPrimary/10 text-buttonPrimary">
+            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-buttonPrimary/10 text-readable-accent">
                 <i class="las la-users text-2xl"></i>
             </span>
             <h2 class="mt-4 text-xl font-bold text-primary">{{ t('trainerCockpit.noTeams') }}</h2>
@@ -186,7 +186,7 @@ const switchTab = (tab) => {
                         <p class="text-xs font-bold uppercase text-secondary">{{ card.label }}</p>
                         <p class="mt-2 text-2xl font-bold text-primary">{{ formatNumber(card.value) }}{{ card.suffix || '' }}</p>
                     </div>
-                    <span class="flex h-11 w-11 items-center justify-center rounded-lg bg-inputBg text-buttonPrimary">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-lg bg-inputBg text-readable-accent">
                         <i :class="[card.icon, 'text-xl']"></i>
                     </span>
                 </div>
@@ -214,7 +214,7 @@ const switchTab = (tab) => {
             <div class="surface-card p-5 xl:col-span-2">
                 <div class="grid gap-5 lg:grid-cols-[.75fr_1.25fr]">
                     <div>
-                        <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('trainerCockpit.weeklyControl') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.weeklyControl') }}</p>
                         <div class="mt-3 flex flex-wrap items-end gap-3">
                             <p class="text-5xl font-black leading-none text-primary">{{ formatNumber(coachWeekly.readiness_score) }}%</p>
                             <span class="mb-1 rounded-full border px-3 py-1 text-xs font-bold" :class="readinessTone(coachWeekly.risk_level)">
@@ -314,7 +314,7 @@ const switchTab = (tab) => {
             </div>
 
             <div class="surface-card p-5">
-                <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('trainerCockpit.todayFocus') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.todayFocus') }}</p>
                 <h2 class="mt-1 text-xl font-bold text-primary">{{ t('trainerCockpit.nextSteps') }}</h2>
 
                 <div class="mt-4 space-y-3">
@@ -338,7 +338,7 @@ const switchTab = (tab) => {
             <div class="surface-card p-5">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('trainerCockpit.nextEvents') }}</p>
+                        <p class="text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.nextEvents') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ t('trainerCockpit.upcomingEvents') }}</h2>
                     </div>
                     <Link :href="route('auth.events.index')" class="rounded-lg border border-border px-3 py-2 text-sm font-bold text-primary hover:border-borderHover">
@@ -353,7 +353,7 @@ const switchTab = (tab) => {
                                 <p class="font-bold text-primary">{{ event.title }}</p>
                                 <p class="text-sm text-secondary">{{ event.team?.name || t('trainerCockpit.noTeam') }}</p>
                             </div>
-                            <p class="text-sm font-semibold text-buttonPrimary">{{ formatDateTime(event.start_time) }}</p>
+                            <p class="text-sm font-semibold text-readable-accent">{{ formatDateTime(event.start_time) }}</p>
                         </div>
                         <p v-if="event.location" class="mt-2 text-sm text-secondary">
                             <i class="las la-map-marker-alt"></i>
@@ -368,7 +368,7 @@ const switchTab = (tab) => {
         </section>
 
         <section v-if="props.teams.length && activeTab === 'teams'" class="surface-card p-5">
-            <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('trainerCockpit.teamOverview') }}</p>
+            <p class="text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.teamOverview') }}</p>
             <h2 class="mt-1 text-xl font-bold text-primary">{{ t('trainerCockpit.teams') }}</h2>
 
             <div v-if="teams.length" class="mt-4 grid gap-4 lg:grid-cols-2">
@@ -380,7 +380,7 @@ const switchTab = (tab) => {
                         </div>
                         <span
                             v-if="team.club && !team.club.trainer_cockpit_enabled"
-                            class="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-200"
+                            class="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-bold text-readable-amber"
                         >
                             {{ t('trainerCockpit.preview') }}
                         </span>
@@ -419,7 +419,7 @@ const switchTab = (tab) => {
 
         <section v-if="props.teams.length && activeTab === 'feedback'" id="feedback" class="grid gap-5 xl:grid-cols-2">
             <div class="surface-card p-5">
-                <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('trainerCockpit.feedbackQueue') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.feedbackQueue') }}</p>
                 <h2 class="mt-1 text-xl font-bold text-primary">{{ t('trainerCockpit.openFeedback') }}</h2>
 
                 <div v-if="feedbackOpen.length" class="mt-4 space-y-3">
@@ -430,7 +430,7 @@ const switchTab = (tab) => {
                             <span aria-hidden="true">/</span>
                             {{ log.team?.name || t('trainerCockpit.noTeam') }}
                         </p>
-                        <p class="mt-2 text-xs font-semibold text-buttonPrimary">{{ formatDateTime(log.performed_at) }}</p>
+                        <p class="mt-2 text-xs font-semibold text-readable-accent">{{ formatDateTime(log.performed_at) }}</p>
                     </Link>
                 </div>
                 <p v-else class="mt-4 rounded-lg border border-dashed border-border p-6 text-center text-sm text-secondary">
@@ -439,7 +439,7 @@ const switchTab = (tab) => {
             </div>
 
             <div class="surface-card p-5">
-                <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('trainerCockpit.recentDocumentation') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.recentDocumentation') }}</p>
                 <h2 class="mt-1 text-xl font-bold text-primary">{{ t('trainerCockpit.recentLogs') }}</h2>
 
                 <div v-if="recentLogs.length" class="mt-4 space-y-3">
@@ -449,7 +449,7 @@ const switchTab = (tab) => {
                                 <p class="font-bold text-primary">{{ log.title }}</p>
                                 <p class="text-sm text-secondary">{{ log.athlete?.name || t('trainerCockpit.athlete') }}</p>
                             </div>
-                            <p class="text-sm font-semibold text-buttonPrimary">{{ log.status }}</p>
+                            <p class="text-sm font-semibold text-readable-accent">{{ log.status }}</p>
                         </div>
                         <div class="mt-3 flex flex-wrap gap-2 text-xs text-secondary">
                             <span v-if="formatDuration(log.duration_minutes)" class="rounded bg-bg px-2 py-1">{{ formatDuration(log.duration_minutes) }}</span>
@@ -466,7 +466,7 @@ const switchTab = (tab) => {
 
         <section v-if="props.teams.length && activeTab === 'planning'" id="planning" class="grid gap-5 xl:grid-cols-2">
             <div class="surface-card p-5">
-                <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('trainerCockpit.overdueQueue') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.overdueQueue') }}</p>
                 <h2 class="mt-1 text-xl font-bold text-primary">{{ t('trainerCockpit.overdueItems') }}</h2>
 
                 <div v-if="overdueItems.length" class="mt-4 space-y-3">
@@ -477,7 +477,7 @@ const switchTab = (tab) => {
                             <span aria-hidden="true">/</span>
                             {{ item.plan?.team?.name || t('trainerCockpit.noTeam') }}
                         </p>
-                        <p class="mt-2 text-xs font-semibold text-amber-200">{{ formatDateTime(item.scheduled_at) }}</p>
+                        <p class="mt-2 text-xs font-semibold text-readable-amber">{{ formatDateTime(item.scheduled_at) }}</p>
                     </Link>
                 </div>
                 <p v-else class="mt-4 rounded-lg border border-dashed border-border p-6 text-center text-sm text-secondary">
@@ -486,7 +486,7 @@ const switchTab = (tab) => {
             </div>
 
             <div class="surface-card p-5">
-                <p class="text-xs font-bold uppercase text-buttonPrimary">{{ t('trainerCockpit.activePlans') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.activePlans') }}</p>
                 <h2 class="mt-1 text-xl font-bold text-primary">{{ t('trainerCockpit.plans') }}</h2>
 
                 <div v-if="plans.length" class="mt-4 space-y-3">

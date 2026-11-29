@@ -139,11 +139,11 @@ const categoryHref = computed(() => props.post.blog_category?.slug
         <Subnav />
 
         <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1">
-            <div v-if="isPreview" class="mx-auto mb-6 max-w-4xl rounded-lg border border-air-orange/40 bg-air-orange/10 px-4 py-3 text-sm font-semibold text-air-orange">
+            <div v-if="isPreview" class="mx-auto mb-6 max-w-4xl rounded-lg border border-air-orange/40 bg-air-orange/10 px-4 py-3 text-sm font-semibold text-readable-orange">
                 {{ tx('Vorschau: Dieser Beitrag ist nicht öffentlich indexierbar.') }}
             </div>
 
-            <div v-if="post.is_locale_fallback && !isPreview" class="mx-auto mb-6 max-w-4xl rounded-lg border border-air-orange/40 bg-air-orange/10 px-4 py-3 text-sm leading-relaxed text-air-orange" role="status">
+            <div v-if="post.is_locale_fallback && !isPreview" class="mx-auto mb-6 max-w-4xl rounded-lg border border-air-orange/40 bg-air-orange/10 px-4 py-3 text-sm leading-relaxed text-readable-orange" role="status">
                 {{ lx('fallback_notice', { requested: languageName(uiLocale), content: languageName(post.content_locale) }) }}
             </div>
 
@@ -165,7 +165,7 @@ const categoryHref = computed(() => props.post.blog_category?.slug
                 </nav>
 
                 <div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-secondary">
-                    <span class="rounded-full border border-air-blue/35 bg-air-blue/10 px-3 py-1 font-bold text-air-blue">
+                    <span class="rounded-full border border-air-blue/35 bg-air-blue/10 px-3 py-1 font-bold text-readable-accent">
                         {{ lx('article_language') }}: {{ languageName(post.content_locale) }}
                     </span>
                     <span v-if="post.category" class="rounded-full border border-border px-3 py-1">{{ post.category }}</span>
@@ -182,7 +182,7 @@ const categoryHref = computed(() => props.post.blog_category?.slug
                         :href="translation.url"
                         :hreflang="translation.locale"
                         class="rounded-full border px-3 py-1 text-xs font-bold uppercase"
-                        :class="translation.locale === post.content_locale ? 'border-air-blue bg-air-blue/15 text-air-blue' : 'border-border text-secondary hover:text-primary'"
+                        :class="translation.locale === post.content_locale ? 'border-air-blue bg-air-blue/15 text-readable-accent' : 'border-border text-secondary hover:text-primary'"
                     >
                         {{ translation.locale }}
                     </Link>
@@ -205,7 +205,7 @@ const categoryHref = computed(() => props.post.blog_category?.slug
                         <p class="text-xs text-secondary">{{ related.blog_category?.name || related.category }}</p>
                         <h3 class="mt-2 text-base font-bold text-primary">{{ related.title }}</h3>
                         <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-secondary">{{ related.excerpt }}</p>
-                        <Link :href="route('guest.blog.show', related.slug)" class="mt-4 inline-flex text-sm font-semibold text-air-blue hover:underline">
+                        <Link :href="route('guest.blog.show', related.slug)" class="mt-4 inline-flex text-sm font-semibold text-readable-accent hover:underline">
                             {{ tx('Lesen') }}
                         </Link>
                     </article>

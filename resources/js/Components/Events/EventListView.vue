@@ -49,7 +49,7 @@ defineProps({
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
                             <Link :href="route('auth.events.show', event.id)"
-                                class="line-clamp-2 text-base font-bold text-primary transition group-hover:text-buttonPrimary hover:underline">
+                                class="line-clamp-2 text-base font-bold text-primary transition group-hover:text-readable-accent hover:underline">
                                 <span>{{ event.title }}</span>
                             </Link>
 
@@ -64,7 +64,7 @@ defineProps({
                     </div>
 
                     <div class="mt-3 flex flex-wrap gap-2">
-                        <span class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-buttonPrimary">
+                        <span class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-readable-accent">
                             {{ $t(typeLabels[event.type] || event.type) }}
                         </span>
                         <span class="rounded-full bg-inputBg px-2 py-1 text-xs font-semibold text-secondary">
@@ -76,10 +76,10 @@ defineProps({
                         <span v-if="hasParticipantLimit(event)" class="rounded-full bg-inputBg px-2 py-1 text-xs font-semibold text-secondary">
                             Max. {{ event.max_participants }}
                         </span>
-                        <span v-if="event.can_update" class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-buttonPrimary">
+                        <span v-if="event.can_update" class="rounded-full bg-buttonPrimary/10 px-2 py-1 text-xs font-semibold text-readable-accent">
                             Bearbeitbar
                         </span>
-                        <span v-if="event.status === 'cancelled'" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-error">
+                        <span v-if="event.status === 'cancelled'" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red">
                             Abgesagt
                         </span>
                     </div>
@@ -94,7 +94,7 @@ defineProps({
                         </p>
 
                         <p class="flex items-center gap-1 text-sm text-secondary">
-                            <i class="las la-map-marker-alt text-base text-buttonPrimary"></i>
+                            <i class="las la-map-marker-alt text-base text-readable-accent"></i>
                             <span class="truncate">{{ event.location || 'Keine Eingabe' }}</span>
                         </p>
                     </div>

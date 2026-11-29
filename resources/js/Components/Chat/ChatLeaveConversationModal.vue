@@ -44,7 +44,7 @@ defineEmits(['close', 'confirm'])
                     <input
                         v-model="leaveConversationForm.delete_conversation"
                         type="checkbox"
-                        class="mt-1 rounded border-border text-buttonPrimary focus:ring-buttonPrimary"
+                        class="mt-1 rounded border-border text-readable-accent focus:ring-buttonPrimary"
                     >
                     <span>
                         {{ tx('chat.ui.delete_group_hint') }}

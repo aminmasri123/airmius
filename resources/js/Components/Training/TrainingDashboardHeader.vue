@@ -59,7 +59,7 @@ const emit = defineEmits([
         <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
             <div class="space-y-2.5 sm:space-y-3">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="rounded-full border border-air-blue/40 bg-air-blue/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-air-blue">
+                    <span class="rounded-full border border-air-blue/40 bg-air-blue/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-readable-accent">
                         Training Hub
                     </span>
                     <span class="hidden rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary sm:inline-flex">
@@ -76,11 +76,11 @@ const emit = defineEmits([
                             <i :class="sportIcon(nextTrainingItem.sport_type)" class="text-lg sm:text-xl"></i>
                         </span>
                         <div class="min-w-0 flex-1">
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-air-blue">Nächstes Training</p>
+                            <p class="text-[11px] font-semibold uppercase tracking-wide text-readable-accent">Nächstes Training</p>
                             <p class="truncate text-sm font-semibold text-primary">{{ nextTrainingItem.title }}</p>
                             <p class="truncate text-xs text-secondary">{{ nextTrainingItem.plan.title }} · {{ formatDate(nextTrainingItem.scheduled_at) }} {{ formatTime(nextTrainingItem.scheduled_at) }}</p>
                         </div>
-                        <button type="button" class="hidden rounded-xl border border-success/40 px-3 py-2 text-xs font-semibold text-success hover:bg-success/10 sm:inline-flex" @click="emit('document-plan-item', nextTrainingItem)">
+                        <button type="button" class="hidden rounded-xl border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald hover:bg-success/10 sm:inline-flex" @click="emit('document-plan-item', nextTrainingItem)">
                             Starten
                         </button>
                     </div>
@@ -90,7 +90,7 @@ const emit = defineEmits([
                         <i class="las la-plus-circle text-lg"></i>
                         Plan erstellen
                     </button>
-                    <button type="button" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-air-blue/50 bg-air-blue/10 px-3 py-2 text-sm font-semibold text-air-blue hover:bg-air-blue/15 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-11 sm:px-4" :disabled="!aiTrainingPlanAvailable" @click="emit('open-ai-training-plan-modal')">
+                    <button type="button" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-air-blue/50 bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent hover:bg-air-blue/15 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-11 sm:px-4" :disabled="!aiTrainingPlanAvailable" @click="emit('open-ai-training-plan-modal')">
                         <i class="las la-magic text-lg"></i>
                         KI-Plan
                     </button>
@@ -101,7 +101,7 @@ const emit = defineEmits([
                 </div>
                 <div v-if="!nextTrainingItem" class="rounded-xl border border-border bg-inputBg/50 px-3 py-2.5 sm:rounded-2xl sm:p-3">
                     <div class="flex items-center gap-3">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-air-blue sm:h-11 sm:w-11 sm:rounded-2xl">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-readable-accent sm:h-11 sm:w-11 sm:rounded-2xl">
                             <i class="las la-calendar-plus text-lg sm:text-xl"></i>
                         </span>
                         <div class="min-w-0">

@@ -79,7 +79,7 @@ defineEmits(['remove-point'])
 
     <div
         v-if="currentLocationPoint"
-        class="absolute z-40 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-white shadow-lg"
+        class="absolute z-40 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-on-accent shadow-lg"
         :style="markerStyle(currentLocationPoint)"
         :title="currentLocationPoint.name"
         @pointerdown.stop
@@ -104,8 +104,8 @@ defineEmits(['remove-point'])
         :key="`${point.kind}-${index}-${point.latitude}-${point.longitude}`"
         class="absolute z-30 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-card text-xs font-bold shadow"
         :class="{
-            'bg-blue-500 text-white': point.kind === 'route',
-            'bg-emerald-500 text-white': point.kind === 'track',
+            'bg-blue-500 text-black': point.kind === 'route',
+            'bg-emerald-500 text-black': point.kind === 'track',
             'bg-amber-400 text-slate-950': point.kind === 'place',
         }"
         :style="markerStyle(point)"
@@ -115,7 +115,7 @@ defineEmits(['remove-point'])
         <button
             v-if="point.removable"
             type="button"
-            class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-card bg-red-500 text-[10px] leading-none text-white shadow hover:bg-red-600"
+            class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-card bg-red-500 text-[10px] leading-none text-black shadow hover:bg-red-600 hover:text-white"
             :aria-label="$t('sport_map.map_status.remove_point')"
             @click.stop="$emit('remove-point', point)"
             @pointerdown.stop

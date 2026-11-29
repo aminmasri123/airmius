@@ -75,17 +75,17 @@ const emit = defineEmits([
 
     <section v-if="showAccountShop" class="grid gap-5 lg:grid-cols-3">
         <article v-for="plan in accountPlans" :key="plan.id" class="surface-card flex flex-col p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Konto-Abo</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Konto-Abo</p>
             <div class="mt-1 flex items-start justify-between gap-3">
                 <h2 class="text-lg font-semibold text-primary">{{ plan.name }}</h2>
-                <span v-if="plan.is_owned" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">Aktiv</span>
-                <span v-else-if="plan.badge" class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">{{ plan.badge }}</span>
+                <span v-if="plan.is_owned" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">Aktiv</span>
+                <span v-else-if="plan.badge" class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">{{ plan.badge }}</span>
             </div>
             <p class="mt-2 flex-1 text-sm text-secondary">{{ plan.description }}</p>
             <p class="mt-4 text-2xl font-bold text-primary">{{ formatMoney(plan.monthly_price_cents, plan.currency) }}</p>
             <p class="text-sm text-secondary">{{ plan.monthly_price_cents ? 'pro Monat' : 'kostenlos' }}</p>
             <p v-if="plan.yearly_price_cents" class="mt-1 text-xs text-secondary">{{ formatMoney(plan.yearly_price_cents, plan.currency) }} pro Jahr</p>
-            <p v-if="plan.localized_price" class="mt-1 text-xs text-air-blue">Lokaler Preis für {{ plan.pricing_country }}</p>
+            <p v-if="plan.localized_price" class="mt-1 text-xs text-readable-accent">Lokaler Preis für {{ plan.pricing_country }}</p>
             <dl class="mt-4 border-t border-border pt-3 text-sm text-secondary">
                 <div class="flex justify-between gap-3">
                     <dt>Speicher</dt>
@@ -94,11 +94,11 @@ const emit = defineEmits([
             </dl>
             <ul class="mt-4 flex-1 space-y-2 text-sm text-secondary">
                 <li v-for="feature in plan.features" :key="feature" class="flex gap-2">
-                    <i class="las la-check mt-0.5 text-success"></i>
+                    <i class="las la-check mt-0.5 text-readable-emerald"></i>
                     <span>{{ feature }}</span>
                 </li>
             </ul>
-            <div v-if="plan.is_owned" class="mt-5 rounded-lg border border-success/30 bg-success/10 px-4 py-2 text-center text-sm font-semibold text-success">
+            <div v-if="plan.is_owned" class="mt-5 rounded-lg border border-success/30 bg-success/10 px-4 py-2 text-center text-sm font-semibold text-readable-emerald">
                 Du besitzt diesen Plan
             </div>
             <div v-else-if="!plan.monthly_price_cents" class="mt-5 rounded-lg border border-border px-4 py-2 text-center text-sm font-semibold text-primary">
@@ -148,7 +148,7 @@ const emit = defineEmits([
                 <div class="aspect-[4/3] bg-inputBg">
                     <img v-if="product.image_url" :src="product.image_url" :alt="product.title" width="480" height="360" loading="lazy" decoding="async" class="h-full w-full object-cover" />
                     <div v-else class="flex h-full items-center justify-center">
-                        <i class="las la-store text-5xl text-air-blue"></i>
+                        <i class="las la-store text-5xl text-readable-accent"></i>
                     </div>
                 </div>
                 <div class="p-4">
@@ -180,7 +180,7 @@ const emit = defineEmits([
                 <p class="text-xs uppercase text-secondary">{{ plan.items_per_box }} Teile pro Box</p>
                 <h3 class="mt-1 font-semibold text-primary">{{ plan.name }}</h3>
                 <p class="mt-2 min-h-12 text-sm text-secondary">{{ plan.description }}</p>
-                <p v-if="plan.sponsor" class="mt-2 text-xs font-semibold text-air-blue">Subventioniert von {{ plan.sponsor.name }}</p>
+                <p v-if="plan.sponsor" class="mt-2 text-xs font-semibold text-readable-accent">Subventioniert von {{ plan.sponsor.name }}</p>
                 <div class="mt-4 flex items-center justify-between gap-3">
                     <div>
                         <span class="text-lg font-bold text-primary">{{ formatMoney(plan.effective_monthly_price_cents, plan.currency) }}</span>

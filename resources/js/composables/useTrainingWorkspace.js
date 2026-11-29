@@ -1014,9 +1014,9 @@ export function useTrainingWorkspace(props) {
     }
 
     const itemStatusClass = (item) => {
-        if (item.log_statuses?.some((log) => log.status === 'completed')) return 'bg-success/10 text-success'
-        if (item.log_statuses?.some((log) => log.status === 'missed')) return 'bg-danger/10 text-danger'
-        if (item.scheduled_at && new Date(item.scheduled_at) < new Date()) return 'bg-warning/10 text-warning'
+        if (item.log_statuses?.some((log) => log.status === 'completed')) return 'bg-success/10 text-readable-emerald'
+        if (item.log_statuses?.some((log) => log.status === 'missed')) return 'bg-danger/10 text-readable-red'
+        if (item.scheduled_at && new Date(item.scheduled_at) < new Date()) return 'bg-warning/10 text-readable-amber'
 
         return 'bg-muted text-secondary'
     }

@@ -83,15 +83,15 @@ onMounted(() => load())
             <h3 class="text-lg font-bold">{{ project?.project_title || `${w('Agenturauftrag')} #${projectId}` }}</h3>
             <button type="button" class="rounded-lg border border-border px-4 py-2" :disabled="busy" @click="load()">{{ w('Aktualisieren') }}</button>
         </div>
-        <p v-if="error" role="alert" class="text-error">{{ error }}</p>
-        <a v-if="confirmIdentity" :href="route('password.confirm')" target="_blank" rel="noopener" class="text-air-blue underline">{{ w('Identität bestätigen, dann Nachricht erneut senden') }}</a>
+        <p v-if="error" role="alert" class="text-readable-red">{{ error }}</p>
+        <a v-if="confirmIdentity" :href="route('password.confirm')" target="_blank" rel="noopener" class="text-readable-accent underline">{{ w('Identität bestätigen, dann Nachricht erneut senden') }}</a>
         <template v-if="project">
-            <p class="font-semibold text-air-blue">{{ w(statuses[project.status] || project.status) }}</p>
+            <p class="font-semibold text-readable-accent">{{ w(statuses[project.status] || project.status) }}</p>
             <p v-if="project.withdrawn_at" class="text-secondary">{{ w('Zurückgezogen') }} · {{ date(project.withdrawn_at) }}</p>
             <div class="flex flex-wrap gap-3">
                 <button v-if="project.can_edit" type="button" :disabled="busy" class="rounded-lg border border-border px-4 py-2" @click="edit">{{ w('Anfrage bearbeiten') }}</button>
                 <button v-if="project.status === 'draft' && project.can_edit" type="button" :disabled="busy" class="rounded-lg border border-border px-4 py-2" @click="change('update', { status: 'new' })">{{ w('Anfrage absenden') }}</button>
-                <button v-if="project.can_withdraw" type="button" :disabled="busy" class="rounded-lg border border-border px-4 py-2 text-error" @click="withdraw">{{ w('Anfrage zurückziehen') }}</button>
+                <button v-if="project.can_withdraw" type="button" :disabled="busy" class="rounded-lg border border-border px-4 py-2 text-readable-red" @click="withdraw">{{ w('Anfrage zurückziehen') }}</button>
             </div>
             <p v-if="!project.can_edit" class="text-sm text-secondary">{{ w('Die Anfrage ist für Änderungen gesperrt. Rückfragen sind über die Kommentare möglich, solange das Projekt offen ist.') }}</p>
             <form v-if="editing" class="space-y-4 rounded-lg border border-border p-4" @submit.prevent="save">
@@ -113,7 +113,7 @@ onMounted(() => load())
             </dl>
             <div v-if="project.inspiration_urls?.length" class="space-y-3">
                 <h4 class="font-semibold">{{ w('Inspirationswebsites') }}</h4>
-                <template v-for="url in project.inspiration_urls" :key="url"><a v-if="safeLink(url)" :href="url" target="_blank" rel="noopener noreferrer" class="block break-all text-air-blue underline">{{ url }}</a></template>
+                <template v-for="url in project.inspiration_urls" :key="url"><a v-if="safeLink(url)" :href="url" target="_blank" rel="noopener noreferrer" class="block break-all text-readable-accent underline">{{ url }}</a></template>
             </div>
             <div class="space-y-4 border-t border-border pt-6">
                 <h4 class="font-semibold">{{ w('Fragen und Kommentare') }}</h4>
@@ -128,7 +128,7 @@ onMounted(() => load())
                 <article v-for="message in messages" :key="message.id" class="space-y-2 rounded-lg border border-border p-4">
                     <p class="text-sm font-semibold">{{ message.author || w('Projektteam') }} · {{ date(message.created_at) }}</p>
                     <p class="whitespace-pre-wrap break-words">{{ message.kind === 'status' ? `${w('Status geändert')}: ${w(statuses[message.status] || message.status)}` : message.kind === 'updated' ? w('Anfrage bearbeitet') : message.body }}</p>
-                    <a v-for="file in message.attachments" :key="file.id" :href="file.download_url" target="_blank" rel="noopener noreferrer" class="block break-all text-air-blue underline">{{ file.name }} ({{ Math.ceil(file.size / 1024) }} KB)</a>
+                    <a v-for="file in message.attachments" :key="file.id" :href="file.download_url" target="_blank" rel="noopener noreferrer" class="block break-all text-readable-accent underline">{{ file.name }} ({{ Math.ceil(file.size / 1024) }} KB)</a>
                 </article>
                 <button v-if="page < lastPage" type="button" :disabled="busy" class="rounded-lg border border-border px-4 py-2" @click="load(true)">{{ w('Ältere Einträge laden') }}</button>
             </div>

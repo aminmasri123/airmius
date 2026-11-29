@@ -196,18 +196,18 @@ onMounted(load)
             <div class="bg-gradient-to-br from-air-blue/15 via-card to-air-green/10 p-6 sm:p-9">
                 <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <p class="text-xs font-black uppercase tracking-[0.2em] text-air-blue">{{ t('challenges.eyebrow') }}</p>
+                        <p class="text-xs font-black uppercase tracking-[0.2em] text-readable-accent">{{ t('challenges.eyebrow') }}</p>
                         <h1 class="mt-2 text-4xl font-black tracking-tight text-primary">{{ t('challenges.title') }}</h1>
                         <p class="mt-3 max-w-2xl text-sm leading-6 text-secondary">{{ t('challenges.intro') }}</p>
                     </div>
-                    <button class="inline-flex items-center justify-center gap-2 rounded-2xl bg-air-blue px-5 py-3 font-black text-white shadow-lg shadow-air-blue/20" @click="showCreate = !showCreate">
+                    <button class="inline-flex items-center justify-center gap-2 rounded-2xl bg-air-blue px-5 py-3 font-black text-on-accent shadow-lg shadow-air-blue/20" @click="showCreate = !showCreate">
                         <i class="las" :class="showCreate ? 'la-times' : 'la-plus'"></i>{{ showCreate ? t('challenges.actions.close') : t('challenges.actions.create') }}
                     </button>
                 </div>
             </div>
         </section>
 
-        <p v-if="error" class="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-semibold text-red-700">{{ error }}</p>
+        <p v-if="error" class="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-semibold text-readable-red">{{ error }}</p>
 
         <form v-if="showCreate" class="rounded-[28px] border border-border bg-card p-5 shadow-sm sm:p-7" @submit.prevent="createChallenge">
             <h2 class="text-xl font-black text-primary">{{ form.id ? tx('challenges.actions.edit', 'Bearbeiten') : t('challenges.form.title') }}</h2>
@@ -229,25 +229,25 @@ onMounted(load)
             <div v-if="meta.friends?.length" class="mt-5">
                 <p class="text-sm font-black text-primary">{{ t('challenges.form.invite_friends') }}</p>
                 <div class="mt-2 flex flex-wrap gap-2">
-                    <label v-for="friend in meta.friends" :key="friend.id" class="flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm text-secondary"><input v-model="form.invitee_ids" type="checkbox" :value="friend.id" class="rounded border-border text-air-blue" />{{ friend.name }}</label>
+                    <label v-for="friend in meta.friends" :key="friend.id" class="flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm text-secondary"><input v-model="form.invitee_ids" type="checkbox" :value="friend.id" class="rounded border-border text-readable-accent" />{{ friend.name }}</label>
                 </div>
             </div>
-            <div class="mt-6 flex justify-end gap-3"><button type="button" class="rounded-2xl border border-border px-6 py-3 font-black text-secondary" @click="showCreate = false; resetForm()">{{ t('challenges.actions.close') }}</button><button :disabled="saving" class="rounded-2xl bg-air-blue px-6 py-3 font-black text-white disabled:opacity-50">{{ saving ? t('challenges.actions.publishing') : (form.status === 'draft' ? tx('challenges.states.draft', 'Entwurf') : t('challenges.actions.publish')) }}</button></div>
+            <div class="mt-6 flex justify-end gap-3"><button type="button" class="rounded-2xl border border-border px-6 py-3 font-black text-secondary" @click="showCreate = false; resetForm()">{{ t('challenges.actions.close') }}</button><button :disabled="saving" class="rounded-2xl bg-air-blue px-6 py-3 font-black text-on-accent disabled:opacity-50">{{ saving ? t('challenges.actions.publishing') : (form.status === 'draft' ? tx('challenges.states.draft', 'Entwurf') : t('challenges.actions.publish')) }}</button></div>
         </form>
 
         <div class="flex gap-2 overflow-x-auto pb-1">
-            <button v-for="item in filterOptions" :key="item[0]" class="whitespace-nowrap rounded-full border px-4 py-2 text-sm font-bold" :class="filter === item[0] ? 'border-air-blue bg-air-blue text-white' : 'border-border bg-card text-secondary'" @click="filter = item[0]">{{ item[1] }}</button>
+            <button v-for="item in filterOptions" :key="item[0]" class="whitespace-nowrap rounded-full border px-4 py-2 text-sm font-bold" :class="filter === item[0] ? 'border-air-blue bg-air-blue text-on-accent' : 'border-border bg-card text-secondary'" @click="filter = item[0]">{{ item[1] }}</button>
         </div>
 
         <div v-if="loading" class="rounded-2xl border border-border bg-card p-8 text-center text-secondary">{{ t('challenges.loading') }}</div>
-        <div v-else-if="!visibleChallenges.length" class="rounded-2xl border border-dashed border-border bg-card p-10 text-center"><i class="las la-flag-checkered text-4xl text-air-blue"></i><p class="mt-3 font-bold text-primary">{{ t('challenges.empty') }}</p></div>
+        <div v-else-if="!visibleChallenges.length" class="rounded-2xl border border-dashed border-border bg-card p-10 text-center"><i class="las la-flag-checkered text-4xl text-readable-accent"></i><p class="mt-3 font-bold text-primary">{{ t('challenges.empty') }}</p></div>
 
         <div class="grid gap-5 lg:grid-cols-2">
             <article v-for="challenge in visibleChallenges" :key="challenge.id" class="overflow-hidden rounded-[26px] border border-border bg-card shadow-sm">
                 <div class="p-5 sm:p-6">
                     <div class="flex items-start justify-between gap-4">
-                        <div><div class="flex flex-wrap gap-2"><span class="rounded-full bg-air-blue/10 px-2.5 py-1 text-xs font-black text-air-blue">{{ visibilityLabels[challenge.visibility] }}</span><span class="rounded-full bg-inputBg px-2.5 py-1 text-xs font-bold text-secondary">{{ stateLabels[challenge.state] }}</span></div><h2 class="mt-3 text-xl font-black text-primary">{{ challenge.title }}</h2><p class="mt-1 text-xs text-secondary">{{ t('challenges.created_by', { name: challenge.creator?.name }) }} · {{ formatDate(challenge.starts_on) }}–{{ formatDate(challenge.ends_on) }}</p></div>
-                        <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-air-green/10 text-2xl text-air-green"><i class="las la-flag-checkered"></i></span>
+                        <div><div class="flex flex-wrap gap-2"><span class="rounded-full bg-air-blue/10 px-2.5 py-1 text-xs font-black text-readable-accent">{{ visibilityLabels[challenge.visibility] }}</span><span class="rounded-full bg-inputBg px-2.5 py-1 text-xs font-bold text-secondary">{{ stateLabels[challenge.state] }}</span></div><h2 class="mt-3 text-xl font-black text-primary">{{ challenge.title }}</h2><p class="mt-1 text-xs text-secondary">{{ t('challenges.created_by', { name: challenge.creator?.name }) }} · {{ formatDate(challenge.starts_on) }}–{{ formatDate(challenge.ends_on) }}</p></div>
+                        <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-air-green/10 text-2xl text-readable-emerald"><i class="las la-flag-checkered"></i></span>
                     </div>
                     <p v-if="challenge.description" class="mt-4 line-clamp-3 text-sm leading-6 text-secondary">{{ challenge.description }}</p>
                     <div class="mt-4 rounded-2xl bg-inputBg p-4"><p class="text-xs font-bold uppercase tracking-wide text-secondary">{{ t('challenges.goal_heading', { frequency: frequencyLabels[challenge.frequency] }) }}</p><p class="mt-1 text-2xl font-black text-primary">{{ challenge.target_value }} {{ challenge.unit }}</p></div>
@@ -258,22 +258,22 @@ onMounted(load)
                     </div>
 
                     <div v-if="challenge.my_participation?.status === 'pending'" class="mt-5 flex gap-2"><button class="flex-1 rounded-xl bg-air-green px-4 py-2.5 font-black text-white" @click="action(challenge, 'put', '/invitation', { status: 'accepted' })">{{ t('challenges.actions.accept') }}</button><button class="rounded-xl border border-border px-4 py-2.5 font-bold text-secondary" @click="action(challenge, 'put', '/invitation', { status: 'declined' })">{{ t('challenges.actions.decline') }}</button></div>
-                    <button v-else-if="challenge.can_join" class="mt-5 w-full rounded-xl bg-air-blue px-4 py-2.5 font-black text-white" @click="action(challenge, 'post', '/join')">{{ t('challenges.actions.join') }}</button>
+                    <button v-else-if="challenge.can_join" class="mt-5 w-full rounded-xl bg-air-blue px-4 py-2.5 font-black text-on-accent" @click="action(challenge, 'post', '/join')">{{ t('challenges.actions.join') }}</button>
 
                     <div v-if="challenge.can_checkin" class="mt-5 rounded-2xl border p-4" :class="isDoneToday(challenge) ? 'border-air-green/40 bg-air-green/5' : 'border-border'">
-                        <div class="flex items-center justify-between"><p class="font-black text-primary">{{ t('challenges.today') }}</p><span v-if="isDoneToday(challenge)" class="font-black text-air-green"><i class="las la-check-circle"></i> {{ t('challenges.completed') }}</span></div>
+                        <div class="flex items-center justify-between"><p class="font-black text-primary">{{ t('challenges.today') }}</p><span v-if="isDoneToday(challenge)" class="font-black text-readable-emerald"><i class="las la-check-circle"></i> {{ t('challenges.completed') }}</span></div>
                         <div class="mt-3 flex gap-2"><input v-model="values[challenge.id]" type="number" min="0" step="0.01" :placeholder="t('challenges.value_placeholder', { unit: challenge.unit })" class="min-w-0 flex-1 rounded-xl border-border bg-card text-sm text-primary" /><button class="rounded-xl bg-air-green px-4 font-black text-white" @click="checkin(challenge, true)"><i class="las la-check"></i></button><button v-if="isDoneToday(challenge)" class="rounded-xl border border-border px-3 text-secondary" :title="t('challenges.actions.remove_checkin')" @click="checkin(challenge, false)"><i class="las la-undo"></i></button></div>
                     </div>
 
-                    <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><span class="text-xs font-bold text-secondary"><i class="las la-users"></i> {{ challenge.participants_count }} · <i class="las la-comments"></i> {{ challenge.comments_count }}</span><div class="flex flex-wrap gap-3"><button v-if="challenge.can_edit" class="text-sm font-black text-air-blue" @click="editChallenge(challenge)">{{ tx('challenges.actions.edit', 'Bearbeiten') }}</button><button class="text-sm font-black text-air-blue" @click="openDetails(challenge)">{{ expanded === challenge.id ? t('challenges.actions.less') : t('challenges.actions.details') }}</button></div></div>
+                    <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><span class="text-xs font-bold text-secondary"><i class="las la-users"></i> {{ challenge.participants_count }} · <i class="las la-comments"></i> {{ challenge.comments_count }}</span><div class="flex flex-wrap gap-3"><button v-if="challenge.can_edit" class="text-sm font-black text-readable-accent" @click="editChallenge(challenge)">{{ tx('challenges.actions.edit', 'Bearbeiten') }}</button><button class="text-sm font-black text-readable-accent" @click="openDetails(challenge)">{{ expanded === challenge.id ? t('challenges.actions.less') : t('challenges.actions.details') }}</button></div></div>
                 </div>
 
                 <div v-if="expanded === challenge.id" class="border-t border-border bg-inputBg/40 p-5 sm:p-6">
                     <h3 class="font-black text-primary">{{ t('challenges.participants') }}</h3><div class="mt-2 flex flex-wrap gap-2"><span v-for="participant in details[challenge.id]?.participants || challenge.participants" :key="participant.id" class="rounded-full bg-card px-3 py-1.5 text-xs font-bold text-secondary">{{ participant.user?.name }} · {{ t(`challenges.participant_states.${participant.status}`) }}</span></div>
                     <h3 class="mt-5 font-black text-primary">{{ t('challenges.comments') }}</h3>
                     <div class="mt-3 max-h-64 space-y-3 overflow-y-auto"><div v-for="comment in comments[challenge.id] || []" :key="comment.id" class="rounded-2xl bg-card p-3"><div class="flex justify-between gap-3"><p class="text-sm font-black text-primary">{{ comment.user?.name }}</p><span class="text-[11px] text-secondary">{{ formatTime(comment.created_at) }}</span></div><p class="mt-1 text-sm text-secondary">{{ comment.content }}</p></div><p v-if="!(comments[challenge.id] || []).length" class="text-sm text-secondary">{{ t('challenges.no_comments') }}</p></div>
-                    <form v-if="challenge.can_comment" class="mt-3 flex gap-2" @submit.prevent="addComment(challenge)"><input v-model="commentDrafts[challenge.id]" maxlength="1500" :placeholder="t('challenges.comment_placeholder')" class="min-w-0 flex-1 rounded-xl border-border bg-card text-sm text-primary" /><button class="rounded-xl bg-air-blue px-4 font-black text-white"><i class="las la-paper-plane"></i></button></form>
-                    <div class="mt-5 flex flex-wrap gap-3"><button v-if="challenge.can_cancel && challenge.status !== 'cancelled'" class="text-xs font-bold text-red-600" @click="action(challenge, 'post', '/cancel')">{{ t('challenges.actions.cancel') }}</button><button v-if="challenge.can_delete" class="text-xs font-bold text-red-600" @click="action(challenge, 'delete', '')">{{ tx('challenges.actions.delete', 'Löschen') }}</button></div>
+                    <form v-if="challenge.can_comment" class="mt-3 flex gap-2" @submit.prevent="addComment(challenge)"><input v-model="commentDrafts[challenge.id]" maxlength="1500" :placeholder="t('challenges.comment_placeholder')" class="min-w-0 flex-1 rounded-xl border-border bg-card text-sm text-primary" /><button class="rounded-xl bg-air-blue px-4 font-black text-on-accent"><i class="las la-paper-plane"></i></button></form>
+                    <div class="mt-5 flex flex-wrap gap-3"><button v-if="challenge.can_cancel && challenge.status !== 'cancelled'" class="text-xs font-bold text-readable-red" @click="action(challenge, 'post', '/cancel')">{{ t('challenges.actions.cancel') }}</button><button v-if="challenge.can_delete" class="text-xs font-bold text-readable-red" @click="action(challenge, 'delete', '')">{{ tx('challenges.actions.delete', 'Löschen') }}</button></div>
                 </div>
             </article>
         </div>

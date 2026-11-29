@@ -93,7 +93,7 @@ const visibilityName = computed(() => visibilityLabel(props.visibilities, props.
                     <button
                         v-if="member.can_remove"
                         type="button"
-                        class="text-error hover:text-error/80"
+                        class="text-readable-red hover:text-error/80"
                         :aria-label="`${member.name} entfernen`"
                         @click="emit('remove-member', ride, member)"
                     >
@@ -135,7 +135,7 @@ const visibilityName = computed(() => visibilityLabel(props.visibilities, props.
                                 <i class="las la-check" aria-hidden="true"></i>
                                 Annehmen
                             </button>
-                            <button class="inline-flex items-center gap-1 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-error" @click="emit('reject', ride, request)">
+                            <button class="inline-flex items-center gap-1 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="emit('reject', ride, request)">
                                 <i class="las la-times" aria-hidden="true"></i>
                                 Ablehnen
                             </button>
@@ -166,7 +166,7 @@ const visibilityName = computed(() => visibilityLabel(props.visibilities, props.
             </button>
             <button
                 v-else-if="ride.has_pending_request"
-                class="inline-flex items-center gap-2 rounded-lg border border-air-blue/40 px-4 py-2 text-sm font-semibold text-air-blue"
+                class="inline-flex items-center gap-2 rounded-lg border border-air-blue/40 px-4 py-2 text-sm font-semibold text-readable-accent"
                 type="button"
                 @click="emit('leave', ride)"
             >
@@ -193,7 +193,7 @@ const visibilityName = computed(() => visibilityLabel(props.visibilities, props.
             </button>
             <button
                 v-if="ride.can_delete"
-                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                 @click="emit('delete', ride)"
             >
                 Löschen

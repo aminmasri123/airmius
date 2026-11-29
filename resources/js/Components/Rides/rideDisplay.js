@@ -12,17 +12,17 @@ export const joinStateMeta = {
     driver: {
         icon: 'la-user-check',
         label: 'Eigene Fahrt',
-        statusClass: 'border border-air-blue/40 bg-air-blue/10 text-air-blue',
+        statusClass: 'border border-air-blue/40 bg-air-blue/10 text-readable-accent',
     },
     pending_request: {
         icon: 'la-hourglass-half',
         label: 'Anfrage offen',
-        statusClass: 'border border-air-blue/40 bg-air-blue/10 text-air-blue',
+        statusClass: 'border border-air-blue/40 bg-air-blue/10 text-readable-accent',
     },
     full: {
         icon: 'la-exclamation-triangle',
         label: 'Voll',
-        statusClass: 'border border-error/40 bg-error/10 text-error',
+        statusClass: 'border border-error/40 bg-error/10 text-readable-red',
     },
     past: {
         icon: 'la-calendar-times',
@@ -80,7 +80,7 @@ export const roleBadgeMeta = (ride) => {
         return {
             icon: 'la-steering-wheel',
             label: 'Fahrer',
-            className: 'border border-air-blue/40 bg-air-blue/10 text-air-blue',
+            className: 'border border-air-blue/40 bg-air-blue/10 text-readable-accent',
         }
     }
 
@@ -88,7 +88,7 @@ export const roleBadgeMeta = (ride) => {
         return {
             icon: 'la-check-circle',
             label: 'Dabei',
-            className: 'border border-success/40 bg-success/10 text-success',
+            className: 'border border-success/40 bg-success/10 text-readable-emerald',
         }
     }
 
@@ -96,7 +96,7 @@ export const roleBadgeMeta = (ride) => {
         return {
             icon: 'la-hourglass-half',
             label: 'Anfrage offen',
-            className: 'border border-air-blue/40 bg-air-blue/10 text-air-blue',
+            className: 'border border-air-blue/40 bg-air-blue/10 text-readable-accent',
         }
     }
 
@@ -142,7 +142,7 @@ export const seatBadgeMeta = (ride) => {
         return {
             icon: 'la-exclamation-circle',
             label: `${ride.participants_count}/${ride.seats} Plätze - Voll`,
-            className: 'border border-error/40 bg-error/10 text-error',
+            className: 'border border-error/40 bg-error/10 text-readable-red',
             hint: 'Diese Fahrgemeinschaft ist voll.',
         }
     }

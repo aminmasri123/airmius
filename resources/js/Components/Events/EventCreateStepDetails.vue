@@ -54,7 +54,7 @@ defineProps({
                 type="date"
             />
 
-            <div v-if="form.errors.recurrence_ends_at" class="mt-1 text-sm text-error">
+            <div v-if="form.errors.recurrence_ends_at" class="mt-1 text-sm text-readable-red">
                 {{ form.errors.recurrence_ends_at }}
             </div>
         </div>
@@ -80,7 +80,7 @@ defineProps({
                 </button>
             </div>
 
-            <div v-if="form.errors.recurrence_days" class="mt-1 text-sm text-error">
+            <div v-if="form.errors.recurrence_days" class="mt-1 text-sm text-readable-red">
                 {{ form.errors.recurrence_days }}
             </div>
 
@@ -172,7 +172,7 @@ defineProps({
                 Nur Zusagen zählen gegen diese Grenze. Vielleicht und Absagen bleiben möglich.
             </p>
 
-            <div v-if="form.errors.max_participants" class="mt-1 text-sm text-error">
+            <div v-if="form.errors.max_participants" class="mt-1 text-sm text-readable-red">
                 {{ form.errors.max_participants }}
             </div>
         </div>
@@ -183,7 +183,7 @@ defineProps({
             <input
                 v-model="form.uses_penalty_catalog"
                 type="checkbox"
-                class="mt-1 rounded border-border bg-card text-buttonPrimary focus:ring-buttonPrimary"
+                class="mt-1 rounded border-border bg-card text-readable-accent focus:ring-buttonPrimary"
                 :disabled="form.visibility !== 'private' || !form.team_id"
             />
 

@@ -280,21 +280,21 @@ onMounted(async () => {
         <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1" :lang="course.language" :dir="course.content_direction">
             <section class="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
                 <div>
-                    <Link :href="route('guest.e-learning')" class="text-sm font-semibold text-air-orange">{{ t('Zurück zur Lernplattform') }}</Link>
-                    <div v-if="course.is_locale_fallback" class="mt-5 rounded-lg border border-air-orange/40 bg-air-orange/10 px-4 py-3 text-sm leading-relaxed text-air-orange" role="status">
+                    <Link :href="route('guest.e-learning')" class="text-sm font-semibold text-readable-orange">{{ t('Zurück zur Lernplattform') }}</Link>
+                    <div v-if="course.is_locale_fallback" class="mt-5 rounded-lg border border-air-orange/40 bg-air-orange/10 px-4 py-3 text-sm leading-relaxed text-readable-orange" role="status">
                         {{ lx('fallback_notice', { language: lx(course.language) }) }}
                     </div>
                     <div class="mt-5 overflow-hidden rounded-xl border border-border bg-card">
                         <div class="flex aspect-[16/8] items-center justify-center bg-inputBg">
                             <img v-if="course.cover_image" :src="course.cover_image" :alt="course.title" loading="eager" decoding="async" fetchpriority="high" class="h-full w-full object-cover">
                             <div v-else class="text-center">
-                                <i class="las la-graduation-cap text-6xl text-air-orange"></i>
+                                <i class="las la-graduation-cap text-6xl text-readable-orange"></i>
                                 <p class="mt-2 text-sm font-semibold uppercase tracking-wide text-secondary">{{ t('Lernplattform') }}</p>
                             </div>
                         </div>
                         <div class="p-6">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="rounded-full bg-air-orange/10 px-3 py-1 text-xs font-bold text-air-orange">{{ course.category }}</span>
+                                <span class="rounded-full bg-air-orange/10 px-3 py-1 text-xs font-bold text-readable-orange">{{ course.category }}</span>
                                 <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ course.level }}</span>
                                 <span v-if="course.sport_type" class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ course.sport_type }}</span>
                                 <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold uppercase text-secondary">{{ course.language }}</span>
@@ -310,7 +310,7 @@ onMounted(async () => {
                                     :href="translation.url"
                                     :hreflang="translation.locale"
                                     class="rounded-full border px-3 py-1 text-xs font-semibold"
-                                    :class="translation.locale === course.language ? 'border-air-orange bg-air-orange/10 text-air-orange' : 'border-border text-secondary hover:bg-muted'"
+                                    :class="translation.locale === course.language ? 'border-air-orange bg-air-orange/10 text-readable-orange' : 'border-border text-secondary hover:bg-muted'"
                                     :aria-current="translation.locale === course.language ? 'page' : undefined"
                                 >
                                     {{ lx(translation.locale) }}
@@ -332,7 +332,7 @@ onMounted(async () => {
                             </div>
                             <div v-if="course.reviews_count" class="mt-4 flex flex-wrap items-center gap-2 text-sm text-secondary">
                                 <span class="font-bold text-primary">{{ course.average_rating }} / 5</span>
-                                <span class="text-air-orange">{{ t('5 Sterne Skala') }}</span>
+                                <span class="text-readable-orange">{{ t('5 Sterne Skala') }}</span>
                                 <span>{{ course.reviews_count }} Bewertungen</span>
                             </div>
                         </div>
@@ -343,7 +343,7 @@ onMounted(async () => {
                             <h2 class="text-lg font-bold text-primary">{{ t('Das lernst du') }}</h2>
                             <ul class="mt-4 space-y-3">
                                 <li v-for="goal in course.learning_goals" :key="goal" class="flex gap-2 text-sm text-secondary">
-                                    <i class="las la-check mt-0.5 text-air-orange"></i>
+                                    <i class="las la-check mt-0.5 text-readable-orange"></i>
                                     <span>{{ goal }}</span>
                                 </li>
                                 <li v-if="!course.learning_goals?.length" class="text-sm text-secondary">{{ t('Der Tutor hat noch keine Lernziele hinterlegt.') }}</li>
@@ -353,7 +353,7 @@ onMounted(async () => {
                             <h2 class="text-lg font-bold text-primary">{{ t('Warum dieser Kurs') }}</h2>
                             <ul class="mt-4 space-y-3">
                                 <li v-for="point in course.sales_points" :key="point" class="flex gap-2 text-sm text-secondary">
-                                    <i class="las la-star mt-0.5 text-air-blue"></i>
+                                    <i class="las la-star mt-0.5 text-readable-accent"></i>
                                     <span>{{ point }}</span>
                                 </li>
                             </ul>
@@ -362,7 +362,7 @@ onMounted(async () => {
                             <h2 class="text-lg font-bold text-primary">{{ t('Für wen ist der Kurs?') }}</h2>
                             <ul class="mt-4 space-y-3">
                                 <li v-for="group in course.target_groups" :key="group" class="flex gap-2 text-sm text-secondary">
-                                    <i class="las la-user-check mt-0.5 text-air-orange"></i>
+                                    <i class="las la-user-check mt-0.5 text-readable-orange"></i>
                                     <span>{{ group }}</span>
                                 </li>
                                 <li v-if="!course.target_groups?.length" class="text-sm text-secondary">{{ t('Geeignet für Sportler, Trainer und Teams mit Interesse am Thema.') }}</li>
@@ -412,8 +412,8 @@ onMounted(async () => {
                                             <p class="truncate font-semibold text-primary">{{ lesson.title }}</p>
                                             <p class="text-xs text-secondary">{{ lesson.type }} - {{ formatMinutes(lesson.duration_minutes) }}</p>
                                         </div>
-                                        <span v-if="lesson.completed" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">{{ t('Erledigt') }}</span>
-                                        <span v-else-if="lesson.drip_locked" class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-warning">{{ t('Ab') }} {{ formatDateTime(lesson.available_at) }}</span>
+                                        <span v-if="lesson.completed" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">{{ t('Erledigt') }}</span>
+                                        <span v-else-if="lesson.drip_locked" class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-readable-amber">{{ t('Ab') }} {{ formatDateTime(lesson.available_at) }}</span>
                                         <span v-else-if="lesson.is_preview || canUseLearningRoom" class="rounded-full bg-card px-2 py-1 text-xs font-semibold text-secondary">{{ t('Öffnen') }}</span>
                                         <i v-else class="las la-lock text-secondary"></i>
                                     </button>
@@ -431,7 +431,7 @@ onMounted(async () => {
                             <article v-for="review in course.reviews" :key="review.id" class="rounded-lg border border-border bg-bg p-4">
                                 <div class="flex items-center justify-between gap-3">
                                     <p class="font-semibold text-primary">{{ review.user?.name || 'Teilnehmer' }}</p>
-                                    <p class="text-sm font-bold text-air-orange">{{ review.rating }} / 5</p>
+                                    <p class="text-sm font-bold text-readable-orange">{{ review.rating }} / 5</p>
                                 </div>
                                 <p v-if="review.body" class="mt-2 text-sm leading-relaxed text-secondary">{{ review.body }}</p>
                             </article>
@@ -441,7 +441,7 @@ onMounted(async () => {
 
                 <aside class="space-y-5 lg:sticky lg:top-28 lg:self-start">
                     <article class="surface-card p-5">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-orange">{{ t('Tutor') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-orange">{{ t('Tutor') }}</p>
                         <div class="mt-3 flex items-center gap-3">
                             <img v-if="course.tutor?.profile_photo_path" :src="course.tutor.profile_photo_path" :alt="course.tutor.name" loading="lazy" decoding="async" class="h-12 w-12 rounded-full object-cover">
                             <div v-else class="flex h-12 w-12 items-center justify-center rounded-full bg-inputBg font-bold text-primary">
@@ -461,7 +461,7 @@ onMounted(async () => {
                         >
                             {{ accessRevoked ? t('Zugang entzogen') : enrolling ? t('Wird eingeschrieben…') : ctaLabel }}
                         </button>
-                        <p v-if="accessRevoked" class="mt-3 text-sm text-error">{{ t('Dein Kurszugang wurde entzogen. Bitte wende dich an die Kursleitung.') }}</p>
+                        <p v-if="accessRevoked" class="mt-3 text-sm text-readable-red">{{ t('Dein Kurszugang wurde entzogen. Bitte wende dich an die Kursleitung.') }}</p>
                         <p class="mt-3 text-xs text-secondary">
                             <span v-if="isPaidCourse && !canUseLearningRoom">
                                 {{ t('guest.learning.cta.price') }} {{ formatMoney(course.price_cents, course.currency) }}.
@@ -490,14 +490,14 @@ onMounted(async () => {
                                 </div>
                             </div>
                         </div>
-                        <div v-if="enrollment?.certificate" class="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
+                        <div v-if="enrollment?.certificate" class="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-readable-emerald">
                             <p class="font-bold">{{ t('Kurs abgeschlossen') }}</p>
                             <p class="mt-1 text-xs">{{ t('guest.learning.cta.certificate') }} {{ enrollment.certificate.code }}</p>
                             <div class="mt-3 flex flex-wrap gap-2">
-                                <a v-if="enrollment.certificate.download_url" :href="enrollment.certificate.download_url" class="inline-flex rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-success">
+                                <a v-if="enrollment.certificate.download_url" :href="enrollment.certificate.download_url" class="inline-flex rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald">
                                     {{ t('Zertifikat PDF') }}
                                 </a>
-                                <a v-if="enrollment.certificate.verify_url" :href="enrollment.certificate.verify_url" class="inline-flex rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-success">
+                                <a v-if="enrollment.certificate.verify_url" :href="enrollment.certificate.verify_url" class="inline-flex rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald">
                                     {{ t('Öffentlich prüfen') }}
                                 </a>
                             </div>
@@ -505,13 +505,13 @@ onMounted(async () => {
                         <div v-if="completionBadges.length" class="mt-4 rounded-lg border border-air-orange/30 bg-air-orange/10 p-3 text-sm text-primary" role="status">
                             <p class="font-bold">{{ t('Neuer Badge erhalten') }}</p>
                             <div v-for="award in completionBadges" :key="award.id" class="mt-2 flex items-start gap-2">
-                                <i :class="[award.badge?.icon || 'las la-graduation-cap', 'mt-0.5 text-xl text-air-orange']"></i>
+                                <i :class="[award.badge?.icon || 'las la-graduation-cap', 'mt-0.5 text-xl text-readable-orange']"></i>
                                 <div>
                                     <p class="font-semibold">{{ award.badge?.name }}</p>
                                     <p v-if="award.badge?.description" class="mt-1 text-xs text-secondary">{{ award.badge.description }}</p>
                                 </div>
                             </div>
-                            <Link :href="route('auth.badges.index')" class="mt-3 inline-flex rounded-lg border border-air-orange/40 px-3 py-2 text-xs font-semibold text-air-orange">
+                            <Link :href="route('auth.badges.index')" class="mt-3 inline-flex rounded-lg border border-air-orange/40 px-3 py-2 text-xs font-semibold text-readable-orange">
                                 {{ t('Meine Badges öffnen') }}
                             </Link>
                         </div>
@@ -557,7 +557,7 @@ onMounted(async () => {
                                     v-if="canTrackSelectedLesson"
                                     type="button"
                                     class="rounded-lg border px-4 py-2 text-sm font-semibold"
-                                    :class="selectedLesson.completed ? 'border-success/30 bg-success/10 text-success' : 'border-border text-primary hover:bg-muted'"
+                                    :class="selectedLesson.completed ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-border text-primary hover:bg-muted'"
                                     :disabled="selectedLesson.completed || lessonCompleting"
                                     :aria-busy="lessonCompleting"
                                     @click="completeLesson"
@@ -568,7 +568,7 @@ onMounted(async () => {
                                     v-if="completionNotice"
                                     role="status"
                                     class="rounded-lg border px-3 py-2 text-sm font-semibold"
-                                    :class="completionNotice.type === 'error' ? 'border-error/30 bg-error/10 text-error' : 'border-success/30 bg-success/10 text-success'"
+                                    :class="completionNotice.type === 'error' ? 'border-error/30 bg-error/10 text-readable-red' : 'border-success/30 bg-success/10 text-readable-emerald'"
                                 >
                                     {{ completionNotice.message }}
                                 </p>
@@ -585,14 +585,14 @@ onMounted(async () => {
                                     <article v-for="comment in selectedLesson.comments" :key="comment.id" class="rounded-lg border border-border bg-bg p-3">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <p class="text-sm font-semibold text-primary">{{ comment.user?.name || 'Teilnehmer' }}</p>
-                                            <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="comment.status === 'resolved' ? 'bg-success/10 text-success' : comment.status === 'answered' ? 'bg-air-blue/10 text-air-blue' : 'bg-warning/10 text-warning'">
+                                            <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="comment.status === 'resolved' ? 'bg-success/10 text-readable-emerald' : comment.status === 'answered' ? 'bg-air-blue/10 text-readable-accent' : 'bg-warning/10 text-readable-amber'">
                                                 {{ comment.status }}
                                             </span>
                                         </div>
                                         <p class="mt-2 text-sm leading-relaxed text-secondary">{{ comment.body }}</p>
                                         <div v-if="comment.replies?.length" class="mt-3 grid gap-2 border-l border-border pl-3">
                                             <div v-for="reply in comment.replies" :key="reply.id" class="rounded-lg bg-card p-3">
-                                                <p class="text-xs font-semibold text-air-blue">{{ reply.user?.name || 'Tutor' }}</p>
+                                                <p class="text-xs font-semibold text-readable-accent">{{ reply.user?.name || 'Tutor' }}</p>
                                                 <p class="mt-1 text-sm leading-relaxed text-secondary">{{ reply.body }}</p>
                                             </div>
                                         </div>
@@ -602,7 +602,7 @@ onMounted(async () => {
                                     {{ t('Das ist eine freigegebene Vorschau. Für Notizen und Kursfragen brauchst du Zugriff auf den Kurs.') }}
                                 </div>
                             </div>
-                            <div v-else-if="selectedLesson.drip_locked" class="mt-5 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-warning">
+                            <div v-else-if="selectedLesson.drip_locked" class="mt-5 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-readable-amber">
                                 {{ t('guest.learning.cta.lesson_unlock', { date: formatDateTime(selectedLesson.available_at) }) }}
                             </div>
                             <div v-else class="mt-5 rounded-lg border border-border bg-bg p-4 text-sm text-secondary">
@@ -625,19 +625,19 @@ onMounted(async () => {
                                         <p class="font-semibold text-primary">{{ quiz.title }}</p>
                                         <p v-if="quiz.description" class="mt-1 text-sm text-secondary">{{ quiz.description }}</p>
                                     </div>
-                                    <span v-if="quiz.attempt" class="rounded-full px-2 py-1 text-xs font-semibold" :class="quiz.attempt.passed ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'">
+                                    <span v-if="quiz.attempt" class="rounded-full px-2 py-1 text-xs font-semibold" :class="quiz.attempt.passed ? 'bg-success/10 text-readable-emerald' : 'bg-warning/10 text-readable-amber'">
                                         {{ quiz.attempt.score_percent }}%
                                     </span>
-                                    <span v-else-if="quiz.locked" class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-warning">
+                                    <span v-else-if="quiz.locked" class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-readable-amber">
                                         {{ t('Ab') }} {{ formatDateTime(quiz.available_at) }}
                                     </span>
                                 </div>
-                                <div v-if="quiz.locked" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+                                <div v-if="quiz.locked" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-readable-amber">
                                     {{ t('Dieser Wissenscheck wird zusammen mit der Lektion freigeschaltet.') }}
                                 </div>
                                 <div v-else class="mt-4 grid gap-4">
                                     <LearningAssessmentAnswers :model-value="quizAnswers[String(quiz.id)]||{}" :questions="quiz.questions" @update:model-value="quizAnswers[String(quiz.id)]=$event" />
-                                    <p v-if="quiz.attempt?.review_status==='pending'" role="status" class="text-warning">{{ ax('pending_review') }}</p>
+                                    <p v-if="quiz.attempt?.review_status==='pending'" role="status" class="text-readable-amber">{{ ax('pending_review') }}</p>
                                     <p v-if="quiz.attempt?.feedback" class="text-sm">{{ quiz.attempt.feedback }}</p>
                                 </div>
                                 <button type="submit" :disabled="quiz.locked" class="mt-4 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-60">
@@ -656,7 +656,7 @@ onMounted(async () => {
                                     :key="rating"
                                     type="button"
                                     class="rounded-lg border px-3 py-2 text-sm font-bold"
-                                    :class="reviewForm.rating >= rating ? 'border-air-orange bg-air-orange/10 text-air-orange' : 'border-border text-secondary'"
+                                    :class="reviewForm.rating >= rating ? 'border-air-orange bg-air-orange/10 text-readable-orange' : 'border-border text-secondary'"
                                     @click="reviewForm.rating = rating"
                                 >
                                     {{ rating }}

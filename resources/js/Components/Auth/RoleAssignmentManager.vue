@@ -84,7 +84,7 @@ watch(() => props.roleName, () => { if (opened.value) load() })
                 <button :disabled="busy" class="rounded-lg bg-buttonPrimary px-3 py-2 text-buttonTextPrimary">Suchen</button>
             </form>
             <p v-if="busy" role="status">Wird geladen …</p>
-            <p v-if="error" role="alert" class="text-error">{{ error }}</p>
+            <p v-if="error" role="alert" class="text-readable-red">{{ error }}</p>
             <p v-if="message" role="status" class="text-primary">{{ message }}</p>
             <div v-if="!userId && !target" class="space-y-2">
                 <button v-for="user in users" :key="user.id" type="button" :disabled="busy" class="block w-full rounded-lg border border-border p-3 text-left text-primary" @click="choose(user)">

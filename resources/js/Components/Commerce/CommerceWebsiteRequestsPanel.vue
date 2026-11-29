@@ -50,7 +50,7 @@ watch(() => props.websiteRequestModal, () => { inspirationText.value = props.web
                     <i class="las la-times text-xl"></i>
                 </button>
                 <div class="mb-4 pr-12">
-                    <p class="text-xs font-semibold uppercase text-air-blue">{{ w('Detailliertes Briefing') }}</p>
+                    <p class="text-xs font-semibold uppercase text-readable-accent">{{ w('Detailliertes Briefing') }}</p>
                     <h2 class="mt-1 text-lg font-semibold text-primary">{{ design ? w('Design- oder Druckauftrag erstellen') : w('Website anfragen') }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ w('Je genauer die Angaben, desto gezielter können Aufwand, Angebot und Umsetzung geplant werden.') }}</p>
                 </div>
@@ -65,7 +65,7 @@ watch(() => props.websiteRequestModal, () => { inspirationText.value = props.web
                     <label class="grid gap-2">{{ w('Projekttitel') }}<input v-model="websiteForm.project_title" maxlength="255" class="rounded-lg border-border bg-inputBg text-primary"></label>
                     <label class="grid gap-2">{{ w('Zielgruppe') }}<textarea v-model="websiteForm.target_audience" maxlength="2000" rows="2" class="rounded-lg border-border bg-inputBg text-primary"></textarea></label>
                     <label class="grid gap-2">{{ w('Inspirationswebsites') }}<textarea v-model="inspirationText" rows="3" class="rounded-lg border-border bg-inputBg text-primary"></textarea><span class="text-xs text-secondary">{{ w('Bis zu fünf vollständige HTTP-/HTTPS-Links, ein Link pro Zeile.') }}</span></label>
-                    <ul v-if="Object.keys(websiteForm.errors).length" role="alert" class="text-error"><li v-for="(error, field) in websiteForm.errors" :key="field">{{ error }}</li></ul>
+                    <ul v-if="Object.keys(websiteForm.errors).length" role="alert" class="text-readable-red"><li v-for="(error, field) in websiteForm.errors" :key="field">{{ error }}</li></ul>
                     <label class="grid gap-2">{{ w('Verein') }}<select v-model="websiteForm.club_id" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                         <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                     </select></label>
@@ -81,7 +81,7 @@ watch(() => props.websiteRequestModal, () => { inspirationText.value = props.web
                     <label class="grid gap-2">{{ w('Bevorzugter Kontaktweg') }}<select v-model="websiteForm.contact_preference" class="rounded-lg border-border bg-inputBg text-primary"><option value="app">{{ w('Nachrichten im Projektraum') }}</option><option value="email">{{ w('E-Mail') }}</option><option value="phone">{{ w('Telefon') }}</option></select></label>
                     <label class="grid gap-2">{{ w('Weitere Hinweise') }}<textarea v-model="websiteForm.notes" maxlength="2000" rows="2" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('agency.notes')"></textarea></label>
                     <label class="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-bg p-3 text-sm font-semibold text-primary">
-                        <input v-model="websiteForm.accepted_privacy" type="checkbox" class="mt-0.5 rounded border-border bg-inputBg text-air-blue focus:ring-air-blue">
+                        <input v-model="websiteForm.accepted_privacy" type="checkbox" class="mt-0.5 rounded border-border bg-inputBg text-readable-accent focus:ring-air-blue">
                         <span>{{ t('agency.privacy_accept') }}</span>
                     </label>
                     <label class="flex gap-2"><input v-model="websiteForm.status" type="checkbox" true-value="draft" false-value="new">{{ w('Als Entwurf speichern') }}</label>
@@ -92,7 +92,7 @@ watch(() => props.websiteRequestModal, () => { inspirationText.value = props.web
         <div class="mt-6 space-y-4">
             <article v-for="request in websiteRequests" :key="request.id" class="rounded-xl border border-border p-5">
                 <button type="button" class="flex w-full flex-wrap items-center justify-between gap-4 text-start" :aria-expanded="selected === request.id" @click="selected = selected === request.id ? null : request.id">
-                    <span class="font-semibold">{{ request.project_title || request.club?.name || `${w('Website-Projekt')} #${request.id}` }}</span><span class="text-air-blue">{{ w('Projekt und Nachrichten öffnen') }}</span>
+                    <span class="font-semibold">{{ request.project_title || request.club?.name || `${w('Website-Projekt')} #${request.id}` }}</span><span class="text-readable-accent">{{ w('Projekt und Nachrichten öffnen') }}</span>
                 </button>
                 <WebsiteProjectConversation v-if="selected === request.id" :project-id="request.id" class="mt-5" />
             </article>

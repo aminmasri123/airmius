@@ -40,7 +40,7 @@ const sportProfilePickerOpenModel = computed({
     <section class="surface-card p-5">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ sportProfileText('eyebrow', 'KI-Trainingspläne') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ sportProfileText('eyebrow', 'KI-Trainingspläne') }}</p>
                 <h2 class="mt-1 text-xl font-semibold text-primary">{{ sportProfileText('title', 'Sportprofil & Leistungsdaten') }}</h2>
                 <p class="mt-2 max-w-3xl text-sm text-secondary">
                     {{ sportProfileText('subtitle', 'Diese Daten machen KI-Pläne persönlicher und sicherer. Airmius nutzt sie für Pace, Umfang, Regeneration, Verletzungsrisiko und realistische Steigerung.') }}
@@ -55,8 +55,8 @@ const sportProfilePickerOpenModel = computed({
             v-if="sportProfileNotice"
             class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
             :class="sportProfileNotice.type === 'success'
-                ? 'border-success/30 bg-success/10 text-success'
-                : 'border-error/30 bg-error/10 text-error'"
+                ? 'border-success/30 bg-success/10 text-readable-emerald'
+                : 'border-error/30 bg-error/10 text-readable-red'"
         >
             {{ sportProfileNotice.message }}
         </div>
@@ -105,7 +105,7 @@ const sportProfilePickerOpenModel = computed({
                                     <span class="block font-semibold text-primary">{{ profile.sport.name }}</span>
                                     <span class="text-xs text-secondary">{{ profile.group }}{{ profile.sport.category ? ` · ${profile.sport.category}` : '' }}</span>
                                 </span>
-                                <i class="las la-plus text-lg text-air-blue"></i>
+                                <i class="las la-plus text-lg text-readable-accent"></i>
                             </button>
                             <p v-if="!filteredAvailableSportProfiles.length" class="px-3 py-4 text-sm text-secondary">
                                 {{ sportProfileText('no_sport_found', 'Keine Sportart gefunden.') }}

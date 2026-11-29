@@ -15,7 +15,7 @@ defineProps({
                         Airmius-Abos, die per Banküberweisung gebucht wurden und noch manuell bestätigt werden müssen.
                     </p>
                 </div>
-                <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-air-blue">
+                <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-readable-accent">
                     {{ pendingBankTransfers.length }} offen
                 </span>
             </div>

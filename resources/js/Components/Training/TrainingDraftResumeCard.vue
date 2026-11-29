@@ -20,8 +20,8 @@ const emit = defineEmits(['open-draft-delete', 'open-log-page'])
                 </span>
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Training fortsetzen</p>
-                        <span class="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Training fortsetzen</p>
+                        <span class="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-readable-emerald">
                             Entwurf automatisch gespeichert
                         </span>
                     </div>
@@ -35,7 +35,7 @@ const emit = defineEmits(['open-draft-delete', 'open-log-page'])
                 <button type="button" class="rounded-xl bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" @click="emit('open-log-page')">
                     Weiter trainieren
                 </button>
-                <button type="button" class="rounded-xl border border-danger/40 px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/10" @click="emit('open-draft-delete')">
+                <button type="button" class="rounded-xl border border-danger/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10" @click="emit('open-draft-delete')">
                     Entwurf verwerfen
                 </button>
             </div>

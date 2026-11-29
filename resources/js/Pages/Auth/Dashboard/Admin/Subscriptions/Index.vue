@@ -362,7 +362,7 @@ const markTransferPaid = (checkout) => {
         <section class="surface-card p-5">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('Business Model') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('Business Model') }}</p>
                     <h1 class="mt-1 text-2xl font-bold text-primary">{{ tx('Abo-Verwaltung') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm text-secondary">
                         {{ tx('Preise, Zielgruppen, Limits und Vereinszuordnungen zentral verwalten.') }}
@@ -380,7 +380,7 @@ const markTransferPaid = (checkout) => {
                 </a>
             </div>
 
-            <div v-if="page.props.flash?.success" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+            <div v-if="page.props.flash?.success" class="mt-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-readable-emerald">
                 {{ page.props.flash.success }}
             </div>
         </section>
@@ -431,7 +431,7 @@ const markTransferPaid = (checkout) => {
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <h2 class="text-lg font-bold text-primary">{{ plan.name }}</h2>
-                                <span v-if="plan.badge" class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">{{ plan.badge }}</span>
+                                <span v-if="plan.badge" class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">{{ plan.badge }}</span>
                             </div>
                             <p class="mt-1 text-xs text-secondary">{{ actorLabel(plan.target_actor) }} - {{ plan.slug }}</p>
                         </div>
@@ -472,10 +472,10 @@ const markTransferPaid = (checkout) => {
                     </div>
 
                     <div class="flex flex-wrap gap-2 text-xs">
-                        <span class="rounded-full px-2 py-1 font-semibold" :class="plan.is_active ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'">
+                        <span class="rounded-full px-2 py-1 font-semibold" :class="plan.is_active ? 'bg-success/10 text-readable-emerald' : 'bg-danger/10 text-readable-red'">
                             {{ plan.is_active ? tx('Aktiv') : tx('Inaktiv') }}
                         </span>
-                        <span class="rounded-full px-2 py-1 font-semibold" :class="plan.is_public ? 'bg-air-blue/15 text-air-blue' : 'bg-muted text-secondary'">
+                        <span class="rounded-full px-2 py-1 font-semibold" :class="plan.is_public ? 'bg-air-blue/15 text-readable-accent' : 'bg-muted text-secondary'">
                             {{ plan.is_public ? tx('Öffentlich') : tx('Privat') }}
                         </span>
                         <span class="rounded-full bg-muted px-2 py-1 font-semibold text-secondary">
@@ -606,7 +606,7 @@ const markTransferPaid = (checkout) => {
                             {{ tx('Airmius-Abos, die per Banküberweisung gebucht wurden und noch manuell bestätigt werden müssen.') }}
                         </p>
                     </div>
-                    <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-air-blue">
+                    <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-readable-accent">
                         {{ pendingBankTransfers.length }} {{ tx('offen') }}
                     </span>
                 </div>
@@ -690,7 +690,7 @@ const markTransferPaid = (checkout) => {
                                 <p class="text-xs">{{ club.teams_count }} {{ tx('Teams') }}</p>
                             </td>
                             <td class="px-5 py-3">
-                                <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">
+                                <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">
                                     {{ club.plan?.name || 'Free' }}
                                 </span>
                                 <p v-if="club.subscription?.payment_provider" class="mt-1 text-xs text-secondary">{{ club.subscription.payment_provider }}</p>
@@ -711,7 +711,7 @@ const markTransferPaid = (checkout) => {
                                     <input v-model="formForClub(club).trial_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary" :title="tx('Testphase bis')">
                                     <input v-model="formForClub(club).current_period_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary" :title="tx('Aktuelle Periode bis')">
                                 </div>
-                                <p v-if="club.subscription?.cancels_at" class="mt-1 text-xs text-warning">{{ tx('Endet') }} {{ club.subscription.cancels_at }}</p>
+                                <p v-if="club.subscription?.cancels_at" class="mt-1 text-xs text-readable-amber">{{ tx('Endet') }} {{ club.subscription.cancels_at }}</p>
                             </td>
                             <td class="px-5 py-3 text-right">
                                 <div class="flex justify-end gap-2">
@@ -771,7 +771,7 @@ const markTransferPaid = (checkout) => {
                                 <p class="text-xs text-secondary">{{ user.email || '-' }}</p>
                             </td>
                             <td class="px-5 py-3">
-                                <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-air-blue">
+                                <span class="rounded-full bg-air-blue/15 px-2 py-1 text-xs font-semibold text-readable-accent">
                                     {{ subscriptionForUser(user)?.plan?.name || tx('Kein Abo') }}
                                 </span>
                                 <p v-if="subscriptionForUser(user)?.payment_provider" class="mt-1 text-xs text-secondary">{{ subscriptionForUser(user).payment_provider }}</p>
@@ -792,7 +792,7 @@ const markTransferPaid = (checkout) => {
                                     <input v-model="formForUser(user).trial_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary">
                                     <input v-model="formForUser(user).current_period_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary">
                                 </div>
-                                <p v-if="subscriptionForUser(user)?.cancels_at" class="mt-1 text-xs text-warning">{{ tx('Endet') }} {{ subscriptionForUser(user).cancels_at }}</p>
+                                <p v-if="subscriptionForUser(user)?.cancels_at" class="mt-1 text-xs text-readable-amber">{{ tx('Endet') }} {{ subscriptionForUser(user).cancels_at }}</p>
                             </td>
                             <td class="px-5 py-3 text-right">
                                 <div class="flex justify-end gap-2">
@@ -814,7 +814,7 @@ const markTransferPaid = (checkout) => {
                 <p v-if="!filteredUsers.length" class="px-5 py-8 text-sm text-secondary">
                     {{ tx('Keine Nutzer gefunden.') }}
                 </p>
-                <p v-else-if="!selectedUserPlans.length" class="px-5 pb-5 text-sm text-warning">
+                <p v-else-if="!selectedUserPlans.length" class="px-5 pb-5 text-sm text-readable-amber">
                     {{ tx('Für diesen Bereich sind noch keine Abo-Pläne vorhanden.') }}
                 </p>
             </div>
@@ -870,7 +870,7 @@ const markTransferPaid = (checkout) => {
                                     <input v-model="formForUserSubscription(subscription).trial_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary">
                                     <input v-model="formForUserSubscription(subscription).current_period_ends_at" type="date" class="rounded-lg border-border bg-inputBg text-xs text-primary">
                                 </div>
-                                <p v-if="subscription.cancels_at" class="mt-1 text-xs text-warning">{{ tx('Endet') }} {{ subscription.cancels_at }}</p>
+                                <p v-if="subscription.cancels_at" class="mt-1 text-xs text-readable-amber">{{ tx('Endet') }} {{ subscription.cancels_at }}</p>
                             </td>
                             <td class="px-5 py-3 text-right">
                                 <div class="flex justify-end gap-2">

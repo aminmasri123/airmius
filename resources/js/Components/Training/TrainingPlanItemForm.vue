@@ -55,7 +55,7 @@ const emit = defineEmits(['apply-template', 'set-image', 'submit'])
 <template>
     <form class="grid gap-4 p-4 md:grid-cols-2" @submit.prevent="emit('submit')">
         <div class="md:col-span-2 rounded-2xl border border-border bg-inputBg/40 p-3">
-            <div class="flex items-center justify-between gap-3"><p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ $t('Vorlagen') }}</p><Link :href="route('auth.training.exercises.index')" class="text-sm font-semibold text-air-blue">{{ $t('Übungsbibliothek') }}</Link></div>
+            <div class="flex items-center justify-between gap-3"><p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ $t('Vorlagen') }}</p><Link :href="route('auth.training.exercises.index')" class="text-sm font-semibold text-readable-accent">{{ $t('Übungsbibliothek') }}</Link></div>
             <div class="mt-2 flex gap-2 overflow-x-auto pb-1">
                 <button
                     v-for="template in exerciseLibrary"

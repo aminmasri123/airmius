@@ -46,7 +46,7 @@ const addEditSport = (plan, sport) => {
                     </div>
                     <div class="flex gap-2">
                         <button class="rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-inputBg" @click="editingPlanIdModel = plan.id">Bearbeiten</button>
-                        <button class="rounded-lg border border-red-500/50 px-3 py-2 text-sm text-red-300 hover:bg-red-500/10" @click="destroyPlan(plan)">{{ t('commerce.ui.remove') }}</button>
+                        <button class="rounded-lg border border-red-500/50 px-3 py-2 text-sm text-readable-red hover:bg-red-500/10" @click="destroyPlan(plan)">{{ t('commerce.ui.remove') }}</button>
                     </div>
                 </div>
                 <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -160,7 +160,7 @@ const addEditSport = (plan, sport) => {
                                 class="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 text-xs font-semibold text-primary"
                             >
                                 {{ sportLabel(sport) }}
-                                <button type="button" class="text-secondary hover:text-error" @click="removeSport(formFor(plan), sport)">
+                                <button type="button" class="text-secondary hover:text-readable-red" @click="removeSport(formFor(plan), sport)">
                                     <i class="las la-times"></i>
                                 </button>
                             </span>

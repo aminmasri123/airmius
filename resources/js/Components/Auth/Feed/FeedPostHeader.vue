@@ -90,7 +90,7 @@ const emit = defineEmits(['delete-post', 'report-post'])
 
             <button
                 v-if="canDelete"
-                class="rounded p-2 text-secondary hover:bg-error/10 hover:text-error"
+                class="rounded p-2 text-secondary hover:bg-error/10 hover:text-readable-red"
                 @click="emit('delete-post')"
             >
                 <i class="las la-trash"></i>

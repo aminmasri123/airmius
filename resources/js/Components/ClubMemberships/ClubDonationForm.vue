@@ -86,7 +86,7 @@ async function save() {
             <label class="text-sm text-primary">{{ text('Referenz (optional)', 'Reference (optional)') }}<input v-model="reference" maxlength="255" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2"></label>
             <label class="text-sm text-primary md:col-span-2">{{ text('Notiz (optional)', 'Note (optional)') }}<textarea v-model="notes" maxlength="2000" rows="2" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2"></textarea></label>
         </div>
-        <p v-if="error" class="text-sm font-semibold text-error" role="alert">{{ error }}</p>
+        <p v-if="error" class="text-sm font-semibold text-readable-red" role="alert">{{ error }}</p>
         <div class="flex justify-end gap-3">
             <button type="button" :disabled="saving" class="rounded-lg border border-border px-4 py-2 text-primary" @click="emit('cancel')">{{ text('Abbrechen', 'Cancel') }}</button>
             <button type="submit" :disabled="saving || (type !== 'other' && !donor)" class="rounded-lg bg-buttonPrimary px-4 py-2 font-semibold text-buttonTextPrimary disabled:opacity-50"><i class="las la-save" aria-hidden="true"></i> {{ saving ? text('Wird gespeichert…', 'Saving…') : text('Speichern', 'Save') }}</button>

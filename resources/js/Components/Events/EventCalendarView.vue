@@ -119,7 +119,7 @@ const emit = defineEmits(['update:viewMode'])
                                 v-for="event in day.events.slice(0, 2)"
                                 :key="event.id"
                                 class="block truncate rounded px-2 py-1 text-[11px] font-semibold"
-                                :class="event.status === 'cancelled' ? 'bg-error/10 text-error line-through' : 'bg-buttonPrimary/10 text-buttonPrimary'"
+                                :class="event.status === 'cancelled' ? 'bg-error/10 text-readable-red line-through' : 'bg-buttonPrimary/10 text-readable-accent'"
                             >
                                 {{ formatTime(event.start_time, event) }} {{ event.title }}
                             </span>
@@ -147,7 +147,7 @@ const emit = defineEmits(['update:viewMode'])
                     >
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <Link :href="route('auth.events.show', event.id)" class="font-bold text-primary hover:text-buttonPrimary hover:underline">
+                                <Link :href="route('auth.events.show', event.id)" class="font-bold text-primary hover:text-readable-accent hover:underline">
                                     {{ event.title }}
                                 </Link>
                                 <p class="mt-1 text-sm text-secondary">
@@ -159,7 +159,7 @@ const emit = defineEmits(['update:viewMode'])
                             </span>
                         </div>
                         <p class="mt-2 truncate text-sm text-secondary">
-                            <i class="las la-map-marker-alt text-buttonPrimary"></i>
+                            <i class="las la-map-marker-alt text-readable-accent"></i>
                             {{ event.location || 'Keine Eingabe' }}
                         </p>
                     </article>

@@ -71,13 +71,13 @@ const setEditor = (element) => {
             <div>
                 <label class="text-sm font-semibold text-primary">Titel</label>
                 <input v-model="form.title" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
-                <p v-if="form.errors.title" class="mt-1 text-sm text-error">{{ form.errors.title }}</p>
+                <p v-if="form.errors.title" class="mt-1 text-sm text-readable-red">{{ form.errors.title }}</p>
             </div>
 
             <div>
                 <label class="text-sm font-semibold text-primary">Slug</label>
                 <input v-model="form.slug" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="automatisch bei leerem Feld" />
-                <p v-if="form.errors.slug" class="mt-1 text-sm text-error">{{ form.errors.slug }}</p>
+                <p v-if="form.errors.slug" class="mt-1 text-sm text-readable-red">{{ form.errors.slug }}</p>
             </div>
 
             <div class="grid gap-3 sm:grid-cols-2">
@@ -86,7 +86,7 @@ const setEditor = (element) => {
                         <Link
                             v-if="can.manageCategories"
                             :href="route('blog-categories.index')"
-                            class="text-sm font-semibold text-primary hover:text-air-blue hover:underline"
+                            class="text-sm font-semibold text-primary hover:text-readable-accent hover:underline"
                         >
                             {{ $t('Kategorie') }}
                         </Link>
@@ -98,7 +98,7 @@ const setEditor = (element) => {
                             {{ category.name }}
                         </option>
                     </select>
-                    <p v-if="form.errors.category" class="mt-1 text-sm text-error">{{ form.errors.category }}</p>
+                    <p v-if="form.errors.category" class="mt-1 text-sm text-readable-red">{{ form.errors.category }}</p>
                 </div>
                 <div>
                     <label class="text-sm font-semibold text-primary">Status</label>
@@ -146,7 +146,7 @@ const setEditor = (element) => {
                                 type="button"
                                 title="Links nach rechts"
                                 class="inline-flex h-9 items-center justify-center rounded-md px-3 text-xs font-bold hover:bg-muted"
-                                :class="editorDirection === 'ltr' ? 'bg-air-blue/15 text-air-blue' : 'text-primary'"
+                                :class="editorDirection === 'ltr' ? 'bg-air-blue/15 text-readable-accent' : 'text-primary'"
                                 @click="setEditorDirection('ltr')"
                             >
                                 LTR
@@ -155,7 +155,7 @@ const setEditor = (element) => {
                                 type="button"
                                 title="Rechts nach links"
                                 class="inline-flex h-9 items-center justify-center rounded-md px-3 text-xs font-bold hover:bg-muted"
-                                :class="editorDirection === 'rtl' ? 'bg-air-blue/15 text-air-blue' : 'text-primary'"
+                                :class="editorDirection === 'rtl' ? 'bg-air-blue/15 text-readable-accent' : 'text-primary'"
                                 @click="setEditorDirection('rtl')"
                             >
                                 RTL
@@ -200,7 +200,7 @@ const setEditor = (element) => {
                         @blur="syncEditor"
                     ></div>
                 </div>
-                <p v-if="form.errors.content" class="mt-1 text-sm text-error">{{ form.errors.content }}</p>
+                <p v-if="form.errors.content" class="mt-1 text-sm text-readable-red">{{ form.errors.content }}</p>
             </div>
 
             <div>
@@ -216,8 +216,8 @@ const setEditor = (element) => {
                 <p class="mt-1 text-xs text-secondary">
                     Empfohlenes Format: 1600 x 900 px im Querformat. Link einfügen oder Bild hochladen. Wenn beides gesetzt ist, wird der Upload verwendet.
                 </p>
-                <p v-if="form.errors.cover_image" class="mt-1 text-sm text-error">{{ form.errors.cover_image }}</p>
-                <p v-if="form.errors.cover_image_upload" class="mt-1 text-sm text-error">{{ form.errors.cover_image_upload }}</p>
+                <p v-if="form.errors.cover_image" class="mt-1 text-sm text-readable-red">{{ form.errors.cover_image }}</p>
+                <p v-if="form.errors.cover_image_upload" class="mt-1 text-sm text-readable-red">{{ form.errors.cover_image_upload }}</p>
             </div>
 
             <div>
@@ -235,12 +235,12 @@ const setEditor = (element) => {
                 </div>
                 <input v-model="form.meta_title" class="mt-3 w-full rounded-lg border-border bg-card text-primary" placeholder="Meta Title" />
                 <textarea v-model="form.meta_description" rows="2" class="mt-3 w-full rounded-lg border-border bg-card text-primary" placeholder="Meta Description"></textarea>
-                <p v-if="publishBlocked" class="mt-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
+                <p v-if="publishBlocked" class="mt-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
                     Veröffentlichen ist ab 85% SEO-Qualität möglich.
                 </p>
                 <div class="mt-3 grid gap-2 text-xs">
                     <div v-for="check in seoChecks" :key="check.label" class="flex items-start gap-2">
-                        <i :class="[check.passed ? 'las la-check-circle text-air-green' : 'las la-exclamation-circle text-air-orange', 'mt-0.5 text-base']"></i>
+                        <i :class="[check.passed ? 'las la-check-circle text-readable-emerald' : 'las la-exclamation-circle text-readable-orange', 'mt-0.5 text-base']"></i>
                         <div>
                             <p class="font-semibold text-primary">{{ check.label }}</p>
                             <p class="text-secondary">{{ check.hint }}</p>

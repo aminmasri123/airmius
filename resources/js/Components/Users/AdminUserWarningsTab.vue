@@ -40,8 +40,8 @@ const filteredWarnings = computed(() => {
 const formatDate = (value) => value ? new Date(value).toLocaleString(localeCode.value) : '-'
 
 const badgeClass = (severity) => {
-    if (severity === 'high') return 'bg-error/10 text-error'
-    if (severity === 'medium') return 'bg-warning/10 text-warning'
+    if (severity === 'high') return 'bg-error/10 text-readable-red'
+    if (severity === 'medium') return 'bg-warning/10 text-readable-amber'
     return 'bg-secondary/20 text-secondary'
 }
 </script>
@@ -87,7 +87,7 @@ const badgeClass = (severity) => {
                             <div class="text-xs text-secondary">{{ warning.user?.email || '-' }}</div>
                             <span
                                 v-if="warning.user?.account_status === 'suspended'"
-                                class="mt-2 inline-flex rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-error"
+                                class="mt-2 inline-flex rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red"
                             >
                                 Gesperrt bis {{ formatDate(warning.user?.suspended_until) }}
                             </span>

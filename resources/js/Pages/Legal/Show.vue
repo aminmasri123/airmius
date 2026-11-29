@@ -177,7 +177,7 @@ const legalLinks = [
                 <div class="border-b border-border p-5 sm:p-8">
                     <p class="text-xs font-semibold uppercase tracking-wide text-secondary">Airmius</p>
                     <h1 class="mt-2 text-3xl font-semibold text-primary sm:text-4xl">{{ title }}</h1>
-                    <p v-if="note" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+                    <p v-if="note" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-readable-amber">
                         {{ note }}
                     </p>
                     <Link v-if="action" :href="actionHref" :class="[primaryLinkClass, 'mt-4 w-full sm:w-auto']">

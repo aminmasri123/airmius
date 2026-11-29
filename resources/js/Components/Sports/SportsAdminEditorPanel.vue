@@ -64,7 +64,7 @@ const usageLabel = (sport) => [
 
                     <input v-model="form.name" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
 
-                    <span v-if="form.errors.name" class="text-sm text-error">
+                    <span v-if="form.errors.name" class="text-sm text-readable-red">
                         {{ form.errors.name }}
                     </span>
                 </label>
@@ -76,7 +76,7 @@ const usageLabel = (sport) => [
 
                     <input v-model="form.slug" type="text" placeholder="wird aus Name erzeugt" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
 
-                    <span v-if="form.errors.slug" class="text-sm text-error">
+                    <span v-if="form.errors.slug" class="text-sm text-readable-red">
                         {{ form.errors.slug }}
                     </span>
                 </label>
@@ -88,7 +88,7 @@ const usageLabel = (sport) => [
 
                     <input v-model="form.category" list="sport-categories" type="text" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
 
-                    <span v-if="form.errors.category" class="text-sm text-error">
+                    <span v-if="form.errors.category" class="text-sm text-readable-red">
                         {{ form.errors.category }}
                     </span>
                 </label>
@@ -100,13 +100,13 @@ const usageLabel = (sport) => [
 
                     <input v-model.number="form.sort_order" type="number" min="0" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
 
-                    <span v-if="form.errors.sort_order" class="text-sm text-error">
+                    <span v-if="form.errors.sort_order" class="text-sm text-readable-red">
                         {{ form.errors.sort_order }}
                     </span>
                 </label>
 
                 <label class="flex items-center gap-3 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                    <input v-model="form.is_active" type="checkbox" class="rounded border-border text-buttonPrimary focus:ring-buttonPrimary">
+                    <input v-model="form.is_active" type="checkbox" class="rounded border-border text-readable-accent focus:ring-buttonPrimary">
 
                     Aktiv in Auswahlfeldern anzeigen
                 </label>

@@ -273,11 +273,11 @@ const visitPage = (url) => url && router.visit(url, {
             <section class="surface-card overflow-hidden">
                 <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div class="flex items-center gap-3">
-                        <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-buttonPrimary/35 bg-buttonPrimary/10 text-lg font-black text-buttonPrimary">
+                        <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-buttonPrimary/35 bg-buttonPrimary/10 text-lg font-black text-readable-accent">
                             {{ Number(dailyFlow.score || 0) }}%
                         </div>
                         <div class="min-w-0">
-                            <p class="text-xs font-bold uppercase tracking-wide text-buttonPrimary">{{ tx('Heute für dich') }}</p>
+                            <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ tx('Heute für dich') }}</p>
                             <h1 class="mt-1 text-lg font-bold text-primary">{{ tx('Dein Tagesflow') }}</h1>
                             <p class="mt-1 line-clamp-2 text-sm text-secondary">{{ dailyFlow.summary || tx('Training, Ernährung und Termine kompakt im Blick.') }}</p>
                         </div>
@@ -295,12 +295,12 @@ const visitPage = (url) => url && router.visit(url, {
                         :href="step.href"
                         class="flex min-w-[190px] flex-1 items-center gap-3 rounded-lg bg-inputBg px-3 py-3 transition hover:bg-muted"
                     >
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card text-buttonPrimary"><i :class="step.icon"></i></span>
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card text-readable-accent"><i :class="step.icon"></i></span>
                         <span class="min-w-0 flex-1">
                             <span class="block truncate text-sm font-bold text-primary">{{ step.title }}</span>
                             <span class="block truncate text-xs text-secondary">{{ step.meta }}</span>
                         </span>
-                        <span class="text-xs font-black text-buttonPrimary">{{ Number(step.progress || 0) }}%</span>
+                        <span class="text-xs font-black text-readable-accent">{{ Number(step.progress || 0) }}%</span>
                     </Link>
                 </div>
             </section>
@@ -428,7 +428,7 @@ const visitPage = (url) => url && router.visit(url, {
 
                         <button
                             v-if="canDeletePost(post)"
-                            class="rounded p-2 text-secondary hover:bg-error/10 hover:text-error"
+                            class="rounded p-2 text-secondary hover:bg-error/10 hover:text-readable-red"
                             :title="t('Beitrag löschen')"
                             :aria-label="t('Beitrag löschen')"
                             @click="openDeletePost(post)"
@@ -594,7 +594,7 @@ const visitPage = (url) => url && router.visit(url, {
                         <span
                             class="rounded-full border px-3 py-1 font-semibold"
                             :class="post.content_origin === 'ai'
-                                ? 'border-air-blue/40 bg-air-blue/10 text-air-blue'
+                                ? 'border-air-blue/40 bg-air-blue/10 text-readable-accent'
                                 : 'border-border text-secondary'"
                         >
                             {{ contentOriginLabel(post.content_origin) }}
@@ -696,7 +696,7 @@ const visitPage = (url) => url && router.visit(url, {
                     <button
                         type="button"
                         class="flex flex-col items-center justify-center gap-1 px-2 py-3 font-medium hover:bg-muted sm:flex-row sm:gap-2 sm:px-4"
-                        :class="post.liked_by_me ? 'text-error' : 'text-primary'"
+                        :class="post.liked_by_me ? 'text-readable-red' : 'text-primary'"
                         @click="toggleLike(post)"
                     >
                         <i :class="post.liked_by_me ? 'las la-heart' : 'lar la-heart'"></i>
@@ -706,7 +706,7 @@ const visitPage = (url) => url && router.visit(url, {
                     <button
                         type="button"
                         class="flex flex-col items-center justify-center gap-1 px-2 py-3 font-medium hover:bg-muted sm:flex-row sm:gap-2 sm:px-4"
-                        :class="post.helpful_by_me ? 'text-air-green' : 'text-primary'"
+                        :class="post.helpful_by_me ? 'text-readable-emerald' : 'text-primary'"
                         @click="toggleHelpful(post)"
                     >
                         <i :class="post.helpful_by_me ? 'las la-check-circle' : 'lar la-check-circle'"></i>
@@ -804,7 +804,7 @@ const visitPage = (url) => url && router.visit(url, {
             <form class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl" @submit.prevent="deletePost">
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-error">Beitrag löschen</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Beitrag löschen</p>
                         <h2 class="mt-1 text-xl font-semibold text-primary">Bist du sicher?</h2>
                         <p class="mt-2 text-sm leading-6 text-secondary">
                             Dieser Beitrag und seine Anhänge werden gelöscht. Gib <span class="font-semibold text-primary">delete</span> ein, um fortzufahren.
@@ -844,12 +844,12 @@ const visitPage = (url) => url && router.visit(url, {
             <div class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl">
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-error">Kommentar entfernen</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">Kommentar entfernen</p>
                         <h2 class="mt-1 text-xl font-semibold text-primary">Bist du sicher?</h2>
                         <p class="mt-2 text-sm leading-6 text-secondary">
                             Dieser Kommentar wird dauerhaft vom Beitrag entfernt.
                         </p>
-                        <p v-if="deleteCommentError" role="alert" class="mt-2 text-sm text-error">{{ deleteCommentError }}</p>
+                        <p v-if="deleteCommentError" role="alert" class="mt-2 text-sm text-readable-red">{{ deleteCommentError }}</p>
                     </div>
                     <button type="button" class="rounded p-2 text-secondary hover:bg-muted" @click="closeDeleteComment">
                         <i class="las la-times"></i>
@@ -896,7 +896,7 @@ const visitPage = (url) => url && router.visit(url, {
                                 {{ reason.label }}
                             </option>
                         </select>
-                        <p v-if="reportForm.errors.reason" class="mt-1 text-sm text-error">{{ reportForm.errors.reason }}</p>
+                        <p v-if="reportForm.errors.reason" class="mt-1 text-sm text-readable-red">{{ reportForm.errors.reason }}</p>
                     </div>
 
                     <div>
@@ -907,7 +907,7 @@ const visitPage = (url) => url && router.visit(url, {
                             class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                             placeholder="Was ist dir aufgefallen?"
                         />
-                        <p v-if="reportForm.errors.details" class="mt-1 text-sm text-error">{{ reportForm.errors.details }}</p>
+                        <p v-if="reportForm.errors.details" class="mt-1 text-sm text-readable-red">{{ reportForm.errors.details }}</p>
                     </div>
                 </div>
 

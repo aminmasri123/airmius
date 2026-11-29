@@ -22,7 +22,7 @@ const statCards = computed(() => [
     <section class="rounded-lg border border-border bg-card p-5">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-                <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">Sponsoring</p>
+                <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">Sponsoring</p>
                 <h1 class="mt-1 text-2xl font-bold text-primary">Sponsoren verwalten</h1>
                 <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                     Lege Sponsoren für Airmius, Outfit-Abos oder einzelne Vereine an und verwalte Logos, Laufzeiten und Ansprechpartner.

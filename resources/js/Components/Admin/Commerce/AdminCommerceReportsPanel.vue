@@ -9,7 +9,7 @@ defineProps({
     <section class="grid gap-6 xl:grid-cols-2">
         <article class="surface-card overflow-hidden">
             <div class="border-b border-border p-5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">VerKäufer</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">VerKäufer</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">Bestand und Angebote</h2>
             </div>
             <div class="divide-y divide-border">
@@ -18,7 +18,7 @@ defineProps({
                         <p class="font-semibold text-primary">{{ report.title }}</p>
                         <p class="text-xs text-secondary">{{ report.seller || 'Airmius' }} - {{ report.status }}</p>
                     </div>
-                    <span :class="['rounded-full px-2 py-1 text-xs font-semibold', report.low_stock ? 'bg-warning/10 text-warning' : 'bg-muted text-secondary']">
+                    <span :class="['rounded-full px-2 py-1 text-xs font-semibold', report.low_stock ? 'bg-warning/10 text-readable-amber' : 'bg-muted text-secondary']">
                         Bestand {{ report.manages_stock ? report.stock_quantity : 'frei' }}
                     </span>
                     <div v-if="report.inventories?.length" class="mt-2 flex flex-wrap gap-1">
@@ -33,7 +33,7 @@ defineProps({
 
         <article class="surface-card overflow-hidden">
             <div class="border-b border-border p-5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Audit</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Audit</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">Commerce-Audit-Log</h2>
             </div>
             <div class="divide-y divide-border">

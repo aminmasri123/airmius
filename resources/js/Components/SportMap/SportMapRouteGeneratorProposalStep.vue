@@ -115,7 +115,7 @@ const emit = defineEmits(['apply', 'generate', 'remove-point'])
                     </div>
                     <div>
                         <p class="text-xs font-semibold text-secondary">{{ $t('sport_map.generator.shape') }}</p>
-                        <p class="mt-1 font-bold" :class="actualSummary.shapeAcceptable ? 'text-emerald-400' : 'text-amber-400'">
+                        <p class="mt-1 font-bold" :class="actualSummary.shapeAcceptable ? 'text-readable-emerald' : 'text-readable-amber'">
                             {{ actualSummary.shapeAcceptable ? $t('sport_map.generator.shape_ok') : $t('sport_map.generator.shape_review') }}
                         </p>
                     </div>
@@ -133,7 +133,7 @@ const emit = defineEmits(['apply', 'generate', 'remove-point'])
                 </button>
             </div>
 
-            <p v-if="status" class="rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-air-blue">
+            <p v-if="status" class="rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent">
                 {{ status }}
             </p>
         </div>
@@ -157,7 +157,7 @@ const emit = defineEmits(['apply', 'generate', 'remove-point'])
                         <p class="font-semibold text-primary">{{ point.name }}</p>
                         <p class="text-xs text-secondary">{{ Number(point.latitude).toFixed(5) }}, {{ Number(point.longitude).toFixed(5) }}</p>
                     </div>
-                    <button v-if="point.removable" type="button" class="text-red-400 hover:text-red-300" :aria-label="$t('sport_map.generator.remove_point_label')" @click="emit('remove-point', index)">
+                    <button v-if="point.removable" type="button" class="text-readable-red hover:text-red-300" :aria-label="$t('sport_map.generator.remove_point_label')" @click="emit('remove-point', index)">
                         <i class="las la-times"></i>
                     </button>
                 </div>
@@ -178,7 +178,7 @@ const emit = defineEmits(['apply', 'generate', 'remove-point'])
                         :key="`${cue.type || cue.maneuver_type}-${index}`"
                         class="flex gap-2 rounded-lg border border-border bg-inputBg px-3 py-2 text-xs text-secondary"
                     >
-                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-air-blue/15 text-[10px] font-bold text-air-blue">{{ index + 1 }}</span>
+                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-air-blue/15 text-[10px] font-bold text-readable-accent">{{ index + 1 }}</span>
                         <span>{{ cueText(cue, index) }}</span>
                     </li>
                 </ol>

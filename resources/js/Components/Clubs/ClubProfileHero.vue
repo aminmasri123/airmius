@@ -87,7 +87,7 @@ const logoInput = ref(null)
                 <button
                     v-if="viewer.is_member && !viewer.can_manage"
                     type="button"
-                    class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-error hover:bg-error/10"
+                    class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
                     @click="$emit('leave-club')"
                 >
                     {{ $t('Verein verlassen') }}

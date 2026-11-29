@@ -31,7 +31,7 @@ defineProps({
     <section class="grid gap-6 xl:grid-cols-3">
         <article class="surface-card p-5 xl:col-span-2">
             <div class="flex flex-col gap-1">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Ads Abrechnung</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Ads Abrechnung</p>
                 <h2 class="text-lg font-semibold text-primary">Kosten und Preise verwalten</h2>
                 <p class="text-sm text-secondary">Diese Werte steuern, wie Kampagnenbudget für Impressionen, Klicks, Leads und Sales verbraucht wird.</p>
             </div>
@@ -127,7 +127,7 @@ defineProps({
         </article>
 
         <aside class="surface-card p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Kontrolle</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Kontrolle</p>
             <h2 class="mt-1 text-lg font-semibold text-primary">Berechnungsvorschau</h2>
             <div class="mt-4 space-y-3">
                 <div v-for="price in adPricingCards" :key="price.key" class="rounded-lg border border-border bg-bg p-3">
@@ -138,7 +138,7 @@ defineProps({
                         </div>
                         <span class="shrink-0 rounded-md border border-border px-2 py-1 text-xs font-semibold text-primary">{{ price.value || 0 }} {{ price.suffix }}</span>
                     </div>
-                    <p class="mt-2 text-xs text-air-blue">{{ price.example }}</p>
+                    <p class="mt-2 text-xs text-readable-accent">{{ price.example }}</p>
                 </div>
             </div>
         </aside>

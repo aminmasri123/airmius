@@ -101,9 +101,9 @@ const missingLocales = (post) => {
 
 const statusClasses = {
     draft: 'bg-muted text-secondary',
-    review: 'bg-air-orange/15 text-air-orange',
-    published: 'bg-air-green/15 text-air-green',
-    archived: 'bg-error/15 text-error',
+    review: 'bg-air-orange/15 text-readable-orange',
+    published: 'bg-air-green/15 text-readable-emerald',
+    archived: 'bg-error/15 text-readable-red',
 }
 
 const toolbarGroups = computed(() => [
@@ -394,10 +394,10 @@ const seoScore = computed(() => {
 })
 
 const seoScoreClass = computed(() => {
-    if (seoScore.value >= 85) return 'text-air-green'
-    if (seoScore.value >= 65) return 'text-air-orange'
+    if (seoScore.value >= 85) return 'text-readable-emerald'
+    if (seoScore.value >= 65) return 'text-readable-orange'
 
-    return 'text-error'
+    return 'text-readable-red'
 })
 
 const publishBlocked = computed(() => form.status === 'published' && seoScore.value < 85)
@@ -475,7 +475,7 @@ const applyFilters = () => {
         <div class="surface-card overflow-hidden">
             <div class="grid gap-5 p-5 lg:grid-cols-[1fr_auto] lg:items-end">
                 <div>
-                    <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ t('blogs_editor.eyebrow') }}</p>
+                    <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ t('blogs_editor.eyebrow') }}</p>
                     <h1 class="mt-1 text-3xl font-bold text-primary">{{ t('blogs_editor.title') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm leading-relaxed text-secondary">
                         {{ t('blogs_editor.intro') }}
@@ -534,13 +534,13 @@ const applyFilters = () => {
                                 <span :class="[statusClasses[post.status], 'rounded-full px-3 py-1 text-xs font-semibold']">
                                     {{ statusOptions.find(([value]) => value === post.status)?.[1] || post.status }}
                                 </span>
-                                <span class="rounded-full border border-air-blue/35 bg-air-blue/10 px-3 py-1 text-xs font-bold uppercase text-air-blue">
+                                <span class="rounded-full border border-air-blue/35 bg-air-blue/10 px-3 py-1 text-xs font-bold uppercase text-readable-accent">
                                     {{ post.content_locale }} · {{ languageName(post.content_locale) }}
                                 </span>
                                 <Link
                                     v-if="post.category && can.manageCategories"
                                     :href="route('blog-categories.index')"
-                                    class="rounded-full border border-border px-3 py-1 text-xs text-secondary hover:border-air-blue hover:text-air-blue"
+                                    class="rounded-full border border-border px-3 py-1 text-xs text-secondary hover:border-air-blue hover:text-readable-accent"
                                 >
                                     {{ post.category }}
                                 </Link>
@@ -589,7 +589,7 @@ const applyFilters = () => {
                                         v-for="targetLocale in missingLocales(post)"
                                         :key="targetLocale"
                                         type="button"
-                                        class="rounded-lg border border-air-blue/40 px-3 py-2 text-sm font-semibold uppercase text-air-blue hover:bg-air-blue/10"
+                                        class="rounded-lg border border-air-blue/40 px-3 py-2 text-sm font-semibold uppercase text-readable-accent hover:bg-air-blue/10"
                                         :title="`${lx('create_translation')}: ${languageName(targetLocale)}`"
                                         @click="createTranslation(post, targetLocale)"
                                     >
@@ -642,7 +642,7 @@ const applyFilters = () => {
                             <h2 class="mt-1 text-lg font-bold text-primary">
                                 {{ editingPost ? editingPost.title : t('blogs_editor.form.write_title') }}
                             </h2>
-                            <p v-if="translationSource" class="mt-2 text-xs leading-relaxed text-air-blue">
+                            <p v-if="translationSource" class="mt-2 text-xs leading-relaxed text-readable-accent">
                                 {{ lx('translation_source', { title: translationSource.title }) }}
                             </p>
                         </div>
@@ -661,19 +661,19 @@ const applyFilters = () => {
                             </option>
                         </select>
                         <p class="mt-1 text-xs text-secondary">{{ lx('language_help') }}</p>
-                        <p v-if="form.errors.content_locale" class="mt-1 text-sm text-error">{{ form.errors.content_locale }}</p>
+                        <p v-if="form.errors.content_locale" class="mt-1 text-sm text-readable-red">{{ form.errors.content_locale }}</p>
                     </div>
 
                     <div>
                         <label class="text-sm font-semibold text-primary">{{ t('blogs_editor.fields.title') }}</label>
                         <input v-model="form.title" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
-                        <p v-if="form.errors.title" class="mt-1 text-sm text-error">{{ form.errors.title }}</p>
+                        <p v-if="form.errors.title" class="mt-1 text-sm text-readable-red">{{ form.errors.title }}</p>
                     </div>
 
                     <div>
                         <label class="text-sm font-semibold text-primary">{{ t('blogs_editor.fields.slug') }}</label>
                         <input v-model="form.slug" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('blogs_editor.fields.slug_placeholder')" />
-                        <p v-if="form.errors.slug" class="mt-1 text-sm text-error">{{ form.errors.slug }}</p>
+                        <p v-if="form.errors.slug" class="mt-1 text-sm text-readable-red">{{ form.errors.slug }}</p>
                     </div>
 
                     <div class="grid gap-3 sm:grid-cols-2">
@@ -682,7 +682,7 @@ const applyFilters = () => {
                                 <Link
                                     v-if="can.manageCategories"
                                     :href="route('blog-categories.index')"
-                                    class="text-sm font-semibold text-primary hover:text-air-blue hover:underline"
+                                    class="text-sm font-semibold text-primary hover:text-readable-accent hover:underline"
                                 >
                                     {{ t('blogs_editor.fields.category') }}
                                 </Link>
@@ -694,7 +694,7 @@ const applyFilters = () => {
                                     {{ category.name }}
                                 </option>
                             </select>
-                            <p v-if="form.errors.category" class="mt-1 text-sm text-error">{{ form.errors.category }}</p>
+                            <p v-if="form.errors.category" class="mt-1 text-sm text-readable-red">{{ form.errors.category }}</p>
                         </div>
                         <div>
                             <label class="text-sm font-semibold text-primary">{{ t('blogs_editor.fields.status') }}</label>
@@ -742,7 +742,7 @@ const applyFilters = () => {
                                         type="button"
                                         :title="t('blogs_editor.toolbar.ltr')"
                                         class="inline-flex h-9 items-center justify-center rounded-md px-3 text-xs font-bold hover:bg-muted"
-                                        :class="editorDirection === 'ltr' ? 'bg-air-blue/15 text-air-blue' : 'text-primary'"
+                                        :class="editorDirection === 'ltr' ? 'bg-air-blue/15 text-readable-accent' : 'text-primary'"
                                         @click="setEditorDirection('ltr')"
                                     >
                                         LTR
@@ -751,7 +751,7 @@ const applyFilters = () => {
                                         type="button"
                                         :title="t('blogs_editor.toolbar.rtl')"
                                         class="inline-flex h-9 items-center justify-center rounded-md px-3 text-xs font-bold hover:bg-muted"
-                                        :class="editorDirection === 'rtl' ? 'bg-air-blue/15 text-air-blue' : 'text-primary'"
+                                        :class="editorDirection === 'rtl' ? 'bg-air-blue/15 text-readable-accent' : 'text-primary'"
                                         @click="setEditorDirection('rtl')"
                                     >
                                         RTL
@@ -796,7 +796,7 @@ const applyFilters = () => {
                                 @blur="syncEditor"
                             ></div>
                         </div>
-                        <p v-if="form.errors.content" class="mt-1 text-sm text-error">{{ form.errors.content }}</p>
+                        <p v-if="form.errors.content" class="mt-1 text-sm text-readable-red">{{ form.errors.content }}</p>
                     </div>
 
                     <div>
@@ -812,8 +812,8 @@ const applyFilters = () => {
                         <p class="mt-1 text-xs text-secondary">
                             {{ t('blogs_editor.fields.cover_help') }}
                         </p>
-                        <p v-if="form.errors.cover_image" class="mt-1 text-sm text-error">{{ form.errors.cover_image }}</p>
-                        <p v-if="form.errors.cover_image_upload" class="mt-1 text-sm text-error">{{ form.errors.cover_image_upload }}</p>
+                        <p v-if="form.errors.cover_image" class="mt-1 text-sm text-readable-red">{{ form.errors.cover_image }}</p>
+                        <p v-if="form.errors.cover_image_upload" class="mt-1 text-sm text-readable-red">{{ form.errors.cover_image_upload }}</p>
                     </div>
 
                     <div>
@@ -831,12 +831,12 @@ const applyFilters = () => {
                         </div>
                         <input v-model="form.meta_title" class="mt-3 w-full rounded-lg border-border bg-card text-primary" :placeholder="t('blogs_editor.seo.meta_title_placeholder')" />
                         <textarea v-model="form.meta_description" rows="2" class="mt-3 w-full rounded-lg border-border bg-card text-primary" :placeholder="t('blogs_editor.seo.meta_description_placeholder')"></textarea>
-                        <p v-if="publishBlocked" class="mt-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
+                        <p v-if="publishBlocked" class="mt-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
                             {{ t('blogs_editor.seo.publish_blocked') }}
                         </p>
                         <div class="mt-3 grid gap-2 text-xs">
                             <div v-for="check in seoChecks" :key="check.label" class="flex items-start gap-2">
-                                <i :class="[check.passed ? 'las la-check-circle text-air-green' : 'las la-exclamation-circle text-air-orange', 'mt-0.5 text-base']"></i>
+                                <i :class="[check.passed ? 'las la-check-circle text-readable-emerald' : 'las la-exclamation-circle text-readable-orange', 'mt-0.5 text-base']"></i>
                                 <div>
                                     <p class="font-semibold text-primary">{{ check.label }}</p>
                                     <p class="text-secondary">{{ check.hint }}</p>

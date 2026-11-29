@@ -930,7 +930,7 @@ watch(showShareModal, async (show) => {
                                 @click="openFolder(folder)"
                                 :aria-label="tx('files.open_folder')"
                             >
-                                <i class="las la-folder text-3xl text-yellow-500"></i>
+                                <i class="las la-folder text-3xl text-readable-yellow"></i>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate text-sm font-semibold text-primary">{{ folder.name }}</p>
                                     <p class="truncate whitespace-nowrap text-xs text-secondary">{{ folder.files_count || 0 }} {{ tx('files.files') }}</p>
@@ -1144,7 +1144,7 @@ watch(showShareModal, async (show) => {
 
                     <section v-if="capabilities.upload" class="hidden rounded-lg border border-border bg-card p-4 md:block">
                         <div class="flex items-start gap-3">
-                            <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-buttonPrimary/10 text-buttonPrimary">
+                            <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-buttonPrimary/10 text-readable-accent">
                                 <i class="las la-cloud-upload-alt text-xl"></i>
                             </div>
                             <div class="min-w-0">
@@ -1161,7 +1161,7 @@ watch(showShareModal, async (show) => {
                             <i class="las la-plus"></i>
                             {{ tx('files.upload') }}
                         </button>
-                        <p v-if="isStorageFull" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-warning">
+                        <p v-if="isStorageFull" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-readable-amber">
                             {{ tx('files.storage_full') }}
                         </p>
                     </section>
@@ -1208,11 +1208,11 @@ watch(showShareModal, async (show) => {
     <Modal :show="showUploadModal" max-width="lg" @close="closeUploadModal">
         <form class="space-y-6 text-primary" @submit.prevent="submitUpload">
             <div class="flex items-start gap-3">
-                <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-buttonPrimary/10 text-buttonPrimary">
+                <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-buttonPrimary/10 text-readable-accent">
                     <i class="las la-cloud-upload-alt text-2xl"></i>
                 </div>
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-buttonPrimary">{{ tx('files.upload') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-readable-accent">{{ tx('files.upload') }}</p>
                     <h2 class="mt-1 text-xl font-bold">{{ tx('files.uploadTitle') }}</h2>
                     <p class="mt-1 text-sm leading-6 text-secondary">{{ tx('files.scope_label') }}: {{ uploadTargetLabel }}</p>
                 </div>
@@ -1234,7 +1234,7 @@ watch(showShareModal, async (show) => {
                         :class="uploadTarget === target.value ? 'border-buttonPrimary bg-buttonPrimary/10 ring-2 ring-buttonPrimary/20' : 'border-border bg-inputBg/40'"
                         @click="selectUploadTarget(target.value)"
                     >
-                        <i :class="[target.icon, uploadTarget === target.value ? 'text-buttonPrimary' : 'text-secondary']" class="text-xl"></i>
+                        <i :class="[target.icon, uploadTarget === target.value ? 'text-readable-accent' : 'text-secondary']" class="text-xl"></i>
                         <span class="text-sm font-semibold">{{ target.label }}</span>
                     </button>
                 </div>
@@ -1272,14 +1272,14 @@ watch(showShareModal, async (show) => {
                     :disabled="uploadProcessing"
                     @click="selectUploadFile"
                 >
-                    <i class="las la-paperclip text-2xl text-buttonPrimary"></i>
+                    <i class="las la-paperclip text-2xl text-readable-accent"></i>
                     <span class="max-w-full truncate text-sm font-semibold">{{ uploadFileName }}</span>
                     <span class="text-xs text-secondary">{{ tx('files.choose_file') }}</span>
                 </button>
-                <p v-if="isStorageFull" class="mt-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-warning">
+                <p v-if="isStorageFull" class="mt-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-readable-amber">
                     {{ tx('files.storage_full') }}
                 </p>
-                <p v-if="uploadForm.errors.file || uploadForm.errors.general" class="mt-3 rounded-xl border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-error">
+                <p v-if="uploadForm.errors.file || uploadForm.errors.general" class="mt-3 rounded-xl border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
                     {{ uploadForm.errors.file || uploadForm.errors.general }}
                 </p>
                 <AppLoadingState v-if="uploadProcessing" class="mt-3" :label="tx('files.upload_running')" inline />
@@ -1304,7 +1304,7 @@ watch(showShareModal, async (show) => {
     <Modal :show="showDeleteModal" max-width="md" @close="closeDeleteModal">
         <div class="space-y-5 text-primary">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-error">{{ tx('files.delete_final') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-red">{{ tx('files.delete_final') }}</p>
                 <h2 class="mt-1 text-lg font-bold">
                     {{ deleteType === 'folder' ? tx('files.delete_folder') : tx('files.delete_file') }}
                 </h2>
@@ -1333,7 +1333,7 @@ watch(showShareModal, async (show) => {
                 <button type="button" class="flex-1 rounded-lg border border-border px-4 py-2 text-primary hover:bg-inputBg" @click="closeDeleteModal">{{ tx('files.cancel') }}</button>
                 <button
                     type="button"
-                    class="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50 hover:text-white"
                     :disabled="!canConfirmDelete || deleteProcessing"
                     @click="deleteConfirmed"
                 >
@@ -1410,7 +1410,7 @@ watch(showShareModal, async (show) => {
         <div v-if="selectedFile" class="space-y-4 text-primary">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-buttonPrimary">{{ tx('files.preview') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('files.preview') }}</p>
                     <h2 class="mt-1 truncate text-xl font-bold">{{ fileName(selectedFile) }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ selectedFile.type }} · {{ formatSize(selectedFile.size) }}</p>
                 </div>
@@ -1439,7 +1439,7 @@ watch(showShareModal, async (show) => {
                     :title="fileName(selectedFile)"
                 ></iframe>
                 <div v-else class="flex min-h-56 flex-col items-center justify-center gap-3 p-6 text-center text-secondary">
-                    <i class="las la-file-alt text-5xl text-buttonPrimary"></i>
+                    <i class="las la-file-alt text-5xl text-readable-accent"></i>
                     <p class="text-sm">{{ tx('files.preview_unavailable') }}</p>
                 </div>
             </div>
@@ -1460,11 +1460,11 @@ watch(showShareModal, async (show) => {
     <Modal :show="showInfoModal" max-width="md" @close="closeFileInfo">
         <div v-if="selectedFile" class="space-y-5 text-primary">
             <div class="flex items-start gap-3">
-                <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-buttonPrimary/10 text-buttonPrimary">
+                <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-buttonPrimary/10 text-readable-accent">
                     <i class="las la-info-circle text-2xl"></i>
                 </div>
                 <div class="min-w-0">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-buttonPrimary">{{ tx('files.info') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('files.info') }}</p>
                     <h2 class="mt-1 truncate text-xl font-bold">{{ fileName(selectedFile) }}</h2>
                 </div>
             </div>
@@ -1505,11 +1505,11 @@ watch(showShareModal, async (show) => {
                     >
                         <div class="flex items-center justify-between gap-2">
                             <span class="flex items-center gap-2 text-sm font-semibold text-primary">
-                                <i :class="['las', right.icon, 'text-buttonPrimary']"></i>
+                                <i :class="['las', right.icon, 'text-readable-accent']"></i>
                                 {{ tx(right.label) }}
                             </span>
                             <span
-                                :class="fileRightAllowed(selectedFile, right.key) ? 'bg-emerald-500/15 text-emerald-600' : 'bg-red-500/15 text-red-600'"
+                                :class="fileRightAllowed(selectedFile, right.key) ? 'bg-emerald-500/15 text-readable-emerald' : 'bg-red-500/15 text-readable-red'"
                                 class="rounded-full px-2 py-1 text-[11px] font-semibold"
                             >
                                 {{ fileRightAllowed(selectedFile, right.key) ? tx('files.rights.allowed') : tx('files.rights.not_allowed') }}

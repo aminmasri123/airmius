@@ -88,7 +88,7 @@ const confirmSetup = async () => {
                 <p>{{ enabled ? 'Zwei-Faktor-Authentifizierung ist aktiviert.' : pending ? 'Bitte schließe die Einrichtung ab.' : 'Zwei-Faktor-Authentifizierung ist ausgeschaltet.' }}</p>
                 <p class="text-sm text-secondary">Zum Einrichten oder Ändern bestätigst du deine Identität per E-Mail-Code oder Airmius-Passwort. Bei Google-Anmeldung benötigst du dein Google-Passwort nicht.</p>
                 <p v-if="loading" role="status">Wird geladen …</p>
-                <p v-if="error" role="alert" class="text-error">{{ error }}</p>
+                <p v-if="error" role="alert" class="text-readable-red">{{ error }}</p>
                 <button v-if="!loading && !enabled" type="button" :disabled="busy" class="rounded-lg bg-buttonPrimary px-4 py-2 text-buttonTextPrimary" @click="open('enable')">{{ pending && !setupKey ? 'Einrichtung neu starten' : '2FA einrichten' }}</button>
                 <div v-if="pending && setupKey" class="space-y-3">
                     <p>Scanne den QR-Code mit deiner Authenticator-App oder trage den Einrichtungsschlüssel ein. Bestätige danach den Code aus dieser App.</p>
@@ -105,7 +105,7 @@ const confirmSetup = async () => {
                 </div>
                 <div v-if="enabled" class="flex flex-wrap gap-3">
                     <button type="button" :disabled="busy" class="rounded-lg border border-border px-4 py-2" @click="open('recovery')">Neue Wiederherstellungscodes erstellen</button>
-                    <button type="button" :disabled="busy" class="rounded-lg border border-border px-4 py-2 text-error" @click="open('disable')">2FA ausschalten</button>
+                    <button type="button" :disabled="busy" class="rounded-lg border border-border px-4 py-2 text-readable-red" @click="open('disable')">2FA ausschalten</button>
                 </div>
             </div>
             <Modal :show="!!action" :closeable="!busy" aria-label="Sicherheitsänderung bestätigen" @close="close">
@@ -126,7 +126,7 @@ const confirmSetup = async () => {
                         <p class="text-sm text-secondary">Verwende dein Airmius-Passwort. Dein Google-Passwort wird nicht benötigt.</p>
                         <button type="button" :disabled="busy" class="block text-sm underline" @click="router.post(route('logout'), {}, { onSuccess: () => router.visit(route('password.request')) })">Abmelden und Airmius-Passwort einrichten / zurücksetzen</button>
                     </template>
-                    <p v-if="dialogError" role="alert" class="text-error">{{ dialogError }}</p>
+                    <p v-if="dialogError" role="alert" class="text-readable-red">{{ dialogError }}</p>
                     <div class="flex gap-3">
                         <button :disabled="busy" type="button" class="rounded-lg border border-border px-4 py-2" @click="close">Abbrechen</button>
                         <button :disabled="busy" class="rounded-lg bg-buttonPrimary px-4 py-2 text-buttonTextPrimary">{{ busy ? 'Bitte warten …' : 'Bestätigen' }}</button>

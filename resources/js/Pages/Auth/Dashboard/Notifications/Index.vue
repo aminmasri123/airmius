@@ -175,7 +175,7 @@ const visitPage = (url) => {
             <button
                 v-if="notifications.data.some((notification) => !notification.read)"
                 type="button"
-                class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary transition hover:border-air-blue hover:text-air-blue disabled:cursor-wait disabled:opacity-60"
+                class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary transition hover:border-air-blue hover:text-readable-accent disabled:cursor-wait disabled:opacity-60"
                 :disabled="markingAllRead"
                 @click="markAllAsRead"
             >
@@ -225,7 +225,7 @@ const visitPage = (url) => {
                                 <button
                                     v-if="canObjectToRemoval(notification)"
                                     type="button"
-                                    class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning transition hover:bg-warning/10"
+                                    class="rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber transition hover:bg-warning/10"
                                     @click="objectToRemoval(notification)"
                                 >
                                     {{ tx('Widersprechen') }}
@@ -241,7 +241,7 @@ const visitPage = (url) => {
 
                                 <button
                                     type="button"
-                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-secondary transition hover:border-error/40 hover:bg-error/10 hover:text-error"
+                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-secondary transition hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
                                     :aria-label="`${tx('notifications.label')} ${notificationTitle(notification)} ${tx('löschen')}`"
                                     :title="tx('Benachrichtigung löschen')"
                                     @click="deleteNotification(notification)"

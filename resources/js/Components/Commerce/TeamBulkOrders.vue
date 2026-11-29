@@ -168,7 +168,7 @@ onMounted(loadOrders)
         <div class="border-b border-border p-5">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase text-air-blue">{{ copy('Teamwear', 'Teamwear') }}</p>
+                    <p class="text-xs font-semibold uppercase text-readable-accent">{{ copy('Teamwear', 'Teamwear') }}</p>
                     <h2 class="mt-1 text-2xl font-bold text-primary">{{ copy('Teamsammelbestellungen', 'Team bulk orders') }}</h2>
                     <p class="mt-2 max-w-3xl text-sm text-secondary">
                         {{ copy('Mitglieder erfassen Größe, Personalisierung und Menge bis zur Frist. Der beim Anlegen gespeicherte Preis bleibt unverändert.', 'Members submit size, personalization and quantity before the deadline. The price captured at creation remains unchanged.') }}
@@ -223,14 +223,14 @@ onMounted(loadOrders)
                     {{ copy('Speichern', 'Save') }}
                 </button>
             </div>
-            <p v-if="createForm.club_id && !teamwearProducts.length" class="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
+            <p v-if="createForm.club_id && !teamwearProducts.length" class="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-readable-amber">
                 {{ copy('Für diesen Verein ist kein freigegebenes Teamwear-Produkt vorhanden.', 'No approved teamwear product exists for this club.') }}
             </p>
         </div>
 
         <div class="p-5">
-            <p v-if="notice" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-success" role="status">{{ notice }}</p>
-            <p v-if="error" class="mb-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-error" role="alert">{{ error }}</p>
+            <p v-if="notice" class="mb-4 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-readable-emerald" role="status">{{ notice }}</p>
+            <p v-if="error" class="mb-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-readable-red" role="alert">{{ error }}</p>
             <div v-if="loading" class="py-12 text-center text-secondary">{{ copy('Wird geladen...', 'Loading...') }}</div>
             <div v-else-if="!orders.length" class="rounded-lg border border-dashed border-border p-8 text-center text-secondary">
                 {{ copy('Noch keine Sammelbestellung für deine Vereine oder Teams.', 'No bulk order for your clubs or teams yet.') }}
@@ -242,7 +242,7 @@ onMounted(loadOrders)
                             <h3 class="break-words text-lg font-bold text-primary">{{ order.title }}</h3>
                             <p class="mt-1 text-sm text-secondary">{{ order.team?.name || 'Team' }} · {{ order.product?.title || order.supplier_reference }}</p>
                         </div>
-                        <span class="rounded-full border border-border px-2.5 py-1 text-xs font-semibold" :class="new Date(order.order_deadline_at) > new Date() ? 'text-success' : 'text-secondary'">
+                        <span class="rounded-full border border-border px-2.5 py-1 text-xs font-semibold" :class="new Date(order.order_deadline_at) > new Date() ? 'text-readable-emerald' : 'text-secondary'">
                             {{ new Date(order.order_deadline_at) > new Date() ? copy('Offen', 'Open') : copy('Beendet', 'Closed') }}
                         </span>
                     </div>
@@ -250,7 +250,7 @@ onMounted(loadOrders)
                         <p class="rounded-lg bg-bg p-3 text-secondary">{{ copy('Dein Stückpreis', 'Your unit price') }}<br><strong class="text-primary">{{ money(order.payable_unit_price_cents, order.currency) }}</strong></p>
                         <p class="rounded-lg bg-bg p-3 text-secondary">{{ copy('Frist', 'Deadline') }}<br><strong class="text-primary">{{ dateTime(order.order_deadline_at) }}</strong></p>
                     </div>
-                    <p v-if="order.viewer?.item" class="mt-3 text-sm font-semibold text-success">
+                    <p v-if="order.viewer?.item" class="mt-3 text-sm font-semibold text-readable-emerald">
                         {{ copy('Deine Position', 'Your line') }}: {{ order.viewer.item.quantity }}
                     </p>
                     <div class="mt-4 flex flex-wrap gap-2">

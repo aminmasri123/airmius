@@ -38,7 +38,7 @@ defineEmits(['close', 'confirm'])
                 <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted" @click="$emit('close')">
                     Abbrechen
                 </button>
-                <button type="button" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500" @click="$emit('confirm')">
+                <button type="button" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 hover:text-black" @click="$emit('confirm')">
                     {{ isPendingPayment(subscription) ? 'Anfrage abbrechen' : 'Kündigen' }}
                 </button>
             </div>

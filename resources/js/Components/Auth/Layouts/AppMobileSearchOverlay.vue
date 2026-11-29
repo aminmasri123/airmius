@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
 
-                <div v-if="searchError" class="flex items-center justify-between gap-3 border-b border-error/25 bg-error/10 px-4 py-3 text-sm text-error" role="alert" aria-live="assertive">
+                <div v-if="searchError" class="flex items-center justify-between gap-3 border-b border-error/25 bg-error/10 px-4 py-3 text-sm text-readable-red" role="alert" aria-live="assertive">
                     <span>{{ searchError }}</span>
                     <button type="button" class="shrink-0 font-bold underline" @click="emit('retry')">{{ t('search.retry') }}</button>
                 </div>
@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
                             :key="type"
                             type="button"
                             class="rounded-full border px-3 py-1 text-xs font-bold transition"
-                            :class="selectedType === type ? 'border-air-blue bg-air-blue/15 text-air-blue' : 'border-border text-secondary hover:text-primary'"
+                            :class="selectedType === type ? 'border-air-blue bg-air-blue/15 text-readable-accent' : 'border-border text-secondary hover:text-primary'"
                             @click="selectedType = type"
                         >
                             {{ type === 'all' ? t('search.all_types') : t(`search.types.${type}`) }}
@@ -239,26 +239,26 @@ onBeforeUnmount(() => {
                             class="group inline-flex items-center gap-1 rounded-lg border border-border bg-inputBg px-2 py-1 text-xs font-semibold text-primary"
                         >
                             <button type="button" class="inline-flex items-center gap-1" @click="applySavedView(view)">
-                                <i class="las la-star text-amber-500" aria-hidden="true"></i>
+                                <i class="las la-star text-readable-amber" aria-hidden="true"></i>
                                 <span>{{ view.name }}</span>
                             </button>
                             <button
                                 type="button"
-                                class="ms-1 text-secondary hover:text-error"
+                                class="ms-1 text-secondary hover:text-readable-red"
                                 :aria-label="t('search.delete_saved_view', { name: view.name })"
                                 @click="removeSavedView(view)"
                             >×</button>
                         </div>
-                        <button type="button" class="rounded-lg border border-dashed border-air-blue px-2 py-1 text-xs font-bold text-air-blue" @click="saveFormOpen = !saveFormOpen">
+                        <button type="button" class="rounded-lg border border-dashed border-air-blue px-2 py-1 text-xs font-bold text-readable-accent" @click="saveFormOpen = !saveFormOpen">
                             <i class="las la-bookmark" aria-hidden="true"></i> {{ t('search.save_view') }}
                         </button>
                     </div>
 
                     <form v-if="saveFormOpen" class="mt-3 flex gap-2" @submit.prevent="storeSavedView">
                         <input v-model="saveName" class="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-inputBg px-3 text-sm text-primary" maxlength="80" :placeholder="t('search.saved_view_name')">
-                        <button type="submit" class="rounded-lg bg-air-blue px-3 text-sm font-bold text-white disabled:opacity-50" :disabled="!saveName.trim() || savingView">{{ t('search.save') }}</button>
+                        <button type="submit" class="rounded-lg bg-air-blue px-3 text-sm font-bold text-on-accent disabled:opacity-50" :disabled="!saveName.trim() || savingView">{{ t('search.save') }}</button>
                     </form>
-                    <p v-if="savedViewsError" class="mt-2 text-xs text-error" role="alert">{{ savedViewsError }}</p>
+                    <p v-if="savedViewsError" class="mt-2 text-xs text-readable-red" role="alert">{{ savedViewsError }}</p>
                 </div>
 
                 <div id="airmius-command-results">

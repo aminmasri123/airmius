@@ -42,9 +42,9 @@ const statusLabel = (status) => ({
 }[status] || status)
 
 const statusClass = (status) => ({
-    pending: 'border-warning/30 bg-warning/10 text-warning',
-    approved: 'border-success/30 bg-success/10 text-success',
-    rejected: 'border-error/30 bg-error/10 text-error',
+    pending: 'border-warning/30 bg-warning/10 text-readable-amber',
+    approved: 'border-success/30 bg-success/10 text-readable-emerald',
+    rejected: 'border-error/30 bg-error/10 text-readable-red',
     withdrawn: 'border-border bg-muted text-secondary',
 }[status] || 'border-border bg-muted text-secondary')
 
@@ -95,7 +95,7 @@ const submit = (application, action) => {
         <div
             v-if="notice"
             class="rounded-lg border px-4 py-3 text-sm"
-            :class="notice.type === 'success' ? 'border-success/30 bg-success/10 text-success' : 'border-error/30 bg-error/10 text-error'"
+            :class="notice.type === 'success' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-error/30 bg-error/10 text-readable-red'"
         >
             {{ notice.message }}
         </div>
@@ -147,7 +147,7 @@ const submit = (application, action) => {
                             <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="forms[application.id].processing" @click="submit(application, 'approve')">
                                 {{ tAuto('Freigeben') }}
                             </button>
-                            <button type="button" class="rounded-lg border border-error px-4 py-2 text-sm font-semibold text-error disabled:opacity-50" :disabled="forms[application.id].processing" @click="submit(application, 'reject')">
+                            <button type="button" class="rounded-lg border border-error px-4 py-2 text-sm font-semibold text-readable-red disabled:opacity-50" :disabled="forms[application.id].processing" @click="submit(application, 'reject')">
                                 {{ tAuto('Ablehnen') }}
                             </button>
                         </div>

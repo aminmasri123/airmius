@@ -44,7 +44,7 @@ const acceptedModel = computed({
         <div class="w-full max-w-lg rounded-xl border border-border bg-card p-5 shadow-2xl">
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Checkout bestätigen</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Checkout bestätigen</p>
                     <h2 class="mt-1 text-lg font-semibold text-primary">{{ title }}</h2>
                     <p class="mt-2 text-sm text-secondary">
                         {{ price }}
@@ -70,9 +70,9 @@ const acceptedModel = computed({
                 <input v-model="acceptedModel" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
                 <span>
                     Ich akzeptiere AGB, Widerrufshinweise und nehme zur Kenntnis, dass Marketplace-Angebote je nach Produkt durch den jeweiligen Anbieter erbracht werden.
-                    <Link :href="route('terms.show')" class="text-air-blue underline">{{ $t('AGB') }}</Link>
+                    <Link :href="route('terms.show')" class="text-readable-accent underline">{{ $t('AGB') }}</Link>
                     <span> · </span>
-                    <Link :href="route('legal.withdrawal')" class="text-air-blue underline">Widerruf</Link>
+                    <Link :href="route('legal.withdrawal')" class="text-readable-accent underline">Widerruf</Link>
                 </span>
             </label>
 

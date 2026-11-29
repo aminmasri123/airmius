@@ -36,7 +36,7 @@ defineProps({
                     <option value="spam">Spam</option>
                     <option value="other">Sonstiges</option>
                 </select>
-                <p v-if="reportForm.errors.reason" class="text-sm text-error">{{ reportForm.errors.reason }}</p>
+                <p v-if="reportForm.errors.reason" class="text-sm text-readable-red">{{ reportForm.errors.reason }}</p>
 
                 <textarea
                     v-model="reportForm.details"
@@ -44,7 +44,7 @@ defineProps({
                     class="w-full rounded-lg border-border bg-inputBg text-primary"
                     placeholder="Details optional"
                 />
-                <p v-if="reportForm.errors.details" class="text-sm text-error">{{ reportForm.errors.details }}</p>
+                <p v-if="reportForm.errors.details" class="text-sm text-readable-red">{{ reportForm.errors.details }}</p>
             </div>
 
             <div class="mt-5 flex justify-end gap-2">

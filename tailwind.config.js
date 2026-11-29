@@ -1,6 +1,7 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
 import typography from '@tailwindcss/typography';
+import contrastColors from './resources/contrast-colors.cjs';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -34,10 +35,10 @@ export default {
                     buttonPrimary: '#0ea5e9',
                     inputBg: '#ffffff',
                     table: '#f1f7fb',
-                    buttonTextPrimary: '#ffffff',
+                    buttonTextPrimary: '#0c1016',
                     buttonTextSecondary: '#123047',
                     buttonPrimaryHover: '#0284c7',
-                    buttonTextPrimaryHover: '#ffffff',
+                    buttonTextPrimaryHover: '#0c1016',
                     buttonTextSecondaryHover: '#0ea5e9',
                     progress: '#0ea5e9',
                 },
@@ -115,7 +116,7 @@ export default {
                     border: '#bfe8d8',
                     borderHover: '#10b981',
                     muted: '#dcfce7',
-                    buttonPrimary: '#059669',
+                    buttonPrimary: '#047857',
                     inputBg: '#fbfffd',
                     table: '#ecfdf5',
                     buttonTextPrimary: '#ffffff',
@@ -157,7 +158,7 @@ export default {
                     border: '#fed7aa',
                     borderHover: '#f97316',
                     muted: '#ffedd5',
-                    buttonPrimary: '#ea580c',
+                    buttonPrimary: '#c2410c',
                     inputBg: '#fffaf5',
                     table: '#fff3e0',
                     buttonTextPrimary: '#ffffff',
@@ -202,10 +203,10 @@ export default {
                     buttonPrimary: '#ff8a00',
                     inputBg: '#ffffff',
                     table: '#f4fbfc',
-                    buttonTextPrimary: '#ffffff',
+                    buttonTextPrimary: '#172033',
                     buttonTextSecondary: '#172033',
                     buttonPrimaryHover: '#e67600',
-                    buttonTextPrimaryHover: '#ffffff',
+                    buttonTextPrimaryHover: '#172033',
                     buttonTextSecondaryHover: '#ff8a00',
                     progress: '#00a8c6',
                 },
@@ -264,5 +265,5 @@ export default {
         },
     },
 
-    plugins: [forms, typography],
+    plugins: [forms, typography, contrastColors.contrastPlugin],
 };

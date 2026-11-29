@@ -79,7 +79,7 @@ const openCouponEditor = async (coupon) => {
                     <input v-model="couponForm.is_active" type="checkbox" class="rounded border-border bg-inputBg">
                     Aktiv
                 </label>
-                <ul v-if="couponForm.hasErrors" class="space-y-1 text-sm text-error md:col-span-2" role="alert">
+                <ul v-if="couponForm.hasErrors" class="space-y-1 text-sm text-readable-red md:col-span-2" role="alert">
                     <li v-for="(error, field) in couponForm.errors" :key="field">{{ error }}</li>
                 </ul>
                 <div class="flex gap-2 md:col-span-2">
@@ -101,11 +101,11 @@ const openCouponEditor = async (coupon) => {
                             <td class="py-3 text-secondary">{{ coupon.type === 'percent' ? `${coupon.percent_off}%` : formatMoney(coupon.value_cents) }}</td>
                             <td class="py-3 text-secondary">{{ coupon.redeemed_count }} genutzt</td>
                             <td class="px-2 py-3 text-secondary">{{ coupon.ends_on || 'Kein Ablaufdatum' }}</td>
-                            <td class="py-3 text-end" :class="coupon.is_active ? 'text-success' : 'text-secondary'">{{ coupon.is_active ? 'Aktiv' : 'Inaktiv' }}</td>
+                            <td class="py-3 text-end" :class="coupon.is_active ? 'text-readable-emerald' : 'text-secondary'">{{ coupon.is_active ? 'Aktiv' : 'Inaktiv' }}</td>
                             <td class="py-3 ps-2">
                                 <div class="flex flex-wrap justify-end gap-2">
                                     <button type="button" class="rounded-lg border border-border px-3 py-1 text-primary" :disabled="couponForm.processing || deletingCoupon.processing" @click="openCouponEditor(coupon)">Bearbeiten</button>
-                                    <button type="button" class="rounded-lg border border-error/40 px-3 py-1 text-error" :disabled="couponForm.processing || deletingCoupon.processing" @click="deleteCoupon(coupon)">Löschen</button>
+                                    <button type="button" class="rounded-lg border border-error/40 px-3 py-1 text-readable-red" :disabled="couponForm.processing || deletingCoupon.processing" @click="deleteCoupon(coupon)">Löschen</button>
                                 </div>
                             </td>
                         </tr>

@@ -13,10 +13,10 @@ defineProps({
     <div class="surface-card p-4 sm:p-5">
         <div class="flex items-start justify-between gap-3">
             <div>
-                <p class="text-xs font-bold uppercase tracking-wide text-violet-300">{{ $t('Dateien') }}</p>
+                <p class="text-xs font-bold uppercase tracking-wide text-readable-violet">{{ $t('Dateien') }}</p>
                 <h2 class="mt-1 text-lg font-black text-primary">{{ $t('Speicher') }}</h2>
             </div>
-            <Link :href="route('auth.files.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+            <Link :href="route('auth.files.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                 {{ $t('Dateien') }}
             </Link>
         </div>

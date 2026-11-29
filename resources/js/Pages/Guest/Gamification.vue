@@ -144,7 +144,7 @@ const badges = [
         <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1">
             <section class="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
                 <div>
-                    <span class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ tx('Airmius Level-System') }}</span>
+                    <span class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ tx('Airmius Level-System') }}</span>
                     <h1 class="mt-3 max-w-4xl font-heading text-4xl font-900 leading-tight sm:text-5xl">
                         {{ tx('Gamification, die sportliche Entwicklung gesund sichtbar macht.') }}
                     </h1>
@@ -181,17 +181,17 @@ const badges = [
                     </div>
                     <div class="p-5">
                         <div class="rounded-lg bg-inputBg p-5">
-                            <p class="text-xs font-semibold uppercase text-air-green">{{ tx('Live-Profil') }}</p>
+                            <p class="text-xs font-semibold uppercase text-readable-emerald">{{ tx('Live-Profil') }}</p>
                             <div class="mt-4 grid gap-4 sm:grid-cols-[0.8fr_1.2fr]">
                                 <div class="rounded-lg bg-card p-4">
                                     <p class="text-sm text-secondary">{{ tx('Aktueller Rang') }}</p>
                                     <p class="mt-2 text-3xl font-900 text-primary">{{ tx('Athlete') }}</p>
-                                    <p class="mt-1 text-sm text-air-blue">{{ tx('Level 5') }}</p>
+                                    <p class="mt-1 text-sm text-readable-accent">{{ tx('Level 5') }}</p>
                                 </div>
                                 <div class="rounded-lg bg-card p-4">
                                     <div class="flex items-center justify-between gap-4 text-sm">
                                         <span class="text-secondary">{{ tx('Fortschritt') }}</span>
-                                        <span class="font-mono text-air-green">64%</span>
+                                        <span class="font-mono text-readable-emerald">64%</span>
                                     </div>
                                     <div class="mt-3 h-3 overflow-hidden rounded-full bg-bg">
                                         <div class="h-full w-[64%] rounded-full bg-buttonPrimary"></div>
@@ -242,7 +242,7 @@ const badges = [
                     <article v-for="[title, score, text] in expertScores" :key="title" class="surface-card p-5">
                         <div class="flex items-start justify-between gap-3">
                             <h3 class="font-bold text-primary">{{ tx(title) }}</h3>
-                            <span class="rounded-full bg-air-green/15 px-2 py-1 text-xs font-bold text-air-green">{{ score }}</span>
+                            <span class="rounded-full bg-air-green/15 px-2 py-1 text-xs font-bold text-readable-emerald">{{ score }}</span>
                         </div>
                         <p class="mt-3 text-sm leading-relaxed text-secondary">{{ tx(text) }}</p>
                     </article>
@@ -267,11 +267,11 @@ const badges = [
                     <article v-for="role in roleCards" :key="role.title" class="surface-card p-5">
                         <div class="flex items-center gap-3">
                             <div class="flex h-11 w-11 items-center justify-center rounded-lg bg-inputBg">
-                                <i :class="[role.icon, 'text-2xl text-air-blue']"></i>
+                                <i :class="[role.icon, 'text-2xl text-readable-accent']"></i>
                             </div>
                             <div>
                                 <h3 class="font-bold text-primary">{{ tx(role.title) }}</h3>
-                                <p class="text-xs text-air-green">{{ tx(role.score) }}</p>
+                                <p class="text-xs text-readable-emerald">{{ tx(role.score) }}</p>
                             </div>
                         </div>
                         <p class="mt-4 text-sm leading-relaxed text-secondary">{{ tx(role.text) }}</p>
@@ -297,7 +297,7 @@ const badges = [
                             class="grid gap-3 border-b border-border bg-bg p-4 last:border-b-0 md:grid-cols-[190px_90px_1fr]"
                         >
                             <div class="font-semibold">{{ tx(action) }}</div>
-                            <div class="font-mono text-air-green">{{ xp }}</div>
+                            <div class="font-mono text-readable-emerald">{{ xp }}</div>
                             <div class="text-sm text-secondary">{{ tx(text) }}</div>
                         </div>
                     </div>
@@ -308,14 +308,14 @@ const badges = [
                     <p class="mt-3 text-sm leading-relaxed text-secondary">
                         {{ tx('Die XP-Schwelle steigt progressiv. Frühe Level motivieren schnell, höhere Level verlangen langfristige Qualität.') }}
                     </p>
-                    <div class="mt-4 rounded-lg bg-inputBg p-4 font-mono text-sm text-air-green">
+                    <div class="mt-4 rounded-lg bg-inputBg p-4 font-mono text-sm text-readable-emerald">
                         {{ tx('XP_needed = Summe aus 250 * level^1.7') }}
                     </div>
                     <div class="mt-5 grid gap-3">
                         <div v-for="[level, xp, rank] in levelMilestones" :key="level" class="flex items-center justify-between gap-4 rounded-lg bg-bg p-3 text-sm">
                             <span class="font-semibold">{{ tx(level) }}</span>
                             <span class="text-secondary">{{ xp }}</span>
-                            <span class="font-bold text-air-blue">{{ tx(rank) }}</span>
+                            <span class="font-bold text-readable-accent">{{ tx(rank) }}</span>
                         </div>
                     </div>
                 </div>
@@ -325,7 +325,7 @@ const badges = [
                 <div class="rounded-lg border border-border bg-card p-6">
                     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ tx('Interaktive XP-Demo') }}</p>
+                            <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ tx('Interaktive XP-Demo') }}</p>
                             <h2 class="mt-2 text-2xl font-bold">{{ tx('Teste, wie Fortschritt entsteht.') }}</h2>
                             <p class="mt-2 text-sm leading-relaxed text-secondary">
                                 {{ tx('Die Demo nutzt echte XP-Werte und Daily Caps aus dem System. So wird sofort klar: wenige sinnvolle Aktionen bringen mehr als viele leere Klicks.') }}
@@ -333,7 +333,7 @@ const badges = [
                         </div>
                         <div class="rounded-lg bg-inputBg p-4 text-right">
                             <p class="text-xs font-semibold uppercase text-secondary">{{ tx('Ergebnis') }}</p>
-                            <p class="mt-1 text-3xl font-900 text-air-green">+{{ demoTotalXp }} XP</p>
+                            <p class="mt-1 text-3xl font-900 text-readable-emerald">+{{ demoTotalXp }} XP</p>
                             <p class="mt-1 text-xs text-secondary">{{ tx('inkl. Trust & Tagesbonus') }}</p>
                         </div>
                     </div>
@@ -354,7 +354,7 @@ const badges = [
                                         class="w-36 accent-air-blue"
                                         :aria-label="tx(action.label)"
                                     >
-                                    <span class="w-8 text-right font-mono text-air-green">{{ action.value }}</span>
+                                    <span class="w-8 text-right font-mono text-readable-emerald">{{ action.value }}</span>
                                 </div>
                             </div>
                         </label>
@@ -369,7 +369,7 @@ const badges = [
                     <div class="mt-5 rounded-lg bg-inputBg p-4">
                         <div class="flex items-center justify-between gap-4 text-sm">
                             <span class="font-semibold text-primary">{{ tx('Trust-Multiplikator') }}</span>
-                            <span class="font-mono text-air-green">{{ trustMultiplier.toFixed(2) }}x</span>
+                            <span class="font-mono text-readable-emerald">{{ trustMultiplier.toFixed(2) }}x</span>
                         </div>
                         <input
                             v-model.number="trustMultiplier"
@@ -419,7 +419,7 @@ const badges = [
                         <div v-for="[action, xp, text] in organizationActions" :key="action" class="rounded-lg bg-bg p-3">
                             <div class="flex items-center justify-between gap-4 text-sm">
                                 <span class="font-semibold">{{ tx(action) }}</span>
-                                <span class="font-mono text-air-green">{{ xp }}</span>
+                                <span class="font-mono text-readable-emerald">{{ xp }}</span>
                             </div>
                             <p class="mt-1 text-sm text-secondary">{{ tx(text) }}</p>
                         </div>
@@ -450,7 +450,7 @@ const badges = [
                         <div v-for="[title, xp, text] in penalties" :key="title" class="rounded-lg bg-bg p-3">
                             <div class="flex justify-between gap-3">
                                 <strong>{{ tx(title) }}</strong>
-                                <span class="font-mono text-error">{{ xp }}</span>
+                                <span class="font-mono text-readable-red">{{ xp }}</span>
                             </div>
                             <p class="mt-1 text-sm text-secondary">{{ tx(text) }}</p>
                         </div>
@@ -473,7 +473,7 @@ const badges = [
 
             <section class="mx-auto mt-12 max-w-7xl">
                 <div class="mb-6">
-                    <p class="text-sm font-semibold uppercase tracking-wider text-air-green">{{ tx('Badge-Vorschau') }}</p>
+                    <p class="text-sm font-semibold uppercase tracking-wider text-readable-emerald">{{ tx('Badge-Vorschau') }}</p>
                     <h2 class="mt-2 text-2xl font-bold text-primary">{{ tx('Auszeichnungen mit echter Bedeutung.') }}</h2>
                     <p class="mt-2 max-w-3xl text-secondary">
                         {{ tx('Badges sollen nicht nur hübsch aussehen. Sie markieren nachweisbare Entwicklung, Verlässlichkeit, Wissen, Vereinsaufbau und Fair Play.') }}
@@ -483,11 +483,11 @@ const badges = [
                     <article v-for="[icon, name, trigger, text] in badges" :key="name" class="surface-card p-5">
                         <div class="flex items-start gap-4">
                             <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-inputBg">
-                                <i :class="[icon, 'text-2xl text-air-blue']"></i>
+                                <i :class="[icon, 'text-2xl text-readable-accent']"></i>
                             </div>
                             <div>
                                 <h3 class="font-bold text-primary">{{ tx(name) }}</h3>
-                                <p class="mt-1 text-xs font-semibold uppercase text-air-green">{{ tx(trigger) }}</p>
+                                <p class="mt-1 text-xs font-semibold uppercase text-readable-emerald">{{ tx(trigger) }}</p>
                             </div>
                         </div>
                         <p class="mt-4 text-sm leading-relaxed text-secondary">{{ tx(text) }}</p>
@@ -498,7 +498,7 @@ const badges = [
             <section class="mx-auto mt-12 max-w-7xl rounded-lg border border-border bg-card p-6">
                 <div class="grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
                     <div>
-                        <p class="text-sm font-semibold uppercase tracking-wider text-air-green">{{ tx('Datenschutz & Jugendschutz') }}</p>
+                        <p class="text-sm font-semibold uppercase tracking-wider text-readable-emerald">{{ tx('Datenschutz & Jugendschutz') }}</p>
                         <h2 class="mt-2 text-2xl font-bold text-primary">{{ tx('Gesunde Motivation statt sozialer Druck.') }}</h2>
                         <p class="mt-3 text-sm leading-relaxed text-secondary">
                             {{ tx('Personenbezogene Daten werden zweckgebunden, transparent und rollenbasiert verarbeitet. Trainingsdokumentation bleibt auf berechtigte Personen beschränkt. Bei Minderjährigen stehen Sicherheit, Regeneration, altersgerechte Ziele und pädagogisch sinnvolle Anerkennung im Vordergrund.') }}
@@ -506,15 +506,15 @@ const badges = [
                     </div>
                     <div class="grid gap-3 sm:grid-cols-3">
                         <div class="rounded-lg bg-bg p-4">
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tx('Privacy') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tx('Privacy') }}</p>
                             <p class="mt-2 text-sm text-secondary">{{ tx('Zugriffe rollenbasiert und zweckgebunden.') }}</p>
                         </div>
                         <div class="rounded-lg bg-bg p-4">
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tx('Youth Safety') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tx('Youth Safety') }}</p>
                             <p class="mt-2 text-sm text-secondary">{{ tx('Keine Belohnung für exzessive Nutzung.') }}</p>
                         </div>
                         <div class="rounded-lg bg-bg p-4">
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ tx('Transparency') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tx('Transparency') }}</p>
                             <p class="mt-2 text-sm text-secondary">{{ tx('Regeln, Limits und Abzüge erklärbar.') }}</p>
                         </div>
                     </div>
@@ -525,7 +525,7 @@ const badges = [
                 <div class="rounded-lg border border-air-blue/40 bg-air-blue/10 p-6">
                     <div class="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
                         <div>
-                            <p class="text-sm font-semibold uppercase tracking-wider text-air-blue">{{ tx('Fazit') }}</p>
+                            <p class="text-sm font-semibold uppercase tracking-wider text-readable-accent">{{ tx('Fazit') }}</p>
                             <h2 class="mt-2 text-2xl font-bold text-primary">{{ tx('Aus Produkt-, UX-, Fairness-, Vereins- und Sicherheits-Perspektive: 10/10.') }}</h2>
                             <p class="mt-3 max-w-3xl text-sm leading-relaxed text-secondary">
                                 {{ tx('Die verbesserte Darstellung zeigt klar, warum Airmius Gamification nicht nur Punkte vergibt, sondern gesunde Entwicklung, verlässliches Verhalten und starke Vereinsorganisation messbar macht.') }}

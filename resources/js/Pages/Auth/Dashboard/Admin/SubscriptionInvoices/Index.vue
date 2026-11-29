@@ -31,10 +31,10 @@ const formatMoney = (cents) => new Intl.NumberFormat(localeCode.value, {
 const statusLabel = (status) => tx(`admin_finance.status.${status}`, status || '-')
 
 const statusClasses = (status) => ({
-    paid: 'bg-success/10 text-success border-success/30',
-    open: 'bg-blue-500/10 text-blue-600 dark:text-blue-300 border-blue-500/30 dark:border-blue-400/40',
-    awaiting_transfer: 'bg-orange-500/10 text-orange-600 dark:text-orange-300 border-orange-500/30 dark:border-orange-400/40',
-    overdue: 'bg-error/10 text-error border-error/30',
+    paid: 'bg-success/10 text-readable-emerald border-success/30',
+    open: 'bg-blue-500/10 text-readable-blue dark:text-blue-300 border-blue-500/30 dark:border-blue-400/40',
+    awaiting_transfer: 'bg-orange-500/10 text-readable-orange dark:text-orange-300 border-orange-500/30 dark:border-orange-400/40',
+    overdue: 'bg-error/10 text-readable-red border-error/30',
     cancelled: 'bg-muted text-secondary border-border',
 }[status] || 'bg-muted text-secondary border-border')
 
@@ -56,7 +56,7 @@ const markPaid = (invoice) => {
         <section class="surface-card border-l-4 border-air-blue p-6">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-air-blue">{{ tx('admin_finance.billing', 'Billing') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-readable-accent">{{ tx('admin_finance.billing', 'Billing') }}</p>
                     <h1 class="mt-1 text-3xl font-black text-primary">{{ tx('admin_finance.subscription_invoice_title', 'Airmius Abo-Rechnungen') }}</h1>
                     <p class="mt-2 max-w-3xl text-sm text-secondary">
                         {{ tx('admin_finance.subscription_invoice_intro', 'Alle Abonnements-Rechnungen zentral prüfen, Status aktualisieren und PDFs direkt herunterladen.') }}

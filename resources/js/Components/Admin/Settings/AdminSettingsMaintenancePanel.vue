@@ -43,7 +43,7 @@ defineProps({
                 maxlength="120"
                 required
             >
-            <p v-if="form.errors.maintenance_title" class="mt-1 text-sm text-error">
+            <p v-if="form.errors.maintenance_title" class="mt-1 text-sm text-readable-red">
                 {{ form.errors.maintenance_title }}
             </p>
         </div>
@@ -58,7 +58,7 @@ defineProps({
                 maxlength="500"
                 required
             />
-            <p v-if="form.errors.maintenance_message" class="mt-1 text-sm text-error">
+            <p v-if="form.errors.maintenance_message" class="mt-1 text-sm text-readable-red">
                 {{ form.errors.maintenance_message }}
             </p>
         </div>

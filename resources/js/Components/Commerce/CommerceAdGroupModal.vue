@@ -41,7 +41,7 @@ const sportQuery = computed({
                 <i class="las la-times text-xl"></i>
             </button>
             <div class="pr-12">
-                <p class="text-xs font-semibold uppercase text-air-blue">Schritt 2</p>
+                <p class="text-xs font-semibold uppercase text-readable-accent">Schritt 2</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">Anzeigegruppe erstellen</h2>
                 <p class="mt-1 text-sm text-secondary">
                     Kampagne: {{ modal.campaign?.name }}. Zielgruppe und Placement werden hier definiert.
@@ -54,7 +54,7 @@ const sportQuery = computed({
                     class="rounded-lg border-border bg-inputBg text-sm text-primary"
                     placeholder="Name der Anzeigegruppe"
                 >
-                <p v-if="form.errors.name" class="text-sm text-error">{{ form.errors.name }}</p>
+                <p v-if="form.errors.name" class="text-sm text-readable-red">{{ form.errors.name }}</p>
 
                 <div>
                     <label class="text-xs font-semibold uppercase text-secondary">Placement</label>
@@ -75,7 +75,7 @@ const sportQuery = computed({
                                 class="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-primary"
                             >
                                 {{ sportLabel(sport) }}
-                                <button type="button" class="text-secondary hover:text-danger" @click="emit('remove-sport', sport)">
+                                <button type="button" class="text-secondary hover:text-readable-red" @click="emit('remove-sport', sport)">
                                     <i class="las la-times"></i>
                                 </button>
                             </span>
@@ -105,7 +105,7 @@ const sportQuery = computed({
                                 Keine weitere Sportart gefunden.
                             </p>
                         </div>
-                        <p v-if="form.errors.sports" class="mt-2 text-sm text-error">{{ form.errors.sports }}</p>
+                        <p v-if="form.errors.sports" class="mt-2 text-sm text-readable-red">{{ form.errors.sports }}</p>
                     </div>
 
                     <input

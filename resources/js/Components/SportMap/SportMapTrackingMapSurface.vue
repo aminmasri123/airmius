@@ -6,7 +6,7 @@ defineProps({
     },
     locationButtonClass: {
         type: [String, Array, Object],
-        default: 'absolute left-4 top-4 z-[80] inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/95 text-blue-600 shadow-lg',
+        default: 'absolute left-4 top-4 z-[80] inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/95 text-readable-blue shadow-lg',
     },
     locationIconClass: {
         type: String,
@@ -22,7 +22,7 @@ defineProps({
     },
     markerClass: {
         type: [String, Array, Object],
-        default: 'absolute z-40 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-white shadow-lg',
+        default: 'absolute z-40 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-air-blue text-on-accent shadow-lg',
     },
     markerPulseClass: {
         type: String,

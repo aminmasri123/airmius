@@ -295,39 +295,39 @@ const trainingSteps = [
 
 const trainingTypeThemes = {
     gym: {
-        active: 'border-sky-400 bg-sky-500 text-white shadow-sm shadow-sky-500/20',
-        idle: 'border-sky-500/30 bg-sky-500/10 text-sky-100 hover:border-sky-400/70 hover:bg-sky-500/20',
-        icon: 'bg-sky-400/20 text-sky-100',
+        active: 'border-sky-400 bg-sky-500 text-black shadow-sm shadow-sky-500/20',
+        idle: 'border-sky-500/30 bg-sky-500/10 text-readable-sky hover:border-sky-400/70 hover:bg-sky-500/20',
+        icon: 'bg-sky-400/20 text-readable-sky',
     },
     run_interval: {
         active: 'border-amber-300 bg-amber-400 text-slate-950 shadow-sm shadow-amber-400/20',
-        idle: 'border-amber-400/30 bg-amber-400/10 text-amber-100 hover:border-amber-300/70 hover:bg-amber-400/20',
-        icon: 'bg-amber-300/20 text-amber-100',
+        idle: 'border-amber-400/30 bg-amber-400/10 text-readable-amber hover:border-amber-300/70 hover:bg-amber-400/20',
+        icon: 'bg-amber-300/20 text-readable-amber',
     },
     long_run: {
-        active: 'border-emerald-300 bg-emerald-500 text-white shadow-sm shadow-emerald-500/20',
-        idle: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-100 hover:border-emerald-300/70 hover:bg-emerald-500/20',
-        icon: 'bg-emerald-400/20 text-emerald-100',
+        active: 'border-emerald-300 bg-emerald-500 text-black shadow-sm shadow-emerald-500/20',
+        idle: 'border-emerald-400/30 bg-emerald-500/10 text-readable-emerald hover:border-emerald-300/70 hover:bg-emerald-500/20',
+        icon: 'bg-emerald-400/20 text-readable-emerald',
     },
     swim: {
         active: 'border-cyan-300 bg-cyan-500 text-slate-950 shadow-sm shadow-cyan-500/20',
-        idle: 'border-cyan-400/30 bg-cyan-500/10 text-cyan-100 hover:border-cyan-300/70 hover:bg-cyan-500/20',
-        icon: 'bg-cyan-300/20 text-cyan-100',
+        idle: 'border-cyan-400/30 bg-cyan-500/10 text-readable-cyan hover:border-cyan-300/70 hover:bg-cyan-500/20',
+        icon: 'bg-cyan-300/20 text-readable-cyan',
     },
     football: {
         active: 'border-lime-300 bg-lime-500 text-slate-950 shadow-sm shadow-lime-500/20',
-        idle: 'border-lime-400/30 bg-lime-500/10 text-lime-100 hover:border-lime-300/70 hover:bg-lime-500/20',
-        icon: 'bg-lime-300/20 text-lime-100',
+        idle: 'border-lime-400/30 bg-lime-500/10 text-readable-lime hover:border-lime-300/70 hover:bg-lime-500/20',
+        icon: 'bg-lime-300/20 text-readable-lime',
     },
     cycling: {
-        active: 'border-fuchsia-300 bg-fuchsia-500 text-white shadow-sm shadow-fuchsia-500/20',
-        idle: 'border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-100 hover:border-fuchsia-300/70 hover:bg-fuchsia-500/20',
-        icon: 'bg-fuchsia-400/20 text-fuchsia-100',
+        active: 'border-fuchsia-300 bg-fuchsia-500 text-black shadow-sm shadow-fuchsia-500/20',
+        idle: 'border-fuchsia-400/30 bg-fuchsia-500/10 text-readable-fuchsia hover:border-fuchsia-300/70 hover:bg-fuchsia-500/20',
+        icon: 'bg-fuchsia-400/20 text-readable-fuchsia',
     },
     generic: {
-        active: 'border-indigo-300 bg-indigo-500 text-white shadow-sm shadow-indigo-500/20',
-        idle: 'border-indigo-400/30 bg-indigo-500/10 text-indigo-100 hover:border-indigo-300/70 hover:bg-indigo-500/20',
-        icon: 'bg-indigo-400/20 text-indigo-100',
+        active: 'border-indigo-300 bg-indigo-500 text-black shadow-sm shadow-indigo-500/20',
+        idle: 'border-indigo-400/30 bg-indigo-500/10 text-readable-indigo hover:border-indigo-300/70 hover:bg-indigo-500/20',
+        icon: 'bg-indigo-400/20 text-readable-indigo',
     },
 }
 
@@ -490,10 +490,10 @@ const documentationScore = computed(() => Math.round(
 ))
 
 const documentationScoreClass = computed(() => {
-    if (documentationScore.value >= 85) return 'text-success'
-    if (documentationScore.value >= 60) return 'text-warning'
+    if (documentationScore.value >= 85) return 'text-readable-emerald'
+    if (documentationScore.value >= 60) return 'text-readable-amber'
 
-    return 'text-danger'
+    return 'text-readable-red'
 })
 
 const toLocalDateTime = (value) => {
@@ -1204,7 +1204,7 @@ onUnmounted(() => {
             <div class="border-b border-border bg-inputBg/30 p-4 sm:p-5">
                 <div class="flex flex-wrap items-start justify-between gap-4">
                     <div class="min-w-0">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.log_create.eyebrow') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.log_create.eyebrow') }}</p>
                         <h1 class="mt-1 text-2xl font-semibold text-primary sm:text-3xl">{{ tx('training_workspace.log_create.title') }}</h1>
                         <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                             {{ tx('training_workspace.log_create.intro') }}
@@ -1237,7 +1237,7 @@ onUnmounted(() => {
                     <p
                         v-if="draftLog"
                         class="inline-flex rounded-full border px-3 py-1 text-xs font-semibold"
-                        :class="autosaveStatus === 'error' ? 'border-danger/40 bg-danger/10 text-danger' : autosaveStatus === 'saving' || autosaveStatus === 'dirty' ? 'border-air-blue/40 bg-air-blue/10 text-air-blue' : 'border-success/40 bg-success/10 text-success'"
+                        :class="autosaveStatus === 'error' ? 'border-danger/40 bg-danger/10 text-readable-red' : autosaveStatus === 'saving' || autosaveStatus === 'dirty' ? 'border-air-blue/40 bg-air-blue/10 text-readable-accent' : 'border-success/40 bg-success/10 text-readable-emerald'"
                     >
                         <span v-if="autosaveStatus === 'saving'">{{ tx('training_workspace.log_create.autosave.saving') }}</span>
                         <span v-else-if="autosaveStatus === 'dirty'">{{ tx('training_workspace.log_create.autosave.dirty') }}</span>
@@ -1252,7 +1252,7 @@ onUnmounted(() => {
         <div
             v-if="$page.props.flash?.success || $page.props.flash?.error"
             class="rounded-xl border px-4 py-3 text-sm font-semibold"
-            :class="$page.props.flash?.success ? 'border-success/40 bg-success/10 text-success' : 'border-danger/40 bg-danger/10 text-danger'"
+            :class="$page.props.flash?.success ? 'border-success/40 bg-success/10 text-readable-emerald' : 'border-danger/40 bg-danger/10 text-readable-red'"
         >
             {{ $page.props.flash?.success || $page.props.flash?.error }}
         </div>
@@ -1265,7 +1265,7 @@ onUnmounted(() => {
                         :key="step.id"
                         type="button"
                         class="rounded-xl px-2 py-2 text-left transition sm:px-3 sm:py-3"
-                        :class="currentTrainingStep === step.id ? 'bg-air-blue text-white shadow-sm shadow-air-blue/20' : 'bg-inputBg/40 text-secondary hover:bg-muted hover:text-primary'"
+                        :class="currentTrainingStep === step.id ? 'bg-air-blue text-on-accent shadow-sm shadow-air-blue/20' : 'bg-inputBg/40 text-secondary hover:bg-muted hover:text-primary'"
                         @click="currentTrainingStep = step.id"
                     >
                         <span class="block text-[10px] font-semibold uppercase tracking-wide sm:text-[11px]">{{ tx('training_workspace.log_create.step') }} {{ step.id }}</span>
@@ -1309,7 +1309,7 @@ onUnmounted(() => {
                                 :class="trainingTypeButtonClass(type)"
                                 @click="selectTrainingType(type.key)"
                             >
-                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl sm:h-8 sm:w-8" :class="trainingTypeTheme(type.key).icon">
+                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl sm:h-8 sm:w-8" :class="form.training_type === type.key ? 'bg-black/10 text-inherit' : trainingTypeTheme(type.key).icon">
                                     <i :class="type.icon" class="text-base sm:text-lg"></i>
                                 </span>
                                 <span class="min-w-0 truncate text-xs font-semibold sm:text-sm">{{ tx(`training_workspace.log_create.types.${type.key}.short`) }}</span>
@@ -1491,7 +1491,7 @@ onUnmounted(() => {
 
             <section v-show="currentTrainingStep === 3" class="min-w-0 space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-5 2xl:col-start-1 2xl:row-start-2">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.log_create.step') }} 3</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.log_create.step') }} 3</p>
                     <h2 class="mt-1 text-xl font-semibold text-primary">{{ tx('training_workspace.log_create.finish_title') }}</h2>
                     <p class="mt-2 text-sm leading-6 text-secondary">
                         {{ tx('training_workspace.log_create.finish_intro') }}
@@ -1544,7 +1544,7 @@ onUnmounted(() => {
             <section class="hidden rounded-2xl border border-air-blue/30 bg-air-blue/10 p-4 lg:block 2xl:hidden">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div class="min-w-0">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.log_create.work_mode') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.log_create.work_mode') }}</p>
                         <p class="mt-1 text-sm font-semibold text-primary">{{ selectedTypeLabel }} · {{ detailSummary }}</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -1593,12 +1593,12 @@ onUnmounted(() => {
                         <div class="mt-3 grid gap-1.5">
                             <div v-for="item in documentationChecklist" :key="item.label" class="flex items-center justify-between gap-2 text-xs">
                                 <span class="text-secondary">{{ item.label }}</span>
-                                <span class="font-semibold" :class="item.done ? 'text-success' : 'text-warning'">{{ item.done ? 'ok' : 'offen' }}</span>
+                                <span class="font-semibold" :class="item.done ? 'text-readable-emerald' : 'text-readable-amber'">{{ item.done ? 'ok' : 'offen' }}</span>
                             </div>
                         </div>
                     </div>
                     <div v-if="isLiveTraining" class="mt-3 rounded-xl border border-success/40 bg-success/10 p-3">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-success">{{ tx('training_log.status.in_progress') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-emerald">{{ tx('training_log.status.in_progress') }}</p>
                         <p class="mt-1 text-2xl font-semibold text-primary">{{ liveElapsedLabel }}</p>
                         <div class="mt-3 grid grid-cols-2 gap-2">
                             <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-muted" @click="setDurationFromLive">
@@ -1619,20 +1619,20 @@ onUnmounted(() => {
                             <p class="mt-1 text-sm font-semibold text-primary">{{ sessionDistanceKm ? `${formatNumber(sessionDistanceKm, 2)} km` : '-' }}</p>
                         </div>
                         <div v-if="sessionPace" class="rounded-xl border border-air-blue/30 bg-air-blue/10 p-3">
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.log_create.ui.pace') }}</p>
+                            <p class="text-[11px] font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.log_create.ui.pace') }}</p>
                             <p class="mt-1 text-sm font-semibold text-primary">{{ sessionPace }}</p>
                         </div>
                         <div v-if="sessionSpeedKmh" class="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3">
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">km/h</p>
+                            <p class="text-[11px] font-semibold uppercase tracking-wide text-readable-emerald">km/h</p>
                             <p class="mt-1 text-sm font-semibold text-primary">{{ sessionSpeedKmh }}</p>
                         </div>
                         <div v-if="usesGymSets && gymVolumeKg" class="rounded-xl border border-air-blue/30 bg-air-blue/10 p-3">
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.log_create.volume') }}</p>
+                            <p class="text-[11px] font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.log_create.volume') }}</p>
                             <p class="mt-1 text-sm font-semibold text-primary">{{ formatNumber(gymVolumeKg, 0) }} kg</p>
                         </div>
                     </div>
                     <div v-if="restSeconds > 0" class="mt-3 rounded-xl border border-air-blue/40 bg-air-blue/10 p-3">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.log_create.ui.rest_running') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.log_create.ui.rest_running') }}</p>
                         <div class="mt-1 flex items-center justify-between gap-3">
                             <p class="text-2xl font-semibold text-primary">{{ restTimerLabel }}</p>
                             <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-primary hover:bg-muted" @click="stopRestTimer">
@@ -1693,7 +1693,7 @@ onUnmounted(() => {
                             <label class="block text-sm font-semibold text-primary">{{ tx('training_workspace.log_create.ui.exercise_number', { number: exerciseIndex + 1 }) }}
                                 <input v-model="exercise.title" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" :placeholder="tx('training_workspace.log_create.ui.exercise_name_placeholder')" />
                             </label>
-                            <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10" @click="removeGymExercise(exerciseIndex)">
+                            <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10" @click="removeGymExercise(exerciseIndex)">
                                 {{ tx('training_workspace.log_create.ui.remove_exercise') }}
                             </button>
                         </div>
@@ -1750,7 +1750,7 @@ onUnmounted(() => {
                                     :key="`set-step-${exerciseIndex}-${setIndex}`"
                                     type="button"
                                     class="min-w-28 rounded-xl border px-3 py-2 text-left text-sm transition"
-                                    :class="activeGymExerciseIndex === exerciseIndex && activeGymSetIndex === setIndex ? 'border-air-blue bg-air-blue/10 text-primary ring-1 ring-air-blue/30' : set.completed ? 'border-success/40 bg-success/10 text-success' : 'border-border bg-inputBg/40 text-secondary hover:bg-muted hover:text-primary'"
+                                    :class="activeGymExerciseIndex === exerciseIndex && activeGymSetIndex === setIndex ? 'border-air-blue bg-air-blue/10 text-primary ring-1 ring-air-blue/30' : set.completed ? 'border-success/40 bg-success/10 text-readable-emerald' : 'border-border bg-inputBg/40 text-secondary hover:bg-muted hover:text-primary'"
                                     @click="setActiveGymSet(exerciseIndex, setIndex)"
                                 >
                                     <span class="block text-[11px] font-semibold uppercase tracking-wide">{{ tx('training_workspace.log_create.ui.set', { number: setIndex + 1 }) }}</span>
@@ -1771,8 +1771,8 @@ onUnmounted(() => {
                                 <div class="flex items-center justify-between gap-2 lg:block lg:pt-8">
                                     <p class="text-sm font-semibold text-primary">{{ tx('training_workspace.log_create.ui.set', { number: setIndex + 1 }) }}</p>
                                     <div class="flex flex-wrap gap-1">
-                                        <span v-if="activeGymExerciseIndex === exerciseIndex && activeGymSetIndex === setIndex" class="rounded-full bg-air-blue/10 px-2 py-1 text-xs font-semibold text-air-blue">{{ tx('training_workspace.log_create.ui.active') }}</span>
-                                        <span v-if="set.completed" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">{{ tx('training_workspace.log_create.ui.completed') }}</span>
+                                        <span v-if="activeGymExerciseIndex === exerciseIndex && activeGymSetIndex === setIndex" class="rounded-full bg-air-blue/10 px-2 py-1 text-xs font-semibold text-readable-accent">{{ tx('training_workspace.log_create.ui.active') }}</span>
+                                        <span v-if="set.completed" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">{{ tx('training_workspace.log_create.ui.completed') }}</span>
                                     </div>
                                 </div>
                                 <label class="block text-sm font-semibold text-primary">{{ tx('training_workspace.log_create.ui.repetitions_short') }}
@@ -1788,12 +1788,12 @@ onUnmounted(() => {
                                     <button
                                         type="button"
                                         class="rounded-xl border px-3 py-2 text-sm font-semibold transition"
-                                        :class="set.completed ? 'border-success/40 text-success hover:bg-success/10' : 'border-border text-primary hover:bg-muted'"
+                                        :class="set.completed ? 'border-success/40 text-readable-emerald hover:bg-success/10' : 'border-border text-primary hover:bg-muted'"
                                         @click="toggleGymSetDone(exerciseIndex, setIndex)"
                                     >
                                         {{ set.completed ? tx('training_workspace.log_create.ui.set_done') : tx('training_workspace.log_create.ui.set_finished') }}
                                     </button>
-                                    <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10" @click.stop="removeGymSet(exerciseIndex, setIndex)">
+                                    <button type="button" class="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10" @click.stop="removeGymSet(exerciseIndex, setIndex)">
                                         {{ tx('training_workspace.log_create.ui.remove') }}
                                     </button>
                                 </div>
@@ -1895,7 +1895,7 @@ onUnmounted(() => {
                         <label class="block text-sm font-semibold text-primary lg:col-span-4">{{ tx('training_workspace.log_create.ui.upload_file') }}
                             <input type="file" accept="image/*,video/*" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary file:mr-3 file:rounded-md file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary" @change="entry.media_file = $event.target.files?.[0] || null" />
                         </label>
-                        <button type="button" class="self-end rounded-xl border border-border px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10" @click="removeEntry(index)">
+                        <button type="button" class="self-end rounded-xl border border-border px-3 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10" @click="removeEntry(index)">
                             {{ tx('training_workspace.log_create.ui.remove') }}
                         </button>
                     </div>
@@ -1918,7 +1918,7 @@ onUnmounted(() => {
                 <div class="mt-auto max-h-[78vh] overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
                     <div class="flex items-center justify-between gap-3 border-b border-border p-4">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('training_workspace.log_create.ui.training_type') }}</p>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('training_workspace.log_create.ui.training_type') }}</p>
                             <h3 class="text-lg font-semibold text-primary">{{ tx('training_workspace.log_create.ui.today_question') }}</h3>
                         </div>
                         <button
@@ -1960,7 +1960,7 @@ onUnmounted(() => {
                         class="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3 text-left"
                         @click="mobileLivePanelOpen = true"
                     >
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-air-blue">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-air-blue/15 text-readable-accent">
                             <i class="las la-dumbbell text-xl"></i>
                         </span>
                         <span class="min-w-0 flex-1">

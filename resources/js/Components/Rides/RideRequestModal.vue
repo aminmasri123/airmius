@@ -23,7 +23,7 @@ const submit = () => {
     <Modal :show="Boolean(ride)" max-width="md" @close="emit('close')">
         <div v-if="ride" class="space-y-4">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Mitfahranfrage</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Mitfahranfrage</p>
                 <h2 class="mt-1 text-lg font-bold text-primary">
                     {{ ride.from }} -> {{ ride.to }}
                 </h2>

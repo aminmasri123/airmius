@@ -102,7 +102,7 @@ onMounted(async () => {
                 <input v-model="extra.code" maxlength="2" class="w-full rounded border-border bg-inputBg text-primary" :aria-label="text('Ländercode (2 Buchstaben)', 'Country code (2 letters)')" :placeholder="text('Kürzel (2 Buchstaben)', 'Code (2 letters)')" />
                 <input v-model="extra.de" maxlength="100" class="w-full rounded border-border bg-inputBg text-primary" placeholder="Name (Deutsch)" aria-label="Name (Deutsch)" />
                 <input v-model="extra.en" maxlength="100" class="w-full rounded border-border bg-inputBg text-primary" placeholder="Name (English)" aria-label="Name (English)" />
-                <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
+                <p v-if="error" role="alert" class="text-sm text-readable-red">{{ error }}</p>
                 <button type="button" class="rounded bg-buttonPrimary px-3 py-2 text-buttonTextPrimary" :disabled="busy || !extra.de.trim() || !extra.en.trim() || !/^[a-z]{2}$/i.test(extra.code)" @click="saveExtra">{{ text('Speichern', 'Save') }}</button>
             </div>
         </div>

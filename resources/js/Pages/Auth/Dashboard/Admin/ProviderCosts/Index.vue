@@ -55,14 +55,14 @@ const percentClass = (status) => ({
     critical: 'bg-error text-buttonTextPrimary',
     warning: 'bg-warning text-primary',
     ok: 'bg-success text-buttonTextPrimary',
-    active: 'bg-air-blue text-buttonTextPrimary',
+    active: 'bg-air-blue text-on-accent',
     empty: 'bg-muted text-secondary',
 }[status] || 'bg-muted text-secondary')
 const recommendationClass = (level) => ({
-    critical: 'border-danger/40 bg-danger/10 text-danger',
-    warning: 'border-air-orange/40 bg-air-orange/10 text-air-orange',
-    info: 'border-air-blue/40 bg-air-blue/10 text-air-blue',
-    ok: 'border-success/40 bg-success/10 text-success',
+    critical: 'border-danger/40 bg-danger/10 text-readable-red',
+    warning: 'border-air-orange/40 bg-air-orange/10 text-readable-orange',
+    info: 'border-air-blue/40 bg-air-blue/10 text-readable-accent',
+    ok: 'border-success/40 bg-success/10 text-readable-emerald',
 }[level] || 'border-border bg-inputBg text-secondary')
 
 const loadMonth = () => {
@@ -132,7 +132,7 @@ const loadMonth = () => {
                 </article>
 
                 <article class="rounded-2xl border border-border bg-card p-4">
-                    <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Annahmen') }}</p>
+                    <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Annahmen') }}</p>
                     <div class="mt-3 space-y-2 text-sm text-secondary">
                         <p>USD → EUR: {{ dashboard.assumptions?.usd_to_eur }}</p>
                         <p>{{ tAuto('Eigene Routing-Infrastruktur:') }} {{ formatCurrency(dashboard.assumptions?.self_hosted_monthly_eur) }} / {{ tAuto('Monat') }}</p>
@@ -145,7 +145,7 @@ const loadMonth = () => {
                 <article v-for="comparison in comparisons" :key="comparison.label" class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <p class="text-xs font-bold uppercase text-air-blue">{{ areaLabel(comparison.area) }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ areaLabel(comparison.area) }}</p>
                             <h2 class="mt-1 text-xl font-black text-primary">{{ tAuto(comparison.label) }}</h2>
                             <p class="mt-1 text-sm text-secondary">
                                 {{ tAuto('Aktuell:') }} {{ formatNumber(comparison.units) }} {{ unitLabel(comparison.unit_label) }}
@@ -159,7 +159,7 @@ const loadMonth = () => {
                     </div>
 
                     <div v-if="comparison.break_even" class="mt-4 rounded-xl border border-air-orange/30 bg-air-orange/10 p-3 text-sm leading-6 text-secondary">
-                        <span class="font-black text-air-orange">{{ tAuto('Wechselpunkt:') }}</span>
+                        <span class="font-black text-readable-orange">{{ tAuto('Wechselpunkt:') }}</span>
                         {{ comparison.break_even.message }}
                         {{ tAuto('Zielkosten ca.') }} {{ formatCurrency(comparison.break_even.target_cost_eur) }}.
                     </div>
@@ -185,7 +185,7 @@ const loadMonth = () => {
                                     <td class="px-3 py-3 text-secondary">{{ formatCurrency(plan.projected_2x_eur) }}</td>
                                     <td class="px-3 py-3 text-secondary">{{ formatCurrency(plan.projected_5x_eur) }}</td>
                                     <td class="max-w-xs px-3 py-3 text-secondary">
-                                        <span v-if="!plan.available" class="mb-1 inline-flex rounded-full bg-danger/10 px-2 py-1 text-xs font-bold text-danger">
+                                        <span v-if="!plan.available" class="mb-1 inline-flex rounded-full bg-danger/10 px-2 py-1 text-xs font-bold text-readable-red">
                                             {{ tAuto('Limit prüfen') }}
                                         </span>
                                         <p class="leading-5">{{ plan.risk ? tAuto(plan.risk) : (plan.free_units ? `${formatNumber(plan.free_units)} ${tAuto('frei enthalten.')}` : tAuto('Plan im aktuellen Volumen nutzbar.')) }}</p>

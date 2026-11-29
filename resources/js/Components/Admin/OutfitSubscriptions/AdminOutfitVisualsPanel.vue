@@ -74,7 +74,7 @@ defineProps({
                                 placeholder="/images/marketplace/airmius_outfit_abo.webp oder outfit-subscriptions/visuals/..."
                             />
                         </label>
-                        <p v-if="visualForm.errors.hero_source" class="mt-1 text-sm text-error">{{ visualForm.errors.hero_source }}</p>
+                        <p v-if="visualForm.errors.hero_source" class="mt-1 text-sm text-readable-red">{{ visualForm.errors.hero_source }}</p>
 
                         <label class="mt-4 block">
                             <span class="text-sm font-semibold text-primary">Bild hochladen</span>
@@ -86,7 +86,7 @@ defineProps({
                                 @change="setHeroUpload"
                             />
                         </label>
-                        <p v-if="visualForm.errors.hero_upload" class="mt-1 text-sm text-error">{{ visualForm.errors.hero_upload }}</p>
+                        <p v-if="visualForm.errors.hero_upload" class="mt-1 text-sm text-readable-red">{{ visualForm.errors.hero_upload }}</p>
 
                         <div class="mt-4 rounded-lg border border-border bg-inputBg p-4">
                             <p class="text-xs font-semibold uppercase text-secondary">Empfohlenes Format</p>

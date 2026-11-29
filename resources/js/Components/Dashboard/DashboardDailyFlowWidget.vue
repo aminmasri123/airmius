@@ -14,16 +14,16 @@ const localeCode = computed(() => ({ de: 'de-DE', en: 'en-US', fr: 'fr-FR', ar: 
 const dayLabel = (date) => new Intl.DateTimeFormat(localeCode.value, { weekday: 'narrow' }).format(new Date(`${date}T12:00:00`))
 const weekStatusLabel = computed(() => t(`athlete_today.week_${week.value.status || 'open'}`))
 const weekStatusTone = computed(() => ({
-    on_track: 'border-success/30 bg-success/10 text-success',
-    watch: 'border-warning/30 bg-warning/10 text-warning',
-    behind: 'border-error/30 bg-error/10 text-error',
+    on_track: 'border-success/30 bg-success/10 text-readable-emerald',
+    watch: 'border-warning/30 bg-warning/10 text-readable-amber',
+    behind: 'border-error/30 bg-error/10 text-readable-red',
     open: 'border-border bg-inputBg text-secondary',
 }[week.value.status] || 'border-border bg-inputBg text-secondary'))
 const dayTone = (state) => ({
     completed: 'border-success bg-success text-white',
-    partial: 'border-warning bg-warning/15 text-warning',
-    missed: 'border-error bg-error/15 text-error',
-    planned: 'border-air-blue bg-air-blue/15 text-air-blue',
+    partial: 'border-warning bg-warning/15 text-readable-amber',
+    missed: 'border-error bg-error/15 text-readable-red',
+    planned: 'border-air-blue bg-air-blue/15 text-readable-accent',
     future: 'border-border bg-card text-secondary',
     rest: 'border-border bg-inputBg text-secondary',
 }[state] || 'border-border bg-inputBg text-secondary')
@@ -60,11 +60,11 @@ const stepTone = (key) => ({
 
                 <div class="mt-4 rounded-xl border border-air-blue/30 bg-air-blue/10 p-4">
                     <div class="flex gap-3">
-                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-air-blue text-white">
+                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-air-blue text-on-accent">
                             <i class="las la-brain"></i>
                         </div>
                         <div>
-                            <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ t('athlete_today.coach') }}</p>
+                            <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('athlete_today.coach') }}</p>
                             <p class="mt-1 text-sm leading-6 text-primary">{{ dailyFlow.coach_note || t('athlete_today.coach_fallback') }}</p>
                         </div>
                     </div>
@@ -81,7 +81,7 @@ const stepTone = (key) => ({
                         <span class="mt-0.5 block font-bold text-primary">{{ primaryAction.label }}</span>
                         <span class="mt-0.5 block text-xs leading-5 text-secondary">{{ primaryAction.reason }}</span>
                     </span>
-                    <i class="las la-arrow-right text-air-blue rtl:rotate-180"></i>
+                    <i class="las la-arrow-right text-readable-accent rtl:rotate-180"></i>
                 </Link>
 
                 <div v-if="week.days?.length" class="mt-4 rounded-xl border border-border bg-inputBg/60 p-3">
@@ -137,7 +137,7 @@ const stepTone = (key) => ({
                         <p class="mt-2 truncate text-xs font-semibold text-secondary">{{ step.meta }}</p>
                     </div>
 
-                    <div class="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-air-blue">
+                    <div class="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-readable-accent">
                         {{ step.cta }}
                         <i class="las la-arrow-right transition group-hover:translate-x-0.5"></i>
                     </div>

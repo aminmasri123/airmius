@@ -6,7 +6,7 @@ defineProps({
 </script>
 
 <template>
-    <div v-if="event.status === 'cancelled'" class="rounded-lg border border-error/40 bg-error/10 p-4 text-error lg:col-span-2">
+    <div v-if="event.status === 'cancelled'" class="rounded-lg border border-error/40 bg-error/10 p-4 text-readable-red lg:col-span-2">
         <p class="font-semibold">Dieses Event wurde abgesagt.</p>
         <p v-if="event.cancellation_reason" class="mt-1 text-sm">{{ event.cancellation_reason }}</p>
         <p v-if="event.cancelled_by" class="mt-1 text-xs text-secondary">

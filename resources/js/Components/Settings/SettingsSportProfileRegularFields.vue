@@ -31,7 +31,7 @@ defineProps({
         <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
             <label class="block flex-1 text-sm font-semibold text-primary">
                 {{ sportMetricLabel(field) }}
-                <span v-if="field.required" class="text-error">*</span>
+                <span v-if="field.required" class="text-readable-red">*</span>
                 <span v-if="field.unit" class="text-secondary">({{ field.unit }})</span>
                 <div
                     v-if="isTrainingDaysField(field)"
@@ -43,7 +43,7 @@ defineProps({
                         type="button"
                         class="min-w-12 rounded-xl border px-3 py-2 text-sm font-semibold transition"
                         :class="isTrainingDaySelected(form, field, day.key)
-                            ? 'border-air-blue bg-air-blue/20 text-air-blue'
+                            ? 'border-air-blue bg-air-blue/20 text-readable-accent'
                             : 'border-border bg-inputBg text-secondary hover:border-air-blue/60 hover:text-primary'"
                         :disabled="isMetricUnknown(form, field)"
                         :aria-pressed="isTrainingDaySelected(form, field, day.key)"
@@ -77,14 +77,14 @@ defineProps({
                     v-if="field.required"
                     type="button"
                     class="mt-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
-                    :class="isMetricUnknown(form, field) ? 'border-air-blue/50 bg-air-blue/10 text-air-blue' : 'border-border text-secondary hover:text-primary'"
+                    :class="isMetricUnknown(form, field) ? 'border-air-blue/50 bg-air-blue/10 text-readable-accent' : 'border-border text-secondary hover:text-primary'"
                     @click="toggleMetricUnknown(form, field)"
                 >
                     {{ isMetricUnknown(form, field) ? sportProfileText('unknown_marked', 'Wird geschätzt') : sportProfileText('unknown_action', 'Weiß ich nicht') }}
                 </button>
                 <span
                     v-if="isExperienceDateField(field) && sportExperienceDuration(form.metrics[field.key])"
-                    class="mt-2 block text-xs font-semibold text-air-blue"
+                    class="mt-2 block text-xs font-semibold text-readable-accent"
                 >
                     {{ sportExperienceDuration(form.metrics[field.key]) }}
                 </span>

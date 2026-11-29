@@ -142,7 +142,7 @@ const chatSearch = computed({
                 <button
                     v-if="canLeaveConversation"
                     type="button"
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-secondary transition hover:bg-inputBg hover:text-error"
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-secondary transition hover:bg-inputBg hover:text-readable-red"
                     :title="tx('chat.leave_group')"
                     :aria-label="tx('chat.leave_group')"
                     @click="openLeaveConversationModal"
@@ -322,7 +322,7 @@ const chatSearch = computed({
                                 <button
                                     v-if="message.local_status === 'failed'"
                                     type="button"
-                                    class="flex w-full items-center gap-2 px-3 py-2.5 text-left font-semibold text-error transition hover:bg-input"
+                                    class="flex w-full items-center gap-2 px-3 py-2.5 text-left font-semibold text-readable-red transition hover:bg-input"
                                     :title="message.error_message || tx('chat.ui.retry')"
                                     @click.stop="retryMessage(message); openMessageActionsId = null"
                                 >
@@ -367,11 +367,11 @@ const chatSearch = computed({
 
                         <div v-if="isOwnMessage(message)" class="mt-1 flex justify-end">
                             <span class="inline-flex items-center gap-1 text-xs opacity-80" :title="deliverySummaryFor(message)">
-                                <i :class="[statusIconFor(message).icon, message.local_status === 'failed' ? 'text-error' : '']"></i>
+                                <i :class="[statusIconFor(message).icon, message.local_status === 'failed' ? 'text-readable-red' : '']"></i>
                                 <span class="hidden sm:inline">{{ deliverySummaryFor(message) }}</span>
                             </span>
                         </div>
-                        <p v-if="message.error_message" class="mt-1 text-right text-xs text-error">
+                        <p v-if="message.error_message" class="mt-1 text-right text-xs text-readable-red">
                             {{ message.error_message }}
                         </p>
                     </template>

@@ -61,7 +61,7 @@ const visibilityOptions = ['private', 'public']
 
             <button
                 type="submit"
-                class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-buttonPrimary/40 px-3 py-2 text-xs font-bold text-buttonPrimary disabled:opacity-50"
+                class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-buttonPrimary/40 px-3 py-2 text-xs font-bold text-readable-accent disabled:opacity-50"
                 :disabled="form.processing || !form.gpx_file"
             >
                 <i class="las la-file-import"></i>
@@ -69,7 +69,7 @@ const visibilityOptions = ['private', 'public']
             </button>
         </div>
 
-        <span v-if="form.errors.gpx || form.errors.gpx_file" class="mt-2 block text-xs font-semibold text-red-500">
+        <span v-if="form.errors.gpx || form.errors.gpx_file" class="mt-2 block text-xs font-semibold text-readable-red">
             {{ form.errors.gpx || form.errors.gpx_file }}
         </span>
     </form>

@@ -43,11 +43,11 @@ defineProps({
                         <p class="mt-1 text-sm text-secondary">
                             Zahlungsart: {{ paymentProviderLabel(subscription.payment_provider) }}
                         </p>
-                        <p v-if="subscription.dunning_level" class="mt-1 text-sm text-amber-200">
+                        <p v-if="subscription.dunning_level" class="mt-1 text-sm text-readable-amber">
                             Mahnstufe {{ subscription.dunning_level }}/3
                             <span v-if="subscription.last_dunning_sent_at"> - letzte Mahnung: {{ formatDate(subscription.last_dunning_sent_at) }}</span>
                         </p>
-                        <p v-if="subscription.status === 'payment_paused'" class="mt-1 text-sm text-amber-200">
+                        <p v-if="subscription.status === 'payment_paused'" class="mt-1 text-sm text-readable-amber">
                             Dieses Abo ist bis zum Zahlungseingang pausiert. Es werden keine weiteren Lieferungen vorbereitet.
                         </p>
                         <p class="mt-1 text-sm font-semibold text-primary">{{ formatMoney(subscription.monthly_price_cents, subscription.currency) }} / Monat</p>
@@ -55,11 +55,11 @@ defineProps({
                     <div class="flex flex-wrap gap-2">
                         <button v-if="subscription.status === 'active'" type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-card" @click="pause(subscription)">Pausieren</button>
                         <button v-if="subscription.status === 'paused'" type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-card" @click="resume(subscription)">Fortsetzen</button>
-                        <button v-if="!['cancelled', 'cancels_at_period_end'].includes(subscription.status)" type="button" class="rounded-lg border border-red-500/50 px-3 py-2 text-sm text-red-300 hover:bg-red-500/10" @click="requestCancel(subscription)">
+                        <button v-if="!['cancelled', 'cancels_at_period_end'].includes(subscription.status)" type="button" class="rounded-lg border border-red-500/50 px-3 py-2 text-sm text-readable-red hover:bg-red-500/10" @click="requestCancel(subscription)">
                             {{ cancelActionLabel(subscription) }}
                         </button>
                     </div>
-                    <p v-if="subscription.status === 'cancels_at_period_end'" class="mt-2 text-sm text-amber-200">
+                    <p v-if="subscription.status === 'cancels_at_period_end'" class="mt-2 text-sm text-readable-amber">
                         Gekündigt zum {{ formatDate(subscription.current_period_ends_at) }}. Bis dahin bleibt das Abo aktiv.
                     </p>
                 </div>
@@ -75,7 +75,7 @@ defineProps({
                                 Bitte nutze exakt diesen Verwendungszweck, damit deine Zahlung zugeordnet werden kann.
                             </p>
                         </div>
-                        <span class="rounded-full bg-card px-3 py-1 text-xs font-semibold text-warning">Zahlung offen</span>
+                        <span class="rounded-full bg-card px-3 py-1 text-xs font-semibold text-readable-amber">Zahlung offen</span>
                     </div>
 
                     <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">

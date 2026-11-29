@@ -21,7 +21,7 @@ const emit = defineEmits([
             <article class="surface-card p-5">
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ $t('Marketplace Anbieter') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ $t('Marketplace Anbieter') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">Sitzadresse & öffentliches Profil</h2>
                         <p class="mt-1 max-w-2xl text-sm text-secondary">
                             Die Sitzadresse bleibt intern, solange du sie nicht freigibst. Kunden sehen nur die Daten, die du bewusst öffentlich schaltest.
@@ -37,7 +37,7 @@ const emit = defineEmits([
                         <label class="grid gap-1 text-sm font-semibold text-primary md:col-span-2">
                             Anzeigename im Marketplace
                             <input v-model="providerProfileForm.display_name" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="z. B. Airmius Run Shop">
-                            <span v-if="providerProfileForm.errors.display_name" class="text-xs text-error">{{ providerProfileForm.errors.display_name }}</span>
+                            <span v-if="providerProfileForm.errors.display_name" class="text-xs text-readable-red">{{ providerProfileForm.errors.display_name }}</span>
                         </label>
                         <label class="grid gap-1 text-sm font-semibold text-primary">
                             Anbieterart
@@ -110,7 +110,7 @@ const emit = defineEmits([
 
             <aside class="space-y-6">
                 <article class="surface-card p-5">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Standorte</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Standorte</p>
                     <h2 class="mt-1 text-lg font-bold text-primary">Boutique, Filiale oder Abholstelle</h2>
                     <p class="mt-1 text-sm text-secondary">Öffentliche Standorte können Kunden auf Anbieter- und Produktseiten sehen.</p>
 
@@ -146,7 +146,7 @@ const emit = defineEmits([
                             <label class="flex items-center gap-2"><input v-model="providerLocationForm.pickup_enabled" type="checkbox" class="rounded border-border bg-inputBg"> Abholung möglich</label>
                             <label class="flex items-center gap-2"><input v-model="providerLocationForm.returns_enabled" type="checkbox" class="rounded border-border bg-inputBg"> Rückgabe möglich</label>
                         </div>
-                        <div v-if="Object.keys(providerLocationForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-error">
+                        <div v-if="Object.keys(providerLocationForm.errors).length" class="rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
                             Bitte prüfe die Angaben zum Standort.
                         </div>
                         <div class="grid gap-2 sm:grid-cols-2">
@@ -172,14 +172,14 @@ const emit = defineEmits([
                                 <span class="rounded-full bg-muted px-2 py-1 text-xs font-semibold text-secondary">{{ location.type }}</span>
                             </div>
                             <div class="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-                                <span v-if="location.is_public" class="rounded-full bg-success/10 px-2 py-1 text-success">öffentlich</span>
-                                <span v-if="location.pickup_enabled" class="rounded-full bg-air-blue/10 px-2 py-1 text-air-blue">Abholung</span>
-                                <span v-if="location.returns_enabled" class="rounded-full bg-warning/10 px-2 py-1 text-warning">Rückgabe</span>
+                                <span v-if="location.is_public" class="rounded-full bg-success/10 px-2 py-1 text-readable-emerald">öffentlich</span>
+                                <span v-if="location.pickup_enabled" class="rounded-full bg-air-blue/10 px-2 py-1 text-readable-accent">Abholung</span>
+                                <span v-if="location.returns_enabled" class="rounded-full bg-warning/10 px-2 py-1 text-readable-amber">Rückgabe</span>
                             </div>
                             <p v-if="location.opening_hours" class="mt-3 text-sm text-secondary">{{ location.opening_hours }}</p>
                             <div class="mt-4 flex flex-wrap gap-2">
                                 <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="emit('edit-provider-location', location)">Bearbeiten</button>
-                                <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger" @click="emit('destroy-provider-location', location)">Löschen</button>
+                                <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="emit('destroy-provider-location', location)">Löschen</button>
                             </div>
                         </div>
                         <p v-if="!providerLocations.length" class="rounded-lg border border-dashed border-border p-4 text-sm text-secondary">

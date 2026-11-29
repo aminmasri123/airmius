@@ -19,7 +19,7 @@ const emit = defineEmits(['close', 'submit'])
             </div>
             <div class="mt-4 grid gap-3">
                 <textarea v-model="form.issue_response" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Antwort an den Käufer schreiben"></textarea>
-                <p v-if="form.errors.issue_response" class="text-sm text-danger">{{ form.errors.issue_response }}</p>
+                <p v-if="form.errors.issue_response" class="text-sm text-readable-red">{{ form.errors.issue_response }}</p>
                 <select v-model="form.issue_status" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                     <option value="reviewing">In Prüfung</option>
                     <option value="resolved">Gelöst</option>

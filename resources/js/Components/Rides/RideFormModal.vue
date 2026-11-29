@@ -61,7 +61,7 @@ const submitLabel = computed(() => {
                     <p class="mt-1 text-xs text-secondary">
                         {{ visibilityDescription }}
                     </p>
-                    <p v-if="form.errors.visibility" class="mt-1 text-xs text-error">{{ form.errors.visibility }}</p>
+                    <p v-if="form.errors.visibility" class="mt-1 text-xs text-readable-red">{{ form.errors.visibility }}</p>
                 </div>
 
                 <div v-if="form.visibility === 'club'">
@@ -70,7 +70,7 @@ const submitLabel = computed(() => {
                         <option value="">Bitte wählen</option>
                         <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                     </select>
-                    <p v-if="form.errors.club_id" class="mt-1 text-xs text-error">{{ form.errors.club_id }}</p>
+                    <p v-if="form.errors.club_id" class="mt-1 text-xs text-readable-red">{{ form.errors.club_id }}</p>
                 </div>
 
                 <div v-if="form.visibility === 'team'">
@@ -79,7 +79,7 @@ const submitLabel = computed(() => {
                         <option value="">Bitte wählen</option>
                         <option v-for="team in teams" :key="team.id" :value="team.id">{{ team.name }}</option>
                     </select>
-                    <p v-if="form.errors.team_id" class="mt-1 text-xs text-error">{{ form.errors.team_id }}</p>
+                    <p v-if="form.errors.team_id" class="mt-1 text-xs text-readable-red">{{ form.errors.team_id }}</p>
                 </div>
 
                 <div>
@@ -92,19 +92,19 @@ const submitLabel = computed(() => {
                         class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                         required
                     >
-                    <p v-if="form.errors.seats" class="mt-1 text-xs text-error">{{ form.errors.seats }}</p>
+                    <p v-if="form.errors.seats" class="mt-1 text-xs text-readable-red">{{ form.errors.seats }}</p>
                 </div>
 
                 <div>
                     <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Von</label>
                     <input v-model="form.from" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required>
-                    <p v-if="form.errors.from" class="mt-1 text-xs text-error">{{ form.errors.from }}</p>
+                    <p v-if="form.errors.from" class="mt-1 text-xs text-readable-red">{{ form.errors.from }}</p>
                 </div>
 
                 <div>
                     <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Nach</label>
                     <input v-model="form.to" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required>
-                    <p v-if="form.errors.to" class="mt-1 text-xs text-error">{{ form.errors.to }}</p>
+                    <p v-if="form.errors.to" class="mt-1 text-xs text-readable-red">{{ form.errors.to }}</p>
                 </div>
 
                 <div>
@@ -115,7 +115,7 @@ const submitLabel = computed(() => {
                         class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                         required
                     >
-                    <p v-if="form.errors.departure_time" class="mt-1 text-xs text-error">{{ form.errors.departure_time }}</p>
+                    <p v-if="form.errors.departure_time" class="mt-1 text-xs text-readable-red">{{ form.errors.departure_time }}</p>
                 </div>
 
                 <div class="rounded-lg border border-border bg-bg p-4 md:col-span-2">
@@ -132,7 +132,7 @@ const submitLabel = computed(() => {
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                                 placeholder="z. B. Vereinsheim, Parkplatz Sporthalle"
                             >
-                            <p v-if="form.errors.pickup_name" class="mt-1 text-xs text-error">{{ form.errors.pickup_name }}</p>
+                            <p v-if="form.errors.pickup_name" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_name }}</p>
                         </div>
 
                         <div>
@@ -142,7 +142,7 @@ const submitLabel = computed(() => {
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                                 placeholder="Stadt"
                             >
-                            <p v-if="form.errors.pickup_city" class="mt-1 text-xs text-error">{{ form.errors.pickup_city }}</p>
+                            <p v-if="form.errors.pickup_city" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_city }}</p>
                         </div>
 
                         <div>
@@ -152,7 +152,7 @@ const submitLabel = computed(() => {
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                                 placeholder="PLZ"
                             >
-                            <p v-if="form.errors.pickup_postal_code" class="mt-1 text-xs text-error">
+                            <p v-if="form.errors.pickup_postal_code" class="mt-1 text-xs text-readable-red">
                                 {{ form.errors.pickup_postal_code }}
                             </p>
                         </div>
@@ -165,7 +165,7 @@ const submitLabel = computed(() => {
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg uppercase text-primary"
                                 placeholder="DE"
                             >
-                            <p v-if="form.errors.pickup_country" class="mt-1 text-xs text-error">{{ form.errors.pickup_country }}</p>
+                            <p v-if="form.errors.pickup_country" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_country }}</p>
                         </div>
 
                         <div>
@@ -175,7 +175,7 @@ const submitLabel = computed(() => {
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                                 placeholder="Straße"
                             >
-                            <p v-if="form.errors.pickup_street" class="mt-1 text-xs text-error">{{ form.errors.pickup_street }}</p>
+                            <p v-if="form.errors.pickup_street" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_street }}</p>
                         </div>
 
                         <div>
@@ -185,7 +185,7 @@ const submitLabel = computed(() => {
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                                 placeholder="Nr."
                             >
-                            <p v-if="form.errors.pickup_house_number" class="mt-1 text-xs text-error">
+                            <p v-if="form.errors.pickup_house_number" class="mt-1 text-xs text-readable-red">
                                 {{ form.errors.pickup_house_number }}
                             </p>
                         </div>
@@ -197,7 +197,7 @@ const submitLabel = computed(() => {
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
                                 placeholder="z. B. Eingang Nord, bei den Fahrradständern"
                             >
-                            <p v-if="form.errors.pickup_note" class="mt-1 text-xs text-error">{{ form.errors.pickup_note }}</p>
+                            <p v-if="form.errors.pickup_note" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_note }}</p>
                         </div>
                     </div>
                 </div>
@@ -213,7 +213,7 @@ const submitLabel = computed(() => {
                         placeholder="Optional, z. B. genauer Treffpunkt oder Kontaktinfo. Wird erst nach Beitritt angezeigt."
                     ></textarea>
                     <p class="mt-1 text-xs text-secondary">Datenschutz: Diese Info sehen nur Fahrer und beigetretene Mitfahrer.</p>
-                    <p v-if="form.errors.contact_details" class="mt-1 text-xs text-error">{{ form.errors.contact_details }}</p>
+                    <p v-if="form.errors.contact_details" class="mt-1 text-xs text-readable-red">{{ form.errors.contact_details }}</p>
                 </div>
 
                 <div class="md:col-span-2">

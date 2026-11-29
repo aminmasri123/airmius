@@ -237,7 +237,7 @@ const campaignCt = (key) => commerceCampaignCopy[String(locale.value || 'de').sp
 <template>
     <section class="grid gap-6 xl:grid-cols-[28rem_minmax(0,1fr)]">
             <article class="surface-card p-5">
-                <p class="text-xs font-semibold uppercase text-air-blue">{{ c('step1') }}</p>
+                <p class="text-xs font-semibold uppercase text-readable-accent">{{ c('step1') }}</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">{{ c('createTitle') }}</h2>
                 <p class="mt-1 text-sm text-secondary">{{ c('createHelp') }}</p>
                 <form class="mt-4 grid gap-3" @submit.prevent="emit('store-campaign')">
@@ -311,7 +311,7 @@ const campaignCt = (key) => commerceCampaignCopy[String(locale.value || 'de').sp
                                     <input v-model="creative.cta_label" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('optionalCta')">
                                 </div>
                                 <input v-model="creative.creative_image_url" type="url" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('variantImageUrl')">
-                                <button v-if="campaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="emit('remove-campaign-creative-row', index)">
+                                <button v-if="campaignCreativeRows.length > 1" type="button" class="justify-self-start rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" @click="emit('remove-campaign-creative-row', index)">
                                     Variante entfernen
                                 </button>
                             </div>
@@ -342,9 +342,9 @@ const campaignCt = (key) => commerceCampaignCopy[String(locale.value || 'de').sp
                         <input :checked="adAcceptedTerms" @change="emit('update:adAcceptedTerms', $event.target.checked)" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
                         <span>
                             {{ c('termsText') }}
-                            <Link :href="route('terms.show')" class="text-air-blue underline">{{ c('terms') }}</Link>
+                            <Link :href="route('terms.show')" class="text-readable-accent underline">{{ c('terms') }}</Link>
                             <span> - </span>
-                            <Link :href="route('legal.withdrawal')" class="text-air-blue underline">{{ c('withdrawal') }}</Link>
+                            <Link :href="route('legal.withdrawal')" class="text-readable-accent underline">{{ c('withdrawal') }}</Link>
                         </span>
                     </label>
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -353,7 +353,7 @@ const campaignCt = (key) => commerceCampaignCopy[String(locale.value || 'de').sp
                         </AppButton>
                         <AppLoadingState v-if="campaignForm.processing" :label="c('savingCampaign')" inline />
                     </div>
-                    <div v-if="campaignCreateError || campaignCreateErrors.length" class="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+                    <div v-if="campaignCreateError || campaignCreateErrors.length" class="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-readable-red">
                         <p v-if="campaignCreateError" class="font-semibold">{{ campaignCreateError }}</p>
                         <ul v-if="campaignCreateErrors.length" class="mt-2 list-disc space-y-1 pl-5">
                             <li v-for="error in campaignCreateErrors" :key="error">{{ error }}</li>
@@ -367,7 +367,7 @@ const campaignCt = (key) => commerceCampaignCopy[String(locale.value || 'de').sp
                 <div class="border-b border-border p-5">
                     <h2 class="text-lg font-semibold text-primary">{{ c('myCampaigns') }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ c('myCampaignsHelp') }}</p>
-                    <div v-if="campaignActionError || pageCampaignStatusError" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+                    <div v-if="campaignActionError || pageCampaignStatusError" class="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-readable-red">
                         {{ campaignActionError || pageCampaignStatusError }}
                     </div>
                 </div>
@@ -396,8 +396,8 @@ const campaignCt = (key) => commerceCampaignCopy[String(locale.value || 'de').sp
                                 </td>
                                 <td class="px-5 py-3">
                                     <p class="text-secondary">{{ campaign.status }}</p>
-                                    <p v-if="campaign.payment_pending" class="mt-1 text-xs font-semibold text-warning">{{ c('paymentOpen') }}</p>
-                                    <p v-else-if="campaign.payment_completed" class="mt-1 text-xs font-semibold text-success">{{ c('paid') }}</p>
+                                    <p v-if="campaign.payment_pending" class="mt-1 text-xs font-semibold text-readable-amber">{{ c('paymentOpen') }}</p>
+                                    <p v-else-if="campaign.payment_completed" class="mt-1 text-xs font-semibold text-readable-emerald">{{ c('paid') }}</p>
                                 </td>
                                 <td class="px-5 py-3 text-secondary">{{ formatDateTime(campaign.created_at) }}</td>
                                 <td class="px-5 py-3 text-secondary">{{ campaign.impressions || 0 }}</td>
@@ -456,7 +456,7 @@ const campaignCt = (key) => commerceCampaignCopy[String(locale.value || 'de').sp
                                         </button>
                                         <button
                                             type="button"
-                                            class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-danger"
+                                            class="rounded-lg border border-danger/40 px-3 py-2 text-xs font-semibold text-readable-red"
                                             @click="emit('delete-own-campaign', campaign)"
                                         >
                                             {{ c('delete') }}
@@ -500,7 +500,7 @@ const campaignCt = (key) => commerceCampaignCopy[String(locale.value || 'de').sp
                                                 <div v-for="creative in group.creatives" :key="creative.id" class="rounded-lg border border-border bg-bg p-3">
                                                     <div class="flex items-start justify-between gap-3">
                                                         <div>
-                                                            <p class="text-xs font-semibold uppercase text-air-blue">{{ creative.ad_name || c('ad') }}</p>
+                                                            <p class="text-xs font-semibold uppercase text-readable-accent">{{ creative.ad_name || c('ad') }}</p>
                                                             <p class="font-semibold text-primary">{{ creative.name }}</p>
                                                             <p class="text-xs text-secondary">{{ creative.headline || campaign.headline || campaign.name }}</p>
                                                         </div>

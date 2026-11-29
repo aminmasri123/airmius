@@ -312,10 +312,10 @@ const attentionBody = (item) => {
 }
 
 const attentionTone = (tone) => ({
-    amber: 'border-amber-400/35 bg-amber-500/10 text-amber-300',
-    rose: 'border-rose-400/35 bg-rose-500/10 text-rose-300',
-    sky: 'border-sky-400/35 bg-sky-500/10 text-sky-300',
-})[tone] || 'border-border bg-card text-air-blue'
+    amber: 'border-amber-400/35 bg-amber-500/10 text-readable-amber',
+    rose: 'border-rose-400/35 bg-rose-500/10 text-readable-rose',
+    sky: 'border-sky-400/35 bg-sky-500/10 text-readable-sky',
+})[tone] || 'border-border bg-card text-readable-accent'
 
 const formatBytes = (bytes) => {
     const value = Number(bytes || 0)
@@ -422,7 +422,7 @@ watch(visibleQuickActionKeys, (keys) => {
                 <div class="absolute inset-x-0 top-0 -z-10 h-28 bg-gradient-to-r from-air-blue/25 via-emerald-400/15 to-fuchsia-500/20"></div>
                 <div class="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div class="min-w-0 max-w-2xl">
-                        <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ tx('Dashboard') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ tx('Dashboard') }}</p>
                         <h1 class="mt-1 truncate text-2xl font-black text-primary sm:text-3xl">{{ tx('Hallo') }} {{ userName }}</h1>
                         <p class="mt-2 max-w-xl text-sm leading-6 text-secondary">
                             {{ tx('Deine wichtigsten Werte, Aufgaben und Schnellstarts auf einen Blick.') }}
@@ -431,7 +431,7 @@ watch(visibleQuickActionKeys, (keys) => {
 
                     <button
                         type="button"
-                        class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-primary transition hover:border-air-blue hover:text-air-blue sm:w-auto"
+                        class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-primary transition hover:border-air-blue hover:text-readable-accent sm:w-auto"
                         @click="showCustomize = !showCustomize"
                     >
                         <i class="las la-sliders-h text-lg"></i>
@@ -458,7 +458,7 @@ watch(visibleQuickActionKeys, (keys) => {
                             :key="widget.key"
                             type="button"
                             class="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold transition"
-                            :class="isWidgetVisible(widget.key) ? 'border-air-blue bg-air-blue/15 text-air-blue' : 'border-border bg-card text-secondary'"
+                            :class="isWidgetVisible(widget.key) ? 'border-air-blue bg-air-blue/15 text-readable-accent' : 'border-border bg-card text-secondary'"
                             @click="toggleWidget(widget.key)"
                         >
                             <i :class="[widget.icon, 'shrink-0 text-base']"></i>
@@ -479,7 +479,7 @@ watch(visibleQuickActionKeys, (keys) => {
                                 :key="action.key"
                                 type="button"
                                 class="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45"
-                                :class="visibleQuickActionKeys.includes(action.key) ? 'border-air-blue bg-air-blue/15 text-air-blue' : 'border-border bg-card text-secondary'"
+                                :class="visibleQuickActionKeys.includes(action.key) ? 'border-air-blue bg-air-blue/15 text-readable-accent' : 'border-border bg-card text-secondary'"
                                 :disabled="!visibleQuickActionKeys.includes(action.key) && visibleQuickActionKeys.length >= 4"
                                 @click="toggleQuickAction(action.key)"
                             >
@@ -498,7 +498,7 @@ watch(visibleQuickActionKeys, (keys) => {
                         class="min-w-0 rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:border-air-blue sm:p-4"
                         :class="action.tone"
                     >
-                        <i :class="[action.icon, 'text-xl text-air-blue sm:text-2xl']"></i>
+                        <i :class="[action.icon, 'text-xl text-readable-accent sm:text-2xl']"></i>
                         <p class="mt-2 truncate text-sm font-black text-primary sm:mt-3">{{ action.title }}</p>
                         <p class="truncate text-xs font-semibold text-secondary">{{ action.subtitle }}</p>
                     </Link>
@@ -529,11 +529,11 @@ watch(visibleQuickActionKeys, (keys) => {
         <section v-if="attention.items?.length" class="surface-card p-4 sm:p-5">
             <div class="flex min-w-0 items-start justify-between gap-3">
                 <div class="min-w-0">
-                    <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ tx('Arbeitsübersicht') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ tx('Arbeitsübersicht') }}</p>
                     <h2 class="mt-1 text-xl font-black text-primary">{{ tx('Offene Vorgänge und Freigaben') }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ tx('Nur Vorgänge aus Bereichen, für die du aktuell berechtigt bist.') }}</p>
                 </div>
-                <span class="shrink-0 rounded-full bg-air-blue/15 px-3 py-1 text-xs font-bold text-air-blue">{{ formatNumber(attention.total) }}</span>
+                <span class="shrink-0 rounded-full bg-air-blue/15 px-3 py-1 text-xs font-bold text-readable-accent">{{ formatNumber(attention.total) }}</span>
             </div>
 
             <div class="mt-4 grid gap-3 md:grid-cols-3">
@@ -561,10 +561,10 @@ watch(visibleQuickActionKeys, (keys) => {
             <div v-if="isWidgetVisible('training')" class="surface-card p-4 sm:p-5 xl:col-span-7">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ tx('Wochenübersicht') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ tx('Wochenübersicht') }}</p>
                         <h2 class="mt-1 text-xl font-black text-primary">{{ tx('Training') }}</h2>
                     </div>
-                    <Link :href="route('auth.training.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+                    <Link :href="route('auth.training.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                         {{ tx('Öffnen') }}
                     </Link>
                 </div>
@@ -606,10 +606,10 @@ watch(visibleQuickActionKeys, (keys) => {
             <div v-if="isWidgetVisible('focus')" class="surface-card p-4 sm:p-5 xl:col-span-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ tx('Heute wichtig') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ tx('Heute wichtig') }}</p>
                         <h2 class="mt-1 text-xl font-black text-primary">{{ tx('Nächste Schritte') }}</h2>
                     </div>
-                    <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-bold text-air-blue">{{ focusItems.length }}</span>
+                    <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-bold text-readable-accent">{{ focusItems.length }}</span>
                 </div>
 
                 <div v-if="focusItems.length" class="mt-5 divide-y divide-border">
@@ -617,9 +617,9 @@ watch(visibleQuickActionKeys, (keys) => {
                         v-for="item in focusItems"
                         :key="`${item.title}-${item.body}`"
                         :href="item.href"
-                        class="flex items-center gap-3 py-3 transition hover:text-air-blue"
+                        class="flex items-center gap-3 py-3 transition hover:text-readable-accent"
                     >
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-inputBg text-air-blue">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-inputBg text-readable-accent">
                             <i :class="[item.icon, 'text-xl']"></i>
                         </span>
                         <span class="min-w-0 flex-1">
@@ -639,10 +639,10 @@ watch(visibleQuickActionKeys, (keys) => {
             <div v-if="isWidgetVisible('nutrition')" class="surface-card p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-wide text-orange-300">{{ tx('Ernährung') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-orange">{{ tx('Ernährung') }}</p>
                         <h2 class="mt-1 text-lg font-black text-primary">{{ tx('Heute') }}</h2>
                     </div>
-                    <Link :href="route('auth.nutrition.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+                    <Link :href="route('auth.nutrition.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                         {{ tx('Öffnen') }}
                     </Link>
                 </div>
@@ -683,10 +683,10 @@ watch(visibleQuickActionKeys, (keys) => {
             <div v-if="isWidgetVisible('events')" class="surface-card p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-wide text-emerald-300">{{ tx('Termine') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-emerald">{{ tx('Termine') }}</p>
                         <h2 class="mt-1 text-lg font-black text-primary">{{ formatNumber(events.upcoming_count) }} {{ tx('geplant') }}</h2>
                     </div>
-                    <Link :href="route('auth.events.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+                    <Link :href="route('auth.events.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                         {{ tx('Kalender') }}
                     </Link>
                 </div>
@@ -705,10 +705,10 @@ watch(visibleQuickActionKeys, (keys) => {
             <div v-if="isWidgetVisible('sport_map')" class="surface-card p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-wide text-sky-300">{{ tx('Sportkarte') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-sky">{{ tx('Sportkarte') }}</p>
                         <h2 class="mt-1 text-lg font-black text-primary">{{ tx('Routen & Orte') }}</h2>
                     </div>
-                    <Link :href="route('auth.sport-map.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+                    <Link :href="route('auth.sport-map.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                         {{ tx('Karte') }}
                     </Link>
                 </div>
@@ -740,10 +740,10 @@ watch(visibleQuickActionKeys, (keys) => {
             <div v-if="isWidgetVisible('files')" class="surface-card p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-wide text-violet-300">{{ tx('Dateien') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-violet">{{ tx('Dateien') }}</p>
                         <h2 class="mt-1 text-lg font-black text-primary">{{ tx('Speicher') }}</h2>
                     </div>
-                    <Link :href="route('auth.files.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+                    <Link :href="route('auth.files.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                         {{ tx('Dateien') }}
                     </Link>
                 </div>
@@ -768,10 +768,10 @@ watch(visibleQuickActionKeys, (keys) => {
             <div v-if="isWidgetVisible('notifications')" class="surface-card p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-wide text-amber-300">{{ tx('Inbox') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-readable-amber">{{ tx('Inbox') }}</p>
                         <h2 class="mt-1 text-lg font-black text-primary">{{ formatNumber(notifications.unread_count) }} {{ tx('ungelesen') }}</h2>
                     </div>
-                    <Link :href="route('auth.notifications.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-air-blue">
+                    <Link :href="route('auth.notifications.index')" class="rounded-xl border border-border px-3 py-2 text-xs font-bold text-primary hover:border-air-blue hover:text-readable-accent">
                     {{ tx('Öffnen') }}
                     </Link>
                 </div>

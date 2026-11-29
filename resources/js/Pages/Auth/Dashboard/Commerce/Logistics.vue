@@ -30,7 +30,7 @@ const save = () => form.transform(data => ({
 <template>
     <Head title="Bestand und Versand" />
     <main class="mx-auto max-w-5xl space-y-6 p-4 text-primary">
-        <Link :href="route('auth.commerce.index')" class="text-air-blue">← Zurück zu meinen Produkten</Link>
+        <Link :href="route('auth.commerce.index')" class="text-readable-accent">← Zurück zu meinen Produkten</Link>
         <h1 class="text-2xl font-bold">Bestand und Versand · {{ product.title }}</h1>
         <p>Bestände werden je Standort geführt. Mehrere Lieferländer greifen auf denselben Bestand zu. Standortänderungen gelten für alle Artikel dieses Standorts.</p>
         <form class="space-y-6" @submit.prevent="save">
@@ -46,7 +46,7 @@ const save = () => form.transform(data => ({
                     <label>Artikel / Variante<select v-model="row.variant_key" class="block w-full bg-inputBg"><option v-if="!product.variants?.length" value="">Gesamter Artikel</option><option v-else disabled value="">Variante auswählen</option><option v-for="variant in product.variants" :key="variant.key" :value="variant.key">{{ variant.attributes.map(x => x.value).join(' / ') }} · {{ variant.sku }}</option></select></label>
                     <label>Physischer Bestand<input v-model.number="row.stock_quantity" type="number" required :min="row.reserved_quantity" class="block w-full bg-inputBg"><span class="text-sm text-secondary">Reserviert: {{ row.reserved_quantity }} · Verfügbar: {{ Math.max(0, row.stock_quantity - row.reserved_quantity) }}</span></label>
                     <label>Lieferzeit (Tage)<input v-model.number="row.lead_time_days" type="number" min="0" max="365" class="block w-full bg-inputBg"></label>
-                    <button type="button" class="text-error" @click="form.inventories.splice(index, 1)">Bestandszeile entfernen</button>
+                    <button type="button" class="text-readable-red" @click="form.inventories.splice(index, 1)">Bestandszeile entfernen</button>
                 </fieldset>
                 <button type="button" class="rounded border border-border px-3 py-2" @click="form.inventories.push(rowFrom())">+ Standort / Variante hinzufügen</button>
             </section>
@@ -57,11 +57,11 @@ const save = () => form.transform(data => ({
                     <label>Name<input v-model="rule.name" required class="block w-full bg-inputBg" placeholder="Europa"></label>
                     <label>Länder<input v-model="rule.delivery" required class="block w-full bg-inputBg" placeholder="DE, FR, AT, BE"></label>
                     <label>Preis in Cent<input v-model.number="rule.amount_cents" type="number" min="0" required class="block w-full bg-inputBg"></label>
-                    <button type="button" class="text-error" @click="form.shipping_rules.splice(index, 1)">Regel entfernen</button>
+                    <button type="button" class="text-readable-red" @click="form.shipping_rules.splice(index, 1)">Regel entfernen</button>
                 </div>
                 <button type="button" class="rounded border border-border px-3 py-2" @click="form.shipping_rules.push({ name: '', delivery: '', amount_cents: 0 })">+ Versandregel</button>
             </section>
-            <p v-for="(error, key) in form.errors" :key="key" role="alert" class="text-error">{{ error }}</p>
+            <p v-for="(error, key) in form.errors" :key="key" role="alert" class="text-readable-red">{{ error }}</p>
             <p v-if="form.recentlySuccessful" role="status">Gespeichert.</p>
             <button :disabled="form.processing" class="rounded-lg bg-buttonPrimary px-5 py-3 text-buttonTextPrimary">{{ form.processing ? 'Wird gespeichert …' : 'Bestand und Versand speichern' }}</button>
         </form>
@@ -72,13 +72,13 @@ const save = () => form.transform(data => ({
                 <p>Bestellung #{{ item.commerce_order_id }} · {{ item.quantity }} × {{ item.title }} · {{ item.shipping_status }}</p>
                 <p>{{ item.recipient }} · {{ Object.values(item.shipping_address || {}).filter(Boolean).join(', ') }}</p>
                 <p v-if="item.tracking_number">{{ item.shipping_carrier }} · {{ item.tracking_number }}</p>
-                <button type="button" class="text-air-blue" @click="shipping.item = item.id; shipping.shipping_carrier = item.shipping_carrier || ''; shipping.tracking_number = item.tracking_number || ''; shipping.tracking_url = item.tracking_url || ''">Versand bearbeiten</button>
+                <button type="button" class="text-readable-accent" @click="shipping.item = item.id; shipping.shipping_carrier = item.shipping_carrier || ''; shipping.tracking_number = item.tracking_number || ''; shipping.tracking_url = item.tracking_url || ''">Versand bearbeiten</button>
                 <form v-if="shipping.item === item.id" class="mt-3 grid gap-3" @submit.prevent="ship(item.id)">
                     <label>Status<select v-model="shipping.shipping_status" class="block bg-inputBg"><option value="prepared">Vorbereitet</option><option value="shipped">Versendet</option><option value="delivered">Zugestellt</option></select></label>
                     <label>Paketdienst<input v-model="shipping.shipping_carrier" required class="block w-full bg-inputBg"></label>
                     <label>Trackingnummer<input v-model="shipping.tracking_number" class="block w-full bg-inputBg"></label>
                     <label>Tracking-Link (optional)<input v-model="shipping.tracking_url" type="url" class="block w-full bg-inputBg"></label>
-                    <p v-for="(error, key) in shipping.errors" :key="key" role="alert" class="text-error">{{ error }}</p>
+                    <p v-for="(error, key) in shipping.errors" :key="key" role="alert" class="text-readable-red">{{ error }}</p>
                     <button :disabled="shipping.processing" class="rounded bg-buttonPrimary p-3 text-buttonTextPrimary">Versand speichern</button>
                 </form>
             </article>

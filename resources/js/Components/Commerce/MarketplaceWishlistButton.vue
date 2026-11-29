@@ -22,7 +22,7 @@ const saved = computed(() => savedIds.value.has(Number(props.productId)))
 const label = computed(() => saved.value
     ? t('Aus Wunschliste entfernen')
     : t('Zur Wunschliste hinzufügen'))
-const buttonClass = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xl text-primary shadow-sm hover:text-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait'
+const buttonClass = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xl text-primary shadow-sm hover:text-readable-red focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait'
 
 function toggle() {
     const action = saved.value ? 'destroy' : 'store'
@@ -42,7 +42,7 @@ function toggle() {
     <button
         v-if="authenticated"
         type="button"
-        :class="[buttonClass, { 'text-error': saved }]"
+        :class="[buttonClass, { 'text-readable-red': saved }]"
         :aria-label="label"
         :aria-pressed="saved"
         :title="label"

@@ -13,7 +13,7 @@ defineEmits(['start-live', 'finish-live'])
     <section class="hidden rounded-2xl border border-air-blue/30 bg-air-blue/10 p-4 lg:block 2xl:hidden">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div class="min-w-0">
-                <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Arbeitsmodus</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Arbeitsmodus</p>
                 <p class="mt-1 text-sm font-semibold text-primary">{{ selectedType.label }} - {{ detailSummary }}</p>
             </div>
             <div class="flex flex-wrap gap-2">

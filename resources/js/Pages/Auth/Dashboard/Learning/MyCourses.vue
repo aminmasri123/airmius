@@ -40,7 +40,7 @@ const formatDate = (value) => value
 
     <div class="space-y-6">
         <section class="surface-card p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ tx('Lernplattform') }}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('Lernplattform') }}</p>
             <h1 class="mt-1 text-2xl font-bold text-primary">{{ ex('mine') }}</h1>
             <Link :href="route('guest.e-learning')" class="mt-3 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold">{{ ex('discover') }}</Link>
             <p class="mt-2 text-sm text-secondary">{{ tx('Alle freigeschalteten Kurse, Fortschritte und Zertifikate an einem Ort.') }}</p>
@@ -54,7 +54,7 @@ const formatDate = (value) => value
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="rounded-full bg-bg px-2.5 py-1 text-xs font-semibold text-secondary">{{ statusLabel(enrollment.status) }}</span>
-                            <span v-if="enrollment.completed_at" class="rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-success">{{ tx('Abgeschlossen') }}</span>
+                            <span v-if="enrollment.completed_at" class="rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-readable-emerald">{{ tx('Abgeschlossen') }}</span>
                         </div>
                         <h2 class="mt-3 break-words text-xl font-bold text-primary">{{ enrollment.course?.title }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ enrollment.course?.subtitle || enrollment.course?.description }}</p>
@@ -78,10 +78,10 @@ const formatDate = (value) => value
                     <Link v-if="enrollment.status === 'active'" :href="continueUrl(enrollment)" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">
                         {{ tx('Weiterlernen') }}
                     </Link>
-                    <a v-if="enrollment.certificate?.download_url" :href="enrollment.certificate.download_url" class="rounded-lg border border-success/40 px-4 py-2 text-sm font-semibold text-success">
+                    <a v-if="enrollment.certificate?.download_url" :href="enrollment.certificate.download_url" class="rounded-lg border border-success/40 px-4 py-2 text-sm font-semibold text-readable-emerald">
                         {{ tx('Zertifikat PDF') }}
                     </a>
-                    <a v-if="enrollment.certificate?.verify_url" :href="enrollment.certificate.verify_url" class="rounded-lg border border-success/40 px-4 py-2 text-sm font-semibold text-success">
+                    <a v-if="enrollment.certificate?.verify_url" :href="enrollment.certificate.verify_url" class="rounded-lg border border-success/40 px-4 py-2 text-sm font-semibold text-readable-emerald">
                         {{ tx('Öffentlich prüfen') }}
                     </a>
                 </div>
@@ -90,7 +90,7 @@ const formatDate = (value) => value
 
         <LearningParticipationDialog :target="target" :busy="busy" :error="actionError" @close="target=null" @confirm="confirm" />
         <section v-if="!visibleEnrollments.length" class="surface-card p-8 text-center">
-            <i class="las la-book-open text-5xl text-air-blue"></i>
+            <i class="las la-book-open text-5xl text-readable-accent"></i>
             <h2 class="mt-4 text-xl font-bold text-primary">{{ tx('Noch keine Kurse') }}</h2>
             <p class="mt-2 text-sm text-secondary">{{ tx('Sobald du dich einschreibst oder einen Kurs kaufst, erscheint er hier.') }}</p>
             <Link :href="route('guest.e-learning')" class="mt-5 inline-flex rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">

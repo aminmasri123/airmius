@@ -118,8 +118,8 @@ onBeforeUnmount(() => {
             class="flex items-center gap-2 rounded-lg border border-border bg-card/80 px-4 py-2 text-sm text-primary transition hover:border-borderHover hover:bg-muted active:scale-95 disabled:cursor-wait disabled:opacity-60"
         >
             <span v-if="changing">{{ $t('common.changing_language') }}</span>
-            <span v-else-if="changeFailed" class="text-danger">{{ $t('common.language_change_failed') }}</span>
-            <span v-else-if="showSuccess" class="text-success">{{ $t('common.saved') }}</span>
+            <span v-else-if="changeFailed" class="text-readable-red">{{ $t('common.language_change_failed') }}</span>
+            <span v-else-if="showSuccess" class="text-readable-emerald">{{ $t('common.saved') }}</span>
             <span v-else>{{ locale.toUpperCase() }}</span>
         </button>
 

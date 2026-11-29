@@ -425,13 +425,13 @@ const cadenceOptions = computed(() => [
                 type="button"
                 class="rounded-2xl border p-3 text-left transition"
                 :class="[
-                    planWizardStep === index ? 'border-air-blue bg-air-blue text-white shadow-lg shadow-air-blue/20' : 'border-border bg-card text-primary hover:bg-muted',
+                    planWizardStep === index ? 'border-air-blue bg-air-blue text-on-accent shadow-lg shadow-air-blue/20' : 'border-border bg-card text-primary hover:bg-muted',
                     !canOpenPlanWizardStep(index) ? 'cursor-not-allowed opacity-50' : '',
                 ]"
                 :disabled="!canOpenPlanWizardStep(index)"
                 @click="goToPlanWizardStep(index)"
             >
-                <span class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide" :class="planWizardStep === index ? 'text-white/80' : 'text-secondary'">
+                <span class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide" :class="planWizardStep === index ? 'text-on-accent' : 'text-secondary'">
                     <i :class="step.icon"></i>
                     {{ c('step') }} {{ index + 1 }}
                 </span>
@@ -441,7 +441,7 @@ const cadenceOptions = computed(() => [
         </div>
 
         <section v-if="planWizardStep === 0" class="rounded-2xl border border-border bg-card p-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ c('step1') }}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('step1') }}</p>
             <h3 class="mt-1 text-lg font-semibold text-primary">{{ c('basis') }}</h3>
             <p class="mt-1 text-sm text-secondary">{{ c('basisHelp') }}</p>
 
@@ -458,7 +458,7 @@ const cadenceOptions = computed(() => [
                             :key="option.value"
                             type="button"
                             class="rounded-xl border px-3 py-3 text-left text-sm font-semibold transition"
-                            :class="planForm.cadence === option.value ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-inputBg text-primary hover:bg-muted'"
+                            :class="planForm.cadence === option.value ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-inputBg text-primary hover:bg-muted'"
                             @click="planForm.cadence = option.value"
                         >
                             <i :class="option.icon" class="mr-2"></i>{{ option.label }}
@@ -469,7 +469,7 @@ const cadenceOptions = computed(() => [
         </section>
 
         <section v-if="planWizardStep === 1" class="rounded-2xl border border-border bg-card p-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ c('step2') }}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('step2') }}</p>
             <h3 class="mt-1 text-lg font-semibold text-primary">{{ c('goalTime') }}</h3>
             <p class="mt-1 text-sm text-secondary">{{ c('goalTimeHelp') }}</p>
 
@@ -534,7 +534,7 @@ const cadenceOptions = computed(() => [
         </section>
 
         <section v-if="planWizardStep === 2" class="rounded-2xl border border-border bg-card p-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ c('step3') }}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('step3') }}</p>
             <h3 class="mt-1 text-lg font-semibold text-primary">{{ c('release') }}</h3>
             <p class="mt-1 text-sm text-secondary">{{ c('releaseHelp') }}</p>
 
@@ -558,17 +558,17 @@ const cadenceOptions = computed(() => [
                 <p class="mt-1 text-xs text-secondary">{{ t('training_workspace.plan_audience.intro') }}</p>
 
                 <div class="mt-3 grid gap-2" :class="personalPlanOnly ? 'grid-cols-1' : 'md:grid-cols-3'">
-                    <button type="button" :aria-pressed="planForm.target_type === 'self'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'self' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('self')">
+                    <button type="button" :aria-pressed="planForm.target_type === 'self'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'self' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('self')">
                         <i class="las la-user text-lg"></i>
                         <span class="mt-1 block text-sm font-semibold">{{ t('training_workspace.plan_audience.self_title') }}</span>
                         <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.self_hint') }}</span>
                     </button>
-                    <button v-if="!personalPlanOnly" type="button" :aria-pressed="planForm.target_type === 'private'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'private' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('private')">
+                    <button v-if="!personalPlanOnly" type="button" :aria-pressed="planForm.target_type === 'private'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'private' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('private')">
                         <i class="las la-user-friends text-lg"></i>
                         <span class="mt-1 block text-sm font-semibold">{{ t('training_workspace.plan_audience.private_title') }}</span>
                         <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.private_hint') }}</span>
                     </button>
-                    <button v-if="!personalPlanOnly" type="button" :aria-pressed="planForm.target_type === 'team'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'team' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('team')">
+                    <button v-if="!personalPlanOnly" type="button" :aria-pressed="planForm.target_type === 'team'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'team' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('team')">
                         <i class="las la-users text-lg"></i>
                         <span class="mt-1 block text-sm font-semibold">{{ t('training_workspace.plan_audience.team_title') }}</span>
                         <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.team_hint') }}</span>
@@ -602,11 +602,11 @@ const cadenceOptions = computed(() => [
                     </label>
 
                     <div v-if="planForm.team_id" class="mt-4 grid gap-2 sm:grid-cols-2">
-                        <button type="button" :aria-pressed="planForm.team_mode === 'all'" class="rounded-xl border p-3 text-start transition" :class="planForm.team_mode === 'all' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTeamMode('all')">
+                        <button type="button" :aria-pressed="planForm.team_mode === 'all'" class="rounded-xl border p-3 text-start transition" :class="planForm.team_mode === 'all' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTeamMode('all')">
                             <span class="block text-sm font-semibold">{{ t('training_workspace.plan_audience.all_title') }}</span>
                             <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.all_hint') }}</span>
                         </button>
-                        <button type="button" :aria-pressed="planForm.team_mode === 'individual'" class="rounded-xl border p-3 text-start transition" :class="planForm.team_mode === 'individual' ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTeamMode('individual')">
+                        <button type="button" :aria-pressed="planForm.team_mode === 'individual'" class="rounded-xl border p-3 text-start transition" :class="planForm.team_mode === 'individual' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTeamMode('individual')">
                             <span class="block text-sm font-semibold">{{ t('training_workspace.plan_audience.individual_title') }}</span>
                             <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.individual_hint') }}</span>
                         </button>
@@ -632,7 +632,7 @@ const cadenceOptions = computed(() => [
         </section>
 
         <section v-if="planWizardStep === 3" class="rounded-2xl border border-border bg-card p-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">{{ c('step4') }}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('step4') }}</p>
             <h3 class="mt-1 text-lg font-semibold text-primary">{{ c('firstSession') }}</h3>
             <p class="mt-1 text-sm text-secondary">{{ c('firstSessionHelp') }}</p>
 
@@ -656,7 +656,7 @@ const cadenceOptions = computed(() => [
                             :key="type.key"
                             type="button"
                             class="rounded-xl border px-3 py-3 text-left text-sm font-semibold transition"
-                            :class="planForm.item_training_type === type.key ? 'border-air-blue bg-air-blue/10 text-air-blue' : 'border-border bg-inputBg text-primary hover:bg-muted'"
+                            :class="planForm.item_training_type === type.key ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-inputBg text-primary hover:bg-muted'"
                             @click="selectPlanTrainingType(type.key)"
                         >
                             <span :class="['mb-2 block h-1.5 w-8 rounded-full', type.accent]"></span>

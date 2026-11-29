@@ -33,7 +33,7 @@ defineProps({
     <form class="rounded-2xl border border-border bg-card p-3 sm:p-4 lg:p-5" @submit.prevent="submitDrink()">
         <div class="flex items-start justify-between gap-3">
             <div>
-                <p class="text-xs font-bold uppercase text-air-blue">{{ tAuto('Trinken') }}</p>
+                <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Trinken') }}</p>
                 <div class="mt-1 flex items-center gap-2">
                     <h2 class="text-xl font-black text-primary sm:text-2xl">{{ tAuto(`${formatWater(waterConsumedMl)} heute`) }}</h2>
                     <button
@@ -104,7 +104,7 @@ defineProps({
                     <p class="text-sm font-bold text-primary">{{ tAuto('Nach Tasse oder Glas eintragen') }}</p>
                     <p class="hidden text-xs leading-5 text-secondary sm:block">{{ tAuto('Wähle die Größe, die am besten passt. Die Menge wird direkt gespeichert.') }}</p>
                 </div>
-                <span class="hidden text-xs font-bold uppercase text-air-blue sm:inline">{{ tAuto('Airmius Quick Drink') }}</span>
+                <span class="hidden text-xs font-bold uppercase text-readable-accent sm:inline">{{ tAuto('Airmius Quick Drink') }}</span>
             </div>
             <div class="mt-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
                 <button
@@ -121,7 +121,7 @@ defineProps({
                             <p class="truncate text-sm font-black text-primary">{{ tAuto(vessel.label) }}</p>
                             <p class="mt-1 text-xs text-secondary">{{ tAuto(vessel.hint) }}</p>
                         </div>
-                        <span class="rounded-full bg-card px-2.5 py-1 text-xs font-black text-air-blue">{{ vessel.amount }} ml</span>
+                        <span class="rounded-full bg-card px-2.5 py-1 text-xs font-black text-readable-accent">{{ vessel.amount }} ml</span>
                     </div>
                     <div class="mt-3 hidden items-end justify-center sm:flex">
                         <div class="relative h-24 w-16">
@@ -200,7 +200,7 @@ defineProps({
                         class="mb-2 flex w-full items-center gap-3 rounded-xl border border-air-blue/30 bg-air-blue/10 px-3 py-3 text-left hover:bg-air-blue/15"
                         @mousedown.prevent="useCustomDrinkName"
                     >
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-air-blue/20 text-air-blue">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-air-blue/20 text-readable-accent">
                             <i class="las la-plus"></i>
                         </span>
                         <span class="min-w-0">
@@ -220,7 +220,7 @@ defineProps({
                             <span class="block truncate text-sm font-black text-primary">{{ tAuto(drink.label) }}</span>
                             <span class="block text-xs font-semibold text-secondary">{{ tAuto(drink.category) }}</span>
                         </span>
-                        <span class="shrink-0 rounded-full bg-inputBg px-2.5 py-1 text-xs font-black text-air-blue">{{ drink.amount }} ml</span>
+                        <span class="shrink-0 rounded-full bg-inputBg px-2.5 py-1 text-xs font-black text-readable-accent">{{ drink.amount }} ml</span>
                     </button>
 
                     <div v-if="!filteredDrinkOptions.length && !customDrinkNameAvailable" class="rounded-xl border border-dashed border-border px-3 py-4 text-sm font-semibold text-secondary">
@@ -237,7 +237,7 @@ defineProps({
         </div>
         <input v-model="drinkForm.eaten_on" type="hidden">
 
-        <p v-if="drinkError || drinkForm.errors.amount_ml || drinkForm.errors.title" class="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
+        <p v-if="drinkError || drinkForm.errors.amount_ml || drinkForm.errors.title" class="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red">
             {{ tAuto(drinkError || 'Bitte Menge zwischen 1 und 5000 ml eingeben.') }}
         </p>
     </form>

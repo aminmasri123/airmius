@@ -10,7 +10,7 @@ defineProps({
 
 <template>
     <div v-show="message" role="alert" aria-live="assertive">
-        <p :id="id || undefined" class="text-sm text-red-600">
+        <p :id="id || undefined" class="text-sm text-readable-red">
             {{ message }}
         </p>
     </div>

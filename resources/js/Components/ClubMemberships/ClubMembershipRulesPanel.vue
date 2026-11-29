@@ -57,7 +57,7 @@ defineProps({
                                     <span v-if="rule.age_min || rule.age_max"> / Alter {{ rule.age_min || 0 }}-{{ rule.age_max || 'offen' }}</span>
                                 </p>
                             </div>
-                            <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="rule.is_active ? 'bg-air-green/15 text-air-green' : 'bg-muted text-secondary'">
+                            <span class="rounded-full px-2 py-1 text-xs font-semibold" :class="rule.is_active ? 'bg-air-green/15 text-readable-emerald' : 'bg-muted text-secondary'">
                                 {{ rule.is_active ? 'aktiv' : 'inaktiv' }}
                             </span>
                         </div>

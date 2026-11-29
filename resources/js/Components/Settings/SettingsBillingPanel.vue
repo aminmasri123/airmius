@@ -139,7 +139,7 @@ defineProps({
                                 >
                                     {{ settingsText('billing.bank_details', 'Bankdaten') }}
                                 </button>
-                                <span v-else-if="isPayableClubInvoice(invoice)" class="text-xs text-warning">{{ settingsText('billing.bank_details_missing', 'Bankdaten fehlen') }}</span>
+                                <span v-else-if="isPayableClubInvoice(invoice)" class="text-xs text-readable-amber">{{ settingsText('billing.bank_details_missing', 'Bankdaten fehlen') }}</span>
                                 <span v-else class="text-xs text-secondary">-</span>
                             </td>
                             <td class="py-3 pr-4 text-right">
@@ -152,7 +152,7 @@ defineProps({
                                     <button
                                         v-if="isOpenSubscriptionPayment(invoice)"
                                         type="button"
-                                        class="rounded-lg border border-warning px-3 py-1 text-xs font-semibold text-warning hover:bg-warning/10"
+                                        class="rounded-lg border border-warning px-3 py-1 text-xs font-semibold text-readable-amber hover:bg-warning/10"
                                         @click="openPaymentActionModal('cancel', invoice)"
                                     >
                                         {{ settingsText('billing.cancel_open_invoice.action', 'Rechnung stornieren') }}
@@ -160,7 +160,7 @@ defineProps({
                                     <button
                                         v-if="canDeleteOpenSubscriptionPayment(invoice)"
                                         type="button"
-                                        class="rounded-lg border border-error px-3 py-1 text-xs font-semibold text-error hover:bg-error/10"
+                                        class="rounded-lg border border-error px-3 py-1 text-xs font-semibold text-readable-red hover:bg-error/10"
                                         @click="openPaymentActionModal('delete', invoice)"
                                     >
                                         {{ settingsText('actions.delete', 'Löschen') }}
@@ -214,7 +214,7 @@ defineProps({
                                 >
                                     {{ settingsText('billing.bank_details', 'Bankdaten') }}
                                 </button>
-                                <span v-else-if="isPayableClubInvoice(invoice)" class="text-xs text-warning">{{ settingsText('billing.bank_details_missing', 'Bankdaten fehlen') }}</span>
+                                <span v-else-if="isPayableClubInvoice(invoice)" class="text-xs text-readable-amber">{{ settingsText('billing.bank_details_missing', 'Bankdaten fehlen') }}</span>
                                 <span v-else class="text-xs text-secondary">-</span>
                             </td>
                         </tr>

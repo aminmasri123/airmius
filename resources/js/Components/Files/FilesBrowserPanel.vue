@@ -199,7 +199,7 @@ const showMobileFiltersModel = computed({
                     @click="openFolder(folder)"
                     :aria-label="tx('files.open_folder')"
                 >
-                    <i class="las la-folder text-3xl text-warning"></i>
+                    <i class="las la-folder text-3xl text-readable-amber"></i>
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-sm font-semibold text-primary">{{ folder.name }}</p>
                         <p class="truncate whitespace-nowrap text-xs text-secondary">{{ folder.files_count || 0 }} {{ tx('files.files') }}</p>

@@ -24,7 +24,7 @@ const customizeOpen = computed({
             <div class="absolute inset-x-0 top-0 -z-10 h-28 bg-gradient-to-r from-air-blue/25 via-emerald-400/15 to-fuchsia-500/20"></div>
             <div class="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div class="min-w-0 max-w-2xl">
-                    <p class="text-xs font-bold uppercase tracking-wide text-air-blue">{{ $t('Dashboard') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ $t('Dashboard') }}</p>
                     <h1 class="mt-1 truncate text-2xl font-black text-primary sm:text-3xl">{{ $t('Hallo') }} {{ userName }}</h1>
                     <p class="mt-2 max-w-xl text-sm leading-6 text-secondary">
                         {{ $t('Deine wichtigsten Werte, Aufgaben und Schnellstarts auf einen Blick.') }}
@@ -33,7 +33,7 @@ const customizeOpen = computed({
 
                 <button
                     type="button"
-                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-primary transition hover:border-air-blue hover:text-air-blue sm:w-auto"
+                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-primary transition hover:border-air-blue hover:text-readable-accent sm:w-auto"
                     @click="customizeOpen = !customizeOpen"
                 >
                     <i class="las la-sliders-h text-lg"></i>
@@ -60,7 +60,7 @@ const customizeOpen = computed({
                         :key="widget.key"
                         type="button"
                         class="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold transition"
-                        :class="isWidgetVisible(widget.key) ? 'border-air-blue bg-air-blue/15 text-air-blue' : 'border-border bg-card text-secondary'"
+                        :class="isWidgetVisible(widget.key) ? 'border-air-blue bg-air-blue/15 text-readable-accent' : 'border-border bg-card text-secondary'"
                         @click="$emit('toggle-widget', widget.key)"
                     >
                         <i :class="[widget.icon, 'shrink-0 text-base']"></i>
@@ -77,7 +77,7 @@ const customizeOpen = computed({
                     class="min-w-0 rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:border-air-blue sm:p-4"
                     :class="action.tone"
                 >
-                        <i :class="[action.icon, 'text-xl text-air-blue sm:text-2xl']"></i>
+                        <i :class="[action.icon, 'text-xl text-readable-accent sm:text-2xl']"></i>
                         <p class="mt-2 truncate text-sm font-black text-primary sm:mt-3">{{ action.title }}</p>
                         <p class="truncate text-xs font-semibold text-secondary">{{ action.subtitle }}</p>
                 </Link>

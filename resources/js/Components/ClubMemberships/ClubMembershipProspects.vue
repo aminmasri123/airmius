@@ -156,8 +156,8 @@ watch(() => props.club?.id, () => {
                 </div>
                 <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary" :disabled="loading" @click="load">{{ tx('auto.Aktualisieren', 'Aktualisieren') }}</button>
             </div>
-            <p v-if="error" class="mt-4 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">{{ error }}</p>
-            <p v-if="feedback" class="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">{{ feedback }}</p>
+            <p v-if="error" class="mt-4 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red">{{ error }}</p>
+            <p v-if="feedback" class="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-readable-emerald">{{ feedback }}</p>
             <p v-if="loading" class="mt-5 text-sm text-secondary">{{ tx('auto.Wird geladen …', 'Wird geladen …') }}</p>
             <p v-else-if="!prospects.length" class="mt-5 rounded-lg border border-dashed border-border p-6 text-center text-sm text-secondary">{{ pt('empty') }}</p>
             <div v-else class="mt-5 space-y-3">

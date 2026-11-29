@@ -25,7 +25,7 @@ const emit = defineEmits(['open-purchase-details', 'open-issue-modal', 'cancel-o
 <template>
     <section class="surface-card overflow-hidden">
         <div class="border-b border-border p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-air-blue">Zentrale Übersicht</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Zentrale Übersicht</p>
             <h2 class="mt-1 text-lg font-semibold text-primary">Rechnungen und EinKäufe</h2>
             <p class="mt-1 text-sm text-secondary">Hier stehen Ads, Marketplace, Kurse, Outfit-Abos und Konto-Abos zusammen.</p>
         </div>
@@ -49,13 +49,13 @@ const emit = defineEmits(['open-purchase-details', 'open-issue-modal', 'cancel-o
                         <td class="px-5 py-3">
                             <p class="font-semibold text-primary">{{ purchase.title }}</p>
                             <p v-if="purchase.description" class="text-xs text-secondary">{{ purchase.description }}</p>
-                            <p v-for="shipment in purchase.shipments" :key="shipment.id" class="mt-1 text-xs text-secondary">{{ shipment.title }} · {{ shipment.shipping_status }} <a v-if="shipment.tracking_url && /^https?:\/\//i.test(shipment.tracking_url)" :href="shipment.tracking_url" target="_blank" rel="noopener noreferrer" class="text-air-blue">{{ shipment.shipping_carrier }} · {{ shipment.tracking_number }}</a></p>
+                            <p v-for="shipment in purchase.shipments" :key="shipment.id" class="mt-1 text-xs text-secondary">{{ shipment.title }} · {{ shipment.shipping_status }} <a v-if="shipment.tracking_url && /^https?:\/\//i.test(shipment.tracking_url)" :href="shipment.tracking_url" target="_blank" rel="noopener noreferrer" class="text-readable-accent">{{ shipment.shipping_carrier }} · {{ shipment.tracking_number }}</a></p>
                         </td>
                         <td class="px-5 py-3 text-secondary">{{ formatDateTime(purchase.ordered_at) }}</td>
                         <td class="px-5 py-3 text-secondary">{{ purchase.status_label }}</td>
                         <td class="px-5 py-3 text-right font-semibold text-primary">{{ formatMoney(purchase.amount_cents, purchase.currency) }}</td>
                         <td class="px-5 py-3 text-right">
-                            <Link v-if="purchase.learning_course?.url" :href="purchase.learning_course.url" class="mr-2 rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-success">
+                            <Link v-if="purchase.learning_course?.url" :href="purchase.learning_course.url" class="mr-2 rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald">
                                 Zum Kurs
                             </Link>
                             <a v-if="purchase.invoice_url" :href="purchase.invoice_url" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">
@@ -97,14 +97,14 @@ const emit = defineEmits(['open-purchase-details', 'open-issue-modal', 'cancel-o
                             <p v-else-if="order.shipping_status === 'shipped'" class="mt-1 text-xs text-secondary">Bereits versendet: Storno ist nicht mehr möglich. Nach Zustellung kannst du eine Rücksendung anfragen.</p>
                             <OrderSupportSummary :support="order.support_summary" dense class="mt-3" />
                             <div v-if="order.issue_status && order.issue_status !== 'none'" class="mt-3 rounded-lg border border-warning/30 bg-warning/10 p-3">
-                                <p class="text-xs font-semibold uppercase text-warning">{{ orderIssueLabel(order.issue_status) }}</p>
+                                <p class="text-xs font-semibold uppercase text-readable-amber">{{ orderIssueLabel(order.issue_status) }}</p>
                                 <p v-if="order.issue_note" class="mt-1 text-xs text-secondary">Deine Meldung: {{ order.issue_note }}</p>
                                 <p v-if="order.issue_response" class="mt-2 text-sm font-semibold text-primary">Antwort: {{ order.issue_response }}</p>
                             </div>
                         </td>
                         <td class="px-5 py-3 text-secondary">{{ formatMoney(order.amount_cents, order.currency) }}</td>
                         <td class="px-5 py-3 text-right">
-                            <Link v-if="order.learning_course?.url" :href="order.learning_course.url" class="mr-2 rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-success">
+                            <Link v-if="order.learning_course?.url" :href="order.learning_course.url" class="mr-2 rounded-lg border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald">
                                 Zum Kurs
                             </Link>
                             <a v-if="order.invoice_number" :href="route('auth.commerce.orders.invoice', order.id)" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">
@@ -116,10 +116,10 @@ const emit = defineEmits(['open-purchase-details', 'open-issue-modal', 'cancel-o
                             <button v-if="orderCanReportIssue(order)" class="ml-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="emit('open-issue-modal', order, 'issue')">
                                 Problem melden
                             </button>
-                            <button v-if="orderCanCancel(order)" class="ml-2 rounded-lg border border-red-500/50 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10" @click="emit('cancel-order', order)">
+                            <button v-if="orderCanCancel(order)" class="ml-2 rounded-lg border border-red-500/50 px-3 py-2 text-xs font-semibold text-readable-red hover:bg-red-500/10" @click="emit('cancel-order', order)">
                                 Stornieren
                             </button>
-                            <button v-if="orderCanReturn(order)" class="ml-2 rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-warning" @click="emit('open-issue-modal', order, 'return')">
+                            <button v-if="orderCanReturn(order)" class="ml-2 rounded-lg border border-warning/40 px-3 py-2 text-xs font-semibold text-readable-amber" @click="emit('open-issue-modal', order, 'return')">
                                 Rücksendung
                             </button>
                             <span v-else-if="order.issue_status && order.issue_status !== 'none'" class="text-xs text-secondary">{{ orderIssueLabel(order.issue_status) }}</span>

@@ -22,7 +22,7 @@ const summaryCards = computed(() => [
     <div class="space-y-6">
         <div class="flex items-start justify-between gap-4">
             <div class="min-w-0">
-                <p class="text-sm font-semibold uppercase tracking-wide text-air-blue">
+                <p class="text-sm font-semibold uppercase tracking-wide text-readable-accent">
                     System Admin
                 </p>
 

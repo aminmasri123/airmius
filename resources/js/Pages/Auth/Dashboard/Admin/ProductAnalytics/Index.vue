@@ -38,7 +38,7 @@ const loadWindow = () => {
             <div class="border-b border-border p-5 lg:p-6">
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-air-blue">{{ t('product_analytics.eyebrow') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-readable-accent">{{ t('product_analytics.eyebrow') }}</p>
                         <h1 class="mt-1 text-2xl font-black text-primary lg:text-3xl">{{ t('product_analytics.title') }}</h1>
                         <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">{{ t('product_analytics.subtitle') }}</p>
                     </div>
@@ -67,13 +67,13 @@ const loadWindow = () => {
                         </div>
                         <span
                             v-if="metrics[key]?.rate_percent !== null && metrics[key]?.rate_percent !== undefined"
-                            class="rounded-full bg-air-blue/10 px-2.5 py-1 text-xs font-black text-air-blue"
+                            class="rounded-full bg-air-blue/10 px-2.5 py-1 text-xs font-black text-readable-accent"
                         >
                             {{ metrics[key].rate_percent.toLocaleString(localeCode) }}%
                         </span>
                         <span
                             v-else-if="metrics[key]?.suppressed"
-                            class="rounded-full bg-warning/15 px-2.5 py-1 text-xs font-black text-warning"
+                            class="rounded-full bg-warning/15 px-2.5 py-1 text-xs font-black text-readable-amber"
                         >
                             {{ t('product_analytics.private') }}
                         </span>
@@ -86,7 +86,7 @@ const loadWindow = () => {
         <section class="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
             <article class="surface-card p-5 lg:p-6">
                 <div class="flex items-start gap-3">
-                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-success/15 text-success" aria-hidden="true">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-success/15 text-readable-emerald" aria-hidden="true">
                         <i class="las la-user-shield text-xl"></i>
                     </span>
                     <div>
@@ -97,14 +97,14 @@ const loadWindow = () => {
 
                 <ul class="mt-5 grid gap-3 text-sm text-secondary sm:grid-cols-2">
                     <li v-for="key in ['consent', 'minors', 'minimum_group', 'no_sdk', 'no_identifiers', 'no_sensitive']" :key="key" class="flex items-start gap-2 rounded-xl border border-border bg-bg p-3">
-                        <i class="las la-check-circle mt-0.5 text-success" aria-hidden="true"></i>
+                        <i class="las la-check-circle mt-0.5 text-readable-emerald" aria-hidden="true"></i>
                         <span>{{ t(`product_analytics.privacy.${key}`, { count: privacy.minimum_group_size || 5 }) }}</span>
                     </li>
                 </ul>
             </article>
 
             <article class="surface-card p-5 lg:p-6">
-                <p class="text-xs font-bold uppercase tracking-[0.18em] text-air-orange">{{ t('product_analytics.status_title') }}</p>
+                <p class="text-xs font-bold uppercase tracking-[0.18em] text-readable-orange">{{ t('product_analytics.status_title') }}</p>
                 <h2 class="mt-2 text-xl font-black text-primary">{{ t(`product_analytics.status.${dashboard.status || 'disabled'}.title`) }}</h2>
                 <p class="mt-2 text-sm leading-6 text-secondary">{{ t(`product_analytics.status.${dashboard.status || 'disabled'}.help`, { count: privacy.minimum_group_size || 5 }) }}</p>
 
