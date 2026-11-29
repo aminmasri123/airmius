@@ -83,6 +83,7 @@ const loadingOlderMessages = ref(false)
 const mediaPreviewIndex = ref(null)
 const downloadingFileIds = ref([])
 let chatInterval = null
+let chatReconcileInterval = null
 let chatChannelName = null
 let userChatChannelName = null
 let typingTimeout = null
@@ -825,6 +826,35 @@ const markSelectedConversationAsRead = () => {
     }).catch(() => { })
 }
 
+let chatSubscribed = false
+let deltaInFlight = false
+const pollNewMessages = async () => {
+    const conversationId = props.selectedConversation?.id
+    if (!conversationId || document.hidden || navigator.onLine === false || deltaInFlight) return
+    if (chatSubscribed && window.Echo?.connector?.pusher?.connection?.state === 'connected') return
+    deltaInFlight = true
+    const afterId = Math.max(0, ...selectedMessages.value.map(message => Number(message.id) || 0))
+    try {
+        const response = await window.axios.get(`/api/v1/chat/conversations/${conversationId}/messages`, {
+            params: { after_id: afterId },
+        })
+        if (props.selectedConversation?.id !== conversationId) return
+        const existing = new Set(selectedMessages.value.map(message => Number(message.id)))
+        const messages = (response.data.data || []).filter(message => !existing.has(Number(message.id)))
+        realtimeMessages.value.push(...messages.map(message => ({
+            ...message,
+            attachments: (message.attachments || []).map(attachment => ({
+                ...attachment, file: { id: attachment.file_id, display_name: attachment.display_name, type: attachment.type, size: attachment.size },
+            })),
+        })))
+        if (messages.length) {
+            window.axios.post(route('auth.messages.read'), { conversation_id: conversationId }).catch(() => {})
+        }
+    } finally {
+        deltaInFlight = false
+    }
+}
+
 const bindChatRealtime = () => {
     if (!window.Echo || !props.selectedConversation?.id) return
 
@@ -833,6 +863,8 @@ const bindChatRealtime = () => {
     chatChannelName = `chat.conversation.${props.selectedConversation.id}`
 
     window.Echo.private(chatChannelName)
+        .subscribed(() => { chatSubscribed = true })
+        .error(() => { chatSubscribed = false })
         .listen('.message.sent', (event) => {
             const message = event.message
 
@@ -869,6 +901,7 @@ const bindChatRealtime = () => {
 }
 
 const unbindChatRealtime = () => {
+    chatSubscribed = false
     if (window.Echo && chatChannelName) {
         window.Echo.leave(chatChannelName)
     }
@@ -1207,10 +1240,14 @@ onMounted(() => {
         bindChatRealtime()
     }
 
-    chatInterval = window.setInterval(refreshChat, 15000)
+    chatInterval = window.setInterval(() => { pollNewMessages().catch(() => {}) }, 2500)
+    chatReconcileInterval = window.setInterval(() => {
+        if (!chatSubscribed || window.Echo?.connector?.pusher?.connection?.state !== 'connected') refreshChat()
+    }, 30000)
 })
 
 onUnmounted(() => {
+    window.clearInterval(chatReconcileInterval)
     unbindChatRealtime()
     unbindUserChatRealtime()
     window.clearTimeout(typingTimeout)

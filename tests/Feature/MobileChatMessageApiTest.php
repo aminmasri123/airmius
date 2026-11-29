@@ -16,6 +16,25 @@ class MobileChatMessageApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_incremental_poll_returns_only_new_visible_messages_and_checks_membership(): void
+    {
+        $viewer = User::factory()->create();
+        $peer = User::factory()->create();
+        $conversation = Conversation::create(['type' => 'direct']);
+        $conversation->users()->attach([$viewer->id, $peer->id]);
+        $old = Message::create(['conversation_id' => $conversation->id, 'sender_id' => $peer->id, 'message' => 'old', 'status' => 'sent']);
+        $new = Message::create(['conversation_id' => $conversation->id, 'sender_id' => $peer->id, 'message' => 'new', 'status' => 'sent']);
+        Message::create(['conversation_id' => $conversation->id, 'sender_id' => $peer->id, 'message' => 'future', 'status' => 'scheduled', 'scheduled_at' => now()->addHour()]);
+        $hidden = Message::create(['conversation_id' => $conversation->id, 'sender_id' => $peer->id, 'message' => 'hidden', 'status' => 'sent']);
+        MessageHide::create(['message_id' => $hidden->id, 'user_id' => $viewer->id]);
+        $url = '/api/v1/chat/conversations/'.$conversation->id.'/messages';
+        $this->actingAs($viewer)->getJson($url.'?after_id='.$old->id)
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $new->id);
+        $this->getJson($url.'?after_id='.$new->id)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($url.'?after_id=-1')->assertUnprocessable();
+        $this->actingAs(User::factory()->create())->getJson($url.'?after_id=0')->assertForbidden();
+    }
+
     public function test_direct_chat_can_be_cleared_for_one_participant_and_reappears_with_only_new_messages(): void
     {
         $viewer = User::factory()->create();

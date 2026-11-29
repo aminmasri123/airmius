@@ -240,6 +240,20 @@ class ChatController extends Controller
         $this->authorizeGuardianConsent($request);
         $this->authorizeParticipant($conversation, $request);
 
+        if ($request->has('after_id')) {
+            $data = $request->validate(['after_id' => ['required', 'integer', 'min:0']]);
+            $messages = $conversation->messages()
+                ->visibleSinceGroupJoin((int) $request->user()->id)
+                ->where('moderation_status', '!=', 'removed')
+                ->where('status', '!=', 'scheduled')
+                ->whereDoesntHave('hides', fn ($query) => $query->where('user_id', $request->user()->id))
+                ->where('id', '>', $data['after_id'])
+                ->with(['sender', 'receipts', 'attachments.file', 'reactions.user'])
+                ->orderBy('id')->limit(100)->get();
+
+            return MessageResource::collection($messages);
+        }
+
         $messages = $conversation->messages()
             ->visibleSinceGroupJoin((int) $request->user()->id)
             ->where('moderation_status', '!=', 'removed')

@@ -683,7 +683,7 @@ onMounted(() => {
     // Poll only while the private realtime channel is unavailable.
     notificationInterval = window.setInterval(() => {
         if (!notificationRealtimeReady.value) refreshNotifications()
-    }, 30000)
+    }, 5000)
     document.addEventListener('visibilitychange', refreshNotifications)
     window.addEventListener('online', refreshNotifications)
 })
