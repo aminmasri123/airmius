@@ -20,6 +20,38 @@ class MobileChatRealtimeContractTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_mobile_mute_survives_detail_refresh_and_sorting_expires(): void
+    {
+        $this->travelTo(now()->setTime(22, 30));
+        $viewer = User::factory()->create();
+        $sender = User::factory()->create();
+        $chats = collect(['22:15', '22:00', '21:10'])->map(function ($time) use ($viewer, $sender) {
+            $chat = Conversation::create(['type' => 'direct']);
+            $chat->users()->attach([$viewer->id, $sender->id]);
+            $message = Message::create([
+                'conversation_id' => $chat->id, 'sender_id' => $sender->id,
+                'message' => 'Unread', 'status' => 'sent',
+            ]);
+            $message->forceFill(['created_at' => now()->setTimeFromTimeString($time)])->save();
+            MessageReceipt::create(['message_id' => $message->id, 'user_id' => $viewer->id]);
+            return $chat;
+        });
+        $chats[1]->users()->updateExistingPivot($viewer->id, [
+            'muted_until' => now()->setTime(23, 0), 'mute_sort_at' => now()->setTime(21, 0),
+        ]);
+        Sanctum::actingAs($viewer);
+        $this->getJson('/api/v1/chat/conversations?per_page=1')->assertOk()
+            ->assertJsonPath('data.0.id', $chats[0]->id)->assertJsonPath('meta.unread_count', 3);
+        $this->assertSame([$chats[0]->id, $chats[2]->id, $chats[1]->id],
+            array_column($this->getJson('/api/v1/chat/conversations')->assertOk()->json('data'), 'id'));
+        $this->getJson('/api/v1/chat/conversations/'.$chats[1]->id)->assertOk()
+            ->assertJsonPath('data.muted_until', fn ($value) => is_string($value) && $value !== '')
+            ->assertJsonPath('data.mute_sort_at', fn ($value) => is_string($value) && $value !== '');
+        $this->travelTo(now()->setTime(23, 0));
+        $this->assertSame($chats->pluck('id')->all(),
+            array_column($this->getJson('/api/v1/chat/conversations')->assertOk()->json('data'), 'id'));
+    }
+
     public function test_mobile_chat_can_create_direct_group_and_team_conversations(): void
     {
         $actor = User::factory()->create();
@@ -154,6 +186,9 @@ class MobileChatRealtimeContractTest extends TestCase
         $senderPayload = collect($conversationsResponse->json('data.0.users'))
             ->firstWhere('id', $sender->id);
         $this->assertSame($sender->profile_photo_thumb, $senderPayload['profile_photo_thumb']);
+        $this->getJson("/api/v1/chat/conversations/{$conversation->id}/messages?after_id={$message->id}")
+            ->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('chat.typing_users.0.name', 'Lena Lauf');
+
 
         $this->getJson("/api/v1/chat/conversations/{$conversation->id}/messages")
             ->assertOk()
@@ -164,6 +199,13 @@ class MobileChatRealtimeContractTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.read_count', 1)
             ->assertJsonPath('data.read_message_ids.0', $message->id);
+        Sanctum::actingAs($sender);
+        $this->getJson("/api/v1/chat/conversations/{$conversation->id}/messages?after_id={$message->id}")
+            ->assertOk()->assertJsonCount(0, 'data')
+            ->assertJsonPath('chat.delivery_updates.0.id', $message->id)
+            ->assertJsonPath('chat.delivery_updates.0.delivery_status', 'read');
+        Sanctum::actingAs($recipient);
+
 
         $this->getJson('/api/v1/chat/conversations')
             ->assertOk()

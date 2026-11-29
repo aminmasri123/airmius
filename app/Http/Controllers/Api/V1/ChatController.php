@@ -61,7 +61,8 @@ class ChatController extends Controller
                         ->where('user_id', $userId)
                         ->whereNull('read_at')),
             ])
-            ->orderByDesc('conversations.updated_at');
+            ->orderByRaw('CASE WHEN conversation_users.muted_until > ? AND conversation_users.mute_sort_at IS NOT NULL THEN conversation_users.mute_sort_at ELSE COALESCE((SELECT MAX(messages.created_at) FROM messages WHERE messages.conversation_id = conversations.id AND messages.status != ?), conversations.created_at) END DESC', [now(), 'scheduled'])
+            ->orderByDesc('conversations.id');
 
         if ($request->has('requests')) {
             $conversationsQuery->where('request_status', $request->boolean('requests') ? '!=' : '=', 'accepted');
@@ -92,7 +93,14 @@ class ChatController extends Controller
         return ResourceReadCache::render(
             $request,
             fn () => ConversationResource::collection($conversations)->additional([
-                'meta' => ['request_count' => $request->user()->conversations()->visibleToUser($userId)->where('request_status', 'pending')->count()],
+                'meta' => [
+                    'request_count' => $request->user()->conversations()->visibleToUser($userId)->where('request_status', 'pending')->count(),
+                    'unread_count' => MessageReceipt::where('user_id', $userId)->whereNull('read_at')
+                        ->whereHas('message', fn ($query) => $query->visibleSinceGroupJoin($userId)
+                            ->whereHas('conversation', fn ($conversations) => $conversations->visibleToUser($userId)->whereHas('users', fn ($users) => $users->where('users.id', $userId)))
+                            ->where('status', '!=', 'scheduled')->where('moderation_status', '!=', 'removed')
+                            ->whereDoesntHave('hides', fn ($hides) => $hides->where('user_id', $userId)))->count(),
+                ],
             ])->toResponse($request),
         );
     }
@@ -251,7 +259,17 @@ class ChatController extends Controller
                 ->with(['sender', 'receipts', 'attachments.file', 'reactions.user'])
                 ->orderBy('id')->limit(100)->get();
 
-            return MessageResource::collection($messages);
+            // Receipt metadata keeps outgoing ticks current without resending message bodies.
+            $outgoing = $conversation->messages()->where('sender_id', $request->user()->id)
+                ->where('status', '!=', 'scheduled')->where('id', '<=', $data['after_id'])
+                ->latest('id')->limit(100)->with('receipts')->get();
+
+            return MessageResource::collection($messages)->additional(['chat' => [
+                'typing_users' => $this->typingUsers($conversation, $request),
+                'delivery_updates' => $outgoing->map(fn ($message) => [
+                    'id' => $message->id, 'delivery_status' => $message->delivery_status,
+                ])->values(),
+            ]]);
         }
 
         $messages = $conversation->messages()

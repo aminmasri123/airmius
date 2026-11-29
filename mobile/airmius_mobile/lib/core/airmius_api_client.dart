@@ -2741,10 +2741,11 @@ class AirmiusApiClient {
   Future<AirmiusJson> conversationMessages(
     int conversationId, {
     int page = 1,
+    int? afterId,
   }) => _json(
     'GET',
     '/api/v1/chat/conversations/$conversationId/messages',
-    query: {'page': '$page'},
+    query: {'page': '$page', if (afterId != null) 'after_id': '$afterId'},
   );
 
   Future<AirmiusJson> sendConversationMessage(

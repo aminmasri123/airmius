@@ -80,7 +80,7 @@ class _ShellScreenState extends State<ShellScreen> {
     _preferences = widget.preferences ?? AirmiusPreferences();
     WidgetsBinding.instance.addPostFrameCallback((_) => _refreshBadgeCounts());
     _badgeTimer = Timer.periodic(
-      const Duration(seconds: 30),
+      const Duration(seconds: 5),
       (_) => _refreshBadgeCounts(),
     );
   }
@@ -115,7 +115,9 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   Future<void> _refreshBadgeCounts() async {
-    if (_refreshingBadges) return;
+    if (_refreshingBadges ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+      return;
     _refreshingBadges = true;
     try {
       final repositories = AirmiusServicesScope.of(context).repositories;
@@ -128,10 +130,12 @@ class _ShellScreenState extends State<ShellScreen> {
       final nextNotificationCount =
           notifications.unreadCount ??
           notifications.items.where((item) => item.unread).length;
-      final nextMessageCount = conversations.items.fold<int>(
-        0,
-        (sum, conversation) => sum + conversation.unreadCount,
-      );
+      final nextMessageCount =
+          conversations.unreadCount ??
+          conversations.items.fold<int>(
+            0,
+            (sum, conversation) => sum + conversation.unreadCount,
+          );
       if (_notificationCount == nextNotificationCount &&
           _messageCount == nextMessageCount) {
         return;

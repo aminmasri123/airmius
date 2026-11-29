@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/airmius_chat_attachment_service.dart';
 import '../core/airmius_api_models.dart';
+import '../core/airmius_chat_visibility.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
@@ -33,7 +34,8 @@ class ChatDetailScreen extends StatefulWidget {
   State<ChatDetailScreen> createState() => _ChatDetailScreenState();
 }
 
-class _ChatDetailScreenState extends State<ChatDetailScreen> {
+class _ChatDetailScreenState extends State<ChatDetailScreen>
+    with WidgetsBindingObserver {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _messagesScrollController = ScrollController();
   late Future<AirmiusPage<AirmiusMessage>> _messagesFuture;
@@ -43,6 +45,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   List<String> _typingUsers = const [];
   Timer? _refreshTimer;
   Timer? _typingStopTimer;
+  int _refreshCycle = 0;
+  int _lastReadMessageId = 0;
   bool _messagesLoaded = false;
   bool _sending = false;
   bool _markingRead = false;
@@ -63,6 +67,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _messagesScrollController.addListener(_onReadPositionChanged);
     _messageController.addListener(_onComposerChanged);
   }
 
@@ -106,7 +112,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       final conversation = await AirmiusServicesScope.of(
         context,
       ).repositories.conversations.conversation(widget.conversationId);
-      if (mounted) setState(() => _conversation = conversation);
+      if (mounted) {
+        setState(() => _conversation = conversation);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_markRead());
+        });
+      }
     } catch (_) {
       // The message view remains usable if details cannot be refreshed.
     }
@@ -114,6 +125,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
     _typingStopTimer?.cancel();
     _messageController.removeListener(_onComposerChanged);
@@ -131,17 +143,35 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     return snapshot.page;
   }
 
-  Future<_MessagesSnapshot> _fetchMessages() async {
+  Future<_MessagesSnapshot> _fetchMessages({int? afterId}) async {
     final services = AirmiusServicesScope.of(context);
     final json = await services
         .clientForSession(services.authState.session)
-        .conversationMessages(widget.conversationId);
+        .conversationMessages(widget.conversationId, afterId: afterId);
     final page = AirmiusPage<AirmiusMessage>.fromJson(
       json,
       AirmiusMessage.fromJson,
     );
+    final chat = json['chat'];
+    final updates = chat is JsonMap ? chat['delivery_updates'] : null;
+    final updated = <AirmiusMessage>[];
+    if (updates is List) {
+      final statuses = {
+        for (final row in updates.whereType<JsonMap>())
+          row['id']: row['delivery_status'],
+      };
+      for (final message in _messages ?? <AirmiusMessage>[]) {
+        final status = statuses[message.id];
+        if (status is String)
+          updated.add(message.copyWith(status: status, read: status == 'read'));
+      }
+    }
     return _MessagesSnapshot(
-      page: page,
+      page: AirmiusPage<AirmiusMessage>(
+        items: [...updated, ...page.items],
+        currentPage: page.currentPage,
+        lastPage: page.lastPage,
+      ),
       typingUsers: _typingUsersFrom(json),
       scheduledMessages: _scheduledMessagesFrom(json),
     );
@@ -164,38 +194,62 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   void _startRealtimePolling() {
-    _refreshTimer ??= Timer.periodic(const Duration(seconds: 4), (_) {
+    _refreshTimer ??= Timer.periodic(const Duration(milliseconds: 2500), (_) {
       if (!mounted) return;
       unawaited(_refreshRealtime());
     });
   }
 
   Future<void> _refreshRealtime() async {
-    if (_refreshingRealtime) return;
+    if (_refreshingRealtime ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        ModalRoute.of(context)?.isCurrent != true)
+      return;
+    final shouldFollow = _atLatest;
+    final useDelta = _messages != null && ++_refreshCycle % 12 != 0;
     _refreshingRealtime = true;
     try {
       if (_conversation?.isMessageRequest ?? false) await _loadConversation();
-      final snapshot = await _fetchMessages();
+      final afterId = useDelta
+          ? (_messages ?? []).fold<int>(
+              0,
+              (value, message) => message.id > value ? message.id : value,
+            )
+          : null;
+      final snapshot = await _fetchMessages(afterId: afterId);
+      final nextMessages = useDelta
+          ? <int, AirmiusMessage>{
+              for (final message in _messages ?? <AirmiusMessage>[])
+                message.id: message,
+              for (final message in snapshot.page.items) message.id: message,
+            }.values.toList()
+          : snapshot.page.items;
+      nextMessages.sort((a, b) => b.id.compareTo(a.id));
       if (!mounted) return;
       final previousMessageIds =
           _messages?.map((message) => message.id).toSet() ?? const <int>{};
       final hasNewMessage = snapshot.page.items.any(
         (message) => !previousMessageIds.contains(message.id),
       );
-      final messagesChanged = !_sameMessages(_messages, snapshot.page.items);
+      final messagesChanged = !_sameMessages(_messages, nextMessages);
       final typingChanged = !_sameStrings(_typingUsers, snapshot.typingUsers);
-      final scheduledChanged = !_sameMessages(
-        _scheduledMessages,
-        snapshot.scheduledMessages,
-      );
-      if (!messagesChanged && !typingChanged && !scheduledChanged) return;
+      final scheduledChanged =
+          !useDelta &&
+          !_sameMessages(_scheduledMessages, snapshot.scheduledMessages);
+      if (!messagesChanged && !typingChanged && !scheduledChanged) {
+        unawaited(_markRead());
+        return;
+      }
       setState(() {
-        _messages = snapshot.page.items;
+        _messages = nextMessages;
         _typingUsers = snapshot.typingUsers;
-        _scheduledMessages = snapshot.scheduledMessages;
+        if (!useDelta) _scheduledMessages = snapshot.scheduledMessages;
       });
-      if (messagesChanged) unawaited(_markRead());
-      if (hasNewMessage) _scheduleScrollToLatest();
+      if (messagesChanged)
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_markRead());
+        });
+      if (hasNewMessage && shouldFollow) _scheduleScrollToLatest();
     } catch (_) {
       // Keep the current chat view during transient realtime refresh failures.
     } finally {
@@ -203,14 +257,43 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
   }
 
+  bool get _atLatest =>
+      _messagesScrollController.hasClients &&
+      _messagesScrollController.position.pixels <=
+          _messagesScrollController.position.minScrollExtent + 60;
+  bool get _canRead => canReadChat(
+    appResumed:
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+    routeCurrent: ModalRoute.of(context)?.isCurrent == true,
+    atLatest: _atLatest,
+    requestPending: _conversation?.isMessageRequest ?? true,
+  );
+  void _onReadPositionChanged() {
+    if (_canRead) unawaited(_markRead());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshRealtime());
+      unawaited(_markRead());
+    }
+  }
+
   Future<void> _markRead() async {
     if (!mounted) return;
-    if (_markingRead) return;
+    if (_markingRead || !_canRead) return;
+    final newest = (_messages ?? []).fold<int>(
+      0,
+      (value, message) => message.id > value ? message.id : value,
+    );
+    if (newest <= _lastReadMessageId) return;
     _markingRead = true;
     try {
       await AirmiusServicesScope.of(
         context,
       ).repositories.conversations.markRead(widget.conversationId);
+      _lastReadMessageId = newest;
       widget.onRead?.call();
     } catch (_) {
       // Read receipts are retried by the next polling cycle.
@@ -285,6 +368,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         );
       } else {
         _messagesScrollController.jumpTo(target);
+        unawaited(_markRead());
       }
     });
   }
@@ -1141,6 +1225,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     if (minutes == null || !mounted) return;
     await AirmiusServicesScope.of(context).repositories.conversations
         .muteConversation(widget.conversationId, minutes);
+    await _loadConversation();
+    widget.onRead?.call();
     if (mounted) {
       _showActionResult(
         minutes == 0 ? _t('chat.notificationsActive') : _t('chat.muted'),
@@ -1327,7 +1413,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                           _t(
                             _conversation?.requestStatus == 'declined'
                                 ? 'chat_request.declined'
-                                : 'chat_request.hint',
+                                : (_conversation?.canRespondToRequest ??
+                                          false) ||
+                                      (_conversation?.canSendMessages ?? false)
+                                ? 'chat_request.hint'
+                                : 'chat_request.waiting',
                           ),
                         ),
                         if (_conversation?.canRespondToRequest ?? false)
