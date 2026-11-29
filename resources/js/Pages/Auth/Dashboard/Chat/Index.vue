@@ -723,7 +723,7 @@ const refreshChat = () => {
     chatRefreshInFlight = true
 
     router.reload({
-        only: ['conversations', 'selectedConversation', 'messagePage', 'typingUsers', 'notificationCenter', 'groupInvitations'],
+        only: ['conversations', 'selectedConversation', 'messagePage', 'typingUsers', 'notificationCenter', 'unreadChatsCount', 'groupInvitations'],
         data: chatReloadData({
             message_limit: props.messagePage?.limit || 50,
             message_search: chatMessageSearch.value.trim(),
@@ -756,7 +756,9 @@ const onMessagesScroll = () => {
     const container = messageContainer()
     if (!container) return
 
+    const wasPinnedToBottom = isPinnedToBottom.value
     isPinnedToBottom.value = isNearBottom(container)
+    if (!wasPinnedToBottom && isPinnedToBottom.value) markSelectedConversationAsRead()
 
     if (container.scrollTop <= 80) {
         loadOlderMessages()
@@ -820,7 +822,8 @@ const selectConversation = () => {
 }
 
 const markSelectedConversationAsRead = () => {
-    if (!props.selectedConversation?.id) return
+    if (!props.selectedConversation?.id || document.hidden || !document.hasFocus()
+        || !isPinnedToBottom.value || (window.innerWidth < 1024 && !showChatOnMobile.value)) return
 
     window.axios.post(route('auth.messages.read'), {
         conversation_id: props.selectedConversation.id,
@@ -851,7 +854,7 @@ const pollNewMessages = async () => {
             })),
         })))
         if (messages.length) {
-            window.axios.post(route('auth.messages.read'), { conversation_id: conversationId }).catch(() => {})
+            markSelectedConversationAsRead()
         }
     } finally {
         deltaInFlight = false
@@ -1232,6 +1235,7 @@ watch(
 )
 
 onMounted(() => {
+    window.addEventListener('focus', markSelectedConversationAsRead)
     muteClockInterval = window.setInterval(() => { muteClock.value = Date.now() }, 1000)
     bindUserChatRealtime()
 
@@ -1243,12 +1247,18 @@ onMounted(() => {
     }
 
     chatInterval = window.setInterval(() => { pollNewMessages().catch(() => {}) }, 2500)
+    let reconciliationTicks = 0
     chatReconcileInterval = window.setInterval(() => {
-        if (!chatSubscribed || window.Echo?.connector?.pusher?.connection?.state !== 'connected') refreshChat()
-    }, 30000)
+        if (document.hidden || navigator.onLine === false) return
+        if (!chatSubscribed || window.Echo?.connector?.pusher?.connection?.state !== 'connected') {
+            if (++reconciliationTicks % 6 === 0) refreshChat()
+            else router.reload({ only: ['conversations', 'unreadChatsCount'], preserveScroll: true })
+        }
+    }, 5000)
 })
 
 onUnmounted(() => {
+    window.removeEventListener('focus', markSelectedConversationAsRead)
     window.clearInterval(muteClockInterval)
     window.clearInterval(chatReconcileInterval)
     unbindChatRealtime()

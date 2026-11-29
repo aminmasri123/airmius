@@ -193,6 +193,17 @@ class ChatSecurityTest extends TestCase
             ->assertOk();
 
         $this->assertNull($receipt->fresh()->read_at);
+
+        $this->get(route('auth.conversations.index', ['conversation' => $conversation->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('unreadChatsCount', 1)
+                ->where('conversations.0.unread_count', 1));
+        $this->assertNull($receipt->fresh()->read_at);
+
+        $this->post(route('auth.messages.read'), ['conversation_id' => $conversation->id])
+            ->assertSuccessful();
+        $this->assertNotNull($receipt->fresh()->read_at);
     }
 
     public function test_group_conversations_can_only_include_allowed_friends(): void

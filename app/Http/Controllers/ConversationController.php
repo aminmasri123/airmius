@@ -745,47 +745,6 @@ class ConversationController extends Controller
             'attachments.file:id,display_name,path,thumbnail_path,type,size',
         ]);
 
-        $readConversationIds = $selectedConversation
-            ? collect([$selectedConversation->id])
-            : collect();
-
-        if ($readConversationIds->isNotEmpty()) {
-            $readMessageIds = MessageReceipt::query()
-                ->where('user_id', auth()->id())
-                ->whereNull('read_at')
-                ->whereHas('message', function ($query) use ($readConversationIds, $selectedConversation) {
-                    $query
-                        ->whereIn('conversation_id', $readConversationIds)
-                        ->where('status', '!=', 'scheduled');
-
-                    $this->onlyMessagesVisibleSinceGroupJoin($query, $selectedConversation);
-                })
-                ->pluck('message_id')
-                ->all();
-
-            MessageReceipt::query()
-                ->where('user_id', auth()->id())
-                ->whereIn('message_id', $readMessageIds)
-                ->whereNull('read_at')
-                ->update([
-                    'delivered_at' => now(),
-                    'read_at' => now(),
-                ]);
-
-            if ($selectedConversation && $readMessageIds) {
-                $this->broadcastSafely(
-                    fn () => broadcast(new MessageReceiptsUpdated($selectedConversation, $readMessageIds))->toOthers()
-                );
-            }
-
-            auth()->user()
-                ->appNotifications()
-                ->where('type', 'chat.message')
-                ->where('read', false)
-                ->when($selectedConversation, fn ($query) => $query->where('data->conversation_id', $selectedConversation->id))
-                ->update(['read' => true]);
-        }
-
         $messagePage = [
             'limit' => $messageLimit,
             'has_more' => false,
