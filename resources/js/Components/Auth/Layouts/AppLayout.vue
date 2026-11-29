@@ -215,6 +215,7 @@ const statusOptions = [
 
 const iconFor = (type) => ({
       'chat.message': 'las la-comment-dots',
+      'chat.request': 'las la-comment-dots',
       'post.comment': 'las la-comments',
       'event.comment': 'las la-calendar-check',
       'event.cancelled': 'las la-calendar-times',

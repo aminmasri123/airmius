@@ -145,6 +145,7 @@ return [
         'request_wait' => "Un seul message texte est autorisé avant acceptation. Aucun fichier ni accusé de lecture.",
         'request_text_only' => "Un seul message texte est autorisé avant acceptation. Aucun fichier ni accusé de lecture.",
         'request_title' => "Demandes de message",
+        'request_received' => 'Vous avez une nouvelle demande de message. Ouvrez-la pour accepter ou refuser.',
         'notifications' => [
             'message_title' => 'Nouveau message de :sender',
             'attachment' => 'Pièce jointe',

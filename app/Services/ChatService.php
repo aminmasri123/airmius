@@ -109,8 +109,8 @@ class ChatService
                 $conversation->users()->where('users.id', '!=', $user->id)->pluck('users.id')
                     ->each(fn ($recipientId) => $message->receipts()->create(['user_id' => $recipientId]));
             } else {
-                \App\Support\AppNotification::sendLocalized($recipient, 'chat.message',
-                    'server.chat.request_title', 'server.chat.request_wait', [], [
+                \App\Support\AppNotification::sendLocalized($recipient, 'chat.request',
+                    'server.chat.request_title', 'server.chat.request_received', [], [
                         'url' => route('auth.conversations.index', ['conversation' => $conversation->id]),
                         'conversation_id' => $conversation->id,
                         'actor_id' => $user->id,
