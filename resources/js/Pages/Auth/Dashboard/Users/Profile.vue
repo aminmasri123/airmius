@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
+import FeedComments from '@/Components/Auth/Feed/FeedComments.vue'
 import { useI18n } from 'vue-i18n'
 import { confirmDialog } from '@/services/dialogService'
 
@@ -22,6 +23,7 @@ const friendshipNotice = ref(null)
 const friendshipProcessing = ref(false)
 const profileActionMenuOpen = ref(false)
 const activeProfileTab = ref(props.activeTab || 'overview')
+const commentSections = ref({})
 
 watch(() => props.viewer, (viewer) => {
     friendshipStatus.value = viewer.friendship_status
@@ -156,6 +158,22 @@ const removeFriend = async () => {
 
 const formatDate = (value) => new Intl.DateTimeFormat(locale.value || 'de', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value))
 const initials = (name) => (name || '?').split(' ').slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase()
+const storageUrl = (path) => path?.startsWith('http') ? path : `${document.querySelector('meta[name="storage-url"]')?.content || '/storage'}/${path}`
+const isImageMime = (type) => type?.startsWith('image/')
+const isVideoMime = (type) => type?.startsWith('video/')
+const fileName = (file) => file?.display_name || file?.path?.split('/').pop() || 'Datei'
+const toggleLike = (post) => {
+    const previous = post.liked_by_me
+    post.liked_by_me = !previous
+    post.likes_count += post.liked_by_me ? 1 : -1
+    router.post(route('auth.posts.like', post.id), {}, { preserveScroll: true, onError: () => { post.liked_by_me = previous; post.likes_count += previous ? 1 : -1 } })
+}
+const toggleHelpful = (post) => {
+    const previous = post.helpful_by_me
+    post.helpful_by_me = !previous
+    post.helpfuls_count += post.helpful_by_me ? 1 : -1
+    router.post(route('auth.posts.helpful', post.id), {}, { preserveScroll: true, onError: () => { post.helpful_by_me = previous; post.helpfuls_count += previous ? 1 : -1 } })
+}
 
 const sportForm = useForm({
     sport_id: '',
@@ -831,27 +849,53 @@ const rejectRecommendation = (recommendation) => {
                             </div>
                         </section>
 
-                        <section v-if="activeProfileTab === 'posts'" class="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+                        <section v-if="activeProfileTab === 'posts'" class="space-y-4">
                             <div class="flex items-center justify-between gap-4">
                                 <div>
-                                    <h2 class="text-lg font-bold text-primary">Aktuelle Beiträge</h2>
-                                    <p class="mt-1 text-sm text-secondary">Die letzten sichtbaren Aktivitäten dieses Profils.</p>
+                                    <h2 class="text-lg font-bold text-primary">Beiträge von {{ profileUser.name }}</h2>
+                                    <p class="mt-1 text-sm text-secondary">Alle für dich sichtbaren Beiträge dieses Profils.</p>
                                 </div>
                             </div>
 
                             <div class="mt-5 space-y-3">
-                                <article v-for="post in posts" :key="post.id" class="rounded-xl border border-border bg-bg p-4">
-                                    <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
-                                        <Link v-if="post.team" :href="route('auth.teams.show', post.team.id)" class="font-semibold text-primary hover:underline">{{ post.team.name }}</Link>
-                                        <Link v-else-if="post.club" :href="route('auth.clubs.show', post.club.id)" class="font-semibold text-primary hover:underline">{{ post.club.name }}</Link>
-                                        <span v-else class="font-semibold text-primary">Public</span>
-                                        <span>- {{ formatDate(post.created_at) }}</span>
+                                <article v-for="post in posts" :key="post.id" class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+                                    <div class="flex items-center gap-3 border-b border-border px-4 py-3">
+                                        <img v-if="post.user?.profile_photo_url" :src="post.user.profile_photo_url" :alt="post.user.name" class="size-10 rounded-full object-cover">
+                                        <div v-else class="flex size-10 items-center justify-center rounded-full bg-buttonPrimary text-xs font-bold text-buttonTextPrimary">{{ initials(profileUser.name) }}</div>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="truncate text-sm font-bold text-primary">{{ post.user?.name || profileUser.name }}</p>
+                                            <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
+                                                <Link v-if="post.team" :href="route('auth.teams.show', post.team.id)" class="font-semibold text-primary hover:underline">{{ post.team.name }}</Link>
+                                                <Link v-else-if="post.club" :href="route('auth.clubs.show', post.club.id)" class="font-semibold text-primary hover:underline">{{ post.club.name }}</Link>
+                                                <span v-else>Public</span><span>·</span><span>{{ formatDate(post.created_at) }}</span>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <p class="mt-3 whitespace-pre-line text-sm leading-6 text-primary">{{ post.content }}</p>
-                                    <div class="mt-3 flex gap-4 text-xs text-secondary">
-                                        <span>{{ post.likes_count }} Likes</span>
-                                        <span>{{ post.comments_count }} Kommentare</span>
+                                    <div class="px-4 pt-4">
+                                    <div class="mb-3 flex flex-wrap gap-2 text-xs">
+                                        <span class="rounded-full bg-inputBg px-3 py-1 font-semibold text-secondary">{{ post.post_type || 'normal' }}</span>
+                                        <span v-if="post.sport" class="rounded-full bg-inputBg px-3 py-1 text-secondary">{{ post.sport.name }}</span>
+                                        <span v-for="skill in post.sport_skills" :key="skill.id" class="rounded-full border border-border px-3 py-1 text-secondary">{{ skill.name }}</span>
                                     </div>
+                                    <p v-if="post.content" class="whitespace-pre-line break-words text-sm leading-6 text-primary">{{ post.content }}</p>
+                                    <img v-if="post.image" :src="storageUrl(post.image)" alt="" class="mt-4 max-h-[70vh] w-full rounded-xl border border-border object-cover">
+                                    <div v-if="post.attachments?.length" class="mt-4 space-y-3">
+                                        <template v-for="attachment in post.attachments" :key="attachment.id">
+                                            <video v-if="attachment.file && isVideoMime(attachment.file.type)" :src="storageUrl(attachment.file.path)" controls preload="metadata" class="max-h-[70vh] w-full rounded-xl border border-border bg-black"></video>
+                                            <img v-else-if="attachment.file && isImageMime(attachment.file.type)" :src="storageUrl(attachment.file.path)" :alt="fileName(attachment.file)" class="max-h-[70vh] w-full rounded-xl border border-border object-cover">
+                                            <a v-else-if="attachment.file" :href="storageUrl(attachment.file.path)" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"><i class="las la-paperclip"></i><span class="truncate">{{ fileName(attachment.file) }}</span></a>
+                                        </template>
+                                    </div>
+                                    </div>
+                                    <div class="mt-4 flex flex-col gap-1 border-y border-border px-4 py-2 text-xs text-secondary sm:flex-row sm:justify-between sm:text-sm">
+                                        <span>{{ post.likes_count }} Likes</span><span>{{ post.helpfuls_count }} hilfreich · {{ post.comments_count }} Kommentare</span>
+                                    </div>
+                                    <div class="grid grid-cols-3 border-b border-border text-xs sm:text-sm">
+                                        <button type="button" class="flex items-center justify-center gap-2 px-4 py-3 font-medium text-primary hover:bg-muted" :class="post.liked_by_me ? 'text-readable-red' : ''" @click="toggleLike(post)"><i :class="post.liked_by_me ? 'las la-heart' : 'lar la-heart'"></i>Like</button>
+                                        <button type="button" class="flex items-center justify-center gap-2 px-4 py-3 font-medium text-primary hover:bg-muted" :class="post.helpful_by_me ? 'text-readable-emerald' : ''" @click="toggleHelpful(post)"><i :class="post.helpful_by_me ? 'las la-check-circle' : 'lar la-check-circle'"></i>Hilfreich</button>
+                                        <button type="button" class="flex items-center justify-center gap-2 px-4 py-3 font-medium text-primary hover:bg-muted" @click="commentSections[post.id]?.focusComment()"><i class="lar la-comment"></i>Kommentar</button>
+                                    </div>
+                                    <FeedComments :ref="component => { if (component) commentSections[post.id] = component }" :post="post" :user="viewer" />
                                 </article>
                                 <p v-if="!posts.length" class="rounded-xl border border-dashed border-border bg-bg p-4 text-sm text-secondary">
                                     Keine sichtbaren Beiträge vorhanden.

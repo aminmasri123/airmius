@@ -196,10 +196,15 @@ class UserController extends Controller
                                 ->whereHas('team.users', fn ($q) => $q->where('users.id', $viewer->id));
                         });
                 })
-                ->with(['club:id,name', 'team:id,name,club_id'])
+                ->with(['user:id,name,profile_photo_path', 'club:id,name', 'team:id,name,club_id', 'sport', 'sportSkills', 'attachments.file'])
                 ->withCount([
                     'comments' => fn ($query) => $query->where('moderation_status', 'approved'),
                     'likes',
+                    'helpfuls',
+                ])
+                ->withExists([
+                    'likes as liked_by_me' => fn ($query) => $query->where('user_id', $viewer->id),
+                    'helpfuls as helpful_by_me' => fn ($query) => $query->where('user_id', $viewer->id),
                 ])
                 ->latest('id')
                 ->limit(12)
