@@ -3893,7 +3893,10 @@
     "Versand speichern": "حفظ الشحن",
     "Keine bezahlten Lieferungen vorhanden.": "لا توجد شحنات مدفوعة.",
     "Länder": "الدول",
-    "Bitte auswählen": "يرجى الاختيار"
+    "Bitte auswählen": "يرجى الاختيار",
+    "Tempotraining": "تدريب السرعة",
+    "Grundlagenlauf": "جري أساسي",
+    "Technik & Stabilität": "التقنية والثبات"
   },
   "auto_patterns": [
     {

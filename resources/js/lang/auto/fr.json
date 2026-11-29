@@ -3893,7 +3893,10 @@
     "Versand speichern": "Enregistrer l’expédition",
     "Keine bezahlten Lieferungen vorhanden.": "Aucune livraison payée disponible.",
     "Länder": "Pays",
-    "Bitte auswählen": "Veuillez choisir"
+    "Bitte auswählen": "Veuillez choisir",
+    "Tempotraining": "Entraînement au tempo",
+    "Grundlagenlauf": "Course de base",
+    "Technik & Stabilität": "Technique et stabilité"
   },
   "auto_patterns": [
     {

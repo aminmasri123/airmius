@@ -3893,7 +3893,10 @@
     "Versand speichern": "Versand speichern",
     "Keine bezahlten Lieferungen vorhanden.": "Keine bezahlten Lieferungen vorhanden.",
     "Länder": "Länder",
-    "Bitte auswählen": "Bitte auswählen"
+    "Bitte auswählen": "Bitte auswählen",
+    "Tempotraining": "Tempotraining",
+    "Grundlagenlauf": "Grundlagenlauf",
+    "Technik & Stabilität": "Technik & Stabilität"
   },
   "auto_patterns": []
 }

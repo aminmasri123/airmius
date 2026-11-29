@@ -8,7 +8,7 @@ import trainingWorkspaceCopy from './trainingWorkspaceCopy.json'
 
 defineOptions({ layout: AppLayout })
 
-const { t, locale } = useI18n()
+const { t, locale, messages } = useI18n()
 const tx = (key, fallback = key, params = {}) => {
     if (fallback && typeof fallback === 'object') {
         params = fallback
@@ -16,6 +16,10 @@ const tx = (key, fallback = key, params = {}) => {
     }
     const translated = t(key, params)
     return translated === key ? fallback : translated
+}
+const translatedUserText = (value) => {
+    const text = String(value || '')
+    return messages.value?.[locale.value]?.auto?.[text] || text
 }
 const workspaceLocale = () => {
     const candidate = String(locale.value || 'de').toLowerCase().split(/[-_]/)[0]
@@ -323,7 +327,7 @@ const updateDeleteText = (value) => {
                                     <i :class="sportIcon(item.sport_type)" class="text-xl"></i>
                                 </span>
                                 <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold text-primary">{{ item.title }}</p>
+                                    <p class="truncate text-sm font-semibold text-primary">{{ translatedUserText(item.title) }}</p>
                                     <p class="text-xs text-secondary">{{ formatDate(item.scheduled_at) }} {{ formatTime(item.scheduled_at) }}</p>
                                 </div>
                             </div>
@@ -435,7 +439,7 @@ const updateDeleteText = (value) => {
                                 <i :class="sportIcon(item.sport_type)" class="text-xl"></i>
                             </span>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-semibold text-primary">{{ item.title }}</p>
+                                <p class="truncate text-sm font-semibold text-primary">{{ translatedUserText(item.title) }}</p>
                                 <p class="mt-1 text-xs text-secondary">{{ item.plan.title }} &middot; {{ formatDate(item.scheduled_at) }} {{ formatTime(item.scheduled_at) }}</p>
                                 <p v-if="item.sport_route" class="mt-1 truncate text-xs font-semibold text-readable-accent">
                                     <i class="las la-route me-1"></i>{{ item.sport_route.title }}
@@ -559,7 +563,7 @@ const updateDeleteText = (value) => {
                         <div class="mt-2 space-y-2">
                             <div v-for="item in day.items.slice(0, 3)" :key="item.id" :draggable="Boolean(item.plan?.can_write)" class="rounded-lg border border-border bg-card p-2" :class="item.plan?.can_write ? 'cursor-grab active:cursor-grabbing' : ''" @dragstart="startDragItem(item)">
                                 <div class="flex items-start justify-between gap-2">
-                                    <p class="line-clamp-2 text-xs font-semibold text-primary">{{ item.title }}</p>
+                                    <p class="line-clamp-2 text-xs font-semibold text-primary">{{ translatedUserText(item.title) }}</p>
                                     <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" :class="itemStatusClass(item)">{{ itemStatusLabel(item) }}</span>
                                 </div>
                                 <p class="mt-1 text-[11px] text-secondary">{{ sportLabel(item.sport_type) }} · {{ formatDuration(item.duration_minutes) }}</p>
@@ -612,7 +616,7 @@ const updateDeleteText = (value) => {
                 </div>
                 <div class="mt-4 space-y-2">
                     <div v-for="item in trainerDashboard.overdue.slice(0, 3)" :key="item.id" class="rounded-xl border border-warning/30 bg-warning/10 p-3">
-                        <p class="text-sm font-semibold text-primary">{{ item.title }}</p>
+                        <p class="text-sm font-semibold text-primary">{{ translatedUserText(item.title) }}</p>
                         <p class="text-xs text-secondary">{{ item.plan.title }} · {{ formatDate(item.scheduled_at) }}</p>
                     </div>
                     <p v-if="!trainerDashboard.overdue.length" class="text-sm text-secondary">{{ wc('attention.none_overdue') }}</p>
@@ -804,7 +808,7 @@ const updateDeleteText = (value) => {
                                         </span>
                                         <div class="min-w-0 flex-1">
                                             <div class="flex items-start justify-between gap-2">
-                                                <p class="truncate text-sm font-semibold text-primary">{{ item.title }}</p>
+                                                <p class="truncate text-sm font-semibold text-primary">{{ translatedUserText(item.title) }}</p>
                                                 <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="itemStatusClass(item)">{{ itemStatusLabel(item) }}</span>
                                             </div>
                                             <p class="mt-1 text-xs text-secondary">{{ item.scheduled_at ? formatDate(item.scheduled_at) : wc('plans.open_date') }}</p>
