@@ -312,8 +312,8 @@ const chatReloadData = (data = {}) => {
 const selectedUsers = computed(() => props.selectedConversation?.users || [])
 const directPeer = computed(() => selectedUsers.value.find((user) => isNotCurrentUser(user.id)) || null)
 const currentUserMembership = computed(() => selectedUsers.value.find((user) => isCurrentUser(user.id))?.pivot || null)
-const groupRoleFor = (member) => member?.pivot?.role
-    || (isSameUser(member?.id, props.selectedConversation?.owner_id) ? 'owner' : 'member')
+const groupRoleFor = (member) => member?.id != null && props.selectedConversation?.owner_id != null && isSameUser(member.id, props.selectedConversation.owner_id)
+    ? 'owner' : (member?.pivot?.role || 'member')
 const groupRoleLabel = (member) => tx(`chat.ui.roles.${groupRoleFor(member)}`)
 const currentGroupRole = computed(() => groupRoleFor(selectedUsers.value.find((user) => isCurrentUser(user.id))))
 const isSelectedConversationMuted = computed(() => {
@@ -1983,6 +1983,10 @@ onUnmounted(() => {
                             />
                             <p v-if="groupProfileForm.errors.description" class="mt-1 text-sm text-readable-red">{{ groupProfileForm.errors.description }}</p>
                         </label>
+
+                        <p v-if="!canManageSelectedGroup" role="status" class="rounded-lg border border-border bg-inputBg p-3 text-sm text-primary">
+                            {{ tx('chat.ui.owner_only') }}
+                        </p>
 
                         <div class="rounded-lg border border-border bg-inputBg p-3">
                             <p class="text-xs font-semibold uppercase text-secondary">{{ tx('chat.ui.notifications') }}</p>

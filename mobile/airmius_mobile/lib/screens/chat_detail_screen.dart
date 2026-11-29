@@ -1668,6 +1668,11 @@ class _GroupDetailsSheet extends StatelessWidget {
             _GroupActionSection(
               title: t('chat.groupProfile'),
               children: [
+                if (!conversation.canEditGroup)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(t('chat.groupOwnerOnly')),
+                  ),
                 _GroupActionTile(
                   icon: Icons.notifications_off_outlined,
                   title: t('chat.notificationSettings'),
