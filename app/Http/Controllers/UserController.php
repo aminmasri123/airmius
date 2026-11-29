@@ -177,6 +177,10 @@ class UserController extends Controller
                 ->where('user_id', $user->id)
                 ->where('moderation_status', '!=', 'removed')
                 ->where(function ($query) use ($viewer) {
+                    $query->where('moderation_status', 'approved')
+                        ->orWhere('user_id', $viewer->id);
+                })
+                ->where(function ($query) use ($viewer) {
                     $query->where('visibility', 'public')
                         ->orWhere('user_id', $viewer->id)
                         ->orWhere(function ($query) use ($viewer) {

@@ -273,15 +273,11 @@ const tabs = computed(() => [
 ])
 
 const selectProfileTab = (tab) => {
-    activeProfileTab.value = tab
-
-    if (typeof window === 'undefined') {
-        return
-    }
-
-    const url = new URL(window.location.href)
-    url.searchParams.set('tab', tab)
-    window.history.replaceState({}, '', url)
+    router.get(route('auth.users.show', props.profileUser.id), { tab }, {
+        preserveScroll: true,
+        preserveState: true,
+        only: ['profileUser', 'posts', 'viewer', 'activeTab'],
+    })
 }
 
 const groupedSkills = computed(() => {
