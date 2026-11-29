@@ -1852,7 +1852,7 @@ onUnmounted(() => {
                             </button>
                         </span>
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex items-center gap-2">
                         <textarea
                             v-model="messageForm.message"
                             rows="2"
@@ -1861,13 +1861,14 @@ onUnmounted(() => {
                             @keydown.enter.exact.prevent="sendMessage"
                             @input="announceTyping"
                         />
-                        <label v-if="!isMessageRequest(selectedConversation)" class="flex cursor-pointer items-center rounded-lg border border-border px-3 py-2 text-primary hover:bg-inputBg">
+                        <label v-if="!isMessageRequest(selectedConversation)" class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border text-primary hover:bg-inputBg">
                             <span class="sr-only">{{ tx('chat.file') }}</span>
                             <i class="las la-paperclip text-xl"></i>
                             <input ref="attachmentInput" type="file" multiple class="hidden" @change="onAttachmentChange">
                         </label>
                         <AppButton
                             type="submit"
+                            size="lg"
                             :disabled="messageForm.processing || !canSendMessage"
                             :loading="messageForm.processing"
                             icon-only
