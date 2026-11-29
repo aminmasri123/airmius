@@ -56,6 +56,20 @@ test('desktop sidebar mirrors the app groups without duplicate destinations', ()
     assert.equal(new Set(destinations).size, destinations.length)
 })
 
+test('ordinary athletes can discover clubs and teams without management permissions', () => {
+    const page = reactive({ url: '/feed', props: { auth: { user: {} } } })
+    const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+        computed, matchesNavigation, usePage: () => page,
+        usePermissions: () => ({ can: () => false, hasAny: () => false, hasAnyRole: () => false }),
+        route: name => `/${name}`,
+    })
+
+    const organization = navigation.groups.value.find(group => group.key === 'organization')
+    assert.ok(organization)
+    assert.ok(organization.items.some(item => item.key === 'club-discovery'))
+    assert.ok(!organization.items.some(item => item.key === 'teams'))
+})
+
 test('section matching preserves nested routes and ignores unrelated query filters', () => {
     assert.equal(matchesNavigation('/teams/42?search=test', ['https://airmius.com/teams']), true)
     assert.equal(matchesNavigation('/teams-extra', ['/teams']), false)

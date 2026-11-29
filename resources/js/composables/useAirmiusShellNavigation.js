@@ -136,6 +136,7 @@ export const useAirmiusShellNavigation = () => {
                 label: 'shell.groups.club',
                 icon: 'las la-users',
                 items: [
+                    isAthlete.value ? item('club-discovery', 'shell.items.club_directory', 'las la-building', route('guest.vereine'), ['/vereine']) : null,
                     isClub.value && can('club-cockpit.view') ? item('club-cockpit', 'shell.items.club_cockpit', 'las la-tachometer-alt', route('auth.club-cockpit.index'), ['/club-cockpit'], null, { panel: null }) : null,
                     (isClub.value || hasClubMembership.value) ? item('club-todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks&task_scope=all`, ['/club-cockpit'], null, { panel: 'tasks' }) : null,
                     isClub.value && can('club-cockpit.view') ? item('club-calendar', 'shell.items.club_calendar', 'las la-calendar-alt', `${route('auth.club-cockpit.index')}?panel=calendar`, ['/club-cockpit'], null, { panel: 'calendar' }) : null,
@@ -159,7 +160,6 @@ export const useAirmiusShellNavigation = () => {
                 label: 'shell.groups.discover',
                 icon: 'las la-compass',
                 items: [
-                    isSponsor.value ? item('club-discovery', 'Vereine & Teams', 'las la-building', route('guest.vereine'), ['/vereine']) : null,
                     item('challenges', 'shell.items.challenges', 'las la-flag-checkered', route('auth.challenges.index'), ['/challenges']),
                     item('marketplace', 'shell.items.marketplace', 'las la-shopping-bag', route('guest.marketplace'), ['/marketplace']),
                     item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), ['/learning']),
