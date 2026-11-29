@@ -852,7 +852,7 @@ const rejectRecommendation = (recommendation) => {
                         <section v-if="activeProfileTab === 'posts'" class="space-y-4">
                             <div class="flex items-center justify-between gap-4">
                                 <div>
-                                    <h2 class="text-lg font-bold text-primary">Beiträge von {{ profileUser.name }}</h2>
+                                    <h2 class="text-lg font-bold text-primary">{{ t('Beiträge von {name}', { name: profileUser.name }) }}</h2>
                                     <p class="mt-1 text-sm text-secondary">Alle für dich sichtbaren Beiträge dieses Profils.</p>
                                 </div>
                             </div>
