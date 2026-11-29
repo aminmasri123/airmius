@@ -195,6 +195,7 @@ class PublicLearningController extends Controller
             ));
 
         return Inertia::render('Guest/E-Learning', [
+            'creatorLabel' => __('creator.title'),
             'canLogin' => Route::has('login'),
             'canRegister' => Route::has('register'),
             'learningProducts' => [],
@@ -664,6 +665,7 @@ class PublicLearningController extends Controller
             ->values();
 
         return Inertia::render('Auth/Dashboard/Learning/MyCourses', [
+            'creatorLabel' => __('creator.title'),
             'enrollments' => $enrollments,
         ]);
     }

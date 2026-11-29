@@ -57,6 +57,16 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function courseCreator(): static
+    {
+        return $this->afterCreating(function (User $user) {
+            $user->roleApplications()->create([
+                'type' => 'course_creator', 'status' => 'approved', 'requested_at' => now(),
+                'application_data' => ['kind' => 'athlete', 'club_id' => null, 'replies' => []],
+            ]);
+        });
+    }
+
     /**
      * Indicate that the user should have a personal team.
      */

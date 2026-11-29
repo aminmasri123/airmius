@@ -11,6 +11,7 @@ import LearningCourseCover from '@/Components/Learning/LearningCourseCover.vue'
 import { learningText } from '@/support/learningExperience'
 
 const props = defineProps({
+    creatorLabel: String,
     canLogin: Boolean,
     canRegister: Boolean,
     learningProducts: { type: Array, default: () => [] },
@@ -87,6 +88,7 @@ const applyFilters = () => {
               <h1 class="mt-2 text-3xl font-bold">{{ ex('intro') }}</h1>
               <div class="mt-4 flex flex-wrap gap-3">
                 <Link :href="route('auth.learning.my-courses.index')" class="rounded-lg border border-border px-4 py-2">{{ ex('mine') }}</Link>
+                <Link :href="route('auth.learning.creator.index')" class="rounded-lg border border-border px-4 py-2">{{ creatorLabel }}</Link>
                 <Link :href="canLogin ? route('auth.learning.studio.index') : route('register')" class="rounded-lg border border-border px-4 py-2">{{ $t('Tutor-Studio öffnen') }}</Link>
               </div>
             </section>

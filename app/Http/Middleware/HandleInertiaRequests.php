@@ -265,6 +265,8 @@ class HandleInertiaRequests extends Middleware
     {
         $flash = [
             'success' => $request->session()->get('success'),
+            'success_title' => $request->session()->get('success_title'),
+            'success_toast_only' => $request->session()->get('success_toast_only', false),
             'error' => $request->session()->get('error'),
             'message' => $request->session()->get('message'),
             'import_report' => $request->session()->get('import_report'),

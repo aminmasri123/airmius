@@ -15,7 +15,7 @@ class MobileLearningStudioApiTest extends TestCase
 
     public function test_creator_can_build_course_structure_with_mobile_api(): void
     {
-        $creator = User::factory()->create();
+        $creator = User::factory()->courseCreator()->create();
         Sanctum::actingAs($creator);
 
         $courseResponse = $this->postJson('/api/v1/learning-studio/courses', [

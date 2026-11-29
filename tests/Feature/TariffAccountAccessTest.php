@@ -2628,6 +2628,7 @@ class TariffAccountAccessTest extends TestCase
     public function test_learning_offer_drafts_by_owner(string $slug): void
     {
         $owner = $this->accountForPlan($slug);
+        $owner->roleApplications()->create(['type' => 'course_creator', 'status' => 'approved', 'application_data' => ['club_id' => null]]);
         $other = User::factory()->create();
         foreach ([route('auth.learning.studio.courses.store'), '/api/v1/learning-studio/courses'] as $base) {
             foreach (['course', 'camp'] as $type) {

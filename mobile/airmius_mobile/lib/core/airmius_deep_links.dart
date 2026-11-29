@@ -30,6 +30,7 @@ enum AirmiusDeepLinkTargetType {
   passwordReset,
   support,
   learningStudio,
+  learningCreatorApplications,
   learningCourse,
   emailVerification,
   unknown,
@@ -64,6 +65,8 @@ class AirmiusDeepLinkTarget {
 
   String get analyticsName => switch (type) {
     AirmiusDeepLinkTargetType.learningStudio => 'learning_studio',
+    AirmiusDeepLinkTargetType.learningCreatorApplications =>
+      'learning_creator_applications',
     AirmiusDeepLinkTargetType.learningCourse => 'learning_course',
     AirmiusDeepLinkTargetType.ride => 'ride',
     AirmiusDeepLinkTargetType.sportMatching => 'sport_matching',
@@ -128,6 +131,13 @@ class AirmiusDeepLinkResolver {
     }
 
     final root = pathSegments.first.toLowerCase();
+    if (path == '/learning/creator-applications') {
+      return AirmiusDeepLinkTarget(
+        type: AirmiusDeepLinkTargetType.learningCreatorApplications,
+        path: path,
+        query: query,
+      );
+    }
     if (root == 'learning' &&
         pathSegments.length > 1 &&
         pathSegments[1] == 'studio') {

@@ -61,6 +61,8 @@ const tx = (key, fallback, values = {}) => {
 }
 
 const props = defineProps({
+    canCreateCourses: Boolean,
+    creatorLabels: { type: Object, default: () => ({}) },
     courses: { type: Array, default: () => [] },
     selectedCourse: { type: Object, default: null },
     supportedLocales: { type: Array, default: () => ['de', 'en', 'fr', 'ar'] },
@@ -717,6 +719,10 @@ onMounted(async () => {
     <LearningDeleteDialog :target="deleteTarget" :busy="deleting" :error="page.props.errors?.confirmation" @close="deleteTarget = null" @confirm="deleteLearningContent" />
 
     <div class="space-y-6">
+        <section class="surface-card p-4">
+            <p v-if="!canCreateCourses">{{ creatorLabels.required }}</p>
+            <Link :href="route('auth.learning.creator.index')" class="text-air-blue font-semibold">{{ creatorLabels.title }}</Link>
+        </section>
         <section class="surface-card overflow-hidden">
             <div class="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-center">
                 <div>
@@ -740,7 +746,7 @@ onMounted(async () => {
 
         <section class="grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
             <aside class="space-y-4">
-                <article ref="newCoursePanel" class="surface-card p-4">
+                <article v-if="canCreateCourses" ref="newCoursePanel" class="surface-card p-4">
                     <h2 class="text-base font-semibold text-primary">{{ tx('learning_studio.new_course', 'Neuen Kurs planen') }}</h2>
                     <form class="mt-4 grid gap-3" @submit.prevent="createCourse">
                         <p v-if="newCourseForm.translation_of_id" class="rounded-lg border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs leading-relaxed text-readable-accent">

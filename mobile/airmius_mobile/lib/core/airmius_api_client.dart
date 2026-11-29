@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'airmius_preferences_store.dart';
 import 'airmius_club_member_invite_form_stub.dart'
     if (dart.library.html) 'airmius_club_member_invite_form_web.dart';
@@ -14,11 +15,13 @@ Future<String> _loadInstallationId() async {
   final saved = await store.readString(key);
   if (saved != null && RegExp(r'^[a-f0-9]{64}$').hasMatch(saved)) return saved;
   final random = Random.secure();
-  final id = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  final id = List.generate(
+    32,
+    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
   await store.writeString(key, id);
   return id;
 }
-
 
 typedef AirmiusHeaders = Map<String, String>;
 typedef AirmiusJson = Map<String, dynamic>;
@@ -185,7 +188,12 @@ class AirmiusApiClient {
     return _json(
       'POST',
       '/api/v1/auth/login',
-      body: {'email': email, 'password': password, 'device_name': deviceName, 'installation_id': await _installationId},
+      body: {
+        'email': email,
+        'password': password,
+        'device_name': deviceName,
+        'installation_id': await _installationId,
+      },
     );
   }
 
@@ -1017,31 +1025,26 @@ class AirmiusApiClient {
       path = '/api/v1/clubs/$clubId/service-hour-records';
     } else if (resource == 'service-hour-exemptions') {
       path = '/api/v1/clubs/$clubId/service-hour-exemptions';
-    } else if (RegExp(
-      r'^service-hour-requirements/\d+/lock$',
-    ).hasMatch(resource)) {
+    } else if (RegExp(r'^service-hour-requirements/\d+/lock$')
+        .hasMatch(resource)) {
       final requirementId = resource.split('/')[1];
       path =
           '/api/v1/clubs/$clubId/service-hour-requirements/$requirementId/lock';
-    } else if (RegExp(
-      r'^service-hour-records/\d+/confirm$',
-    ).hasMatch(resource)) {
+    } else if (RegExp(r'^service-hour-records/\d+/confirm$')
+        .hasMatch(resource)) {
       final recordId = resource.split('/')[1];
       path = '/api/v1/clubs/$clubId/service-hour-records/$recordId/confirm';
-    } else if (RegExp(
-      r'^service-hour-records/\d+/unconfirm$',
-    ).hasMatch(resource)) {
+    } else if (RegExp(r'^service-hour-records/\d+/unconfirm$')
+        .hasMatch(resource)) {
       final recordId = resource.split('/')[1];
       path = '/api/v1/clubs/$clubId/service-hour-records/$recordId/unconfirm';
-    } else if (RegExp(
-      r'^service-hour-records/\d+/member-response$',
-    ).hasMatch(resource)) {
+    } else if (RegExp(r'^service-hour-records/\d+/member-response$')
+        .hasMatch(resource)) {
       final recordId = resource.split('/')[1];
       path =
           '/api/v1/clubs/$clubId/service-hour-records/$recordId/member-response';
-    } else if (RegExp(
-      r'^service-hour-records/\d+/corrections$',
-    ).hasMatch(resource)) {
+    } else if (RegExp(r'^service-hour-records/\d+/corrections$')
+        .hasMatch(resource)) {
       final recordId = resource.split('/')[1];
       path = '/api/v1/clubs/$clubId/service-hour-records/$recordId/corrections';
     } else {
@@ -3632,6 +3635,25 @@ class AirmiusApiClient {
   Future<AirmiusJson> learningCertificate(int certificateId) =>
       _json('GET', '/api/v1/learning/certificates/$certificateId');
 
+  Future<AirmiusJson> creatorApplications({
+    bool review = false,
+    int page = 1,
+    int? applicationId,
+  }) => _json(
+    'GET',
+    '/api/v1/learning/creator-applications?review=${review ? 1 : 0}&page=$page${applicationId == null ? '' : '&application=$applicationId'}',
+  );
+
+  Future<AirmiusJson> submitCreatorApplication(AirmiusJson body) =>
+      _json('POST', '/api/v1/learning/creator-applications', body: body);
+
+  Future<AirmiusJson> replyCreatorApplication(int id, AirmiusJson body) =>
+      _json(
+        'POST',
+        '/api/v1/learning/creator-applications/$id/reply',
+        body: body,
+      );
+
   Future<AirmiusJson> learningStudio({int? courseId}) => _json(
     'GET',
     '/api/v1/learning-studio',
@@ -3852,15 +3874,25 @@ class AirmiusApiClient {
   Future<AirmiusJson> publicSponsors() =>
       _json('GET', '/api/v1/public/sponsors');
 
-  Future<AirmiusJson> publicActiveAd({String placement = 'feed', String? device, List<int> excludePosts = const [], String? feedSession}) =>
-      _json(
-        'GET',
-        token == null ? '/api/v1/public/ads/active' : '/api/v1/ads/active',
-        query: {'placement': placement, if (excludePosts.isNotEmpty) 'exclude_posts': excludePosts.join(','), if (token != null) 'defer_impression': '1', if (feedSession != null) 'feed_session': feedSession},
-        headers: {if (device != null) 'X-Airmius-Ad-Device': device},
-      );
+  Future<AirmiusJson> publicActiveAd({
+    String placement = 'feed',
+    String? device,
+    List<int> excludePosts = const [],
+    String? feedSession,
+  }) => _json(
+    'GET',
+    token == null ? '/api/v1/public/ads/active' : '/api/v1/ads/active',
+    query: {
+      'placement': placement,
+      if (excludePosts.isNotEmpty) 'exclude_posts': excludePosts.join(','),
+      if (token != null) 'defer_impression': '1',
+      if (feedSession != null) 'feed_session': feedSession,
+    },
+    headers: {if (device != null) 'X-Airmius-Ad-Device': device},
+  );
 
-  Future<AirmiusJson> confirmAdImpression(String deliveryToken) => _json('POST', '/api/v1/ads/impression', body: {'token': deliveryToken});
+  Future<AirmiusJson> confirmAdImpression(String deliveryToken) =>
+      _json('POST', '/api/v1/ads/impression', body: {'token': deliveryToken});
 
   Future<AirmiusJson> clickDeliveredAd(String deliveryToken) =>
       _json('POST', '/api/v1/ads/click', body: {'token': deliveryToken});
@@ -4776,11 +4808,18 @@ class AirmiusApiClient {
     body: {'confirmation': 'delete'},
   );
 
-  Future<AirmiusJson> websiteProject(int id, {int page = 1}) =>
-      _json('GET', '/api/v1/commerce/website-requests/$id', query: {'page': '$page'});
+  Future<AirmiusJson> websiteProject(int id, {int page = 1}) => _json(
+    'GET',
+    '/api/v1/commerce/website-requests/$id',
+    query: {'page': '$page'},
+  );
 
   Future<AirmiusJson> sendWebsiteProjectMessage(int id, AirmiusJson body) =>
-      _json('POST', '/api/v1/commerce/website-requests/$id/messages', body: body);
+      _json(
+        'POST',
+        '/api/v1/commerce/website-requests/$id/messages',
+        body: body,
+      );
 
   Future<AirmiusJson> updateWebsiteProject(int id, AirmiusJson body) =>
       _json('PATCH', '/api/v1/commerce/website-requests/$id', body: body);

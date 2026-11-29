@@ -1,9 +1,14 @@
 import 'dart:convert';
+
+import 'learning_creator_applications_screen.dart';
+
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
 import '../widgets/airmius_form.dart';
+
 import 'package:http/http.dart' as http;
 
 import '../core/airmius_api_client.dart';
@@ -43,6 +48,7 @@ class _LearningStudioCourseSuiteScreenState
   String _section = 'content';
   bool _busy = false;
   bool _initialSubmissionOpened = false;
+  bool _canCreateCourses = false;
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -61,6 +67,7 @@ class _LearningStudioCourseSuiteScreenState
       (await _client.learningStudio(courseId: _selectedCourseId))['data'],
     );
     final course = _map(data['selectedCourse']);
+    _canCreateCourses = data['canCreateCourses'] == true;
     if (!_initialSubmissionOpened &&
         widget.initialSubmissionId != null &&
         _int(course['id']) == widget.initialCourseId) {
@@ -186,6 +193,22 @@ class _LearningStudioCourseSuiteScreenState
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 36),
               children: [
                 _hero(),
+                TextButton.icon(
+                  icon: const Icon(Icons.assignment_ind_outlined),
+                  label: Text(
+                    '${_map(data['creatorLabels'])['title'] ?? 'Creator'}',
+                  ),
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const LearningCreatorApplicationsScreen(),
+                      ),
+                    );
+                    if (mounted) _reload();
+                  },
+                ),
                 const SizedBox(height: 14),
                 _coursePicker(data),
                 if (_busy) ...[
@@ -726,6 +749,16 @@ class _LearningStudioCourseSuiteScreenState
   }
 
   Future<void> _showCourseCreate() async {
+    if (!_canCreateCourses) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const LearningCreatorApplicationsScreen(),
+        ),
+      );
+      if (mounted) _reload();
+      return;
+    }
     final payload = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
@@ -1320,7 +1353,10 @@ class _LearningStudioCourseSuiteScreenState
       _map(enrollment['user'])['name'],
       fallback: t('studio.student'),
     );
-    final courseName = _text(course['title'], fallback: t('studio.courseTitle'));
+    final courseName = _text(
+      course['title'],
+      fallback: t('studio.courseTitle'),
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(

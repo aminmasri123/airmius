@@ -47,7 +47,7 @@ class LearningCourseTranslationWorkflowTest extends TestCase
 
     public function test_tutor_can_create_a_linked_translation_but_cannot_link_another_tutors_course(): void
     {
-        $tutor = User::factory()->create();
+        $tutor = User::factory()->courseCreator()->create();
         $otherTutor = User::factory()->create();
         $source = $this->publishedCourse(['user_id' => $tutor->id]);
         $foreignSource = $this->publishedCourse(['user_id' => $otherTutor->id]);

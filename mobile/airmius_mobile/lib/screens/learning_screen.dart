@@ -12,6 +12,7 @@ import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
 import 'learning_quality_review_screen.dart';
 import 'learning_studio_course_suite_screen.dart';
+import 'learning_creator_applications_screen.dart';
 import 'lesson_detail_screen.dart';
 import 'learning_course_detail_screen.dart';
 import '../core/learning_experience_copy.dart';
@@ -134,6 +135,16 @@ class _LearningScreenState extends State<LearningScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Creator',
+            icon: const Icon(Icons.assignment_ind_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const LearningCreatorApplicationsScreen(),
+              ),
+            ),
+          ),
+          IconButton(
             tooltip: t('studio.open'),
             onPressed: _busy
                 ? null
@@ -148,9 +159,8 @@ class _LearningScreenState extends State<LearningScreen> {
                   },
             icon: Icon(Icons.school_outlined),
           ),
-          if (AirmiusServicesScope.of(
-                context,
-              ).authState.user?.can('subscriptions.manage') ==
+          if (AirmiusServicesScope.of(context).authState.user
+                  ?.can('subscriptions.manage') ==
               true)
             IconButton(
               tooltip: 'Course quality review',
@@ -255,9 +265,8 @@ class _LearningScreenState extends State<LearningScreen> {
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest.withValues(alpha: .4),
+            color: Theme.of(context).colorScheme.surfaceContainerHighest
+                .withValues(alpha: .4),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
@@ -269,9 +278,9 @@ class _LearningScreenState extends State<LearningScreen> {
               }.entries)
                 Expanded(
                   child: SizedBox(
-                    height: MediaQuery.textScalerOf(
-                      context,
-                    ).scale(48).clamp(56, 92),
+                    height: MediaQuery.textScalerOf(context)
+                        .scale(48)
+                        .clamp(56, 92),
                     child: ChoiceChip(
                       label: Center(
                         child: Text(
@@ -657,9 +666,8 @@ class _CertificateCard extends StatelessWidget {
     final t = AirmiusScope.of(context).t;
     final code = _learnText(certificate['code']);
     return AirmiusPanel(
-      borderColor: Theme.of(
-        context,
-      ).colorScheme.tertiary.withValues(alpha: .55),
+      borderColor: Theme.of(context).colorScheme.tertiary
+          .withValues(alpha: .55),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -725,16 +733,14 @@ Future<void> _openVerifyUrl(BuildContext context, String value) async {
   final t = AirmiusScope.of(context).t;
   final uri = safeExternalHttpUrl(value);
   if (uri == null) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(t('learning.invalidVerifyUrl'))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(t('learning.invalidVerifyUrl'))));
     return;
   }
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
       context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(t('learning.openFailed'))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(t('learning.openFailed'))));
   }
 }
 

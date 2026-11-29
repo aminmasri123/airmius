@@ -2,6 +2,8 @@
 
 return [
     'social' => [
+        'follow_started_title' => 'تمت متابعة الملف الشخصي',
+        'follow_stopped_title' => 'تم إلغاء المتابعة',
         'self_follow' => 'لا يمكنك متابعة نفسك.',
         'follow_started' => 'أنت تتابع هذا الملف الشخصي الآن.',
         'follow_stopped' => 'لم تعد تتابع هذا الملف الشخصي.',

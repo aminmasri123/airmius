@@ -171,19 +171,18 @@ watch(() => props.paused, (paused) => {
                 />
             </div>
 
-            <div v-if="activeStory.caption" class="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/80 to-transparent p-4 pt-16">
-                <p class="whitespace-pre-line break-words text-sm leading-6">{{ activeStory.caption }}</p>
-            </div>
+            <div class="absolute bottom-0 left-0 right-0 z-30 space-y-3 bg-gradient-to-t from-black/80 to-transparent p-4 pt-16">
+                <p v-if="activeStory.caption" class="max-h-32 overflow-y-auto whitespace-pre-line break-words text-sm leading-6">{{ activeStory.caption }}</p>
 
-            <div class="absolute bottom-4 left-4 right-4 z-30 flex items-end justify-between gap-3">
-                <div v-if="activeStory.user_id === user?.id" class="max-w-[55%] rounded-lg bg-black/50 px-3 py-2 text-xs text-white/80">
-                    <p class="font-semibold text-white">{{ activeStory.views_count || 0 }} gesehen</p>
-                    <p v-if="activeStory.viewer_preview?.length" class="mt-1 truncate">
-                        {{ activeStory.viewer_preview.map((viewer) => viewer.name).join(', ') }}
-                    </p>
-                </div>
+                <div class="flex items-end justify-between gap-3">
+                    <div v-if="activeStory.user_id === user?.id" class="max-w-[55%] rounded-lg bg-black/50 px-3 py-2 text-xs text-white/80">
+                        <p class="font-semibold text-white">{{ activeStory.views_count || 0 }} gesehen</p>
+                        <p v-if="activeStory.viewer_preview?.length" class="mt-1 truncate">
+                            {{ activeStory.viewer_preview.map((viewer) => viewer.name).join(', ') }}
+                        </p>
+                    </div>
 
-                <div v-else class="ml-auto flex gap-1 rounded-full bg-black/45 p-1">
+                    <div v-else class="ml-auto flex gap-1 rounded-full bg-black/45 p-1">
                     <button
                         v-for="reaction in reactionOptions"
                         :key="reaction.key"
@@ -195,6 +194,7 @@ watch(() => props.paused, (paused) => {
                     >
                         <i :class="reaction.icon"></i>
                     </button>
+                    </div>
                 </div>
             </div>
         </div>

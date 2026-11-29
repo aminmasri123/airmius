@@ -124,6 +124,12 @@ final class NotificationRouting
     /** @return array<string, mixed> */
     public static function normalizeActionData(string $type, array $data): array
     {
+        if (in_array($type, ['learning.creator_requested', 'learning.creator_response'], true)
+            && ($applicationId = self::positiveIdentifier($data['application_id'] ?? null)) !== null) {
+            $query = http_build_query(['application' => $applicationId, 'review' => $type === 'learning.creator_requested' ? 1 : 0]);
+
+            return self::withAction($data, '/learning/creator-applications?'.$query, 'airmius://learning/creator-applications?'.$query, false);
+        }
         if (Str::startsWith($type, 'club.website_project.') && ($projectId = self::positiveIdentifier($data['website_request_id'] ?? null)) !== null) {
             return self::withAction($data, '/commerce/website-projects/'.$projectId, 'airmius://website-projects/'.$projectId, false);
         }

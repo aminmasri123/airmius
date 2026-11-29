@@ -209,10 +209,10 @@ export function installFormFeedback({ router, axios, document: doc = document, w
         const scope = scopeFor(event.target)
         if (scope) { dirty.add(scope); revisions.set(scope, (revisions.get(scope) || 0) + 1) }
     }
-    const saved = (ctx, code = 200) => {
+    const saved = (ctx, code = 200, toastOnly = false) => {
         if ((revisions.get(ctx.scope) || 0) === ctx.revision) dirty.delete(ctx.scope)
         for (const el of controls(ctx.scope)) clearField(el)
-        if (ctx.scope.dataset.feedbackSuccess === 'silent') {
+        if (toastOnly || ctx.scope.dataset.feedbackSuccess === 'silent') {
             const state = states.get(ctx.scope)
             if (state) state.box.hidden = true
             return
@@ -285,7 +285,7 @@ export function installFormFeedback({ router, axios, document: doc = document, w
         router.on('success', event => {
             if (!currentVisit) return
             if (event.detail.page.props.flash?.error) errors(currentVisit, {}, 500)
-            else saved(currentVisit)
+            else saved(currentVisit, 200, Boolean(event.detail.page.props.flash?.success && event.detail.page.props.flash?.success_toast_only))
         }),
         router.on('finish', () => { finish(currentVisit); currentVisit = null }),
     ]

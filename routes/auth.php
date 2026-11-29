@@ -250,6 +250,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/user-subscriptions/{subscription}/provider-portal', [SubscriptionPlanController::class, 'providerPortal'])->name('auth.user-subscriptions.provider-portal');
     Route::put('/user/status', [UserStatusController::class, 'update'])->name('auth.user.status.update');
     Route::get('/commerce', [CommerceCheckoutController::class, 'index'])->name('auth.commerce.index');
+    Route::get('/learning/creator-applications', [\App\Http\Controllers\LearningCreatorApplicationController::class, 'index'])->name('auth.learning.creator.index');
+    Route::post('/learning/creator-applications', [\App\Http\Controllers\LearningCreatorApplicationController::class, 'store'])->middleware('throttle:10,1')->name('auth.learning.creator.store');
+    Route::post('/learning/creator-applications/{application}/reply', [\App\Http\Controllers\LearningCreatorApplicationController::class, 'reply'])->middleware('can:system.manage')->name('auth.learning.creator.reply');
     Route::get('/learning/my-courses', [PublicLearningController::class, 'myCourses'])->name('auth.learning.my-courses.index');
     Route::get('/learning/certificates/{certificate}', [PublicLearningController::class, 'downloadCertificate'])->name('auth.learning.certificates.show');
     Route::get('/learning/studio', [LearningStudioController::class, 'index'])->name('auth.learning.studio.index');

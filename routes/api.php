@@ -549,6 +549,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/learning/courses/{course}/reviews', [MobileLearningController::class, 'storeReview'])->name('learning.reviews.store');
         Route::get('/learning/certificates/{certificate}', [MobileLearningController::class, 'certificate'])->name('learning.certificates.show');
         Route::get('/learning/certificates/{certificate}/download', [MobilePublicLearningController::class, 'downloadCertificate'])->name('learning.certificates.download');
+        Route::get('/learning/creator-applications', [\App\Http\Controllers\LearningCreatorApplicationController::class, 'index']);
+        Route::post('/learning/creator-applications', [\App\Http\Controllers\LearningCreatorApplicationController::class, 'store'])->middleware('throttle:10,1');
+        Route::post('/learning/creator-applications/{application}/reply', [\App\Http\Controllers\LearningCreatorApplicationController::class, 'reply'])->middleware([EnsurePlatformAdminTwoFactor::class, 'verified', 'can:system.manage']);
         Route::get('/learning-studio', [MobileLearningStudioController::class, 'index'])->name('learning-studio.index');
         Route::post('/learning-studio/certificate-logo', [MobileLearningStudioController::class, 'uploadCertificateLogo'])->name('learning-studio.certificate-logo.store');
         Route::get('/admin/learning/courses', [MobileLearningStudioController::class, 'qualityIndex'])->middleware([EnsurePlatformAdminTwoFactor::class, 'verified', 'can:subscriptions.manage'])->name('admin.learning.courses.index');

@@ -35,7 +35,9 @@ class FollowController extends Controller
             );
         }
 
-        return back()->with('success', __('platform.social.follow_started'));
+        return back()->with('success', __('platform.social.follow_started'))
+            ->with('success_title', __('platform.social.follow_started_title'))
+            ->with('success_toast_only', true);
     }
 
     public function destroy(Request $request, User $user)
@@ -45,6 +47,8 @@ class FollowController extends Controller
             ->where('followed_id', $user->id)
             ->delete();
 
-        return back()->with('success', __('platform.social.follow_stopped'));
+        return back()->with('success', __('platform.social.follow_stopped'))
+            ->with('success_title', __('platform.social.follow_stopped_title'))
+            ->with('success_toast_only', true);
     }
 }

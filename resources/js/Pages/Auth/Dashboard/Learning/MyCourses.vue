@@ -10,6 +10,7 @@ import { learningText } from '@/support/learningExperience'
 defineOptions({ layout: AppLayout })
 
 const props = defineProps({
+    creatorLabel: String,
     enrollments: { type: Array, default: () => [] },
 })
 
@@ -42,6 +43,7 @@ const formatDate = (value) => value
         <section class="surface-card p-5">
             <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('Lernplattform') }}</p>
             <h1 class="mt-1 text-2xl font-bold text-primary">{{ ex('mine') }}</h1>
+            <Link :href="route('auth.learning.creator.index')" class="mt-3 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold">{{ creatorLabel }}</Link>
             <Link :href="route('guest.e-learning')" class="mt-3 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold">{{ ex('discover') }}</Link>
             <p class="mt-2 text-sm text-secondary">{{ tx('Alle freigeschalteten Kurse, Fortschritte und Zertifikate an einem Ort.') }}</p>
             <div class="mt-4 flex flex-wrap gap-2"><button v-for="item in ['active','left','hidden','history']" :key="item" type="button" :aria-pressed="view===item" class="rounded-lg border border-border px-3 py-2" :class="view===item?'bg-muted font-bold':''" @click="view=item">{{ ex(item) }}</button></div>

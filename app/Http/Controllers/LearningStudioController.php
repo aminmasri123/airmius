@@ -65,6 +65,8 @@ class LearningStudioController extends Controller
         $selectedCourse = $courses->firstWhere('id', (int) $request->integer('course')) ?: $courses->first();
 
         $payload = [
+            'canCreateCourses' => \App\Services\Learning\CreatorAccess::allowed($request->user()),
+            'creatorLabels' => __('creator'),
             'courses' => $courses,
             'supportedLocales' => $this->courseTranslations->locales(),
             'filters' => ['language' => $language],
@@ -102,6 +104,7 @@ class LearningStudioController extends Controller
 
     public function storeCourse(Request $request)
     {
+        abort_unless(\App\Services\Learning\CreatorAccess::allowed($request->user()), 403, __('creator.required'));
         $data = $this->courseData($request);
         $data = $this->courseTranslations->prepareForCreate(
             $data,

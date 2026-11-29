@@ -64,7 +64,7 @@ class LearningStudioTest extends TestCase
 
     public function test_tutor_can_create_course_structure_and_lesson(): void
     {
-        $tutor = User::factory()->create();
+        $tutor = User::factory()->courseCreator()->create();
 
         $response = $this->actingAs($tutor)->post(route('auth.learning.studio.courses.store'), [
             'title' => 'Explosiver Antritt',
@@ -111,7 +111,7 @@ class LearningStudioTest extends TestCase
 
     public function test_tutor_can_plan_camp_offer_with_capacity_deadline_and_dates(): void
     {
-        $tutor = User::factory()->create();
+        $tutor = User::factory()->courseCreator()->create();
 
         $response = $this->actingAs($tutor)->postJson(route('auth.learning.studio.courses.store'), [
             'title' => 'Sommer Technikcamp',
@@ -151,7 +151,7 @@ class LearningStudioTest extends TestCase
 
     public function test_offer_end_must_not_be_before_start(): void
     {
-        $tutor = User::factory()->create();
+        $tutor = User::factory()->courseCreator()->create();
 
         $this->actingAs($tutor)->postJson(route('auth.learning.studio.courses.store'), [
             'title' => 'Block mit falschem Ende',

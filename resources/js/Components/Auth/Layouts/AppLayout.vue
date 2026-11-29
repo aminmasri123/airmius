@@ -443,7 +443,7 @@ const removeFeedback = (id) => {
     }
 }
 
-const addFeedback = (type, message, flashId = null) => {
+const addFeedback = (type, message, flashId = null, title = null) => {
     const text = String(message || '').trim()
 
     if (!text) return
@@ -493,6 +493,7 @@ const addFeedback = (type, message, flashId = null) => {
         id,
         type,
         message: text,
+        title,
     })
 
     if (feedbackMessages.value.length > 4) {
@@ -521,7 +522,7 @@ const firstErrorMessage = (errors) => {
 
 const showFlashFeedback = (flash = {}) => {
     if (flash.success) {
-        addFeedback('success', flash.success, flash.id)
+        addFeedback('success', flash.success, flash.id, flash.success_title)
     }
 
     if (flash.error) {
@@ -793,7 +794,7 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                         </span>
                         <div class="min-w-0 flex-1">
                             <p class="text-sm font-bold text-primary">
-                                {{ feedback.type === 'success' ? 'Gespeichert' : (feedback.type === 'error' ? 'Hinweis' : 'Info') }}
+                                {{ feedback.title || (feedback.type === 'success' ? 'Gespeichert' : (feedback.type === 'error' ? 'Hinweis' : 'Info')) }}
                             </p>
                             <p class="mt-0.5 text-sm leading-5 text-secondary">{{ feedback.message }}</p>
                         </div>

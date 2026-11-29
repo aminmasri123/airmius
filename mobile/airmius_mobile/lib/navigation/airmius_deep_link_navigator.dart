@@ -1,6 +1,9 @@
 import '../screens/learning_studio_course_suite_screen.dart';
+import '../screens/learning_creator_applications_screen.dart';
 import '../screens/lesson_detail_screen.dart';
+
 import 'package:flutter/material.dart';
+
 import '../screens/carpool_ride_screen.dart';
 import '../screens/carpool_center_screen.dart';
 
@@ -70,13 +73,17 @@ class AirmiusDeepLinkNavigator {
       );
       return;
     }
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => screenFor(target)));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => screenFor(target)));
   }
 
   static Widget screenFor(AirmiusDeepLinkTarget target) {
     return switch (target.type) {
+      AirmiusDeepLinkTargetType.learningCreatorApplications =>
+        LearningCreatorApplicationsScreen(
+          review: target.query['review'] == '1',
+          applicationId: int.tryParse(target.query['application'] ?? ''),
+        ),
       AirmiusDeepLinkTargetType.learningStudio =>
         LearningStudioCourseSuiteScreen(
           initialCourseId: target.id,
@@ -199,8 +206,7 @@ class AirmiusDeepLinkNavigator {
             : AirmiusDeepLinkedTargetScreen(
                 target: target,
                 title: 'Einladung',
-                body:
-                    'Die App hat einen Einladungslink erkannt und öffnet danach den passenden Annahmebereich.',
+                body: 'Die App hat einen Einladungslink erkannt und öffnet danach den passenden Annahmebereich.',
                 icon: Icons.mark_email_read_outlined,
                 color: null,
                 actionLabel: 'Einladung öffnen',
@@ -234,8 +240,7 @@ class AirmiusDeepLinkNavigator {
             : AirmiusDeepLinkedTargetScreen(
                 target: target,
                 title: 'Profilbereich',
-                body:
-                    'Die App hat einen Profilbereich erkannt und kann nach Auth-Prüfung direkt in dein Profil wechseln.',
+                body: 'Die App hat einen Profilbereich erkannt und kann nach Auth-Prüfung direkt in dein Profil wechseln.',
                 icon: Icons.person_outline,
                 color: null,
                 actionLabel: 'Profil öffnen',
@@ -262,6 +267,7 @@ class AirmiusDeepLinkNavigator {
 
   static String destinationLabel(AirmiusDeepLinkTarget target) {
     return switch (target.type) {
+      AirmiusDeepLinkTargetType.learningCreatorApplications => 'Creator',
       AirmiusDeepLinkTargetType.learningStudio =>
         'Kursabgabe im Learning Studio',
       AirmiusDeepLinkTargetType.learningCourse => 'Kursaufgabe und Ergebnis',
@@ -409,9 +415,9 @@ class _AirmiusDeepLinkedClubServiceHoursScreenState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _clubFuture ??= AirmiusServicesScope.of(
-      context,
-    ).repositories.clubs.club(widget.clubId).then(ClubSummary.fromAirmiusClub);
+    _clubFuture ??= AirmiusServicesScope.of(context).repositories.clubs
+        .club(widget.clubId)
+        .then(ClubSummary.fromAirmiusClub);
   }
 
   @override
@@ -456,9 +462,8 @@ class _AirmiusDeepLinkedClubProfileScreenState
   }
 
   Future<ClubSummary> _loadClub() async {
-    final club = await AirmiusServicesScope.of(
-      context,
-    ).repositories.clubs.club(widget.clubId);
+    final club = await AirmiusServicesScope.of(context).repositories.clubs
+        .club(widget.clubId);
     return ClubSummary.fromAirmiusClub(club);
   }
 
@@ -482,9 +487,8 @@ class _AirmiusDeepLinkedClubProfileScreenState
             ),
             body: PageFrame(
               title: AirmiusScope.of(context).t('deepLink.clubLoadingTitle'),
-              subtitle: AirmiusScope.of(
-                context,
-              ).t('deepLink.clubLoadingSubtitle'),
+              subtitle: AirmiusScope.of(context)
+                  .t('deepLink.clubLoadingSubtitle'),
               child: AirmiusPanel(
                 child: Center(
                   child: Padding(
@@ -497,9 +501,8 @@ class _AirmiusDeepLinkedClubProfileScreenState
                         ),
                         SizedBox(height: 12),
                         Text(
-                          AirmiusScope.of(
-                            context,
-                          ).t('deepLink.clubLoadingBody'),
+                          AirmiusScope.of(context)
+                              .t('deepLink.clubLoadingBody'),
                           style: TextStyle(
                             color: airmiusMutedColor(context),
                             fontWeight: FontWeight.w700,
@@ -693,9 +696,8 @@ class _AirmiusDeepLinkedChatScreenState
     }
     final id = widget.target.id;
     if (id == null) throw const FormatException('Missing conversation id');
-    return AirmiusServicesScope.of(
-      context,
-    ).repositories.conversations.conversation(id);
+    return AirmiusServicesScope.of(context).repositories.conversations
+        .conversation(id);
   }
 
   void _retry() => setState(() => _future = _load());
@@ -733,9 +735,10 @@ class _AirmiusDeepLinkedChatScreenState
           );
         }
         final conversation = snapshot.data!;
-        final currentUserId = AirmiusServicesScope.of(
-          context,
-        ).authState.user?.id;
+        final currentUserId = AirmiusServicesScope.of(context)
+            .authState
+            .user
+            ?.id;
         return ChatDetailScreen(
           conversationId: conversation.id,
           title: conversation.titleForViewer(currentUserId),
@@ -812,9 +815,9 @@ class _AirmiusDeepLinkedMessageScreenState
   Future<_DeepLinkedMessageData> _load() async {
     final id = widget.target.id;
     if (id == null) throw const FormatException('Missing message id');
-    final repository = AirmiusServicesScope.of(
-      context,
-    ).repositories.conversations;
+    final repository = AirmiusServicesScope.of(context)
+        .repositories
+        .conversations;
     final message = await repository.message(id);
     final conversation = await repository.conversation(message.conversationId);
     return _DeepLinkedMessageData(message: message, conversation: conversation);
@@ -852,9 +855,10 @@ class _AirmiusDeepLinkedMessageScreenState
         }
 
         final data = snapshot.data!;
-        final currentUserId = AirmiusServicesScope.of(
-          context,
-        ).authState.user?.id;
+        final currentUserId = AirmiusServicesScope.of(context)
+            .authState
+            .user
+            ?.id;
         final conversationTitle = data.conversation.titleForViewer(
           currentUserId,
         );
@@ -1164,9 +1168,8 @@ class _AirmiusDeepLinkedNotificationScreenState
   Future<AirmiusNotification> _load() async {
     final id = widget.target.id;
     if (id == null) throw const FormatException('Missing notification id');
-    return AirmiusServicesScope.of(
-      context,
-    ).repositories.notifications.notification(id);
+    return AirmiusServicesScope.of(context).repositories.notifications
+        .notification(id);
   }
 
   void _retry() => setState(() => _future = _load());
@@ -1465,9 +1468,8 @@ class AirmiusDeepLinkedTargetScreen extends StatelessWidget {
                   AirmiusButton(
                     label: resolvedAction,
                     icon: Icons.open_in_new_outlined,
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).push(MaterialPageRoute(builder: (_) => actionScreen)),
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => actionScreen)),
                   ),
                 ],
               ),
@@ -1868,9 +1870,8 @@ class AirmiusDeepLinkFallbackScreen extends StatelessWidget {
         title: AirmiusScope.of(context).t('deepLink.unknown.title'),
         subtitle: AirmiusScope.of(context).t('deepLink.secureFallback'),
         child: AirmiusPanel(
-          borderColor: Theme.of(
-            context,
-          ).colorScheme.tertiary.withValues(alpha: .55),
+          borderColor: Theme.of(context).colorScheme.tertiary
+              .withValues(alpha: .55),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

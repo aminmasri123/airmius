@@ -2,6 +2,8 @@
 
 return [
     'social' => [
+        'follow_started_title' => 'Following profile',
+        'follow_stopped_title' => 'Unfollowed',
         'self_follow' => 'You cannot follow yourself.',
         'follow_started' => 'You are now following this profile.',
         'follow_stopped' => 'You are no longer following this profile.',

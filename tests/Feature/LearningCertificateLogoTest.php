@@ -22,7 +22,7 @@ class LearningCertificateLogoTest extends TestCase
     {
         $this->freezeTime();
         Storage::fake(UploadStorage::disk());
-        $creator = User::factory()->create();
+        $creator = User::factory()->courseCreator()->create();
         Sanctum::actingAs($creator);
         $url = $this->postJson('/api/v1/learning-studio/certificate-logo', ['file' => UploadedFile::fake()->image('logo.png', 200, 120)])
             ->assertCreated()->json('url');

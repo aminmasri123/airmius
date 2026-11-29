@@ -2,6 +2,8 @@
 
 return [
     'social' => [
+        'follow_started_title' => 'Profil suivi',
+        'follow_stopped_title' => 'Abonnement retiré',
         'self_follow' => 'Vous ne pouvez pas vous suivre vous-même.',
         'follow_started' => 'Vous suivez maintenant ce profil.',
         'follow_stopped' => 'Vous ne suivez plus ce profil.',
