@@ -19,9 +19,11 @@ test('feedback supports all application languages and hides technical server out
 
 test('feed interactions opt out of routine success banners without suppressing errors', async () => {
     const source = await readFile(new URL('../../resources/js/Pages/Auth/Dashboard/Feed/Index.vue', import.meta.url), 'utf8')
+    const comments = await readFile(new URL('../../resources/js/Components/Auth/Feed/FeedComments.vue', import.meta.url), 'utf8')
     const service = await readFile(new URL('../../resources/js/services/formFeedback.js', import.meta.url), 'utf8')
 
     assert.match(source, /data-feedback-success="silent"/)
+    assert.equal((comments.match(/data-feedback-success="silent"/g) || []).length, 2)
     assert.doesNotMatch(source, /only: \['posts', 'notificationCenter', 'auth', 'flash'\]/)
     assert.match(service, /dataset\.feedbackSuccess === 'silent'/)
     assert.match(service, /const errors = \(ctx, bag, code = 422\)/)

@@ -186,6 +186,7 @@ defineExpose({ focusComment })
                 <form
                     v-if="commentEditFormFor(comment).editing"
                     class="mt-2 space-y-2"
+                    data-feedback-success="silent"
                     @submit.prevent="updateComment(comment)"
                 >
                     <textarea
@@ -244,6 +245,7 @@ defineExpose({ focusComment })
 
         <form
             class="flex gap-2"
+            data-feedback-success="silent"
             @submit.prevent="createComment"
         >
             <input

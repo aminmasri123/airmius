@@ -442,6 +442,7 @@ const visitPage = (url) => url && router.visit(url, {
                 <form
                     v-if="editFormFor(post).editing"
                     class="space-y-3 px-4 pb-4"
+                    data-feedback-success="silent"
                     @submit.prevent="updatePost(post)"
                 >
                     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
