@@ -7,7 +7,7 @@ import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { sortChats } from '@/Utils/chatMute'
+import { sortChats } from '@/utils/chatMute'
 
 const { t, locale } = useI18n()
 const tx = (key, params = {}) => t(key, params)

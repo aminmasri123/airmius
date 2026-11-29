@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ref, computed } from 'vue'
-import { sortChats } from '../../resources/js/Utils/chatMute.js'
+import { sortChats } from '../../resources/js/utils/chatMute.js'
 
 const source = readFileSync(new URL('../../resources/js/Pages/Auth/Dashboard/Chat/Index.vue', import.meta.url), 'utf8')
 const logic = source.slice(source.indexOf('const muteClock ='), source.indexOf('const canManageSelectedGroup ='))
