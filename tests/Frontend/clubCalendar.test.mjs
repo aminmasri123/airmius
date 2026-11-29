@@ -16,7 +16,8 @@ function calendar(locale = 'de', clubs = []) {
         ;({ clubCalendarView, clubCalendarCursor, clubTasks, clubTaskMeta,
             calendarBuckets, calendarTitle, moveClubCalendar, weekDays, formatDate,
             visibleCalendarItems, toggleCalendarBucket,
-            activeWorkPanel, selectWorkPanel, selectedClubId, showAllClubTasks, page, visits })`, {
+            activeCockpitView, activeWorkPanel, selectCockpitView, selectWorkPanel,
+            selectedClubId, showAllClubTasks, page, visits })`, {
         Date, Intl, URL, URLSearchParams, computed, ref, AppLayout: {}, visits,
         watch: (source, callback) => {
             if (typeof source === 'function' && source() === page.url) watch(source, callback, { flush: 'sync' })
@@ -38,9 +39,26 @@ test('work panel navigation preserves filters and follows browser history state'
     assert.equal(destination.searchParams.get('club_id'), '7')
     assert.equal(destination.searchParams.get('task_scope'), 'all')
     assert.equal(c.visits[0].preserveState, true)
-    assert.equal(c.visits[0].preserveScroll, true)
+    assert.equal(c.visits[0].preserveScroll, false)
     c.page.url = '/club-cockpit?panel=calendar&club_id=7'
     assert.equal(c.activeWorkPanel.value, 'calendar')
+})
+
+test('club cockpit separates overview, tasks and calendar into focused views', () => {
+    const c = calendar('de', [{ id: 7 }])
+    assert.equal(c.activeCockpitView.value, 'calendar')
+
+    c.selectCockpitView('overview')
+    assert.equal(c.activeCockpitView.value, 'overview')
+    assert.equal(new URL(c.visits.at(-1).url, 'http://localhost').searchParams.has('panel'), false)
+
+    c.selectCockpitView('tasks')
+    assert.equal(c.activeCockpitView.value, 'tasks')
+    assert.equal(new URL(c.visits.at(-1).url, 'http://localhost').searchParams.get('panel'), 'tasks')
+
+    assert.match(descriptor.template.content, /sticky top-16/)
+    assert.match(descriptor.template.content, /activeCockpitView === 'overview'/)
+    assert.match(descriptor.template.content, /activeCockpitView !== 'overview'/)
 })
 
 test('history restores the selected club and task scope as well as the panel', () => {
