@@ -32,6 +32,36 @@ class LearningStudioTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_public_course_exposes_the_tutor_profile_photo_url(): void
+    {
+        config(['jetstream.profile_photo_disk' => 'public']);
+        Storage::fake('public');
+        $tutor = User::factory()->create([
+            'name' => 'Tutor Foto',
+            'profile_photo_path' => 'profile-photos/tutor.jpg',
+        ]);
+        Storage::disk('public')->put('profile-photos/tutor.jpg', 'image');
+        $course = LearningCourse::query()->create([
+            'user_id' => $tutor->id,
+            'title' => 'Kurs mit Tutorbild',
+            'slug' => 'kurs-mit-tutorbild',
+            'category' => 'training',
+            'level' => 'beginner',
+            'status' => 'published',
+            'is_public' => true,
+            'published_at' => now(),
+        ]);
+
+        $this->get(route('guest.learning.courses.show', $course))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Guest/LearningCourseShow')
+                ->where('course.tutor.id', $tutor->id)
+                ->where('course.tutor.name', 'Tutor Foto')
+                ->where('course.tutor.profile_photo_url', $tutor->profile_photo_url)
+            );
+    }
+
     public function test_tutor_can_create_course_structure_and_lesson(): void
     {
         $tutor = User::factory()->create();

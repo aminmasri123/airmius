@@ -70,6 +70,46 @@ test('ordinary athletes can discover clubs and teams without management permissi
     assert.ok(!organization.items.some(item => item.key === 'teams'))
 })
 
+test('mobile web footer follows the saved app footer order', () => {
+    const page = reactive({
+        url: '/marketplace',
+        props: {
+            auth: { user: { app_footer_navigation: ['marketplace', 'feed', 'profile', 'training'] } },
+            workspaceContext: { clubs: [] },
+        },
+    })
+    const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+        computed, matchesNavigation, usePage: () => page,
+        usePermissions: () => ({ can: () => false, hasAny: () => false, hasAnyRole: () => false }),
+        route: name => `/${name}`,
+    })
+
+    assert.deepEqual(
+        Array.from(navigation.footerNavigationItems.value, item => item.key),
+        ['marketplace', 'feed', 'profile', 'training'],
+    )
+})
+
+test('mobile web footer hides unavailable role destinations and keeps at least three items', () => {
+    const page = reactive({
+        url: '/feed',
+        props: {
+            auth: { user: { app_footer_navigation: ['coach_cockpit', 'club_cockpit', 'feed'] } },
+            workspaceContext: { clubs: [] },
+        },
+    })
+    const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+        computed, matchesNavigation, usePage: () => page,
+        usePermissions: () => ({ can: () => false, hasAny: () => false, hasAnyRole: () => false }),
+        route: name => `/${name}`,
+    })
+    const keys = Array.from(navigation.footerNavigationItems.value, item => item.key)
+
+    assert.equal(keys.includes('coach_cockpit'), false)
+    assert.equal(keys.includes('club_cockpit'), false)
+    assert.deepEqual(keys, ['feed', 'training', 'teams'])
+})
+
 test('section matching preserves nested routes and ignores unrelated query filters', () => {
     assert.equal(matchesNavigation('/teams/42?search=test', ['https://airmius.com/teams']), true)
     assert.equal(matchesNavigation('/teams-extra', ['/teams']), false)

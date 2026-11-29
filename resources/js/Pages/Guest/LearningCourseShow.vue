@@ -30,6 +30,8 @@ const { t, locale } = useI18n()
 const ex = key => learningText(locale.value,key)
 const ax=key=>assessmentText(locale.value,key)
 const enrolling = ref(false)
+const tutorPhotoFailed = ref(false)
+const tutorPhotoUrl = computed(() => props.course.tutor?.profile_photo_thumb || props.course.tutor?.profile_photo_url || null)
 const localizationCopy = computed(() => learningContentLocalization[locale.value] || learningContentLocalization.de)
 const lx = (key, values = {}) => Object.entries(values).reduce(
     (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
@@ -74,6 +76,10 @@ const ctaLabel = computed(() => {
 
 watch(firstLesson, (lesson) => {
     if (!selectedLesson.value && lesson) selectedLesson.value = lesson
+})
+
+watch(tutorPhotoUrl, () => {
+    tutorPhotoFailed.value = false
 })
 
 watch(allLessons, (lessons) => {
@@ -443,7 +449,15 @@ onMounted(async () => {
                     <article class="surface-card p-5">
                         <p class="text-xs font-semibold uppercase tracking-wide text-readable-orange">{{ t('Tutor') }}</p>
                         <div class="mt-3 flex items-center gap-3">
-                            <img v-if="course.tutor?.profile_photo_path" :src="course.tutor.profile_photo_path" :alt="course.tutor.name" loading="lazy" decoding="async" class="h-12 w-12 rounded-full object-cover">
+                            <img
+                                v-if="tutorPhotoUrl && !tutorPhotoFailed"
+                                :src="tutorPhotoUrl"
+                                :alt="course.tutor?.name || t('Tutor')"
+                                loading="lazy"
+                                decoding="async"
+                                class="h-12 w-12 rounded-full object-cover"
+                                @error="tutorPhotoFailed = true"
+                            >
                             <div v-else class="flex h-12 w-12 items-center justify-center rounded-full bg-inputBg font-bold text-primary">
                                 {{ course.tutor?.name?.slice(0, 2) || 'AI' }}
                             </div>

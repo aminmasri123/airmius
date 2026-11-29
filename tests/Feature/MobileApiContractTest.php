@@ -26,6 +26,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
@@ -280,6 +281,12 @@ class MobileApiContractTest extends TestCase
             ->assertJsonPath('data.app_footer_navigation.maximum', 5);
 
         $this->assertSame($selection, $user->fresh()->app_footer_navigation);
+
+        $this->actingAs($user->fresh())
+            ->get('/settings')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.user.app_footer_navigation', $selection));
 
         $this->patchJson('/api/v1/settings', ['app_footer_navigation' => ['profile', 'profile', 'invalid']])
             ->assertUnprocessable()

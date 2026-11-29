@@ -61,21 +61,33 @@ const showAllClubTasks = ref(queryParams.get('task_scope') === 'all')
 const clubTaskDraft = ref({ title: '', description: '', priority: 'normal', status: 'open', visibility: 'club', assignment_mode: 'single', participant_ids: [], team_id: '', due_at: '', checklist_text: '', attachment_links_text: '' })
 const clubTaskDraftFiles = ref([])
 const clubTaskComments = ref({})
-const activeWorkPanel = computed(() => new URLSearchParams(String(page.url || '').split('?')[1] || '').get('panel') === 'calendar' ? 'calendar' : 'tasks')
+const activeCockpitView = computed(() => {
+    const panel = new URLSearchParams(String(page.url || '').split('?')[1] || '').get('panel')
+
+    return ['tasks', 'calendar'].includes(panel) ? panel : 'overview'
+})
+const activeWorkPanel = computed(() => activeCockpitView.value === 'calendar' ? 'calendar' : 'tasks')
+const cockpitViews = [
+    { key: 'overview', label: 'Übersicht', icon: 'las la-th-large' },
+    { key: 'tasks', label: 'To-dos', icon: 'las la-tasks' },
+    { key: 'calendar', label: 'Kalender', icon: 'las la-calendar-alt' },
+]
 watch(() => page.url, (url) => {
     const params = new URLSearchParams(String(url || '').split('?')[1] || '')
     const clubId = Number(params.get('club_id') || 0)
     selectedClubId.value = props.clubs.find((club) => Number(club.id) === clubId)?.id || props.clubs[0]?.id || null
     showAllClubTasks.value = params.get('task_scope') === 'all'
 })
-const selectWorkPanel = (panel) => {
+const selectCockpitView = (view) => {
     const url = new URL(page.url, window.location.origin)
-    url.searchParams.set('panel', panel)
+    if (view === 'overview') url.searchParams.delete('panel')
+    else url.searchParams.set('panel', view)
     if (selectedClubId.value) url.searchParams.set('club_id', selectedClubId.value)
-    if (showAllClubTasks.value) url.searchParams.set('task_scope', 'all')
+    if (view === 'tasks' && showAllClubTasks.value) url.searchParams.set('task_scope', 'all')
     else url.searchParams.delete('task_scope')
-    router.push({ url: `${url.pathname}${url.search}${url.hash}`, preserveState: true, preserveScroll: true })
+    router.push({ url: `${url.pathname}${url.search}${url.hash}`, preserveState: true, preserveScroll: false })
 }
+const selectWorkPanel = (panel) => selectCockpitView(panel)
 const clubCalendarView = ref('week')
 const clubCalendarCursor = ref(new Date())
 
@@ -490,9 +502,15 @@ async function uploadClubTaskAttachments(task, event) {
             <div class="grid gap-5 p-5 lg:grid-cols-[1fr_340px] lg:items-end">
                 <div>
                     <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('Vereinsführung') }}</p>
-                    <h1 class="mt-2 text-2xl font-bold text-primary md:text-3xl">{{ t('Vereins-Cockpit') }}</h1>
+                    <h1 class="mt-2 text-2xl font-bold text-primary md:text-3xl">
+                        {{ activeCockpitView === 'tasks' ? t('To-dos') : activeCockpitView === 'calendar' ? t('Kalender') : t('Vereins-Cockpit') }}
+                    </h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
-                        {{ t('Alle wichtigen Vereinssignale an einem Ort: Anfragen, Beiträge, Termine, Speicher und nächste Aufgaben.') }}
+                        {{ activeCockpitView === 'tasks'
+                            ? t('Aufgaben erstellen, Verantwortliche festlegen und Fortschritt gemeinsam verfolgen.')
+                            : activeCockpitView === 'calendar'
+                                ? t('Termine und Fristen des Vereins übersichtlich planen und prüfen.')
+                                : t('Alle wichtigen Vereinssignale an einem Ort: Anfragen, Beiträge, Termine, Speicher und nächste Aufgaben.') }}
                     </p>
                 </div>
 
@@ -504,7 +522,7 @@ async function uploadClubTaskAttachments(task, event) {
                 </label>
             </div>
 
-            <div v-if="selectedClub" class="border-t border-border px-5 py-4">
+            <div v-if="selectedClub && activeCockpitView === 'overview'" class="border-t border-border px-5 py-4">
                 <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
                         <h2 class="text-lg font-bold text-primary">{{ selectedClub.name }}</h2>
@@ -546,6 +564,27 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </div>
         </section>
+
+        <nav
+            v-if="selectedClub"
+            class="surface-card sticky top-16 z-30 flex gap-2 overflow-x-auto p-2 shadow-sm"
+            :aria-label="t('Vereins-Cockpit Bereiche')"
+        >
+            <button
+                v-for="view in cockpitViews"
+                :key="view.key"
+                type="button"
+                :aria-current="activeCockpitView === view.key ? 'page' : undefined"
+                :class="[
+                    'inline-flex min-h-11 min-w-max flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold transition',
+                    activeCockpitView === view.key ? 'bg-buttonPrimary text-buttonTextPrimary shadow-sm' : 'text-secondary hover:bg-inputBg hover:text-primary',
+                ]"
+                @click="selectCockpitView(view.key)"
+            >
+                <i :class="[view.icon, 'text-lg']" aria-hidden="true"></i>
+                {{ t(view.label) }}
+            </button>
+        </nav>
 
 
         <section v-if="!selectedClub" class="surface-card overflow-hidden">
@@ -600,7 +639,7 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
-            <section v-if="onboarding" class="surface-card overflow-hidden">
+            <section v-if="activeCockpitView === 'overview' && onboarding" class="surface-card overflow-hidden">
                 <div class="grid gap-4 p-5 lg:grid-cols-[1fr_auto] lg:items-center">
                     <div>
                         <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ onboarding.title }}</p>
@@ -645,7 +684,7 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
-            <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <section v-if="activeCockpitView === 'overview'" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <article
                     v-for="card in statCards"
                     :key="card.key"
@@ -665,7 +704,7 @@ async function uploadClubTaskAttachments(task, event) {
                 </article>
             </section>
 
-            <section v-if="selectedClub.can_manage_candidates" class="border-t border-border py-5">
+            <section v-if="activeCockpitView === 'overview' && selectedClub.can_manage_candidates" class="border-t border-border py-5">
                 <div class="flex items-center justify-between gap-3">
                     <h2 class="text-lg font-bold text-primary">{{ t('Ehrenamtskandidaten') }}</h2>
                     <span class="text-sm text-secondary">{{ volunteerCandidates.length }}</span>
@@ -690,7 +729,7 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
-            <section v-if="selectedClub.can_view_finance" class="surface-card p-5">
+            <section v-if="activeCockpitView === 'overview' && selectedClub.can_view_finance" class="surface-card p-5">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div class="flex items-start gap-3">
                         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary/10 text-readable-accent">
@@ -712,7 +751,7 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
-            <section class="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+            <section v-if="activeCockpitView === 'overview'" class="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
                 <div class="surface-card p-5">
                     <div class="flex items-center justify-between gap-3">
                         <div>
@@ -766,7 +805,7 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
-            <section class="surface-card p-5">
+            <section v-if="activeCockpitView !== 'overview'" class="surface-card p-5">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
                         <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Vereins-To-dos') }}</p>

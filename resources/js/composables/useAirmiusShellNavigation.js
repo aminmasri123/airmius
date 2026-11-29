@@ -12,6 +12,7 @@ const OPERATION_PERMISSIONS = [
     'sponsors.view', 'admin.moderation.view', 'admin.settings.view', 'system.manage',
     'analytics.view', 'support.tickets', 'admin.operations.view',
 ]
+const DEFAULT_FOOTER_NAVIGATION = ['training', 'teams', 'feed', 'nutrition', 'profile']
 
 export const useAirmiusShellNavigation = () => {
     const page = usePage()
@@ -100,6 +101,66 @@ export const useAirmiusShellNavigation = () => {
             ? item('operations', 'shell.spaces.operations', 'las la-shield-alt', operationsHome.value, ['/admin'])
             : null,
     ].filter(Boolean))
+
+    const footerDestination = (key) => {
+        const destinations = {
+            training: () => item('training', 'shell.items.training', 'las la-dumbbell', route('auth.training.index'), ['/training']),
+            teams: () => item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams', '/clubs']),
+            feed: () => item('feed', 'shell.items.feed', 'las la-newspaper', route('auth.feed.index'), ['/feed']),
+            nutrition: () => item('nutrition', 'shell.items.nutrition', 'las la-apple-alt', route('auth.nutrition.index'), ['/nutrition'], null, { tab: null }),
+            profile: () => item('profile', 'Profile', 'las la-user', route('profile.show'), ['/user/profile']),
+            events: () => item('events', 'shell.items.events', 'las la-calendar-check', route('auth.events.index'), ['/events']),
+            drink: () => item('drink', 'shell.items.drink', 'las la-tint', `${route('auth.nutrition.index')}?tab=water`, ['/nutrition'], null, { tab: 'water' }),
+            courses: () => item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), ['/learning']),
+            sport_map: () => item('sport_map', 'Sportkarte', 'las la-map-marked-alt', route('auth.sport-map.index'), ['/sport-map']),
+            messages: () => can('chat.view') ? item('messages', 'shell.items.messages', 'las la-comments', route('auth.conversations.index'), ['/conversations']) : null,
+            sport_matching: () => item('sport_matching', 'shell.items.matching', 'las la-random', route('auth.sport-matching.index'), ['/sport-matching']),
+            carpool: () => can('rides.view') ? item('carpool', 'shell.items.rides', 'las la-car', route('auth.rides.index'), ['/rides']) : null,
+            files: () => can('file.index') ? item('files', 'shell.items.files', 'las la-folder', route('auth.files.index'), ['/files']) : null,
+            marketplace: () => item('marketplace', 'shell.items.marketplace', 'las la-shopping-bag', route('guest.marketplace'), ['/marketplace']),
+            settings: () => item('settings', 'shell.items.settings', 'las la-cog', route('auth.settings'), ['/settings']),
+            workspaces: () => workspaceCount.value > 1 || isPlatform.value
+                ? item('workspaces', 'shell.workspace.multiple', 'las la-layer-group', route('auth.workspaces.index'), ['/workspaces'])
+                : null,
+            coach_cockpit: () => isCoach.value
+                ? item('coach_cockpit', 'Trainer-Cockpit', 'las la-chalkboard-teacher', route('auth.trainer-cockpit.index'), ['/trainer-cockpit'])
+                : null,
+            club_cockpit: () => isClub.value && can('club-cockpit.view')
+                ? item('club_cockpit', 'shell.items.club_cockpit', 'las la-building', route('auth.club-cockpit.index'), ['/club-cockpit'], null, { panel: null })
+                : null,
+            club_todos: () => isClub.value || hasClubMembership.value
+                ? item('club_todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks&task_scope=all`, ['/club-cockpit'], null, { panel: 'tasks' })
+                : null,
+            club_calendar: () => isClub.value && can('club-cockpit.view')
+                ? item('club_calendar', 'shell.items.club_calendar', 'las la-calendar-alt', `${route('auth.club-cockpit.index')}?panel=calendar`, ['/club-cockpit'], null, { panel: 'calendar' })
+                : null,
+            sponsors: () => isSponsor.value
+                ? item('sponsors', 'shell.items.sponsors', 'las la-handshake', route('auth.sponsor-workspace.index'), ['/sponsor-cockpit'])
+                : item('sponsors', 'shell.items.sponsors', 'las la-handshake', route('guest.sponsors'), ['/sponsoren']),
+        }
+
+        return destinations[key]?.() || null
+    }
+
+    const footerNavigationItems = computed(() => {
+        const configured = page.props.auth?.user?.app_footer_navigation
+        const selected = Array.isArray(configured) ? configured : DEFAULT_FOOTER_NAVIGATION
+        const keys = [...new Set(selected)]
+        const orderedKeys = isSponsor.value
+            ? ['sponsors', ...keys.filter((key) => key !== 'sponsors')]
+            : keys
+        const resolved = orderedKeys.map(footerDestination).filter(Boolean).slice(0, 5)
+
+        for (const fallback of DEFAULT_FOOTER_NAVIGATION) {
+            if (resolved.length >= 3) break
+            if (resolved.some((destination) => destination.key === fallback)) continue
+
+            const destination = footerDestination(fallback)
+            if (destination) resolved.push(destination)
+        }
+
+        return resolved
+    })
 
     const unreadNotifications = computed(() => page.props.notificationCenter?.unread_count || 0)
     const unreadChats = computed(() => page.props.unreadChatsCount || 0)
@@ -208,6 +269,7 @@ export const useAirmiusShellNavigation = () => {
     return {
         groups,
         primarySpaces,
+        footerNavigationItems,
         roleHome,
         workspace,
         isPlatform,

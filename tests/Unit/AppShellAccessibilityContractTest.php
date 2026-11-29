@@ -17,7 +17,7 @@ class AppShellAccessibilityContractTest extends TestCase
         self::assertStringContainsString('id="main-content"', $layout);
         self::assertStringContainsString(':aria-label="$t(\'shell.navigation_label\')"', $sidebar);
         self::assertStringContainsString(':aria-label="$t(\'shell.mobile_navigation_label\')"', $mobileNavigation);
-        self::assertStringContainsString(':aria-current="space.active ? \'page\' : undefined"', $mobileNavigation);
+        self::assertStringContainsString(':aria-current="destination.active ? \'page\' : undefined"', $mobileNavigation);
         self::assertStringContainsString(':aria-label="t(\'shell.workspace.choose\')"', $workspaceSwitcher);
         self::assertStringContainsString('focus-visible:ring-2', $workspaceSwitcher);
     }

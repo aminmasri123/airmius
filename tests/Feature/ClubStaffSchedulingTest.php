@@ -11,6 +11,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Support\ClubPermissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -348,6 +349,50 @@ class ClubStaffSchedulingTest extends TestCase
             ->assertForbidden();
         $this->postJson("/api/v1/clubs/{$club->id}/staff-scheduling/assignments/{$shiftId}/signup")
             ->assertForbidden();
+    }
+
+    public function test_team_only_member_can_open_and_use_staff_shift_self_service_without_management_access(): void
+    {
+        [$manager, $club, $coach, $team] = $this->clubWithCoach();
+        $member = User::factory()->create();
+        $team->users()->attach($member->id, ['role' => 'player']);
+
+        Sanctum::actingAs($manager);
+        $shiftId = $this->postJson("/api/v1/clubs/{$club->id}/staff-scheduling/assignments", [
+            'team_id' => $team->id,
+            'starts_at' => '2026-10-25T08:00:00Z',
+            'ends_at' => '2026-10-25T11:00:00Z',
+            'role' => 'Sommerfest Aufbau',
+            'status' => 'open',
+            'visibility_scope' => 'teams',
+            'audience_team_ids' => [$team->id],
+        ])->assertCreated()->json('data.id');
+
+        $this->actingAs($member)
+            ->get(route('auth.club-staff-scheduling.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Dashboard/ClubStaffScheduling/Index')
+                ->where('clubs.0.id', $club->id)
+                ->has('managedClubs', 0));
+
+        Sanctum::actingAs($member);
+        $this->getJson("/api/v1/clubs/{$club->id}/staff-scheduling?from=2026-10-25T00:00:00Z&to=2026-10-26T00:00:00Z")
+            ->assertOk()
+            ->assertJsonPath('data.can_manage', false)
+            ->assertJsonPath('data.assignments.0.id', $shiftId);
+
+        $this->postJson("/api/v1/clubs/{$club->id}/staff-scheduling/assignments", [
+            'starts_at' => '2026-10-26T08:00:00Z',
+            'ends_at' => '2026-10-26T11:00:00Z',
+            'role' => 'Nicht erlaubt',
+            'status' => 'open',
+        ])->assertForbidden();
+
+        $this->postJson("/api/v1/clubs/{$club->id}/staff-scheduling/assignments/{$shiftId}/signup")
+            ->assertOk()
+            ->assertJsonPath('data.user_id', $member->id)
+            ->assertJsonPath('data.status', 'confirmed');
     }
 
     public function test_staff_lifecycle_enforces_roles_and_conflicts_for_substitutes(): void

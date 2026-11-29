@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\ClubStaffSchedulingService;
 use App\Support\AppNotification;
 use App\Support\ClubPermissions;
+use App\Support\ClubStaffSchedulingAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -1090,18 +1091,9 @@ class ClubStaffSchedulingController extends Controller
 
     private function clubHasActiveUser(Club $club, int $userId): bool
     {
-        return (int) $club->owner_id === $userId
-            || $club->users()
-                ->where('users.id', $userId)
-                ->where(fn ($query) => $query
-                    ->whereNull('club_user.membership_status')
-                    ->orWhere('club_user.membership_status', 'active'))
-                ->exists()
-            || ClubExternalMember::query()
-                ->where('club_id', $club->id)
-                ->where('linked_user_id', $userId)
-                ->where('membership_status', 'active')
-                ->exists();
+        $user = User::query()->find($userId);
+
+        return $user && ClubStaffSchedulingAccess::canView($club, $user);
     }
 
     private function conflictResponse(array $conflicts)
