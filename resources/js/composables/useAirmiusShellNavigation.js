@@ -108,7 +108,7 @@ export const useAirmiusShellNavigation = () => {
             teams: () => item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams', '/clubs']),
             feed: () => item('feed', 'shell.items.feed', 'las la-newspaper', route('auth.feed.index'), ['/feed']),
             nutrition: () => item('nutrition', 'shell.items.nutrition', 'las la-apple-alt', route('auth.nutrition.index'), ['/nutrition'], null, { tab: null }),
-            profile: () => item('profile', 'Profile', 'las la-user', route('profile.show'), ['/user/profile']),
+            profile: () => item('profile', 'shell.items.profile', 'las la-user', route('profile.show'), ['/user/profile']),
             events: () => item('events', 'shell.items.events', 'las la-calendar-check', route('auth.events.index'), ['/events']),
             drink: () => item('drink', 'shell.items.drink', 'las la-tint', `${route('auth.nutrition.index')}?tab=water`, ['/nutrition'], null, { tab: 'water' }),
             courses: () => item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), ['/learning']),
