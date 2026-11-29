@@ -867,7 +867,7 @@ const rejectRecommendation = (recommendation) => {
                                             <div class="flex flex-wrap items-center gap-2 text-xs text-secondary">
                                                 <Link v-if="post.team" :href="route('auth.teams.show', post.team.id)" class="font-semibold text-primary hover:underline">{{ post.team.name }}</Link>
                                                 <Link v-else-if="post.club" :href="route('auth.clubs.show', post.club.id)" class="font-semibold text-primary hover:underline">{{ post.club.name }}</Link>
-                                                <span v-else>Public</span><span>·</span><span>{{ formatDate(post.created_at) }}</span>
+                                                <span v-else>{{ t('feed.visibility.public') }}</span><span>·</span><span>{{ formatDate(post.created_at) }}</span>
                                             </div>
                                         </div>
                                     </div>
