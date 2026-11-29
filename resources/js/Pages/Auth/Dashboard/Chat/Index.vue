@@ -7,6 +7,7 @@ import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { sortChats } from '@/Utils/chatMute'
 
 const { t, locale } = useI18n()
 const tx = (key, params = {}) => t(key, params)
@@ -248,7 +249,7 @@ const conversationsByType = computed(() => {
 const filteredConversations = computed(() => {
     const search = conversationSearch.value.trim().toLowerCase()
 
-    return props.conversations.filter((conversation) => {
+    return sortChats(props.conversations, authUser?.id, muteClock.value).filter((conversation) => {
         const matchesFilter = activeConversationFilter.value === 'all'
             || (activeConversationFilter.value === 'unread' && conversation.unread_count > 0)
             || conversation.type === activeConversationFilter.value
@@ -1377,13 +1378,13 @@ onUnmounted(() => {
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="flex items-start justify-between gap-2">
-                                <h2 class="truncate text-sm font-semibold">{{ titleFor(conversation) }}
-                                    <i v-if="isConversationMuted(conversation)" class="las la-bell-slash ml-1" role="img" :aria-label="tx('chat.muted')" :title="tx('chat.ui.muted_notice')"></i>
-                                </h2>
+                                <h2 class="min-w-0 truncate text-sm font-semibold">{{ titleFor(conversation) }}</h2>
                                 <div class="flex shrink-0 items-center gap-2">
+                                    <i v-if="isConversationMuted(conversation)" class="las la-bell-slash shrink-0" role="img" :aria-label="tx('chat.muted')" :title="tx('chat.ui.muted_notice')"></i>
                                     <span
                                         v-if="conversation.unread_count"
-                                        class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold text-white"
+                                        class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                        :class="isConversationMuted(conversation) ? 'bg-gray-200 text-gray-700' : 'bg-error text-white'"
                                     >
                                         {{ conversation.unread_count > 99 ? '99+' : conversation.unread_count }}
                                     </span>

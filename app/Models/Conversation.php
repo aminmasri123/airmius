@@ -43,7 +43,7 @@ class Conversation extends Model
     {
         return $this->belongsToMany(User::class, 'conversation_users')
             ->using(ConversationMembership::class)
-            ->withPivot('role', 'joined_at', 'muted_until', 'cleared_at', 'cleared_message_id');
+            ->withPivot('role', 'joined_at', 'muted_until', 'mute_sort_at', 'cleared_at', 'cleared_message_id');
     }
 
     public function scopeVisibleToUser(Builder $query, int $userId): Builder

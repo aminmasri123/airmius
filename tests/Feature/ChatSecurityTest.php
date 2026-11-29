@@ -461,6 +461,23 @@ class ChatSecurityTest extends TestCase
         }
     }
 
+    public function test_mute_sort_position_survives_new_messages_and_extension(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $user = User::factory()->create();
+        $conversation = Conversation::create(['type' => 'group', 'owner_id' => $user->id]);
+        $conversation->users()->attach($user->id);
+        $original = $conversation->created_at;
+        $this->actingAs($user)->put(route('auth.conversations.mute', $conversation), ['minutes' => 60])->assertRedirect();
+        $this->travel(5)->minutes();
+        Message::create(['conversation_id' => $conversation->id, 'sender_id' => $user->id, 'message' => 'New', 'status' => 'sent']);
+        $this->put(route('auth.conversations.mute', $conversation), ['minutes' => 480])->assertRedirect();
+        $this->assertTrue($conversation->users()->find($user->id)->pivot->mute_sort_at->equalTo($original));
+        $this->put(route('auth.conversations.mute', $conversation), ['minutes' => 0])->assertRedirect();
+        $this->assertNull($conversation->users()->find($user->id)->pivot->mute_sort_at);
+        $this->travelBack();
+    }
+
     public function test_group_owner_invites_member_instead_of_directly_adding_them(): void
     {
         $owner = User::factory()->create();
