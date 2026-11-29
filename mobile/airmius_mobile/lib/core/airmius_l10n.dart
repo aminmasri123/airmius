@@ -12044,8 +12044,7 @@ final _membershipActionsAr = {
   'membership.invitationFailed': 'تعذر إرسال الدعوة',
   'membership.invitationSent': 'تم إرسال الدعوة.',
   'membership.invoice': 'فاتورة',
-  'membership.invoiceCreated':
-      'تم إنشاء الفاتورة. يستمر الإرسال في الخلفية.',
+  'membership.invoiceCreated': 'تم إنشاء الفاتورة. يستمر الإرسال في الخلفية.',
   'membership.invoiceCreateFailed': 'لم يتم إنشاء الفاتورة',
   'membership.invoiceCreatedPaymentFailed':
       'تم إنشاء الفاتورة – لم يتم تسجيل الدفعة',
@@ -14521,6 +14520,13 @@ final _profileAr = {
 };
 
 const _chatDe = {
+  'chat_request.more': "Weitere laden",
+  'chat_request.title': "Nachrichtenanfragen",
+  'chat_request.accept': "Annehmen",
+  'chat_request.decline': "Ablehnen",
+  'chat_request.hint':
+      "Vor der Annahme ist nur eine Textnachricht möglich. Keine Dateien oder Lesebestätigungen.",
+  'chat_request.declined': "Diese Nachrichtenanfrage wurde abgelehnt.",
   'chat.title': 'Chat',
   'chat.createFailed': 'Der Chat konnte nicht erstellt werden.',
   'chat.newConversation': 'Neue Konversation',
@@ -14668,6 +14674,13 @@ const _chatDe = {
 
 final _chatEn = {
   ..._chatDe,
+  'chat_request.more': "Load more",
+  'chat_request.title': "Message requests",
+  'chat_request.accept': "Accept",
+  'chat_request.decline': "Decline",
+  'chat_request.hint':
+      "Only one text message is allowed before acceptance. No files or read receipts.",
+  'chat_request.declined': "This message request was declined.",
   'chat.title': 'Chat',
   'chat.createFailed': 'The chat could not be created.',
   'chat.newConversation': 'New conversation',
@@ -14813,6 +14826,13 @@ final _chatEn = {
 
 final _chatFr = {
   ..._chatEn,
+  'chat_request.more': "Charger plus",
+  'chat_request.title': "Demandes de message",
+  'chat_request.accept': "Accepter",
+  'chat_request.decline': "Refuser",
+  'chat_request.hint':
+      "Un seul message texte est autorisé avant acceptation. Aucun fichier ni accusé de lecture.",
+  'chat_request.declined': "Cette demande de message a été refusée.",
   'chat.title': 'Discussion',
   'chat.createFailed': 'Impossible de créer la discussion.',
   'chat.newConversation': 'Nouvelle conversation',
@@ -14958,6 +14978,13 @@ final _chatFr = {
 
 final _chatAr = {
   ..._chatEn,
+  'chat_request.more': "تحميل المزيد",
+  'chat_request.title': "طلبات الرسائل",
+  'chat_request.accept': "قبول",
+  'chat_request.decline': "رفض",
+  'chat_request.hint':
+      "يسمح برسالة نصية واحدة قبل القبول، دون ملفات أو إيصالات قراءة.",
+  'chat_request.declined': "تم رفض طلب الرسالة.",
   'chat.title': 'الدردشة',
   'chat.createFailed': 'تعذر إنشاء الدردشة.',
   'chat.newConversation': 'محادثة جديدة',

@@ -26,10 +26,14 @@ class ChatService
         abort_if($first->id === $second->id, 422, 'Ein Direktchat benötigt zwei verschiedene Personen.');
 
         return DB::transaction(function () use ($first, $second, $clubId) {
+            abort_unless($second->allowsDirectMessagesFrom($first), 403, __('server.chat.direct_messages_forbidden'));
+            // Stable lock order serializes simultaneous requests from either participant.
+            User::whereIn('id', [$first->id, $second->id])->orderBy('id')->lockForUpdate()->get();
             $conversation = Conversation::query()
                 ->where('type', 'direct')
                 ->whereHas('users', fn ($query) => $query->where('users.id', $first->id))
                 ->whereHas('users', fn ($query) => $query->where('users.id', $second->id))
+                ->lockForUpdate()
                 ->first();
 
             if (! $conversation) {
@@ -37,6 +41,10 @@ class ChatService
                     'type' => 'direct',
                     'club_id' => $clubId,
                 ]);
+                $conversation->forceFill([
+                    'request_sender_id' => $first->id,
+                    'request_status' => $second->isFriendsWith($first) ? 'accepted' : 'pending',
+                ])->save();
                 $conversation->users()->attach([
                     $first->id => ['joined_at' => now()],
                     $second->id => ['joined_at' => now()],
@@ -52,6 +60,19 @@ class ChatService
     public function sendMessage($user, $conversationId, ?string $text, array $attachments = [])
     {
         return DB::transaction(function () use ($user, $conversationId, $text, $attachments) {
+            $conversation = Conversation::whereKey($conversationId)->lockForUpdate()->firstOrFail();
+            abort_unless($conversation->canSendMessages((int) $user->id), 403, __('server.chat.request_wait'));
+            if ($conversation->request_status === 'pending') {
+                // A locking read also sees messages committed after an outer transaction began.
+                abort_if($conversation->messages()->withTrashed()->lockForUpdate()->first(), 403, __('server.chat.request_wait'));
+            }
+            if ($conversation->type === 'direct') {
+                $recipient = $conversation->users()->where('users.id', '!=', $user->id)->first();
+                abort_unless($recipient?->allowsDirectMessagesFrom($user), 403, __('server.chat.direct_messages_forbidden'));
+                if ($conversation->request_status === 'pending' && ($attachments || ! filled($text))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['message' => __('server.chat.request_text_only')]);
+                }
+            }
             $message = Message::create([
                 'conversation_id' => $conversationId,
                 'sender_id' => $user->id,
@@ -83,13 +104,17 @@ class ChatService
                 $message->attachments()->create(['file_id' => $file->id]);
             }
 
-            $message->conversation
-                ->users()
-                ->where('users.id', '!=', $user->id)
-                ->pluck('users.id')
-                ->each(fn ($recipientId) => $message->receipts()->create([
-                    'user_id' => $recipientId,
-                ]));
+            if ($conversation->request_status !== 'pending') {
+                $conversation->users()->where('users.id', '!=', $user->id)->pluck('users.id')
+                    ->each(fn ($recipientId) => $message->receipts()->create(['user_id' => $recipientId]));
+            } else {
+                \App\Support\AppNotification::sendLocalized($recipient, 'chat.message',
+                    'server.chat.request_title', 'server.chat.request_wait', [], [
+                        'url' => route('auth.conversations.index', ['conversation' => $conversation->id]),
+                        'conversation_id' => $conversation->id,
+                        'actor_id' => $user->id,
+                    ], ['dedupe_key' => 'chat-request:'.$conversation->id]);
+            }
 
             $message->load(['sender', 'receipts', 'attachments.file', 'reactions.user']);
 
@@ -98,7 +123,7 @@ class ChatService
                 broadcast(new ChatConversationUpdated(
                     $conversation,
                     'message.sent',
-                    $message->receipts->pluck('user_id')->push($user->id)->all()
+                    $conversation->users()->pluck('users.id')->all()
                 ))->toOthers();
             });
 
@@ -108,6 +133,7 @@ class ChatService
 
     public function scheduleMessage(User $user, Conversation $conversation, string $text, Carbon $scheduledAt): Message
     {
+        abort_if($conversation->request_status !== 'accepted', 403, __('server.chat.request_wait'));
         return Message::create([
             'conversation_id' => $conversation->id,
             'sender_id' => $user->id,

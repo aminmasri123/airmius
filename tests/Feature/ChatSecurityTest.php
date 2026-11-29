@@ -252,9 +252,8 @@ class ChatSecurityTest extends TestCase
             'sender_id' => $actor->id,
             'message' => 'Direktnachricht aus Web.',
         ]);
-        $this->assertDatabaseHas('message_receipts', [
-            'user_id' => $recipient->id,
-        ]);
+        $this->assertSame('pending', $direct->request_status);
+        $this->assertDatabaseCount('message_receipts', 0);
 
         $this->actingAs($actor)
             ->post(route('auth.conversations.store'), [

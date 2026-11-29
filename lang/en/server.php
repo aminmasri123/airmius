@@ -142,6 +142,9 @@ return [
         'monthly_limit_reached' => 'A free account can create two events per month. You have reached this month\'s limit.',
     ],
     'chat' => [
+        'request_wait' => "Only one text message is allowed before acceptance. No files or read receipts.",
+        'request_text_only' => "Only one text message is allowed before acceptance. No files or read receipts.",
+        'request_title' => "Message requests",
         'notifications' => [
             'message_title' => 'New message from :sender',
             'attachment' => 'File attachment',

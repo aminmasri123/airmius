@@ -142,6 +142,9 @@ return [
         'monthly_limit_reached' => 'Un compte gratuit peut créer deux événements par mois. La limite mensuelle est atteinte.',
     ],
     'chat' => [
+        'request_wait' => "Un seul message texte est autorisé avant acceptation. Aucun fichier ni accusé de lecture.",
+        'request_text_only' => "Un seul message texte est autorisé avant acceptation. Aucun fichier ni accusé de lecture.",
+        'request_title' => "Demandes de message",
         'notifications' => [
             'message_title' => 'Nouveau message de :sender',
             'attachment' => 'Pièce jointe',

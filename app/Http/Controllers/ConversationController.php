@@ -116,20 +116,8 @@ class ConversationController extends Controller
 
             abort_unless($recipient->allowsDirectMessagesFrom($request->user()), 403, __('server.chat.direct_messages_forbidden'));
 
-            $conversation = Conversation::query()
-                ->where('type', 'direct')
-                ->whereHas('users', fn ($query) => $query->where('users.id', auth()->id()))
-                ->whereHas('users', fn ($query) => $query->where('users.id', $recipient->id))
-                ->first();
-
-            if (! $conversation) {
-                $conversation = Conversation::create([
-                    'type' => 'direct',
-                    'club_id' => $data['club_id'] ?? null,
-                    'scheduled_at' => $scheduledAt,
-                ]);
-                $conversation->users()->attach($participantIds, ['joined_at' => now()]);
-            } elseif ($scheduledAt) {
+            $conversation = $this->chatService->findOrCreateDirectConversation($request->user(), $recipient, $data['club_id'] ?? null);
+            if ($scheduledAt && $conversation->request_status === 'accepted') {
                 $conversation->forceFill(['scheduled_at' => $scheduledAt])->save();
             }
         } else {
@@ -194,6 +182,9 @@ class ConversationController extends Controller
     public function typing(Request $request, Conversation $conversation)
     {
         abort_unless($conversation->users()->where('users.id', auth()->id())->exists(), 403);
+        if ($conversation->request_status !== 'accepted') {
+            return response()->json(['data' => ['typing_users' => []]]);
+        }
 
         $data = $request->validate([
             'typing' => ['nullable', 'boolean'],

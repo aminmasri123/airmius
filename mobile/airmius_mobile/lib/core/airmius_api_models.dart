@@ -3381,6 +3381,8 @@ class AirmiusConversation {
     this.canManageRoles = false,
     this.canDeleteGroup = false,
     this.canSendMessages = true,
+    this.requestStatus = 'accepted',
+    this.canRespondToRequest = false,
   });
 
   factory AirmiusConversation.fromJson(JsonMap json) {
@@ -3442,7 +3444,11 @@ class AirmiusConversation {
       canDeleteGroup: json['permissions'] is JsonMap
           ? _bool((json['permissions'] as JsonMap)['can_delete_group'])
           : false,
-      canSendMessages: json['permissions'] is JsonMap
+      requestStatus: _string(json['request_status'], fallback: 'accepted'),
+      canRespondToRequest: json['can_respond_to_request'] == true,
+      canSendMessages: json.containsKey('can_send_messages')
+          ? _bool(json['can_send_messages'])
+          : json['permissions'] is JsonMap
           ? (json['permissions'] as JsonMap).containsKey('can_send_messages')
                 ? _bool((json['permissions'] as JsonMap)['can_send_messages'])
                 : true
@@ -3514,6 +3520,9 @@ class AirmiusConversation {
   final bool canManageRoles;
   final bool canDeleteGroup;
   final bool canSendMessages;
+  final String requestStatus;
+  final bool canRespondToRequest;
+  bool get isMessageRequest => requestStatus != 'accepted';
 }
 
 class AirmiusMessage {

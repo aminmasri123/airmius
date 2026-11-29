@@ -24,6 +24,8 @@ class ConversationsCenterScreen extends StatefulWidget {
 class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
   String _query = '';
   String _filter = 'all';
+  int _requestCount = 0;
+  bool _loadingMore = false;
   bool _conversationsLoaded = false;
   late Future<AirmiusPage<AirmiusConversation>> _conversationsFuture;
   late Future<JsonMap> _invitationsFuture;
@@ -46,10 +48,50 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
     _invitationsFuture = _loadInvitations();
   }
 
-  Future<AirmiusPage<AirmiusConversation>> _loadConversations() {
-    return AirmiusServicesScope.of(
-      context,
-    ).repositories.conversations.conversations();
+  Future<AirmiusPage<AirmiusConversation>> _loadConversations({
+    int page = 1,
+  }) async {
+    final services = AirmiusServicesScope.of(context);
+    final client = services.clientForSession(services.authState.session);
+    final json = await client.conversations(
+      page: page,
+      requests: _filter == 'requests',
+    );
+    final meta = json['meta'];
+    if (meta is JsonMap) {
+      _requestCount = (meta['request_count'] as num?)?.toInt() ?? 0;
+    }
+    return AirmiusPage<AirmiusConversation>.fromJson(
+      json,
+      AirmiusConversation.fromJson,
+    );
+  }
+
+  Future<void> _loadMore(AirmiusPage<AirmiusConversation> previous) async {
+    if (_loadingMore) return;
+    setState(() => _loadingMore = true);
+    final filter = _filter;
+    try {
+      final next = await _loadConversations(page: previous.currentPage + 1);
+      if (!mounted || filter != _filter) return;
+      setState(
+        () => _conversationsFuture = Future.value(
+          AirmiusPage<AirmiusConversation>(
+            items: [...previous.items, ...next.items],
+            currentPage: next.currentPage,
+            lastPage: next.lastPage,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_t('messages.error'))));
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   Future<JsonMap> _loadInvitations() {
@@ -199,7 +241,10 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
               snapshot.data?.items ?? const <AirmiusConversation>[];
           final normalized = _query.trim().toLowerCase();
           final conversations = allConversations.where((item) {
-            final matchesFilter = _filter == 'all' ||
+            if (_filter != 'requests' && item.isMessageRequest) return false;
+            final matchesFilter =
+                (_filter == 'requests' && item.isMessageRequest) ||
+                _filter == 'all' ||
                 (_filter == 'unread' && item.unreadCount > 0) ||
                 _typeKey(item.kind) == _filter;
             final title = item.titleForViewer(currentUserId).toLowerCase();
@@ -211,6 +256,7 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
             return matchesFilter && matchesSearch;
           }).toList();
           final counts = {
+            'requests': _requestCount,
             'unread': allConversations
                 .where((item) => item.unreadCount > 0)
                 .length,
@@ -247,6 +293,14 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
                     );
                   },
                 ),
+                if (snapshot.data != null &&
+                    snapshot.data!.currentPage < snapshot.data!.lastPage)
+                  TextButton(
+                    onPressed: _loadingMore
+                        ? null
+                        : () => _loadMore(snapshot.data!),
+                    child: Text(_t('chat_request.more')),
+                  ),
                 _ChatListPanel(
                   onRead: _reload,
                   conversations: conversations,
@@ -254,7 +308,10 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
                   allConversationsCount: allConversations.length,
                   counts: counts,
                   activeFilter: _filter,
-                  onFilterChanged: (value) => setState(() => _filter = value),
+                  onFilterChanged: (value) {
+                    setState(() => _filter = value);
+                    _reload();
+                  },
                   onSearchChanged: (value) => setState(() => _query = value),
                   onNewConversation: () => Navigator.push(
                     context,
@@ -438,6 +495,14 @@ class _ChatListPanel extends StatelessWidget {
                   child: Row(
                     children: [
                       _FilterButton(
+                        icon: Icons.mark_email_unread_outlined,
+                        label: t('chat_request.title'),
+                        count: counts['requests'] ?? 0,
+                        active: activeFilter == 'requests',
+                        onTap: () => onFilterChanged('requests'),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterButton(
                         icon: Icons.inbox_outlined,
                         label: t('chat.all'),
                         count: allConversationsCount,
@@ -593,7 +658,11 @@ class _FilterButton extends StatelessWidget {
 }
 
 class _ConversationCard extends StatelessWidget {
-  const _ConversationCard({required this.conversation, this.currentUserId, required this.onRead});
+  const _ConversationCard({
+    required this.conversation,
+    this.currentUserId,
+    required this.onRead,
+  });
 
   final VoidCallback onRead;
 

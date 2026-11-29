@@ -10,6 +10,8 @@ class Conversation extends Model
 {
     use HasFactory;
 
+    protected $attributes = ['request_status' => 'accepted'];
+
     protected static function booted(): void
     {
         static::creating(function (Conversation $conversation) {
@@ -45,7 +47,9 @@ class Conversation extends Model
 
     public function scopeVisibleToUser(Builder $query, int $userId): Builder
     {
-        return $query->whereExists(function ($membership) use ($userId) {
+        return $query->where(function ($visible) use ($userId) {
+            $visible->where('request_status', '!=', 'declined')->orWhere('request_sender_id', $userId);
+        })->whereExists(function ($membership) use ($userId) {
             $membership->selectRaw('1')
                 ->from('conversation_users as visible_membership')
                 ->whereColumn('visible_membership.conversation_id', 'conversations.id')
@@ -120,6 +124,13 @@ class Conversation extends Model
 
     public function canSendMessages(int $userId): bool
     {
+        if ($this->type === 'direct' && $this->request_status === 'declined') {
+            return false;
+        }
+        if ($this->type === 'direct' && $this->request_status === 'pending') {
+            return (int) $this->request_sender_id === $userId
+                && ! $this->messages()->withTrashed()->exists();
+        }
         if ($this->type !== 'group' || $this->posting_policy !== self::POSTING_MANAGEMENT) {
             return true;
         }

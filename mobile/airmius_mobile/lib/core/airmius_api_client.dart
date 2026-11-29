@@ -1025,26 +1025,31 @@ class AirmiusApiClient {
       path = '/api/v1/clubs/$clubId/service-hour-records';
     } else if (resource == 'service-hour-exemptions') {
       path = '/api/v1/clubs/$clubId/service-hour-exemptions';
-    } else if (RegExp(r'^service-hour-requirements/\d+/lock$')
-        .hasMatch(resource)) {
+    } else if (RegExp(
+      r'^service-hour-requirements/\d+/lock$',
+    ).hasMatch(resource)) {
       final requirementId = resource.split('/')[1];
       path =
           '/api/v1/clubs/$clubId/service-hour-requirements/$requirementId/lock';
-    } else if (RegExp(r'^service-hour-records/\d+/confirm$')
-        .hasMatch(resource)) {
+    } else if (RegExp(
+      r'^service-hour-records/\d+/confirm$',
+    ).hasMatch(resource)) {
       final recordId = resource.split('/')[1];
       path = '/api/v1/clubs/$clubId/service-hour-records/$recordId/confirm';
-    } else if (RegExp(r'^service-hour-records/\d+/unconfirm$')
-        .hasMatch(resource)) {
+    } else if (RegExp(
+      r'^service-hour-records/\d+/unconfirm$',
+    ).hasMatch(resource)) {
       final recordId = resource.split('/')[1];
       path = '/api/v1/clubs/$clubId/service-hour-records/$recordId/unconfirm';
-    } else if (RegExp(r'^service-hour-records/\d+/member-response$')
-        .hasMatch(resource)) {
+    } else if (RegExp(
+      r'^service-hour-records/\d+/member-response$',
+    ).hasMatch(resource)) {
       final recordId = resource.split('/')[1];
       path =
           '/api/v1/clubs/$clubId/service-hour-records/$recordId/member-response';
-    } else if (RegExp(r'^service-hour-records/\d+/corrections$')
-        .hasMatch(resource)) {
+    } else if (RegExp(
+      r'^service-hour-records/\d+/corrections$',
+    ).hasMatch(resource)) {
       final recordId = resource.split('/')[1];
       path = '/api/v1/clubs/$clubId/service-hour-records/$recordId/corrections';
     } else {
@@ -2526,10 +2531,18 @@ class AirmiusApiClient {
   Future<AirmiusJson> deleteNotification(int notificationId) =>
       _json('DELETE', '/api/v1/notifications/$notificationId');
 
-  Future<AirmiusJson> conversations({int page = 1, int? teamId}) => _json(
+  Future<AirmiusJson> conversations({
+    int page = 1,
+    int? teamId,
+    bool? requests,
+  }) => _json(
     'GET',
     '/api/v1/chat/conversations',
-    query: {'page': '$page', if (teamId != null) 'team_id': '$teamId'},
+    query: {
+      'page': '$page',
+      if (teamId != null) 'team_id': '$teamId',
+      if (requests != null) 'requests': requests ? '1' : '0',
+    },
   );
 
   Future<AirmiusJson> sportMatchings({
@@ -2817,6 +2830,15 @@ class AirmiusApiClient {
   Future<AirmiusJson> acceptConversationInvitation(int invitationId) => _json(
     'POST',
     '/api/v1/chat/conversation-invitations/$invitationId/accept',
+  );
+
+  Future<AirmiusJson> respondToMessageRequest(
+    int conversationId,
+    String decision,
+  ) => _json(
+    'POST',
+    '/api/v1/chat/conversations/$conversationId/request',
+    body: {'decision': decision},
   );
 
   Future<AirmiusJson> conversationInvitations() =>

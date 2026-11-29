@@ -1109,7 +1109,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('/chat/conversations', [ChatController::class, 'index'])->name('chat.conversations.index');
         Route::get('/chat/conversation-invitations', [ChatController::class, 'invitations'])->name('chat.conversation-invitations.index');
-        Route::post('/chat/conversations', [ChatController::class, 'store'])->middleware('throttle:chat-messages')->name('chat.conversations.store');
+        Route::post('/chat/conversations/{conversation}/request', [\App\Http\Controllers\DirectMessageRequestController::class, 'update'])->middleware('throttle:chat-messages')->name('chat.requests.update');
+    Route::post('/chat/conversations', [ChatController::class, 'store'])->middleware('throttle:chat-messages')->name('chat.conversations.store');
         Route::get('/chat/conversations/{conversation}', [ChatController::class, 'show'])->name('chat.conversations.show');
         Route::put('/chat/conversations/{conversation}', [ChatController::class, 'updateConversation'])->name('chat.conversations.update');
         Route::put('/chat/conversations/{conversation}/mute', [ChatController::class, 'muteConversation'])->name('chat.conversations.mute');

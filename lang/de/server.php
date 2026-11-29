@@ -142,6 +142,9 @@ return [
         'monthly_limit_reached' => 'Im kostenlosen Konto kannst du zwei Events pro Monat erstellen. Dein Monatslimit ist erreicht.',
     ],
     'chat' => [
+        'request_wait' => "Vor der Annahme ist nur eine Textnachricht möglich. Keine Dateien oder Lesebestätigungen.",
+        'request_text_only' => "Vor der Annahme ist nur eine Textnachricht möglich. Keine Dateien oder Lesebestätigungen.",
+        'request_title' => "Nachrichtenanfragen",
         'notifications' => [
             'message_title' => 'Neue Nachricht von :sender',
             'attachment' => 'Dateianhang',

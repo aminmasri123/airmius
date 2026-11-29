@@ -1,4 +1,5 @@
 <script setup>
+import ChatMessageRequestPanel from '@/Components/Chat/ChatMessageRequestPanel.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import AppButton from '@/Components/UI/AppButton.vue'
 import AppEmptyState from '@/Components/UI/AppEmptyState.vue'
@@ -89,7 +90,15 @@ let typingStopTimeout = null
 let realtimeRefreshTimeout = null
 let messageSearchTimeout = null
 
+const isMessageRequest = (conversation) => conversation?.type === 'direct' && conversation.request_status && conversation.request_status !== 'accepted'
+const requestBusy = ref(false)
+const respondToRequest = (decision) => {
+    if (requestBusy.value) return
+    requestBusy.value = true
+    router.post(route('auth.chat.requests.update', props.selectedConversation.id), { decision }, { preserveScroll: true, onFinish: () => { requestBusy.value = false } })
+}
 const conversationFilters = [
+    { key: 'requests', label: tx('chat_request.title'), icon: 'las la-envelope-open' },
     { key: 'all', label: tx('chat.filters.all'), icon: 'las la-inbox' },
     { key: 'unread', label: tx('chat.filters.unread'), icon: 'las la-envelope' },
     { key: 'direct', label: tx('chat.filters.direct'), icon: 'las la-user' },
@@ -230,6 +239,7 @@ const conversationsByType = computed(() => {
         return result
     }, {})
 
+    counts.requests = props.conversations.filter(isMessageRequest).length
     counts.unread = props.conversations.filter((conversation) => conversation.unread_count > 0).length
     return counts
 })
@@ -242,7 +252,9 @@ const filteredConversations = computed(() => {
             || (activeConversationFilter.value === 'unread' && conversation.unread_count > 0)
             || conversation.type === activeConversationFilter.value
 
-        if (!matchesFilter) return false
+        if (activeConversationFilter.value === 'requests') {
+            if (!isMessageRequest(conversation)) return false
+        } else if (isMessageRequest(conversation) || !matchesFilter) return false
         if (!search) return true
 
         const haystack = [
@@ -317,6 +329,12 @@ const canManageSelectedMembers = computed(() => {
         && ['owner', 'moderator'].includes(currentGroupRole.value)
 })
 const canWriteSelectedConversation = computed(() => {
+    if (isMessageRequest(props.selectedConversation)) {
+        return props.selectedConversation.request_status === 'pending'
+            && isCurrentUser(props.selectedConversation.request_sender_id)
+            && !(props.selectedConversation.messages || []).length
+            && !optimisticMessages.value.some((message) => message.local_status !== 'failed')
+    }
     return props.selectedConversation?.type !== 'group'
         || props.selectedConversation?.posting_policy !== 'management'
         || ['owner', 'moderator'].includes(currentGroupRole.value)
@@ -1762,6 +1780,7 @@ onUnmounted(() => {
                     </div>
                 </div>
 
+                <ChatMessageRequestPanel v-if="isMessageRequest(selectedConversation)" :status="selectedConversation.request_status" :incoming="!isCurrentUser(selectedConversation.request_sender_id)" :busy="requestBusy" @respond="respondToRequest" />
                 <form v-if="selectedConversation && canWriteSelectedConversation" class="border-t border-border p-3 sm:p-4" @submit.prevent="sendMessage">
                     <AppLoadingState
                         v-if="messageForm.processing"
@@ -1786,7 +1805,7 @@ onUnmounted(() => {
                             @keydown.enter.exact.prevent="sendMessage"
                             @input="announceTyping"
                         />
-                <label class="flex cursor-pointer items-center rounded-lg border border-border px-3 py-2 text-primary hover:bg-inputBg">
+                        <label v-if="!isMessageRequest(selectedConversation)" class="flex cursor-pointer items-center rounded-lg border border-border px-3 py-2 text-primary hover:bg-inputBg">
                             <span class="sr-only">{{ tx('chat.file') }}</span>
                             <i class="las la-paperclip text-xl"></i>
                             <input ref="attachmentInput" type="file" multiple class="hidden" @change="onAttachmentChange">
@@ -1804,12 +1823,12 @@ onUnmounted(() => {
                     </div>
                 </form>
 
-                <div v-else-if="selectedConversation" class="border-t border-border bg-inputBg px-4 py-4 text-center">
+                <div v-else-if="selectedConversation && !isMessageRequest(selectedConversation)" class="border-t border-border bg-inputBg px-4 py-4 text-center">
                     <p class="text-sm font-medium text-primary">{{ tx('chat.ui.posting_restricted') }}</p>
                     <p class="mt-1 text-xs text-secondary">{{ tx('chat.ui.posting_restricted_hint') }}</p>
                 </div>
 
-                <div v-else class="flex min-h-0 flex-1 items-center justify-center p-8 text-center">
+                <div v-else-if="!selectedConversation" class="flex min-h-0 flex-1 items-center justify-center p-8 text-center">
                     <div class="max-w-sm">
                         <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-inputBg text-primary">
                             <i class="las la-user-lock text-3xl"></i>

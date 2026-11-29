@@ -1,4 +1,5 @@
 {
+  "chat_request": {"more":"Charger plus","title":"Demandes de message","accept":"Accepter","decline":"Refuser","hint":"Un seul message texte est autorisé avant acceptation. Aucun fichier ni accusé de lecture.","declined":"Cette demande de message a été refusée."},
   "post_boost": { "sponsored": "Sponsorisé", "open_original": "Ouvrir la publication originale", "action": "Promouvoir la publication" },
   "marketplace.bulk.selectPage": "Tout sélectionner sur cette page",
   "marketplace.bulk.selected": "{count} sélectionnés",

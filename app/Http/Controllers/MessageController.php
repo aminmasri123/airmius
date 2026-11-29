@@ -61,7 +61,7 @@ class MessageController extends Controller
             ->where('users.id', '!=', auth()->id())
             ->get()
             ->each(function ($recipient) use ($conversation, $message) {
-                if ($this->recipientHasMutedConversation($recipient)) {
+                if ($conversation->request_status === 'pending' || $this->recipientHasMutedConversation($recipient)) {
                     return;
                 }
 
@@ -185,6 +185,7 @@ class MessageController extends Controller
 
     public function react(Request $request, Message $message)
     {
+        abort_if($message->conversation->request_status !== 'accepted', 403);
         abort_unless($this->canAccessMessage($message, auth()->id()), 403);
 
         $data = $request->validate([

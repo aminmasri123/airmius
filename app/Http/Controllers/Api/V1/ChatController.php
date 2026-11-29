@@ -63,6 +63,9 @@ class ChatController extends Controller
             ])
             ->orderByDesc('conversations.updated_at');
 
+        if ($request->has('requests')) {
+            $conversationsQuery->where('request_status', $request->boolean('requests') ? '!=' : '=', 'accepted');
+        }
         if ($request->filled('team_id')) {
             $conversationsQuery->where(
                 'conversations.team_id',
@@ -88,7 +91,9 @@ class ChatController extends Controller
 
         return ResourceReadCache::render(
             $request,
-            fn () => ConversationResource::collection($conversations)->toResponse($request),
+            fn () => ConversationResource::collection($conversations)->additional([
+                'meta' => ['request_count' => $request->user()->conversations()->visibleToUser($userId)->where('request_status', 'pending')->count()],
+            ])->toResponse($request),
         );
     }
 
@@ -193,20 +198,8 @@ class ChatController extends Controller
 
                 abort_unless($recipient->allowsDirectMessagesFrom($request->user()), 403, __('server.chat.direct_messages_forbidden'));
 
-                $conversation = Conversation::query()
-                    ->where('type', 'direct')
-                    ->whereHas('users', fn ($query) => $query->where('users.id', $request->user()->id))
-                    ->whereHas('users', fn ($query) => $query->where('users.id', $recipient->id))
-                    ->first();
-
-                if (! $conversation) {
-                    $conversation = Conversation::create([
-                        'type' => 'direct',
-                        'club_id' => $data['club_id'] ?? null,
-                        'scheduled_at' => $scheduledAt,
-                    ]);
-                    $conversation->users()->attach($this->participantsWithJoinedAt($participantIds));
-                } elseif ($scheduledAt) {
+                $conversation = $this->chatService->findOrCreateDirectConversation($request->user(), $recipient, $data['club_id'] ?? null);
+                if ($scheduledAt && $conversation->request_status === 'accepted') {
                     $conversation->forceFill(['scheduled_at' => $scheduledAt])->save();
                 }
             } else {
@@ -332,7 +325,7 @@ class ChatController extends Controller
             ->where('users.id', '!=', $sender->id)
             ->get()
             ->each(function (User $recipient) use ($conversation, $message, $sender) {
-                if ($this->recipientHasMutedConversation($recipient)) {
+                if ($conversation->request_status === 'pending' || $this->recipientHasMutedConversation($recipient)) {
                     return;
                 }
 
@@ -359,6 +352,9 @@ class ChatController extends Controller
     public function typing(Request $request, Conversation $conversation)
     {
         $this->authorizeParticipant($conversation, $request);
+        if ($conversation->request_status !== 'accepted') {
+            return response()->json(['data' => ['typing_users' => []]]);
+        }
 
         $data = $request->validate([
             'typing' => ['required', 'boolean'],
@@ -425,6 +421,7 @@ class ChatController extends Controller
 
     public function react(Request $request, Message $message)
     {
+        abort_if($message->conversation->request_status !== 'accepted', 403);
         $this->authorizeMessageAccess($message, $request);
 
         $data = $request->validate([

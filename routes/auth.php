@@ -543,6 +543,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     // CHAT
     Route::get('/conversations', [ConversationController::class, 'index'])->name('auth.conversations.index');
     Route::get('/conversations/{conversation}', [ConversationController::class, 'show'])->name('auth.conversations.show');
+    Route::post('/conversations/{conversation}/request', [\App\Http\Controllers\DirectMessageRequestController::class, 'update'])->middleware('throttle:chat-messages')->name('auth.chat.requests.update');
     Route::post('/conversations', [ConversationController::class, 'store'])->middleware('throttle:chat-messages')->name('auth.conversations.store');
     Route::put('/conversations/{conversation}', [ConversationController::class, 'update'])->name('auth.conversations.update');
     Route::put('/conversations/{conversation}/mute', [ConversationController::class, 'mute'])->name('auth.conversations.mute');

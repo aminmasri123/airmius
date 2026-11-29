@@ -76,6 +76,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _startRealtimePolling();
   }
 
+  bool _respondingToRequest = false;
+  Future<void> _respondToRequest(String decision) async {
+    if (_respondingToRequest) return;
+    setState(() => _respondingToRequest = true);
+    try {
+      final services = AirmiusServicesScope.of(context);
+      await services
+          .clientForSession(services.authState.session)
+          .respondToMessageRequest(widget.conversationId, decision);
+      if (!mounted) return;
+      if (decision == 'declined') {
+        widget.onConversationRemoved?.call();
+        widget.onRead?.call();
+        Navigator.pop(context);
+        return;
+      }
+      await _loadConversation();
+      widget.onRead?.call();
+    } catch (_) {
+      if (mounted) _showActionResult(_t('chat.invitationFailed'));
+    } finally {
+      if (mounted) setState(() => _respondingToRequest = false);
+    }
+  }
+
   Future<void> _loadConversation() async {
     try {
       final conversation = await AirmiusServicesScope.of(
@@ -149,6 +174,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     if (_refreshingRealtime) return;
     _refreshingRealtime = true;
     try {
+      if (_conversation?.isMessageRequest ?? false) await _loadConversation();
       final snapshot = await _fetchMessages();
       if (!mounted) return;
       final previousMessageIds =
@@ -325,6 +351,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         _attachments = const [];
         _sending = false;
       });
+      await _loadConversation();
       unawaited(_sendTyping(false));
       unawaited(_refreshRealtime());
     } catch (_) {
@@ -338,6 +365,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Future<void> _pickAttachments() async {
     if (_sending) return;
+    if (_conversation?.isMessageRequest ?? true) {
+      _showActionResult(_t('chat_request.hint'));
+      return;
+    }
     final result = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       withData: true,
@@ -1283,7 +1314,44 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   ),
                 ),
                 Container(height: 1, color: airmiusBorderColor(context)),
-                if (_conversation?.canSendMessages ?? true)
+                if (_conversation?.isMessageRequest ?? false)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        Text(
+                          _t('chat_request.title'),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          _t(
+                            _conversation?.requestStatus == 'declined'
+                                ? 'chat_request.declined'
+                                : 'chat_request.hint',
+                          ),
+                        ),
+                        if (_conversation?.canRespondToRequest ?? false)
+                          Wrap(
+                            spacing: 12,
+                            children: [
+                              FilledButton(
+                                onPressed: _respondingToRequest
+                                    ? null
+                                    : () => _respondToRequest('accepted'),
+                                child: Text(_t('chat_request.accept')),
+                              ),
+                              OutlinedButton(
+                                onPressed: _respondingToRequest
+                                    ? null
+                                    : () => _respondToRequest('declined'),
+                                child: Text(_t('chat_request.decline')),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                if (_conversation?.canSendMessages ?? false)
                   _MessageComposer(
                     controller: _messageController,
                     sending: _sending,
@@ -1292,7 +1360,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     onAttach: _pickAttachments,
                     onRemoveAttachment: _removeAttachment,
                   )
-                else
+                else if (!(_conversation?.isMessageRequest ?? false))
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(

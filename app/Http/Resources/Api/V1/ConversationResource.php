@@ -21,6 +21,11 @@ class ConversationResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'request_status' => $this->request_status ?? 'accepted',
+            'request_sender_id' => $this->request_sender_id,
+            'can_respond_to_request' => $this->type === 'direct' && $this->request_status === 'pending'
+                && (int) $this->request_sender_id !== $viewerId,
+            'can_send_messages' => $this->resource->canSendMessages($viewerId),
             'club_id' => $this->club_id,
             'team_id' => $this->team_id,
             'owner_id' => $this->owner_id,

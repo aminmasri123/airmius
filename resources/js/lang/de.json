@@ -1,4 +1,5 @@
 {
+  "chat_request": {"more":"Weitere laden","title":"Nachrichtenanfragen","accept":"Annehmen","decline":"Ablehnen","hint":"Vor der Annahme ist nur eine Textnachricht möglich. Keine Dateien oder Lesebestätigungen.","declined":"Diese Nachrichtenanfrage wurde abgelehnt."},
   "post_boost": { "sponsored": "Gesponsert", "open_original": "Originalbeitrag öffnen", "action": "Beitrag bewerben" },
   "marketplace.bulk.selectPage": "Alle auf dieser Seite auswählen",
   "marketplace.bulk.selected": "{count} ausgewählt",
