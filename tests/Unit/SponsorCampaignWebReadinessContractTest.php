@@ -72,11 +72,13 @@ class SponsorCampaignWebReadinessContractTest extends TestCase
         self::assertStringContainsString('commerce.campaigns.payment', $routes);
     }
 
-    public function test_ad_measurement_checks_consent_and_locks_budget_before_spend(): void
+    public function test_ad_measurement_respects_consent_for_detailed_events_and_locks_budget_before_spend(): void
     {
         $controller = file_get_contents(dirname(__DIR__, 2).'/app/Http/Controllers/CommerceCheckoutController.php');
 
-        self::assertStringContainsString('if (! $this->allowsAdMeasurement($request))', $controller);
+        self::assertStringContainsString('$hasMeasurementConsent = $this->allowsAdMeasurement($request)', $controller);
+        self::assertStringContainsString("in_array(\$eventType, ['impression', 'click'], true)", $controller);
+        self::assertStringContainsString('if (! $hasMeasurementConsent && ! $isAggregateCampaignMetric)', $controller);
         self::assertStringContainsString('AdCampaign::query()->lockForUpdate()->find($campaign->id)', $controller);
         self::assertStringContainsString('$this->campaignHasBudgetFor($campaign, $eventType, $costCents)', $controller);
     }
