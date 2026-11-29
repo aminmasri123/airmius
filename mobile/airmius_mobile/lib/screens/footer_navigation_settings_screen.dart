@@ -102,17 +102,18 @@ class _FooterNavigationSettingsScreenState
   }
 
   Future<void> _save() async {
-    final user = AirmiusServicesScope.of(context).authState.user;
+    final services = AirmiusServicesScope.of(context);
+    final user = services.authState.user;
     if (user == null || _selected.length < 3 || _selected.length > 5) return;
     setState(() => _saving = true);
-    await AirmiusServicesScope.of(context)
-        .clientForSession(AirmiusServicesScope.of(context).authState.session)
+    await services
+        .clientForSession(services.authState.session)
         .updateSettings({
           'app_footer_navigation': _selected
               .map((destination) => destination.storageKey)
               .toList(growable: false),
         });
-    await AirmiusServicesScope.of(context).authState.refreshUser();
+    await services.authState.refreshUser();
     await _preferences.writeFooterNavigation(user.id, _selected);
     if (!mounted) return;
     Navigator.of(context).pop(true);
