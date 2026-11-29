@@ -74,6 +74,24 @@ class FeedTest extends TestCase
             ->assertDontSee('Gemeldete Vereinsinfo');
     }
 
+    public function test_web_feed_shows_approved_public_posts_from_unconnected_users(): void
+    {
+        $author = User::factory()->create();
+        $viewer = User::factory()->create();
+
+        Post::factory()->create([
+            'user_id' => $author->id,
+            'visibility' => 'public',
+            'moderation_status' => 'approved',
+            'content' => 'Öffentlicher Beitrag eines anderen Nutzers',
+        ]);
+
+        $this->actingAs($viewer)
+            ->get(route('auth.feed.index'))
+            ->assertOk()
+            ->assertSee('Öffentlicher Beitrag eines anderen Nutzers');
+    }
+
     public function test_author_can_still_see_own_reported_post_in_feed(): void
     {
         $author = User::factory()->create();

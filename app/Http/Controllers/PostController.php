@@ -66,10 +66,7 @@ class PostController extends Controller
                         $query->where('visibility', 'friends')
                             ->whereIn('user_id', $user->friendships()->select('friend_id'));
                     })
-                    ->orWhere(function ($query) use ($feedUserIds) {
-                        $query->where('visibility', 'public')
-                            ->whereIn('user_id', $feedUserIds);
-                    })
+                    ->orWhere('visibility', 'public')
                     ->when($targetPostId, fn ($query) => $query->orWhere(fn ($query) => $query->whereKey($targetPostId)->where('visibility', 'public')))
                     ->orWhere(function ($query) use ($user) {
                         $query->where('visibility', 'organization')
