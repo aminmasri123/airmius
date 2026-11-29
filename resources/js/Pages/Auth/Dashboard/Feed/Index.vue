@@ -166,7 +166,7 @@ const deletePost = () => {
 
     router.delete(route('auth.posts.destroy', deleteTarget.value.id), {
         preserveScroll: true,
-        only: ['posts', 'notificationCenter', 'auth', 'flash'],
+        only: ['posts', 'notificationCenter', 'auth'],
         onSuccess: closeDeletePost,
     })
 }
@@ -349,6 +349,7 @@ const visitPage = (url) => url && router.visit(url, {
             <template v-for="(post, postIndex) in posts.data" :key="post.id">
             <article
                 class="surface-card min-w-0 overflow-hidden"
+                data-feedback-success="silent"
             >
                 <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                     <div class="flex min-w-0 gap-3">
@@ -801,7 +802,7 @@ const visitPage = (url) => url && router.visit(url, {
             class="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
             @click.self="closeDeletePost"
         >
-            <form class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl" @submit.prevent="deletePost">
+            <form class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl" data-feedback-success="silent" @submit.prevent="deletePost">
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-error">Beitrag löschen</p>

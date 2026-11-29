@@ -864,7 +864,12 @@ class PublicLearningController extends Controller
             'sections_count' => $course->sections_count ?? ($course->relationLoaded('sections') ? $course->sections->count() : 0),
             'lessons_count' => $course->lessons_count ?? ($course->relationLoaded('lessons') ? $course->lessons->count() : 0),
             'enrollments_count' => $course->enrollments_count ?? 0,
-            'tutor' => $course->tutor,
+            'tutor' => $course->tutor ? [
+                'id' => $course->tutor->id,
+                'name' => $course->tutor->name,
+                'profile_photo_url' => $course->tutor->profile_photo_url,
+                'profile_photo_thumb' => $course->tutor->profile_photo_thumb,
+            ] : null,
             'show_url' => $this->courseTranslations->canonicalUrl($course),
         ];
     }

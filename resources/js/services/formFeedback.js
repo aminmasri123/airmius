@@ -164,7 +164,7 @@ export function installFormFeedback({ router, axios, document: doc = document, w
     const start = ctx => {
         if (!ctx) return
         dirty.add(ctx.scope)
-        status(ctx, 'pending', text('saving')).count++
+        if (ctx.scope.dataset.feedbackSuccess !== 'silent') status(ctx, 'pending', text('saving')).count++
         ctx.scope.setAttribute('aria-busy', 'true')
     }
     const finish = ctx => {
@@ -212,6 +212,11 @@ export function installFormFeedback({ router, axios, document: doc = document, w
     const saved = (ctx, code = 200) => {
         if ((revisions.get(ctx.scope) || 0) === ctx.revision) dirty.delete(ctx.scope)
         for (const el of controls(ctx.scope)) clearField(el)
+        if (ctx.scope.dataset.feedbackSuccess === 'silent') {
+            const state = states.get(ctx.scope)
+            if (state) state.box.hidden = true
+            return
+        }
         status(ctx, 'success', text(code === 202 ? 'accepted' : 'success'))
     }
     const sessionExpired = event => {
