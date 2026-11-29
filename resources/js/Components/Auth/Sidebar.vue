@@ -10,7 +10,7 @@ import { useAirmiusShellNavigation } from '@/composables/useAirmiusShellNavigati
 defineProps({ open: Boolean })
 const emit = defineEmits(['close'])
 const page = usePage()
-const { groups, primarySpaces, roleHome, workspace } = useAirmiusShellNavigation()
+const { groups, roleHome, workspace } = useAirmiusShellNavigation()
 
 const isRtl = computed(() => page.props.direction === 'rtl')
 const storageUsage = computed(() => page.props.auth?.user?.storage_usage || null)
@@ -53,34 +53,17 @@ const formatStorage = (bytes) => {
             </p>
             <div class="space-y-1">
                 <NavItem
-                    v-for="space in primarySpaces"
-                    :key="space.key"
-                    :href="space.href"
-                    :label="space.label"
-                    :icon="space.icon"
-                    :active-paths="space.activePaths"
+                    :href="roleHome"
+                    label="shell.items.home"
+                    icon="las la-home"
                     @navigate="emit('close')"
                 />
-                <NavItem
-                    :href="route('welcome')"
-                    :label="$t('Gastseite')"
-                    icon="las la-globe"
-                    @navigate="emit('close')"
-                />
-            </div>
-
-            <div class="my-4 border-t border-border"></div>
-
-            <p class="px-3 pb-1 text-[10px] font-black uppercase tracking-[0.16em] text-secondary">
-                {{ $t('shell.tools_label') }}
-            </p>
-            <div class="space-y-1">
                 <NavGroup
                     v-for="group in groups"
                     :key="group.key"
                     :label="group.label"
                     :icon="group.icon"
-                    :initial-open="group.items.some((item) => item.active) || group.key === 'today'"
+                    :initial-open="group.items.some((item) => item.active) || group.key === 'plan'"
                 >
                     <NavItem
                         v-for="item in group.items"

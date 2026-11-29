@@ -6267,6 +6267,14 @@
       "discover": "Discover",
       "operations": "Operations"
     },
+    "groups": {
+      "sport": "My sport",
+      "community": "Community",
+      "club": "Club & team",
+      "management": "Management",
+      "discover": "Discover",
+      "account": "Account & help"
+    },
     "tools_label": "Tools",
     "storage": "Storage",
     "storage_free": "free",
@@ -6289,6 +6297,7 @@
       "club_cockpit": "Club cockpit",
       "club_todos": "To-dos",
       "club_calendar": "Calendar",
+      "family_calendar": "Family calendar",
       "members": "Members",
       "files": "Files",
       "sponsor": "Sponsor cockpit",
@@ -6306,6 +6315,8 @@
       "sponsors": "Sponsors",
       "analytics": "Product analytics",
       "system": "System",
+      "settings": "Settings",
+      "guest_page": "Public site",
       "support": "Support"
     }
   },

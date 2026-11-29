@@ -6233,6 +6233,14 @@
       "discover": "Découvrir",
       "operations": "Exploitation"
     },
+    "groups": {
+      "sport": "Mon sport",
+      "community": "Communauté",
+      "club": "Club et équipe",
+      "management": "Administration",
+      "discover": "Découvrir",
+      "account": "Compte et aide"
+    },
     "tools_label": "Outils",
     "storage": "Stockage",
     "storage_free": "libres",
@@ -6255,6 +6263,7 @@
       "club_cockpit": "Cockpit du club",
       "club_todos": "Tâches",
       "club_calendar": "Calendrier",
+      "family_calendar": "Calendrier familial",
       "members": "Membres",
       "files": "Fichiers",
       "sponsor": "Cockpit sponsor",
@@ -6269,7 +6278,10 @@
       "content": "Contenus",
       "sponsors": "Sponsors",
       "analytics": "Analyse produit",
-      "system": "Système"
+      "system": "Système",
+      "settings": "Paramètres",
+      "guest_page": "Site public",
+      "support": "Assistance"
     }
   },
   "trainerCockpit": {

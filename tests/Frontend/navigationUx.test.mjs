@@ -32,6 +32,30 @@ test('club overview, tasks and calendar have exactly one active tool, including 
     }
 })
 
+test('desktop sidebar mirrors the app groups without duplicate destinations', () => {
+    const page = reactive({ url: '/feed', props: { auth: { user: {} } } })
+    const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+        computed, matchesNavigation, usePage: () => page,
+        usePermissions: () => ({ can: () => true, hasAny: () => true, hasAnyRole: roles => roles.includes('club_owner') }),
+        route: name => `/${name}`,
+    })
+
+    assert.deepEqual(
+        Array.from(navigation.groups.value, group => group.label),
+        [
+            'shell.groups.sport',
+            'shell.groups.community',
+            'shell.groups.club',
+            'shell.groups.management',
+            'shell.groups.discover',
+            'shell.groups.account',
+        ],
+    )
+
+    const destinations = navigation.groups.value.flatMap(group => group.items.map(item => item.key))
+    assert.equal(new Set(destinations).size, destinations.length)
+})
+
 test('section matching preserves nested routes and ignores unrelated query filters', () => {
     assert.equal(matchesNavigation('/teams/42?search=test', ['https://airmius.com/teams']), true)
     assert.equal(matchesNavigation('/teams-extra', ['/teams']), false)

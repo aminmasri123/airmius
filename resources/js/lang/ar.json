@@ -6135,6 +6135,14 @@
       "discover": "استكشاف",
       "operations": "التشغيل"
     },
+    "groups": {
+      "sport": "رياضتي",
+      "community": "المجتمع",
+      "club": "النادي والفريق",
+      "management": "الإدارة",
+      "discover": "استكشاف",
+      "account": "الحساب والمساعدة"
+    },
     "tools_label": "الأدوات",
     "storage": "التخزين",
     "storage_free": "متاح",
@@ -6157,6 +6165,7 @@
       "club_cockpit": "لوحة النادي",
       "club_todos": "المهام",
       "club_calendar": "التقويم",
+      "family_calendar": "تقويم العائلة",
       "members": "الأعضاء",
       "files": "الملفات",
       "sponsor": "لوحة الراعي",
@@ -6171,7 +6180,10 @@
       "content": "المحتوى",
       "sponsors": "الرعاة",
       "analytics": "تحليلات المنتج",
-      "system": "النظام"
+      "system": "النظام",
+      "settings": "الإعدادات",
+      "guest_page": "الموقع العام",
+      "support": "الدعم"
     }
   },
   "trainerCockpit": {

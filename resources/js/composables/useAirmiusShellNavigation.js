@@ -108,81 +108,83 @@ export const useAirmiusShellNavigation = () => {
     const groups = computed(() => {
         const result = [
             {
-                key: 'today',
-                label: 'shell.spaces.today',
-                icon: 'las la-sun',
-                items: [
-                    item('home', 'shell.items.home', 'las la-home', roleHome.value, ['/dashboard', '/workspaces', '/club-cockpit', '/trainer-cockpit', '/sponsor-cockpit'], null, { panel: null }),
-                    isSponsor.value ? item('sponsor-cockpit', 'Sponsor-Cockpit', 'las la-handshake', route('auth.sponsor-workspace.index'), ['/sponsor-cockpit']) : null,
-                    can('notifications.view') ? item('notifications', 'shell.items.notifications', 'las la-bell', route('auth.notifications.index'), ['/notifications'], unreadNotifications.value || null) : null,
-                    can('chat.view') ? item('messages', 'shell.items.messages', 'las la-comments', route('auth.conversations.index'), ['/conversations'], unreadChats.value || null) : null,
-                    item('support', 'shell.items.support', 'las la-headset', route('auth.support.index'), ['/support']),
-                ].filter(Boolean),
-            },
-            {
                 key: 'plan',
-                label: 'shell.spaces.plan',
-                icon: 'las la-calendar-alt',
+                label: 'shell.groups.sport',
+                icon: 'las la-running',
                 items: [
                     (isAthlete.value || isCoach.value) ? item('training', 'shell.items.training', 'las la-dumbbell', route('auth.training.index'), ['/training']) : null,
                     can('event.index') ? item('events', 'shell.items.events', 'las la-calendar-check', route('auth.events.index'), ['/events']) : null,
                     (isClub.value || isCoach.value || hasClubMembership.value) ? item('planning', 'Saison & Wettkampf', 'las la-trophy', route('auth.planning.index'), ['/planning']) : null,
-                    item('family-calendar', 'Familienkalender', 'las la-calendar-alt', route('auth.family-calendar.index'), ['/family-calendar']),
                     isAthlete.value ? item('nutrition', 'shell.items.nutrition', 'las la-apple-alt', route('auth.nutrition.index'), ['/nutrition']) : null,
                     isAthlete.value ? item('routes', 'shell.items.routes', 'las la-route', route('auth.sport-map.index'), ['/sport-map']) : null,
-                    item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), ['/learning/my-courses']),
                 ].filter(Boolean),
             },
             {
                 key: 'community',
-                label: 'shell.spaces.community',
+                label: 'shell.groups.community',
                 icon: 'las la-comments',
                 items: [
                     item('feed', 'shell.items.feed', 'las la-newspaper', route('auth.feed.index'), ['/feed']),
                     can('chat.view') ? item('messages', 'shell.items.messages', 'las la-comments', route('auth.conversations.index'), ['/conversations'], unreadChats.value || null) : null,
-                    can('team.index') ? item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams', '/clubs']) : null,
                     isAthlete.value && can('friends.view') ? item('friends', 'shell.items.friends', 'las la-user-friends', route('auth.friends.index'), ['/friends'], pendingFriends.value || null) : null,
-                    item('challenges', 'shell.items.challenges', 'las la-flag-checkered', route('auth.challenges.index'), ['/challenges']),
                     isAthlete.value ? item('matching', 'shell.items.matching', 'las la-random', route('auth.sport-matching.index'), ['/sport-matching']) : null,
                     isAthlete.value && can('rides.view') ? item('rides', 'shell.items.rides', 'las la-car', route('auth.rides.index'), ['/rides']) : null,
                 ].filter(Boolean),
             },
             {
                 key: 'organization',
-                label: 'shell.spaces.organization',
-                icon: 'las la-sitemap',
+                label: 'shell.groups.club',
+                icon: 'las la-users',
                 items: [
                     isClub.value && can('club-cockpit.view') ? item('club-cockpit', 'shell.items.club_cockpit', 'las la-tachometer-alt', route('auth.club-cockpit.index'), ['/club-cockpit'], null, { panel: null }) : null,
                     (isClub.value || hasClubMembership.value) ? item('club-todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks&task_scope=all`, ['/club-cockpit'], null, { panel: 'tasks' }) : null,
                     isClub.value && can('club-cockpit.view') ? item('club-calendar', 'shell.items.club_calendar', 'las la-calendar-alt', `${route('auth.club-cockpit.index')}?panel=calendar`, ['/club-cockpit'], null, { panel: 'calendar' }) : null,
                     (isCoach.value || isClub.value) && can('team.index') ? item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams', '/clubs']) : null,
                     isClub.value && can('club-memberships.view') ? item('members', 'shell.items.members', 'las la-id-card', route('auth.club-memberships.index'), ['/club-memberships']) : null,
+                    item('family-calendar', 'shell.items.family_calendar', 'las la-calendar-alt', route('auth.family-calendar.index'), ['/family-calendar']),
                     page.props.workAutomationAvailable ? item('work-automation', 'Arbeitsautomation', 'las la-cogs', route('auth.work-automation.index'), ['/club-work-automation']) : null,
                     can('file.index') ? item('files', 'shell.items.files', 'las la-folder-open', route('auth.files.index'), ['/files']) : null,
                 ].filter(Boolean),
             },
             {
+                key: 'operations',
+                label: 'shell.groups.management',
+                icon: 'las la-user-shield',
+                items: [
+                    isSponsor.value ? item('sponsor-cockpit', 'shell.items.sponsor', 'las la-handshake', route('auth.sponsor-workspace.index'), ['/sponsor-cockpit']) : null,
+                ].filter(Boolean),
+            },
+            {
                 key: 'discover',
-                label: 'shell.spaces.discover',
+                label: 'shell.groups.discover',
                 icon: 'las la-compass',
                 items: [
                     isSponsor.value ? item('club-discovery', 'Vereine & Teams', 'las la-building', route('guest.vereine'), ['/vereine']) : null,
+                    item('challenges', 'shell.items.challenges', 'las la-flag-checkered', route('auth.challenges.index'), ['/challenges']),
                     item('marketplace', 'shell.items.marketplace', 'las la-shopping-bag', route('guest.marketplace'), ['/marketplace']),
                     item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), ['/learning']),
                     item('blog', 'shell.items.blog', 'las la-pen-nib', route('guest.blog.index'), ['/blog']),
                     !isSponsor.value ? item('become-sponsor', 'Sponsor-Antrag', 'las la-handshake', route('auth.sponsor-applications.create'), ['/sponsor-werden']) : null,
+                ].filter(Boolean),
+            },
+            {
+                key: 'today',
+                label: 'shell.groups.account',
+                icon: 'las la-user-circle',
+                items: [
+                    can('notifications.view') ? item('notifications', 'shell.items.notifications', 'las la-bell', route('auth.notifications.index'), ['/notifications'], unreadNotifications.value || null) : null,
                     isAthlete.value ? item('outfit', 'shell.items.outfit', 'las la-tshirt', route('auth.outfit-subscriptions.index'), ['/outfit-subscriptions']) : null,
                     item('plans', 'shell.items.plans', 'las la-rocket', route('guest.pricing'), ['/abos']),
+                    item('settings', 'shell.items.settings', 'las la-cog', route('auth.settings'), ['/settings']),
+                    item('support', 'shell.items.support', 'las la-headset', route('auth.support.index'), ['/support']),
+                    item('guest-page', 'shell.items.guest_page', 'las la-globe', route('welcome'), ['/welcome']),
                 ].filter(Boolean),
             },
         ]
 
         if (canOperate.value) {
-            result.push({
-                key: 'operations',
-                label: 'shell.spaces.operations',
-                icon: 'las la-shield-alt',
-                items: [
+            const operations = result.find((group) => group.key === 'operations')
+            operations.items.push(
                     can('admin.operations.view') ? item('operations-overview', 'shell.items.operations', 'las la-stream', route('admin.operations.index'), ['/admin/operations']) : null,
                     can('system.manage') ? item('club-administration', 'guest.sports.clubs', 'las la-building', route('admin.clubs.index'), ['/admin/clubs']) : null,
                     can('system.manage') ? item('club-verifications', 'Vereinsprüfung', 'las la-clipboard-check', route('admin.club-verifications.index'), ['/admin/club-verifications']) : null,
@@ -195,10 +197,9 @@ export const useAirmiusShellNavigation = () => {
                     can('blog.view') ? item('content', 'shell.items.content', 'las la-pen-nib', route('blogs.index'), ['/admin/blogs']) : null,
                     can('sponsors.view') ? item('sponsors', 'shell.items.sponsors', 'las la-handshake', route('sponsors.index'), ['/admin/sponsors']) : null,
                     can('analytics.view') ? item('analytics', 'shell.items.analytics', 'las la-chart-bar', route('admin.product-analytics.index'), ['/admin/product-analytics']) : null,
-                    can('support.tickets') ? item('support', 'shell.items.support', 'las la-headset', route('auth.support.index'), ['/support']) : null,
-                    can('admin.settings.view') ? item('settings', 'shell.items.system', 'las la-cog', route('admin.settings.index'), ['/admin/settings']) : null,
-                ].filter(Boolean),
-            })
+                    can('admin.settings.view') ? item('admin-settings', 'shell.items.system', 'las la-cog', route('admin.settings.index'), ['/admin/settings']) : null,
+            )
+            operations.items = operations.items.filter(Boolean)
         }
 
         return result.filter((group) => group.items.length)
