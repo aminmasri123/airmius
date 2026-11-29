@@ -443,7 +443,7 @@ class ConversationController extends Controller
         abort_unless($conversation->users()->where('users.id', auth()->id())->exists(), 403);
 
         $data = $request->validate([
-            'minutes' => ['nullable', 'integer', 'in:0,60,480,1440,10080'],
+            'minutes' => ['required', 'integer', 'in:0,60,480,1440,10080'],
         ]);
 
         $mutedUntil = ((int) ($data['minutes'] ?? 0)) > 0

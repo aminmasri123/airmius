@@ -430,6 +430,37 @@ class ChatSecurityTest extends TestCase
         ]);
     }
 
+    public function test_mute_durations_expire_and_are_serialized_with_timezone(): void
+    {
+        $sender = User::factory()->create();
+        $recipient = User::factory()->create();
+        $conversation = Conversation::create(['type' => 'group', 'owner_id' => $sender->id]);
+        $conversation->users()->attach([$sender->id, $recipient->id], ['joined_at' => now()]);
+
+        foreach ([60, 480, 10080] as $minutes) {
+            $this->travelTo(now()->startOfSecond());
+            $this->actingAs($recipient)->put(route('auth.conversations.mute', $conversation), [
+                'minutes' => $minutes,
+            ])->assertRedirect()->assertSessionHas('success', __('server.chat.muted'));
+            $membership = $conversation->users()->find($recipient->id)->pivot;
+            $this->assertTrue($membership->muted_until->equalTo(now()->addMinutes($minutes)));
+            $this->assertStringEndsWith('Z', $membership->toArray()['muted_until']);
+            $this->assertNull($conversation->users()->find($sender->id)->pivot->muted_until);
+
+            $this->actingAs($sender)->post(route('auth.messages.store'), [
+                'conversation_id' => $conversation->id, 'message' => 'Muted',
+            ])->assertRedirect();
+            $this->assertDatabaseMissing('notifications', ['user_id' => $recipient->id, 'type' => 'chat.message']);
+            $this->travel($minutes)->minutes();
+            $this->actingAs($sender)->post(route('auth.messages.store'), [
+                'conversation_id' => $conversation->id, 'message' => 'After expiry',
+            ])->assertRedirect();
+            $this->assertDatabaseHas('notifications', ['user_id' => $recipient->id, 'type' => 'chat.message']);
+            $recipient->appNotifications()->delete();
+            $this->travelBack();
+        }
+    }
+
     public function test_group_owner_invites_member_instead_of_directly_adding_them(): void
     {
         $owner = User::factory()->create();

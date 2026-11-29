@@ -316,11 +316,13 @@ const groupRoleFor = (member) => member?.id != null && props.selectedConversatio
     ? 'owner' : (member?.pivot?.role || 'member')
 const groupRoleLabel = (member) => tx(`chat.ui.roles.${groupRoleFor(member)}`)
 const currentGroupRole = computed(() => groupRoleFor(selectedUsers.value.find((user) => isCurrentUser(user.id))))
-const isSelectedConversationMuted = computed(() => {
-    const mutedUntil = currentUserMembership.value?.muted_until
-
-    return mutedUntil ? new Date(mutedUntil) > new Date() : false
-})
+const muteClock = ref(Date.now())
+let muteClockInterval
+const isConversationMuted = (conversation) => {
+    const until = conversation?.users?.find(user => isCurrentUser(user.id))?.pivot?.muted_until
+    return Boolean(until && new Date(until).getTime() > muteClock.value)
+}
+const isSelectedConversationMuted = computed(() => isConversationMuted(props.selectedConversation))
 const canManageSelectedGroup = computed(() => {
     return props.selectedConversation?.type === 'group'
         && currentGroupRole.value === 'owner'
@@ -586,7 +588,7 @@ const saveGroupProfile = () => {
 }
 
 const muteSelectedConversation = (minutes) => {
-    if (!props.selectedConversation?.id) return
+    if (!props.selectedConversation?.id || muteForm.processing) return
 
     muteForm.minutes = minutes
     muteForm.put(route('auth.conversations.mute', props.selectedConversation.id), {
@@ -1231,6 +1233,7 @@ watch(
 )
 
 onMounted(() => {
+    muteClockInterval = window.setInterval(() => { muteClock.value = Date.now() }, 1000)
     bindUserChatRealtime()
 
     if (props.selectedConversation) {
@@ -1247,6 +1250,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+    window.clearInterval(muteClockInterval)
     window.clearInterval(chatReconcileInterval)
     unbindChatRealtime()
     unbindUserChatRealtime()
@@ -1373,7 +1377,9 @@ onUnmounted(() => {
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="flex items-start justify-between gap-2">
-                                <h2 class="truncate text-sm font-semibold">{{ titleFor(conversation) }}</h2>
+                                <h2 class="truncate text-sm font-semibold">{{ titleFor(conversation) }}
+                                    <i v-if="isConversationMuted(conversation)" class="las la-bell-slash ml-1" role="img" :aria-label="tx('chat.muted')" :title="tx('chat.ui.muted_notice')"></i>
+                                </h2>
                                 <div class="flex shrink-0 items-center gap-2">
                                     <span
                                         v-if="conversation.unread_count"

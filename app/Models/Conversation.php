@@ -42,6 +42,7 @@ class Conversation extends Model
     public function users()
     {
         return $this->belongsToMany(User::class, 'conversation_users')
+            ->using(ConversationMembership::class)
             ->withPivot('role', 'joined_at', 'muted_until', 'cleared_at', 'cleared_message_id');
     }
 

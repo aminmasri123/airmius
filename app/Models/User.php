@@ -470,6 +470,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     public function conversations()
     {
         return $this->belongsToMany(Conversation::class, 'conversation_users')
+            ->using(ConversationMembership::class)
             ->withPivot('joined_at', 'muted_until', 'cleared_at', 'cleared_message_id');
     }
 
