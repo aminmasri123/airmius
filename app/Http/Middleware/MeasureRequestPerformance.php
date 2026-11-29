@@ -6,6 +6,7 @@ use App\Support\Performance\RequestPerformanceTracker;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 
 class MeasureRequestPerformance
@@ -80,6 +81,17 @@ class MeasureRequestPerformance
         }
 
         if ($breaches !== []) {
+            if ($status < 500) {
+                $seconds = max(0, (int) config('airmius_monitoring.performance.warning_interval_seconds', 60));
+                $key = 'performance-warning:'.hash('sha256', $context['route'].'|'.$context['method'].'|'.$status.'|'.implode(',', $breaches));
+                try {
+                    if ($seconds > 0 && ! Cache::add($key, true, $seconds)) {
+                        return;
+                    }
+                } catch (\Throwable) {
+                    // Monitoring must remain available when the cache is unavailable.
+                }
+            }
             Log::warning('http.performance', $context);
 
             return;

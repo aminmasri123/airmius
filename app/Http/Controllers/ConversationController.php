@@ -701,6 +701,10 @@ class ConversationController extends Controller
     private function renderIndex(?Conversation $selectedConversation = null, ?Request $request = null)
     {
         $request ??= request();
+        if (\App\Support\NotificationPartialRequest::matches($request, 'Auth/Dashboard/Chat/Index')) {
+            return Inertia::render('Auth/Dashboard/Chat/Index');
+        }
+
         $messageLimit = min(500, max(50, (int) $request->integer('message_limit', 50)));
         $messageSearch = trim((string) $request->query('message_search', ''));
         $userConversationIds = Conversation::query()

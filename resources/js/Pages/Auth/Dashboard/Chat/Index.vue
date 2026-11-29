@@ -710,19 +710,23 @@ const removePendingAttachment = (index) => {
     inputs.filter(Boolean).forEach((input) => { input.value = '' })
 }
 
+let chatRefreshInFlight = false
 const refreshChat = () => {
+    if (chatRefreshInFlight || navigator.onLine === false) return
     if (document.hidden || selectingConversation.value || messageForm.processing || conversationForm.processing) return
 
     const shouldStickToBottom = isPinnedToBottom.value
+    chatRefreshInFlight = true
 
     router.reload({
-        only: ['conversations', 'selectedConversation', 'messagePage', 'typingUsers', 'notificationCenter', 'groupInvitations', 'auth'],
+        only: ['conversations', 'selectedConversation', 'messagePage', 'typingUsers', 'notificationCenter', 'groupInvitations'],
         data: chatReloadData({
             message_limit: props.messagePage?.limit || 50,
             message_search: chatMessageSearch.value.trim(),
         }),
         preserveScroll: true,
         preserveState: true,
+        onFinish: () => { chatRefreshInFlight = false },
         onSuccess: () => {
             if (props.selectedConversation && shouldStickToBottom) scrollMessagesToBottom(false)
         },
@@ -1203,7 +1207,7 @@ onMounted(() => {
         bindChatRealtime()
     }
 
-    chatInterval = window.setInterval(refreshChat, 2500)
+    chatInterval = window.setInterval(refreshChat, 15000)
 })
 
 onUnmounted(() => {

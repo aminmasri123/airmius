@@ -10,6 +10,41 @@ use Tests\TestCase;
 
 class RequestPerformanceTelemetryTest extends TestCase
 {
+    public function test_repeated_warnings_are_throttled_but_server_errors_are_not(): void
+    {
+        config()->set('cache.default', 'array');
+        \Illuminate\Support\Facades\Cache::flush();
+        config()->set('airmius_monitoring.performance', [
+            'enabled' => true, 'max_query_count' => 1, 'sample_rate' => 0,
+            'warning_interval_seconds' => 60,
+        ]);
+        Log::spy();
+        $tracker = new RequestPerformanceTracker;
+        $middleware = new MeasureRequestPerformance($tracker);
+        foreach ([200, 200, 500, 500] as $status) {
+            $middleware->handle(Request::create('/'), function () use ($tracker, $status) {
+                $tracker->recordDuration(1);
+                $tracker->recordDuration(1);
+                return response('test', $status);
+            });
+        }
+        Log::shouldHaveReceived('warning')->times(3);
+    }
+
+    public function test_notification_shortcut_only_accepts_matching_shared_partial_requests(): void
+    {
+        $request = Request::create('/dashboard');
+        $request->headers->set('X-Inertia', 'true');
+        $request->headers->set('X-Inertia-Partial-Component', 'Auth/Dashboard/Index');
+        $request->headers->set('X-Inertia-Partial-Data', 'notificationCenter,unreadChatsCount');
+        $this->assertTrue(\App\Support\NotificationPartialRequest::matches($request, 'Auth/Dashboard/Index'));
+        $this->assertFalse(\App\Support\NotificationPartialRequest::matches($request, 'Auth/Dashboard/Chat/Index'));
+        $request->headers->set('X-Inertia-Partial-Data', 'notificationCenter,events');
+        $this->assertFalse(\App\Support\NotificationPartialRequest::matches($request, 'Auth/Dashboard/Index'));
+        $request->headers->set('X-Inertia-Partial-Data', '');
+        $this->assertFalse(\App\Support\NotificationPartialRequest::matches($request, 'Auth/Dashboard/Index'));
+    }
+
     public function test_tracker_resets_and_ignores_queries_outside_a_request(): void
     {
         $tracker = new RequestPerformanceTracker;
