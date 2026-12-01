@@ -1132,4 +1132,20 @@ class FileManagerFeatureTest extends TestCase
         $this->assertStringContainsString('localFilesTotal.value += 1', $source);
         $this->assertStringNotContainsString("uploadForm.post(route('auth.files.store')", $source);
     }
+
+    public function test_web_file_share_actions_match_the_public_link_state(): void
+    {
+        $source = file_get_contents(resource_path('js/Pages/Auth/Dashboard/Files/Index.vue'));
+
+        $this->assertStringContainsString(
+            'v-if="fileRightAllowed(file, \'share\')"',
+            $source,
+        );
+        $this->assertStringContainsString(
+            'v-if="fileRightAllowed(file, \'share\') && file.has_public_shares"',
+            $source,
+        );
+        $this->assertStringContainsString("@click=\"copyPublicShareLink(file)\"", $source);
+        $this->assertStringContainsString("@click=\"revokePublicShareLinks(file)\"", $source);
+    }
 }
