@@ -15,7 +15,11 @@ class RequestPerformanceTelemetryTest extends TestCase
         config()->set('cache.default', 'array');
         \Illuminate\Support\Facades\Cache::flush();
         config()->set('airmius_monitoring.performance', [
-            'enabled' => true, 'max_query_count' => 1, 'sample_rate' => 0,
+            'enabled' => true,
+            'slow_request_ms' => 60_000,
+            'max_query_count' => 1,
+            'max_query_time_ms' => 60_000,
+            'sample_rate' => 0,
             'warning_interval_seconds' => 60,
         ]);
         Log::spy();
