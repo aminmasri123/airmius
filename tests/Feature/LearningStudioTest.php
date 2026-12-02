@@ -58,7 +58,10 @@ class LearningStudioTest extends TestCase
                 ->component('Guest/LearningCourseShow')
                 ->where('course.tutor.id', $tutor->id)
                 ->where('course.tutor.name', 'Tutor Foto')
-                ->where('course.tutor.profile_photo_url', $tutor->profile_photo_url)
+                ->where('course.tutor.profile_photo_url', fn (string $url) => preg_match(
+                    '#/storage/profile-photos/tutor\.jpg\?v=\d+$#',
+                    $url,
+                ) === 1)
             );
     }
 
