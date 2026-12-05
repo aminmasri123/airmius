@@ -127,6 +127,7 @@ const leaveConversationForm = useForm({
     delete_conversation: false,
 })
 const clearConversationForm = useForm({})
+const deleteConversationForMeForm = useForm({})
 const blockPeerForm = useForm({})
 
 const addMembersForm = useForm({
@@ -542,7 +543,7 @@ const openDirectPrivacyModal = () => {
 }
 
 const clearSelectedConversation = () => {
-    if (props.selectedConversation?.type !== 'direct' || clearConversationForm.processing) return
+    if (!props.selectedConversation?.id || clearConversationForm.processing) return
 
     clearConversationForm.delete(route('auth.conversations.clear', props.selectedConversation.id), {
         preserveScroll: true,
@@ -550,6 +551,23 @@ const clearSelectedConversation = () => {
         only: ['conversations', 'selectedConversation', 'messagePage', 'notificationCenter', 'unreadChatsCount', 'flash', 'errors'],
         onSuccess: () => {
             showDirectPrivacyModal.value = false
+            showConversationSettingsModal.value = false
+            optimisticMessages.value = []
+            realtimeMessages.value = []
+        },
+    })
+}
+
+const deleteSelectedConversationForMe = () => {
+    if (!props.selectedConversation?.id || deleteConversationForMeForm.processing) return
+
+    deleteConversationForMeForm.delete(route('auth.conversations.delete-for-me', props.selectedConversation.id), {
+        preserveScroll: true,
+        preserveState: false,
+        only: ['conversations', 'selectedConversation', 'messagePage', 'notificationCenter', 'unreadChatsCount', 'flash', 'errors'],
+        onSuccess: () => {
+            showDirectPrivacyModal.value = false
+            showConversationSettingsModal.value = false
             showChatOnMobile.value = false
             optimisticMessages.value = []
             realtimeMessages.value = []
@@ -2100,6 +2118,22 @@ onUnmounted(() => {
                             </div>
                         </div>
 
+                        <div class="rounded-lg border border-border p-3">
+                            <p class="text-sm font-semibold text-primary">{{ tx('chat.ui.clear_chat') }}</p>
+                            <p class="mt-1 text-xs text-secondary">{{ tx('chat.ui.clear_chat_hint') }}</p>
+                            <button type="button" class="mt-3 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-inputBg" :disabled="clearConversationForm.processing" @click="clearSelectedConversation">
+                                {{ tx('chat.ui.clear_chat') }}
+                            </button>
+                        </div>
+
+                        <div class="rounded-lg border border-danger/30 p-3">
+                            <p class="text-sm font-semibold text-readable-red">{{ tx('chat.ui.delete_chat_for_me') }}</p>
+                            <p class="mt-1 text-xs text-secondary">{{ tx('chat.ui.delete_chat_for_me_hint') }}</p>
+                            <button type="button" class="mt-3 rounded-lg border border-danger/50 px-3 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10" :disabled="deleteConversationForMeForm.processing" @click="deleteSelectedConversationForMe">
+                                {{ tx('chat.ui.delete_chat_for_me') }}
+                            </button>
+                        </div>
+
                         <div v-if="canManageSelectedGroup" class="border-t border-danger/30 pt-4">
                             <p class="text-sm font-semibold text-readable-red">{{ tx('chat.ui.danger_zone') }}</p>
                             <p class="mt-1 text-xs text-secondary">{{ tx('chat.ui.delete_group_description') }}</p>
@@ -2327,15 +2361,23 @@ onUnmounted(() => {
 
                 <div class="space-y-3 p-4">
                     <div class="rounded-lg border border-border p-4">
+                        <h3 class="font-semibold text-primary">{{ tx('chat.ui.clear_chat') }}</h3>
+                        <p class="mt-1 text-sm text-secondary">{{ tx('chat.ui.clear_chat_hint') }}</p>
+                        <button type="button" class="mt-3 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary disabled:opacity-50" :disabled="clearConversationForm.processing" @click="clearSelectedConversation">
+                            {{ tx('chat.ui.clear_chat') }}
+                        </button>
+                    </div>
+
+                    <div class="rounded-lg border border-border p-4">
                         <h3 class="font-semibold text-primary">{{ tx('chat.ui.delete_chat_for_me') }}</h3>
                         <p class="mt-1 text-sm text-secondary">{{ tx('chat.ui.delete_chat_for_me_hint') }}</p>
                         <button
                             type="button"
                             class="mt-3 rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                            :disabled="clearConversationForm.processing"
-                            @click="clearSelectedConversation"
+                            :disabled="deleteConversationForMeForm.processing"
+                            @click="deleteSelectedConversationForMe"
                         >
-                            {{ tx('chat.ui.delete_chat') }}
+                            {{ tx('chat.ui.delete_chat_for_me') }}
                         </button>
                     </div>
 

@@ -53,7 +53,7 @@ class MobileChatMessageApiTest extends TestCase
 
         $this->travel(1)->minutes();
         $this->actingAs($viewer)
-            ->deleteJson('/api/v1/chat/conversations/'.$conversation->id.'/clear')
+            ->deleteJson('/api/v1/chat/conversations/'.$conversation->id.'/delete-for-me')
             ->assertOk();
 
         $this->getJson('/api/v1/chat/conversations')->assertOk()->assertJsonCount(0, 'data');
@@ -80,17 +80,21 @@ class MobileChatMessageApiTest extends TestCase
         $this->travelBack();
     }
 
-    public function test_group_chat_cannot_be_cleared_with_the_direct_chat_action(): void
+    public function test_group_chat_can_be_cleared_for_one_member_without_hiding_the_group(): void
     {
         $member = User::factory()->create();
-        $conversation = Conversation::create(['type' => 'group', 'owner_id' => $member->id]);
-        $conversation->users()->attach($member->id, ['joined_at' => now()]);
+        $other = User::factory()->create();
+        $conversation = Conversation::create(['type' => 'group', 'owner_id' => $other->id]);
+        $conversation->users()->attach([$member->id, $other->id], ['joined_at' => now()->subMinute()]);
+        Message::create(['conversation_id' => $conversation->id, 'sender_id' => $other->id, 'message' => 'Gruppenverlauf', 'status' => 'sent']);
 
         $this->actingAs($member)
             ->deleteJson('/api/v1/chat/conversations/'.$conversation->id.'/clear')
-            ->assertUnprocessable();
+            ->assertOk();
 
-        $this->assertNull($conversation->users()->findOrFail($member->id)->pivot->cleared_at);
+        $this->getJson('/api/v1/chat/conversations')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/chat/conversations/'.$conversation->id.'/messages')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($other)->getJson('/api/v1/chat/conversations/'.$conversation->id.'/messages')->assertOk()->assertJsonCount(1, 'data');
     }
 
     public function test_group_and_its_messages_are_deleted_when_the_last_member_leaves_without_a_delete_flag(): void

@@ -154,7 +154,7 @@ class ChatSecurityTest extends TestCase
         ]);
 
         $this->actingAs($viewer)
-            ->delete(route('auth.conversations.clear', $conversation))
+            ->delete(route('auth.conversations.delete-for-me', $conversation))
             ->assertRedirect(route('auth.conversations.index'));
 
         $this->get(route('auth.conversations.index'))

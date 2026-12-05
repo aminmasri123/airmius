@@ -560,6 +560,13 @@ class ChatController extends Controller
         return response()->json(['message' => __('server.chat.cleared')]);
     }
 
+    public function deleteConversationForMe(Request $request, Conversation $conversation)
+    {
+        app(WebConversationController::class)->deleteForMe($request, $conversation);
+
+        return response()->json(['message' => __('server.chat.deleted_for_me')]);
+    }
+
     public function inviteMembers(Request $request, Conversation $conversation)
     {
         app(WebConversationController::class)->addMembers($request, $conversation);

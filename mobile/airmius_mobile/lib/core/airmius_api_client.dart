@@ -2789,6 +2789,11 @@ class AirmiusApiClient {
   Future<AirmiusJson> clearConversation(int conversationId) =>
       _json('DELETE', '/api/v1/chat/conversations/$conversationId/clear');
 
+  Future<AirmiusJson> deleteConversationForMe(int conversationId) => _json(
+    'DELETE',
+    '/api/v1/chat/conversations/$conversationId/delete-for-me',
+  );
+
   Future<AirmiusJson> inviteConversationMembers(
     int conversationId,
     List<int> participantIds,

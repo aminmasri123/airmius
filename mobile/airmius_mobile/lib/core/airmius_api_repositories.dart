@@ -1633,6 +1633,11 @@ class AirmiusApiConversationRepository
   }
 
   @override
+  Future<void> deleteConversationForMe(int conversationId) async {
+    await client.deleteConversationForMe(conversationId);
+  }
+
+  @override
   Future<AirmiusConversation> inviteConversationMembers(
     int conversationId,
     List<int> participantIds,

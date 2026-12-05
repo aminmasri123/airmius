@@ -4522,6 +4522,8 @@
       "choose_chat": "Choose a chat",
       "direct_privacy": "Chat & privacy",
       "delete_chat_for_me": "Delete chat for me",
+      "clear_chat": "Clear chat",
+      "clear_chat_hint": "Hides the previous history only for you. The chat stays in your list.",
       "delete_chat_for_me_hint": "The previous history disappears only for you. The other person keeps their messages. New messages make the chat appear again.",
       "delete_chat": "Delete chat",
       "block_person": "Block person",

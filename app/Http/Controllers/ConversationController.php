@@ -348,7 +348,6 @@ class ConversationController extends Controller
     public function clear(Request $request, Conversation $conversation)
     {
         abort_unless($conversation->users()->where('users.id', $request->user()->id)->exists(), 403);
-        abort_if($conversation->type !== 'direct', 422, __('server.chat.clear_direct_only'));
 
         DB::transaction(function () use ($conversation, $request) {
             $clearedAt = now();
@@ -356,6 +355,8 @@ class ConversationController extends Controller
             $conversation->users()->updateExistingPivot($request->user()->id, [
                 'cleared_at' => $clearedAt,
                 'cleared_message_id' => $conversation->messages()->max('id') ?? 0,
+                'hidden_at' => null,
+                'hidden_message_id' => null,
             ]);
 
             MessageReceipt::query()
@@ -375,8 +376,39 @@ class ConversationController extends Controller
         });
 
         return redirect()
-            ->route('auth.conversations.index')
+            ->route('auth.conversations.show', $conversation)
             ->with('success', __('server.chat.cleared'));
+    }
+
+    public function deleteForMe(Request $request, Conversation $conversation)
+    {
+        abort_unless($conversation->users()->where('users.id', $request->user()->id)->exists(), 403);
+
+        DB::transaction(function () use ($conversation, $request) {
+            $hiddenAt = now();
+            $lastMessageId = $conversation->messages()->max('id') ?? 0;
+
+            $conversation->users()->updateExistingPivot($request->user()->id, [
+                'cleared_at' => $hiddenAt,
+                'cleared_message_id' => $lastMessageId,
+                'hidden_at' => $hiddenAt,
+                'hidden_message_id' => $lastMessageId,
+            ]);
+
+            MessageReceipt::query()
+                ->where('user_id', $request->user()->id)
+                ->whereHas('message', fn ($query) => $query->where('conversation_id', $conversation->id))
+                ->whereNull('read_at')
+                ->update(['delivered_at' => $hiddenAt, 'read_at' => $hiddenAt]);
+
+            $request->user()->appNotifications()
+                ->where('type', 'chat.message')
+                ->where('data->conversation_id', $conversation->id)
+                ->where('read', false)
+                ->update(['read' => true]);
+        });
+
+        return redirect()->route('auth.conversations.index')->with('success', __('server.chat.deleted_for_me'));
     }
 
     /**

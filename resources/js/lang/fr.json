@@ -4516,6 +4516,8 @@
       "choose_chat": "Choisir un chat",
       "direct_privacy": "Discussion et confidentialité",
       "delete_chat_for_me": "Supprimer la discussion pour moi",
+      "clear_chat": "Effacer la discussion",
+      "clear_chat_hint": "Masque l’historique précédent uniquement pour vous. La discussion reste dans votre liste.",
       "delete_chat_for_me_hint": "L’historique disparaît uniquement pour vous. L’autre personne conserve ses messages. Un nouveau message fera réapparaître la discussion.",
       "delete_chat": "Supprimer la discussion",
       "block_person": "Bloquer la personne",

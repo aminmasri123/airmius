@@ -1116,6 +1116,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/chat/conversations/{conversation}/mute', [ChatController::class, 'muteConversation'])->name('chat.conversations.mute');
         Route::delete('/chat/conversations/{conversation}/leave', [ChatController::class, 'leaveConversation'])->name('chat.conversations.leave');
         Route::delete('/chat/conversations/{conversation}/clear', [ChatController::class, 'clearConversation'])->name('chat.conversations.clear');
+        Route::delete('/chat/conversations/{conversation}/delete-for-me', [ChatController::class, 'deleteConversationForMe'])->name('chat.conversations.delete-for-me');
         Route::post('/chat/conversations/{conversation}/members', [ChatController::class, 'inviteMembers'])->middleware('throttle:chat-messages')->name('chat.conversations.members.store');
         Route::delete('/chat/conversations/{conversation}/members/{user}', [ChatController::class, 'removeMember'])->name('chat.conversations.members.destroy');
         Route::put('/chat/conversations/{conversation}/owner', [ChatController::class, 'transferOwner'])->name('chat.conversations.owner.update');

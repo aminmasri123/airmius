@@ -18,6 +18,8 @@ class ClubMemberQualificationTest extends TestCase
 
     public function test_membership_admin_manages_minimal_qualification_records_with_review_and_reminder_status(): void
     {
+        $this->travelTo('2026-11-29 12:00:00');
+
         [$owner, $club, $member] = $this->clubWithMember();
         Sanctum::actingAs($owner);
 
