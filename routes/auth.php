@@ -157,6 +157,8 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::put('/training/logs/{log}/draft', [TrainingController::class, 'updateDraftLog'])->name('auth.training.logs.draft.update');
     Route::delete('/training/logs/{log}/draft', [TrainingController::class, 'destroyDraftLog'])->name('auth.training.logs.draft.destroy');
     Route::get('/training/logs/{log}', [TrainingController::class, 'showLog'])->name('auth.training.logs.show');
+    Route::patch('/training/logs/{log}', [TrainingController::class, 'updateLog'])->name('auth.training.logs.update');
+    Route::delete('/training/logs/{log}', [TrainingController::class, 'destroyLog'])->name('auth.training.logs.destroy');
     Route::post('/training/logs/{log}/feedback', [TrainingController::class, 'storeLogFeedback'])->name('auth.training.logs.feedback.store');
     Route::post('/training/ai/plans/preview', [TrainingController::class, 'previewAiTrainingPlan'])->name('auth.training.ai.plans.preview');
     Route::get('/training/ai/generations/{generation?}', [TrainingAiGenerationController::class, 'show'])->name('auth.training.ai.generations.show');

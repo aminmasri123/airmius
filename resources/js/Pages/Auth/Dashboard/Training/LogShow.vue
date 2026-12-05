@@ -1,7 +1,7 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 defineOptions({ layout: AppLayout })
@@ -11,8 +11,24 @@ const tx = (value, params = {}) => t(value, params)
 
 const props = defineProps({
     log: { type: Object, required: true },
+    canManageLog: Boolean,
 })
 
+const editing = ref(false)
+const editForm = useForm({ title: '', duration_minutes: null, notes: '' })
+const deleteForm = useForm({})
+function openEditor() {
+    editForm.title = props.log.title
+    editForm.duration_minutes = props.log.duration_minutes
+    editForm.notes = props.log.notes || ''
+    editForm.clearErrors()
+    editing.value = true
+}
+function removeLog() {
+    if (window.confirm(tx('Trainingsdokumentation endgültig löschen?'))) {
+        deleteForm.delete(route('auth.training.logs.destroy', props.log.id))
+    }
+}
 const feedbackForm = useForm({
     body: '',
 })
@@ -201,6 +217,8 @@ const comparisonRows = computed(() => {
                     </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
+                    <button v-if="canManageLog" type="button" class="rounded-xl border border-border px-4 py-2 text-sm font-semibold" @click="openEditor">{{ tx('Bearbeiten') }}</button>
+                    <button v-if="canManageLog" type="button" class="rounded-xl border border-danger/40 px-4 py-2 text-sm font-semibold text-readable-red" :disabled="deleteForm.processing || editForm.processing" @click="removeLog">{{ tx('Löschen') }}</button>
                     <Link :href="route('auth.training.logs.create')" class="rounded-xl bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">
                         {{ tx('training_log.actions.new') }}
                     </Link>
@@ -210,6 +228,25 @@ const comparisonRows = computed(() => {
                 </div>
             </div>
         </section>
+
+        <form v-if="editing && canManageLog" class="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
+            @submit.prevent="editForm.patch(route('auth.training.logs.update', log.id), { preserveScroll: true, onSuccess: () => editing = false })">
+            <h2 class="text-lg font-semibold">{{ tx('Trainingsdokumentation bearbeiten') }}</h2>
+            <label class="block text-sm">{{ tx('Titel') }}
+                <input v-model="editForm.title" required maxlength="160" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2" />
+            </label>
+            <label class="block text-sm">{{ tx('Dauer in Minuten') }}
+                <input v-model="editForm.duration_minutes" type="number" min="0" max="14400" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2" />
+            </label>
+            <label class="block text-sm">{{ tx('Notiz') }}
+                <textarea v-model="editForm.notes" maxlength="5000" rows="4" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2"></textarea>
+            </label>
+            <p v-for="(error, field) in editForm.errors" :key="field" role="alert" class="text-sm text-readable-red">{{ error }}</p>
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" :disabled="editForm.processing" class="rounded-xl bg-buttonPrimary px-4 py-2 text-buttonTextPrimary">{{ tx('Speichern') }}</button>
+                <button type="button" :disabled="editForm.processing" class="rounded-xl border border-border px-4 py-2" @click="editing = false">{{ tx('Abbrechen') }}</button>
+            </div>
+        </form>
 
         <section v-if="log.sport_route || log.sport_route_track" class="grid gap-3 md:grid-cols-2">
             <Link v-if="log.sport_route" :href="log.sport_route.navigation_url" class="rounded-2xl border border-air-blue/35 bg-air-blue/10 p-4 hover:border-air-blue">

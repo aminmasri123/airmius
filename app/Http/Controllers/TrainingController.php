@@ -247,7 +247,36 @@ class TrainingController extends Controller
 
         return Inertia::render('Auth/Dashboard/Training/LogShow', [
             'log' => $this->resources->log($log),
+            'canManageLog' => $this->canManageSavedLog($request, $log),
         ]);
+    }
+
+    private function canManageSavedLog(Request $request, TrainingLog $log): bool
+    {
+        return $log->status !== 'draft' && (int) $log->created_by === (int) $request->user()->id;
+    }
+
+    public function updateLog(Request $request, TrainingLog $log)
+    {
+        abort_unless($this->canManageSavedLog($request, $log), 403);
+
+        $log->update($request->validate([
+            'title' => ['required', 'string', 'max:160'],
+            'duration_minutes' => ['present', 'nullable', 'integer', 'between:0,14400'],
+            'notes' => ['present', 'nullable', 'string', 'max:5000'],
+        ]));
+
+        return redirect()->route('auth.training.logs.show', $log);
+    }
+
+    public function destroyLog(Request $request, TrainingLog $log)
+    {
+        abort_unless($this->canManageSavedLog($request, $log), 403);
+
+        $log->delete();
+
+        return redirect()->route('auth.training.index', ['tab' => 'logs'])
+            ->with('success', __('server.training.log_deleted'));
     }
 
     public function createPlanItem(Request $request, TrainingPlan $plan)
