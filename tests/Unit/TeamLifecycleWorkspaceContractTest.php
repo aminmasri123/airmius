@@ -22,7 +22,10 @@ class TeamLifecycleWorkspaceContractTest extends TestCase
 
         $this->assertStringContainsString('role="tablist"', $source);
         $this->assertStringContainsString('role="tabpanel"', $source);
-        $this->assertStringContainsString('overflow-x-auto', $source);
+        // Team tabs wrap inside the card; viewport-based columns previously
+        // squeezed member names beside the desktop sidebar.
+        $this->assertMatchesRegularExpression('/<div\s+class="[^"]*flex-wrap[^"]*"\s+role="tablist"/s', $source);
+        $this->assertStringContainsString('repeat(auto-fit, minmax(min(100%, 26rem), 1fr))', $source);
         $this->assertStringContainsString('@/i18n/teamLifecycleLocalization.json', $source);
         $this->assertStringContainsString('mergeLocaleMessage(language, { team_lifecycle: copy })', $source);
         $this->assertStringContainsString('api.v1.teams.competitiveness.insights', $workspace);
