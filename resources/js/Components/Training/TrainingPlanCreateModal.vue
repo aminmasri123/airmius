@@ -713,8 +713,8 @@ const cadenceOptions = computed(() => [
                         </button>
                     </div>
                 </div>
-                <label class="block text-sm font-semibold text-primary md:col-span-2">{{ c('title') }}
-                    <input v-model="planForm.item_title" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="c('titlePlaceholder')" required />
+                <label class="block text-sm font-semibold text-primary md:col-span-2">{{ c('firstSession') }} · {{ c('title') }}
+                    <input v-model="planForm.item_title" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="planForm.title" />
                 </label>
                 <label class="block text-sm font-semibold text-primary">{{ c('appointment') }}
                     <input v-model="planForm.item_scheduled_at" type="datetime-local" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" />
@@ -788,7 +788,7 @@ const cadenceOptions = computed(() => [
         <section v-if="planWizardStep === 5" class="space-y-2 rounded-xl border p-4">
             <h3 class="font-semibold">{{ planForm.title }}</h3>
             <p v-if="planForm.goal">{{ planForm.goal }}</p>
-            <p>{{ c('firstSession') }} · {{ planForm.item_title }}</p>
+            <p>{{ c('firstSession') }} · {{ planForm.item_title?.trim() || planForm.title }}</p>
             <p>{{ c('status') }} · {{ planForm.status === 'draft' ? c('draft') : c('publishNow') }}</p>
             <ol class="list-inside list-decimal"><li v-for="(exercise, i) in planForm.item_exercises" :key="i">{{ exercise.title }} · {{ t('Wiederholungen') }}: {{ exercise.sets.map(set => set.reps ?? '–').join(' / ') }}</li></ol>
         </section>

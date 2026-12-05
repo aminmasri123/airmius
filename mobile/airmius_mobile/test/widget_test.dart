@@ -3570,82 +3570,93 @@ void main() {
     );
   });
 
-  testWidgets('athletes can start a personal training plan', (
-    WidgetTester tester,
-  ) async {
-    _setTestViewport(tester, const Size(390, 1600));
-    final transport = _RecordingTransport(
-      const AirmiusApiResponse(
-        statusCode: 200,
-        body:
-            '{"data":[],"capabilities":{"can_manage_training_plans":false,"can_create_personal_training_plans":true}}',
-      ),
-    );
+  for (final customTitle in ['', 'Technik im Wasser']) {
+    testWidgets(
+      'athletes can start a personal training plan (title: "$customTitle")',
+      (WidgetTester tester) async {
+        _setTestViewport(tester, const Size(390, 1600));
+        final transport = _RecordingTransport(
+          const AirmiusApiResponse(
+            statusCode: 200,
+            body:
+                '{"data":[],"capabilities":{"can_manage_training_plans":false,"can_create_personal_training_plans":true}}',
+          ),
+        );
 
-    await _pumpAirmiusWidget(
-      tester,
-      _widgetTestContainer(transport: transport),
-      const TrainingPlansLogsScreen(),
-    );
-    await tester.pumpAndSettle();
+        await _pumpAirmiusWidget(
+          tester,
+          _widgetTestContainer(transport: transport),
+          const TrainingPlansLogsScreen(),
+        );
+        await tester.pumpAndSettle();
 
-    expect(find.text('Plan erstellen'), findsWidgets);
-    await tester.tap(find.text('Plan erstellen').first);
-    await tester.pumpAndSettle();
+        expect(find.text('Plan erstellen'), findsWidgets);
+        await tester.tap(find.text('Plan erstellen').first);
+        await tester.pumpAndSettle();
 
-    expect(find.text('Titel des Plans'), findsOneWidget);
-    expect(find.text('Plan erstellen'), findsWidgets);
-    expect(find.text('Schritt 1 von 3 · Basis'), findsOneWidget);
-    expect(find.text('Sportart'), findsOneWidget);
+        expect(find.text('Titel des Plans'), findsOneWidget);
+        expect(find.text('Plan erstellen'), findsWidgets);
+        expect(find.text('Schritt 1 von 3 · Basis'), findsOneWidget);
+        expect(find.text('Sportart'), findsOneWidget);
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Titel des Plans'),
-      'Mein erster Plan',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Sportart'),
-      'Schwimmen',
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Weiter'));
-    await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Titel des Plans'),
+          'Mein erster Plan',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Sportart'),
+          'Schwimmen',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Weiter'));
+        await tester.pumpAndSettle();
 
-    expect(find.text('Schritt 2 von 3 · Ziel & Zeitraum'), findsOneWidget);
-    expect(find.text('Freigabe'), findsNothing);
-    await tester.tap(find.text('Weiter'));
-    await tester.pumpAndSettle();
-    expect(find.text('Schritt 3 von 3 · Einheitsdaten'), findsOneWidget);
-    expect(find.text('Weiter'), findsNothing);
-    final save = find.widgetWithText(FilledButton, 'Sicher speichern');
-    expect(tester.widget<FilledButton>(save).onPressed, isNull);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Titel der Planeinheit'),
-      'Technik im Wasser',
-    );
-    await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+        expect(find.text('Schritt 2 von 3 · Ziel & Zeitraum'), findsOneWidget);
+        expect(find.text('Freigabe'), findsNothing);
+        await tester.tap(find.text('Weiter'));
+        await tester.pumpAndSettle();
+        expect(find.text('Schritt 3 von 3 · Einheitsdaten'), findsOneWidget);
+        expect(find.text('Weiter'), findsNothing);
+        final save = find.widgetWithText(FilledButton, 'Sicher speichern');
+        expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+        if (customTitle.isNotEmpty)
+          await tester.enterText(
+            find.widgetWithText(TextField, 'Titel der Planeinheit'),
+            customTitle,
+          );
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
 
-    await tester.tap(find.text('Zurück'));
-    await tester.pumpAndSettle();
-    expect(find.text('Schritt 2 von 3 · Ziel & Zeitraum'), findsOneWidget);
-    await tester.tap(find.text('Weiter'));
-    await tester.pumpAndSettle();
-    expect(find.text('Technik im Wasser'), findsOneWidget);
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-    final submitted = transport.requests.where(
-      (request) =>
-          request.method == 'POST' && request.path == '/api/v1/training/plans',
+        await tester.tap(find.text('Zurück'));
+        await tester.pumpAndSettle();
+        expect(find.text('Schritt 2 von 3 · Ziel & Zeitraum'), findsOneWidget);
+        await tester.tap(find.text('Weiter'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(customTitle.isEmpty ? 'Mein erster Plan' : customTitle),
+          findsOneWidget,
+        );
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        final submitted = transport.requests.where(
+          (request) =>
+              request.method == 'POST' &&
+              request.path == '/api/v1/training/plans',
+        );
+        expect(submitted, hasLength(1));
+        expect(submitted.single.body?['title'], 'Mein erster Plan');
+        expect(
+          submitted.single.body?['item_title'],
+          customTitle.isEmpty ? 'Mein erster Plan' : customTitle,
+        );
+        expect(submitted.single.body?['item_sport_type'], 'Schwimmen');
+        expect(submitted.single.body?['target_type'], 'self');
+        expect(submitted.single.body?['user_ids'], isEmpty);
+        expect(submitted.single.body?['item_exercises'], isEmpty);
+        expect(tester.takeException(), isNull);
+      },
     );
-    expect(submitted, hasLength(1));
-    expect(submitted.single.body?['title'], 'Mein erster Plan');
-    expect(submitted.single.body?['item_title'], 'Technik im Wasser');
-    expect(submitted.single.body?['item_sport_type'], 'Schwimmen');
-    expect(submitted.single.body?['target_type'], 'self');
-    expect(submitted.single.body?['user_ids'], isEmpty);
-    expect(submitted.single.body?['item_exercises'], isEmpty);
-    expect(tester.takeException(), isNull);
-  });
+  }
 
   testWidgets(
     'personal training plan can use all advanced steps without sharing',
@@ -5013,48 +5024,90 @@ void main() {
 
   for (final profile in [false, true]) {
     for (final allowed in [false, true]) {
-      testWidgets('club advertising entry profile=$profile allowed=$allowed opens the selected club', (tester) async {
-        _setTestViewport(tester, const Size(900, 1400));
-        final club = {
-          'id': 4, 'owner_id': 1, 'name': 'Werbeverein', 'can_manage': true,
-          'can_manage_advertising': allowed,
-        };
-        final transport = _SequencedTransport([], responsesByPath: {
-          '/api/v1/work-automation-clubs': const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-          '/api/v1/clubs': AirmiusApiResponse(statusCode: 200, body: jsonEncode({'data': [club]})),
-          '/api/v1/clubs/4': AirmiusApiResponse(statusCode: 200, body: jsonEncode({'data': club})),
-          '/api/v1/clubs/4/advertising': const AirmiusApiResponse(statusCode: 200,
-            body: '{"data":{"club":{"id":4,"name":"Werbeverein"},"clubs":[{"id":4,"name":"Werbeverein","can_manage_advertising":true}],"campaigns":[]}}'),
-        });
-        await _pumpAirmiusWidget(tester, _widgetTestContainer(transport: transport),
-          profile ? ClubProfileScreen(
-            club: ClubSummary.fromAirmiusClub(AirmiusClub.fromJson(club)),
-            requested: false, onRequest: (_) {}, onWithdraw: (_) {},
-          ) : const ClubCockpitScreen(initialClubId: 4));
-        await tester.pumpAndSettle();
-        if (!profile) {
-          final more = find.text('Weitere Bereiche anzeigen');
-          await tester.ensureVisible(more);
+      testWidgets(
+        'club advertising entry profile=$profile allowed=$allowed opens the selected club',
+        (tester) async {
+          _setTestViewport(tester, const Size(900, 1400));
+          final club = {
+            'id': 4,
+            'owner_id': 1,
+            'name': 'Werbeverein',
+            'can_manage': true,
+            'can_manage_advertising': allowed,
+          };
+          final transport = _SequencedTransport(
+            [],
+            responsesByPath: {
+              '/api/v1/work-automation-clubs': const AirmiusApiResponse(
+                statusCode: 200,
+                body: '{"data":[]}',
+              ),
+              '/api/v1/clubs': AirmiusApiResponse(
+                statusCode: 200,
+                body: jsonEncode({
+                  'data': [club],
+                }),
+              ),
+              '/api/v1/clubs/4': AirmiusApiResponse(
+                statusCode: 200,
+                body: jsonEncode({'data': club}),
+              ),
+              '/api/v1/clubs/4/advertising': const AirmiusApiResponse(
+                statusCode: 200,
+                body:
+                    '{"data":{"club":{"id":4,"name":"Werbeverein"},"clubs":[{"id":4,"name":"Werbeverein","can_manage_advertising":true}],"campaigns":[]}}',
+              ),
+            },
+          );
+          await _pumpAirmiusWidget(
+            tester,
+            _widgetTestContainer(transport: transport),
+            profile
+                ? ClubProfileScreen(
+                    club: ClubSummary.fromAirmiusClub(
+                      AirmiusClub.fromJson(club),
+                    ),
+                    requested: false,
+                    onRequest: (_) {},
+                    onWithdraw: (_) {},
+                  )
+                : const ClubCockpitScreen(initialClubId: 4),
+          );
           await tester.pumpAndSettle();
-          await tester.tap(more);
-          await tester.pumpAndSettle();
-        }
-        final advertising = find.text('Werbung & Kampagnen');
-        expect(advertising, allowed ? findsOneWidget : findsNothing);
-        if (allowed) {
-          await tester.ensureVisible(advertising);
-          await tester.pumpAndSettle();
-          await tester.tap(advertising);
-          await tester.pumpAndSettle();
-          expect(transport.requests.map((request) => request.path), contains('/api/v1/clubs/4/advertising'));
-          expect(find.text('Werbeverein'), findsOneWidget);
-          await tester.tap(find.text('Kampagne erstellen'));
-          await tester.pumpAndSettle();
-          final selection = find.byWidgetPredicate((widget) => widget is DropdownButtonFormField<int?>);
-          expect(tester.widget<DropdownButtonFormField<int?>>(selection).initialValue, 4);
-        }
-        expect(tester.takeException(), isNull);
-      });
+          if (!profile) {
+            final more = find.text('Weitere Bereiche anzeigen');
+            await tester.ensureVisible(more);
+            await tester.pumpAndSettle();
+            await tester.tap(more);
+            await tester.pumpAndSettle();
+          }
+          final advertising = find.text('Werbung & Kampagnen');
+          expect(advertising, allowed ? findsOneWidget : findsNothing);
+          if (allowed) {
+            await tester.ensureVisible(advertising);
+            await tester.pumpAndSettle();
+            await tester.tap(advertising);
+            await tester.pumpAndSettle();
+            expect(
+              transport.requests.map((request) => request.path),
+              contains('/api/v1/clubs/4/advertising'),
+            );
+            expect(find.text('Werbeverein'), findsOneWidget);
+            await tester.tap(find.text('Kampagne erstellen'));
+            await tester.pumpAndSettle();
+            final selection = find.byWidgetPredicate(
+              (widget) => widget is DropdownButtonFormField<int?>,
+            );
+            expect(
+              tester
+                  .widget<DropdownButtonFormField<int?>>(selection)
+                  .initialValue,
+              4,
+            );
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   }
   testWidgets('club advertising opens campaigns from matching commerce card', (
@@ -5170,9 +5223,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ziele und gewünschte Inhalte'), findsOneWidget);
     expect(
-      tester.widget<DropdownButtonFormField<int?>>(
-        find.byType(DropdownButtonFormField<int?>),
-      ).initialValue,
+      tester
+          .widget<DropdownButtonFormField<int?>>(
+            find.byType(DropdownButtonFormField<int?>),
+          )
+          .initialValue,
       4,
     );
     await tester.enterText(
@@ -6862,29 +6917,38 @@ void main() {
   ) async {
     _setTestViewport(tester, const Size(900, 1400));
     const product = '{"id":4,"title":"Airmius Shirt","price_cents":3900}';
-    final transport = _SequencedTransport([
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[$product]}'),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":{"cart":{}}}'),
-      const AirmiusApiResponse(
-        statusCode: 201,
-        body: '{"data":{"is_wishlisted":true,"wishlist_count":1}}',
-      ),
-      const AirmiusApiResponse(
-        statusCode: 200,
-        body:
-            '{"data":{"id":4,"title":"Airmius Shirt","viewer":{"is_wishlisted":true}}}',
-      ),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(
-        statusCode: 200,
-        body: '{"data":{"is_wishlisted":false,"wishlist_count":0}}',
-      ),
-    ], responsesByPath: {
-      '/api/v1/public/ads/active': const AirmiusApiResponse(statusCode: 200, body: '{}'),
-      '/api/v1/ads/active': const AirmiusApiResponse(statusCode: 200, body: '{}'),
-    });
+    final transport = _SequencedTransport(
+      [
+        const AirmiusApiResponse(statusCode: 200, body: '{"data":[$product]}'),
+        const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
+        const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
+        const AirmiusApiResponse(statusCode: 200, body: '{"data":{"cart":{}}}'),
+        const AirmiusApiResponse(
+          statusCode: 201,
+          body: '{"data":{"is_wishlisted":true,"wishlist_count":1}}',
+        ),
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":{"id":4,"title":"Airmius Shirt","viewer":{"is_wishlisted":true}}}',
+        ),
+        const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{"data":{"is_wishlisted":false,"wishlist_count":0}}',
+        ),
+      ],
+      responsesByPath: {
+        '/api/v1/public/ads/active': const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{}',
+        ),
+        '/api/v1/ads/active': const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{}',
+        ),
+      },
+    );
     await _pumpAirmiusWidget(
       tester,
       _widgetTestContainer(transport: transport),

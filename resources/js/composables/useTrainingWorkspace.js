@@ -526,7 +526,6 @@ export function useTrainingWorkspace(props) {
     const canOpenPlanWizardStep = (index) => {
         if (index === 0) return true
         if (!planForm.title?.trim()) return false
-        if (index >= 4 && !planForm.item_title?.trim()) return false
         if (index >= 3) return planAudienceCanContinue.value
         return true
     }
@@ -538,7 +537,6 @@ export function useTrainingWorkspace(props) {
     const planWizardCanContinue = computed(() => {
         if (planWizardStep.value === 0) return Boolean(planForm.title?.trim())
         if (planWizardStep.value === 2) return planAudienceCanContinue.value
-        if (planWizardStep.value >= 3) return Boolean(planForm.item_title?.trim())
 
         return true
     })
@@ -582,6 +580,10 @@ export function useTrainingWorkspace(props) {
     }
 
     const openModal = (name, plan = null, item = null) => {
+        if (name === 'plan') {
+            router.visit(route('auth.training.plans.create', { sport: activeSport.value }))
+            return
+        }
         if (name === 'item' && plan) {
             router.visit(route('auth.training.plans.items.create', plan.id))
             return
@@ -594,7 +596,6 @@ export function useTrainingWorkspace(props) {
         selectedItem.value = item
         deleteText.value = ''
 
-        if (name === 'plan') resetPlanForm()
         if (name === 'ai-plan') resetAiTrainingPlanForm()
         if (name === 'activity') {
             activityForm.reset()
@@ -801,10 +802,6 @@ export function useTrainingWorkspace(props) {
             planWizardStep.value = 0
             return
         }
-        if (!planForm.item_title?.trim()) {
-            planWizardStep.value = 3
-            return
-        }
         if (!planAudienceCanContinue.value) {
             planWizardStep.value = 2
             return
@@ -821,7 +818,7 @@ export function useTrainingWorkspace(props) {
             _training_type: planForm.item_training_type,
         }
 
-        planForm.post(route('auth.training.plans.store'), {
+        planForm.transform(data => ({ ...data, item_title: data.item_title?.trim() || data.title.trim() })).post(route('auth.training.plans.store'), {
             preserveScroll: true,
             forceFormData: true,
             onSuccess: closeModal,

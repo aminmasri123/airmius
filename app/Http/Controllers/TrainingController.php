@@ -55,7 +55,7 @@ class TrainingController extends Controller
             return $manageableAthletes ??= $this->logAccess->manageableAthletes($user);
         };
 
-        return Inertia::render('Auth/Dashboard/Training/Index', [
+        $props = [
             'plans' => fn () => TrainingPlan::query()->releasedTo($user)
                 ->with([
                     'creator:id,name,first_name,last_name,email',
@@ -168,7 +168,15 @@ class TrainingController extends Controller
             'aiCapabilities' => fn () => $ai->capabilities($user),
             'sportRoutes' => fn () => $this->routeLinks->selectableRoutes($user),
             'sportRouteTracks' => fn () => $this->routeLinks->selectableTracks($user),
-        ]);
+        ];
+        if ($request->routeIs('auth.training.plans.create')) {
+            abort_unless($props['canCreatePersonalTrainingPlans'], 403);
+            return Inertia::render('Auth/Dashboard/Training/PlanCreate', [
+                ...\Illuminate\Support\Arr::only($props, ['teams', 'privatePeople', 'sportCatalog', 'canManageTrainingPlans', 'canCreatePersonalTrainingPlans']),
+                'sport' => $request->string('sport')->toString(),
+            ]);
+        }
+        return Inertia::render('Auth/Dashboard/Training/Index', $props);
     }
 
     public function createLog(Request $request)
@@ -878,7 +886,7 @@ class TrainingController extends Controller
             );
         }
 
-        return back()->with(
+        return redirect()->route('auth.training.index')->with(
             'success',
             __($data['status'] === 'published' ? 'server.training.plan_created_and_published' : 'server.training.plan_created')
         );
