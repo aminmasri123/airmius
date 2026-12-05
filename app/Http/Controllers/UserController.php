@@ -373,7 +373,7 @@ class UserController extends Controller
 
     private function visiblePerformanceMetrics(UserSport $profile, User $viewer, User $profileUser): array
     {
-        $metrics = $profile->performance_metrics ?? [];
+        $metrics = $profile->displayPerformanceMetrics();
         $visibility = $profile->performance_visibility ?? [];
         $isSelf = (int) $viewer->id === (int) $profileUser->id;
 

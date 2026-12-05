@@ -17,6 +17,43 @@ class UserSportCvProfileTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_sport_cards_exclude_internal_and_empty_metrics_for_owner_and_visitors(): void
+    {
+        $athlete = User::factory()->create(['profile_visibility' => 'public']);
+        $visitor = User::factory()->create();
+        $sport = Sport::query()->create([
+            'name' => 'Fußball', 'slug' => 'football', 'category' => 'team',
+            'is_active' => true, 'sort_order' => 1,
+        ]);
+        $profile = UserSport::query()->create([
+            'user_id' => $athlete->id, 'sport_id' => $sport->id,
+            'status' => 'active', 'experience_level' => 'beginner', 'visibility' => 'public',
+            'performance_metrics' => [
+                '_unknown_fields' => ['experience'], '_internal' => 'metadata',
+                'weekly_sessions' => 0, 'bodyweight_kg' => 72,
+                'training_goal' => '', 'position' => null, 'equipment' => [],
+            ],
+            'performance_visibility' => [
+                '_unknown_fields' => 'public', '_internal' => 'public',
+                'weekly_sessions' => 'public', 'bodyweight_kg' => 'private',
+            ],
+        ]);
+
+        foreach ([$athlete, $visitor] as $viewer) {
+            $isOwner = $viewer->is($athlete);
+            $this->actingAs($viewer)->get(route('auth.users.show', $athlete))
+                ->assertOk()->assertInertia(fn (Assert $page) => $page
+                    ->has('profileUser.sport_profiles.0.performance_metrics', $isOwner ? 2 : 1)
+                    ->where('profileUser.sport_profiles.0.performance_metrics.0.key', 'weekly_sessions')
+                    ->where('profileUser.sport_profiles.0.performance_metrics.0.value', 0)
+                    ->where('profileUser.profile_privacy.summary.public_metrics', 1)
+                    ->where('profileUser.profile_privacy.summary.private_metrics', 1)
+                );
+        }
+
+        $this->assertSame(['experience'], $profile->fresh()->performance_metrics['_unknown_fields']);
+    }
+
     public function test_public_profile_exposes_linkedin_style_sport_cv(): void
     {
         $viewer = User::factory()->create();

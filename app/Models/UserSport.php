@@ -34,6 +34,13 @@ class UserSport extends Model
         ];
     }
 
+    public function displayPerformanceMetrics(): array
+    {
+        return collect($this->performance_metrics ?? [])
+            ->filter(fn ($value, $key) => ! str_starts_with((string) $key, '_') && filled($value))
+            ->all();
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

@@ -310,7 +310,7 @@ class SportProfileScoutService
     {
         $metricVisibility = $profileUser->sportProfiles
             ->flatMap(function (UserSport $profile) {
-                $metrics = collect($profile->performance_metrics ?? [])->keys();
+                $metrics = collect($profile->displayPerformanceMetrics())->keys();
                 $visibility = $profile->performance_visibility ?? [];
 
                 return $metrics->map(fn (string $key) => $visibility[$key] ?? 'private');
@@ -372,7 +372,7 @@ class SportProfileScoutService
     {
         return $sportProfiles
             ->flatMap(function (UserSport $profile) {
-                return collect($profile->performance_metrics ?? [])
+                return collect($profile->displayPerformanceMetrics())
                     ->filter(fn ($value, string $key) => (($profile->performance_visibility ?? [])[$key] ?? 'private') === 'public')
                     ->filter(fn ($value, string $key) => $this->isScoutMetric($key))
                     ->map(fn ($value, string $key) => [
