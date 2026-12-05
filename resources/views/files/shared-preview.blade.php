@@ -34,7 +34,12 @@
         <div>
             <p class="eyebrow">Öffentlich geteilte Datei</p>
             <h1>{{ $file->display_name }}</h1>
-            <p class="meta">{{ $file->type ?: 'Datei' }} · {{ number_format(max(0, (int) $file->size) / 1024, 1, ',', '.') }} KB@if($expiresAt) · verfügbar bis {{ $expiresAt->timezone('Europe/Paris')->format('d.m.Y, H:i') }} Uhr@endif</p>
+            <p class="meta">
+                {{ $file->type ?: 'Datei' }} · {{ number_format(max(0, (int) $file->size) / 1024, 1, ',', '.') }} KB
+                @if($expiresAt)
+                    · verfügbar bis {{ $expiresAt->timezone('Europe/Paris')->format('d.m.Y, H:i') }} Uhr
+                @endif
+            </p>
         </div>
         <a class="download" href="{{ $downloadUrl }}" download>↓ Datei herunterladen</a>
     </header>
