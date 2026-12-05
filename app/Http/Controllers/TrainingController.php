@@ -733,6 +733,11 @@ class TrainingController extends Controller
         abort_unless($this->resources->canCreatePersonalTrainingPlans($request->user()), 403, __('server.training.manage_plans_forbidden'));
 
         $teamIds = $this->resources->trainingPlanTeamIds($request->user())->all();
+        if (is_array($request->input('item_exercises'))) {
+            $request->merge(['item_exercises' => array_map(static fn ($exercise) => is_string($exercise)
+                ? ['title' => $exercise, 'sets' => [['reps' => null]]]
+                : $exercise, $request->input('item_exercises'))]);
+        }
         $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:3000'],
@@ -757,7 +762,10 @@ class TrainingController extends Controller
             'user_ids.*' => ['integer', 'exists:users,id'],
             'item_title' => ['required', 'string', 'max:160'],
             'item_exercises' => ['nullable', 'array', 'max:20'],
-            'item_exercises.*' => ['required', 'string', 'max:160'],
+            'item_exercises.*.title' => ['required', 'string', 'max:160'],
+            'item_exercises.*.sets' => ['required', 'array', 'min:1', 'max:20'],
+            'item_exercises.*.sets.*' => ['array'],
+            'item_exercises.*.sets.*.reps' => ['nullable', 'integer', 'between:0,10000'],
             'item_sport_type' => ['nullable', 'string', 'max:80'],
             'item_description' => ['nullable', 'string', 'max:3000'],
             'item_scheduled_at' => ['nullable', 'date'],
@@ -829,11 +837,14 @@ class TrainingController extends Controller
                     ->all(),
                 'metrics' => [
                     ...$this->cleanMetrics($data['item_metrics'] ?? []),
-                    ...(! empty($data['item_exercises']) ? ['planned_exercises' => collect($data['item_exercises'])->values()->map(fn ($title, $index) => [
+                    ...(! empty($data['item_exercises']) ? ['planned_exercises' => collect($data['item_exercises'])->values()->map(fn ($exercise, $index) => [
                         'exercise_key' => 'exercise-'.($index + 1),
-                        'title' => $title,
+                        'title' => $exercise['title'],
                         'tracking_mode' => 'reps',
-                        'sets' => [['set_index' => 1]],
+                        'sets' => collect($exercise['sets'])->values()->map(fn ($set, $n) => array_filter([
+                            'set_index' => $n + 1,
+                            'reps' => isset($set['reps']) ? (int) $set['reps'] : null,
+                        ], fn ($value) => $value !== null))->all(),
                     ])->all()] : []),
                     ...array_filter([
                         'Woche' => $data['item_week'] ?? null,

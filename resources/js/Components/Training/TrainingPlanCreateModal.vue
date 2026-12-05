@@ -411,7 +411,7 @@ const exerciseName = ref('')
 function addExercise() {
     const name = exerciseName.value.trim()
     if (!name || props.planForm.item_exercises.length >= 20) return
-    props.planForm.item_exercises.push(name)
+    props.planForm.item_exercises.push({title: name, sets: [{reps: null}]})
     exerciseName.value = ''
 }
 function moveExercise(index, offset) {
@@ -768,11 +768,20 @@ const cadenceOptions = computed(() => [
             </label>
             <button type="button" :disabled="!exerciseName.trim() || planForm.item_exercises.length >= 20" @click="addExercise">{{ t('Hinzufügen') }}</button>
             <ol class="space-y-2">
-                <li v-for="(name, i) in planForm.item_exercises" :key="i" class="flex items-center gap-3">
-                    <span class="flex-1">{{ i + 1 }}. {{ name }}</span>
+                <li v-for="(exercise, i) in planForm.item_exercises" :key="i" class="flex flex-wrap items-center gap-3 rounded-xl border p-3">
+                    <span class="min-w-0 grow break-words">{{ i + 1 }}. {{ exercise.title }}</span>
                     <button type="button" :aria-label="t('Nach oben')" :disabled="i === 0" @click="moveExercise(i, -1)">↑</button>
                     <button type="button" :aria-label="t('Nach unten')" :disabled="i === planForm.item_exercises.length - 1" @click="moveExercise(i, 1)">↓</button>
                     <button type="button" @click="planForm.item_exercises.splice(i, 1)">{{ t('Entfernen') }}</button>
+                    <div class="grid w-full min-w-0 gap-3 sm:grid-cols-2">
+                        <div v-for="(set, n) in exercise.sets" :key="n" class="flex items-end gap-2">
+                            <label class="min-w-0 flex-1">{{ t('Satz') }} {{ n+1 }} · {{ t('Wiederholungen') }}
+                                <input v-model.number="set.reps" type="number" inputmode="numeric" min="0" max="10000" step="1" class="w-full rounded-lg border bg-inputBg p-2" />
+                            </label>
+                            <button type="button" :disabled="exercise.sets.length === 1" :aria-label="t('Entfernen') + ' · ' + t('Satz') + ' ' + (n+1)" class="p-2" @click="exercise.sets.splice(n, 1)">×</button>
+                        </div>
+                    </div>
+                    <button type="button" :disabled="exercise.sets.length >= 20" @click="exercise.sets.push({reps: null})">+ {{ t('Satz') }}</button>
                 </li>
             </ol>
         </section>
@@ -781,7 +790,7 @@ const cadenceOptions = computed(() => [
             <p v-if="planForm.goal">{{ planForm.goal }}</p>
             <p>{{ c('firstSession') }} · {{ planForm.item_title }}</p>
             <p>{{ c('status') }} · {{ planForm.status === 'draft' ? c('draft') : c('publishNow') }}</p>
-            <ol class="list-inside list-decimal"><li v-for="(name, i) in planForm.item_exercises" :key="i">{{ name }}</li></ol>
+            <ol class="list-inside list-decimal"><li v-for="(exercise, i) in planForm.item_exercises" :key="i">{{ exercise.title }} · {{ t('Wiederholungen') }}: {{ exercise.sets.map(set => set.reps ?? '–').join(' / ') }}</li></ol>
         </section>
         <p v-for="(error, field) in planForm.errors" :key="field" role="alert" class="text-danger">{{ error }}</p>
         <div class="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 border-t border-border bg-bg/95 p-4 backdrop-blur">
