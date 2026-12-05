@@ -414,7 +414,8 @@ const updateDeleteText = (value) => {
                     @click="activeSport = sport.key"
                 >
                     <span class="flex h-8 w-8 items-center justify-center rounded-lg text-white" :class="sport.accent">
-                        <i :class="sport.icon"></i>
+                        <span v-if="({ gym: '🏋', basketball: '🏀', tennis: '🎾', badminton: '🏸' })[sport.key]" aria-hidden="true">{{ ({ gym: '🏋', basketball: '🏀', tennis: '🎾', badminton: '🏸' })[sport.key] }}</span>
+                        <i v-else :class="sport.icon" aria-hidden="true"></i>
                     </span>
                     {{ sport.label }}
                 </button>

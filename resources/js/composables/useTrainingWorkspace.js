@@ -1,5 +1,5 @@
 ﻿import { router, useForm } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAiTrainingPlanBuilder } from '@/composables/useAiTrainingPlanBuilder'
 import {
@@ -28,7 +28,15 @@ export function useTrainingWorkspace(props) {
     const tx = (key, params = {}) => t(key, params)
 
     const activeSport = ref('all')
-    const activeTrainingSection = ref('overview')
+    const trainingUrl = typeof window !== 'undefined' ? new URL(window.location.href) : null
+    const initialTab = trainingUrl?.searchParams.get('tab')
+    const activeTrainingSection = ref(trainingSections.some(section => section.key === initialTab) ? initialTab : 'overview')
+    watch(activeTrainingSection, (tab) => {
+        if (!trainingUrl) return
+        const url = new URL(window.location.href)
+        url.searchParams.set('tab', tab)
+        window.history.replaceState(window.history.state, '', url)
+    })
     const activeModal = ref(null)
     const deleteText = ref('')
     const selectedPlan = ref(null)
@@ -105,6 +113,7 @@ export function useTrainingWorkspace(props) {
         user_ids: [],
         item_training_type: 'long_run',
         item_title: '',
+        additional_items: [],
         item_exercises: [],
         item_sport_type: 'laufen',
         item_description: '',

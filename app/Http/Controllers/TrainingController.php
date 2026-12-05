@@ -769,6 +769,11 @@ class TrainingController extends Controller
             'user_ids' => ['nullable', 'array'],
             'user_ids.*' => ['integer', 'exists:users,id'],
             'item_title' => ['required', 'string', 'max:160'],
+            'additional_items' => ['nullable', 'array', 'max:20'],
+            'additional_items.*' => ['array:title,scheduled_at,duration_minutes'],
+            'additional_items.*.title' => ['required', 'string', 'max:160'],
+            'additional_items.*.scheduled_at' => ['nullable', 'date'],
+            'additional_items.*.duration_minutes' => ['nullable', 'integer', 'between:0,1440'],
             'item_exercises' => ['nullable', 'array', 'max:20'],
             'item_exercises.*.title' => ['required', 'string', 'max:160'],
             'item_exercises.*.sets' => ['required', 'array', 'min:1', 'max:20'],
@@ -861,6 +866,13 @@ class TrainingController extends Controller
                     ], fn ($value) => $value !== null && $value !== ''),
                 ],
             ]);
+
+            foreach ($data['additional_items'] ?? [] as $additionalItem) {
+                $plan->items()->create([
+                    ...$additionalItem,
+                    'sport_type' => $data['item_sport_type'] ?? null,
+                ]);
+            }
 
             if (! empty($data['team_id'])) {
                 $plan->assignments()->create([

@@ -791,6 +791,22 @@ const cadenceOptions = computed(() => [
             <p>{{ c('firstSession') }} · {{ planForm.item_title?.trim() || planForm.title }}</p>
             <p>{{ c('status') }} · {{ planForm.status === 'draft' ? c('draft') : c('publishNow') }}</p>
             <ol class="list-inside list-decimal"><li v-for="(exercise, i) in planForm.item_exercises" :key="i">{{ exercise.title }} · {{ t('Wiederholungen') }}: {{ exercise.sets.map(set => set.reps ?? '–').join(' / ') }}</li></ol>
+            <fieldset class="space-y-3">
+                <legend class="font-semibold">{{ t('Weitere Einheiten') }}</legend>
+                <div v-for="(item, index) in planForm.additional_items" :key="index" class="grid gap-2 rounded-xl border p-3 sm:grid-cols-2">
+                    <label class="min-w-0">{{ c('title') }}
+                        <input v-model.trim="item.title" required maxlength="160" class="w-full rounded-lg border bg-inputBg p-2" />
+                    </label>
+                    <label class="min-w-0">{{ c('appointment') }}
+                        <input v-model="item.scheduled_at" type="datetime-local" class="w-full min-w-0 rounded-lg border bg-inputBg p-2" />
+                    </label>
+                    <label>{{ c('duration') }}
+                        <input v-model.number="item.duration_minutes" type="number" min="0" max="1440" class="w-full rounded-lg border bg-inputBg p-2" />
+                    </label>
+                    <button type="button" class="justify-self-start p-2" @click="planForm.additional_items.splice(index, 1)">{{ t('Entfernen') }}</button>
+                </div>
+                <button type="button" class="rounded-lg border p-2" :disabled="planForm.additional_items.length >= 20" @click="planForm.additional_items.push({ title: '', scheduled_at: '', duration_minutes: '' })">+ {{ t('Einheit hinzufügen') }}</button>
+            </fieldset>
         </section>
         <p v-for="(error, field) in planForm.errors" :key="field" role="alert" class="text-danger">{{ error }}</p>
         <div class="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 border-t border-border bg-bg/95 p-4 backdrop-blur">
