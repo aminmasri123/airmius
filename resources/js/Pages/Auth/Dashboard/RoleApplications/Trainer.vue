@@ -67,7 +67,7 @@ const submit = () => {
             <div class="grid gap-5 md:grid-cols-2">
                 <div class="text-sm font-semibold text-primary">
                     <span>{{ text('Sportarten', 'Sports') }}</span>
-                    <MultiSelectDropdown v-model="sportIds" class="mt-1" :options="sports" :placeholder="text('Sportarten auswählen', 'Select sports')" :empty-text="text('Keine Sportarten verfügbar.', 'No sports available.')" />
+                    <MultiSelectDropdown v-model="sportIds" class="mt-1" :options="sports" :placeholder="text('Sportarten auswählen', 'Select sports')" :search-placeholder="text('Sportart suchen…', 'Search sport…')" :empty-text="text('Keine Sportarten verfügbar.', 'No sports available.')" />
                     <span v-if="form.errors['application_data.sport_ids']" class="mt-1 block text-sm text-readable-red">{{ form.errors['application_data.sport_ids'] }}</span>
                 </div>
                 <div class="text-sm font-semibold text-primary">

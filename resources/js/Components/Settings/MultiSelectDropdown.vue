@@ -26,6 +26,10 @@ const props = defineProps({
         type: String,
         default: 'Keine Optionen verfügbar.',
     },
+    searchPlaceholder: {
+        type: String,
+        default: 'Suchen…',
+    },
     selectedText: {
         type: Function,
         default: null,
@@ -35,9 +39,16 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 const root = ref(null)
 const open = ref(false)
+const search = ref('')
 
 const selectedValues = computed(() => new Set(props.modelValue.map((value) => String(value))))
 const selectedOptions = computed(() => props.options.filter((option) => selectedValues.value.has(String(option[props.valueKey]))))
+const visibleOptions = computed(() => {
+    const query = search.value.trim().toLocaleLowerCase()
+    if (!query) return props.options
+
+    return props.options.filter((option) => String(option[props.labelKey] || '').toLocaleLowerCase().includes(query))
+})
 const buttonLabel = computed(() => {
     if (!selectedOptions.value.length) return props.placeholder
     if (props.selectedText) return props.selectedText(selectedOptions.value)
@@ -76,12 +87,20 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
             <i class="las shrink-0" :class="open ? 'la-angle-up' : 'la-angle-down'" aria-hidden="true"></i>
         </button>
 
-        <div
+    <div
             v-if="open"
             class="absolute z-40 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-border bg-card p-2 shadow-xl"
         >
+            <input
+                v-if="options.length > 5"
+                v-model="search"
+                type="search"
+                :placeholder="searchPlaceholder"
+                class="mb-2 w-full rounded-md border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                @click.stop
+            />
             <label
-                v-for="option in options"
+                v-for="option in visibleOptions"
                 :key="option[valueKey]"
                 class="flex cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted"
             >
@@ -97,7 +116,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
                 </span>
             </label>
 
-            <p v-if="!options.length" class="px-2 py-2 text-sm text-secondary">
+            <p v-if="!visibleOptions.length" class="px-2 py-2 text-sm text-secondary">
                 {{ emptyText }}
             </p>
         </div>
