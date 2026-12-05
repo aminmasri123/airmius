@@ -48,6 +48,17 @@ watch(selectedClubId, async (clubId) => {
     }
 }, { immediate: true })
 const onboarding = computed(() => selectedClub.value?.onboarding || null)
+const openSetupSteps = computed(() => (onboarding.value?.steps || []).filter((step) => !step.done))
+const setupExpanded = ref(false)
+const setupStorageKey = computed(() => 'club-setup:' + (page.props.auth?.user?.id || 'user') + ':' + selectedClubId.value)
+watch(setupStorageKey, (key) => {
+    try { setupExpanded.value = typeof window !== 'undefined' && window.localStorage.getItem(key) === 'open' }
+    catch { setupExpanded.value = false }
+}, { immediate: true })
+const toggleSetup = () => {
+    setupExpanded.value = !setupExpanded.value
+    try { window.localStorage.setItem(setupStorageKey.value, setupExpanded.value ? 'open' : 'closed') } catch { /* Optional display preference. */ }
+}
 const locale = computed(() => page.props.locale || 'de')
 const currency = computed(() => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'EUR' }))
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
@@ -64,13 +75,14 @@ const clubTaskComments = ref({})
 const activeCockpitView = computed(() => {
     const panel = new URLSearchParams(String(page.url || '').split('?')[1] || '').get('panel')
 
-    return ['tasks', 'calendar'].includes(panel) ? panel : 'overview'
+    return ['tasks', 'calendar', 'setup'].includes(panel) ? panel : 'overview'
 })
 const activeWorkPanel = computed(() => activeCockpitView.value === 'calendar' ? 'calendar' : 'tasks')
 const cockpitViews = [
     { key: 'overview', label: 'Übersicht', icon: 'las la-th-large' },
     { key: 'tasks', label: 'To-dos', icon: 'las la-tasks' },
     { key: 'calendar', label: 'Kalender', icon: 'las la-calendar-alt' },
+    { key: 'setup', label: 'clubCockpitSetup.navigation', icon: 'las la-cog' },
 ]
 watch(() => page.url, (url) => {
     const params = new URLSearchParams(String(url || '').split('?')[1] || '')
@@ -499,11 +511,11 @@ async function uploadClubTaskAttachments(task, event) {
 
     <div class="space-y-5">
         <section class="surface-card overflow-hidden">
-            <div class="grid gap-5 p-5 lg:grid-cols-[1fr_340px] lg:items-end">
+            <div class="grid gap-3 p-4 lg:grid-cols-[1fr_280px] lg:items-center">
                 <div>
                     <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('Vereinsführung') }}</p>
-                    <h1 class="mt-2 text-2xl font-bold text-primary md:text-3xl">
-                        {{ activeCockpitView === 'tasks' ? t('To-dos') : activeCockpitView === 'calendar' ? t('Kalender') : t('Vereins-Cockpit') }}
+                    <h1 class="mt-1 text-xl font-bold text-primary md:text-2xl">
+                        {{ activeCockpitView === 'tasks' ? t('To-dos') : activeCockpitView === 'calendar' ? t('Kalender') : activeCockpitView === 'setup' ? t('clubCockpitSetup.navigation') : t('Vereins-Cockpit') }}
                     </h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">
                         {{ activeCockpitView === 'tasks'
@@ -522,7 +534,7 @@ async function uploadClubTaskAttachments(task, event) {
                 </label>
             </div>
 
-            <div v-if="selectedClub && activeCockpitView === 'overview'" class="border-t border-border px-5 py-4">
+            <div v-if="selectedClub && activeCockpitView === 'overview'" class="border-t border-border px-4 py-2">
                 <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
                         <h2 class="text-lg font-bold text-primary">{{ selectedClub.name }}</h2>
@@ -639,50 +651,7 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
-            <section v-if="activeCockpitView === 'overview' && onboarding" class="surface-card overflow-hidden">
-                <div class="grid gap-4 p-5 lg:grid-cols-[1fr_auto] lg:items-center">
-                    <div>
-                        <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ onboarding.title }}</p>
-                        <h2 class="mt-1 text-xl font-bold text-primary">{{ onboarding.progress_label }}</h2>
-                        <p class="mt-1 max-w-3xl text-sm leading-6 text-secondary">{{ onboarding.subtitle }}</p>
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <div class="h-2.5 w-40 overflow-hidden rounded-full bg-inputBg" role="progressbar" :aria-valuenow="onboarding.completion_percent" aria-valuemin="0" aria-valuemax="100">
-                            <div class="h-full rounded-full bg-buttonPrimary transition-all" :style="{ width: `${onboarding.completion_percent}%` }"></div>
-                        </div>
-                        <strong class="text-lg text-primary">{{ onboarding.completion_percent }}%</strong>
-                    </div>
-                </div>
 
-                <div class="grid gap-px border-t border-border bg-border md:grid-cols-2 xl:grid-cols-3">
-                    <article v-for="step in onboarding.steps" :key="step.key" class="flex flex-col bg-card p-4">
-                        <div class="flex items-start gap-3">
-                            <span
-                                class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                                :class="step.done ? 'bg-emerald-500/15 text-readable-emerald' : 'bg-buttonPrimary/10 text-readable-accent'"
-                                aria-hidden="true"
-                            >
-                                <i :class="step.done ? 'las la-check' : 'las la-arrow-right'"></i>
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-start justify-between gap-2">
-                                    <h3 class="font-bold text-primary">{{ step.title }}</h3>
-                                    <span class="shrink-0 rounded-full bg-inputBg px-2 py-1 text-[11px] font-bold text-secondary">{{ step.status_label }}</span>
-                                </div>
-                                <p class="mt-1 text-xs leading-5 text-secondary">{{ step.description }}</p>
-                            </div>
-                        </div>
-                        <Link
-                            v-if="!step.done"
-                            :href="step.action_path"
-                            class="mt-3 inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg border border-border px-3 py-2 text-xs font-bold text-primary transition hover:border-borderHover"
-                        >
-                            {{ step.action_label }}
-                            <i class="las la-arrow-right rtl:rotate-180"></i>
-                        </Link>
-                    </article>
-                </div>
-            </section>
 
             <section v-if="activeCockpitView === 'overview'" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <article
@@ -702,53 +671,6 @@ async function uploadClubTaskAttachments(task, event) {
                         </div>
                     </div>
                 </article>
-            </section>
-
-            <section v-if="activeCockpitView === 'overview' && selectedClub.can_manage_candidates" class="border-t border-border py-5">
-                <div class="flex items-center justify-between gap-3">
-                    <h2 class="text-lg font-bold text-primary">{{ t('Ehrenamtskandidaten') }}</h2>
-                    <span class="text-sm text-secondary">{{ volunteerCandidates.length }}</span>
-                </div>
-                <p v-if="volunteerCandidatesLoading" class="mt-3 text-secondary">{{ t('Lädt …') }}</p>
-                <p v-else-if="volunteerCandidatesError" class="mt-3 text-readable-red" role="alert">{{ t(volunteerCandidatesError) }}</p>
-                <p v-else-if="!volunteerCandidates.length" class="mt-3 text-sm text-secondary">{{ t('Noch keine freigegebenen Ehrenamtsprofile.') }}</p>
-                <template v-else-if="selectedVolunteerCandidate">
-                    <button type="button" class="mt-3 text-sm font-semibold text-link" @click="selectedVolunteerCandidate = null">← {{ t('Alle Kandidaten') }}</button>
-                    <h3 class="mt-3 font-semibold text-primary">{{ selectedVolunteerCandidate.name }}</h3>
-                    <dl class="mt-3 grid gap-3 text-sm text-primary sm:grid-cols-2">
-                        <div><dt class="font-semibold">{{ t('Verfügbarkeit') }}</dt><dd>{{ selectedVolunteerCandidate.availability?.join(', ') || '–' }}</dd></div>
-                        <div><dt class="font-semibold">{{ t('Fähigkeiten') }}</dt><dd>{{ selectedVolunteerCandidate.skills?.join(', ') || '–' }}</dd></div>
-                        <div><dt class="font-semibold">{{ t('Interessen') }}</dt><dd>{{ selectedVolunteerCandidate.interests?.join(', ') || '–' }}</dd></div>
-                        <div><dt class="font-semibold">{{ t('Wunschbereiche') }}</dt><dd>{{ [...(selectedVolunteerCandidate.preferred_areas || []).map((area) => ({ all_teams: 'Alle Teams', organization: 'Organisation', administration: 'Verwaltung' }[area] || area)), ...(selectedVolunteerCandidate.preferred_teams || []).map((team) => team.name)].join(', ') || '–' }}</dd></div>
-                    </dl>
-                </template>
-                <div v-else class="mt-3 grid gap-2 sm:grid-cols-2">
-                    <button v-for="candidate in volunteerCandidates" :key="candidate.id" type="button" class="flex items-center justify-between rounded-lg border border-border bg-inputBg px-4 py-3 text-left text-primary" @click="selectedVolunteerCandidate = candidate">
-                        <span>{{ candidate.name }}</span><i class="las la-angle-right" aria-hidden="true"></i>
-                    </button>
-                </div>
-            </section>
-
-            <section v-if="activeCockpitView === 'overview' && selectedClub.can_view_finance" class="surface-card p-5">
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex items-start gap-3">
-                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary/10 text-readable-accent">
-                            <i class="las la-shopping-cart text-2xl"></i>
-                        </span>
-                        <div>
-                            <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Finanzen & Bedarf') }}</p>
-                            <h2 class="mt-1 text-lg font-bold text-primary">{{ t('Beschaffung') }}</h2>
-                            <p class="mt-1 text-sm leading-6 text-secondary">{{ t('Anträge, Genehmigungen, Bestellungen und Wareneingänge verwalten.') }}</p>
-                        </div>
-                    </div>
-                    <Link
-                        :href="route('auth.club-memberships.index', { club_id: selectedClub.id, tab: 'payments', finance_view: 'orders' })"
-                        class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary"
-                    >
-                        <i class="las la-arrow-right rtl:rotate-180"></i>
-                        {{ t('Beschaffung öffnen') }}
-                    </Link>
-                </div>
             </section>
 
             <section v-if="activeCockpitView === 'overview'" class="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
@@ -805,7 +727,101 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
-            <section v-if="activeCockpitView !== 'overview'" class="surface-card p-5">
+            <section v-if="onboarding && (activeCockpitView === 'setup' || (activeCockpitView === 'overview' && openSetupSteps.length))" class="surface-card overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div class="min-w-0">
+                        <h2 class="text-sm font-bold text-primary">{{ onboarding.title }} · {{ onboarding.progress_label }}</h2>
+                        <p v-if="openSetupSteps.length" class="mt-1 text-sm text-secondary">{{ t('clubCockpitSetup.remaining', { count: openSetupSteps.length }) }}</p>
+                    </div>
+                    <button v-if="activeCockpitView !== 'setup'" type="button" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-primary" :aria-expanded="setupExpanded" aria-controls="club-setup-details" @click="toggleSetup">
+                        {{ t(setupExpanded ? 'clubCockpitSetup.hide' : 'clubCockpitSetup.show') }}
+                        <i :class="setupExpanded ? 'las la-angle-up' : 'las la-angle-down'" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div v-if="!setupExpanded && activeCockpitView !== 'setup' && openSetupSteps.length" class="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
+                    <p class="text-sm text-primary">{{ openSetupSteps[0].title }}</p>
+                    <Link :href="openSetupSteps[0].action_path" class="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-bold text-primary">{{ openSetupSteps[0].action_label }}</Link>
+                </div>
+                <div v-if="setupExpanded || activeCockpitView === 'setup'" id="club-setup-details" class="grid gap-px border-t border-border bg-border md:grid-cols-2 xl:grid-cols-3">
+                    <article v-for="step in onboarding.steps" :key="step.key" class="flex flex-col bg-card p-4">
+                        <div class="flex items-start gap-3">
+                            <span
+                                class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                                :class="step.done ? 'bg-emerald-500/15 text-readable-emerald' : 'bg-buttonPrimary/10 text-readable-accent'"
+                                aria-hidden="true"
+                            >
+                                <i :class="step.done ? 'las la-check' : 'las la-arrow-right'"></i>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 class="font-bold text-primary">{{ step.title }}</h3>
+                                    <span class="shrink-0 rounded-full bg-inputBg px-2 py-1 text-[11px] font-bold text-secondary">{{ step.status_label }}</span>
+                                </div>
+                                <p class="mt-1 text-xs leading-5 text-secondary">{{ step.description }}</p>
+                            </div>
+                        </div>
+                        <Link
+                            v-if="!step.done"
+                            :href="step.action_path"
+                            class="mt-3 inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg border border-border px-3 py-2 text-xs font-bold text-primary transition hover:border-borderHover"
+                        >
+                            {{ step.action_label }}
+                            <i class="las la-arrow-right rtl:rotate-180"></i>
+                        </Link>
+                    </article>
+                </div>
+            </section>
+
+            <section v-if="activeCockpitView === 'overview' && selectedClub.can_manage_candidates" class="border-t border-border py-5">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 class="text-lg font-bold text-primary">{{ t('Ehrenamtskandidaten') }}</h2>
+                    <span class="text-sm text-secondary">{{ volunteerCandidates.length }}</span>
+                </div>
+                <p v-if="volunteerCandidatesLoading" class="mt-3 text-secondary">{{ t('Lädt …') }}</p>
+                <p v-else-if="volunteerCandidatesError" class="mt-3 text-readable-red" role="alert">{{ t(volunteerCandidatesError) }}</p>
+                <p v-else-if="!volunteerCandidates.length" class="mt-3 text-sm text-secondary">{{ t('Noch keine freigegebenen Ehrenamtsprofile.') }}</p>
+                <template v-else-if="selectedVolunteerCandidate">
+                    <button type="button" class="mt-3 text-sm font-semibold text-link" @click="selectedVolunteerCandidate = null">← {{ t('Alle Kandidaten') }}</button>
+                    <h3 class="mt-3 font-semibold text-primary">{{ selectedVolunteerCandidate.name }}</h3>
+                    <dl class="mt-3 grid gap-3 text-sm text-primary sm:grid-cols-2">
+                        <div><dt class="font-semibold">{{ t('Verfügbarkeit') }}</dt><dd>{{ selectedVolunteerCandidate.availability?.join(', ') || '–' }}</dd></div>
+                        <div><dt class="font-semibold">{{ t('Fähigkeiten') }}</dt><dd>{{ selectedVolunteerCandidate.skills?.join(', ') || '–' }}</dd></div>
+                        <div><dt class="font-semibold">{{ t('Interessen') }}</dt><dd>{{ selectedVolunteerCandidate.interests?.join(', ') || '–' }}</dd></div>
+                        <div><dt class="font-semibold">{{ t('Wunschbereiche') }}</dt><dd>{{ [...(selectedVolunteerCandidate.preferred_areas || []).map((area) => ({ all_teams: 'Alle Teams', organization: 'Organisation', administration: 'Verwaltung' }[area] || area)), ...(selectedVolunteerCandidate.preferred_teams || []).map((team) => team.name)].join(', ') || '–' }}</dd></div>
+                    </dl>
+                </template>
+                <div v-else class="mt-3 grid gap-2 sm:grid-cols-2">
+                    <button v-for="candidate in volunteerCandidates" :key="candidate.id" type="button" class="flex items-center justify-between rounded-lg border border-border bg-inputBg px-4 py-3 text-left text-primary" @click="selectedVolunteerCandidate = candidate">
+                        <span>{{ candidate.name }}</span><i class="las la-angle-right" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </section>
+
+            <section v-if="activeCockpitView === 'overview' && selectedClub.can_view_finance" class="surface-card p-5">
+                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary/10 text-readable-accent">
+                            <i class="las la-shopping-cart text-2xl"></i>
+                        </span>
+                        <div>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Finanzen & Bedarf') }}</p>
+                            <h2 class="mt-1 text-lg font-bold text-primary">{{ t('Beschaffung') }}</h2>
+                            <p class="mt-1 text-sm leading-6 text-secondary">{{ t('Anträge, Genehmigungen, Bestellungen und Wareneingänge verwalten.') }}</p>
+                        </div>
+                    </div>
+                    <Link
+                        :href="route('auth.club-memberships.index', { club_id: selectedClub.id, tab: 'payments', finance_view: 'orders' })"
+                        class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary"
+                    >
+                        <i class="las la-arrow-right rtl:rotate-180"></i>
+                        {{ t('Beschaffung öffnen') }}
+                    </Link>
+                </div>
+            </section>
+
+
+
+            <section v-if="activeCockpitView === 'tasks' || activeCockpitView === 'calendar'" class="surface-card p-5">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
                         <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Vereins-To-dos') }}</p>

@@ -1,4 +1,10 @@
 {
+  "clubCockpitSetup": {
+    "navigation": "Setup",
+    "remaining": "Remaining: {count}",
+    "show": "Show all steps",
+    "hide": "Hide details"
+  },
   "chat_request": {"waiting":"Request sent. You can send more messages once the other person accepts it.","more":"Load more","title":"Message requests","accept":"Accept","decline":"Decline","hint":"Only one text message is allowed before acceptance. No files or read receipts.","declined":"This message request was declined."},
   "post_boost": { "sponsored": "Sponsored", "open_original": "Open original post", "action": "Boost post" },
   "marketplace.bulk.selectPage": "Select all on this page",
