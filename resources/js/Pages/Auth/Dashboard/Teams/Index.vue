@@ -397,6 +397,16 @@ onMounted(() => {
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                    <Link
+                        v-if="club.has_member_card"
+                        :href="`${route('auth.clubs.show', club.id)}#member-card`"
+                        class="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted"
+                        @click.stop
+                    >
+                        <i class="las la-id-card" aria-hidden="true"></i>
+                        {{ tAuto('Mitgliedskarte') }}
+                    </Link>
+
                     <button
                         v-if="club.can_manage"
                         type="button"

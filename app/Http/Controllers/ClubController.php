@@ -11,6 +11,7 @@ use App\Services\ClubService;
 use App\Services\MediaOptimizer;
 use App\Services\PlanFeatureService;
 use App\Support\AppNotification;
+use App\Support\ClubActiveMembership;
 use App\Support\ClubAuditLog;
 use App\Support\ClubPermissions;
 use App\Support\ClubProfilePermissions;
@@ -58,6 +59,7 @@ class ClubController extends Controller
             ->each(function (Club $club) use ($user): void {
                 $canManage = $user->can('update', $club);
                 $club->setAttribute('can_manage', $canManage);
+                $club->setAttribute('has_member_card', ClubActiveMembership::allows($club, (int) $user->id));
 
                 if ($canManage) {
                     $club->load(['users' => fn ($query) => $query->select(
