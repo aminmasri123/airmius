@@ -224,7 +224,7 @@ onBeforeUnmount(() => {
         <div
             ref="modalPanel"
             class="max-h-[92vh] w-full overflow-y-auto rounded-2xl border border-border bg-bg shadow-2xl"
-            :class="modalWidthClass"
+            :class="activeModal === 'plan' ? 'fixed inset-0 !max-h-none !rounded-none' : modalWidthClass"
             role="dialog"
             aria-modal="true"
             aria-labelledby="training-modal-title"

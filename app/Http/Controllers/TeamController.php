@@ -95,7 +95,7 @@ class TeamController extends Controller
             ])
             ->get()
             ->each(function (Club $club) use ($user) {
-                $club->setAttribute('can_view_member_card', ClubActiveMembership::allows($club, $user));
+                $club->setAttribute('has_member_card', ClubActiveMembership::allows($club, $user));
                 $club->setAttribute('can_manage', $user->can('update', $club));
                 $club->setAttribute('can_view_recruiting', $this->canManageJobsForClub($user, $club));
                 $club->setAttribute('can_manage_jobs', $club->getAttribute('can_view_recruiting'));
