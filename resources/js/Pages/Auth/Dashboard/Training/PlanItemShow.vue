@@ -16,6 +16,17 @@ const props = defineProps({
     item: { type: Object, required: true },
 })
 const displayItem = computed(() => localizedExercise(props.item, locale.value))
+const plannedExercises = computed(() => displayItem.value.metrics?.planned_exercises || [])
+const setFields = [
+    { key: 'reps', label: 'Wiederholungen' },
+    { key: 'weight_kg', label: 'Gewicht', unit: 'kg' },
+    { key: 'duration_minutes', label: 'Dauer', unit: 'min' },
+    { key: 'distance_km', label: 'Distanz', unit: 'km' },
+    { key: 'rounds', label: 'Runden' },
+    { key: 'rest_seconds', label: 'Pause', unit: 's' },
+]
+const hasSetValue = (set, key) => set[key] != null && set[key] !== ''
+const formatSetValue = (value) => new Intl.NumberFormat(locale.value).format(value)
 
 const completedLogs = computed(() => (props.item.logs || []).filter((log) => log.status === 'completed'))
 const missedLogs = computed(() => (props.item.logs || []).filter((log) => log.status === 'missed'))
@@ -80,11 +91,8 @@ const documentItem = () => {
                 </div>
             </div>
 
-            <div class="mt-5 grid gap-4 md:grid-cols-[220px_1fr]">
+            <div class="mt-5 grid gap-4" :class="{ 'md:grid-cols-[220px_minmax(0,1fr)]': displayItem.image_url }">
                 <img v-if="displayItem.image_url" :src="displayItem.image_url" alt="" class="h-52 w-full rounded-2xl object-cover" />
-                <div v-else class="flex h-52 items-center justify-center rounded-2xl border border-border bg-inputBg text-5xl text-secondary">
-                    <i class="las la-running"></i>
-                </div>
                 <div class="space-y-4">
                     <p v-if="displayItem.uses_original_fallback" class="rounded-xl bg-muted p-3 text-sm text-secondary">{{ ec('fallback') }} {{ exerciseLanguages[displayItem.original_locale] || displayItem.original_locale }}</p>
                     <p class="whitespace-pre-line text-sm leading-6 text-secondary">{{ displayItem.description || tx('Keine Beschreibung hinterlegt.') }}</p>
@@ -113,13 +121,6 @@ const documentItem = () => {
                             {{ key }}: {{ value }}
                         </span>
                     </div>
-                    <ol v-if="displayItem.metrics?.planned_exercises?.length" class="list-inside list-decimal">
-                        <li v-for="(exercise, index) in displayItem.metrics.planned_exercises" :key="index" class="break-words">{{ exercise.title }}
-                            <ul v-if="exercise.tracking_mode === 'reps'" class="flex flex-wrap gap-2">
-                                <li v-for="(set, n) in exercise.sets" :key="n">{{ tx('Satz') }} {{ n+1 }} · {{ set.reps ?? '–' }} {{ tx('Wiederholungen') }}</li>
-                            </ul>
-                        </li>
-                    </ol>
                     <a v-if="displayItem.video_url" :href="displayItem.video_url" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">
                         {{ tx('Video öffnen') }}
                     </a>
@@ -133,6 +134,34 @@ const documentItem = () => {
                     </Link>
                 </div>
             </div>
+        </section>
+
+        <section v-if="plannedExercises.length" class="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="planned-exercises-title">
+            <h2 id="planned-exercises-title" class="mb-4 text-lg font-semibold text-primary">{{ tx('Geplante Übungen') }}</h2>
+            <ol class="space-y-3">
+                <li v-for="(exercise, index) in plannedExercises" :key="index" class="min-w-0 rounded-xl border border-border bg-bg p-3 sm:p-4">
+                    <div class="flex items-start gap-3">
+                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-air-blue/10 text-sm font-semibold text-readable-accent">{{ index + 1 }}</span>
+                        <div class="min-w-0">
+                            <h3 class="break-words font-semibold text-primary">{{ exercise.title }}</h3>
+                            <p v-if="exercise.notes" class="mt-1 whitespace-pre-wrap break-words text-sm text-secondary">{{ exercise.notes }}</p>
+                        </div>
+                    </div>
+                    <ol v-if="exercise.sets?.length" class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                        <li v-for="(set, n) in exercise.sets" :key="n" class="min-w-0 rounded-lg border border-border bg-card p-3">
+                            <p class="text-sm font-semibold text-primary">{{ tx('Satz') }} {{ n + 1 }}</p>
+                            <dl class="mt-1 space-y-1 text-sm text-secondary">
+                                <template v-for="field in setFields" :key="field.key">
+                                    <div v-if="hasSetValue(set, field.key)" class="flex flex-wrap justify-between gap-x-3">
+                                        <dt>{{ tx(field.label) }}</dt>
+                                        <dd class="font-semibold tabular-nums text-primary">{{ formatSetValue(set[field.key]) }} {{ field.unit }}</dd>
+                                    </div>
+                                </template>
+                            </dl>
+                        </li>
+                    </ol>
+                </li>
+            </ol>
         </section>
 
         <section v-if="displayItem.explanation_images?.length" class="rounded-2xl border border-border bg-card p-5">
