@@ -807,11 +807,14 @@ const updateDeleteText = (value) => {
                                         <span v-else class="flex h-14 w-14 items-center justify-center rounded-xl text-white" :class="sportAccent(item.sport_type)">
                                             <i :class="sportIcon(item.sport_type)" class="text-xl"></i>
                                         </span>
-                                        <div class="min-w-0 flex-1">
-                                            <div class="flex items-start justify-between gap-2">
-                                                <p class="truncate text-sm font-semibold text-primary">{{ translatedUserText(item.title) }}</p>
-                                                <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="itemStatusClass(item)">{{ itemStatusLabel(item) }}</span>
+                                        <div class="flow-root min-w-0 flex-1">
+                                            <div class="float-right mb-1 ml-2 flex max-w-[50%] flex-col items-end gap-2">
+                                            <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="itemStatusClass(item)">{{ itemStatusLabel(item) }}</span>
+                                            <button type="button" class="min-h-11 sm:min-h-0 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-muted" @click="openPlanItem({ ...item, plan })">
+                                            {{ wc('actions.details') }}
+                                            </button>
                                             </div>
+                                            <p class="break-words text-sm font-semibold text-primary">{{ translatedUserText(item.title) }}</p>
                                             <p class="mt-1 text-xs text-secondary">{{ item.scheduled_at ? formatDate(item.scheduled_at) : wc('plans.open_date') }}</p>
                                             <p class="mt-1 text-xs text-secondary">{{ sportLabel(item.sport_type) }} · {{ formatDuration(item.duration_minutes) }}</p>
                                             <Link v-if="item.sport_route" :href="item.sport_route.navigation_url" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-readable-accent hover:underline">
@@ -831,11 +834,7 @@ const updateDeleteText = (value) => {
                                                     {{ key }}: {{ value }}
                                                 </span>
                                             </div>
-                                            <div class="mt-3 flex flex-wrap gap-2">
-                                                <button type="button" class="rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-muted" @click="openPlanItem({ ...item, plan })">
-                                                    {{ wc('actions.details') }}
-                                                </button>
-                                            </div>
+
                                             <div v-if="plan.can_write" class="mt-2 flex flex-wrap gap-2">
                                                 <button type="button" class="rounded-lg border border-success/40 px-2.5 py-1.5 text-[11px] font-semibold text-readable-emerald hover:bg-success/10" @click="documentPlanItem(item)">
                                                     {{ wc('actions.document') }}
