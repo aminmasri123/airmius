@@ -93,6 +93,28 @@ const memberCard = ref(null)
 const memberCardLoading = ref(false)
 const memberCardError = ref('')
 const memberCardCountdown = ref('')
+const memberCardDesignOpen = ref(false)
+const memberCardDesignSaving = ref(false)
+const memberCardDesignError = ref('')
+const memberCardDesign = ref({
+    accent_color: '#60A5FA',
+    background_color: '#17253A',
+    text_color: '#FFFFFF',
+    style: 'classic',
+    show_profile_photo: true,
+    show_member_number: true,
+})
+const memberCardAccentOptions = ['#60A5FA', '#34D399', '#F59E0B', '#F87171']
+const memberCardBackgroundOptions = ['#17253A', '#111827', '#064E3B', '#3B1D52']
+const memberCardTextOptions = ['#FFFFFF', '#F8FAFC', '#111827']
+const memberCardStyle = computed(() => ({
+    backgroundColor: memberCardDesign.value.background_color,
+    color: memberCardDesign.value.text_color,
+    borderColor: `${memberCardDesign.value.accent_color}8C`,
+    backgroundImage: memberCardDesign.value.style === 'sport'
+        ? `linear-gradient(135deg, ${memberCardDesign.value.background_color}, ${memberCardDesign.value.accent_color}59)`
+        : 'none',
+}))
 let memberCardTimer = null
 let memberCardRetryAfter = 0
 const organization = ref({ departments: [], locations: [], training_groups: [], team_assignments: [], can_manage: false })
@@ -634,6 +656,7 @@ const loadMemberCard = async (rotate = false) => {
             : window.axios.get(route('api.v1.clubs.member-card.show', props.clubProfile.id), { headers: { Accept: 'application/json' } })
         const response = await request
         memberCard.value = response.data?.data || null
+        if (memberCard.value?.design) memberCardDesign.value = { ...memberCard.value.design }
         memberCardRetryAfter = 0
         updateMemberCardCountdown()
     } catch (error) {
@@ -641,6 +664,35 @@ const loadMemberCard = async (rotate = false) => {
         memberCardError.value = error.response?.data?.message || tAuto('Die Mitgliedskarte konnte nicht geladen werden.')
     } finally {
         memberCardLoading.value = false
+    }
+}
+
+const openMemberCardDesign = () => {
+    if (!memberCard.value?.can_customize) return
+    memberCardDesign.value = { ...memberCard.value.design }
+    memberCardDesignError.value = ''
+    memberCardDesignOpen.value = true
+}
+
+const saveMemberCardDesign = async () => {
+    if (memberCardDesignSaving.value) return
+    memberCardDesignSaving.value = true
+    memberCardDesignError.value = ''
+
+    try {
+        const response = await window.axios.put(
+            route('api.v1.clubs.member-card.design.update', props.clubProfile.id),
+            memberCardDesign.value,
+            { headers: { Accept: 'application/json' } },
+        )
+        memberCard.value = response.data?.data || memberCard.value
+        memberCardDesign.value = { ...memberCard.value.design }
+        memberCardDesignOpen.value = false
+        updateMemberCardCountdown()
+    } catch (error) {
+        memberCardDesignError.value = error.response?.data?.message || tAuto('Die Gestaltung konnte nicht gespeichert werden.')
+    } finally {
+        memberCardDesignSaving.value = false
     }
 }
 
@@ -1055,25 +1107,35 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </p>
 
                 <div v-if="memberCard" class="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_18rem] md:items-center" aria-live="polite">
-                    <div class="rounded-2xl bg-gradient-to-br from-air-blue to-air-green p-6 text-white shadow-lg">
+                    <div class="rounded-2xl border p-6 shadow-lg transition-colors" :style="memberCardStyle">
                         <div class="flex items-start justify-between gap-4">
-                            <div>
-                                <p class="text-xs font-semibold uppercase tracking-widest text-white/75">Airmius</p>
-                                <p class="mt-1 text-xl font-bold">{{ memberCard.club.name }}</p>
+                            <div class="flex min-w-0 items-center gap-3">
+                                <img v-if="memberCardDesign.show_profile_photo && memberCard.club.logo_url" :src="memberCard.club.logo_url" :alt="memberCard.club.name" class="h-12 w-12 shrink-0 rounded-full border-2 object-cover" :style="{ borderColor: memberCardDesign.accent_color }">
+                                <div v-else-if="memberCardDesign.show_profile_photo" class="grid h-12 w-12 shrink-0 place-items-center rounded-full" :style="{ backgroundColor: `${memberCardDesign.accent_color}38`, color: memberCardDesign.accent_color }">
+                                    <i class="las la-shield-alt text-2xl" aria-hidden="true"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-semibold uppercase tracking-widest opacity-75">Airmius</p>
+                                    <p class="mt-1 text-xl font-bold">{{ memberCard.club.name }}</p>
+                                </div>
                             </div>
-                            <i class="las la-id-card text-4xl text-white/80" aria-hidden="true"></i>
+                            <i class="las la-id-card text-4xl opacity-80" :style="{ color: memberCardDesign.accent_color }" aria-hidden="true"></i>
                         </div>
-                        <div class="mt-10">
-                            <p class="text-xs uppercase tracking-wide text-white/75">{{ tAuto('Mitglied') }}</p>
+                        <div :class="memberCardDesign.style === 'minimal' ? 'mt-6' : 'mt-10'">
+                            <p class="text-xs uppercase tracking-wide opacity-75">{{ tAuto('Mitglied') }}</p>
                             <p class="mt-1 text-2xl font-bold">{{ memberCard.member.name }}</p>
-                            <p v-if="memberCard.member.member_number" class="mt-2 text-sm font-semibold text-white/85">
+                            <p v-if="memberCard.member.member_number && memberCardDesign.show_member_number" class="mt-2 text-sm font-semibold opacity-85">
                                 {{ tAuto('Mitgliedsnummer') }}: {{ memberCard.member.member_number }}
                             </p>
                             <div class="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-                                <span class="rounded-full bg-white/20 px-3 py-1">{{ clubRoleLabel(memberCard.member.role) }}</span>
-                                <span class="rounded-full bg-white/20 px-3 py-1">{{ tAuto('Aktiv') }}</span>
+                                <span class="rounded-full px-3 py-1" :style="{ backgroundColor: `${memberCardDesign.accent_color}38` }">{{ clubRoleLabel(memberCard.member.role) }}</span>
+                                <span class="rounded-full px-3 py-1" :style="{ backgroundColor: `${memberCardDesign.accent_color}38` }">{{ tAuto('Aktiv') }}</span>
                             </div>
                         </div>
+                        <button v-if="memberCard.can_customize" type="button" class="mt-6 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold" :style="{ borderColor: memberCardDesign.accent_color, color: memberCardDesign.text_color }" @click="openMemberCardDesign">
+                            <i class="las la-palette" aria-hidden="true"></i>
+                            {{ tAuto('Karte personalisieren') }}
+                        </button>
                     </div>
 
                     <div class="text-center">
@@ -1093,6 +1155,61 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         <p class="mt-1 text-xs text-secondary">
                             {{ tAuto('Der QR-Code wird automatisch erneuert. Der vorherige Code bleibt beim Wechsel kurz gültig. E-Mail, Adresse, Zahlungs- und Gesundheitsdaten sind nicht enthalten.') }}
                         </p>
+                    </div>
+                </div>
+
+                <div v-if="memberCardDesignOpen" class="border-t border-border bg-background p-5" role="dialog" aria-modal="true" :aria-label="tAuto('Mitgliedskarte personalisieren')">
+                    <div class="mx-auto max-w-3xl">
+                        <div class="flex items-start justify-between gap-4">
+                            <div>
+                                <h3 class="text-lg font-bold text-primary">{{ tAuto('Mitgliedskarte personalisieren') }}</h3>
+                                <p class="mt-1 text-sm text-secondary">{{ tAuto('Die Änderungen gelten nur für deine eigene Karte in diesem Verein.') }}</p>
+                            </div>
+                            <button type="button" class="rounded-lg p-2 text-secondary hover:bg-card" :aria-label="tAuto('Schließen')" @click="memberCardDesignOpen = false">
+                                <i class="las la-times text-xl" aria-hidden="true"></i>
+                            </button>
+                        </div>
+
+                        <div class="mt-5 grid gap-5 md:grid-cols-2">
+                            <label class="text-sm font-semibold text-primary">
+                                {{ tAuto('Kartenstil') }}
+                                <select v-model="memberCardDesign.style" class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary">
+                                    <option value="classic">{{ tAuto('Klassisch') }}</option>
+                                    <option value="sport">{{ tAuto('Sportlich') }}</option>
+                                    <option value="minimal">{{ tAuto('Minimal') }}</option>
+                                </select>
+                            </label>
+
+                            <div v-for="picker in [
+                                { key: 'accent_color', label: tAuto('Akzentfarbe'), options: memberCardAccentOptions },
+                                { key: 'background_color', label: tAuto('Hintergrundfarbe'), options: memberCardBackgroundOptions },
+                                { key: 'text_color', label: tAuto('Textfarbe'), options: memberCardTextOptions },
+                            ]" :key="picker.key">
+                                <p class="text-sm font-semibold text-primary">{{ picker.label }}</p>
+                                <div class="mt-2 flex flex-wrap gap-3">
+                                    <button v-for="color in picker.options" :key="color" type="button" class="h-10 w-10 rounded-full border-2 shadow-sm" :class="memberCardDesign[picker.key] === color ? 'ring-2 ring-air-blue ring-offset-2 ring-offset-background' : ''" :style="{ backgroundColor: color }" :aria-label="`${picker.label}: ${color}`" :aria-pressed="memberCardDesign[picker.key] === color" @click="memberCardDesign[picker.key] = color"></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-5 grid gap-3 sm:grid-cols-2">
+                            <label class="flex items-center gap-3 rounded-lg border border-border bg-card p-3 text-sm font-semibold text-primary">
+                                <input v-model="memberCardDesign.show_profile_photo" type="checkbox" class="rounded border-border">
+                                {{ tAuto('Vereinslogo anzeigen') }}
+                            </label>
+                            <label class="flex items-center gap-3 rounded-lg border border-border bg-card p-3 text-sm font-semibold text-primary">
+                                <input v-model="memberCardDesign.show_member_number" type="checkbox" class="rounded border-border">
+                                {{ tAuto('Mitgliedsnummer anzeigen') }}
+                            </label>
+                        </div>
+
+                        <p v-if="memberCardDesignError" class="mt-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-readable-red" role="alert">{{ memberCardDesignError }}</p>
+                        <div class="mt-5 flex flex-wrap justify-end gap-3">
+                            <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" @click="memberCardDesignOpen = false">{{ tAuto('Abbrechen') }}</button>
+                            <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="memberCardDesignSaving" @click="saveMemberCardDesign">
+                                {{ memberCardDesignSaving ? tAuto('Wird gespeichert …') : tAuto('Gestaltung speichern') }}
+                            </button>
+                        </div>
                     </div>
                 </div>
 
