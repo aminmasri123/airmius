@@ -12,7 +12,12 @@ class ClubMemberCardWebContractTest extends TestCase
 
         $this->assertStringContainsString("route('api.v1.clubs.member-card.show'", $source);
         $this->assertStringContainsString("route('api.v1.clubs.member-card.rotate'", $source);
+        $this->assertStringContainsString("route('api.v1.clubs.member-card.design.update'", $source);
         $this->assertStringContainsString('memberCard.token.qr_svg_data_uri', $source);
+        $this->assertStringContainsString('memberCardDesign.show_profile_photo', $source);
+        $this->assertStringContainsString('memberCardDesign.show_member_number', $source);
+        $this->assertStringContainsString('value="sport"', $source);
+        $this->assertStringContainsString('value="minimal"', $source);
         $this->assertStringContainsString('viewer.is_member || viewer.can_manage', $source);
         $this->assertStringContainsString('aria-live="polite"', $source);
         $this->assertStringContainsString('role="alert"', $source);
