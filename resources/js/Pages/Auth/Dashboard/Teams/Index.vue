@@ -1303,7 +1303,7 @@ onMounted(() => {
                                 {{ member.name }}
                             </p>
 
-                            <p class="truncate text-xs text-secondary">
+                            <p v-if="club.can_manage && member.email" class="truncate text-xs text-secondary">
                                 {{ member.email }}
                             </p>
                         </div>

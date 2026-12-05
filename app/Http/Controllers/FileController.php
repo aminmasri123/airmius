@@ -416,7 +416,50 @@ class FileController extends Controller
         return back()->with('success', __('file_manager.file_shared'));
     }
 
+    public function sharedPreview(string $token)
+    {
+        $share = $this->publicShareForToken($token);
+        $file = $share->file;
+
+        return view('files.shared-preview', [
+            'file' => $file,
+            'previewKind' => $this->publicPreviewKind($file->type),
+            'contentUrl' => route('files.shared-content', ['token' => $token]),
+            'downloadUrl' => route('files.shared-download', ['token' => $token]),
+            'expiresAt' => $share->expires_at,
+        ]);
+    }
+
+    public function sharedContent(string $token)
+    {
+        $share = $this->publicShareForToken($token);
+        $file = $share->file;
+
+        abort_if($this->publicPreviewKind($file->type) === null, 415, 'Für diesen Dateityp ist keine Vorschau verfügbar.');
+
+        return Storage::disk(UploadStorage::disk($file->path))->response($file->path, $file->display_name, [
+            'Content-Disposition' => $this->downloadDisposition($file->display_name, true),
+            'Cache-Control' => 'private, no-store, no-cache, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
+    }
+
     public function sharedDownload(string $token)
+    {
+        $share = $this->publicShareForToken($token);
+        $file = $share->file;
+
+        $share->forceFill(['downloaded_at' => now()])->save();
+
+        return Storage::disk(UploadStorage::disk($file->path))->download($file->path, $file->display_name, [
+            'Content-Disposition' => $this->downloadDisposition($file->display_name, false),
+            'Cache-Control' => 'private, no-store, no-cache, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function publicShareForToken(string $token): FileShare
     {
         $share = FileShare::query()
             ->with('file')
@@ -428,13 +471,19 @@ class FileController extends Controller
         $disk = Storage::disk(UploadStorage::disk($share->file->path));
         abort_unless($disk->exists($share->file->path), 404);
 
-        $share->forceFill(['downloaded_at' => now()])->save();
+        return $share;
+    }
 
-        return $disk->download($share->file->path, $share->file->display_name, [
-            'Content-Disposition' => $this->downloadDisposition($share->file->display_name, false),
-            'Cache-Control' => 'private, no-store, no-cache, max-age=0',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+    private function publicPreviewKind(?string $mimeType): ?string
+    {
+        return match (true) {
+            in_array($mimeType, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true) => 'image',
+            $mimeType === 'application/pdf' => 'document',
+            in_array($mimeType, ['video/mp4', 'video/webm', 'video/ogg'], true) => 'video',
+            in_array($mimeType, ['audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/webm'], true) => 'audio',
+            $mimeType === 'text/plain' => 'document',
+            default => null,
+        };
     }
 
     private function scopeData(Request $request): array

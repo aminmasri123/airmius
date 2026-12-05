@@ -101,7 +101,13 @@ Route::get('/ads/{campaign}/click', [CommerceCheckoutController::class, 'clickAd
 Route::post('/ads/{campaign}/conversion', [CommerceCheckoutController::class, 'conversionAd'])->name('ads.conversion');
 Route::get('/ads/posts/{post}', [\App\Http\Controllers\Api\V1\FeedController::class, 'show'])->middleware('auth');
 Route::post('/ads/impression', [CommerceCheckoutController::class, 'confirmAdImpression'])->middleware('throttle:120,1');
-Route::get('/shared-files/{token}', [FileController::class, 'sharedDownload'])
+Route::get('/shared-files/{token}', [FileController::class, 'sharedPreview'])
+    ->middleware('throttle:file-shared-download')
+    ->name('files.shared-preview');
+Route::get('/shared-files/{token}/content', [FileController::class, 'sharedContent'])
+    ->middleware('throttle:file-shared-download')
+    ->name('files.shared-content');
+Route::get('/shared-files/{token}/download', [FileController::class, 'sharedDownload'])
     ->middleware('throttle:file-shared-download')
     ->name('files.shared-download');
 Route::get('/commerce/documents/{order}/{type}', [CommerceCheckoutController::class, 'downloadSignedDocument'])

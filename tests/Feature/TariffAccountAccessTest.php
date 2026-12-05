@@ -214,7 +214,10 @@ class TariffAccountAccessTest extends TestCase
                             auth()->forgetGuards();
                             auth()->shouldUse('web');
                             $this->assertGuest();
-                            $publicDownload = $this->get($url)->assertOk()->assertDownload($name);
+                            $publicPreview = $this->get($url)->assertOk()->assertViewIs('files.shared-preview');
+                            $publicPreview->assertSee($name);
+                            $this->assertNull($publicPreview->headers->get('Content-Disposition'));
+                            $publicDownload = $this->get($link->json('data.download_url'))->assertOk()->assertDownload($name);
                             $this->assertSame('Testinhalt', $publicDownload->streamedContent());
                             $this->travelTo(now()->addHours(25), function () use ($url) {
                                 $expired = $this->get($url)->assertStatus(410);
@@ -233,8 +236,8 @@ class TariffAccountAccessTest extends TestCase
                             $this->assertGuest();
                             $this->get($url)->assertNotFound();
                             $this->get($laterUrl)->assertNotFound();
-                            $this->get($otherUrl)->assertOk()->assertDownload('Andere-Datei.pdf');
-                            $this->assertSame('Testinhalt', $this->get($colleagueUrl)->assertOk()->assertDownload($name)->streamedContent());
+                            $this->get($otherUrl)->assertOk()->assertViewIs('files.shared-preview')->assertSee('Andere-Datei.pdf');
+                            $this->get($colleagueUrl)->assertOk()->assertViewIs('files.shared-preview')->assertSee($name);
                             $this->actingAs($colleague)->deleteJson($endpoint)->assertOk()->assertJsonPath('data.count', 1);
                             $this->actingAs($user->fresh());
                         } else {
