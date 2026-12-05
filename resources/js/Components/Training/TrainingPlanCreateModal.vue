@@ -1,8 +1,8 @@
 ﻿<script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-defineProps({
+const props = defineProps({
     planWizardSteps: { type: Array, default: () => [] },
     planWizardStep: { type: Number, required: true },
     canOpenPlanWizardStep: { type: Function, required: true },
@@ -407,6 +407,17 @@ Object.assign(copy.ar, {
 })
 
 const labels = computed(() => copy[locale.value] || copy.de)
+const exerciseName = ref('')
+function addExercise() {
+    const name = exerciseName.value.trim()
+    if (!name || props.planForm.item_exercises.length >= 20) return
+    props.planForm.item_exercises.push(name)
+    exerciseName.value = ''
+}
+function moveExercise(index, offset) {
+    const exercises = props.planForm.item_exercises
+    exercises.splice(index + offset, 0, exercises.splice(index, 1)[0])
+}
 const c = (key) => labels.value[key] || copy.de[key] || key
 const cadenceOptions = computed(() => [
     { value: 'single', label: c('single'), icon: 'las la-calendar-day' },
@@ -750,6 +761,29 @@ const cadenceOptions = computed(() => [
             </details>
         </section>
 
+        <section v-if="planWizardStep === 4" class="space-y-3">
+            <label class="block">{{ t('Übung') }}
+                <input v-model="exerciseName" list="plan-exercise-options" maxlength="160" class="w-full rounded-xl border bg-inputBg p-3" @keydown.enter.prevent="addExercise" />
+                <datalist id="plan-exercise-options"><option v-for="entry in exerciseLibrary" :key="entry.title" :value="entry.title" /></datalist>
+            </label>
+            <button type="button" :disabled="!exerciseName.trim() || planForm.item_exercises.length >= 20" @click="addExercise">{{ t('Hinzufügen') }}</button>
+            <ol class="space-y-2">
+                <li v-for="(name, i) in planForm.item_exercises" :key="i" class="flex items-center gap-3">
+                    <span class="flex-1">{{ i + 1 }}. {{ name }}</span>
+                    <button type="button" :aria-label="t('Nach oben')" :disabled="i === 0" @click="moveExercise(i, -1)">↑</button>
+                    <button type="button" :aria-label="t('Nach unten')" :disabled="i === planForm.item_exercises.length - 1" @click="moveExercise(i, 1)">↓</button>
+                    <button type="button" @click="planForm.item_exercises.splice(i, 1)">{{ t('Entfernen') }}</button>
+                </li>
+            </ol>
+        </section>
+        <section v-if="planWizardStep === 5" class="space-y-2 rounded-xl border p-4">
+            <h3 class="font-semibold">{{ planForm.title }}</h3>
+            <p v-if="planForm.goal">{{ planForm.goal }}</p>
+            <p>{{ c('firstSession') }} · {{ planForm.item_title }}</p>
+            <p>{{ c('status') }} · {{ planForm.status === 'draft' ? c('draft') : c('publishNow') }}</p>
+            <ol class="list-inside list-decimal"><li v-for="(name, i) in planForm.item_exercises" :key="i">{{ name }}</li></ol>
+        </section>
+        <p v-for="(error, field) in planForm.errors" :key="field" role="alert" class="text-danger">{{ error }}</p>
         <div class="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 border-t border-border bg-bg/95 p-4 backdrop-blur">
             <button type="button" class="rounded-xl border border-border px-4 py-3 text-sm font-semibold text-primary disabled:opacity-40" :disabled="planWizardStep === 0" @click="previousPlanWizardStep">
                 {{ c('back') }}

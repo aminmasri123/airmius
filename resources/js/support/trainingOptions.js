@@ -74,6 +74,7 @@ export const equipmentPresets = [
 ]
 
 export const structuredMetricKeys = [
+    'planned_exercises',
     'Abschnitt',
     'Trainingsziel',
     'Niveau',
@@ -138,6 +139,8 @@ export const planWizardSteps = [
     { label: 'Ziel', hint: 'Zeitraum & Niveau', icon: 'las la-bullseye' },
     { label: 'Freigabe', hint: 'Team & Sportler', icon: 'las la-user-friends' },
     { label: 'Einheit', hint: 'Erstes Training', icon: 'las la-running' },
+    { label: 'Übungen', icon: 'las la-list' },
+    { label: 'Zusammenfassung', icon: 'las la-check-circle' },
 ]
 
 export const aiPlanSteps = [

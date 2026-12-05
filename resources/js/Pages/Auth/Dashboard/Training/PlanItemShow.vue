@@ -21,6 +21,7 @@ const completedLogs = computed(() => (props.item.logs || []).filter((log) => log
 const missedLogs = computed(() => (props.item.logs || []).filter((log) => log.status === 'missed'))
 const totalMinutes = computed(() => completedLogs.value.reduce((sum, log) => sum + Number(log.duration_minutes || 0), 0))
 const structuredMetricKeys = [
+    'planned_exercises',
     'Abschnitt',
     'Trainingsziel',
     'Niveau',
@@ -112,6 +113,9 @@ const documentItem = () => {
                             {{ key }}: {{ value }}
                         </span>
                     </div>
+                    <ol v-if="displayItem.metrics?.planned_exercises?.length" class="list-inside list-decimal">
+                        <li v-for="(exercise, index) in displayItem.metrics.planned_exercises" :key="index">{{ exercise.title }}</li>
+                    </ol>
                     <a v-if="displayItem.video_url" :href="displayItem.video_url" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">
                         {{ tx('Video öffnen') }}
                     </a>

@@ -105,6 +105,7 @@ export function useTrainingWorkspace(props) {
         user_ids: [],
         item_training_type: 'long_run',
         item_title: '',
+        item_exercises: [],
         item_sport_type: 'laufen',
         item_description: '',
         item_scheduled_at: '',
@@ -222,8 +223,8 @@ export function useTrainingWorkspace(props) {
     })))
     const localizedPlanWizardSteps = computed(() => planWizardSteps.map((step, index) => ({
         ...step,
-        label: tx(`training_workspace.plan_steps.${index}.label`),
-        hint: tx(`training_workspace.plan_steps.${index}.hint`),
+        label: index < 4 ? tx(`training_workspace.plan_steps.${index}.label`) : tx(step.label),
+        hint: index < 4 ? tx(`training_workspace.plan_steps.${index}.hint`) : '',
     })))
     const localizedAiPlanSteps = computed(() => aiPlanSteps.map((step, index) => ({
         ...step,
@@ -525,6 +526,7 @@ export function useTrainingWorkspace(props) {
     const canOpenPlanWizardStep = (index) => {
         if (index === 0) return true
         if (!planForm.title?.trim()) return false
+        if (index >= 4 && !planForm.item_title?.trim()) return false
         if (index >= 3) return planAudienceCanContinue.value
         return true
     }
@@ -536,7 +538,7 @@ export function useTrainingWorkspace(props) {
     const planWizardCanContinue = computed(() => {
         if (planWizardStep.value === 0) return Boolean(planForm.title?.trim())
         if (planWizardStep.value === 2) return planAudienceCanContinue.value
-        if (planWizardStep.value === planWizardSteps.length - 1) return Boolean(planForm.item_title?.trim())
+        if (planWizardStep.value >= 3) return Boolean(planForm.item_title?.trim())
 
         return true
     })
@@ -791,12 +793,16 @@ export function useTrainingWorkspace(props) {
     }
 
     const submitPlan = () => {
+        if (planWizardStep.value < planWizardSteps.length - 1) {
+            nextPlanWizardStep()
+            return
+        }
         if (!planForm.title?.trim()) {
             planWizardStep.value = 0
             return
         }
         if (!planForm.item_title?.trim()) {
-            planWizardStep.value = planWizardSteps.length - 1
+            planWizardStep.value = 3
             return
         }
         if (!planAudienceCanContinue.value) {

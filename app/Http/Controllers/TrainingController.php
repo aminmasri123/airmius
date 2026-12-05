@@ -756,6 +756,8 @@ class TrainingController extends Controller
             'user_ids' => ['nullable', 'array'],
             'user_ids.*' => ['integer', 'exists:users,id'],
             'item_title' => ['required', 'string', 'max:160'],
+            'item_exercises' => ['nullable', 'array', 'max:20'],
+            'item_exercises.*' => ['required', 'string', 'max:160'],
             'item_sport_type' => ['nullable', 'string', 'max:80'],
             'item_description' => ['nullable', 'string', 'max:3000'],
             'item_scheduled_at' => ['nullable', 'date'],
@@ -827,6 +829,12 @@ class TrainingController extends Controller
                     ->all(),
                 'metrics' => [
                     ...$this->cleanMetrics($data['item_metrics'] ?? []),
+                    ...(! empty($data['item_exercises']) ? ['planned_exercises' => collect($data['item_exercises'])->values()->map(fn ($title, $index) => [
+                        'exercise_key' => 'exercise-'.($index + 1),
+                        'title' => $title,
+                        'tracking_mode' => 'reps',
+                        'sets' => [['set_index' => 1]],
+                    ])->all()] : []),
                     ...array_filter([
                         'Woche' => $data['item_week'] ?? null,
                         'Belastung' => $data['item_load'] ?? null,
