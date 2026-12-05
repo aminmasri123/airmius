@@ -216,15 +216,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+    <Teleport to="body" :disabled="activeModal !== 'plan'">
     <div
-        class="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
+        class="fixed inset-0 flex justify-center bg-black/70"
+        :class="activeModal === 'plan' ? 'z-[10000] items-stretch sm:items-center sm:p-4' : 'z-50 items-end p-3 sm:items-center'"
         @pointerdown.stop
         @click.self="closeModal"
     >
         <div
             ref="modalPanel"
-            class="max-h-[92vh] w-full overflow-y-auto rounded-2xl border border-border bg-bg shadow-2xl"
-            :class="activeModal === 'plan' ? 'fixed inset-0 !max-h-none !rounded-none' : modalWidthClass"
+            class="min-w-0 w-full overflow-y-auto overscroll-contain border border-border bg-bg shadow-2xl"
+            :class="activeModal === 'plan' ? 'max-w-6xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl' : ['max-h-[92vh] rounded-2xl', modalWidthClass]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="training-modal-title"
@@ -402,4 +404,5 @@ onBeforeUnmount(() => {
             />
         </div>
     </div>
+    </Teleport>
 </template>

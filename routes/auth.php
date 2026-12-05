@@ -162,6 +162,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::get('/training/ai/generations/{generation?}', [TrainingAiGenerationController::class, 'show'])->name('auth.training.ai.generations.show');
     Route::post('/training/ai/plans', [TrainingController::class, 'storeAiTrainingPlan'])->name('auth.training.ai.plans.store');
     Route::post('/training/plans', [TrainingController::class, 'storePlan'])->name('auth.training.plans.store');
+    Route::get('/training/plans/create', [TrainingController::class, 'index'])->name('auth.training.plans.create');
     Route::put('/training/plans/{plan}', [TrainingController::class, 'updatePlan'])->name('auth.training.plans.update');
     Route::post('/training/plans/{plan}/publish', [TrainingController::class, 'publishPlan'])->name('auth.training.plans.publish');
     Route::post('/training/plans/{plan}/duplicate', [TrainingController::class, 'duplicatePlan'])->name('auth.training.plans.duplicate');
@@ -230,6 +231,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
 
     // SETTINGS
     Route::get('/settings', [UserSettingsController::class, 'index'])->name('auth.settings');
+    Route::get('/settings/roles/trainer-application', [UserSettingsController::class, 'trainerApplication'])->name('auth.trainer-applications.create');
     Route::put('/settings', [UserSettingsController::class, 'update'])->name('auth.settings.update');
     Route::get('/settings/privacy/export', [UserPrivacyController::class, 'export'])->name('auth.settings.privacy.export');
     Route::patch('/settings/privacy/correction', [UserPrivacyController::class, 'correct'])->name('auth.settings.privacy.correct');

@@ -148,8 +148,10 @@ const structuredMetricKeys = [
                                 </div>
                             </div>
 
-                            <div class="mt-4 space-y-2">
-                                <div v-for="item in (plan.items || []).slice(0, 2)" :key="item.id" class="rounded-xl border border-border bg-inputBg/40 p-3">
+                            <details v-if="plan.items?.length" class="mt-4">
+                                <summary class="cursor-pointer rounded-xl border border-border p-3 font-semibold">{{ $t('Einheiten') }} ({{ plan.items.length }})</summary>
+                                <div class="mt-2 max-h-[28rem] space-y-2 overflow-y-auto overscroll-contain">
+                                <div v-for="item in plan.items" :key="item.id" class="rounded-xl border border-border bg-inputBg/40 p-3">
                                     <div class="flex gap-3">
                                         <img v-if="item.image_url" :src="item.image_url" alt="" class="h-14 w-14 rounded-xl object-cover" />
                                         <span v-else class="flex h-14 w-14 items-center justify-center rounded-xl text-white" :class="sportAccent(item.sport_type)">
@@ -201,7 +203,8 @@ const structuredMetricKeys = [
                                         </div>
                                     </div>
                                 </div>
-                            </div>
+                                </div>
+                            </details>
                         </div>
 
                         <div class="flex flex-wrap gap-2 border-t border-border bg-inputBg/30 p-3">

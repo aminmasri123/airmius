@@ -114,7 +114,11 @@ const documentItem = () => {
                         </span>
                     </div>
                     <ol v-if="displayItem.metrics?.planned_exercises?.length" class="list-inside list-decimal">
-                        <li v-for="(exercise, index) in displayItem.metrics.planned_exercises" :key="index">{{ exercise.title }}</li>
+                        <li v-for="(exercise, index) in displayItem.metrics.planned_exercises" :key="index" class="break-words">{{ exercise.title }}
+                            <ul v-if="exercise.tracking_mode === 'reps'" class="flex flex-wrap gap-2">
+                                <li v-for="(set, n) in exercise.sets" :key="n">{{ tx('Satz') }} {{ n+1 }} · {{ set.reps ?? '–' }} {{ tx('Wiederholungen') }}</li>
+                            </ul>
+                        </li>
                     </ol>
                     <a v-if="displayItem.video_url" :href="displayItem.video_url" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">
                         {{ tx('Video öffnen') }}

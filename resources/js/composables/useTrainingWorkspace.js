@@ -1,5 +1,5 @@
 ﻿import { router, useForm } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAiTrainingPlanBuilder } from '@/composables/useAiTrainingPlanBuilder'
 import {
@@ -28,7 +28,15 @@ export function useTrainingWorkspace(props) {
     const tx = (key, params = {}) => t(key, params)
 
     const activeSport = ref('all')
-    const activeTrainingSection = ref('overview')
+    const trainingUrl = typeof window !== 'undefined' ? new URL(window.location.href) : null
+    const initialTab = trainingUrl?.searchParams.get('tab')
+    const activeTrainingSection = ref(trainingSections.some(section => section.key === initialTab) ? initialTab : 'overview')
+    watch(activeTrainingSection, (tab) => {
+        if (!trainingUrl) return
+        const url = new URL(window.location.href)
+        url.searchParams.set('tab', tab)
+        window.history.replaceState(window.history.state, '', url)
+    })
     const activeModal = ref(null)
     const deleteText = ref('')
     const selectedPlan = ref(null)
@@ -105,6 +113,7 @@ export function useTrainingWorkspace(props) {
         user_ids: [],
         item_training_type: 'long_run',
         item_title: '',
+        additional_items: [],
         item_exercises: [],
         item_sport_type: 'laufen',
         item_description: '',
@@ -526,7 +535,6 @@ export function useTrainingWorkspace(props) {
     const canOpenPlanWizardStep = (index) => {
         if (index === 0) return true
         if (!planForm.title?.trim()) return false
-        if (index >= 4 && !planForm.item_title?.trim()) return false
         if (index >= 3) return planAudienceCanContinue.value
         return true
     }
@@ -538,7 +546,6 @@ export function useTrainingWorkspace(props) {
     const planWizardCanContinue = computed(() => {
         if (planWizardStep.value === 0) return Boolean(planForm.title?.trim())
         if (planWizardStep.value === 2) return planAudienceCanContinue.value
-        if (planWizardStep.value >= 3) return Boolean(planForm.item_title?.trim())
 
         return true
     })
@@ -582,6 +589,10 @@ export function useTrainingWorkspace(props) {
     }
 
     const openModal = (name, plan = null, item = null) => {
+        if (name === 'plan') {
+            router.visit(route('auth.training.plans.create', { sport: activeSport.value }))
+            return
+        }
         if (name === 'item' && plan) {
             router.visit(route('auth.training.plans.items.create', plan.id))
             return
@@ -594,7 +605,6 @@ export function useTrainingWorkspace(props) {
         selectedItem.value = item
         deleteText.value = ''
 
-        if (name === 'plan') resetPlanForm()
         if (name === 'ai-plan') resetAiTrainingPlanForm()
         if (name === 'activity') {
             activityForm.reset()
@@ -801,10 +811,6 @@ export function useTrainingWorkspace(props) {
             planWizardStep.value = 0
             return
         }
-        if (!planForm.item_title?.trim()) {
-            planWizardStep.value = 3
-            return
-        }
         if (!planAudienceCanContinue.value) {
             planWizardStep.value = 2
             return
@@ -821,7 +827,7 @@ export function useTrainingWorkspace(props) {
             _training_type: planForm.item_training_type,
         }
 
-        planForm.post(route('auth.training.plans.store'), {
+        planForm.transform(data => ({ ...data, item_title: data.item_title?.trim() || data.title.trim() })).post(route('auth.training.plans.store'), {
             preserveScroll: true,
             forceFormData: true,
             onSuccess: closeModal,

@@ -3521,6 +3521,7 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       labelText: t('trainingHub.itemTitle'),
+                      hintText: _title.text.trim(),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -3658,9 +3659,6 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                               (_step == 2 && !_targetSelectionValid) ||
                               (widget.initial == null &&
                                   _step == 3 &&
-                                  _itemTitle.text.trim().isEmpty) ||
-                              (widget.initial == null &&
-                                  _step == 3 &&
                                   _itemSport.text.trim().isEmpty) ||
                               (_step == 4 && itemSetCount > 40)
                           ? null
@@ -3671,8 +3669,6 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                           (widget.initial == null &&
                               widget.personalOnly &&
                               _itemSport.text.trim().isEmpty) ||
-                          (widget.initial == null &&
-                              _itemTitle.text.trim().isEmpty) ||
                           (widget.initial == null &&
                               _itemSport.text.trim().isEmpty) ||
                           itemSetCount > 40)
@@ -3702,7 +3698,9 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                         'user_ids': _targetType == 'self'
                             ? <int>[]
                             : _userIds.toList(),
-                        'item_title': _itemTitle.text.trim(),
+                        'item_title': _itemTitle.text.trim().isEmpty
+                            ? _title.text.trim()
+                            : _itemTitle.text.trim(),
                         'item_scheduled_at': widget.initial == null
                             ? _dateApi(_startsOn)
                             : null,

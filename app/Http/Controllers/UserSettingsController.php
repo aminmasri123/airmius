@@ -165,6 +165,33 @@ class UserSettingsController extends Controller
         ]);
     }
 
+    public function trainerApplication(Request $request)
+    {
+        $application = $request->user()->roleApplications()
+            ->where('type', 'trainer')
+            ->latest('requested_at')
+            ->first();
+
+        return Inertia::render('Auth/Dashboard/RoleApplications/Trainer', [
+            'sports' => Sport::query()
+                ->where('is_active', true)
+                ->with(['skills' => fn ($query) => $query
+                    ->select('id', 'sport_id', 'key', 'name')
+                    ->orderBy('sort_order')
+                    ->orderBy('name')])
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'category']),
+            'application' => $application ? [
+                'id' => $application->id,
+                'status' => $application->status,
+                'message' => $application->message,
+                'application_data' => $application->application_data ?? [],
+                'review_notes' => $application->review_notes,
+            ] : null,
+        ]);
+    }
+
     private function activeSettingsTab(Request $request): string
     {
         $tab = (string) $request->query('tab', 'profile');

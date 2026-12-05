@@ -2076,122 +2076,19 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 {{ settingsText('roles.empty', 'Deinem Konto ist noch keine Rolle zugewiesen.') }}
             </div>
 
-            <div class="mt-6 rounded-xl border border-air-blue/30 bg-air-blue/5 p-4">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div class="mt-6 rounded-xl border border-air-blue/30 bg-air-blue/5 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h3 class="font-semibold text-primary">{{ settingsText('roles.apply_title', 'Weitere Funktion aktivieren') }}</h3>
-                        <p class="mt-1 max-w-2xl text-sm text-secondary">
-                            {{ settingsText('roles.apply_description', 'Trainer und Sportler können ihren Arbeitsbereich sofort aktivieren. Airmius prüft den Antrag anschließend.') }}
-                        </p>
+                        <p class="mt-1 text-sm text-secondary">{{ settingsText('roles.apply_description', 'Beantrage eine zusätzliche Trainerrolle für dein Konto.') }}</p>
                     </div>
-
-                    <div v-if="trainerApplication?.status !== 'pending'" class="grid gap-3 md:grid-cols-2">
-                        <div>
-                            <label class="text-sm font-semibold text-primary">
-                                {{ settingsText('roles.sports', 'Sportarten') }}
-                            </label>
-                            <MultiSelectDropdown
-                                v-model="trainerSportIds"
-                                class="mt-1"
-                                :options="sports"
-                                :placeholder="settingsText('roles.sports_placeholder', 'Sportarten auswählen')"
-                                :empty-text="settingsText('roles.sports_empty', 'Keine Sportarten verfügbar.')"
-                            />
-                            <p class="mt-1 text-xs text-secondary">
-                                {{ settingsText('roles.multiple_hint', 'Mehrere Auswahlen sind möglich.') }}
-                            </p>
-                            <p v-if="roleApplicationForm.errors['application_data.sport_ids']" class="mt-1 text-sm text-readable-red">
-                                {{ roleApplicationForm.errors['application_data.sport_ids'] }}
-                            </p>
-                        </div>
-                        <div>
-                            <label class="text-sm font-semibold text-primary">
-                                {{ settingsText('roles.specialties', 'Schwerpunkte') }}
-                            </label>
-                            <MultiSelectDropdown
-                                v-model="trainerSkillIds"
-                                class="mt-1"
-                                :options="trainerApplicationSkillOptions"
-                                :placeholder="settingsText('roles.specialties_placeholder', 'Schwerpunkte auswählen')"
-                                :empty-text="settingsText('roles.specialties_empty', 'Wähle zuerst eine Sportart aus.')"
-                            />
-                            <p class="mt-1 text-xs text-secondary">
-                                {{ settingsText('roles.multiple_hint', 'Mehrere Auswahlen sind möglich.') }}
-                            </p>
-                            <p v-if="roleApplicationForm.errors['application_data.sport_skill_ids']" class="mt-1 text-sm text-readable-red">
-                                {{ roleApplicationForm.errors['application_data.sport_skill_ids'] }}
-                            </p>
-                        </div>
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="trainer-experience">
-                                {{ settingsText('roles.experience', 'Erfahrung') }}
-                            </label>
-                            <textarea
-                                id="trainer-experience"
-                                v-model="roleApplicationForm.application_data.experience"
-                                rows="2"
-                                required
-                                class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary"
-                                :placeholder="settingsText('roles.experience_placeholder', 'Beschreibe kurz deine Erfahrung als Trainer.')"
-                            ></textarea>
-                            <p v-if="roleApplicationForm.errors['application_data.experience']" class="mt-1 text-sm text-readable-red">
-                                {{ roleApplicationForm.errors['application_data.experience'] }}
-                            </p>
-                        </div>
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="trainer-certification">
-                                {{ settingsText('roles.certification', 'Zertifikate') }}
-                            </label>
-                            <input
-                                id="trainer-certification"
-                                v-model="roleApplicationForm.application_data.certification"
-                                type="text"
-                                class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary"
-                                :placeholder="settingsText('roles.certification_placeholder', 'Optional: Lizenzen oder Zertifikate')"
-                            />
-                        </div>
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="trainer-message">
-                                {{ settingsText('roles.message', 'Nachricht') }}
-                            </label>
-                            <textarea
-                                id="trainer-message"
-                                v-model="roleApplicationForm.message"
-                                rows="2"
-                                class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary"
-                                :placeholder="settingsText('roles.message_placeholder', 'Optional: zusätzliche Informationen für Airmius')"
-                            ></textarea>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap gap-2">
-                        <span
-                            v-if="trainerApplication?.status === 'pending'"
-                            class="rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-sm font-semibold text-readable-amber"
-                        >
-                            {{ settingsText('roles.trainer_pending', 'Trainerantrag wird geprüft') }}
-                        </span>
-                        <button
-                            v-else-if="trainerApplication?.status !== 'pending'"
-                            type="button"
-                            class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60"
-                            :disabled="roleApplicationForm.processing"
-                            @click="submitTrainerApplication"
-                        >
-                            {{ roleApplicationForm.processing ? settingsText('roles.applying', 'Wird aktiviert...') : settingsText('roles.apply_trainer', 'Trainer werden') }}
-                        </button>
-                        <Link
-                            :href="route('auth.teams.index', { create_club: 1 })"
-                            class="rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-primary hover:border-borderHover"
-                        >
-                            {{ settingsText('roles.apply_club', 'Verein anmelden') }}
-                        </Link>
-                    </div>
+                    <span v-if="trainerApplication?.status === 'pending'" class="rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-sm font-semibold text-readable-amber">
+                        {{ settingsText('roles.trainer_pending', 'Trainerantrag wird geprüft') }}
+                    </span>
+                    <Link v-else :href="route('auth.trainer-applications.create')" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">
+                        {{ settingsText('roles.apply_trainer', 'Trainerrolle beantragen') }}
+                    </Link>
                 </div>
-
-                <p v-if="roleApplicationForm.errors.type || roleApplicationForm.errors.message" class="mt-3 text-sm text-readable-red">
-                    {{ roleApplicationForm.errors.type || roleApplicationForm.errors.message }}
-                </p>
                 <p v-if="trainerApplication?.status === 'rejected' && trainerApplication.review_notes" class="mt-3 text-sm text-readable-red">
                     {{ settingsText('roles.rejection_note', 'Hinweis von Airmius:') }} {{ trainerApplication.review_notes }}
                 </p>

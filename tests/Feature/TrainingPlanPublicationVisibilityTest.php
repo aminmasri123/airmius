@@ -123,8 +123,14 @@ class TrainingPlanPublicationVisibilityTest extends TestCase
             'title' => 'Published immediately', 'item_title' => 'First published session', 'cadence' => 'weekly', 'status' => 'published',
             'share_permission' => 'read', 'target_type' => 'team', 'team_mode' => 'individual',
             'team_id' => $team->id, 'user_ids' => [$athlete->id],
+              'item_exercises' => [['title' => 'Squat', 'sets' => [['reps' => '12'], ['reps' => '10'], ['reps' => '8']]]],
+              'additional_items' => [['title' => 'Second session', 'duration_minutes' => 45]],
         ])->assertRedirect()->assertSessionHasNoErrors();
         $published = TrainingPlan::where('title', 'Published immediately')->sole();
+        $items = $published->items()->orderBy('id')->get();
+        $this->assertSame(['First published session', 'Second session'], $items->pluck('title')->all());
+        $this->assertEquals(45, $items[1]->duration_minutes);
+        $this->assertSame([12, 10, 8], array_column($items[0]->metrics['planned_exercises'][0]['sets'], 'reps'));
         $alert = Notification::where('user_id', $athlete->id)->where('type', 'training.plan.changed')->sole();
         $this->assertSame($published->id, $alert->data['training_plan_id']);
         $this->assertSame('server.training.notifications.plan_published_title', $alert->data['i18n']['title_key']);
