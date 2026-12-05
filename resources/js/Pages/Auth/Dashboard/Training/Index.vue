@@ -830,10 +830,12 @@ const updateDeleteText = (value) => {
                                                     {{ key }}: {{ value }}
                                                 </span>
                                             </div>
-                                            <div v-if="plan.can_write" class="mt-3 flex flex-wrap gap-2">
+                                            <div class="mt-3 flex flex-wrap gap-2">
                                                 <button type="button" class="rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-muted" @click="openPlanItem({ ...item, plan })">
                                                     {{ wc('actions.details') }}
                                                 </button>
+                                            </div>
+                                            <div v-if="plan.can_write" class="mt-2 flex flex-wrap gap-2">
                                                 <button type="button" class="rounded-lg border border-success/40 px-2.5 py-1.5 text-[11px] font-semibold text-readable-emerald hover:bg-success/10" @click="documentPlanItem(item)">
                                                     {{ wc('actions.document') }}
                                                 </button>

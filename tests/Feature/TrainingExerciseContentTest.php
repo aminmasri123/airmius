@@ -37,6 +37,25 @@ class TrainingExerciseContentTest extends TestCase
         $this->get(route('auth.training.plans.items.edit', [$plan, $item]))->assertForbidden();
     }
 
+    public function test_read_only_assignee_can_open_details_but_not_edit_the_unit(): void
+    {
+        [, $plan] = $this->fixture();
+        $plan->update(['status' => 'published']);
+        $athlete = User::factory()->create();
+        $plan->assignments()->create(['user_id' => $athlete->id, 'permission' => 'read']);
+        $item = $plan->items()->create(['title' => 'Read-only unit', 'instructions' => 'Run slowly']);
+
+        $this->actingAs($athlete)
+            ->get(route('auth.training.plans.items.show', [$plan, $item]))
+            ->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Dashboard/Training/PlanItemShow')
+                ->where('plan.can_write', false)
+                ->where('item.title', 'Read-only unit'));
+        $this->get(route('auth.training.plans.items.edit', [$plan, $item]))->assertForbidden();
+        $this->actingAs(User::factory()->create())
+            ->get(route('auth.training.plans.items.show', [$plan, $item]))->assertForbidden();
+    }
+
     public function test_create_stores_multiple_images_and_translations_then_redirects_to_detail(): void
     {
         [, $plan] = $this->fixture();
