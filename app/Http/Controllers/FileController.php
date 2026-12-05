@@ -310,8 +310,10 @@ class FileController extends Controller
 
         abort_unless(Storage::disk(UploadStorage::disk($file->path))->exists($file->path), 404);
 
-        return Storage::disk(UploadStorage::disk($file->path))->download($file->path, $file->display_name, [
-            'Content-Disposition' => $this->downloadDisposition($file->display_name, false),
+        $downloadName = $this->downloadName($file);
+
+        return Storage::disk(UploadStorage::disk($file->path))->download($file->path, $downloadName, [
+            'Content-Disposition' => $this->downloadDisposition($downloadName, false),
             'Cache-Control' => 'private, no-store, no-cache, max-age=0',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -328,7 +330,7 @@ class FileController extends Controller
         abort_unless($path && Storage::disk(UploadStorage::disk($path))->exists($path), 404);
 
         $headers = [
-            'Content-Disposition' => $this->downloadDisposition($file->display_name, true),
+            'Content-Disposition' => $this->downloadDisposition($this->downloadName($file), true),
             'Cache-Control' => 'private, no-store, no-cache, max-age=0',
             'X-Content-Type-Options' => 'nosniff',
         ];
@@ -437,8 +439,10 @@ class FileController extends Controller
 
         abort_if($this->publicPreviewKind($file->type) === null, 415, 'Für diesen Dateityp ist keine Vorschau verfügbar.');
 
-        return Storage::disk(UploadStorage::disk($file->path))->response($file->path, $file->display_name, [
-            'Content-Disposition' => $this->downloadDisposition($file->display_name, true),
+        $downloadName = $this->downloadName($file);
+
+        return Storage::disk(UploadStorage::disk($file->path))->response($file->path, $downloadName, [
+            'Content-Disposition' => $this->downloadDisposition($downloadName, true),
             'Cache-Control' => 'private, no-store, no-cache, max-age=0',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
@@ -452,8 +456,10 @@ class FileController extends Controller
 
         $share->forceFill(['downloaded_at' => now()])->save();
 
-        return Storage::disk(UploadStorage::disk($file->path))->download($file->path, $file->display_name, [
-            'Content-Disposition' => $this->downloadDisposition($file->display_name, false),
+        $downloadName = $this->downloadName($file);
+
+        return Storage::disk(UploadStorage::disk($file->path))->download($file->path, $downloadName, [
+            'Content-Disposition' => $this->downloadDisposition($downloadName, false),
             'Cache-Control' => 'private, no-store, no-cache, max-age=0',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -842,6 +848,36 @@ class FileController extends Controller
         $encodedName = rawurlencode($filename);
 
         return ($inline ? 'inline' : 'attachment').'; filename="'.$safeName.'"; filename*=UTF-8\'\''.$encodedName;
+    }
+
+    private function downloadName(File $file): string
+    {
+        $name = $file->display_name;
+        $extension = match (strtolower((string) $file->type)) {
+            'image/webp' => 'webp',
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'application/pdf' => 'pdf',
+            'video/mp4' => 'mp4',
+            'video/webm' => 'webm',
+            'audio/mpeg' => 'mp3',
+            'audio/ogg' => 'ogg',
+            'audio/wav' => 'wav',
+            'text/plain' => 'txt',
+            default => pathinfo($name, PATHINFO_EXTENSION),
+        };
+
+        if ($extension === '') {
+            return $name;
+        }
+
+        $currentExtension = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
+        if ($currentExtension === strtolower($extension)) {
+            return $name;
+        }
+
+        return ($currentExtension !== '' ? pathinfo($name, PATHINFO_FILENAME) : $name).'.'.$extension;
     }
 
     private function sanitizeFileName(string $filename): string
