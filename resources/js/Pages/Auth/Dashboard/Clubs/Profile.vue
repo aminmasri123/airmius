@@ -713,6 +713,10 @@ const updateMemberCardCountdown = () => {
 
 onMounted(() => {
     memberCardTimer = window.setInterval(updateMemberCardCountdown, 1000)
+    if (window.location.hash === '#member-card' && (props.viewer.is_member || props.viewer.can_manage)) {
+        document.getElementById('member-card')?.scrollIntoView({ block: 'start' })
+        loadMemberCard()
+    }
 })
 onUnmounted(() => window.clearInterval(memberCardTimer))
 
@@ -1082,7 +1086,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <section v-if="viewer.is_member || viewer.can_manage" class="overflow-hidden rounded-xl border border-border bg-card">
+            <section id="member-card" v-if="viewer.is_member || viewer.can_manage" class="scroll-mt-24 overflow-hidden rounded-xl border border-border bg-card">
                 <div class="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="text-lg font-semibold text-primary">{{ tAuto('Digitale Mitgliedskarte') }}</h2>

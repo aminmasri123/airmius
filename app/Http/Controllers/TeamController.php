@@ -21,6 +21,7 @@ use App\Services\MediaOptimizer;
 use App\Services\PlanFeatureService;
 use App\Services\TeamRoleOfferService;
 use App\Support\AppNotification;
+use App\Support\ClubActiveMembership;
 use App\Support\ClubAuditLog;
 use App\Support\ClubPermissions;
 use App\Support\Roles;
@@ -94,6 +95,7 @@ class TeamController extends Controller
             ])
             ->get()
             ->each(function (Club $club) use ($user) {
+                $club->setAttribute('can_view_member_card', ClubActiveMembership::allows($club, $user));
                 $club->setAttribute('can_manage', $user->can('update', $club));
                 $club->setAttribute('can_view_recruiting', $this->canManageJobsForClub($user, $club));
                 $club->setAttribute('can_manage_jobs', $club->getAttribute('can_view_recruiting'));
