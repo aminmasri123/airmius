@@ -46,14 +46,25 @@ class ClubController extends Controller
         $clubs = Club::query()
             ->linkedToUser($user)
             ->with([
-                'users:id,name,email,profile_photo_path',
+                // Member contact details are private by default. Managers receive
+                // the email field below only because they need it for club work.
+                'users:id,name,profile_photo_path',
                 'teams' => fn ($query) => $query
                     ->whereHas('users', fn ($userQuery) => $userQuery->where('users.id', $user->id))
                     ->withCount('users')
                     ->with('users:id,name'),
             ])
             ->get()
-            ->each(fn (Club $club) => $club->setAttribute('can_manage', $user->can('update', $club)));
+            ->each(function (Club $club) use ($user): void {
+                $canManage = $user->can('update', $club);
+                $club->setAttribute('can_manage', $canManage);
+
+                if ($canManage) {
+                    $club->load(['users' => fn ($query) => $query->select(
+                        'users.id', 'users.name', 'users.email', 'users.profile_photo_path'
+                    )]);
+                }
+            });
 
         return Inertia::render('Auth/Dashboard/Teams/Index', [
             'clubs' => $clubs,
