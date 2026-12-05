@@ -381,7 +381,7 @@ onMounted(() => {
                     <div class="min-w-0">
                         <Link
                             :href="route('auth.clubs.show', club.id)"
-                            class="font-semibold text-primary hover:underline"
+                            class="break-words font-semibold text-primary hover:underline"
                             @click.stop
                         >
                             {{ club.name }}
@@ -728,15 +728,15 @@ onMounted(() => {
             <!-- TEAMS GRID -->
             <div
                 v-if="openClubId === club.id"
-                class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+                class="team-card-grid grid gap-4"
             >
                 <div
                     v-for="team in club.teams"
                     :key="team.id"
-                    class="space-y-4 rounded-xl border border-border bg-bg p-4"
+                    class="min-w-0 space-y-4 rounded-xl border border-border bg-bg p-4"
                 >
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="flex min-w-0 items-center gap-3">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="flex min-w-0 flex-1 basis-48 items-center gap-3">
                             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">
                                 {{ initials(team.name) }}
                             </div>
@@ -758,7 +758,7 @@ onMounted(() => {
                             </div>
                         </div>
 
-                        <div class="flex shrink-0 items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span class="rounded-full bg-muted px-2 py-1 text-xs text-secondary">
                                 {{ tAuto('Aktiv') }}
                             </span>
@@ -856,7 +856,7 @@ onMounted(() => {
 
                     <TeamRoleOffers :offers="team.role_offers || []" :show-hint="team.can_update_member_roles" />
                     <div
-                        class="flex gap-1 overflow-x-auto border-b border-border pb-2"
+                        class="flex flex-wrap gap-1 border-b border-border pb-2"
                         role="tablist"
                         :aria-label="tl('tab_label', { name: team.name })"
                     >
@@ -888,14 +888,14 @@ onMounted(() => {
                         <div
                             v-for="member in team.users || []"
                             :key="member.id"
-                            class="flex items-center gap-3 rounded-lg p-2 hover:bg-muted"
+                            class="grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-lg p-2 hover:bg-muted"
                         >
                             <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
                                 {{ initials(member.name) }}
                             </div>
 
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-primary">
+                                <p class="break-words text-sm font-medium text-primary">
                                     {{ member.name }}
                                 </p>
 
@@ -904,38 +904,40 @@ onMounted(() => {
                                 </p>
                             </div>
 
-                            <select
-                                v-if="team.can_update_member_roles"
-                                :value="member.pivot.role"
-                                :aria-label="`${member.name}: ${tAuto('Teamrolle')}`"
-                                class="rounded border border-border bg-card px-2 py-1 text-xs text-primary"
-                                @change="updateTeamMemberRole(team, member, $event.target.value); $event.target.value = member.pivot.role"
-                            >
-                                <option
-                                    v-for="role in teamRoles"
-                                    :key="role"
-                                    :value="role"
+                            <div class="col-start-2 flex min-w-0 flex-wrap items-center gap-2">
+                                <select
+                                    v-if="team.can_update_member_roles"
+                                    :value="member.pivot.role"
+                                    :aria-label="`${member.name}: ${tAuto('Teamrolle')}`"
+                                    class="max-w-full rounded border border-border bg-card px-2 py-1 text-xs text-primary"
+                                    @change="updateTeamMemberRole(team, member, $event.target.value); $event.target.value = member.pivot.role"
                                 >
-                                    {{ teamRoleLabel(role) }}
-                                </option>
-                            </select>
+                                    <option
+                                        v-for="role in teamRoles"
+                                        :key="role"
+                                        :value="role"
+                                    >
+                                        {{ teamRoleLabel(role) }}
+                                    </option>
+                                </select>
 
-                            <span
-                                v-else
-                                class="rounded-full bg-muted px-2 py-1 text-xs text-secondary"
-                            >
-                                {{ teamRoleLabel(member.pivot.role) }}
-                            </span>
+                                <span
+                                    v-else
+                                    class="rounded-full bg-muted px-2 py-1 text-xs text-secondary"
+                                >
+                                    {{ teamRoleLabel(member.pivot.role) }}
+                                </span>
 
-                            <button
-                                v-if="member.id === user?.id || team.can_remove_members"
-                                type="button"
-                                class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
-                                :aria-label="`${member.name}: ${member.id === user?.id ? tAuto('Team verlassen') : tAuto('Entfernen')}`"
-                                @click="removeTeamMember(team, member)"
-                            >
-                                {{ member.id === user?.id ? tAuto('Team verlassen') : tAuto('Entfernen') }}
-                            </button>
+                                <button
+                                    v-if="member.id === user?.id || team.can_remove_members"
+                                    type="button"
+                                    class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary hover:border-error/40 hover:bg-error/10 hover:text-readable-red"
+                                    :aria-label="`${member.name}: ${member.id === user?.id ? tAuto('Team verlassen') : tAuto('Entfernen')}`"
+                                    @click="removeTeamMember(team, member)"
+                                >
+                                    {{ member.id === user?.id ? tAuto('Team verlassen') : tAuto('Entfernen') }}
+                                </button>
+                                </div>
                         </div>
 
                         <AppEmptyState
@@ -2275,3 +2277,10 @@ onMounted(() => {
         </div>
     </Modal>
 </template>
+
+<style scoped>
+/* Use the space beside the sidebar, not the overall viewport width. */
+.team-card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+</style>
