@@ -32,14 +32,19 @@ const skillOptions = computed(() => props.sports
     .flatMap((sport) => (sport.skills || []).map((skill) => ({ ...skill, sport_name: sport.name }))))
 const selectedSports = computed(() => props.sports.filter((sport) => sportIds.value.map(String).includes(String(sport.id))).map((sport) => sport.name).join(', '))
 const selectedSkills = computed(() => skillOptions.value.filter((skill) => skillIds.value.map(String).includes(String(skill.id))).map((skill) => skill.name).join(', '))
-watch([sportIds, skillIds], () => {
-    const allowed = new Set(skillOptions.value.map((skill) => String(skill.id)))
-    skillIds.value = skillIds.value.filter((id) => allowed.has(String(id)))
+const syncApplicationData = () => {
     form.application_data.sport_ids = [...sportIds.value]
     form.application_data.sport_skill_ids = [...skillIds.value]
     form.application_data.sports = selectedSports.value
     form.application_data.specialties = selectedSkills.value
+}
+watch(sportIds, () => {
+    const allowed = new Set(skillOptions.value.map((skill) => String(skill.id)))
+    const filtered = skillIds.value.filter((id) => allowed.has(String(id)))
+    if (filtered.length !== skillIds.value.length) skillIds.value = filtered
+    syncApplicationData()
 }, { deep: true })
+watch(skillIds, syncApplicationData, { deep: true })
 const submit = () => {
     form.post(route('auth.role-applications.store'), { preserveScroll: true })
 }
@@ -60,14 +65,16 @@ const submit = () => {
         </div>
         <form v-else class="surface-card grid gap-5 p-6" @submit.prevent="submit">
             <div class="grid gap-5 md:grid-cols-2">
-                <label class="text-sm font-semibold text-primary">{{ text('Sportarten', 'Sports') }}
+                <div class="text-sm font-semibold text-primary">
+                    <span>{{ text('Sportarten', 'Sports') }}</span>
                     <MultiSelectDropdown v-model="sportIds" class="mt-1" :options="sports" :placeholder="text('Sportarten auswählen', 'Select sports')" :empty-text="text('Keine Sportarten verfügbar.', 'No sports available.')" />
                     <span v-if="form.errors['application_data.sport_ids']" class="mt-1 block text-sm text-readable-red">{{ form.errors['application_data.sport_ids'] }}</span>
-                </label>
-                <label class="text-sm font-semibold text-primary">{{ text('Schwerpunkte', 'Specialties') }}
+                </div>
+                <div class="text-sm font-semibold text-primary">
+                    <span>{{ text('Schwerpunkte', 'Specialties') }}</span>
                     <MultiSelectDropdown v-model="skillIds" class="mt-1" :options="skillOptions" :placeholder="text('Schwerpunkte auswählen', 'Select specialties')" :empty-text="text('Wähle zuerst eine Sportart aus.', 'Select a sport first.')" />
                     <span v-if="form.errors['application_data.sport_skill_ids']" class="mt-1 block text-sm text-readable-red">{{ form.errors['application_data.sport_skill_ids'] }}</span>
-                </label>
+                </div>
             </div>
             <label class="text-sm font-semibold text-primary">{{ text('Erfahrung', 'Experience') }}
                 <textarea v-model="form.application_data.experience" rows="5" required class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="text('Beschreibe deine Erfahrung als Trainer.', 'Describe your experience as a trainer.')"></textarea>
