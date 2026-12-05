@@ -231,6 +231,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
 
     // SETTINGS
     Route::get('/settings', [UserSettingsController::class, 'index'])->name('auth.settings');
+    Route::get('/settings/roles/trainer-application', [UserSettingsController::class, 'trainerApplication'])->name('auth.trainer-applications.create');
     Route::put('/settings', [UserSettingsController::class, 'update'])->name('auth.settings.update');
     Route::get('/settings/privacy/export', [UserPrivacyController::class, 'export'])->name('auth.settings.privacy.export');
     Route::patch('/settings/privacy/correction', [UserPrivacyController::class, 'correct'])->name('auth.settings.privacy.correct');
