@@ -412,7 +412,7 @@ class UploadController extends Controller
         ], 201);
     }
 
-    /** Create a revocable public download link for logged-out recipients. */
+    /** Create a revocable public preview link for logged-out recipients. */
     public function publicShare(Request $request, File $file)
     {
         Gate::authorize('share', $file);
@@ -436,7 +436,8 @@ class UploadController extends Controller
             'data' => [
                 'public' => true,
                 'file_id' => $file->id,
-                'url' => route('files.shared-download', ['token' => $token]),
+                'url' => route('files.shared-preview', ['token' => $token]),
+                'download_url' => route('files.shared-download', ['token' => $token]),
                 'token' => $token,
                 'expires_at' => $expiresAt->toJSON(),
             ],
