@@ -7,6 +7,7 @@ return [
     ],
     'responses' => [
         'product_not_found' => 'No product was found for this barcode.',
+        'food_search_unavailable' => 'Food search is temporarily unavailable. Please try again shortly.',
         'ai_unavailable' => 'AI analysis is currently unavailable. Please try again later.',
         'ai_suggestion_created' => 'AI suggestion created. Review it before saving.',
         'goal_saved' => 'Nutrition goal saved.',

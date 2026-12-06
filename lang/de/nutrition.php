@@ -7,6 +7,7 @@ return [
     ],
     'responses' => [
         'product_not_found' => 'Für diesen Barcode wurde kein Produkt gefunden.',
+        'food_search_unavailable' => 'Die Lebensmittel-Suche ist vorübergehend nicht verfügbar. Bitte versuche es gleich noch einmal.',
         'ai_unavailable' => 'Die KI-Auswertung ist derzeit nicht verfügbar. Bitte versuche es später erneut.',
         'ai_suggestion_created' => 'KI-Vorschlag erstellt. Bitte prüfen und erst danach speichern.',
         'goal_saved' => 'Ernährungsziel gespeichert.',
