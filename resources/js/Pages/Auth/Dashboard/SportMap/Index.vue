@@ -543,6 +543,9 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                         <p class="mt-2 text-sm leading-6 text-secondary">
                             {{ tx('sport_map_ui.hero_hint', 'Plane Routen, tracke deine Strecke live oder finde und teile Sportplätze in deiner Umgebung.') }}
                         </p>
+                        <p class="mt-2 text-xs leading-5 text-secondary">
+                            {{ $t('sport_map.landing.subtitle') }}
+                        </p>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 text-center">
@@ -562,7 +565,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                 </div>
             </section>
 
-            <section v-if="activeTab === 'landing'" class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+            <section v-if="activeTab === 'landing'" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
                 <button
                     v-for="action in landingActions"
                     :key="`${action.key}-${action.title}`"
@@ -922,10 +925,18 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     </div>
                 </div>
 
-                <div v-if="routes.length && activeTab !== 'places'" class="rounded-lg border border-border bg-card p-4 shadow-sm">
+                <div v-if="activeTab !== 'places'" class="rounded-lg border border-border bg-card p-4 shadow-sm">
 
 
                     <div class="mt-4 space-y-3">
+                        <div v-if="!routes.length" class="rounded-xl border border-dashed border-border bg-inputBg/60 p-5 text-center">
+                            <i class="las la-route text-2xl text-readable-accent" aria-hidden="true"></i>
+                            <p class="mt-2 text-sm font-bold text-primary">{{ tx('sport_map_ui.no_routes_title', 'Noch keine Route geplant') }}</p>
+                            <p class="mt-1 text-xs leading-5 text-secondary">{{ tx('sport_map_ui.no_routes_text', 'Plane deine erste Route direkt auf der Karte oder lasse dir einen Vorschlag erstellen.') }}</p>
+                            <button type="button" class="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" @click="setActiveTab('routes')">
+                                {{ tx('sport_map_ui.plan_first_route', 'Erste Route planen') }}
+                            </button>
+                        </div>
                         <button
                             v-for="routeItem in routes.slice(0, 5)"
                             :key="routeItem.id"
