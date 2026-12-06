@@ -44,7 +44,9 @@
             "tracks_hint": "Starte eine Aufzeichnung oder wähle einen gespeicherten Track.",
             "places_hint": "Wähle einen Sportplatz oder füge einen neuen hinzu.",
             "generator_start_hint": "Lege den Startpunkt auf der Karte fest.",
-            "generator_destination_hint": "Lege das gewünschte Ziel auf der Karte fest."
+            "generator_destination_hint": "Lege das gewünschte Ziel auf der Karte fest.",
+            "route_point_moving": "Routenpunkt verschieben …",
+            "route_point_moved": "Routenpunkt wurde verschoben."
         },
         "places": {
             "address": "Straße und Hausnummer",
@@ -98,7 +100,9 @@
             "tracks_hint": "Start tracking or select a saved track.",
             "places_hint": "Select a sports place or add a new one.",
             "generator_start_hint": "Set the starting point on the map.",
-            "generator_destination_hint": "Set the destination on the map."
+            "generator_destination_hint": "Set the destination on the map.",
+            "route_point_moving": "Moving route point …",
+            "route_point_moved": "Route point moved."
         },
         "places": {
             "address": "Street and house number",
@@ -152,7 +156,9 @@
             "tracks_hint": "Démarrez l'enregistrement ou sélectionnez une trace.",
             "places_hint": "Sélectionnez un lieu sportif ou ajoutez-en un.",
             "generator_start_hint": "Placez le point de départ sur la carte.",
-            "generator_destination_hint": "Placez la destination sur la carte."
+            "generator_destination_hint": "Placez la destination sur la carte.",
+            "route_point_moving": "Déplacement du point de route…",
+            "route_point_moved": "Point de route déplacé."
         },
         "places": {
             "address": "Rue et numéro",
@@ -206,7 +212,9 @@
             "tracks_hint": "ابدأ التسجيل أو اختر مساراً محفوظاً.",
             "places_hint": "اختر مكاناً رياضياً أو أضف مكاناً جديداً.",
             "generator_start_hint": "حدد نقطة البداية على الخريطة.",
-            "generator_destination_hint": "حدد الوجهة على الخريطة."
+            "generator_destination_hint": "حدد الوجهة على الخريطة.",
+            "route_point_moving": "جارٍ تحريك نقطة المسار…",
+            "route_point_moved": "تم تحريك نقطة المسار."
         },
         "places": {
             "address": "الشارع ورقم المبنى",
