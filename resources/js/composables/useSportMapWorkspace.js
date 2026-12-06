@@ -72,6 +72,7 @@ export function useSportMapWorkspace(props) {
     const placeLocationStatus = ref('')
     const mapIsDragging = ref(false)
     const mapWasDragged = ref(false)
+    const mapPointIsDragging = ref(false)
     const manualMapPointStatus = ref('')
     const currentLocationPoint = ref(null)
     const routeGeneratorStep = ref(1)
@@ -90,6 +91,7 @@ export function useSportMapWorkspace(props) {
     let mapDragStart = null
     let mapDragFrame = null
     let mapPendingDragEvent = null
+    let mapPointDrag = null
 
     const {
         activeTrackingSlide,
@@ -1303,7 +1305,7 @@ export function useSportMapWorkspace(props) {
     })
 
     const coordinateFromMapEvent = (event) => {
-        const target = event.currentTarget
+        const target = event.currentTarget.closest?.('[role="application"]') || event.currentTarget
         const rect = target.getBoundingClientRect()
         const projection = mapProjection.value
         const x = projection.left + ((event.clientX - rect.left) / rect.width) * MAP_WIDTH
@@ -1419,6 +1421,44 @@ export function useSportMapWorkspace(props) {
         mapDragStart = null
         mapPendingDragEvent = null
         clearMapTextSelection()
+    }
+
+    const startMapPointDrag = (point, event) => {
+        if (!point || !['route_draft', 'generator_draft'].includes(point.source)) return
+        if (event.button !== undefined && event.button !== 0) return
+
+        event.preventDefault()
+        mapPointIsDragging.value = true
+        mapWasDragged.value = true
+        mapPointDrag = { point, pointerId: event.pointerId }
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+        manualMapPointStatus.value = t('sport_map.map_status.route_point_moving')
+    }
+
+    const moveMapPointDrag = (event) => {
+        if (!mapPointIsDragging.value || !mapPointDrag) return
+
+        event.preventDefault()
+        const coordinate = coordinateFromMapEvent(event)
+        const { point } = mapPointDrag
+
+        if (point.source === 'route_draft' && waypointRows.value[point.sourceIndex]) {
+            waypointRows.value[point.sourceIndex].latitude = coordinate.latitude.toFixed(7)
+            waypointRows.value[point.sourceIndex].longitude = coordinate.longitude.toFixed(7)
+            draftRouteGeometryPoints.value = []
+        } else if (point.source === 'generator_draft' && generatedRoutePoints.value[point.sourceIndex]) {
+            generatedRoutePoints.value[point.sourceIndex].latitude = coordinate.latitude.toFixed(7)
+            generatedRoutePoints.value[point.sourceIndex].longitude = coordinate.longitude.toFixed(7)
+        }
+    }
+
+    const endMapPointDrag = (event = null) => {
+        if (!mapPointIsDragging.value) return
+
+        event?.currentTarget?.releasePointerCapture?.(mapPointDrag?.pointerId)
+        mapPointIsDragging.value = false
+        mapPointDrag = null
+        manualMapPointStatus.value = t('sport_map.map_status.route_point_moved')
     }
 
     const handleMapClick = (event) => {
@@ -1554,6 +1594,7 @@ export function useSportMapWorkspace(props) {
         placeLocationStatus,
         mapIsDragging,
         mapWasDragged,
+        mapPointIsDragging,
         manualMapPointStatus,
         currentLocationPoint,
         routeGeneratorStep,
@@ -1746,6 +1787,9 @@ export function useSportMapWorkspace(props) {
         startMapDrag,
         moveMapDrag,
         endMapDrag,
+        startMapPointDrag,
+        moveMapPointDrag,
+        endMapPointDrag,
         handleMapClick,
         markerStyle,
         fallbackMapLabelStyle,

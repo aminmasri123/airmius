@@ -246,6 +246,9 @@ const {
     startMapDrag,
     moveMapDrag,
     endMapDrag,
+    startMapPointDrag,
+    moveMapPointDrag,
+    endMapPointDrag,
     handleMapClick,
     markerStyle,
     fallbackMapLabelStyle,
@@ -837,10 +840,14 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 'bg-blue-500 text-black': point.kind === 'route',
                                 'bg-emerald-500 text-black': point.kind === 'track',
                                 'bg-amber-400 text-slate-950': point.kind === 'place',
+                                'cursor-grab active:cursor-grabbing': point.source === 'route_draft' || point.source === 'generator_draft',
                             }"
                             :style="markerStyle(point)"
                             :title="point.name"
-                            @pointerdown.stop
+                            @pointerdown.stop.prevent="startMapPointDrag(point, $event)"
+                            @pointermove.stop="moveMapPointDrag($event)"
+                            @pointerup.stop="endMapPointDrag($event)"
+                            @pointercancel.stop="endMapPointDrag($event)"
                         >
                             <button
                                 v-if="point.removable"
