@@ -38,23 +38,24 @@ defineEmits(['select-tab', 'update:selectedRouteId'])
 </script>
 
 <template>
-    <div class="rounded-lg border border-border bg-card p-4 shadow-sm">
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div class="rounded-lg border border-border bg-card p-3 shadow-sm sm:p-4">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-5" role="tablist" :aria-label="$t('sport_map.title')">
             <button
                 v-for="tab in tabs"
                 :key="tab.key"
                 type="button"
-                class="flex min-h-11 items-center justify-center gap-2 rounded-lg border px-2 text-sm font-semibold"
+                class="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition sm:text-sm"
                 :class="activeTab === tab.key ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-inputBg text-secondary hover:text-primary'"
                 :aria-label="tabLabel(tab)"
+                :aria-selected="activeTab === tab.key"
                 @click="$emit('select-tab', tab.key)"
             >
-                <i :class="tab.icon"></i>
-                <span class="hidden sm:inline">{{ tabLabel(tab) }}</span>
+                <i :class="[tab.icon, 'shrink-0']"></i>
+                <span class="min-w-0 truncate">{{ tabLabel(tab) }}</span>
             </button>
         </div>
 
-        <div class="mt-4 space-y-3">
+        <div v-if="routes.length" class="mt-4 space-y-3">
             <button
                 v-for="routeItem in routes.slice(0, 5)"
                 :key="routeItem.id"
@@ -71,6 +72,14 @@ defineEmits(['select-tab', 'update:selectedRouteId'])
                     {{ sportLabel(routeItem.sport_type) }} - {{ formatDuration(routeItem.estimated_duration_seconds) }}
                 </p>
             </button>
+        </div>
+
+        <div v-else class="mt-4 rounded-xl border border-dashed border-border bg-inputBg/60 p-4 text-center">
+            <i class="las la-compass text-2xl text-readable-accent"></i>
+            <p class="mt-2 text-sm font-bold text-primary">{{ tabLabel(tabs.find((tab) => tab.key === activeTab) || { key: activeTab }) }}</p>
+            <p class="mt-1 text-xs leading-5 text-secondary">
+                {{ $t('auto.Noch keine Route') }}
+            </p>
         </div>
     </div>
 </template>
