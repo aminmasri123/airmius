@@ -1,4 +1,5 @@
 <script setup>
+import SavedRouteActions from '@/Components/SportMap/SavedRouteActions.vue'
 import AppLayout from "@/Components/Auth/Layouts/AppLayout.vue"
 import { useSportMapWorkspace } from "@/composables/useSportMapWorkspace"
 import sportMapLocalization from '@/i18n/sportMapLocalization.json'
@@ -1445,6 +1446,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                         <h3 class="text-lg font-bold text-primary">{{ $t('sport_map.routes.saved_title') }}</h3>
                         <div class="mt-3 grid gap-3">
                             <article v-for="routeItem in routes" :key="routeItem.id" class="rounded-lg border border-border bg-inputBg p-4">
+                                <SavedRouteActions :item="routeItem" />
                                 <div class="flex items-start justify-between gap-3">
                                     <div class="min-w-0">
                                         <p class="truncate text-sm font-bold text-primary">{{ routeItem.title }}</p>

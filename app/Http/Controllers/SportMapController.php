@@ -138,9 +138,10 @@ class SportMapController extends Controller
     {
         abort_unless((int) $sportRoute->user_id === (int) $request->user()->id, 403);
 
-        $sportRoute->update(
-            $this->routePayload($request->user(), $this->validateRouteData($request, true), $metrics, $sportRoute)
-        );
+        $data = $this->validateRouteData($request, true);
+        $sportRoute->update(array_diff(array_keys($data), ['title', 'description']) === []
+            ? $data
+            : $this->routePayload($request->user(), $data, $metrics, $sportRoute));
 
         return back()->with('success', 'Route wurde aktualisiert.');
     }
