@@ -164,14 +164,32 @@ export function useAiTrainingPlanBuilder({
     }
 
     const waitForGeneration = async (data) => {
-        for (let attempt = 0; attempt < 155; attempt++) {
-            if (data.status === 'completed') return data
-            if (data.status === 'failed') throw { response: { data: { message: data.message } } }
-            aiTrainingPlanMessage.value = 'Die Vorschau wird im Hintergrund erstellt. Du kannst diese Seite verlassen und die KI-Planerstellung später erneut öffnen.'
-            await new Promise(resolve => setTimeout(resolve, 4000))
-            data = (await window.axios.get(route('auth.training.ai.generations.show', { generation: data.id }))).data
+        const pageOpenedAt = Date.now()
+        const submittedAt = Date.parse(data.created_at) || pageOpenedAt
+        const checkUntil = pageOpenedAt + 620_000
+        const formatDuration = (milliseconds) => {
+            const seconds = Math.max(0, Math.ceil(milliseconds / 1000))
+            return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
         }
-        throw { response: { data: { message: 'Die Erstellung dauert länger. Öffne die KI-Planerstellung später erneut.' } } }
+        const updateMessage = () => {
+            const status = data.status === 'queued' ? 'In Warteschlange' : 'Plan wird erstellt'
+            aiTrainingPlanMessage.value = `${status} · Seit ${formatDuration(Date.now() - submittedAt)} Min. · Automatische Statusprüfung noch ${formatDuration(checkUntil - Date.now())} Min. Die Fertigstellungszeit ist unbekannt.`
+        }
+        const timer = setInterval(updateMessage, 1000)
+        try {
+            while (true) {
+                if (data.status === 'completed') return data
+                if (data.status === 'failed') throw { response: { data: { message: data.message } } }
+                if (Date.now() >= checkUntil) break
+                updateMessage()
+                await new Promise(resolve => setTimeout(resolve, 4000))
+                data = (await window.axios.get(route('auth.training.ai.generations.show', { generation: data.id }))).data
+            }
+            throw { response: { data: { message: 'Die Erstellung dauert länger. Öffne die KI-Planerstellung später erneut.' } } }
+        } finally {
+            clearInterval(timer)
+            aiTrainingPlanMessage.value = ''
+        }
     }
 
     const openAiTrainingPlanModal = async (plan = null) => {

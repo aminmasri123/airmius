@@ -502,7 +502,7 @@ class TrainingController extends Controller
                 return $record;
             });
 
-            return response()->json(['id' => $generation->id, 'status' => $generation->status ?? 'queued'], 202);
+            return response()->json(['id' => $generation->id, 'created_at' => $generation->created_at->toIso8601String(), 'status' => $generation->status ?? 'queued'], 202);
         }
 
         try {

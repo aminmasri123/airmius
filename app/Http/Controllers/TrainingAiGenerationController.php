@@ -30,6 +30,6 @@ class TrainingAiGenerationController extends Controller
         }
         $plan = $record->status === 'completed' ? app(TrainingAiPlanService::class)->attachSafetyProof($request->user(), $record->result) : null;
 
-        return response()->json(['id' => $record->id, 'status' => $record->status, 'message' => $record->error, 'plan' => $plan])->header('Cache-Control', 'no-store, private');
+        return response()->json(['id' => $record->id, 'created_at' => $record->created_at->toIso8601String(), 'status' => $record->status, 'message' => $record->error, 'plan' => $plan])->header('Cache-Control', 'no-store, private');
     }
 }
