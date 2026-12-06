@@ -149,6 +149,11 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
         Route::delete('/recruiting-pipeline/applications/{interest}', [RecruitingPipelineController::class, 'destroy'])->name('auth.recruiting-pipeline.applications.destroy');
     });
     Route::get('/training', [TrainingController::class, 'index'])->name('auth.training.index');
+    Route::get('/training/availability', [TrainingController::class, 'availability'])->name('auth.training.availability');
+    Route::get('/training/availability/statuses', [\App\Http\Controllers\Api\V1\TrainingAvailabilityController::class, 'index'])->name('auth.training.availability.statuses.index');
+    Route::post('/training/availability/statuses', [\App\Http\Controllers\Api\V1\TrainingAvailabilityController::class, 'store'])->name('auth.training.availability.statuses.store');
+    Route::put('/training/availability/statuses/{trainingAvailabilityStatus}', [\App\Http\Controllers\Api\V1\TrainingAvailabilityController::class, 'update'])->name('auth.training.availability.statuses.update');
+    Route::delete('/training/availability/statuses/{trainingAvailabilityStatus}', [\App\Http\Controllers\Api\V1\TrainingAvailabilityController::class, 'destroy'])->name('auth.training.availability.statuses.destroy');
     Route::post('/training/activities', [TrainingController::class, 'storeActivity'])->name('auth.training.activities.store');
     Route::get('/training/exercises/{trainingExercise}/images/{imageId}', [TrainingExerciseController::class, 'explanationImage'])->name('auth.training.exercises.images.show');
     Route::get('/training/items/{trainingPlanItem}/images/{imageId}', [App\Http\Controllers\Api\V1\TrainingController::class, 'explanationImage'])->name('auth.training.items.images.show');

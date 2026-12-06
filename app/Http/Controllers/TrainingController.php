@@ -179,6 +179,16 @@ class TrainingController extends Controller
         return Inertia::render('Auth/Dashboard/Training/Index', $props);
     }
 
+    public function availability(Request $request)
+    {
+        return Inertia::render('Auth/Dashboard/Training/Availability', [
+            'athletes' => $this->logAccess->manageableAthletes($request->user())
+                ->reject(fn (User $athlete) => $athlete->is($request->user()))
+                ->map(fn (User $athlete) => $this->resources->user($athlete))
+                ->values(),
+        ]);
+    }
+
     public function createLog(Request $request)
     {
         $user = $request->user();

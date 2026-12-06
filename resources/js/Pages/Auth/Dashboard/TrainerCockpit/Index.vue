@@ -127,6 +127,7 @@ const switchTab = (tab) => {
                 <div>
                     <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ t('trainerCockpit.eyebrow') }}</p>
                     <h1 class="mt-2 text-2xl font-bold text-primary md:text-3xl">{{ t('trainerCockpit.title') }}</h1>
+                    <a :href="route('auth.training.availability')" class="mt-3 inline-flex rounded-xl border border-border px-4 py-2 text-sm font-semibold">{{ t('Verfügbarkeit') }}</a>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-secondary">{{ t('trainerCockpit.subtitle') }}</p>
                 </div>
 
