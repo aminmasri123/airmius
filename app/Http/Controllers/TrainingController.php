@@ -489,7 +489,8 @@ class TrainingController extends Controller
             $generation = DB::transaction(function () use ($request, $data, $profileReadiness) {
                 User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
                 $active = TrainingAiGeneration::where('user_id', $request->user()->id)
-                    ->whereIn('status', ['queued', 'running'])->where('updated_at', '>=', now()->subMinutes(15))->first();
+                    ->where(fn ($q) => $q->where('status', 'queued')->orWhere(fn ($running) => $running
+                        ->where('status', 'running')->where('updated_at', '>=', now()->subMinutes(12))))->first();
                 if ($active) {
                     return $active;
                 }

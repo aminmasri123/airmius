@@ -2098,7 +2098,7 @@ class _AiPlanFormPageState extends State<_AiPlanFormPage> {
     final client = services.clientForSession(services.authState.session);
     final id = result['id']?.toString();
     final elapsed = Stopwatch()..start();
-    while (mounted && elapsed.elapsed < const Duration(minutes: 20)) {
+    while (mounted) {
       if (result['status'] == 'completed') return result;
       if (result['status'] == 'failed') {
         throw StateError(
@@ -2116,15 +2116,17 @@ class _AiPlanFormPageState extends State<_AiPlanFormPage> {
             ? (progress['total'] as num?)?.toInt() ?? 0
             : 0;
       });
-      await Future<void>.delayed(const Duration(seconds: 4));
+      await Future<void>.delayed(
+        elapsed.elapsed < const Duration(minutes: 20)
+            ? const Duration(seconds: 4)
+            : const Duration(seconds: 10),
+      );
       if (!mounted) return {};
       result = await client
           .aiTrainingGeneration(id)
           .timeout(const Duration(seconds: 20));
     }
-    throw StateError(
-      'Die Erstellung dauert länger. Öffne diese Seite später erneut, um das Ergebnis abzurufen.',
-    );
+    return {};
   }
 
   Future<void> _generate({bool estimate = false}) async {

@@ -34,9 +34,9 @@ class GenerateTrainingAiPreview implements ShouldQueue
 
     public function handle(TrainingAiPreviewGenerator $generator): void
     {
-        // An expired/replayed queue delivery must never spend another AI request.
+        // Only one delivery may claim a queued generation, regardless of queue latency.
         if (! TrainingAiGeneration::whereKey($this->generationId)->where('status', 'queued')
-            ->where('updated_at', '>=', now()->subMinutes($this->continuation ? 30 : 3))->update(['status' => 'running', 'updated_at' => now()])) {
+            ->update(['status' => 'running', 'updated_at' => now()])) {
             return;
         }
         $generation = TrainingAiGeneration::findOrFail($this->generationId);

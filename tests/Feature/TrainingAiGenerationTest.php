@@ -26,14 +26,14 @@ class TrainingAiGenerationTest extends TestCase
     public function test_scheduler_has_three_independent_background_worker_slots(): void
     {
         $events = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
-            ->filter(fn ($event) => str_contains($event->command ?? '', 'queue:work training_ai'))
+            ->filter(fn ($event) => str_contains($event->command ?? '', 'airmius:training-ai-worker'))
             ->values();
 
         $this->assertCount(3, $events);
         $this->assertCount(3, $events->map(fn ($event) => $event->mutexName())->unique());
         foreach ($events as $event) {
             $this->assertTrue($event->runInBackground);
-            $this->assertTrue($event->withoutOverlapping);
+            $this->assertStringNotContainsString('--once', $event->command);
         }
     }
 
@@ -130,20 +130,17 @@ class TrainingAiGenerationTest extends TestCase
         $this->assertSame('completed', $generation->fresh()->status);
     }
 
-    public function test_unstarted_job_expires_after_three_minutes_and_cannot_run_late(): void
+    public function test_app_can_follow_a_queued_job_after_a_long_wait(): void
     {
         $user = User::factory()->create();
-        $generation = TrainingAiGeneration::create(['user_id' => $user->id, 'context' => [], 'status' => 'queued']);
+        $generation = TrainingAiGeneration::create(['user_id' => $user->id, 'context' => ['data' => [], 'readiness' => []]]);
         Sanctum::actingAs($user);
-        $this->travel(2)->minutes();
-        $this->getJson('/api/v1/training/ai/generations/'.$generation->id)->assertJsonPath('status', 'queued');
-        $this->travel(2)->minutes();
-        $this->getJson('/api/v1/training/ai/generations/'.$generation->id)
-            ->assertOk()->assertJsonPath('status', 'failed')
-            ->assertJsonPath('plan', null);
-        $generator = $this->mock(TrainingAiPreviewGenerator::class, fn ($mock) => $mock->shouldNotReceive('generate'));
+        $this->travel(31)->minutes();
+        $endpoint = '/api/v1/training/ai/generations/'.$generation->id;
+        $this->getJson($endpoint)->assertJsonPath('status', 'queued');
+        $generator = $this->mock(TrainingAiPreviewGenerator::class, fn ($mock) => $mock->shouldReceive('generate')->once()->andReturn(['title' => 'Fertig']));
         (new GenerateTrainingAiPreview($generation->id))->handle($generator);
-        $this->assertSame('failed', $generation->fresh()->status);
+        $this->getJson($endpoint)->assertJsonPath('status', 'completed')->assertJsonPath('plan.title', 'Fertig');
     }
 
     public function test_provider_failure_is_safe_and_is_not_retried(): void
@@ -157,9 +154,9 @@ class TrainingAiGenerationTest extends TestCase
         $this->assertStringNotContainsString('private', $generation->fresh()->error);
     }
 
-    public function test_expired_queued_job_does_not_generate_after_a_new_request(): void
+    public function test_failed_job_cannot_generate_on_redelivery(): void
     {
-        $generation = TrainingAiGeneration::create(['user_id' => User::factory()->create()->id, 'context' => []]);
+        $generation = TrainingAiGeneration::create(['user_id' => User::factory()->create()->id, 'context' => [], 'status' => 'failed']);
         $this->travel(16)->minutes();
         $generator = $this->mock(TrainingAiPreviewGenerator::class, fn ($mock) => $mock->shouldNotReceive('generate'));
         (new GenerateTrainingAiPreview($generation->id))->handle($generator);
