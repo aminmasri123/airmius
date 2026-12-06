@@ -132,6 +132,13 @@ const {
     nextTrainingItem,
     trainerDashboard,
     athleteCockpit,
+    analysisDays,
+    analysisAthlete,
+    analysisSport,
+    analysisLogs,
+    analysisCompleted,
+    analysisCounts,
+    analysisPeople,
     sportStats,
     templatePlans,
     selectedTeamMembers,
@@ -239,11 +246,11 @@ const updateDeleteText = (value) => {
     <Head :title="tx('training_workspace.page_title')" />
 
     <div class="space-y-3 pb-24 sm:space-y-4 sm:pb-0">
-        <div class="flex flex-wrap justify-end gap-2">
+        <div v-if="activeTrainingSection !== 'analysis'" class="flex flex-wrap justify-end gap-2">
             <Link :href="route('auth.training.availability')" class="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ tx('Verfügbarkeit') }}</Link>
             <Link :href="route('auth.training.exercises.index')" class="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ tx('Übungsbibliothek') }}</Link>
         </div>
-        <section class="rounded-2xl border border-border bg-card p-3 sm:p-5">
+        <section v-if="activeTrainingSection !== 'analysis'" class="rounded-2xl border border-border bg-card p-3 sm:p-5">
             <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5">
                 <div class="space-y-2.5 sm:space-y-3">
                     <div class="flex items-center justify-between gap-2">
@@ -628,36 +635,60 @@ const updateDeleteText = (value) => {
             </div>
         </section>
 
-        <section v-if="activeTrainingSection === 'analysis'" role="tabpanel" aria-labelledby="training-section-tab-analysis" class="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
-            <div class="rounded-2xl border border-border bg-card p-4">
+        <section v-if="activeTrainingSection === 'analysis'" role="tabpanel" aria-labelledby="training-section-tab-analysis" class="grid gap-4 xl:grid-cols-2">
+            <header class="space-y-4 rounded-2xl border border-border bg-card p-5 xl:col-span-2">
+                <h1 class="text-2xl font-semibold">{{ tx('Trainingsanalyse') }}</h1>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="text-sm font-semibold">{{ tx('Zeitraum') }}
+                        <select v-model.number="analysisDays" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2">
+                            <option v-for="days in [7, 30, 90, 365]" :key="days" :value="days">{{ days }} {{ tx('Tage') }}</option>
+                        </select>
+                    </label>
+                    <label class="text-sm font-semibold">{{ tx('Sportler') }}
+                        <select v-model="analysisAthlete" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2">
+                            <option value="">{{ tx('Alle') }}</option>
+                            <option v-for="person in analysisPeople" :key="person.id" :value="person.id">{{ person.name }}</option>
+                        </select>
+                    </label>
+                </div>
+                <p class="text-sm text-secondary">{{ tx('Datenbasis') }}: {{ tx('bis zu 60 zuletzt geladene Dokumentationen') }}. {{ tx('Zeit, Distanz und Sportarten-Anteile berücksichtigen absolvierte und teilweise absolvierte Einheiten.') }}</p>
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div v-for="[label, value] in [['Dokumentationen', analysisLogs.length], ['Absolviert', analysisCounts.completed], ['Teilweise absolviert', analysisCounts.partial], ['Ausgefallen', analysisCounts.missed]]" :key="label" class="rounded-xl border border-border p-3">
+                        <p class="text-xl font-semibold tabular-nums">{{ value }}</p><p class="text-sm text-secondary">{{ tx(label) }}</p>
+                    </div>
+                </div>
+            </header>
+            <div class="rounded-2xl border border-border bg-card p-4 xl:col-span-2">
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('analysis.cockpit') }}</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary">{{ wc('analysis.cockpit_title') }}</h2>
                     </div>
-                    <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ athleteCockpit.length }} {{ wc('analysis.profiles') }}</span>
+                    <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ athleteCockpit.length }} {{ tx('Sportler') }}</span>
                 </div>
-                <div class="mt-4 grid gap-3 lg:grid-cols-2">
-                    <article v-for="entry in athleteCockpit.slice(0, 6)" :key="entry.athlete.id || entry.athlete.name" class="rounded-xl border border-border bg-inputBg/40 p-3">
+                <div class="mt-4 grid gap-3" :class="{ 'lg:grid-cols-2': athleteCockpit.length > 1 }">
+                    <article v-for="entry in athleteCockpit" :key="entry.athlete.id || entry.athlete.name" class="rounded-xl border border-border bg-inputBg/40 p-3">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="truncate text-sm font-semibold text-primary">{{ entry.athlete.name }}</p>
                                 <p class="mt-1 text-xs text-secondary">{{ entry.latest?.title || wc('analysis.no_last_session') }} · {{ formatDate(entry.latest?.performed_at || entry.latest?.created_at) }}</p>
                             </div>
-                            <span class="rounded-full bg-muted px-2 py-1 text-xs font-semibold text-secondary">{{ entry.sessions }} {{ wc('analysis.sessions') }}</span>
+                            <span class="rounded-full bg-muted px-2 py-1 text-xs font-semibold text-secondary">{{ entry.sessions }} {{ tx('Einheiten') }}</span>
                         </div>
-                        <div class="mt-3 grid grid-cols-4 gap-2 text-center text-xs">
+                        <div class="mt-3 grid grid-cols-2 gap-2 text-center text-xs sm:grid-cols-4">
                             <span class="rounded-lg border border-border px-2 py-1"><b class="block text-primary">{{ formatDuration(entry.minutes) }}</b>{{ wc('analysis.time') }}</span>
-                            <span class="rounded-lg border border-border px-2 py-1"><b class="block text-primary">{{ formatDistance(entry.meters) }}</b>{{ wc('analysis.distance') }}</span>
-                            <span class="rounded-lg border border-border px-2 py-1"><b class="block text-primary">{{ entry.avgRpe }}</b>RPE</span>
-                            <span class="rounded-lg border border-border px-2 py-1"><b class="block text-primary">{{ entry.avgPain }}</b>{{ wc('analysis.pain') }}</span>
+                            <span class="rounded-lg border border-border px-2 py-1"><b class="block text-primary">{{ entry.meters ? formatDistance(entry.meters) : tx('Keine Distanz erfasst') }}</b>{{ wc('analysis.distance') }}</span>
+                            <span class="rounded-lg border border-border px-2 py-1"><b class="block text-primary">{{ entry.rpeCount ? `${entry.avgRpe} / 10` : tx('Keine Bewertung') }}</b>{{ tx('Ø Anstrengung') }} · n={{ entry.rpeCount }}</span>
+                            <span class="rounded-lg border border-border px-2 py-1"><b class="block text-primary">{{ entry.painCount ? `${entry.avgPain} / 10` : tx('Keine Bewertung') }}</b>{{ tx('Ø Schmerz') }} · n={{ entry.painCount }}</span>
                         </div>
+                        <a v-if="entry.athlete.id !== 'self'" href="#analysis-documents" class="mt-3 inline-block text-sm text-readable-accent underline" @click="analysisAthlete = entry.athlete.id">{{ tx('Dokumentationen ansehen') }}</a>
                     </article>
                     <p v-if="!athleteCockpit.length" class="text-sm text-secondary">{{ wc('analysis.empty_cockpit') }}</p>
                 </div>
             </div>
 
-            <div class="rounded-2xl border border-air-blue/30 bg-air-blue/10 p-4">
+            <details class="order-last rounded-2xl border border-border bg-card p-4 xl:col-span-2">
+                <summary class="cursor-pointer font-semibold">{{ wc('analysis.ai_title') }} ({{ aiGeneratedPlans.length }})</summary>
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('analysis.ai_coach') }}</p>
@@ -679,24 +710,39 @@ const updateDeleteText = (value) => {
                     </article>
                     <p v-if="!aiGeneratedPlanInsights.length" class="text-sm text-secondary">{{ wc('analysis.empty_ai') }}</p>
                 </div>
-            </div>
+            </details>
 
             <div class="rounded-2xl border border-border bg-card p-4">
                 <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ wc('analysis.statistics') }}</p>
                 <h2 class="mt-1 text-lg font-semibold text-primary">{{ wc('analysis.distribution') }}</h2>
+                <p class="mt-1 text-sm text-secondary">{{ tx('Anteil nach Anzahl der Einheiten') }}</p>
                 <div class="mt-4 space-y-3">
-                    <div v-for="row in sportStats.slice(0, 6)" :key="row.key">
+                    <div v-for="row in sportStats" :key="row.key">
                         <div class="flex items-center justify-between text-xs font-semibold">
                             <span class="text-primary">{{ row.label }}</span>
-                            <span class="text-secondary">{{ row.sessions }} · {{ formatDuration(row.minutes) }}</span>
+                            <span class="text-secondary">{{ row.sessions }} · {{ Math.round(100 * row.sessions / analysisCompleted.length) }} % · {{ formatDuration(row.minutes) }}</span>
                         </div>
-                        <div class="mt-1 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.min(100, row.sessions * 18)" :aria-label="wc('analysis.distribution_label', { sport: row.label, sessions: row.sessions })">
-                            <div class="h-full rounded-full bg-air-blue" :style="{ width: `${Math.min(100, row.sessions * 18)}%` }"></div>
+                        <div class="mt-1 h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                            <div class="h-full rounded-full bg-air-blue" :style="{ width: `${100 * row.sessions / analysisCompleted.length}%` }"></div>
                         </div>
+                        <a href="#analysis-documents" class="text-xs text-readable-accent underline" @click="analysisSport = row.key">{{ tx('Dokumentationen ansehen') }}</a>
                     </div>
                     <p v-if="!sportStats.length" class="text-sm text-secondary">{{ wc('analysis.empty_statistics') }}</p>
                 </div>
             </div>
+            <section id="analysis-documents" class="scroll-mt-24 rounded-2xl border border-border bg-card p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-lg font-semibold">{{ tx('Dokumentationen') }}</h2>
+                    <button v-if="analysisSport" type="button" class="text-sm underline" @click="analysisSport = ''">{{ tx('Sportfilter zurücksetzen') }}</button>
+                </div>
+                <ul class="mt-3 max-h-96 divide-y divide-border overflow-y-auto">
+                    <li v-for="log in analysisLogs" :key="log.id" class="py-2">
+                        <Link :href="route('auth.training.logs.show', log.id)" class="block break-words text-sm font-semibold text-readable-accent">{{ log.title }}</Link>
+                        <span class="text-xs text-secondary">{{ formatDate(log.performed_at || log.created_at) }} · {{ tx('training_log.status.' + log.status) }}</span>
+                    </li>
+                </ul>
+                <p v-if="!analysisLogs.length" class="mt-3 text-sm text-secondary">{{ tx('Keine Dokumentationen im gewählten Zeitraum.') }}</p>
+            </section>
         </section>
 
         <div v-if="activeTrainingSection === 'plans'" class="grid gap-5 xl:grid-cols-[1fr_340px]">

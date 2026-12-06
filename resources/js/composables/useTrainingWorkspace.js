@@ -354,7 +354,9 @@ export function useTrainingWorkspace(props) {
 
     const upcomingItems = computed(() => props.plans
         .flatMap((plan) => (plan.items || []).map((item) => ({ ...item, plan })))
-        .filter((item) => item.scheduled_at)
+        .filter((item) => item.scheduled_at && new Date(item.scheduled_at) >= new Date()
+            && !['completed', 'missed', 'cancelled'].includes(item.status)
+            && !item.log_statuses?.some(log => ['completed', 'missed'].includes(log.status)))
         .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))
         .slice(0, 5))
 
@@ -404,7 +406,32 @@ export function useTrainingWorkspace(props) {
         return { overdue, missed, feedbackOpen, painSignals }
     })
 
-    const athleteCockpit = computed(() => Object.values(visibleLogs.value.reduce((groups, log) => {
+    const analysisDays = ref(30)
+    const analysisAthlete = ref('')
+    const analysisSport = ref('')
+    const sportGroup = (log) => ['fitness', 'gym'].includes(String(log.sport_type).toLowerCase()) ? 'gym' : log.sport_type || 'training'
+    const analysisLogs = computed(() => {
+        const from = new Date()
+        from.setHours(0, 0, 0, 0)
+        from.setDate(from.getDate() - analysisDays.value + 1)
+        const until = new Date()
+        return visibleLogs.value.filter(log => {
+            const date = new Date(log.performed_at || log.created_at)
+            return log.status !== 'draft' && date >= from && date <= until
+                && (!analysisAthlete.value || String(log.athlete?.id) === String(analysisAthlete.value))
+                && (!analysisSport.value || sportGroup(log) === analysisSport.value)
+        })
+    })
+    const analysisCompleted = computed(() => analysisLogs.value.filter(log => ['completed', 'partial'].includes(log.status)))
+    const analysisCounts = computed(() => ({
+        completed: analysisLogs.value.filter(log => log.status === 'completed').length,
+        partial: analysisLogs.value.filter(log => log.status === 'partial').length,
+        missed: analysisLogs.value.filter(log => log.status === 'missed').length,
+    }))
+    const analysisPeople = computed(() => [...new Map(visibleLogs.value
+        .filter(log => log.athlete?.id).map(log => [log.athlete.id, log.athlete])).values()])
+
+    const athleteCockpit = computed(() => Object.values(analysisCompleted.value.reduce((groups, log) => {
         const athlete = log.athlete || { id: 'self', name: 'Ich' }
         const key = athlete.id || 'self'
         const wellness = log.metrics?.wellness || {}
@@ -425,12 +452,12 @@ export function useTrainingWorkspace(props) {
         groups[key].minutes += Number(log.duration_minutes || 0)
         groups[key].meters += Number(log.distance_meters || 0)
 
-        if (wellness.pain !== undefined && wellness.pain !== '') {
+        if (wellness.pain != null && wellness.pain !== '' && Number.isFinite(Number(wellness.pain))) {
             groups[key].painTotal += Number(wellness.pain)
             groups[key].painCount += 1
         }
 
-        if (wellness.rpe !== undefined && wellness.rpe !== '') {
+        if (wellness.rpe != null && wellness.rpe !== '' && Number.isFinite(Number(wellness.rpe))) {
             groups[key].rpeTotal += Number(wellness.rpe)
             groups[key].rpeCount += 1
         }
@@ -446,8 +473,8 @@ export function useTrainingWorkspace(props) {
         avgRpe: entry.rpeCount ? (entry.rpeTotal / entry.rpeCount).toFixed(1) : '-',
     })).sort((a, b) => b.sessions - a.sessions))
 
-    const sportStats = computed(() => Object.values(visibleLogs.value.reduce((groups, log) => {
-        const key = log.sport_type || 'training'
+    const sportStats = computed(() => Object.values(analysisCompleted.value.reduce((groups, log) => {
+        const key = sportGroup(log)
         groups[key] ||= { key, label: sportLabel(key), sessions: 0, minutes: 0, meters: 0 }
         groups[key].sessions += 1
         groups[key].minutes += Number(log.duration_minutes || 0)
@@ -1151,6 +1178,13 @@ export function useTrainingWorkspace(props) {
         nextTrainingItem,
         trainerDashboard,
         athleteCockpit,
+        analysisDays,
+        analysisAthlete,
+        analysisSport,
+        analysisLogs,
+        analysisCompleted,
+        analysisCounts,
+        analysisPeople,
         sportStats,
         templatePlans,
         selectedTeamMembers,
