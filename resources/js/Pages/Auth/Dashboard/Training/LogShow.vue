@@ -1,7 +1,8 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import ConfirmationModal from '@/Components/ConfirmationModal.vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 defineOptions({ layout: AppLayout })
@@ -11,8 +12,35 @@ const tx = (value, params = {}) => t(value, params)
 
 const props = defineProps({
     log: { type: Object, required: true },
+    canManageLog: Boolean,
 })
 
+const editing = ref(false)
+const editForm = useForm({ title: '', duration_minutes: null, notes: '', entries: [] })
+const deleteForm = useForm({})
+const confirmDelete = ref(false)
+const entryFields = [
+    { key: 'sets', label: 'Sätze', max: 1000 },
+    { key: 'reps', label: 'Wiederholungen', max: 10000 },
+    { key: 'weight_kg', label: 'Gewicht (kg)', max: 2000, step: 0.01 },
+    { key: 'duration_seconds', label: 'Dauer (Sekunden)', max: 864000 },
+    { key: 'distance_meters', label: 'Distanz (Meter)', max: 10000000 },
+]
+function openEditor() {
+    editForm.title = props.log.title
+    editForm.duration_minutes = props.log.duration_minutes
+    editForm.notes = props.log.notes || ''
+    editForm.entries = (props.log.entries || []).map(entry => ({
+        id: entry.id, title: entry.title, notes: entry.notes,
+        ...Object.fromEntries(entryFields.map(({ key }) => [key, entry[key]])),
+    }))
+    editForm.clearErrors()
+    editing.value = true
+}
+function removeLog() {
+    if (deleteForm.processing) return
+    deleteForm.delete(route('auth.training.logs.destroy', props.log.id))
+}
 const feedbackForm = useForm({
     body: '',
 })
@@ -201,6 +229,8 @@ const comparisonRows = computed(() => {
                     </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
+                    <button v-if="canManageLog" type="button" class="rounded-xl border border-border px-4 py-2 text-sm font-semibold" @click="openEditor">{{ tx('Bearbeiten') }}</button>
+                    <button v-if="canManageLog" type="button" class="rounded-xl border border-danger/40 px-4 py-2 text-sm font-semibold text-readable-red" :disabled="deleteForm.processing || editForm.processing" @click="confirmDelete = true">{{ tx('Löschen') }}</button>
                     <Link :href="route('auth.training.logs.create')" class="rounded-xl bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">
                         {{ tx('training_log.actions.new') }}
                     </Link>
@@ -210,6 +240,57 @@ const comparisonRows = computed(() => {
                 </div>
             </div>
         </section>
+
+        <ConfirmationModal :show="canManageLog && confirmDelete" max-width="md" :closeable="!deleteForm.processing" @close="confirmDelete = false">
+            <template #title>{{ tx('Trainingsdokumentation löschen?') }}</template>
+            <template #content>
+                <p class="break-words">{{ log.title }}</p>
+                <p>{{ tx('Möchtest du diesen Eintrag endgültig löschen?') }}</p>
+            </template>
+            <template #footer>
+                <button type="button" :disabled="deleteForm.processing" class="rounded-xl border border-border px-4 py-2" @click="confirmDelete = false">{{ tx('Abbrechen') }}</button>
+                <button type="button" :disabled="deleteForm.processing" class="rounded-xl border border-danger/40 px-4 py-2 font-semibold text-readable-red" @click="removeLog">{{ tx('Endgültig löschen') }}</button>
+            </template>
+        </ConfirmationModal>
+
+        <form v-if="editing && canManageLog" class="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
+            @submit.prevent="editForm.patch(route('auth.training.logs.update', log.id), { preserveScroll: true, onSuccess: () => editing = false })">
+            <h2 class="text-lg font-semibold">{{ tx('Trainingsdokumentation bearbeiten') }}</h2>
+            <label class="block text-sm">{{ tx('Titel') }}
+                <input v-model="editForm.title" required maxlength="160" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2" />
+            </label>
+            <label class="block text-sm">{{ tx('Dauer in Minuten') }}
+                <input v-model="editForm.duration_minutes" type="number" min="0" max="14400" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2" />
+            </label>
+            <label class="block text-sm">{{ tx('Notiz') }}
+                <textarea v-model="editForm.notes" maxlength="5000" rows="4" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2"></textarea>
+            </label>
+            <fieldset class="min-w-0 space-y-3">
+                <legend class="text-base font-semibold">{{ tx('Übungen') }}</legend>
+                <div v-for="(entry, index) in editForm.entries" :key="entry.id ?? 'new-' + index" class="space-y-3 rounded-xl border border-border p-3">
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label class="min-w-0 grow text-sm">{{ index + 1 }} · {{ tx('Übung') }}
+                            <input v-model="entry.title" required maxlength="160" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2" />
+                        </label>
+                        <button type="button" class="rounded-lg border border-border p-2 text-sm text-readable-red" @click="editForm.entries.splice(index, 1)">{{ tx('Entfernen') }}</button>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <label v-for="field in entryFields" :key="field.key" class="min-w-0 text-sm">{{ tx(field.label) }}
+                            <input v-model.number="entry[field.key]" type="number" min="0" :max="field.max" :step="field.step || 1" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2" />
+                        </label>
+                    </div>
+                    <label class="block text-sm">{{ tx('Notiz') }}
+                        <textarea v-model="entry.notes" rows="2" maxlength="2000" class="mt-1 block w-full rounded-lg border border-border bg-inputBg p-2"></textarea>
+                    </label>
+                </div>
+                <button type="button" :disabled="editForm.entries.length >= 100" class="rounded-xl border border-border px-4 py-2" @click="editForm.entries.push({ title: '', notes: '' })">+ {{ tx('Übung hinzufügen') }}</button>
+            </fieldset>
+            <p v-for="(error, field) in editForm.errors" :key="field" role="alert" class="text-sm text-readable-red">{{ error }}</p>
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" :disabled="editForm.processing" class="rounded-xl bg-buttonPrimary px-4 py-2 text-buttonTextPrimary">{{ tx('Speichern') }}</button>
+                <button type="button" :disabled="editForm.processing" class="rounded-xl border border-border px-4 py-2" @click="editing = false">{{ tx('Abbrechen') }}</button>
+            </div>
+        </form>
 
         <section v-if="log.sport_route || log.sport_route_track" class="grid gap-3 md:grid-cols-2">
             <Link v-if="log.sport_route" :href="log.sport_route.navigation_url" class="rounded-2xl border border-air-blue/35 bg-air-blue/10 p-4 hover:border-air-blue">

@@ -1,6 +1,13 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
+const energyChoices = [
+    { value: 1, icon: '😩', label: 'Sehr niedrig' },
+    { value: 3, icon: '🙁', label: 'Niedrig' },
+    { value: 5, icon: '😐', label: 'Mittel' },
+    { value: 8, icon: '🙂', label: 'Hoch' },
+    { value: 10, icon: '😄', label: 'Sehr hoch' },
+]
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -1515,18 +1522,29 @@ onUnmounted(() => {
                         <p class="mt-1 text-xs leading-5 text-secondary">
                             {{ tx('training_workspace.log_create.wellness.hint') }}
                         </p>
-                        <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <fieldset class="mt-3 min-w-0">
+                            <legend class="text-sm font-semibold text-primary">{{ tx('Energie') }}</legend>
+                            <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                                <button v-for="choice in energyChoices" :key="choice.value" type="button"
+                                    :aria-pressed="Number(form.wellness.energy) === choice.value"
+                                    class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-air-blue"
+                                    :class="Number(form.wellness.energy) === choice.value ? 'border-air-blue bg-air-blue/10 font-semibold text-primary' : 'border-border bg-card text-secondary'"
+                                    @click="form.wellness.energy = choice.value">
+                                    <span aria-hidden="true" class="text-xl">{{ choice.icon }}</span>
+                                    <span class="break-words">{{ tx(choice.label) }}</span>
+                                </button>
+                            </div>
+                            <div v-if="form.wellness.energy" class="mt-2 flex items-center justify-between gap-2 text-xs text-secondary">
+                                <span>{{ form.wellness.energy }} / 10</span>
+                                <button type="button" class="min-h-8 underline" @click="form.wellness.energy = ''">{{ tx('Keine Angabe') }}</button>
+                            </div>
+                        </fieldset>
+                        <div class="mt-3 grid gap-3 sm:grid-cols-2">
                             <label class="block text-sm font-semibold text-primary">{{ tx('training_workspace.log_create.wellness.rpe') }}
                                 <input v-model="form.wellness.rpe" type="number" min="1" max="10" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" />
                             </label>
-                            <label class="block text-sm font-semibold text-primary">{{ tx('training_workspace.log_create.wellness.energy') }}
-                                <input v-model="form.wellness.energy" type="number" min="1" max="10" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" />
-                            </label>
                             <label class="block text-sm font-semibold text-primary">{{ tx('training_workspace.log_create.wellness.pain') }}
                                 <input v-model="form.wellness.pain" type="number" min="0" max="10" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" />
-                            </label>
-                            <label class="block text-sm font-semibold text-primary">{{ tx('training_workspace.log_create.wellness.sleep') }}
-                                <input v-model="form.wellness.sleep_hours" type="number" min="0" max="24" step="0.5" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" />
                             </label>
                         </div>
                     </div>

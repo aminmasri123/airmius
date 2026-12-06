@@ -187,6 +187,16 @@ class TrainingController extends Controller
         return Inertia::render('Auth/Dashboard/Training/Index', $props);
     }
 
+    public function availability(Request $request)
+    {
+        return Inertia::render('Auth/Dashboard/Training/Availability', [
+            'athletes' => $this->logAccess->manageableAthletes($request->user())
+                ->reject(fn (User $athlete) => $athlete->is($request->user()))
+                ->map(fn (User $athlete) => $this->resources->user($athlete))
+                ->values(),
+        ]);
+    }
+
     public function createLog(Request $request)
     {
         $user = $request->user();
@@ -255,7 +265,67 @@ class TrainingController extends Controller
 
         return Inertia::render('Auth/Dashboard/Training/LogShow', [
             'log' => $this->resources->log($log),
+            'canManageLog' => $this->canManageSavedLog($request, $log),
         ]);
+    }
+
+    private function canManageSavedLog(Request $request, TrainingLog $log): bool
+    {
+        return $log->status !== 'draft' && (int) $log->created_by === (int) $request->user()->id;
+    }
+
+    public function updateLog(Request $request, TrainingLog $log)
+    {
+        abort_unless($this->canManageSavedLog($request, $log), 403);
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:160'],
+            'duration_minutes' => ['present', 'nullable', 'integer', 'between:0,14400'],
+            'notes' => ['present', 'nullable', 'string', 'max:5000'],
+            'entries' => ['sometimes', 'array', 'max:100'],
+            'entries.*.id' => ['nullable', 'integer', 'distinct'],
+            'entries.*.title' => ['required', 'string', 'max:160'],
+            'entries.*.sets' => ['nullable', 'integer', 'between:0,1000'],
+            'entries.*.reps' => ['nullable', 'integer', 'between:0,10000'],
+            'entries.*.weight_kg' => ['nullable', 'numeric', 'between:0,2000'],
+            'entries.*.duration_seconds' => ['nullable', 'integer', 'between:0,864000'],
+            'entries.*.distance_meters' => ['nullable', 'integer', 'between:0,10000000'],
+            'entries.*.notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        DB::transaction(function () use ($log, $data) {
+            $lockedLog = TrainingLog::query()->lockForUpdate()->findOrFail($log->id);
+            $lockedLog->update(\Illuminate\Support\Arr::except($data, 'entries'));
+            if (! array_key_exists('entries', $data)) {
+                return;
+            }
+
+            $keptIds = [];
+            foreach ($data['entries'] as $index => $entry) {
+                $fields = \Illuminate\Support\Arr::except($entry, 'id');
+                $fields['sort_order'] = $index;
+                if (isset($entry['id'])) {
+                    $saved = $lockedLog->entries()->findOrFail($entry['id']);
+                    $saved->update($fields);
+                } else {
+                    $saved = $lockedLog->entries()->create($fields);
+                }
+                $keptIds[] = $saved->id;
+            }
+            $lockedLog->entries()->whereNotIn('id', $keptIds)->delete();
+        });
+
+        return redirect()->route('auth.training.logs.show', $log);
+    }
+
+    public function destroyLog(Request $request, TrainingLog $log)
+    {
+        abort_unless($this->canManageSavedLog($request, $log), 403);
+
+        $log->delete();
+
+        return redirect()->route('auth.training.index', ['tab' => 'logs'])
+            ->with('success', __('server.training.log_deleted'));
     }
 
     public function createPlanItem(Request $request, TrainingPlan $plan)

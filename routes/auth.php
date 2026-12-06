@@ -149,6 +149,11 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
         Route::delete('/recruiting-pipeline/applications/{interest}', [RecruitingPipelineController::class, 'destroy'])->name('auth.recruiting-pipeline.applications.destroy');
     });
     Route::get('/training', [TrainingController::class, 'index'])->name('auth.training.index');
+    Route::get('/training/availability', [TrainingController::class, 'availability'])->name('auth.training.availability');
+    Route::get('/training/availability/statuses', [\App\Http\Controllers\Api\V1\TrainingAvailabilityController::class, 'index'])->name('auth.training.availability.statuses.index');
+    Route::post('/training/availability/statuses', [\App\Http\Controllers\Api\V1\TrainingAvailabilityController::class, 'store'])->name('auth.training.availability.statuses.store');
+    Route::put('/training/availability/statuses/{trainingAvailabilityStatus}', [\App\Http\Controllers\Api\V1\TrainingAvailabilityController::class, 'update'])->name('auth.training.availability.statuses.update');
+    Route::delete('/training/availability/statuses/{trainingAvailabilityStatus}', [\App\Http\Controllers\Api\V1\TrainingAvailabilityController::class, 'destroy'])->name('auth.training.availability.statuses.destroy');
     Route::post('/training/activities', [TrainingController::class, 'storeActivity'])->name('auth.training.activities.store');
     Route::get('/training/exercises/{trainingExercise}/images/{imageId}', [TrainingExerciseController::class, 'explanationImage'])->name('auth.training.exercises.images.show');
     Route::get('/training/items/{trainingPlanItem}/images/{imageId}', [App\Http\Controllers\Api\V1\TrainingController::class, 'explanationImage'])->name('auth.training.items.images.show');
@@ -157,6 +162,8 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::put('/training/logs/{log}/draft', [TrainingController::class, 'updateDraftLog'])->name('auth.training.logs.draft.update');
     Route::delete('/training/logs/{log}/draft', [TrainingController::class, 'destroyDraftLog'])->name('auth.training.logs.draft.destroy');
     Route::get('/training/logs/{log}', [TrainingController::class, 'showLog'])->name('auth.training.logs.show');
+    Route::patch('/training/logs/{log}', [TrainingController::class, 'updateLog'])->name('auth.training.logs.update');
+    Route::delete('/training/logs/{log}', [TrainingController::class, 'destroyLog'])->name('auth.training.logs.destroy');
     Route::post('/training/logs/{log}/feedback', [TrainingController::class, 'storeLogFeedback'])->name('auth.training.logs.feedback.store');
     Route::post('/training/ai/plans/preview', [TrainingController::class, 'previewAiTrainingPlan'])->name('auth.training.ai.plans.preview');
     Route::get('/training/ai/generations/{generation?}', [TrainingAiGenerationController::class, 'show'])->name('auth.training.ai.generations.show');
