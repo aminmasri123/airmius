@@ -1629,8 +1629,14 @@ onBeforeUnmount(() => {
                 </label>
                 <p class="text-xs leading-5 text-secondary sm:col-span-2">{{ tAuto('Das Trinkziel ist ein Schätzwert. Wenn du dein Gewicht einträgst, fließt es in die Berechnung ein. Dein Bedarf kann abweichen.') }}</p>
                 <label class="flex items-center gap-3 text-sm font-bold text-primary sm:col-span-2">
-                    <input type="checkbox" :checked="goalForm.water_reminders_per_day > 0" @change="goalForm.water_reminders_per_day = $event.target.checked ? 2 : 0" class="rounded border-border">
-                    {{ tAuto('Trinkerinnerungen') }}
+                    <span class="relative inline-flex size-5 shrink-0">
+                        <input type="checkbox" :checked="goalForm.water_reminders_per_day > 0" @change="goalForm.water_reminders_per_day = $event.target.checked ? 2 : 0"
+                            class="peer size-5 appearance-none rounded border border-border bg-inputBg checked:border-slate-950 checked:bg-slate-950 checked:bg-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-air-blue">
+                        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" class="pointer-events-none absolute inset-0 hidden size-5 text-white peer-checked:block">
+                            <path d="m5 10 3 3 7-7" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </span>
+                    <span>{{ tAuto('Trinkerinnerungen') }}</span>
                 </label>
                 <label v-if="goalForm.water_reminders_per_day > 0" class="block text-sm font-bold text-primary sm:col-span-2">{{ tAuto('Erinnerungen pro Tag') }}
                     <select v-model.number="goalForm.water_reminders_per_day" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary">
