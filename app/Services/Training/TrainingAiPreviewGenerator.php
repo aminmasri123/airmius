@@ -7,13 +7,13 @@ use App\Services\Ai\AirmiusAiService;
 
 class TrainingAiPreviewGenerator
 {
-    public function generate(User $user, array $data, array $profileReadiness): array
+    public function generate(User $user, array $data, array $profileReadiness, ?callable $progress = null): array
     {
         $ai = app(AirmiusAiService::class);
         $quality = app(TrainingPlanQualityService::class);
         $proofs = app(TrainingAiPlanService::class);
         $missing = collect([...($profileReadiness['missing'] ?? []), ...($profileReadiness['unknown'] ?? [])])->pluck('label')->filter()->take(6)->implode(', ');
-        $plan = $ai->generateTrainingPlan($user, $data);
+        $plan = $ai->generateTrainingPlan($user, $data, $progress);
         $plan['profile_estimate_mode'] = ! $profileReadiness['ready'];
         $plan['profile_readiness'] = $data['profile_readiness'];
         $plan['quality_check'] = $quality->evaluate($plan, $profileReadiness, $data);

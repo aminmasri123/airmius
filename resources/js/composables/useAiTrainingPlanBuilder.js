@@ -173,7 +173,8 @@ export function useAiTrainingPlanBuilder({
         }
         const updateMessage = () => {
             const status = data.status === 'queued' ? 'In Warteschlange' : 'Plan wird erstellt'
-            aiTrainingPlanMessage.value = `${status} · Seit ${formatDuration(Date.now() - submittedAt)} Min. · Automatische Statusprüfung noch ${formatDuration(checkUntil - Date.now())} Min. Die Fertigstellungszeit ist unbekannt.`
+            const progress = data.progress ? ` · ${data.progress.completed} von ${data.progress.total} Einheiten erstellt` : ''
+            aiTrainingPlanMessage.value = `${status}${progress} · Seit ${formatDuration(Date.now() - submittedAt)} Min. · Automatische Statusprüfung noch ${formatDuration(checkUntil - Date.now())} Min. Die Fertigstellungszeit ist unbekannt.`
         }
         const timer = setInterval(updateMessage, 1000)
         try {

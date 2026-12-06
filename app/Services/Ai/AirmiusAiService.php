@@ -155,7 +155,7 @@ class AirmiusAiService
         throw new RuntimeException($lastError?->getMessage() ?: 'Kein KI-Anbieter ist konfiguriert.');
     }
 
-    public function generateTrainingPlan(User $user, array $context = []): array
+    public function generateTrainingPlan(User $user, array $context = [], ?callable $progress = null): array
     {
         if (! (bool) config('airmius_ai.enabled', true)) {
             throw new RuntimeException('KI-Funktionen sind aktuell deaktiviert.');
@@ -196,7 +196,7 @@ class AirmiusAiService
                 $checkpointKey = 'training-ai:sections:v2:'.hash('sha256', json_encode([
                     $user->id, $provider, config("airmius_ai.providers.{$provider}.model"), $safeContext, $gatewayContext,
                 ], JSON_THROW_ON_ERROR));
-                $result = $this->generateTrainingPlanBatches($provider, $safeContext, $gatewayContext, $deadline, $checkpointKey);
+                $result = $this->generateTrainingPlanBatches($provider, $safeContext, $gatewayContext, $deadline, $checkpointKey, $progress);
 
                 $normalized = $this->normalizeTrainingPlanResult($result['data'] ?? [], $context);
                 $this->recordTextUsage($user, $provider, $result, 'training_plan_generation', 'ok', $gatewayContext);
@@ -786,7 +786,7 @@ PROMPT;
         return $results;
     }
 
-    private function generateTrainingPlanBatches(string $provider, array $context, array $gatewayContext, float $deadline, ?string $checkpointKey = null): array
+    private function generateTrainingPlanBatches(string $provider, array $context, array $gatewayContext, float $deadline, ?string $checkpointKey = null, ?callable $progress = null): array
     {
         $weeks = max(1, min(26, (int) ($context['weeks'] ?? 4)));
         $sessions = max(1, min(6, (int) ($context['sessions_per_week'] ?? 3)));
@@ -808,6 +808,7 @@ PROMPT;
                 $plan = null;
             }
         }
+        $progress?->__invoke(count($items), $total);
         for ($offset = count($items); $offset < $total;) {
             $remaining = (int) floor($deadline - microtime(true));
             if ($remaining < 15) {
@@ -830,15 +831,21 @@ PROMPT;
                 .($plan === null ? 'Formuliere die Planübersicht für den gesamten Zeitraum. ' : '')
                 ."Kontext der vorherigen Einheiten: {$continuity}";
             $started = microtime(true);
-            // Only independent whole weeks share a pool; split weeks stay sequential.
-            if ($provider === 'ionos' && $plan !== null && $sessions <= 3 && $prefetched === []
+            // Use one shared progression context for both requests.
+            if ($provider === 'ionos' && $plan !== null && $prefetched === []
                 && $offset + $count < $total && (int) config('airmius_ai.features.training_plan_generation.concurrency', 2) >= 2) {
-                $nextWeek = $week + 1;
+                $nextOffset = $offset + $count;
+                $nextWeek = intdiv($nextOffset, $sessions) + 1;
+                $nextFirst = ($nextOffset % $sessions) + 1;
+                $nextCount = min(3, $sessions - ($nextOffset % $sessions), $total - $nextOffset);
+                $nextContext = [...$batchContext, 'sessions_per_week' => $nextCount];
+                $sectionTask = strstr($prompt, "\nABSCHNITTSAUFTRAG:");
+                $nextTask = str_replace("{$count} Einheiten ab Einheit {$first} in Woche {$week}.", "{$nextCount} Einheiten ab Einheit {$nextFirst} in Woche {$nextWeek}.", $sectionTask);
                 $shared = "\nDie folgenden Wochen werden unabhängig anhand derselben Progressionslogik ausgearbeitet. "
                     ."Halte Trainingstage und Erholungsabstände konsistent mit den vorherigen Einheiten. Keine abrupte Belastungssteigerung.";
                 $prefetched = $this->parallelTrainingSections([
                     $offset => $prompt.$shared,
-                    $offset + $count => str_replace("ab Einheit {$first} in Woche {$week}.", "ab Einheit {$first} in Woche {$nextWeek}.", $prompt).$shared,
+                    $nextOffset => $this->trainingSectionPrompt($nextContext, $gatewayContext, true).$nextTask.$shared,
                 ], min($this->trainingPlanTimeout(), $remaining));
             }
             $repairIndices = [];
@@ -966,6 +973,7 @@ PROMPT;
                     'items' => $items, 'plan' => $plan, 'model' => $model,
                 ], JSON_THROW_ON_ERROR)), now()->addHour());
             }
+            $progress?->__invoke($offset, $total);
             Log::info('AI training section completed.', ['provider' => $provider, 'week' => $week,
                 'completed_items' => $offset, 'total_items' => $total, 'duration_ms' => round((microtime(true) - $started) * 1000)]);
         }

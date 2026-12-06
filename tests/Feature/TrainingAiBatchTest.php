@@ -137,6 +137,37 @@ class TrainingAiBatchTest extends TestCase
         $this->assertSame(50, $result['usage']['output_tokens']);
     }
 
+    public function test_sixty_units_resume_after_a_provider_timeout(): void
+    {
+        config(['cache.default' => 'array', 'airmius_ai.features.training_plan_generation.concurrency' => 2]);
+        $failed = false;
+        Http::fake(function ($request) use (&$failed) {
+            $prompt = $request['messages'][0]['content'];
+            preg_match('/ausschließlich (\d+) Einheiten ab Einheit (\d+) in Woche (\d+)/u', $prompt, $match);
+            if ((int) $match[3] === 4 && ! $failed) {
+                $failed = true;
+
+                return Http::failedConnection('Provider timed out');
+            }
+
+            return Http::response($this->response((int) $match[1]));
+        });
+
+        try {
+            $this->generate(['weeks' => 12, 'sessions_per_week' => 5], null, 'sixty-unit-plan');
+            $this->fail('Provider timeout expected');
+        } catch (RuntimeException | \Illuminate\Http\Client\ConnectionException) {
+            $this->assertTrue($failed);
+            $this->assertNotNull(Cache::get('sixty-unit-plan'));
+        }
+
+        $result = $this->generate(['weeks' => 12, 'sessions_per_week' => 5], null, 'sixty-unit-plan');
+        $this->assertCount(60, $result['data']['items']);
+        $this->assertSame(array_fill_keys(range(1, 12), 5), array_count_values(array_column($result['data']['items'], 'week')));
+        $firstWeek = Http::recorded()->filter(fn ($pair) => str_contains($pair[0]['messages'][0]['content'], 'ab Einheit 1 in Woche 1.'));
+        $this->assertCount(1, $firstWeek);
+    }
+
     public function test_following_weeks_use_compact_output_and_distinct_week_assignments(): void
     {
         config(['airmius_ai.features.training_plan_generation.concurrency' => 2]);

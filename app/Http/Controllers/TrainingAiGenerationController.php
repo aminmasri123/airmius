@@ -6,6 +6,7 @@ use App\Models\TrainingAiGeneration;
 use App\Services\Training\TrainingAiPlanService;
 use App\Services\Training\TrainingResourceService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class TrainingAiGenerationController extends Controller
 {
@@ -30,6 +31,6 @@ class TrainingAiGenerationController extends Controller
         }
         $plan = $record->status === 'completed' ? app(TrainingAiPlanService::class)->attachSafetyProof($request->user(), $record->result) : null;
 
-        return response()->json(['id' => $record->id, 'created_at' => $record->created_at->toIso8601String(), 'status' => $record->status, 'message' => $record->error, 'plan' => $plan])->header('Cache-Control', 'no-store, private');
+        return response()->json(['id' => $record->id, 'created_at' => $record->created_at->toIso8601String(), 'status' => $record->status, 'message' => $record->error, 'plan' => $plan, 'progress' => Cache::get('training-ai:progress:'.$record->id)])->header('Cache-Control', 'no-store, private');
     }
 }
