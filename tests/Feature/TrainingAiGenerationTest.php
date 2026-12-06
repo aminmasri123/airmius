@@ -37,6 +37,32 @@ class TrainingAiGenerationTest extends TestCase
         $this->assertDatabaseCount('training_ai_generations', 1);
     }
 
+    public function test_mixed_bursts_route_short_and_long_plans_to_separate_queues(): void
+    {
+        config(['queue.connections.training_ai.split_queues' => true]);
+        $this->mock(AthleteSportProfileService::class, fn ($mock) => $mock->shouldReceive('readiness')->andReturn([
+            'ready' => true, 'profile' => [], 'sport' => ['name' => 'Laufen'],
+        ]));
+        foreach ([5, 10, 20] as $count) {
+            Queue::fake();
+            for ($index = 0; $index < $count; $index++) {
+                Sanctum::actingAs(User::factory()->create());
+                $short = $index % 2 === 0;
+                $this->postJson('/api/v1/training/ai/plans/preview', [
+                    'goal' => 'Locker laufen', 'sport_type' => 'laufen', 'level' => 'beginner',
+                    'phase' => 'base', 'weeks' => 3, 'sessions_per_week' => $short ? 2 : 5, 'async' => true,
+                ])->assertAccepted();
+            }
+
+            $this->assertCount((int) ceil($count / 2), Queue::pushed(GenerateTrainingAiPreview::class,
+                fn ($job) => $job->queue === 'training-ai-short'));
+            $this->assertCount(intdiv($count, 2), Queue::pushed(GenerateTrainingAiPreview::class,
+                fn ($job) => $job->queue === 'training-ai-long'));
+        }
+
+        $this->assertSame('training-ai-long', (new GenerateTrainingAiPreview('continuation', true))->queue);
+    }
+
     public function test_completed_preview_is_recoverable_only_by_its_owner(): void
     {
         $user = User::factory()->create();

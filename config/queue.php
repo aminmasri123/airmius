@@ -37,6 +37,7 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => 'training-ai',
+            'split_queues' => env('AIRMIUS_AI_SPLIT_QUEUES', false),
             'retry_after' => 900,
             'after_commit' => true,
         ],

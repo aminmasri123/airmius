@@ -497,7 +497,7 @@ class TrainingController extends Controller
                     'user_id' => $request->user()->id,
                     'context' => ['data' => $data, 'readiness' => $profileReadiness],
                 ]);
-                GenerateTrainingAiPreview::dispatch($record->id);
+                GenerateTrainingAiPreview::dispatch($record->id, false, (int) $data['weeks'] * (int) $data['sessions_per_week']);
 
                 return $record;
             });

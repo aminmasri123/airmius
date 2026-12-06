@@ -48,3 +48,32 @@ Folgeabschnitte liefern nur Einheiten und neue Warnungen; die bereits vorhandene
 Geprüfte Abschnitte werden für eine Stunde verschlüsselt im Laravel-Cache gespeichert. Der Schlüssel bindet Konto, Anbieter, Modell, Eingaben und Gateway-Kontext. Ein erneuter Versuch mit identischen Angaben kann daran anknüpfen; nach vollständiger Zusammenstellung wird der Zwischenstand entfernt. Die Berechtigungs- und Limitprüfung wird weiterhin ausgeführt.
 
 Validierung: 22 Tests / 102 Assertions für Abschnittsgenerierung, Wiederaufnahme, kompakte Folgeantworten, parallele Wochen, Sicherheitsnachweise und Übungsanleitungen bestanden. Die Serverdatei wurde nach dem Speichern neu geladen und vollständig mit der getesteten lokalen Version verglichen. Die neue Live-Zeitmessung ist noch offen: Die ADB-Verbindung zum Handy wurde vor dem Test getrennt; ein neuer Start aus der App wurde angefragt. Die bisherige Referenz beträgt 385,612 Sekunden.
+
+## Überwachte Worker und getrennte Warteschlangen
+
+Die Vorlage `deploy/supervisor/airmius-training-ai.conf` ist für einen Linux-Host mit
+Supervisor gedacht. Pfad, PHP-Binary und Benutzer an die Installation anpassen. Der
+Worker muss denselben Release, Laravel-App-Key, Datenbank- und Cache-Zugang wie Web
+und API nutzen. Zwei Prozesse sind für Anfragen bis 12 Einheiten reserviert; ein Prozess
+bearbeitet längere Pläne, Fortsetzungen und die bisherige Queue. Diese Zahlen sind
+Startwerte für Staging. Der Schwellenwert klassifiziert nach Größe, nicht nach garantierter Laufzeit.
+
+Zuerst die Supervisor-Prozesse starten und einen Staging-Auftrag prüfen. Danach
+`AIRMIUS_AI_SPLIT_QUEUES=true` für die annehmenden Instanzen setzen und den
+Konfigurationscache neu laden. Nach der Umstellung den bisherigen KI-Cron abschalten,
+sobald der neue Worker auch die bisherige Queue abarbeitet. Mail und Scheduler bleiben getrennt.
+Bei einem Rollback den Schalter deaktivieren und die neuen Queues abarbeiten lassen.
+
+Laststufen auf isoliertem Staging mit separatem IONOS-Kontingent und 20 verschiedenen
+berechtigten Testkonten ausführen. Die Token-Datei bleibt außerhalb des Repositorys:
+
+```sh
+node scripts/measure-training-ai-capacity.mjs https://STAGING_ORIGIN /secure/qa-tokens.txt 5
+node scripts/measure-training-ai-capacity.mjs https://STAGING_ORIGIN /secure/qa-tokens.txt 10
+node scripts/measure-training-ai-capacity.mjs https://STAGING_ORIGIN /secure/qa-tokens.txt 20
+```
+
+Das Skript vergleicht Start unter 60 Sekunden, vollständig erzeugte Vorschauen und
+Gesamtzeit getrennt nach 6 und 60 Einheiten. Startzeiten sind beobachtet und können
+durch das Fünf-Sekunden-Abfrageintervall leicht höher ausfallen. Jede Stufe erst nach
+leerer Warteschlange beginnen und Anbieter-429 in den serverseitigen Logs mitprüfen.

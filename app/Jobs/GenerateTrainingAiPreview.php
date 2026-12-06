@@ -22,9 +22,14 @@ class GenerateTrainingAiPreview implements ShouldQueue
 
     public bool $failOnTimeout = true;
 
-    public function __construct(public string $generationId, public bool $continuation = false)
+    public function __construct(public string $generationId, public bool $continuation = false, int $items = 0)
     {
         $this->onConnection('training_ai');
+        if (config('queue.connections.training_ai.split_queues')) {
+            $this->onQueue(! $continuation && $items > 0 && $items <= 12
+                ? 'training-ai-short'
+                : 'training-ai-long');
+        }
     }
 
     public function handle(TrainingAiPreviewGenerator $generator): void
