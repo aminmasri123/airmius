@@ -831,22 +831,22 @@ PROMPT;
                 .($plan === null ? 'Formuliere die Planübersicht für den gesamten Zeitraum. ' : '')
                 ."Kontext der vorherigen Einheiten: {$continuity}";
             $started = microtime(true);
-            // Use one shared progression context for both requests.
+            $concurrency = max(1, min(3, (int) config('airmius_ai.features.training_plan_generation.concurrency', 3)));
             if ($provider === 'ionos' && $plan !== null && $prefetched === []
-                && $offset + $count < $total && (int) config('airmius_ai.features.training_plan_generation.concurrency', 2) >= 2) {
-                $nextOffset = $offset + $count;
-                $nextWeek = intdiv($nextOffset, $sessions) + 1;
-                $nextFirst = ($nextOffset % $sessions) + 1;
-                $nextCount = min(3, $sessions - ($nextOffset % $sessions), $total - $nextOffset);
-                $nextContext = [...$batchContext, 'sessions_per_week' => $nextCount];
+                && $offset + $count < $total && $concurrency > 1) {
+                $shared = "\nNutze die gemeinsame Progressionslogik und halte die Erholungsabstände ein. "
+                    ."Nenne für jeden Schritt eine konkrete Übung, etwa lockeres Einlaufen statt Warm-up.";
+                $prompts = [$offset => $prompt.$shared];
                 $sectionTask = strstr($prompt, "\nABSCHNITTSAUFTRAG:");
-                $nextTask = str_replace("{$count} Einheiten ab Einheit {$first} in Woche {$week}.", "{$nextCount} Einheiten ab Einheit {$nextFirst} in Woche {$nextWeek}.", $sectionTask);
-                $shared = "\nDie folgenden Wochen werden unabhängig anhand derselben Progressionslogik ausgearbeitet. "
-                    ."Halte Trainingstage und Erholungsabstände konsistent mit den vorherigen Einheiten. Keine abrupte Belastungssteigerung.";
-                $prefetched = $this->parallelTrainingSections([
-                    $offset => $prompt.$shared,
-                    $nextOffset => $this->trainingSectionPrompt($nextContext, $gatewayContext, true).$nextTask.$shared,
-                ], min($this->trainingPlanTimeout(), $remaining));
+                for ($nextOffset = $offset + $count; $nextOffset < $total && count($prompts) < $concurrency; $nextOffset += $nextCount) {
+                    $nextWeek = intdiv($nextOffset, $sessions) + 1;
+                    $nextFirst = ($nextOffset % $sessions) + 1;
+                    $nextCount = min(3, $sessions - ($nextOffset % $sessions), $total - $nextOffset);
+                    $nextContext = [...$batchContext, 'sessions_per_week' => $nextCount];
+                    $nextTask = str_replace("{$count} Einheiten ab Einheit {$first} in Woche {$week}.", "{$nextCount} Einheiten ab Einheit {$nextFirst} in Woche {$nextWeek}.", $sectionTask);
+                    $prompts[$nextOffset] = $this->trainingSectionPrompt($nextContext, $gatewayContext, true).$nextTask.$shared;
+                }
+                $prefetched = $this->parallelTrainingSections($prompts, min($this->trainingPlanTimeout(), $remaining));
             }
             $repairIndices = [];
             $originalSection = null;

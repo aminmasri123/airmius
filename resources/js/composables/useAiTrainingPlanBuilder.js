@@ -166,13 +166,15 @@ export function useAiTrainingPlanBuilder({
     const waitForGeneration = async (data) => {
         const pageOpenedAt = Date.now()
         const submittedAt = Date.parse(data.created_at) || pageOpenedAt
-        const checkUntil = pageOpenedAt + 620_000
+        const checkUntil = pageOpenedAt + 1_200_000
         const formatDuration = (milliseconds) => {
             const seconds = Math.max(0, Math.ceil(milliseconds / 1000))
             return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
         }
         const updateMessage = () => {
-            const status = data.status === 'queued' ? 'In Warteschlange' : 'Plan wird erstellt'
+            const status = data.status === 'queued'
+                ? (data.progress?.completed > 0 ? 'Fortsetzung in Warteschlange' : 'In Warteschlange')
+                : 'Plan wird erstellt'
             const progress = data.progress ? ` · ${data.progress.completed} von ${data.progress.total} Einheiten erstellt` : ''
             aiTrainingPlanMessage.value = `${status}${progress} · Seit ${formatDuration(Date.now() - submittedAt)} Min. · Automatische Statusprüfung noch ${formatDuration(checkUntil - Date.now())} Min. Die Fertigstellungszeit ist unbekannt.`
         }
