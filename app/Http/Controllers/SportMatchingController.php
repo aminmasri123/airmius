@@ -75,11 +75,24 @@ class SportMatchingController extends Controller
         ]);
     }
 
+    public function create(Request $request)
+    {
+        return Inertia::render('Auth/Dashboard/SportMatching/Index', [
+            'creating' => true,
+            'sports' => Sport::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'slug']),
+            'teams' => Team::query()->whereHas('users', fn ($q) => $q->where('users.id', $request->user()->id))
+                ->orderBy('name')->get(['id', 'name', 'sport_type']),
+            'filters' => ['mode' => $request->query('mode') === 'team' ? 'team' : 'partner'],
+            'skillLevels' => SportMatching::SKILL_LEVELS,
+        ]);
+    }
+
     public function store(Request $request, ApiSportMatchingController $api)
     {
         $api->store($request);
 
-        return back()->with('success', __('sport_matching.flash.published'));
+        return redirect()->route('auth.sport-matching.index', ['mode' => $request->input('mode')])
+            ->with('success', __('sport_matching.flash.published'));
     }
 
     public function apply(Request $request, SportMatching $sportMatching, ApiSportMatchingController $api)

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Head, router, useForm } from '@inertiajs/vue3'
+import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
@@ -16,11 +16,11 @@ const props = defineProps({
     teams: Array,
     filters: Object,
     skillLevels: Array,
+    creating: Boolean,
 })
 
 const tab = ref(props.filters?.mode || 'partner')
 const view = ref(props.filters?.view || 'list')
-const showCreate = ref(false)
 const showExtraDetails = ref(false)
 const filterLocation = ref(props.filters?.location || props.filters?.city || '')
 const filterLatitude = ref(props.filters?.latitude || null)
@@ -132,13 +132,7 @@ const submit = () => {
         ? `${form.end_date}T${form.end_time}`
         : null
 
-    form.post(route('auth.sport-matching.store'), {
-    preserveScroll: true,
-    onSuccess: () => {
-        showCreate.value = false
-        form.reset('title', 'description', 'postal_code', 'location_name', 'address', 'start_date', 'start_time', 'starts_at', 'end_date', 'end_time', 'ends_at', 'team_id', 'team_size', 'own_team_size', 'latitude', 'longitude')
-    },
-    })
+    form.post(route('auth.sport-matching.store'))
 }
 const apply = (matching) => router.post(route('auth.sport-matching.apply', matching.id), {
     team_id: matching.mode === 'team' ? selectedTeams.value[matching.id] : null,
@@ -194,7 +188,7 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
 <template>
     <Head :title="t('sport_matching.title')" />
     <div class="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
-        <section class="relative isolate overflow-hidden rounded-[30px] border border-border bg-gradient-to-br from-card via-muted/45 to-card px-5 py-6 text-primary shadow-[0_22px_70px_rgba(15,23,42,0.10)] sm:px-8 sm:py-8 lg:px-10">
+        <section v-if="!creating" class="relative isolate overflow-hidden rounded-[30px] border border-border bg-gradient-to-br from-card via-muted/45 to-card px-5 py-6 text-primary shadow-[0_22px_70px_rgba(15,23,42,0.10)] sm:px-8 sm:py-8 lg:px-10">
             <div class="pointer-events-none absolute -right-20 -top-32 h-80 w-80 rounded-full bg-air-blue/20 blur-3xl"></div>
             <div class="pointer-events-none absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-air-green/10 blur-3xl"></div>
             <div class="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-center">
@@ -207,10 +201,10 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                     <h1 class="mt-5 max-w-3xl text-4xl font-black tracking-[-0.04em] sm:text-5xl">{{ t('sport_matching.hero_title') }}</h1>
                     <p class="mt-4 max-w-2xl text-sm leading-7 text-secondary sm:text-base">{{ t('sport_matching.hero_description') }}</p>
                     <div class="mt-7 flex flex-wrap items-center gap-3">
-                        <button type="button" class="inline-flex items-center gap-2 rounded-2xl bg-air-blue px-5 py-3 text-sm font-black text-on-accent shadow-lg shadow-air-blue/20 transition hover:-translate-y-0.5 hover:bg-air-blue/90" @click="showCreate = !showCreate">
-                            <i :class="showCreate ? 'las la-times' : 'las la-plus'"></i>
-                            {{ showCreate ? t('sport_matching.close_create') : t('sport_matching.create') }}
-                        </button>
+                        <Link :href="route('auth.sport-matching.create', { mode: tab })" class="inline-flex items-center gap-2 rounded-2xl bg-air-blue px-5 py-3 text-sm font-black text-on-accent shadow-lg shadow-air-blue/20 transition hover:-translate-y-0.5 hover:bg-air-blue/90">
+                            <i class="las la-plus" aria-hidden="true"></i>
+                            {{ t('sport_matching.create') }}
+                        </Link>
                         <span class="inline-flex items-center gap-2 rounded-2xl border border-border bg-inputBg px-4 py-3 text-sm font-bold text-secondary"><i class="las la-shield-alt text-readable-accent"></i> {{ t('sport_matching.private_until_consent') }}</span>
                     </div>
                 </div>
@@ -234,7 +228,7 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
             </div>
         </section>
 
-        <section class="rounded-[26px] border border-border bg-card p-3 shadow-[0_12px_35px_rgba(15,23,42,0.05)] sm:p-4">
+        <section v-if="!creating" class="rounded-[26px] border border-border bg-card p-3 shadow-[0_12px_35px_rgba(15,23,42,0.05)] sm:p-4">
             <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                 <div role="tablist" class="inline-grid grid-cols-2 rounded-2xl bg-inputBg p-1">
                     <button type="button" role="tab" :aria-selected="tab === 'partner'" class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition" :class="tab === 'partner' ? 'bg-card text-readable-accent shadow-sm' : 'text-secondary hover:text-primary'" @click="switchTab('partner')"><i class="las la-user-friends"></i> {{ t('sport_matching.modes.partner') }}</button>
@@ -258,7 +252,7 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
             <p v-if="locationError" class="mt-2 text-sm text-readable-red">{{ t('sport_matching.location_unavailable') }}</p>
         </section>
 
-        <form v-if="showCreate" class="overflow-hidden rounded-[28px] border border-air-blue/25 bg-card shadow-[0_16px_45px_rgba(0,0,0,0.06)]" @submit.prevent="submit">
+        <form v-if="creating" class="mx-auto max-w-5xl overflow-hidden rounded-[28px] border border-air-blue/25 bg-card shadow-[0_16px_45px_rgba(0,0,0,0.06)]" @submit.prevent="submit">
             <div class="flex flex-col gap-4 border-b border-border bg-gradient-to-r from-air-blue/10 via-transparent to-air-green/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
                 <div class="flex items-center gap-4"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-air-blue/15 text-2xl text-readable-accent"><i class="las la-bullhorn"></i></span><div><p class="text-xs font-black uppercase tracking-[0.18em] text-readable-accent">{{ t('sport_matching.form.eyebrow') }}</p><h2 class="mt-1 text-2xl font-black text-primary">{{ t(form.mode === 'partner' ? 'sport_matching.form.partner_title' : 'sport_matching.form.team_title') }}</h2></div></div>
                 <p class="max-w-sm text-sm leading-6 text-secondary">{{ t('sport_matching.form.intro') }}</p>
@@ -283,11 +277,12 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                 <label v-if="showExtraDetails" class="text-xs font-black uppercase tracking-wide text-secondary md:col-span-2 xl:col-span-4">{{ t('sport_matching.form.description') }} <span class="font-normal normal-case tracking-normal">{{ t('sport_matching.form.optional') }}</span><textarea v-model="form.description" rows="3" class="mt-2 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.description_placeholder')" /></label>
                 <p v-if="form.errors.starts_at" class="text-xs font-semibold text-readable-red md:col-span-2">{{ form.errors.starts_at }}</p><p v-if="form.errors.ends_at" class="text-xs font-semibold text-readable-red md:col-span-2">{{ form.errors.ends_at }}</p>
                 <div v-if="Object.keys(form.errors).length" class="rounded-2xl bg-red-500/10 p-3 text-sm font-semibold text-readable-red md:col-span-2 xl:col-span-4">{{ Object.values(form.errors)[0] }}</div>
-                <div class="flex flex-col gap-3 border-t border-border pt-5 md:col-span-2 md:flex-row md:items-center md:justify-end xl:col-span-4"><p class="me-auto text-xs text-secondary"><i class="las la-lock me-1"></i>{{ t('sport_matching.form.privacy') }}</p><button type="button" class="rounded-2xl border border-border px-5 py-3 text-sm font-black text-secondary transition hover:bg-inputBg" @click="showCreate = false">{{ t('sport_matching.form.cancel') }}</button><button type="submit" :disabled="form.processing" class="rounded-2xl bg-air-blue px-6 py-3 text-sm font-black text-on-accent shadow-lg shadow-air-blue/15 transition hover:bg-air-blue/90 disabled:opacity-50">{{ form.processing ? t('sport_matching.form.publishing') : t('sport_matching.form.submit') }}</button></div>
+                <p v-if="locationError" role="alert" class="text-sm text-readable-red md:col-span-2 xl:col-span-4">{{ t('sport_matching.location_unavailable') }}</p>
+                <div class="flex flex-col gap-3 border-t border-border pt-5 md:col-span-2 md:flex-row md:items-center md:justify-end xl:col-span-4"><p class="me-auto text-xs text-secondary"><i class="las la-lock me-1"></i>{{ t('sport_matching.form.privacy') }}</p><Link :href="route('auth.sport-matching.index', { mode: tab })" class="rounded-2xl border border-border px-5 py-3 text-center text-sm font-black text-secondary transition hover:bg-inputBg">{{ t('sport_matching.form.cancel') }}</Link><button type="submit" :disabled="form.processing" class="rounded-2xl bg-air-blue px-6 py-3 text-sm font-black text-on-accent shadow-lg shadow-air-blue/15 transition hover:bg-air-blue/90 disabled:opacity-50">{{ form.processing ? t('sport_matching.form.publishing') : t('sport_matching.form.submit') }}</button></div>
             </div>
         </form>
 
-        <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div v-else class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
             <main class="min-w-0">
                 <SportMatchingSwipeDeck v-if="view === 'swipe'" :items="matchings.data || []" :teams="availableTeams" />
 
@@ -315,7 +310,7 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                         </div>
                     </article>
                 </section>
-                <div v-else class="rounded-[28px] border border-dashed border-border bg-card p-12 text-center shadow-sm"><div class="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-air-blue/10 text-3xl text-readable-accent"><i class="las la-compass"></i></div><h3 class="mt-5 text-xl font-black text-primary">{{ t('sport_matching.cards.empty_title') }}</h3><p class="mx-auto mt-2 max-w-md text-sm leading-6 text-secondary">{{ t('sport_matching.cards.empty_text') }}</p><button type="button" class="mt-5 rounded-2xl bg-air-blue px-5 py-3 text-sm font-black text-on-accent" @click="showCreate = true">{{ t('sport_matching.cards.publish_first') }}</button></div>
+                <div v-else class="rounded-[28px] border border-dashed border-border bg-card p-12 text-center shadow-sm"><div class="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-air-blue/10 text-3xl text-readable-accent"><i class="las la-compass"></i></div><h3 class="mt-5 text-xl font-black text-primary">{{ t('sport_matching.cards.empty_title') }}</h3><p class="mx-auto mt-2 max-w-md text-sm leading-6 text-secondary">{{ t('sport_matching.cards.empty_text') }}</p><Link :href="route('auth.sport-matching.create', { mode: tab })" class="mt-5 inline-flex rounded-2xl bg-air-blue px-5 py-3 text-sm font-black text-on-accent">{{ t('sport_matching.cards.publish_first') }}</Link></div>
                 <div v-if="matchings.meta?.last_page > 1" class="mt-5 flex items-center justify-between rounded-2xl border border-border bg-card p-3 shadow-sm"><button type="button" class="rounded-xl border border-border px-4 py-2 text-sm font-black text-secondary transition hover:bg-inputBg disabled:opacity-40" :disabled="matchings.meta.current_page <= 1" @click="goToPage(matchings.meta.current_page - 1)"><i class="las la-arrow-left me-1"></i> {{ t('sport_matching.cards.previous') }}</button><span class="text-sm font-black text-secondary">{{ matchings.meta.current_page }} / {{ matchings.meta.last_page }}</span><button type="button" class="rounded-xl border border-border px-4 py-2 text-sm font-black text-secondary transition hover:bg-inputBg disabled:opacity-40" :disabled="matchings.meta.current_page >= matchings.meta.last_page" @click="goToPage(matchings.meta.current_page + 1)">{{ t('sport_matching.cards.next') }} <i class="las la-arrow-right ms-1"></i></button></div>
             </main>
             <aside class="hidden space-y-4 xl:block">
