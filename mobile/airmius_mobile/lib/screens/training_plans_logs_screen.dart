@@ -2038,7 +2038,9 @@ class _AiPlanFormPageState extends State<_AiPlanFormPage> {
   bool _canEstimate = false;
   Map<String, dynamic>? _recoveredPlan;
   bool _checkingPrevious = true;
-  String _generationStatus = 'queued';
+  String _generationStatus = 'requesting';
+  int _completedGenerationItems = 0;
+  int _totalGenerationItems = 0;
 
   @override
   void initState() {
@@ -2096,7 +2098,7 @@ class _AiPlanFormPageState extends State<_AiPlanFormPage> {
     final client = services.clientForSession(services.authState.session);
     final id = result['id']?.toString();
     final elapsed = Stopwatch()..start();
-    while (mounted && elapsed.elapsed < const Duration(minutes: 12)) {
+    while (mounted && elapsed.elapsed < const Duration(minutes: 20)) {
       if (result['status'] == 'completed') return result;
       if (result['status'] == 'failed') {
         throw StateError(
@@ -2104,15 +2106,16 @@ class _AiPlanFormPageState extends State<_AiPlanFormPage> {
         );
       }
       if (id == null) throw StateError('Auftrag konnte nicht geladen werden.');
-      if (result['status'] == 'queued' &&
-          elapsed.elapsed >= const Duration(minutes: 3)) {
-        throw StateError(
-          'Der Server hat die Erstellung noch nicht gestartet. Bitte versuche es später erneut oder kontaktiere den Support.',
-        );
-      }
-      setState(
-        () => _generationStatus = result['status']?.toString() ?? 'queued',
-      );
+      final progress = result['progress'];
+      setState(() {
+        _generationStatus = result['status']?.toString() ?? 'requesting';
+        _completedGenerationItems = progress is Map
+            ? (progress['completed'] as num?)?.toInt() ?? 0
+            : 0;
+        _totalGenerationItems = progress is Map
+            ? (progress['total'] as num?)?.toInt() ?? 0
+            : 0;
+      });
       await Future<void>.delayed(const Duration(seconds: 4));
       if (!mounted) return {};
       result = await client
@@ -2129,6 +2132,9 @@ class _AiPlanFormPageState extends State<_AiPlanFormPage> {
     FocusScope.of(context).unfocus();
     setState(() {
       _generating = true;
+      _generationStatus = 'requesting';
+      _completedGenerationItems = 0;
+      _totalGenerationItems = 0;
       _error = null;
       _missingFields = [];
       _canEstimate = false;
@@ -2254,9 +2260,17 @@ class _AiPlanFormPageState extends State<_AiPlanFormPage> {
                                 _checkingPrevious
                                     ? 'Vorherige Vorschau wird geprüft …'
                                     : _generationStatus == 'queued'
-                                    ? 'Dein Auftrag wartet auf die Verarbeitung durch den Server. Die Erstellung hat noch nicht begonnen.'
-                                    : 'Die KI erstellt deinen Trainingsplan. Du kannst die Seite verlassen und die Vorschau später hier abrufen.',
+                                    ? (_completedGenerationItems > 0
+                                          ? 'Die Fortsetzung wartet auf einen freien Hintergrundprozess.'
+                                          : 'Dein Auftrag wartet auf einen freien Hintergrundprozess.')
+                                    : _generationStatus == 'running'
+                                    ? 'Die KI erstellt deinen Trainingsplan.'
+                                    : 'Dein Auftrag wird gesendet …',
                               ),
+                              if (_totalGenerationItems > 0)
+                                Text(
+                                  '$_completedGenerationItems von $_totalGenerationItems Einheiten geprüft',
+                                ),
                             ],
                           ),
                         ),
