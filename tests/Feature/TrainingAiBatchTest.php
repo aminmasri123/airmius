@@ -184,6 +184,25 @@ class TrainingAiBatchTest extends TestCase
         $this->assertSame(array_fill_keys(range(1, 13), 5), array_count_values(array_column($plan['items'], 'week')));
     }
 
+    public function test_running_build_plan_uses_one_selection_for_sixty_units_and_reduces_recovery_week_volume(): void
+    {
+        config(['airmius_ai.providers.ionos.api_key' => 'test-token', 'airmius_ai.providers.ionos.base_url' => 'https://ionos.test/v1']);
+        Http::preventStrayRequests();
+        Http::fake(['ionos.test/*' => Http::response([
+            'choices' => [['message' => ['content' => '{"compatible":true,"duration_percent":100,"weekly_blocks":["technique","short","steady","short","steady"]}']]],
+        ])]);
+        $context = ['sport_type' => 'laufen', 'phase' => 'build', 'level' => 'intermediate',
+            'weeks' => 12, 'sessions_per_week' => 5, 'duration_minutes' => 35];
+        $service = app(AirmiusAiService::class);
+        $result = (new ReflectionMethod(AirmiusAiService::class, 'generateFromEnduranceBlocks'))->invoke($service, 'ionos', $context);
+        $plan = (new ReflectionMethod(AirmiusAiService::class, 'normalizeTrainingPlanResult'))->invoke($service, $result['data'], $context);
+
+        Http::assertSentCount(1);
+        $this->assertCount(60, $plan['items']);
+        $this->assertStringContainsString('kürzere Schritte', $plan['items'][0]['description']);
+        $this->assertSame([29, 32, 35, 22], array_map(fn ($i) => $plan['items'][$i]['duration_minutes'], [0, 5, 10, 15]));
+    }
+
     public function test_sixty_five_units_in_section_mode_require_twenty_six_requests(): void
     {
         Http::preventStrayRequests();
