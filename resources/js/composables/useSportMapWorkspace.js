@@ -67,7 +67,7 @@ export function useSportMapWorkspace(props) {
         placeTypes: () => props.placeTypes,
     })
     const activeTab = ref(props.selectedRouteId ? 'routes' : 'landing')
-    const selectedRouteId = ref(props.selectedRouteId || props.routes[0]?.id || null)
+    const selectedRouteId = ref(props.selectedRouteId ?? null)
     const placeLocationError = ref('')
     const placeLocationStatus = ref('')
     const mapIsDragging = ref(false)
@@ -292,11 +292,12 @@ export function useSportMapWorkspace(props) {
             .map((point, index) => ({ ...point, sourceIndex: index }))
     })
 
-    const selectedRoute = computed(() => props.routes.find((item) => item.id === selectedRouteId.value) || props.routes[0] || null)
+    const selectedRoute = computed(() => props.routes.find((item) => item.id === selectedRouteId.value) || null)
     const routePreviewPoints = computed(() => {
         if (activeTab.value === 'generator') {
             return activeGeneratorPoints.value
         }
+        if (activeTab.value !== 'routes') return []
 
         const formPoints = waypointRows.value
             .map((point, index) => ({
@@ -353,6 +354,7 @@ export function useSportMapWorkspace(props) {
                 ? anchorRouteLinePoints(generatedRouteGeometryPoints.value, activeGeneratorPoints.value)
                 : activeGeneratorPoints.value
         }
+        if (activeTab.value !== 'routes') return []
 
         const formPoints = cleanedWaypoints()
 
@@ -366,9 +368,10 @@ export function useSportMapWorkspace(props) {
         return (selectedRoute.value?.waypoints || []).filter(isValidMapCoordinate)
     })
     const activeTrackPoints = computed(() => (trackingPoints.value.length ? trackingPoints.value : (props.tracks[0]?.track_points || [])).filter(isValidMapCoordinate))
+    const visibleTrackPoints = computed(() => activeTab.value === 'tracks' ? activeTrackPoints.value : [])
     const mapPoints = computed(() => [
         ...routePreviewPoints.value.map((point) => ({ ...point, kind: 'route' })),
-        ...activeTrackPoints.value.map((point, index) => ({
+        ...visibleTrackPoints.value.map((point, index) => ({
             ...point,
             kind: 'track',
             source: trackingPoints.value.length ? 'track_draft' : 'track_saved',
@@ -381,7 +384,7 @@ export function useSportMapWorkspace(props) {
     const mapBoundsPoints = computed(() => [
         ...routeLinePoints.value,
         ...routePreviewPoints.value,
-        ...activeTrackPoints.value,
+        ...visibleTrackPoints.value,
         ...(draftPlacePoint.value ? [draftPlacePoint.value] : []),
         ...props.places.map((place) => ({ latitude: place.latitude, longitude: place.longitude })),
     ].filter(isValidMapCoordinate))
@@ -399,7 +402,7 @@ export function useSportMapWorkspace(props) {
         }
     })
     const routePolyline = computed(() => polylinePoints(routeLinePoints.value))
-    const trackPolyline = computed(() => polylinePoints(activeTrackPoints.value))
+    const trackPolyline = computed(() => polylinePoints(visibleTrackPoints.value))
     const routePlaybackPath = computed(() => routeLinePoints.value.filter(isValidMapCoordinate))
     const routePlaybackTotalDistance = computed(() => distanceMeters(routePlaybackPath.value))
     const activeRouteSportType = computed(() => {
@@ -481,7 +484,7 @@ export function useSportMapWorkspace(props) {
         const nextRoutes = Array.isArray(routes) ? routes : []
 
         if (!nextRoutes.some((item) => item.id === selectedRouteId.value)) {
-            selectedRouteId.value = nextRoutes[0]?.id || null
+            selectedRouteId.value = null
         }
     }, { deep: true })
 
