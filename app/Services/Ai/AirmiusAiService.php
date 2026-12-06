@@ -882,6 +882,9 @@ PROMPT;
                 try {
                     if ($originalSection !== null) {
                         $replacements = $data['items'] ?? null;
+                        if (is_array($replacements) && array_is_list($replacements) && count($replacements) === $count) {
+                            $replacements = array_map(fn (int $index) => $replacements[$index], $repairIndices);
+                        }
                         if (! is_array($replacements) || ! array_is_list($replacements) || count($replacements) !== count($repairIndices)) {
                             throw new RuntimeException('Die KI hat nicht alle angeforderten Korrekturen geliefert.');
                         }
@@ -950,7 +953,10 @@ PROMPT;
                     if ($repairIndices !== [] && count($repairIndices) < $count) {
                         $originalSection = $data;
                         $positions = implode(', ', array_map(fn ($index) => $index + 1, $repairIndices));
-                        $prompt .= "\nKORREKTUR: ".$invalid->getMessage()
+                        $repairContext = [...$batchContext, 'sessions_per_week' => count($repairIndices)];
+                        $prompt = $this->trainingSectionPrompt($repairContext, $gatewayContext, true)
+                            ."\nKORREKTUR: ".$invalid->getMessage()
+                            ." Woche {$week} des Gesamtplans mit {$weeks} Wochen."
                             ." Ersetze ausschließlich die Einheiten an den Abschnittspositionen {$positions}, in dieser Reihenfolge. "
                             ."Gib nur diese vollständigen Einheiten als items und neue warnings aus. Behalte Tage, Ziele und Belastungsverlauf bei."
                             ." Der bisherige Abschnitt dient als Kontext: ".json_encode($data, JSON_UNESCAPED_UNICODE);

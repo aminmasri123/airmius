@@ -89,6 +89,23 @@ class TrainingAiBatchTest extends TestCase
             && str_contains($request['messages'][0]['content'], 'Einheit 3: adaptation fehlt'));
     }
 
+    public function test_targeted_repair_handles_full_section_response_and_preserves_valid_units(): void
+    {
+        $bad = $this->response(3);
+        $data = json_decode($bad['choices'][0]['message']['content'], true);
+        $data['items'][0]['title'] = 'Geprüfte Einheit bleibt erhalten';
+        $data['items'][2]['steps'][2]['exercise'] = 'Dehnen';
+        $bad['choices'][0]['message']['content'] = json_encode($data);
+        Http::fake(['ionos.test/*' => Http::sequence()->push($bad)->push($this->response(3))]);
+
+        $result = $this->generate(['weeks' => 1, 'sessions_per_week' => 3]);
+
+        Http::assertSentCount(2);
+        $this->assertCount(3, $result['data']['items']);
+        $this->assertSame('Geprüfte Einheit bleibt erhalten', $result['data']['items'][0]['title']);
+        $this->assertSame('Lockeres Laufen', $result['data']['items'][2]['steps'][2]['exercise']);
+    }
+
     public function test_invalid_targeted_repair_cannot_bypass_instruction_checks(): void
     {
         $badResponse = function (int $count) {
