@@ -169,6 +169,14 @@ class TrainingController extends Controller
             'sportRoutes' => fn () => $this->routeLinks->selectableRoutes($user),
             'sportRouteTracks' => fn () => $this->routeLinks->selectableTracks($user),
         ];
+        if ($request->routeIs('auth.training.plans.ai.create')) {
+            abort_unless($props['canManageTrainingPlans'], 403);
+            return Inertia::render('Auth/Dashboard/Training/AiPlanCreate', [
+                ...\Illuminate\Support\Arr::only($props, ['plans', 'sportCatalog', 'aiCapabilities', 'canManageTrainingPlans']),
+                'sport' => $request->string('sport')->toString(),
+                'sourcePlanId' => $request->integer('source_plan'),
+            ]);
+        }
         if ($request->routeIs('auth.training.plans.create')) {
             abort_unless($props['canCreatePersonalTrainingPlans'], 403);
             return Inertia::render('Auth/Dashboard/Training/PlanCreate', [

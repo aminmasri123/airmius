@@ -17,6 +17,20 @@ class TrainingPlanPublicationVisibilityTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_ai_creation_page_is_available_to_coach_but_not_ordinary_athlete(): void
+    {
+        [$coach, $athlete, , $plan] = $this->fixture();
+        $this->actingAs($coach)->get(route('auth.training.plans.ai.create', [
+            'sport' => 'laufen', 'source_plan' => $plan->id,
+        ]))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/Dashboard/Training/AiPlanCreate')
+            ->where('sport', 'laufen')
+            ->where('sourcePlanId', $plan->id)
+            ->has('aiCapabilities')
+            ->where('plans.0.id', $plan->id));
+        $this->actingAs($athlete)->get(route('auth.training.plans.ai.create'))->assertForbidden();
+    }
+
     private function fixture(bool $teamAssignment = false): array
     {
         $coach = User::factory()->create();

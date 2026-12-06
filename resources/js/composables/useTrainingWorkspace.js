@@ -303,7 +303,7 @@ export function useTrainingWorkspace(props) {
         continueAiTrainingPlan,
         generateAiTrainingPlan,
         generateAiTrainingPlanWithProfileEstimates,
-        openAiTrainingPlanModal,
+        openAiTrainingPlanModal: initializeAiTrainingPlan,
         qualityRiskClass,
         qualityStatusClass,
         resetAiTrainingPlanForm,
@@ -316,6 +316,10 @@ export function useTrainingWorkspace(props) {
         aiCapabilities: () => props.aiCapabilities,
         defaultTrainingTypeForSport,
         onPlanSaved: () => {
+            if (props.aiPage) {
+                router.visit(route('auth.training.index', { tab: 'plans' }))
+                return
+            }
             activeTrainingSection.value = 'plans'
             closeModal()
             router.reload({
@@ -327,6 +331,11 @@ export function useTrainingWorkspace(props) {
         plans: () => props.plans,
         sportChoices,
     })
+
+    const openAiTrainingPlanModal = (plan = null) => router.visit(route('auth.training.plans.ai.create', {
+        sport: activeSport.value,
+        ...(plan?.id ? { source_plan: plan.id } : {}),
+    }))
 
     const plannedLogItems = computed(() => props.plans
         .flatMap((plan) => (plan.items || []).map((item) => ({ ...item, plan })))
@@ -1125,6 +1134,7 @@ export function useTrainingWorkspace(props) {
         generateAiTrainingPlan,
         generateAiTrainingPlanWithProfileEstimates,
         openAiTrainingPlanModal,
+        initializeAiTrainingPlan,
         qualityRiskClass,
         qualityStatusClass,
         resetAiTrainingPlanForm,

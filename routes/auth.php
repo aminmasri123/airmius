@@ -162,6 +162,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::get('/training/ai/generations/{generation?}', [TrainingAiGenerationController::class, 'show'])->name('auth.training.ai.generations.show');
     Route::post('/training/ai/plans', [TrainingController::class, 'storeAiTrainingPlan'])->name('auth.training.ai.plans.store');
     Route::post('/training/plans', [TrainingController::class, 'storePlan'])->name('auth.training.plans.store');
+    Route::get('/training/plans/ai/create', [TrainingController::class, 'index'])->name('auth.training.plans.ai.create');
     Route::get('/training/plans/create', [TrainingController::class, 'index'])->name('auth.training.plans.create');
     Route::put('/training/plans/{plan}', [TrainingController::class, 'updatePlan'])->name('auth.training.plans.update');
     Route::post('/training/plans/{plan}/publish', [TrainingController::class, 'publishPlan'])->name('auth.training.plans.publish');
