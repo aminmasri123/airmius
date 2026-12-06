@@ -582,7 +582,22 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                 </button>
             </section>
 
-            <section v-if="activeTab !== 'landing'" class="grid gap-5 xl:grid-cols-[minmax(0,1.25fr),minmax(320px,0.75fr)]">
+                    <nav v-if="activeTab !== 'landing'" :aria-label="$t('sport_map.title')" class="flex flex-wrap gap-2">
+                        <button
+                            v-for="tab in tabs"
+                            :key="tab.key"
+                            type="button"
+                            class="flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold"
+                            :class="activeTab === tab.key ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-inputBg text-secondary hover:text-primary'"
+                            :aria-pressed="activeTab === tab.key"
+                            @click="setActiveTab(tab.key)"
+                        >
+                            <i :class="tab.icon"></i>
+                            <span class="whitespace-normal">{{ tabLabel(tab) }}</span>
+                        </button>
+                    </nav>
+            <div class="grid items-start gap-5" :class="activeTab === 'places' ? 'xl:grid-cols-2' : ''">
+            <section v-if="activeTab !== 'landing'" class="min-w-0 space-y-3">
                 <div
                     class="overflow-hidden rounded-lg border border-border bg-card shadow-sm"
                     :class="activeTab === 'tracks' ? 'hidden lg:block' : ''"
@@ -590,7 +605,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     <div class="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <p class="text-sm font-semibold text-primary">{{ $t('sport_map.map_preview') }}</p>
-                            <p class="text-xs text-secondary">{{ mapStatusText }}</p>
+                            <p role="status" class="text-sm text-secondary">{{ mapStatusText }}</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <div class="flex overflow-hidden rounded-lg border border-border bg-inputBg p-1">
@@ -607,12 +622,18 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                     <span>{{ layer.label }}</span>
                                 </button>
                             </div>
-                            <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-semibold text-secondary">
-                                {{ tx('auto.Interaktive Karte', 'Interaktive Karte') }}
-                            </span>
+                            <button type="button" class="min-h-11 rounded-lg border border-border px-3 text-sm font-semibold" @click="showCurrentLocationOnMap">{{ tx('sport_map_ui.my_location', 'Mein Standort') }}</button>
                         </div>
                     </div>
 
+                        <div class="border-b border-border bg-card px-4 py-2 text-sm text-primary">
+                            <span v-if="activeTab === 'generator'">
+                                {{ tx('sport_map_ui.map_hint_generator', 'Karte ziehen/zoomen. Klick setzt {target}.', { target: routeGeneratorForm.route_type === 'point_to_point' && routeGeneratorMapTarget === 'destination' ? 'den Zielpunkt' : 'den Startpunkt' }) }}
+                            </span>
+                            <span v-else-if="activeTab === 'routes'">{{ tx('sport_map_ui.map_hint_route', 'Karte ziehen/zoomen. Klick setzt den nächsten Routenpunkt.') }}</span>
+                            <span v-else-if="activeTab === 'tracks'">{{ tx('sport_map_ui.map_hint_track', 'Karte ziehen/zoomen. Klick setzt einen manuellen Trackpunkt.') }}</span>
+                            <span v-else>{{ tx('sport_map_ui.map_hint_place', 'Karte ziehen/zoomen. Klick setzt die Sportplatz-Position.') }}</span>
+                        </div>
                     <div
                         class="relative aspect-[4/3] min-h-[320px] touch-none select-none overflow-hidden sm:aspect-[16/9]"
                         :class="mapIsDragging ? 'cursor-grabbing' : 'cursor-crosshair'"
@@ -627,7 +648,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                         @click="handleMapClick"
                         @selectstart.prevent
                         @dragstart.prevent
-                        @wheel.prevent="zoomMap($event.deltaY > 0 ? -1 : 1, $event)"
+                        @wheel.ctrl.prevent="zoomMap($event.deltaY > 0 ? -1 : 1, $event)"
                     >
                         <div class="absolute inset-0 z-0" style="background-color: #efe6d1;"></div>
                         <div class="pointer-events-none absolute inset-0 z-0 opacity-80"
@@ -721,15 +742,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             >
                                 <i class="las la-crosshairs"></i>
                             </button>
-                            <button
-                                type="button"
-                                class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-readable-blue transition hover:bg-blue-600 hover:text-white"
-                                :aria-label="tx('auto.Mein Standort anzeigen', 'Mein Standort anzeigen')"
-                                :title="tx('sport_map_ui.my_location', 'Mein Standort')"
-                                @click.stop.prevent="showCurrentLocationOnMap"
-                            >
-                                <i class="las la-location-arrow"></i>
-                            </button>
+
                             <button
                                 type="button"
                                 class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-slate-700 transition hover:bg-slate-900 hover:text-white"
@@ -748,14 +761,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             </button>
                         </div>
 
-                        <div class="pointer-events-none absolute right-3 top-3 z-20 max-w-xs rounded-lg border border-border bg-card/95 px-3 py-2 text-xs font-semibold text-secondary shadow-sm">
-                            <span v-if="activeTab === 'generator'">
-                                {{ tx('sport_map_ui.map_hint_generator', 'Karte ziehen/zoomen. Klick setzt {target}.', { target: routeGeneratorForm.route_type === 'point_to_point' && routeGeneratorMapTarget === 'destination' ? 'den Zielpunkt' : 'den Startpunkt' }) }}
-                            </span>
-                            <span v-else-if="activeTab === 'routes'">{{ tx('sport_map_ui.map_hint_route', 'Karte ziehen/zoomen. Klick setzt den nächsten Routenpunkt.') }}</span>
-                            <span v-else-if="activeTab === 'tracks'">{{ tx('sport_map_ui.map_hint_track', 'Karte ziehen/zoomen. Klick setzt einen manuellen Trackpunkt.') }}</span>
-                            <span v-else>{{ tx('sport_map_ui.map_hint_place', 'Karte ziehen/zoomen. Klick setzt die Sportplatz-Position.') }}</span>
-                        </div>
+
 
                         <svg class="absolute inset-0 z-20 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
                             <polyline
@@ -906,21 +912,8 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     </div>
                 </div>
 
-                <div class="rounded-lg border border-border bg-card p-4 shadow-sm">
-                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                        <button
-                            v-for="tab in tabs"
-                            :key="tab.key"
-                            type="button"
-                            class="flex min-h-11 items-center justify-center gap-2 rounded-lg border px-2 text-sm font-semibold"
-                            :class="activeTab === tab.key ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-inputBg text-secondary hover:text-primary'"
-                            :aria-label="tabLabel(tab)"
-                            @click="setActiveTab(tab.key)"
-                        >
-                            <i :class="tab.icon"></i>
-                            <span class="hidden sm:inline">{{ tabLabel(tab) }}</span>
-                        </button>
-                    </div>
+                <div v-if="routes.length && activeTab !== 'places'" class="rounded-lg border border-border bg-card p-4 shadow-sm">
+
 
                     <div class="mt-4 space-y-3">
                         <button
@@ -1926,7 +1919,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     </div>
                 </div>
 
-                <div v-else class="grid gap-5 p-4 lg:grid-cols-[minmax(0,0.9fr),minmax(0,1.1fr)]">
+                <div v-else class="grid gap-6 p-4">
                     <form class="space-y-4" @submit.prevent="savePlace">
                         <div>
                             <h3 class="text-lg font-bold text-primary">{{ $t('sport_map.places.create_title') }}</h3>
@@ -2043,6 +2036,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     </div>
                 </div>
             </section>
+            </div>
         </div>
     </AppLayout>
 </template>

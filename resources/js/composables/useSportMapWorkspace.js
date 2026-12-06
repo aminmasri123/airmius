@@ -1001,12 +1001,34 @@ export function useSportMapWorkspace(props) {
         })
     }
 
-    const showCurrentLocationOnMap = () => {
+    const showCurrentLocationOnMap = async () => {
         manualMapPointStatus.value = t('sport_map.map_status.location_loading')
+
+        if (typeof window === 'undefined' || !window.isSecureContext) {
+            manualMapPointStatus.value = 'Standort funktioniert nur über HTTPS oder localhost.'
+            return
+        }
 
         if (!navigator.geolocation) {
             manualMapPointStatus.value = t('sport_map.map_status.location_unavailable')
             return
+        }
+
+        // Wenn der Browser die Berechtigung bereits blockiert, öffnet er keinen Dialog
+        // mehr. Zeige in diesem Fall eine konkrete Handlungsanweisung an.
+        if (navigator.permissions?.query) {
+            try {
+                const permission = await navigator.permissions.query({ name: 'geolocation' })
+
+                if (permission.state === 'denied') {
+                    manualMapPointStatus.value = 'Standort ist für diese Website blockiert. Bitte in den Website-Einstellungen erlauben und die Seite neu laden.'
+                    return
+                }
+            } catch (error) {
+                // Einige Browser unterstützen die Permissions API nicht vollständig.
+                // Die eigentliche Geolocation-Abfrage bleibt dann der Fallback.
+                console.debug('Geolocation permission check unavailable', error)
+            }
         }
 
         navigator.geolocation.getCurrentPosition((position) => {
@@ -1035,8 +1057,17 @@ export function useSportMapWorkspace(props) {
                 routeGeneratorForm.start_mode = 'current_location'
                 routeGeneratorStatus.value = t('sport_map.generator.current_location_start_status')
             }
-        }, () => {
-            manualMapPointStatus.value = t('sport_map.map_status.location_permission_error')
+        }, (error) => {
+            console.error('Geolocation error:', error)
+
+            const errorMessages = {
+                1: 'Standortberechtigung wurde verweigert. Bitte in den Website-Einstellungen erlauben.',
+                2: 'Standort konnte nicht ermittelt werden. Bitte Standortdienste aktivieren.',
+                3: 'Die Standortabfrage hat zu lange gedauert. Bitte erneut versuchen.',
+            }
+
+            manualMapPointStatus.value = errorMessages[error?.code]
+                || t('sport_map.map_status.location_permission_error')
         }, {
             enableHighAccuracy: true,
             maximumAge: 10000,
