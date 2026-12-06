@@ -40,7 +40,7 @@ defineEmits([
             :aria-label="$t('sport_map.map_status.center_map')"
             @click.stop.prevent="$emit('center')"
         >
-            <i class="las la-crosshairs"></i>
+            <i class="las la-expand"></i>
         </button>
         <button
             type="button"
@@ -49,7 +49,7 @@ defineEmits([
             :title="$t('sport_map.map_status.my_location')"
             @click.stop.prevent="$emit('show-location')"
         >
-            <i class="las la-location-arrow"></i>
+            <i class="las la-crosshairs"></i>
         </button>
         <button
             type="button"

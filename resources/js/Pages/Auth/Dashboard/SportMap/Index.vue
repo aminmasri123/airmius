@@ -737,12 +737,21 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             <button
                                 type="button"
                                 class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-slate-800 transition hover:bg-slate-900 hover:text-white"
-                                :aria-label="tx('sport_map_ui.center_map', 'Karte zentrieren')"
-                                @click.stop.prevent="resetMapView"
+                                :aria-label="tx('auto.Mein Standort anzeigen', 'Mein Standort anzeigen')"
+                                :title="tx('sport_map_ui.my_location', 'Mein Standort')"
+                                @click.stop.prevent="showCurrentLocationOnMap"
                             >
                                 <i class="las la-crosshairs"></i>
                             </button>
-
+                            <button
+                                type="button"
+                                class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-slate-800 transition hover:bg-slate-900 hover:text-white"
+                                :aria-label="tx('sport_map_ui.center_map', 'Karte zentrieren')"
+                                :title="tx('sport_map_ui.center_map', 'Karte zentrieren')"
+                                @click.stop.prevent="resetMapView"
+                            >
+                                <i class="las la-expand"></i>
+                            </button>
                             <button
                                 type="button"
                                 class="flex h-10 w-10 items-center justify-center border-t border-slate-300 text-base text-slate-700 transition hover:bg-slate-900 hover:text-white"
