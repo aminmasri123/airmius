@@ -159,16 +159,16 @@ class TrainingAiBatchTest extends TestCase
         $this->assertSame(50, $result['usage']['output_tokens']);
     }
 
-    public function test_sixty_endurance_units_use_one_adjustment_and_have_complete_instructions(): void
+    public function test_sixty_five_endurance_units_use_one_adjustment_and_have_complete_instructions(): void
     {
         config(['airmius_ai.providers.ionos.api_key' => 'test-token', 'airmius_ai.providers.ionos.base_url' => 'https://ionos.test/v1']);
         Http::preventStrayRequests();
         Http::fake(['ionos.test/*' => Http::response([
-            'choices' => [['message' => ['content' => '{"compatible":true,"duration_percent":90}']]],
+            'choices' => [['message' => ['content' => '{"compatible":true,"duration_percent":90,"weekly_blocks":["steady","short","short","short","steady"]}']]],
         ])]);
 
         $context = ['sport_type' => 'laufen', 'phase' => 'base', 'level' => 'intermediate',
-            'weeks' => 12, 'sessions_per_week' => 5, 'duration_minutes' => 40];
+            'weeks' => 13, 'sessions_per_week' => 5, 'duration_minutes' => 40];
         $service = app(AirmiusAiService::class);
         $result = (new ReflectionMethod(AirmiusAiService::class, 'generateFromEnduranceBlocks'))
             ->invoke($service, 'ionos', $context);
@@ -176,10 +176,28 @@ class TrainingAiBatchTest extends TestCase
             ->invoke($service, $result['data'], $context);
 
         Http::assertSentCount(1);
-        $this->assertCount(60, $plan['items']);
+        $this->assertCount(65, $plan['items']);
+        $this->assertSame('Kurze Lauf-Geh-Einheit', $plan['items'][2]['title']);
+        $this->assertSame(28, $plan['items'][2]['duration_minutes']);
         $this->assertSame(36, $plan['items'][0]['duration_minutes']);
         $this->assertStringContainsString('Lockeres Laufen', $plan['items'][0]['description']);
-        $this->assertSame(array_fill_keys(range(1, 12), 5), array_count_values(array_column($plan['items'], 'week')));
+        $this->assertSame(array_fill_keys(range(1, 13), 5), array_count_values(array_column($plan['items'], 'week')));
+    }
+
+    public function test_sixty_five_units_in_section_mode_require_twenty_six_requests(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(function ($request) {
+            preg_match('/ausschließlich (\d+) Einheiten/u', $request['messages'][0]['content'], $match);
+
+            return Http::response($this->response((int) $match[1]));
+        });
+
+        $result = $this->generate(['sport_type' => 'laufen', 'phase' => 'base', 'level' => 'intermediate',
+            'weeks' => 13, 'sessions_per_week' => 5, 'duration_minutes' => 40]);
+
+        $this->assertCount(65, $result['data']['items']);
+        Http::assertSentCount(26);
     }
 
     public function test_sixty_units_resume_after_a_provider_timeout(): void
