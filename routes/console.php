@@ -163,7 +163,36 @@ Schedule::command('airmius:dispatch-domain-outbox --limit=500')
 Schedule::command('airmius:prune-platform-delivery --outbox-days=30 --failed-outbox-days=90 --limit=1000')
     ->dailyAt('03:55')
     ->withoutOverlapping();
-// Shared hosting can run separate background slots from its existing scheduler cron.
+// An OS lock is released even when the hosting provider kills a process.
+Artisan::command('airmius:training-ai-worker {slot} {--queue=training-ai}', function () {
+    $slot = $this->argument('slot');
+    if (! in_array($slot, ['shared-1', 'shared-2', 'shared-3', 'short-1', 'short-2', 'long'], true)) {
+        return 1;
+    }
+
+    $lock = fopen(storage_path("framework/training-ai-{$slot}.lock"), 'c');
+    if (! $lock) {
+        return 1;
+    }
+    try {
+        if (! flock($lock, LOCK_EX | LOCK_NB)) {
+            return 0;
+        }
+
+        return $this->call('queue:work', [
+            'connection' => 'training_ai',
+            '--name' => "training-ai-{$slot}",
+            '--queue' => $this->option('queue'),
+            '--sleep' => 1,
+            '--tries' => 1,
+            '--timeout' => 600,
+            '--max-time' => 2400, // Recycle between jobs before the shared host's process limit.
+        ]);
+    } finally {
+        fclose($lock);
+    }
+});
+
 if (config('queue.connections.training_ai.scheduler_workers')) {
     $splitAiQueues = config('queue.connections.training_ai.split_queues');
     $aiWorkerQueues = $splitAiQueues
@@ -171,15 +200,15 @@ if (config('queue.connections.training_ai.scheduler_workers')) {
         : ['shared-1' => 'training-ai', 'shared-2' => 'training-ai', 'shared-3' => 'training-ai'];
 
     foreach ($aiWorkerQueues as $slot => $queue) {
-        Schedule::command("queue:work training_ai --queue={$queue} --name=training-ai-{$slot} --once --sleep=0 --tries=1 --timeout=600")
+        Schedule::command("airmius:training-ai-worker {$slot} --queue={$queue}")
             ->everyMinute()
-            ->withoutOverlapping(15)
+            ->withoutOverlapping(1)
             ->runInBackground()
             ->appendOutputTo(storage_path('logs/training-ai-worker.log'));
     }
 }
 
 Schedule::call(function () {
-    \App\Models\TrainingAiGeneration::where('created_at', '<', now()->subDay())->delete();
+    \App\Models\TrainingAiGeneration::whereIn('status', ['completed', 'failed'])->where('updated_at', '<', now()->subDay())->delete();
 })->daily()->name('prune-training-ai-generations')->withoutOverlapping();
 

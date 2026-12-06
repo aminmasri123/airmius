@@ -13,21 +13,20 @@ class TrainingAiGenerationController extends Controller
     public function show(Request $request, string $generation = 'latest')
     {
         abort_unless(app(TrainingResourceService::class)->canManageTrainingPlans($request->user()), 403);
-        $query = TrainingAiGeneration::where('user_id', $request->user()->id)->where('created_at', '>=', now()->subDay());
+        $query = TrainingAiGeneration::where('user_id', $request->user()->id)
+            ->where(fn ($q) => $q->whereIn('status', ['queued', 'running'])
+                ->orWhere('updated_at', '>=', now()->subDay()));
         $record = $generation === 'latest' ? $query->latest()->first() : $query->whereKey($generation)->firstOrFail();
         if (! $record) {
             return response()->json(['status' => 'none']);
         }
         $checkpoint = $record->context['checkpoint'] ?? [];
         $hasCheckpoint = ! empty($checkpoint['items']);
-        $minutes = $record->status === 'queued' ? ($hasCheckpoint ? 30 : 3) : 12;
-        if (in_array($record->status, ['queued', 'running']) && $record->updated_at->lt(now()->subMinutes($minutes))) {
+        if ($record->status === 'running' && $record->updated_at->lt(now()->subMinutes(12))) {
             TrainingAiGeneration::whereKey($record->id)->where('status', $record->status)
-                ->where('updated_at', '<', now()->subMinutes($minutes))->update([
+                ->where('updated_at', '<', now()->subMinutes(12))->update([
                     'status' => 'failed',
-                    'error' => $record->status === 'queued'
-                        ? 'Die Erstellung konnte auf dem Server nicht gestartet werden. Bitte versuche es später erneut. Wenn das wiederholt passiert, kontaktiere den Support.'
-                        : 'Die Erstellung hat zu lange gedauert und wurde beendet. Bitte versuche es später erneut.',
+                    'error' => 'Die Erstellung hat zu lange gedauert und wurde beendet. Bitte versuche es später erneut.',
                 ]);
             $record->refresh();
         }
