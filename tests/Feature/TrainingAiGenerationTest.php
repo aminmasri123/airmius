@@ -23,6 +23,20 @@ class TrainingAiGenerationTest extends TestCase
         $this->mock(TrainingResourceService::class, fn ($mock) => $mock->shouldReceive('canManageTrainingPlans')->andReturn(true));
     }
 
+    public function test_scheduler_has_three_independent_background_worker_slots(): void
+    {
+        $events = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
+            ->filter(fn ($event) => str_contains($event->command ?? '', 'queue:work training_ai'))
+            ->values();
+
+        $this->assertCount(3, $events);
+        $this->assertCount(3, $events->map(fn ($event) => $event->mutexName())->unique());
+        foreach ($events as $event) {
+            $this->assertTrue($event->runInBackground);
+            $this->assertTrue($event->withoutOverlapping);
+        }
+    }
+
     public function test_creation_is_queued_and_duplicate_clicks_reuse_one_job(): void
     {
         Queue::fake();

@@ -163,6 +163,22 @@ Schedule::command('airmius:dispatch-domain-outbox --limit=500')
 Schedule::command('airmius:prune-platform-delivery --outbox-days=30 --failed-outbox-days=90 --limit=1000')
     ->dailyAt('03:55')
     ->withoutOverlapping();
+// Shared hosting can run separate background slots from its existing scheduler cron.
+if (config('queue.connections.training_ai.scheduler_workers')) {
+    $splitAiQueues = config('queue.connections.training_ai.split_queues');
+    $aiWorkerQueues = $splitAiQueues
+        ? ['short-1' => 'training-ai-short', 'short-2' => 'training-ai-short', 'long' => 'training-ai-long,training-ai']
+        : ['shared-1' => 'training-ai', 'shared-2' => 'training-ai', 'shared-3' => 'training-ai'];
+
+    foreach ($aiWorkerQueues as $slot => $queue) {
+        Schedule::command("queue:work training_ai --queue={$queue} --name=training-ai-{$slot} --once --sleep=0 --tries=1 --timeout=600")
+            ->everyMinute()
+            ->withoutOverlapping(15)
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/training-ai-worker.log'));
+    }
+}
+
 Schedule::call(function () {
     \App\Models\TrainingAiGeneration::where('created_at', '<', now()->subDay())->delete();
 })->daily()->name('prune-training-ai-generations')->withoutOverlapping();
