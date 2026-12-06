@@ -31,7 +31,7 @@ class GenerateTrainingAiPreview implements ShouldQueue
     {
         // An expired/replayed queue delivery must never spend another AI request.
         if (! TrainingAiGeneration::whereKey($this->generationId)->where('status', 'queued')
-            ->where('updated_at', '>=', now()->subMinutes(3))->update(['status' => 'running', 'updated_at' => now()])) {
+            ->where('updated_at', '>=', now()->subMinutes($this->continuation ? 30 : 3))->update(['status' => 'running', 'updated_at' => now()])) {
             return;
         }
         $generation = TrainingAiGeneration::findOrFail($this->generationId);
@@ -48,7 +48,7 @@ class GenerateTrainingAiPreview implements ShouldQueue
             $context = $generation->context;
             $result = $generator->generate($user, $context['data'], $context['readiness'], function (int $completed, int $total) use ($generation) {
                 Cache::put('training-ai:progress:'.$generation->id, compact('completed', 'total'), now()->addHour());
-            });
+            }, $generation);
             // Preserve a terminal failure if the status endpoint expired this job.
             $generation->refresh();
             if ($generation->status !== 'running') {
@@ -57,11 +57,14 @@ class GenerateTrainingAiPreview implements ShouldQueue
             $generation->update(['status' => 'completed', 'result' => $result, 'context' => []]);
             Log::info('AI training preview completed.', ['generation_id' => $generation->id, 'duration_ms' => round((microtime(true) - $started) * 1000)]);
         } catch (Throwable $error) {
-            $progress = Cache::get('training-ai:progress:'.$generation->id);
-            if (! $this->continuation && ($progress['completed'] ?? 0) > 0
+            $checkpoint = $generation->fresh()?->context['checkpoint'] ?? [];
+            if (! $this->continuation && ! empty($checkpoint['items'])
                 && preg_match('/Zeitlimit|keine Antwort geliefert|timed? out|timeout/iu', $error->getMessage())
                 && TrainingAiGeneration::whereKey($generation->id)->where('status', 'running')->update(['status' => 'queued'])) {
                 self::dispatch($generation->id, true);
+                Log::info('AI training preview continuation queued.', [
+                    'generation_id' => $generation->id, 'completed_items' => count($checkpoint['items']),
+                ]);
                 return;
             }
 

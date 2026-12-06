@@ -68,6 +68,28 @@ class TrainingAiGenerationTest extends TestCase
         $this->getJson('/api/v1/training/ai/generations/'.$generation->id)->assertOk()->assertJsonPath('status', 'failed');
     }
 
+    public function test_timeout_continuation_can_start_after_the_initial_queue_deadline(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $generation = TrainingAiGeneration::create(['user_id' => $user->id, 'context' => [
+            'data' => [], 'readiness' => [], 'checkpoint' => ['items' => array_fill(0, 40, ['title' => 'Fertig']), 'total' => 60],
+        ]]);
+        $generator = $this->mock(TrainingAiPreviewGenerator::class, function ($mock) {
+            $mock->shouldReceive('generate')->once()->andThrow(new \RuntimeException('Zeitlimit erreicht'));
+            $mock->shouldReceive('generate')->once()->andReturn(['title' => 'Fertig']);
+        });
+        (new GenerateTrainingAiPreview($generation->id))->handle($generator);
+        Queue::assertPushed(GenerateTrainingAiPreview::class, fn ($job) => $job->continuation && $job->generationId === $generation->id);
+
+        $this->travel(4)->minutes();
+        Sanctum::actingAs($user);
+        $this->getJson('/api/v1/training/ai/generations/'.$generation->id)
+            ->assertJsonPath('status', 'queued')->assertJsonPath('progress.completed', 40);
+        (new GenerateTrainingAiPreview($generation->id, true))->handle($generator);
+        $this->assertSame('completed', $generation->fresh()->status);
+    }
+
     public function test_unstarted_job_expires_after_three_minutes_and_cannot_run_late(): void
     {
         $user = User::factory()->create();

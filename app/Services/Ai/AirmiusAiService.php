@@ -155,7 +155,7 @@ class AirmiusAiService
         throw new RuntimeException($lastError?->getMessage() ?: 'Kein KI-Anbieter ist konfiguriert.');
     }
 
-    public function generateTrainingPlan(User $user, array $context = [], ?callable $progress = null): array
+    public function generateTrainingPlan(User $user, array $context = [], ?callable $progress = null, ?\App\Models\TrainingAiGeneration $generation = null): array
     {
         if (! (bool) config('airmius_ai.enabled', true)) {
             throw new RuntimeException('KI-Funktionen sind aktuell deaktiviert.');
@@ -186,6 +186,10 @@ class AirmiusAiService
         $gatewayContext = $this->gateway->context($user, 'training_plan_generation', $tenantId);
         $safeContext = $this->gateway->redactContext($context);
         $providers = $this->gateway->providersForFeature('training_plan_generation');
+        $savedProvider = $generation?->context['checkpoint']['provider'] ?? null;
+        if ($savedProvider !== null) {
+            $providers = array_values(array_intersect($providers, [$savedProvider]));
+        }
         $lastError = null;
 
         foreach ($providers as $provider) {
@@ -196,8 +200,8 @@ class AirmiusAiService
                 $checkpointKey = 'training-ai:sections:v2:'.hash('sha256', json_encode([
                     $user->id, $provider, config("airmius_ai.providers.{$provider}.model"), $safeContext, $gatewayContext,
                 ], JSON_THROW_ON_ERROR));
-                $result = $this->generateFromEnduranceBlocks($provider, $safeContext)
-                    ?? $this->generateTrainingPlanBatches($provider, $safeContext, $gatewayContext, $deadline, $checkpointKey, $progress);
+                $result = ($savedProvider === null ? $this->generateFromEnduranceBlocks($provider, $safeContext) : null)
+                    ?? $this->generateTrainingPlanBatches($provider, $safeContext, $gatewayContext, $deadline, $checkpointKey, $progress, $generation);
 
                 $normalized = $this->normalizeTrainingPlanResult($result['data'] ?? [], $context);
                 $this->recordTextUsage($user, $provider, $result, 'training_plan_generation', 'ok', $gatewayContext);
@@ -218,6 +222,9 @@ class AirmiusAiService
                     ...$gatewayContext,
                     'error' => Str::limit($lastError->getMessage(), 120, ''),
                 ]);
+                if (! empty($generation?->context['checkpoint']['items'])) {
+                    throw $lastError;
+                }
             } finally {
                 Log::info('AI training provider attempt finished.', [
                     'provider' => $provider,
@@ -787,7 +794,7 @@ PROMPT;
         return $results;
     }
 
-    private function generateTrainingPlanBatches(string $provider, array $context, array $gatewayContext, float $deadline, ?string $checkpointKey = null, ?callable $progress = null): array
+    private function generateTrainingPlanBatches(string $provider, array $context, array $gatewayContext, float $deadline, ?string $checkpointKey = null, ?callable $progress = null, ?\App\Models\TrainingAiGeneration $generation = null): array
     {
         $weeks = max(1, min(26, (int) ($context['weeks'] ?? 4)));
         $sessions = max(1, min(6, (int) ($context['sessions_per_week'] ?? 3)));
@@ -797,7 +804,19 @@ PROMPT;
         $usage = ['input_tokens' => 0, 'output_tokens' => 0];
         $model = null;
         $prefetched = [];
-        if ($checkpointKey && ($encrypted = Cache::get($checkpointKey))) {
+        if ($generation) {
+            $saved = $generation->context['checkpoint'] ?? [];
+            if (isset($saved['items'])) {
+                if (($saved['key'] ?? null) !== $checkpointKey) {
+                    throw new RuntimeException('Die Konfiguration des gespeicherten Trainingsplans hat sich geändert.');
+                }
+
+                $items = $saved['items'];
+                $plan = $saved['plan'];
+                $model = $saved['model'];
+                $usage = $saved['usage'];
+            }
+        } elseif ($checkpointKey && ($encrypted = Cache::get($checkpointKey))) {
             try {
                 $checkpoint = json_decode(Crypt::decryptString($encrypted), true, 512, JSON_THROW_ON_ERROR);
                 $items = $checkpoint['items'];
@@ -975,7 +994,13 @@ PROMPT;
             $plan['warnings'] = array_values(array_unique([...($plan['warnings'] ?? []), ...($data['warnings'] ?? [])]));
             $model = $result['model'] ?? $model;
             $offset += $count;
-            if ($checkpointKey) {
+            if ($generation) {
+                $generation->update(['context' => [
+                    ...$generation->context,
+                    'checkpoint' => ['key' => $checkpointKey, 'provider' => $provider, 'items' => $items, 'plan' => $plan,
+                        'model' => $model, 'usage' => $usage, 'total' => $total],
+                ]]);
+            } elseif ($checkpointKey) {
                 Cache::put($checkpointKey, Crypt::encryptString(json_encode([
                     'items' => $items, 'plan' => $plan, 'model' => $model,
                 ], JSON_THROW_ON_ERROR)), now()->addHour());
@@ -987,7 +1012,7 @@ PROMPT;
         $plan['items'] = $items;
         $plan['settings'] = [...($plan['settings'] ?? []), 'weeks' => $weeks, 'weekly_sessions' => $sessions];
 
-        if ($checkpointKey) {
+        if (! $generation && $checkpointKey) {
             Cache::forget($checkpointKey);
         }
         return ['data' => $plan, 'usage' => $usage, 'model' => $model];

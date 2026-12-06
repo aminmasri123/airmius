@@ -6,11 +6,16 @@ use App\Services\Ai\AirmiusAiService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use ReflectionMethod;
+use App\Models\TrainingAiGeneration;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
 use Tests\TestCase;
 
 class TrainingAiBatchTest extends TestCase
 {
+    use RefreshDatabase;
+
     private function response(int $count): array
     {
         $item = ['title' => 'Lockerer Lauf', 'duration_minutes' => 30, 'adaptation' => '5 Minuten kürzer laufen',
@@ -21,11 +26,11 @@ class TrainingAiBatchTest extends TestCase
             'usage' => ['prompt_tokens' => 20, 'completion_tokens' => 50]];
     }
 
-    private function generate(array $context, ?float $deadline = null, ?string $checkpointKey = null): array
+    private function generate(array $context, ?float $deadline = null, ?string $checkpointKey = null, ?TrainingAiGeneration $generation = null): array
     {
         config(['airmius_ai.providers.ionos.api_key' => 'test-token', 'airmius_ai.providers.ionos.base_url' => 'https://ionos.test/v1']);
         return (new ReflectionMethod(AirmiusAiService::class, 'generateTrainingPlanBatches'))
-            ->invoke(app(AirmiusAiService::class), 'ionos', $context, [], $deadline ?? microtime(true) + 540, $checkpointKey);
+            ->invoke(app(AirmiusAiService::class), 'ionos', $context, [], $deadline ?? microtime(true) + 540, $checkpointKey, null, $generation);
     }
 
     public function test_complete_four_week_plan_is_assembled_from_four_small_requests(): void
@@ -180,6 +185,7 @@ class TrainingAiBatchTest extends TestCase
     public function test_sixty_units_resume_after_a_provider_timeout(): void
     {
         config(['cache.default' => 'array', 'airmius_ai.features.training_plan_generation.concurrency' => 2]);
+        $generation = TrainingAiGeneration::create(['user_id' => User::factory()->create()->id, 'context' => [], 'status' => 'running']);
         $failed = false;
         Http::fake(function ($request) use (&$failed) {
             $prompt = $request['messages'][0]['content'];
@@ -194,14 +200,16 @@ class TrainingAiBatchTest extends TestCase
         });
 
         try {
-            $this->generate(['weeks' => 12, 'sessions_per_week' => 5], null, 'sixty-unit-plan');
+            $this->generate(['weeks' => 12, 'sessions_per_week' => 5], null, 'sixty-unit-plan', $generation->fresh());
             $this->fail('Provider timeout expected');
         } catch (RuntimeException | \Illuminate\Http\Client\ConnectionException) {
             $this->assertTrue($failed);
-            $this->assertNotNull(Cache::get('sixty-unit-plan'));
+            $this->assertGreaterThan(0, count($generation->fresh()->context['checkpoint']['items']));
+            $this->assertStringNotContainsString('Lockerer Lauf', $generation->fresh()->getRawOriginal('context'));
+            Cache::flush();
         }
 
-        $result = $this->generate(['weeks' => 12, 'sessions_per_week' => 5], null, 'sixty-unit-plan');
+        $result = $this->generate(['weeks' => 12, 'sessions_per_week' => 5], null, 'sixty-unit-plan', $generation->fresh());
         $this->assertCount(60, $result['data']['items']);
         $this->assertSame(array_fill_keys(range(1, 12), 5), array_count_values(array_column($result['data']['items'], 'week')));
         $firstWeek = Http::recorded()->filter(fn ($pair) => str_contains($pair[0]['messages'][0]['content'], 'ab Einheit 1 in Woche 1.'));
