@@ -52,6 +52,7 @@ class NutritionController extends Controller
             ->get(['id', 'title', 'sport_type', 'performed_at', 'duration_minutes', 'calories', 'intensity']);
 
         return Inertia::render('Auth/Dashboard/Nutrition/Index', [
+            'todayDate' => now()->toDateString(),
             'selectedDate' => $date,
             'goal' => (new NutritionGoalResource($goal))->resolve(),
             'meals' => NutritionMealResource::collection($meals)->resolve(),

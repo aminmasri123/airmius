@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 defineOptions({ layout: AppLayout })
 
 const props = defineProps({
+    todayDate: { type: String, required: true },
     selectedDate: { type: String, required: true },
     goal: { type: Object, default: () => ({}) },
     meals: { type: Array, default: () => [] },
@@ -333,7 +334,7 @@ const filteredRecipes = computed(() => {
 })
 
 const nutritionSections = computed(() => [
-    { key: 'today', label: tAuto('Heute'), hint: tAuto('Überblick'), icon: 'las la-chart-pie' },
+    { key: 'today', label: selectedDayLabel.value, hint: tAuto('Überblick'), icon: 'las la-chart-pie' },
     { key: 'add', label: tAuto('Erfassen'), hint: tAuto('Mahlzeit'), icon: 'las la-plus-circle' },
     { key: 'drink', label: tAuto('Trinken'), hint: tAuto('Wasser'), icon: 'las la-tint' },
     { key: 'goals', label: tAuto('Ziele'), hint: tAuto('Plan'), icon: 'las la-bullseye' },
@@ -393,6 +394,12 @@ const numberLocale = computed(() => ({
     de: 'de-DE',
 }[locale.value] || 'de-DE'))
 
+const selectedDayLabel = computed(() => props.selectedDate === props.todayDate
+    ? tAuto('Heute')
+    : new Intl.DateTimeFormat(numberLocale.value, {
+        day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
+    }).format(new Date(props.selectedDate)))
+
 const formatNumber = (value, digits = 0) => {
     const number = Number(value || 0)
 
@@ -450,6 +457,18 @@ const changeDate = () => {
         preserveScroll: true,
         preserveState: false,
     })
+}
+
+const goToToday = () => {
+    selectedDateValue.value = props.todayDate
+    changeDate()
+}
+
+const shiftDate = (days) => {
+    const date = new Date(selectedDateValue.value || props.selectedDate)
+    date.setUTCDate(date.getUTCDate() + days)
+    selectedDateValue.value = date.toISOString().slice(0, 10)
+    changeDate()
 }
 
 const addItemRow = () => {
@@ -852,11 +871,21 @@ onBeforeUnmount(() => {
                         {{ tAuto('Heute sehen, schnell erfassen, Ziele ruhig anpassen. Keine überladene Arbeitsfläche mehr.') }}
                     </p>
                 </div>
-                <div class="flex w-full gap-2 sm:w-auto">
+                <div class="flex w-full flex-wrap gap-2 sm:w-auto">
+                    <button type="button" class="min-h-11 w-11 shrink-0 rounded-xl border border-border text-primary hover:bg-muted" :aria-label="tAuto('Vorheriger Tag')" :title="tAuto('Vorheriger Tag')" @click="shiftDate(-1)">
+                        <span aria-hidden="true">←</span>
+                    </button>
+                    <button type="button" class="min-h-11 shrink-0 rounded-xl border border-border px-3 text-sm font-semibold text-primary hover:bg-muted" @click="goToToday">
+                        {{ tAuto('Heute') }}
+                    </button>
+                    <button type="button" class="min-h-11 w-11 shrink-0 rounded-xl border border-border text-primary hover:bg-muted" :aria-label="tAuto('Nächster Tag')" :title="tAuto('Nächster Tag')" @click="shiftDate(1)">
+                        <span aria-hidden="true">→</span>
+                    </button>
                     <input v-model="selectedDateValue" type="date" class="min-w-0 flex-1 rounded-xl border border-border bg-inputBg px-3 py-2 text-sm text-primary sm:w-44" @change="changeDate">
                     <button type="button" class="rounded-xl bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary" @click="changeDate">
                         {{ tAuto('Laden') }}
                     </button>
+
                 </div>
             </div>
         </section>
@@ -887,7 +916,7 @@ onBeforeUnmount(() => {
                 <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                         <div>
-                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Heute') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ selectedDayLabel }}</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto(`${formatNumber(todaySummary.calories || 0)} kcal gegessen`) }}</h2>
                             <p class="mt-1 text-sm text-secondary">
                                 {{ tAuto(`${formatNumber(caloriesLeft)} kcal bis zu deinem Tagesziel.`) }}
@@ -1500,7 +1529,7 @@ onBeforeUnmount(() => {
                 <section class="rounded-2xl border border-border bg-card p-4 lg:p-5">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Heute') }}</p>
+                            <p class="text-xs font-bold uppercase text-readable-accent">{{ selectedDayLabel }}</p>
                             <h2 class="mt-1 text-lg font-bold text-primary">{{ tAuto('Getränke') }}</h2>
                         </div>
                         <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-bold text-primary">{{ drinkEntries.length }}</span>
