@@ -7,6 +7,7 @@ return [
     ],
     'responses' => [
         'product_not_found' => 'Aucun produit n’a été trouvé pour ce code-barres.',
+        'food_search_unavailable' => 'La recherche d’aliments est temporairement indisponible. Réessaie dans un instant.',
         'ai_unavailable' => 'L’analyse par IA est actuellement indisponible. Réessayez plus tard.',
         'ai_suggestion_created' => 'Suggestion IA créée. Vérifiez-la avant de l’enregistrer.',
         'goal_saved' => 'Objectif nutritionnel enregistré.',

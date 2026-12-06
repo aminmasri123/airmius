@@ -3,24 +3,32 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Str;
 
 class NutritionFoodLookupService
 {
     public function search(string $query, int $limit = 8): array
     {
-        $response = $this->client()->get($this->baseUrl().'/cgi/search.pl', [
+        try {
+            $response = $this->client()->retry(2, 250, fn ($failure) =>
+                $failure instanceof ConnectionException
+                || ($failure instanceof RequestException && ($failure->response->serverError() || $failure->response->status() === 408)),
+                throw: false,
+            )->get($this->baseUrl().'/cgi/search.pl', [
             'search_terms' => $query,
             'search_simple' => 1,
             'action' => 'process',
             'json' => 1,
             'page_size' => max(1, min($limit, 20)),
             'fields' => implode(',', $this->fields()),
-        ]);
-
-        if (! $response->ok()) {
-            return [];
+            ]);
+        } catch (ConnectionException) {
+            abort(503, __('nutrition.responses.food_search_unavailable'));
         }
+
+        abort_unless($response->ok() && is_array($response->json('products')), 503, __('nutrition.responses.food_search_unavailable'));
 
         return collect($response->json('products', []))
             ->map(fn (array $product) => $this->normalizeProduct($product))

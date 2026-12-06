@@ -195,6 +195,25 @@ class NutritionFeatureTest extends TestCase
         $this->assertDatabaseHas('nutrition_meals', ['id' => $id, 'user_id' => $owner->id, 'water_ml' => 250]);
     }
 
+    public function test_web_food_search_retries_and_distinguishes_outage_from_no_matches(): void
+    {
+        Http::fake([
+            'https://world.openfoodfacts.org/cgi/search.pl*' => Http::sequence()
+                ->pushStatus(503)
+                ->push(['products' => [['product_name' => 'Protein Skyr']]])
+                ->push(['products' => []])
+                ->pushStatus(503)
+                ->pushStatus(503),
+        ]);
+        $this->actingAs(User::factory()->create());
+        $url = route('auth.nutrition.foods.search', ['q' => 'skyr']);
+
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.title', 'Protein Skyr');
+        $this->getJson($url)->assertOk()->assertExactJson(['data' => []]);
+        $this->getJson($url)->assertStatus(503)->assertJsonStructure(['message'])->assertJsonMissingPath('data');
+        Http::assertSentCount(5);
+    }
+
     public function test_nutrition_food_lookup_uses_open_food_facts_without_api_key(): void
     {
         Http::fake([
