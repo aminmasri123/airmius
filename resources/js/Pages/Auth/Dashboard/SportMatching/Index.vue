@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import CountrySelect from '@/Components/CountrySelect.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
 import SportMatchingSwipeDeck from '@/Components/SportMatching/SportMatchingSwipeDeck.vue'
 
@@ -366,7 +367,17 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                         <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.postal_code') }}<input v-model="form.postal_code" required maxlength="20" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.postal_code_placeholder')" /></label>
                         <label class="text-sm font-semibold">{{ t('Adresse') }}<input v-model="form.address" required maxlength="240" @input="form.latitude = null; form.longitude = null" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" /></label>
                         <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.venue') }} <span class="font-normal normal-case tracking-normal">{{ t('sport_matching.form.optional') }}</span><input v-model="form.location_name" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.venue_placeholder')" /></label>
-                        <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.country') }}<input v-model="form.country_code" required maxlength="2" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm uppercase text-primary" :placeholder="form.country_code || 'DE'" /></label>
+                        <div class="min-w-0">
+                            <span class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.country') }}</span>
+                            <CountrySelect
+                                v-model="form.country_code"
+                                :label="t('sport_matching.form.country')"
+                                class="mt-1 [&>select]:h-12 [&>select]:rounded-2xl [&>select]:text-sm"
+                                native
+                                required
+                                @update:model-value="form.latitude = null; form.longitude = null"
+                            />
+                        </div>
                         <label class="text-sm font-semibold">{{ t('sport_matching.form.radius') }}<select v-model.number="form.radius_km" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary"><option v-for="radius in [5, 10, 25, 50, 100, 250, 500]" :key="radius" :value="radius">{{ t('sport_matching.filters.radius_option', { radius }) }}</option></select></label>
                         <button type="button" class="inline-flex min-h-11 items-center gap-2 justify-self-start rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-inputBg sm:col-span-2" @click="useOfferLocation"><i class="las la-crosshairs text-lg" aria-hidden="true"></i>{{ form.latitude == null ? t('sport_matching.use_meeting_location') : t('sport_matching.location_selected') }}</button>
                     </div>

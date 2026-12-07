@@ -52,6 +52,11 @@ function choose(row) {
 function focusTrigger() {
     document.getElementById(`${id}-trigger`)?.focus()
 }
+function handleInvalid(event) {
+    if (props.native) return
+    event.preventDefault()
+    focusTrigger()
+}
 async function move(delta) {
     active.value = Math.max(0, Math.min(filtered.value.length - 1, active.value + delta))
     await nextTick()
@@ -80,7 +85,7 @@ onMounted(async () => {
 
 <template>
     <div class="relative min-w-0" @keydown.esc.stop.prevent="open = false" @focusout="event => { if (!event.currentTarget.contains(event.relatedTarget)) open = false }">
-        <select v-model="model" :class="native ? 'mt-1 block w-full rounded-lg border-border bg-inputBg px-3 py-2 text-primary' : 'sr-only'" :tabindex="native ? 0 : -1" :aria-label="label" :required="required" :disabled="disabled" @invalid.prevent="native ? undefined : focusTrigger()">
+        <select v-model="model" :class="native ? 'mt-1 block w-full rounded-lg border-border bg-inputBg px-3 py-2 text-primary' : 'sr-only'" :tabindex="native ? 0 : -1" :aria-label="label" :required="required" :disabled="disabled" @invalid="handleInvalid">
             <option value=""></option>
             <option v-if="modelValue && !selected" :value="modelValue.toUpperCase()">{{ modelValue }}</option>
             <option v-for="row in rows" :key="row.code" :value="row.code">{{ name(row) }}</option>
