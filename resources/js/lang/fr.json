@@ -54,6 +54,20 @@
     "aboutAccount": "Informations sur la suppression du compte"
   },
   "challenges": {
+    "wizard": {
+      "basics": "Présentation",
+      "goal": "Objectif",
+      "schedule": "Calendrier",
+      "audience": "Participation",
+      "back": "Retour",
+      "next": "Suivant"
+    },
+    "checkin_slots": {
+      "anytime": "À tout moment",
+      "morning": "Matin",
+      "midday": "Midi",
+      "evening": "Soir"
+    },
     "title": "Défis",
     "eyebrow": "Restez motivés ensemble",
     "intro": "Des objectifs quotidiens et hebdomadaires pour les amis, les équipes, les clubs ou toute la communauté.",

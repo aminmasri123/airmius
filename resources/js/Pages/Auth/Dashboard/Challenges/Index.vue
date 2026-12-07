@@ -19,6 +19,24 @@ const error = ref('')
 const challenges = ref([])
 const meta = ref({ sports: [], friends: [], clubs: [], teams: [], can_create_public: false })
 const showCreate = ref(false)
+const steps = ['basics', 'goal', 'schedule', 'audience']
+const step = ref(0)
+const furthestStep = ref(0)
+const editor = ref(null)
+
+function goToStep(next) {
+    if (saving.value || (next > step.value && !editor.value.reportValidity())) return
+    if (next < step.value && !editor.value.checkValidity()) furthestStep.value = step.value
+    step.value = next
+    furthestStep.value = Math.max(next, furthestStep.value)
+}
+
+function submitStep() {
+    if (saving.value) return
+    if (step.value < steps.length - 1) goToStep(step.value + 1)
+    else createChallenge()
+}
+
 const initialInviteApplied = ref(false)
 const filter = ref('all')
 const expanded = ref(null)
@@ -75,10 +93,14 @@ async function load() {
 }
 
 function resetForm() {
+    step.value = 0
+    furthestStep.value = 0
     Object.assign(form, { id: null, title: '', description: '', sport_id: '', visibility: 'invite_only', club_id: '', team_id: '', metric: 'steps', target_value: 10000, unit: t('challenges.units.steps'), frequency: 'daily', checkin_slots: ['anytime'], verification: 'manual', starts_on: today, ends_on: inThirtyDays, status: 'published', invitee_ids: [] })
 }
 
 function editChallenge(challenge) {
+    step.value = 0
+    furthestStep.value = 0
     Object.assign(form, {
         id: challenge.id,
         title: challenge.title || '',
@@ -207,7 +229,7 @@ onMounted(load)
                         <Link :href="route('auth.badges.index')" class="inline-flex items-center justify-center gap-2 rounded-2xl border border-border bg-card px-5 py-3 font-black text-primary hover:border-air-blue">
                             <i class="las la-medal"></i>{{ tx('challenges.actions.my_badges', 'Meine Badges') }}
                         </Link>
-                        <button class="inline-flex items-center justify-center gap-2 rounded-2xl bg-air-blue px-5 py-3 font-black text-on-accent shadow-lg shadow-air-blue/20" @click="showCreate = !showCreate">
+                        <button class="inline-flex items-center justify-center gap-2 rounded-2xl bg-air-blue px-5 py-3 font-black text-on-accent shadow-lg shadow-air-blue/20" :disabled="saving" @click="resetForm(); showCreate = !showCreate">
                             <i class="las" :class="showCreate ? 'la-times' : 'la-plus'"></i>{{ showCreate ? t('challenges.actions.close') : t('challenges.actions.create') }}
                         </button>
                     </div>
@@ -217,40 +239,61 @@ onMounted(load)
 
         <p v-if="error" class="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-semibold text-readable-red">{{ error }}</p>
 
-        <form v-if="showCreate" class="rounded-[28px] border border-border bg-card p-5 shadow-sm sm:p-7" @submit.prevent="createChallenge">
+        <form ref="editor" v-if="showCreate" class="rounded-[28px] border border-border bg-card p-5 shadow-sm sm:p-7" @submit.prevent="submitStep">
             <h2 class="text-xl font-black text-primary">{{ form.id ? tx('challenges.actions.edit', 'Bearbeiten') : t('challenges.form.title') }}</h2>
-            <div class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <label class="text-sm font-bold text-secondary xl:col-span-2">{{ t('challenges.fields.title') }}<input v-model="form.title" required maxlength="140" :placeholder="t('challenges.form.title_placeholder')" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
-                <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.visibility') }}<select v-model="form.visibility" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option v-for="item in visibilityOptions" :key="item" :value="item">{{ visibilityLabels[item] }}</option></select></label>
-                <label class="text-sm font-bold text-secondary">{{ tx('challenges.fields.status', 'Status') }}<select v-model="form.status" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="draft">{{ tx('challenges.states.draft', 'Entwurf') }}</option><option value="published">{{ t('challenges.actions.publish') }}</option></select></label>
+            <nav :aria-label="t('challenges.form.title')" class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <button v-for="(key, index) in steps" :key="key" type="button" :disabled="saving || index > furthestStep"
+                    :aria-current="index === step ? 'step' : undefined"
+                    class="flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-start text-sm font-bold disabled:opacity-60"
+                    :class="index === step ? 'border-air-blue bg-air-blue/10 text-primary' : 'border-border text-secondary'"
+                    @click="goToStep(index)">
+                    <span>{{ index + 1 }}</span>{{ t('challenges.wizard.' + key) }}
+                </button>
+            </nav>
+            <div v-if="step === 0" class="mt-6 grid gap-4 sm:grid-cols-2">
+                <label class="text-sm font-bold text-secondary sm:col-span-2">{{ t('challenges.fields.title') }}<input v-model="form.title" required maxlength="140" :placeholder="t('challenges.form.title_placeholder')" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
+                <label class="text-sm font-bold text-secondary sm:col-span-2">{{ t('challenges.fields.description') }}<textarea v-model="form.description" rows="3" maxlength="3000" :placeholder="t('challenges.form.description_placeholder')" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"></textarea></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.sport') }}<select v-model="form.sport_id" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="">{{ t('challenges.form.all_sports') }}</option><option v-for="sport in meta.sports" :key="sport.id" :value="sport.id">{{ sport.name }}</option></select></label>
-                <label v-if="form.visibility === 'club'" class="text-sm font-bold text-secondary">{{ t('challenges.fields.club') }}<select v-model="form.club_id" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="">{{ t('challenges.actions.select') }}</option><option v-for="club in creatableClubs" :key="club.id" :value="club.id">{{ club.name }}</option></select></label>
-                <label v-if="form.visibility === 'team'" class="text-sm font-bold text-secondary">{{ t('challenges.fields.team') }}<select v-model="form.team_id" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="">{{ t('challenges.actions.select') }}</option><option v-for="team in creatableTeams" :key="team.id" :value="team.id">{{ team.name }}</option></select></label>
+            </div>
+            <div v-if="step === 1" class="mt-6 grid gap-4 sm:grid-cols-2">
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.metric') }}<select v-model="form.metric" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" @change="metricChanged"><option v-for="(label, key) in metricLabels" :key="key" :value="key">{{ label }}</option></select></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.target') }}<input v-model.number="form.target_value" type="number" min="0.01" step="0.01" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.unit') }}<input v-model="form.unit" maxlength="24" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
+                <label class="text-sm font-bold text-secondary">{{ tx('challenges.fields.verification', 'Verifizierung') }}<select v-model="form.verification" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="manual">{{ tx('challenges.verification.manual', 'Manuell') }}</option><option value="automatic">{{ tx('challenges.verification.automatic', 'Automatisch') }}</option></select></label>
+            </div>
+            <div v-if="step === 2" class="mt-6 grid gap-4 sm:grid-cols-2">
+                <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.start') }}<input v-model="form.starts_on" type="date" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
+                <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.end') }}<input v-model="form.ends_on" :min="form.starts_on" type="date" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.frequency') }}<select v-model="form.frequency" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option v-for="(label, key) in frequencyLabels" :key="key" :value="key">{{ label }}</option></select></label>
                 <fieldset v-if="form.frequency === 'daily'" class="text-sm font-bold text-secondary">
                     <legend>{{ tx('challenges.fields.checkin_slots', 'Check-in-Zeitfenster') }}</legend>
                     <div class="mt-2 grid grid-cols-2 gap-2 rounded-xl border border-border bg-inputBg p-3">
                         <label v-for="slot in ['anytime', 'morning', 'midday', 'evening']" :key="slot" class="flex items-center gap-2 text-xs font-semibold text-primary">
-                            <input v-model="form.checkin_slots" type="checkbox" :value="slot" class="rounded border-border text-readable-accent" />
+                            <input v-model="form.checkin_slots" :required="form.checkin_slots.length === 0" type="checkbox" :value="slot" class="rounded border-border text-readable-accent" />
                             {{ tx(`challenges.checkin_slots.${slot}`, slot) }}
                         </label>
                     </div>
                 </fieldset>
-                <label class="text-sm font-bold text-secondary">{{ tx('challenges.fields.verification', 'Verifizierung') }}<select v-model="form.verification" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="manual">{{ tx('challenges.verification.manual', 'Manuell') }}</option><option value="automatic">{{ tx('challenges.verification.automatic', 'Automatisch') }}</option></select></label>
-                <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.start') }}<input v-model="form.starts_on" type="date" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
-                <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.end') }}<input v-model="form.ends_on" type="date" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
-                <label class="text-sm font-bold text-secondary xl:col-span-2">{{ t('challenges.fields.description') }}<textarea v-model="form.description" rows="3" maxlength="3000" :placeholder="t('challenges.form.description_placeholder')" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"></textarea></label>
             </div>
-            <div v-if="meta.friends?.length" class="mt-5">
+            <div v-if="step === 3" class="mt-6 grid gap-4 sm:grid-cols-2">
+                <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.visibility') }}<select v-model="form.visibility" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option v-for="item in visibilityOptions" :key="item" :value="item">{{ visibilityLabels[item] }}</option></select></label>
+                <label v-if="form.visibility === 'club'" class="text-sm font-bold text-secondary">{{ t('challenges.fields.club') }}<select v-model="form.club_id" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="">{{ t('challenges.actions.select') }}</option><option v-for="club in creatableClubs" :key="club.id" :value="club.id">{{ club.name }}</option></select></label>
+                <label v-if="form.visibility === 'team'" class="text-sm font-bold text-secondary">{{ t('challenges.fields.team') }}<select v-model="form.team_id" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="">{{ t('challenges.actions.select') }}</option><option v-for="team in creatableTeams" :key="team.id" :value="team.id">{{ team.name }}</option></select></label>
+                <label class="text-sm font-bold text-secondary">{{ tx('challenges.fields.status', 'Status') }}<select v-model="form.status" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="draft">{{ tx('challenges.states.draft', 'Entwurf') }}</option><option value="published">{{ t('challenges.actions.publish') }}</option></select></label>
+            </div>
+            <div v-if="step === 3 && meta.friends?.length" class="mt-5">
                 <p class="text-sm font-black text-primary">{{ t('challenges.form.invite_friends') }}</p>
                 <div class="mt-2 flex flex-wrap gap-2">
                     <label v-for="friend in meta.friends" :key="friend.id" class="flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm text-secondary"><input v-model="form.invitee_ids" type="checkbox" :value="friend.id" class="rounded border-border text-readable-accent" />{{ friend.name }}</label>
                 </div>
             </div>
-            <div class="mt-6 flex justify-end gap-3"><button type="button" class="rounded-2xl border border-border px-6 py-3 font-black text-secondary" @click="showCreate = false; resetForm()">{{ t('challenges.actions.close') }}</button><button :disabled="saving" class="rounded-2xl bg-air-blue px-6 py-3 font-black text-on-accent disabled:opacity-50">{{ saving ? t('challenges.actions.publishing') : (form.status === 'draft' ? tx('challenges.states.draft', 'Entwurf') : t('challenges.actions.publish')) }}</button></div>
+            <div class="mt-6 flex justify-between gap-3 border-t border-border pt-4">
+                <button type="button" :disabled="saving" class="rounded-xl border border-border px-4 py-3 font-semibold text-secondary"
+                    @click="step ? goToStep(step - 1) : (showCreate = false)">{{ step ? t('challenges.wizard.back') : t('challenges.actions.close') }}</button>
+                <button type="submit" :disabled="saving" class="rounded-xl bg-air-blue px-5 py-3 font-bold text-on-accent disabled:opacity-50">
+                    {{ step < steps.length - 1 ? t('challenges.wizard.next') : saving ? t('challenges.actions.publishing') : form.status === 'draft' ? tx('challenges.states.draft', 'Entwurf') : t('challenges.actions.publish') }}
+                </button>
+            </div>
         </form>
 
         <div class="flex gap-2 overflow-x-auto pb-1">
