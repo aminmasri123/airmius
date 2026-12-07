@@ -35,6 +35,24 @@ class SportMatchingFeatureTest extends TestCase
                 ->has('matchings.data', 0));
     }
 
+    public function test_web_creation_page_saves_offer_details_and_returns_to_matching_overview(): void
+    {
+        $user = User::factory()->create();
+        $sport = Sport::query()->create(['name' => 'Padel', 'slug' => 'padel', 'category' => 'racket', 'is_active' => true]);
+        $this->actingAs($user)->get(route('auth.sport-matching.create', ['mode' => 'team']))
+            ->assertInertia(fn (Assert $page) => $page->where('creating', true)->where('filters.mode', 'team'));
+        $this->post(route('auth.sport-matching.store'), [
+            'mode' => 'partner', 'sport_id' => $sport->id, 'title' => 'Padel am Samstag',
+            'city' => 'Saarbrücken', 'postal_code' => '66111', 'address' => 'Sportstraße 1',
+            'location_name' => 'Halle', 'country_code' => 'DE', 'radius_km' => 50,
+            'starts_at' => now()->addDay()->toIso8601String(), 'participants_needed' => 1,
+            'skill_level' => 'all',
+        ])->assertRedirect(route('auth.sport-matching.index', ['mode' => 'partner']));
+        $this->assertDatabaseHas('sport_matchings', [
+            'user_id' => $user->id, 'title' => 'Padel am Samstag', 'address' => 'Sportstraße 1', 'radius_km' => 50,
+        ]);
+    }
+
     public function test_people_can_find_sport_partners_across_cities_and_sports(): void
     {
         $owner = User::factory()->create();
