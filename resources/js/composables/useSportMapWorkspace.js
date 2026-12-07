@@ -369,6 +369,36 @@ export function useSportMapWorkspace(props) {
 
         return (selectedRoute.value?.waypoints || []).filter(isValidMapCoordinate)
     })
+
+    const syncDraftRouteMetrics = (geometryPoints) => {
+        const points = anchorRouteLinePoints(geometryPoints, cleanedWaypoints())
+            .filter(isValidMapCoordinate)
+
+        if (points.length < 2) return
+
+        const previousDistance = Number(routeForm.distance_meters) || 0
+        const previousDuration = Number(routeForm.estimated_duration_seconds) || 0
+        const nextDistance = distanceMeters(points)
+
+        draftRouteGeometryPoints.value = points
+        routeForm.route_geometry = {
+            type: 'LineString',
+            coordinates: points.map((point) => [Number(point.longitude), Number(point.latitude)]),
+        }
+        routeForm.distance_meters = nextDistance
+        routeForm.estimated_duration_seconds = previousDistance > 0 && previousDuration > 0
+            ? Math.max(1, Math.round(previousDuration * (nextDistance / previousDistance)))
+            : null
+        routeForm.navigation_cues = []
+        routeForm.metrics = {
+            ...(routeForm.metrics || {}),
+            calculation: 'airmius_haversine_estimate',
+            routing_provider: 'local',
+            routing_status: 'estimated',
+            geometry_point_count: points.length,
+        }
+    }
+
     const activeTrackPoints = computed(() => (trackingPoints.value.length ? trackingPoints.value : (props.tracks[0]?.track_points || [])).filter(isValidMapCoordinate))
     const visibleTrackPoints = computed(() => activeTab.value === 'tracks' ? activeTrackPoints.value : [])
     const mapPoints = computed(() => [
@@ -1468,9 +1498,10 @@ export function useSportMapWorkspace(props) {
                     }
                 })
 
-                draftRouteGeometryPoints.value = baseGeometry.map((geometryPoint, index) => (
+                const nextGeometry = baseGeometry.map((geometryPoint, index) => (
                     index === nearestIndex ? { ...geometryPoint, ...coordinate } : geometryPoint
                 ))
+                syncDraftRouteMetrics(nextGeometry)
             }
         } else if (point.source === 'generator_draft' && generatedRoutePoints.value[point.sourceIndex]) {
             generatedRoutePoints.value[point.sourceIndex].latitude = coordinate.latitude.toFixed(7)
