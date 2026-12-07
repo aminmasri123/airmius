@@ -5993,7 +5993,7 @@
     },
     "form": {
       "eyebrow": "بحث جديد",
-      "edit_title": "تعديل العرض الرياضي",
+      "edit_title": "تعديل العرض",
       "wizard": {
         "search": "البحث",
         "location": "مكان اللقاء",
@@ -6032,7 +6032,7 @@
       "cancel": "إلغاء",
       "publishing": "جارٍ النشر …",
       "submit": "إنشاء",
-      "save_changes": "حفظ التغييرات"
+      "save_changes": "حفظ"
     },
     "application_status": {
       "pending": "الطلب قيد الانتظار",
