@@ -6127,6 +6127,7 @@
     },
     "form": {
       "eyebrow": "New search",
+      "edit_title": "Edit sports offer",
       "wizard": {
         "search": "Search",
         "location": "Meeting place",
@@ -6164,7 +6165,8 @@
       "privacy": "Your search remains protected until contact is made.",
       "cancel": "Cancel",
       "publishing": "Publishing …",
-      "submit": "Create"
+      "submit": "Create",
+      "save_changes": "Save changes"
     },
     "application_status": {
       "pending": "Request pending",
@@ -6196,6 +6198,9 @@
       "accept": "Accept",
       "decline": "Decline",
       "close_search": "Close search",
+      "edit": "Edit",
+      "delete": "Delete",
+      "delete_confirm": "Delete this sports offer?",
       "choose_team": "Choose team",
       "message_placeholder": "Short message (optional)",
       "send_interest": "Send interest",

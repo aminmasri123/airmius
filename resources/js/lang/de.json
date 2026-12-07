@@ -6127,6 +6127,7 @@
     },
     "form": {
       "eyebrow": "Neue Suche",
+      "edit_title": "Sportangebot bearbeiten",
       "wizard": {
         "search": "Suche",
         "location": "Treffpunkt",
@@ -6164,7 +6165,8 @@
       "privacy": "Deine Suche bleibt bis zur Kontaktaufnahme geschützt.",
       "cancel": "Abbrechen",
       "publishing": "Wird veröffentlicht …",
-      "submit": "Erstellen"
+      "submit": "Erstellen",
+      "save_changes": "Änderungen speichern"
     },
     "application_status": {
       "pending": "Anfrage ausstehend",
@@ -6196,6 +6198,9 @@
       "accept": "Annehmen",
       "decline": "Ablehnen",
       "close_search": "Suche schließen",
+      "edit": "Bearbeiten",
+      "delete": "Löschen",
+      "delete_confirm": "Dieses Sportangebot wirklich löschen?",
       "choose_team": "Team auswählen",
       "message_placeholder": "Kurze Nachricht (optional)",
       "send_interest": "Interesse senden",

@@ -5993,6 +5993,7 @@
     },
     "form": {
       "eyebrow": "بحث جديد",
+      "edit_title": "تعديل العرض الرياضي",
       "wizard": {
         "search": "البحث",
         "location": "مكان اللقاء",
@@ -6030,7 +6031,8 @@
       "privacy": "يبقى بحثك محمياً حتى بدء التواصل.",
       "cancel": "إلغاء",
       "publishing": "جارٍ النشر …",
-      "submit": "إنشاء"
+      "submit": "إنشاء",
+      "save_changes": "حفظ التغييرات"
     },
     "application_status": {
       "pending": "الطلب قيد الانتظار",
@@ -6062,6 +6064,9 @@
       "accept": "قبول",
       "decline": "رفض",
       "close_search": "إغلاق البحث",
+      "edit": "تعديل",
+      "delete": "حذف",
+      "delete_confirm": "هل تريد حذف هذا العرض الرياضي؟",
       "choose_team": "اختيار فريق",
       "message_placeholder": "رسالة قصيرة (اختياري)",
       "send_interest": "إرسال الاهتمام",

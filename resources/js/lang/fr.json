@@ -6093,6 +6093,7 @@
     },
     "form": {
       "eyebrow": "Nouvelle recherche",
+      "edit_title": "Modifier l'offre sportive",
       "wizard": {
         "search": "Recherche",
         "location": "Rendez-vous",
@@ -6130,7 +6131,8 @@
       "privacy": "Votre recherche reste protégée jusqu’à la prise de contact.",
       "cancel": "Annuler",
       "publishing": "Publication …",
-      "submit": "Créer"
+      "submit": "Créer",
+      "save_changes": "Enregistrer les modifications"
     },
     "application_status": {
       "pending": "Demande en attente",
@@ -6162,6 +6164,9 @@
       "accept": "Accepter",
       "decline": "Refuser",
       "close_search": "Fermer la recherche",
+      "edit": "Modifier",
+      "delete": "Supprimer",
+      "delete_confirm": "Supprimer cette offre sportive ?",
       "choose_team": "Choisir une équipe",
       "message_placeholder": "Court message (facultatif)",
       "send_interest": "Envoyer mon intérêt",
