@@ -22,6 +22,7 @@ const props = defineProps({
 const tab = ref(props.filters?.mode || 'partner')
 const view = ref(props.filters?.view || 'list')
 const filterLocation = ref(props.filters?.location || props.filters?.city || '')
+const filterPostalCode = ref(props.filters?.postal_code || '')
 const filterLatitude = ref(props.filters?.latitude || null)
 const filterLongitude = ref(props.filters?.longitude || null)
 const locationError = ref(false)
@@ -102,11 +103,12 @@ const formatLocation = (matching) => {
 const switchTab = (mode) => {
     tab.value = mode
     form.mode = mode
-    router.get(route('auth.sport-matching.index'), { mode, location: filterLocation.value, sport_id: filterSport.value, ...searchCoordinates(), skill_level: filterSkill.value, view: view.value }, { preserveState: true })
+    router.get(route('auth.sport-matching.index'), { mode, location: filterLocation.value, postal_code: filterPostalCode.value, sport_id: filterSport.value, ...searchCoordinates(), skill_level: filterSkill.value, view: view.value }, { preserveState: true })
 }
 const search = () => router.get(route('auth.sport-matching.index'), {
     mode: tab.value,
     location: filterLocation.value || undefined,
+    postal_code: filterPostalCode.value || undefined,
     sport_id: filterSport.value || undefined,
     ...searchCoordinates(),
     skill_level: filterSkill.value || undefined,
@@ -117,6 +119,7 @@ const switchView = (nextView) => {
     router.get(route('auth.sport-matching.index'), {
         mode: tab.value,
         location: filterLocation.value || undefined,
+        postal_code: filterPostalCode.value || undefined,
         sport_id: filterSport.value || undefined,
         ...searchCoordinates(),
         skill_level: filterSkill.value || undefined,
@@ -240,8 +243,9 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                     <button type="button" role="tab" :aria-selected="view === 'list'" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black transition" :class="view === 'list' ? 'bg-card text-primary shadow-sm' : 'text-secondary hover:text-primary'" @click="switchView('list')"><i class="las la-list"></i> {{ t('sport_matching.views.list') }}</button>
                 </div>
             </div>
-            <div class="mt-4 grid gap-2 lg:grid-cols-[minmax(210px,1.1fr)_minmax(220px,1fr)_170px_170px_auto]">
+            <div class="mt-4 grid gap-2 lg:grid-cols-[minmax(180px,1fr)_minmax(140px,.7fr)_minmax(220px,1fr)_170px_170px_auto]">
                 <label class="group relative"><span class="sr-only">{{ t('sport_matching.filters.location_label') }}</span><i class="las la-map-marker absolute start-3 top-1/2 -translate-y-1/2 text-lg text-readable-accent"></i><input v-model="filterLocation" @input="filterLatitude = null; filterLongitude = null" class="h-12 w-full rounded-2xl border-border bg-inputBg ps-10 text-sm text-primary placeholder-secondary transition focus:border-air-blue focus:ring-4 focus:ring-air-blue/10" :placeholder="t('sport_matching.filters.location_placeholder')" /></label>
+                <input v-model="filterPostalCode" class="h-12 w-full rounded-2xl border-border bg-inputBg px-3 text-sm text-primary placeholder-secondary" :placeholder="t('sport_matching.form.postal_code_placeholder')" :aria-label="t('sport_matching.form.postal_code')" />
                 <SearchableSelect v-model="filterSport" input-id="sport-matching-filter-sport" :aria-label="t('sport_matching.form.sport')" :options="sports" value-key="id" :allow-custom="false" :placeholder="t('sport_matching.filters.sport_placeholder')" :empty-text="t('sport_matching.filters.sport_empty')" />
                 <button type="button" class="h-12 rounded-2xl border border-border px-3 text-sm font-bold text-primary" @click="useSearchLocation">{{ filterLatitude == null ? t('sport_matching.use_location') : t('sport_matching.location_selected') }}</button>
                 <label v-if="filterLatitude != null" for="sport-matching-filter-radius" class="sr-only">{{ t('sport_matching.form.radius') }}</label>

@@ -21,6 +21,7 @@ class SportMatchingController extends Controller
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'radius_km' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'postal_code' => ['nullable', 'string', 'max:20'],
         ]);
         $hasCoordinates = isset($coordinates['latitude'], $coordinates['longitude']);
         $latitude = (float) ($coordinates['latitude'] ?? 0);
@@ -56,6 +57,7 @@ class SportMatchingController extends Controller
                         ->orWhere('location_name', 'like', '%'.$value.'%');
                 });
             })
+            ->when($request->input('postal_code'), fn ($q, $value) => $q->where('postal_code', 'like', '%'.$value.'%'))
             ->when($hasCoordinates, fn ($q) => $q->whereNotNull('latitude')->whereNotNull('longitude')
                 ->whereRaw($distance.' <= ?', [$latitude, $longitude, $latitude, (int) ($coordinates['radius_km'] ?? 25)])
                 ->orderByRaw($distance.' asc', [$latitude, $longitude, $latitude]))
@@ -70,7 +72,7 @@ class SportMatchingController extends Controller
             'sports' => Sport::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'slug']),
             'teams' => Team::query()->whereHas('users', fn ($q) => $q->where('users.id', $request->user()->id))
                 ->orderBy('name')->get(['id', 'name', 'sport_type']),
-            'filters' => $request->only(['mode', 'sport_id', 'location', 'city', 'radius_km', 'latitude', 'longitude', 'skill_level', 'status', 'view']),
+            'filters' => $request->only(['mode', 'sport_id', 'location', 'city', 'postal_code', 'radius_km', 'latitude', 'longitude', 'skill_level', 'status', 'view']),
             'skillLevels' => SportMatching::SKILL_LEVELS,
         ]);
     }

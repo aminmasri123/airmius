@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { Head, Link } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import challengeArabicLocalization from '@/i18n/challengeArabicLocalization.json'
 import { useI18n } from 'vue-i18n'
@@ -33,7 +33,7 @@ const inThirtyDays = new Date(Date.now() + 29 * 86400000).toISOString().slice(0,
 const form = reactive({
     id: null,
     title: '', description: '', sport_id: '', visibility: 'invite_only', club_id: '', team_id: '',
-    metric: 'steps', target_value: 10000, unit: t('challenges.units.steps'), frequency: 'daily', verification: 'manual',
+    metric: 'steps', target_value: 10000, unit: t('challenges.units.steps'), frequency: 'daily', checkin_slots: ['anytime'], verification: 'manual',
     starts_on: today, ends_on: inThirtyDays, status: 'published', invitee_ids: [],
 })
 
@@ -75,7 +75,7 @@ async function load() {
 }
 
 function resetForm() {
-    Object.assign(form, { id: null, title: '', description: '', sport_id: '', visibility: 'invite_only', club_id: '', team_id: '', metric: 'steps', target_value: 10000, unit: t('challenges.units.steps'), frequency: 'daily', verification: 'manual', starts_on: today, ends_on: inThirtyDays, status: 'published', invitee_ids: [] })
+    Object.assign(form, { id: null, title: '', description: '', sport_id: '', visibility: 'invite_only', club_id: '', team_id: '', metric: 'steps', target_value: 10000, unit: t('challenges.units.steps'), frequency: 'daily', checkin_slots: ['anytime'], verification: 'manual', starts_on: today, ends_on: inThirtyDays, status: 'published', invitee_ids: [] })
 }
 
 function editChallenge(challenge) {
@@ -91,6 +91,7 @@ function editChallenge(challenge) {
         target_value: challenge.target_value || 1,
         unit: challenge.unit || '',
         frequency: challenge.frequency || 'daily',
+        checkin_slots: challenge.checkin_slots?.length ? [...challenge.checkin_slots] : ['anytime'],
         verification: challenge.verification || 'manual',
         starts_on: challenge.starts_on || today,
         ends_on: challenge.ends_on || inThirtyDays,
@@ -117,6 +118,7 @@ async function createChallenge() {
             sport_id: form.sport_id || null,
             club_id: form.visibility === 'club' ? Number(form.club_id) : null,
             team_id: form.visibility === 'team' ? Number(form.team_id) : null,
+            checkin_slots: form.frequency === 'daily' && form.checkin_slots.length ? form.checkin_slots : ['anytime'],
             invitee_ids: form.invitee_ids.map(Number),
         }
         if (form.id) await window.axios.put(`/api/v1/challenges/${form.id}`, payload)
@@ -201,9 +203,14 @@ onMounted(load)
                         <h1 class="mt-2 text-4xl font-black tracking-tight text-primary">{{ t('challenges.title') }}</h1>
                         <p class="mt-3 max-w-2xl text-sm leading-6 text-secondary">{{ t('challenges.intro') }}</p>
                     </div>
-                    <button class="inline-flex items-center justify-center gap-2 rounded-2xl bg-air-blue px-5 py-3 font-black text-on-accent shadow-lg shadow-air-blue/20" @click="showCreate = !showCreate">
-                        <i class="las" :class="showCreate ? 'la-times' : 'la-plus'"></i>{{ showCreate ? t('challenges.actions.close') : t('challenges.actions.create') }}
-                    </button>
+                    <div class="flex flex-wrap gap-2">
+                        <Link :href="route('auth.badges.index')" class="inline-flex items-center justify-center gap-2 rounded-2xl border border-border bg-card px-5 py-3 font-black text-primary hover:border-air-blue">
+                            <i class="las la-medal"></i>{{ tx('challenges.actions.my_badges', 'Meine Badges') }}
+                        </Link>
+                        <button class="inline-flex items-center justify-center gap-2 rounded-2xl bg-air-blue px-5 py-3 font-black text-on-accent shadow-lg shadow-air-blue/20" @click="showCreate = !showCreate">
+                            <i class="las" :class="showCreate ? 'la-times' : 'la-plus'"></i>{{ showCreate ? t('challenges.actions.close') : t('challenges.actions.create') }}
+                        </button>
+                    </div>
                 </div>
             </div>
         </section>
@@ -223,6 +230,16 @@ onMounted(load)
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.target') }}<input v-model.number="form.target_value" type="number" min="0.01" step="0.01" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.unit') }}<input v-model="form.unit" maxlength="24" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.frequency') }}<select v-model="form.frequency" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option v-for="(label, key) in frequencyLabels" :key="key" :value="key">{{ label }}</option></select></label>
+                <fieldset v-if="form.frequency === 'daily'" class="text-sm font-bold text-secondary">
+                    <legend>{{ tx('challenges.fields.checkin_slots', 'Check-in-Zeitfenster') }}</legend>
+                    <div class="mt-2 grid grid-cols-2 gap-2 rounded-xl border border-border bg-inputBg p-3">
+                        <label v-for="slot in ['anytime', 'morning', 'midday', 'evening']" :key="slot" class="flex items-center gap-2 text-xs font-semibold text-primary">
+                            <input v-model="form.checkin_slots" type="checkbox" :value="slot" class="rounded border-border text-readable-accent" />
+                            {{ tx(`challenges.checkin_slots.${slot}`, slot) }}
+                        </label>
+                    </div>
+                </fieldset>
+                <label class="text-sm font-bold text-secondary">{{ tx('challenges.fields.verification', 'Verifizierung') }}<select v-model="form.verification" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="manual">{{ tx('challenges.verification.manual', 'Manuell') }}</option><option value="automatic">{{ tx('challenges.verification.automatic', 'Automatisch') }}</option></select></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.start') }}<input v-model="form.starts_on" type="date" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.end') }}<input v-model="form.ends_on" type="date" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
                 <label class="text-sm font-bold text-secondary xl:col-span-2">{{ t('challenges.fields.description') }}<textarea v-model="form.description" rows="3" maxlength="3000" :placeholder="t('challenges.form.description_placeholder')" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"></textarea></label>
