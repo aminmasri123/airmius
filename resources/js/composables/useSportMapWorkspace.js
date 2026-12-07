@@ -360,10 +360,10 @@ export function useSportMapWorkspace(props) {
 
         const formPoints = cleanedWaypoints()
 
-        if (formPoints.length >= 2) {
+        if (formPoints.length >= 1) {
             return draftRouteGeometryPoints.value.length >= 2
                 ? anchorRouteLinePoints(draftRouteGeometryPoints.value, formPoints)
-                : formPoints
+                : formPoints.length >= 2 ? formPoints : routeGeometryPoints.value
         }
         if (routeGeometryPoints.value.length >= 2) return anchorRouteLinePoints(routeGeometryPoints.value, selectedRoute.value?.waypoints || [])
 
@@ -1446,9 +1446,32 @@ export function useSportMapWorkspace(props) {
         const { point } = mapPointDrag
 
         if (point.source === 'route_draft' && waypointRows.value[point.sourceIndex]) {
+            const previousCoordinate = {
+                latitude: Number(waypointRows.value[point.sourceIndex].latitude),
+                longitude: Number(waypointRows.value[point.sourceIndex].longitude),
+            }
             waypointRows.value[point.sourceIndex].latitude = coordinate.latitude.toFixed(7)
             waypointRows.value[point.sourceIndex].longitude = coordinate.longitude.toFixed(7)
-            draftRouteGeometryPoints.value = []
+            const baseGeometry = routeGeometryPoints.value.length >= 2
+                ? routeGeometryPoints.value
+                : draftRouteGeometryPoints.value
+
+            if (baseGeometry.length >= 2) {
+                let nearestIndex = 0
+                let nearestDistance = Number.POSITIVE_INFINITY
+
+                baseGeometry.forEach((geometryPoint, index) => {
+                    const distance = haversine(previousCoordinate, geometryPoint)
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance
+                        nearestIndex = index
+                    }
+                })
+
+                draftRouteGeometryPoints.value = baseGeometry.map((geometryPoint, index) => (
+                    index === nearestIndex ? { ...geometryPoint, ...coordinate } : geometryPoint
+                ))
+            }
         } else if (point.source === 'generator_draft' && generatedRoutePoints.value[point.sourceIndex]) {
             generatedRoutePoints.value[point.sourceIndex].latitude = coordinate.latitude.toFixed(7)
             generatedRoutePoints.value[point.sourceIndex].longitude = coordinate.longitude.toFixed(7)
