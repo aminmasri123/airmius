@@ -55,7 +55,9 @@ onMounted(() => {
 })
 const isAuthed = computed(() => Boolean(page.props.auth?.user))
 const canUseLearningRoom = computed(() => props.canUseLearningRoom || (isAuthed.value && (props.enrollment || page.props.auth?.user?.id === props.course.tutor?.id)))
-const canOpenSelectedLesson = computed(() => (canUseLearningRoom.value || Boolean(selectedLesson.value?.is_preview)) && !selectedLesson.value?.locked)
+// Drip-locked lessons must stay closed even when the learner already has course access.
+// This keeps the web client aligned with the API's access checks and the mobile flow.
+const canOpenSelectedLesson = computed(() => (canUseLearningRoom.value || Boolean(selectedLesson.value?.is_preview)) && !selectedLesson.value?.locked && !selectedLesson.value?.drip_locked)
 const canTrackSelectedLesson = computed(() => canUseLearningRoom.value && Boolean(props.enrollment) && Boolean(selectedLesson.value))
 const isPaidCourse = computed(() => !props.course.is_free)
 const completionRequirements = computed(() => {
@@ -239,6 +241,8 @@ const finishVideoProgress = (event) => {
 }
 
 const submitQuiz = (quiz) => {
+    if (quiz.locked || quiz.attempt?.passed) return
+
     router.post(route('auth.learning.quizzes.attempts.store', [props.course.id, quiz.id]), {
         answers: quizAnswers.value[String(quiz.id)] || {},
         quiz_revision: quiz.revision,
@@ -654,8 +658,8 @@ onMounted(async () => {
                                     <p v-if="quiz.attempt?.review_status==='pending'" role="status" class="text-readable-amber">{{ ax('pending_review') }}</p>
                                     <p v-if="quiz.attempt?.feedback" class="text-sm">{{ quiz.attempt.feedback }}</p>
                                 </div>
-                                <button type="submit" :disabled="quiz.locked" class="mt-4 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-60">
-                                    {{ t('Quiz abgeben') }}
+                                <button type="submit" :disabled="quiz.locked || quiz.attempt?.passed" class="mt-4 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-60">
+                                    {{ quiz.attempt?.passed ? t('Quiz bestanden') : t('Quiz abgeben') }}
                                 </button>
                             </form>
                         </div>

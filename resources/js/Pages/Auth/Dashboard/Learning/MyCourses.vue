@@ -18,6 +18,12 @@ const { t, locale } = useI18n()
 const ex = key => learningText(locale.value,key)
 const view=ref('active'), target=ref(null), busy=ref(false), actionError=ref('')
 const visibleEnrollments=computed(()=>props.enrollments.filter(e=>view.value==='hidden'?Boolean(e.hidden_at):!e.hidden_at && (view.value==='active'?e.status==='active':view.value==='left'?e.status==='left':!['active','left'].includes(e.status))))
+const activeCount = computed(() => props.enrollments.filter(e => e.status === 'active' && !e.hidden_at).length)
+const completedCount = computed(() => props.enrollments.filter(e => e.completed_at).length)
+const averageProgress = computed(() => {
+    if (!props.enrollments.length) return 0
+    return Math.round(props.enrollments.reduce((sum, enrollment) => sum + Number(enrollment.progress_percent || 0), 0) / props.enrollments.length)
+})
 const ask=(enrollment,action)=>{actionError.value='';target.value={id:enrollment.id,title:enrollment.course.title,action}}
 const confirm=()=>router.put(route('auth.learning.enrollments.participation',target.value.id),{action:target.value.action},{preserveScroll:true,onStart:()=>busy.value=true,onFinish:()=>busy.value=false,onSuccess:()=>target.value=null,onError:errors=>actionError.value=Object.values(errors).join(' ')})
 const continueUrl = enrollment => enrollment.next_lesson
@@ -46,6 +52,11 @@ const formatDate = (value) => value
             <Link :href="route('auth.learning.creator.index')" class="mt-3 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold">{{ creatorLabel }}</Link>
             <Link :href="route('guest.e-learning')" class="mt-3 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold">{{ ex('discover') }}</Link>
             <p class="mt-2 text-sm text-secondary">{{ tx('Alle freigeschalteten Kurse, Fortschritte und Zertifikate an einem Ort.') }}</p>
+            <div class="mt-5 grid gap-3 sm:grid-cols-3">
+                <div class="rounded-xl border border-border bg-bg p-4"><p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('Aktive Kurse') }}</p><p class="mt-1 text-2xl font-black text-primary">{{ activeCount }}</p></div>
+                <div class="rounded-xl border border-border bg-bg p-4"><p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('Durchschnittlicher Fortschritt') }}</p><p class="mt-1 text-2xl font-black text-primary">{{ averageProgress }}%</p></div>
+                <div class="rounded-xl border border-border bg-bg p-4"><p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('Abgeschlossen') }}</p><p class="mt-1 text-2xl font-black text-primary">{{ completedCount }}</p></div>
+            </div>
             <div class="mt-4 flex flex-wrap gap-2"><button v-for="item in ['active','left','hidden','history']" :key="item" type="button" :aria-pressed="view===item" class="rounded-lg border border-border px-3 py-2" :class="view===item?'bg-muted font-bold':''" @click="view=item">{{ ex(item) }}</button></div>
         </section>
 

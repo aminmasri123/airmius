@@ -10,5 +10,24 @@ const payload=reactive({body:'',attachment_url:'',answers:{}})
 watch(()=>[props.assignment.id,props.assignment.revision],()=>Object.assign(payload,{body:props.assignment.submission?.body||'',attachment_url:props.assignment.submission?.attachment_url||'',answers:props.assignment.submission?.answers||{}}),{immediate:true})
 </script>
 <template>
-    <article :id="`assignment-${assignment.id}`" class="rounded-lg border border-border bg-bg p-4"><h3 class="font-semibold">{{ assignment.title }}</h3><p class="mt-2 whitespace-pre-wrap text-sm">{{ assignment.instructions }}</p><p v-if="assignment.submission" class="mt-2 text-sm">{{ assignment.submission.status }} · {{ assignment.submission.feedback }}</p><form v-if="canSubmit && !assignment.locked" class="mt-4 grid gap-4" @submit.prevent="$emit('submit',{...payload,assignment_revision:assignment.revision})"><LearningAssessmentAnswers v-model="payload.answers" :questions="assignment.questions||[]"/><textarea v-if="!assignment.questions?.length" v-model="payload.body" rows="4" maxlength="10000" :aria-label="t('answer_placeholder')" class="rounded-lg border-border bg-inputBg"/><input v-if="assignment.grading_mode!=='automatic'" v-model="payload.attachment_url" type="url" maxlength="500" placeholder="https://" :aria-label="t('image')" class="rounded-lg border-border bg-inputBg"><button type="submit" class="justify-self-start rounded-lg bg-buttonPrimary px-4 py-2 text-buttonTextPrimary">{{ t('submit') }}</button></form></article>
+    <article :id="`assignment-${assignment.id}`" class="rounded-lg border border-border bg-bg p-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h3 class="font-semibold">{{ assignment.title }}</h3>
+                <p class="mt-2 whitespace-pre-wrap text-sm">{{ assignment.instructions }}</p>
+            </div>
+            <span v-if="assignment.submission" class="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{{ assignment.submission.status }}</span>
+        </div>
+        <p v-if="assignment.submission?.feedback" class="mt-3 rounded-lg border border-border bg-card p-3 text-sm">{{ assignment.submission.feedback }}</p>
+        <form v-if="canSubmit && !assignment.locked" class="mt-4 grid gap-4" @submit.prevent="$emit('submit',{...payload,assignment_revision:assignment.revision})">
+            <LearningAssessmentAnswers v-model="payload.answers" :questions="assignment.questions||[]"/>
+            <textarea v-if="!assignment.questions?.length" v-model="payload.body" rows="4" maxlength="10000" :aria-label="t('answer_placeholder')" :placeholder="t('answer_placeholder')" class="rounded-lg border-border bg-inputBg"/>
+            <label v-if="assignment.grading_mode!=='automatic'" class="grid gap-1 text-sm font-semibold">
+                <span>{{ t('image') }}</span>
+                <input v-model="payload.attachment_url" type="url" maxlength="500" placeholder="https://" :aria-label="t('image')" class="rounded-lg border-border bg-inputBg font-normal">
+                <span class="text-xs font-normal text-secondary">{{ t('assignment_manual') }}</span>
+            </label>
+            <button type="submit" class="justify-self-start rounded-lg bg-buttonPrimary px-4 py-2 text-buttonTextPrimary">{{ t('submit') }}</button>
+        </form>
+    </article>
 </template>
