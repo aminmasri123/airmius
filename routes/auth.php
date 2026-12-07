@@ -203,6 +203,8 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::get('/sport-matching', [SportMatchingController::class, 'index'])->name('auth.sport-matching.index');
     Route::get('/sport-matching/create', [SportMatchingController::class, 'create'])->name('auth.sport-matching.create');
     Route::post('/sport-matching', [SportMatchingController::class, 'store'])->name('auth.sport-matching.store');
+    Route::put('/sport-matching/{sportMatching}', [SportMatchingController::class, 'update'])->name('auth.sport-matching.update');
+    Route::delete('/sport-matching/{sportMatching}', [SportMatchingController::class, 'destroy'])->name('auth.sport-matching.destroy');
     Route::post('/sport-matching/{sportMatching}/apply', [SportMatchingController::class, 'apply'])->name('auth.sport-matching.apply');
     Route::post('/sport-matching/{sportMatching}/withdraw', [SportMatchingController::class, 'withdraw'])->name('auth.sport-matching.withdraw');
     Route::post('/sport-matching/{sportMatching}/dismiss', [SportMatchingController::class, 'dismiss'])->name('auth.sport-matching.dismiss');

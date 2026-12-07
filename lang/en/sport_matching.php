@@ -3,6 +3,8 @@
 return [
     'flash' => [
         'published' => 'Matching offer published.',
+        'updated' => 'Matching offer updated.',
+        'deleted' => 'Matching offer deleted.',
         'application_sent' => 'Request sent.',
         'dismissed' => 'Offer hidden.',
         'accepted_chat_opened' => 'Match confirmed. The chat has been opened.',

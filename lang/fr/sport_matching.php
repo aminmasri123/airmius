@@ -3,6 +3,8 @@
 return [
     'flash' => [
         'published' => 'Offre de mise en relation publiée.',
+        'updated' => 'Offre de mise en relation mise à jour.',
+        'deleted' => 'Offre de mise en relation supprimée.',
         'application_sent' => 'Demande envoyée.',
         'dismissed' => 'Offre masquée.',
         'accepted_chat_opened' => 'Mise en relation confirmée. Le chat a été ouvert.',

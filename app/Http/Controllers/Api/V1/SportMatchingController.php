@@ -100,6 +100,26 @@ class SportMatchingController extends Controller
         ))->response()->setStatusCode(201);
     }
 
+    public function update(Request $request, SportMatching $sportMatching)
+    {
+        abort_unless($sportMatching->user_id === $request->user()->id, 403, __('sport_matching.errors.owner_only'));
+        abort_if($sportMatching->starts_at?->isPast(), 422, 'This offer has already started.');
+
+        $data = $this->validated($request);
+        $this->validateTeam($request, $data);
+        $sportMatching->update($data);
+
+        return (new SportMatchingResource($sportMatching->fresh()->load(['user', 'sport', 'team.club'])))->response();
+    }
+
+    public function destroy(Request $request, SportMatching $sportMatching)
+    {
+        abort_unless($sportMatching->user_id === $request->user()->id, 403, __('sport_matching.errors.owner_only'));
+        $sportMatching->delete();
+
+        return response()->json(['data' => ['id' => $sportMatching->id, 'deleted' => true]]);
+    }
+
     public function apply(Request $request, SportMatching $sportMatching)
     {
         abort_if(

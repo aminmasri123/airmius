@@ -3,6 +3,8 @@
 return [
     'flash' => [
         'published' => 'Matching-Angebot veröffentlicht.',
+        'updated' => 'Matching-Angebot aktualisiert.',
+        'deleted' => 'Matching-Angebot gelöscht.',
         'application_sent' => 'Anfrage wurde gesendet.',
         'dismissed' => 'Angebot wurde ausgeblendet.',
         'accepted_chat_opened' => 'Matching bestätigt. Der Chat wurde geöffnet.',

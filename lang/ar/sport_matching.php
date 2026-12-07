@@ -3,6 +3,8 @@
 return [
     'flash' => [
         'published' => 'تم نشر عرض المطابقة.',
+        'updated' => 'تم تحديث عرض المطابقة.',
+        'deleted' => 'تم حذف عرض المطابقة.',
         'application_sent' => 'تم إرسال الطلب.',
         'dismissed' => 'تم إخفاء العرض.',
         'accepted_chat_opened' => 'تم تأكيد المطابقة وفتح الدردشة.',

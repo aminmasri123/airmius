@@ -97,6 +97,22 @@ class SportMatchingController extends Controller
             ->with('success', __('sport_matching.flash.published'));
     }
 
+    public function update(Request $request, SportMatching $sportMatching, ApiSportMatchingController $api)
+    {
+        $api->update($request, $sportMatching);
+
+        return redirect()->route('auth.sport-matching.index', ['mode' => $request->input('mode')])
+            ->with('success', __('sport_matching.flash.updated'));
+    }
+
+    public function destroy(Request $request, SportMatching $sportMatching, ApiSportMatchingController $api)
+    {
+        $api->destroy($request, $sportMatching);
+
+        return redirect()->route('auth.sport-matching.index', ['mode' => $request->input('mode')])
+            ->with('success', __('sport_matching.flash.deleted'));
+    }
+
     public function apply(Request $request, SportMatching $sportMatching, ApiSportMatchingController $api)
     {
         $api->apply($request, $sportMatching);
