@@ -191,7 +191,7 @@ const editMatching = (matching) => {
 }
 const cancelEdit = () => { editingMatching.value = null; form.reset(); form.mode = tab.value; form.country_code = 'DE'; form.skill_level = 'all' }
 const deleteMatching = (matching) => {
-    if (!window.confirm(t('sport_matching.cards.delete_confirm'))) return
+    if (!window.confirm(t('sport_matching.cards.delete') + '?')) return
     router.delete(route('auth.sport-matching.destroy', matching.id), { data: { mode: tab.value }, preserveScroll: true })
 }
 const apply = (matching) => router.post(route('auth.sport-matching.apply', matching.id), {
