@@ -54,13 +54,13 @@ function remove(label) {
             </fieldset>
             <p v-for="(message, key) in form.errors" :key="key" role="alert">{{ message }}</p>
             <div class="flex flex-wrap gap-3">
-                <button :disabled="form.processing" class="min-h-11 rounded-lg bg-buttonPrimary px-4 text-buttonTextPrimary">{{ $t('auto.Speichern') }}</button>
-                <button type="button" :disabled="form.processing" @click="editing = false">{{ $t('auto.Abbrechen') }}</button>
+                <button :disabled="form.processing" class="min-h-11 rounded-lg bg-buttonPrimary px-4 text-buttonTextPrimary">{{ $t('sport_map.routes.save') }}</button>
+                <button type="button" :disabled="form.processing" @click="editing = false">{{ $t('sport_map.routes.cancel') }}</button>
             </div>
         </form>
         <div v-else class="flex flex-wrap gap-4">
-            <button type="button" class="min-h-11 font-semibold" :disabled="deletion.processing" @click="edit">{{ $t('auto.Bearbeiten') }}</button>
-            <button type="button" class="min-h-11 text-readable-red" :disabled="deletion.processing" @click="remove($t('auto.Löschen'))">{{ $t('auto.Löschen') }}</button>
+            <button type="button" class="min-h-11 font-semibold" :disabled="deletion.processing" @click="edit">{{ $t('sport_map.routes.edit') }}</button>
+            <button type="button" class="min-h-11 text-readable-red" :disabled="deletion.processing" @click="remove($t('sport_map.routes.delete'))">{{ $t('sport_map.routes.delete') }}</button>
         </div>
     </div>
 </template>
