@@ -54,6 +54,20 @@
     "aboutAccount": "Informationen zur Kontolöschung"
   },
   "challenges": {
+    "wizard": {
+      "basics": "Grundlagen",
+      "goal": "Trainingsziel",
+      "schedule": "Zeitraum",
+      "audience": "Teilnahme",
+      "back": "Zurück",
+      "next": "Weiter"
+    },
+    "checkin_slots": {
+      "anytime": "Jederzeit",
+      "morning": "Morgens",
+      "midday": "Mittags",
+      "evening": "Abends"
+    },
     "title": "Challenges",
     "eyebrow": "Gemeinsam dranbleiben",
     "intro": "Tägliche und wöchentliche Ziele für Freunde, Teams, Vereine oder die gesamte Community.",

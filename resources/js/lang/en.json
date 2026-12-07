@@ -54,6 +54,20 @@
     "aboutAccount": "About deleting an account"
   },
   "challenges": {
+    "wizard": {
+      "basics": "Basics",
+      "goal": "Training goal",
+      "schedule": "Schedule",
+      "audience": "Participation",
+      "back": "Back",
+      "next": "Next"
+    },
+    "checkin_slots": {
+      "anytime": "Any time",
+      "morning": "Morning",
+      "midday": "Midday",
+      "evening": "Evening"
+    },
     "title": "Challenges",
     "eyebrow": "Stay motivated together",
     "intro": "Daily and weekly goals for friends, teams, clubs, or the entire community.",

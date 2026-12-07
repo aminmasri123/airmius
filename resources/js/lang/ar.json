@@ -53,7 +53,22 @@
     "aboutClub": "معلومات عن حذف النادي",
     "aboutAccount": "معلومات عن حذف الحساب"
   },
-  "challenges": {},
+  "challenges": {
+  "wizard": {
+    "basics": "الأساسيات",
+    "goal": "الهدف",
+    "schedule": "الجدول",
+    "audience": "المشاركة",
+    "back": "السابق",
+    "next": "التالي"
+  },
+  "checkin_slots": {
+    "anytime": "أي وقت",
+    "morning": "صباحًا",
+    "midday": "ظهرًا",
+    "evening": "مساءً"
+  }
+},
   "Wie möchtest du Airmius nutzen?": "كيف تريد استخدام Airmius؟",
   "Du erhältst den passenden Startbereich. Weitere Rollen können später durch Vereine oder Administratoren ergänzt werden.": "ستحصل على مساحة البداية المناسبة، ويمكن للأندية أو المسؤولين إضافة أدوار أخرى لاحقًا.",
   "Trainer / Coach": "مدرب",
