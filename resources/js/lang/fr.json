@@ -2492,7 +2492,7 @@
     "regenerate": "Générer à nouveau",
     "map_ready": "Carte prête. Choisissez un itinéraire, le suivi ou ajoutez un lieu sportif ci-dessous.",
     "map_hint_generator": "Déplacez/zoomez la carte. Cliquez pour définir {target}.",
-    "map_hint_route": "Déplacez/zoomez la carte. Cliquez pour définir le prochain point de route.",
+    "map_hint_route": "Déplacez/zoomez la carte. Cliquez pour ajouter un point. Faites glisser les points existants pour les déplacer.",
     "map_hint_track": "Déplacez/zoomez la carte. Cliquez pour définir un point de trace manuel.",
     "map_hint_place": "Déplacez/zoomez la carte. Cliquez pour définir l’emplacement sportif."
   },

@@ -2492,7 +2492,7 @@
     "regenerate": "Generate again",
     "map_ready": "Map ready. Choose plan route, tracking or add a sports place below.",
     "map_hint_generator": "Drag/zoom the map. Click to set {target}.",
-    "map_hint_route": "Drag/zoom the map. Click to set the next route point.",
+    "map_hint_route": "Drag/zoom the map. Click to set the next route point. Drag existing points to move them.",
     "map_hint_track": "Drag/zoom the map. Click to set a manual track point.",
     "map_hint_place": "Drag/zoom the map. Click to set the sports-place position."
   },
