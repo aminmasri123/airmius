@@ -6113,6 +6113,15 @@
     },
     "form": {
       "eyebrow": "New search",
+      "wizard": {
+        "search": "Search",
+        "location": "Meeting place",
+        "schedule": "Schedule",
+        "back": "Back",
+        "next": "Continue",
+        "date": "Date",
+        "time": "Time"
+      },
       "partner_title": "Create a sports partner search",
       "team_title": "Create a team challenge",
       "intro": "Add the essential details. More information helps others decide faster.",

@@ -6113,6 +6113,15 @@
     },
     "form": {
       "eyebrow": "Neue Suche",
+      "wizard": {
+        "search": "Suche",
+        "location": "Treffpunkt",
+        "schedule": "Termin",
+        "back": "Zurück",
+        "next": "Weiter",
+        "date": "Datum",
+        "time": "Uhrzeit"
+      },
       "partner_title": "Sportpartner-Suche erstellen",
       "team_title": "Team-Herausforderung erstellen",
       "intro": "Fülle die wichtigsten Angaben aus. Weitere Details helfen anderen, schneller zu entscheiden.",

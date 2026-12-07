@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
@@ -126,7 +126,33 @@ const switchView = (nextView) => {
         view: nextView,
     }, { preserveState: true, preserveScroll: true })
 }
+const steps = [
+    { key: 'search', fields: ['mode', 'sport_id', 'title', 'skill_level', 'description', 'team_id', 'own_team_size', 'team_size', 'opponent_size_type'] },
+    { key: 'location', fields: ['city', 'postal_code', 'address', 'location_name', 'country_code', 'radius_km', 'latitude', 'longitude'] },
+    { key: 'schedule', fields: ['starts_at', 'ends_at'] },
+]
+const activeStep = ref(0)
+const stepPanel = ref(null)
+const stepHeading = ref(null)
+
+const goToStep = async (index) => {
+    activeStep.value = index
+    await nextTick()
+    stepHeading.value?.focus()
+}
+
 const submit = () => {
+    if (form.processing) return
+
+    for (const control of stepPanel.value.querySelectorAll('input, select, textarea')) {
+        if (!control.reportValidity()) return
+    }
+
+    if (activeStep.value < steps.length - 1) {
+        goToStep(activeStep.value + 1)
+        return
+    }
+
     form.starts_at = form.start_date && form.start_time
         ? new Date(`${form.start_date}T${form.start_time}`).toISOString()
         : ''
@@ -136,7 +162,12 @@ const submit = () => {
 
     form.transform(data => data.mode === 'team' ? data : {
         ...data, team_id: null, own_team_size: null, team_size: null, opponent_size_type: 'exact',
-    }).post(route('auth.sport-matching.store'))
+    }).post(route('auth.sport-matching.store'), {
+        onError: (errors) => {
+            const index = steps.findIndex(step => step.fields.some(field => errors[field]))
+            if (index >= 0) goToStep(index)
+        },
+    })
 }
 const apply = (matching) => router.post(route('auth.sport-matching.apply', matching.id), {
     team_id: matching.mode === 'team' ? selectedTeams.value[matching.id] : null,
@@ -257,33 +288,54 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
             <p v-if="locationError" class="mt-2 text-sm text-readable-red">{{ t('sport_matching.location_unavailable') }}</p>
         </section>
 
-        <form v-if="creating" class="mx-auto max-w-5xl overflow-hidden rounded-[28px] border border-air-blue/25 bg-card shadow-[0_16px_45px_rgba(0,0,0,0.06)]" @submit.prevent="submit">
-            <div class="flex flex-col gap-4 border-b border-border bg-gradient-to-r from-air-blue/10 via-transparent to-air-green/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        <form v-if="creating" class="mx-auto max-w-3xl rounded-[28px] border border-air-blue/25 bg-card shadow-[0_16px_45px_rgba(0,0,0,0.06)]" novalidate @submit.prevent="submit">
+            <div class="flex flex-col gap-4 rounded-t-[28px] border-b border-border bg-gradient-to-r from-air-blue/10 via-transparent to-air-green/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
                 <div class="flex items-center gap-4"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-air-blue/15 text-2xl text-readable-accent"><i class="las la-bullhorn"></i></span><div><p class="text-xs font-black uppercase tracking-[0.18em] text-readable-accent">{{ t('sport_matching.form.eyebrow') }}</p><h2 class="mt-1 text-2xl font-black text-primary">{{ t(form.mode === 'partner' ? 'sport_matching.form.partner_title' : 'sport_matching.form.team_title') }}</h2></div></div>
                 <p class="max-w-sm text-sm leading-6 text-secondary">{{ t('sport_matching.form.intro') }}</p>
             </div>
-            <div class="grid gap-5 p-5 sm:p-7">
-                <fieldset class="min-w-0 rounded-2xl border border-border p-4">
-                    <legend class="px-2 text-sm font-bold text-primary">{{ t('sport_matching.form.eyebrow') }}</legend>
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <label class="text-sm font-semibold">{{ t('sport_matching.side.mode') }}<select v-model="form.mode" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary"><option value="partner">{{ t('sport_matching.modes.partner') }}</option><option value="team">{{ t('sport_matching.modes.team_opponents') }}</option></select></label>
-                        <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.sport') }}<SearchableSelect v-model="form.sport_id" class="mt-2" :options="sports" value-key="id" :allow-custom="false" :placeholder="t('sport_matching.filters.sport_placeholder')" :empty-text="t('sport_matching.filters.sport_empty')" /></label>
-                        <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.title') }}<input v-model="form.title" required maxlength="140" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.title_placeholder')" /></label>
-                        <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.level') }}<select v-model="form.skill_level" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary"><option v-for="level in skillLevels" :key="level" :value="level">{{ skillLabel(level) }}</option></select></label>
-                        <label class="text-xs font-black uppercase tracking-wide text-secondary sm:col-span-2">{{ t('sport_matching.form.description') }} <span class="font-normal normal-case tracking-normal">{{ t('sport_matching.form.optional') }}</span><textarea v-model="form.description" rows="3" class="mt-2 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.description_placeholder')" /></label>
+            <ol class="grid grid-cols-3 gap-1 border-b border-border p-3 sm:gap-3 sm:px-7">
+                <li v-for="(step, index) in steps" :key="step.key" class="min-w-0">
+                    <button
+                        type="button"
+                        :aria-current="index === activeStep ? 'step' : undefined"
+                        :disabled="index >= activeStep || form.processing"
+                        class="flex min-h-16 w-full flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-xs font-semibold sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
+                        :class="index === activeStep ? 'border-air-blue/60 bg-air-blue/10 text-readable-accent' : 'border-transparent text-secondary enabled:hover:bg-inputBg'"
+                        @click="goToStep(index)"
+                    >
+                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-inputBg" aria-hidden="true">
+                            <i v-if="index < activeStep" class="las la-check"></i>
+                            <span v-else>{{ index + 1 }}</span>
+                        </span>
+                        <span>{{ t('sport_matching.form.wizard.' + step.key) }}</span>
+                    </button>
+                </li>
+            </ol>
+            <div ref="stepPanel" class="space-y-5 p-5 sm:p-7">
+                <h3 ref="stepHeading" tabindex="-1" class="text-xl font-bold text-primary">
+                    {{ t('sport_matching.form.wizard.' + steps[activeStep].key) }}
+                </h3>
+                <div v-if="activeStep === 0" class="space-y-5">
+                    <div class="min-w-0">
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <label class="text-sm font-semibold">{{ t('sport_matching.side.mode') }}<select v-model="form.mode" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary"><option value="partner">{{ t('sport_matching.modes.partner') }}</option><option value="team">{{ t('sport_matching.modes.team_opponents') }}</option></select></label>
+                            <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.sport') }}<SearchableSelect v-model="form.sport_id" class="mt-2" :options="sports" value-key="id" :allow-custom="false" :placeholder="t('sport_matching.filters.sport_placeholder')" :empty-text="t('sport_matching.filters.sport_empty')" /></label>
+                            <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.title') }}<input v-model="form.title" required maxlength="140" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.title_placeholder')" /></label>
+                            <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.level') }}<select v-model="form.skill_level" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary"><option v-for="level in skillLevels" :key="level" :value="level">{{ skillLabel(level) }}</option></select></label>
+                            <label class="text-xs font-black uppercase tracking-wide text-secondary sm:col-span-2">{{ t('sport_matching.form.description') }} <span class="font-normal normal-case tracking-normal">{{ t('sport_matching.form.optional') }}</span><textarea v-model="form.description" rows="3" class="mt-2 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.description_placeholder')" /></label>
+                        </div>
                     </div>
-                </fieldset>
-                <fieldset v-if="form.mode === 'team'" class="min-w-0 rounded-2xl border border-border p-4">
-                    <legend class="px-2 text-sm font-bold">{{ t('sport_matching.form.own_team') }}</legend>
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <label v-if="form.mode === 'team'" class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.own_team') }}<select v-model="form.team_id" required class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm font-medium text-primary"><option value="">{{ t('sport_matching.form.choose') }}</option><option v-for="team in availableTeams" :key="team.id" :value="team.id">{{ team.name }}</option></select></label>
-                        <label v-if="form.mode === 'team'" class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.own_team_size') }}<input v-model.number="form.own_team_size" required type="number" min="1" max="500" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" /></label>
-                        <label v-if="form.mode === 'team'" class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.opponent_rule') }}<select v-model="form.opponent_size_type" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary"><option value="exact">{{ t('sport_matching.exactly') }}</option><option value="minimum">{{ t('sport_matching.at_least') }}</option></select></label>
-                        <label v-if="form.mode === 'team'" class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.opponent_size') }}<input v-model.number="form.team_size" required type="number" min="1" max="500" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" /></label>
-                    </div>
-                </fieldset>
-                <fieldset class="min-w-0 rounded-2xl border border-border p-4">
-                    <legend class="px-2 text-sm font-bold text-primary">{{ t('sport_matching.form.city') }}</legend>
+                    <fieldset v-if="form.mode === 'team'" class="min-w-0 rounded-2xl border border-border p-4">
+                        <legend class="px-2 text-sm font-bold">{{ t('sport_matching.form.own_team') }}</legend>
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <label v-if="form.mode === 'team'" class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.own_team') }}<select v-model="form.team_id" required class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm font-medium text-primary"><option value="">{{ t('sport_matching.form.choose') }}</option><option v-for="team in availableTeams" :key="team.id" :value="team.id">{{ team.name }}</option></select></label>
+                            <label v-if="form.mode === 'team'" class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.own_team_size') }}<input v-model.number="form.own_team_size" required type="number" min="1" max="500" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" /></label>
+                            <label v-if="form.mode === 'team'" class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.opponent_rule') }}<select v-model="form.opponent_size_type" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary"><option value="exact">{{ t('sport_matching.exactly') }}</option><option value="minimum">{{ t('sport_matching.at_least') }}</option></select></label>
+                            <label v-if="form.mode === 'team'" class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.opponent_size') }}<input v-model.number="form.team_size" required type="number" min="1" max="500" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" /></label>
+                        </div>
+                    </fieldset>
+                </div>
+                <div v-else-if="activeStep === 1" class="min-w-0">
                     <div class="grid gap-4 sm:grid-cols-2">
                         <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.city') }}<input v-model="form.city" @input="form.latitude = null; form.longitude = null" required class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.city_placeholder')" /></label>
                         <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.postal_code') }}<input v-model="form.postal_code" required maxlength="20" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.postal_code_placeholder')" /></label>
@@ -291,20 +343,29 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                         <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.venue') }} <span class="font-normal normal-case tracking-normal">{{ t('sport_matching.form.optional') }}</span><input v-model="form.location_name" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.form.venue_placeholder')" /></label>
                         <label class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.country') }}<input v-model="form.country_code" required maxlength="2" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm uppercase text-primary" :placeholder="form.country_code || 'DE'" /></label>
                         <label class="text-sm font-semibold">{{ t('sport_matching.form.radius') }}<select v-model.number="form.radius_km" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary"><option v-for="radius in [5, 10, 25, 50, 100, 250, 500]" :key="radius" :value="radius">{{ t('sport_matching.filters.radius_option', { radius }) }}</option></select></label>
-                        <button type="button" class="rounded-2xl border border-border px-3 py-2 text-sm font-bold text-primary" @click="useOfferLocation">{{ form.latitude == null ? t('sport_matching.use_meeting_location') : t('sport_matching.location_selected') }}</button>
+                        <button type="button" class="inline-flex min-h-11 items-center gap-2 justify-self-start rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-inputBg sm:col-span-2" @click="useOfferLocation"><i class="las la-crosshairs text-lg" aria-hidden="true"></i>{{ form.latitude == null ? t('sport_matching.use_meeting_location') : t('sport_matching.location_selected') }}</button>
                     </div>
-                </fieldset>
-                <fieldset class="min-w-0 rounded-2xl border border-border p-4">
-                    <legend class="px-2 text-sm font-bold text-primary">{{ t('sport_matching.form.start') }}</legend>
+                </div>
+                <div v-else class="min-w-0">
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="rounded-2xl border border-border bg-inputBg/50 p-3 md:col-span-2 xl:col-span-2"><p class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.start') }}</p><div class="mt-2 grid grid-cols-2 gap-2"><input v-model="form.start_date" required type="date" class="h-11 rounded-xl border-border bg-card text-sm text-primary" /><input v-model="form.start_time" required type="time" class="h-11 rounded-xl border-border bg-card text-sm text-primary" /></div></div>
-                        <div class="rounded-2xl border border-border bg-inputBg/50 p-3 md:col-span-2 xl:col-span-2"><p class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.end') }} <span class="font-normal normal-case tracking-normal">{{ t('sport_matching.form.optional') }}</span></p><div class="mt-2 grid grid-cols-2 gap-2"><input v-model="form.end_date" type="date" class="h-11 rounded-xl border-border bg-card text-sm text-primary" /><input v-model="form.end_time" type="time" class="h-11 rounded-xl border-border bg-card text-sm text-primary" /></div></div>
+                        <div class="rounded-2xl border border-border bg-inputBg/50 p-3"><p class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.start') }}</p><div class="mt-2 grid gap-2 min-[450px]:grid-cols-2"><input v-model="form.start_date" required type="date" :aria-label="t('sport_matching.form.wizard.date')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /><input v-model="form.start_time" required type="time" :aria-label="t('sport_matching.form.wizard.time')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /></div></div>
+                        <div class="rounded-2xl border border-border bg-inputBg/50 p-3"><p class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.end') }} <span class="font-normal normal-case tracking-normal">{{ t('sport_matching.form.optional') }}</span></p><div class="mt-2 grid gap-2 min-[450px]:grid-cols-2"><input v-model="form.end_date" type="date" :aria-label="t('sport_matching.form.wizard.date')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /><input v-model="form.end_time" type="time" :aria-label="t('sport_matching.form.wizard.time')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /></div></div>
                     </div>
-                </fieldset>
-                <p v-if="form.errors.starts_at" class="text-xs font-semibold text-readable-red md:col-span-2">{{ form.errors.starts_at }}</p><p v-if="form.errors.ends_at" class="text-xs font-semibold text-readable-red md:col-span-2">{{ form.errors.ends_at }}</p>
-                <div v-if="Object.keys(form.errors).length" class="rounded-2xl bg-red-500/10 p-3 text-sm font-semibold text-readable-red md:col-span-2 xl:col-span-4">{{ Object.values(form.errors)[0] }}</div>
-                <p v-if="locationError" role="alert" class="text-sm text-readable-red md:col-span-2 xl:col-span-4">{{ t('sport_matching.location_unavailable') }}</p>
-                <div class="flex flex-col gap-3 border-t border-border pt-5 md:col-span-2 md:flex-row md:items-center md:justify-end xl:col-span-4"><p class="me-auto text-xs text-secondary"><i class="las la-lock me-1"></i>{{ t('sport_matching.form.privacy') }}</p><Link :href="route('auth.sport-matching.index', { mode: tab })" class="rounded-2xl border border-border px-5 py-3 text-center text-sm font-black text-secondary transition hover:bg-inputBg">{{ t('sport_matching.form.cancel') }}</Link><button type="submit" :disabled="form.processing" class="rounded-2xl bg-air-blue px-6 py-3 text-sm font-black text-on-accent shadow-lg shadow-air-blue/15 transition hover:bg-air-blue/90 disabled:opacity-50">{{ form.processing ? t('sport_matching.form.publishing') : t('sport_matching.form.submit') }}</button></div>
+                </div>
+                <ul v-if="form.hasErrors" role="alert" class="space-y-1 rounded-xl bg-red-500/10 p-3 text-sm text-readable-red">
+                    <li v-for="(message, field) in form.errors" :key="field">{{ message }}</li>
+                </ul>
+                <p v-if="activeStep === 1 && locationError" role="alert" class="text-sm text-readable-red">{{ t('sport_matching.location_unavailable') }}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 border-t border-border p-5 sm:p-7">
+                <p class="w-full text-xs text-secondary sm:me-auto sm:w-auto"><i class="las la-lock me-1" aria-hidden="true"></i>{{ t('sport_matching.form.privacy') }}</p>
+                <Link :href="route('auth.sport-matching.index', { mode: tab })" class="rounded-xl px-2 py-3 text-sm font-semibold text-secondary hover:underline">{{ t('sport_matching.form.cancel') }}</Link>
+                <button v-if="activeStep > 0" type="button" :disabled="form.processing" class="rounded-xl border border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-inputBg" @click="goToStep(activeStep - 1)">
+                    {{ t('sport_matching.form.wizard.back') }}
+                </button>
+                <button type="submit" :disabled="form.processing" class="ms-auto rounded-xl bg-air-blue px-5 py-3 text-sm font-bold text-on-accent hover:bg-air-blue/90 disabled:opacity-50 sm:ms-0">
+                    {{ activeStep < steps.length - 1 ? t('sport_matching.form.wizard.next') : t(form.processing ? 'sport_matching.form.publishing' : 'sport_matching.form.submit') }}
+                </button>
             </div>
         </form>
 

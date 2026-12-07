@@ -6079,6 +6079,15 @@
     },
     "form": {
       "eyebrow": "Nouvelle recherche",
+      "wizard": {
+        "search": "Recherche",
+        "location": "Rendez-vous",
+        "schedule": "Horaire",
+        "back": "Retour",
+        "next": "Continuer",
+        "date": "Date",
+        "time": "Heure"
+      },
       "partner_title": "Créer une recherche de partenaire",
       "team_title": "Créer un défi d’équipe",
       "intro": "Indiquez les informations essentielles. Plus de détails aideront les autres à décider rapidement.",
