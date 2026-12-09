@@ -13,6 +13,30 @@ mergeLocaleMessage('ar', { challenges: challengeArabicLocalization })
 mergeLocaleMessage('ar', { challenges: { fields: { status: 'الحالة' }, states: { draft: 'مسودة' }, actions: { delete: 'حذف' } } })
 const tx = (key, fallback) => te(key) ? t(key) : fallback
 
+const progressMessages = {
+    "de": {
+        "title": "Fortschritt erfassen",
+        "manual": "Teilnehmer tragen ihren Fortschritt selbst ein.",
+        "existing": "Die bisherige Erfassungsart bleibt für diese Challenge erhalten."
+    },
+    "en": {
+        "title": "Track progress",
+        "manual": "Participants enter their own progress.",
+        "existing": "This challenge keeps its existing tracking method."
+    },
+    "fr": {
+        "title": "Suivi de la progression",
+        "manual": "Les participants saisissent eux-mêmes leur progression.",
+        "existing": "Cette activité conserve son mode de suivi actuel."
+    },
+    "ar": {
+        "title": "تسجيل التقدم",
+        "manual": "يسجّل المشاركون تقدّمهم بأنفسهم.",
+        "existing": "يحتفظ هذا التحدي بطريقة التسجيل الحالية."
+    }
+}
+const progressCopy = computed(() => progressMessages[locale.value.split('-')[0]] ?? progressMessages.en)
+
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
@@ -259,7 +283,10 @@ onMounted(load)
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.metric') }}<select v-model="form.metric" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" @change="metricChanged"><option v-for="(label, key) in metricLabels" :key="key" :value="key">{{ label }}</option></select></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.target') }}<input v-model.number="form.target_value" type="number" min="0.01" step="0.01" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.unit') }}<input v-model="form.unit" maxlength="24" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
-                <label class="text-sm font-bold text-secondary">{{ tx('challenges.fields.verification', 'Verifizierung') }}<select v-model="form.verification" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option value="manual">{{ tx('challenges.verification.manual', 'Manuell') }}</option><option value="automatic">{{ tx('challenges.verification.automatic', 'Automatisch') }}</option></select></label>
+                <dl class="text-sm">
+                    <dt class="font-bold text-secondary">{{ progressCopy.title }}</dt>
+                    <dd class="mt-2 text-primary">{{ form.verification === 'manual' ? progressCopy.manual : progressCopy.existing }}</dd>
+                </dl>
             </div>
             <div v-if="step === 2" class="mt-6 grid gap-4 sm:grid-cols-2">
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.start') }}<input v-model="form.starts_on" type="date" required class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary" /></label>
