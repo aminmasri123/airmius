@@ -267,9 +267,16 @@ onMounted(load)
                 <label class="text-sm font-bold text-secondary">{{ t('challenges.fields.frequency') }}<select v-model="form.frequency" class="mt-2 w-full rounded-xl border-border bg-inputBg text-primary"><option v-for="(label, key) in frequencyLabels" :key="key" :value="key">{{ label }}</option></select></label>
                 <fieldset v-if="form.frequency === 'daily'" class="text-sm font-bold text-secondary">
                     <legend>{{ tx('challenges.fields.checkin_slots', 'Check-in-Zeitfenster') }}</legend>
-                    <div class="mt-2 grid grid-cols-2 gap-2 rounded-xl border border-border bg-inputBg p-3">
-                        <label v-for="slot in ['anytime', 'morning', 'midday', 'evening']" :key="slot" class="flex items-center gap-2 text-xs font-semibold text-primary">
-                            <input v-model="form.checkin_slots" :required="form.checkin_slots.length === 0" type="checkbox" :value="slot" class="rounded border-border text-readable-accent" />
+                    <div class="mt-2 grid grid-cols-2 gap-2">
+                        <label v-for="slot in ['anytime', 'morning', 'midday', 'evening']" :key="slot"
+                            class="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current"
+                            :class="form.checkin_slots.includes(slot) ? 'border-air-blue bg-air-blue text-on-accent' : 'border-border bg-inputBg text-primary'">
+                            <input v-model="form.checkin_slots" :required="form.checkin_slots.length === 0" type="checkbox" :value="slot" class="sr-only" />
+                            <span aria-hidden="true" class="flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 border-current">
+                                <svg v-if="form.checkin_slots.includes(slot)" viewBox="0 0 16 16" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="3">
+                                    <path d="m2 8 4 4 8-9" />
+                                </svg>
+                            </span>
                             {{ tx(`challenges.checkin_slots.${slot}`, slot) }}
                         </label>
                     </div>
