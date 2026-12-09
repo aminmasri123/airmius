@@ -318,7 +318,20 @@ onMounted(load)
             <div v-if="step === 3 && meta.friends?.length" class="mt-5">
                 <p class="text-sm font-black text-primary">{{ t('challenges.form.invite_friends') }}</p>
                 <div class="mt-2 flex flex-wrap gap-2">
-                    <label v-for="friend in meta.friends" :key="friend.id" class="flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm text-secondary"><input v-model="form.invitee_ids" type="checkbox" :value="friend.id" class="rounded border-border text-readable-accent" />{{ friend.name }}</label>
+                    <label
+                        v-for="friend in meta.friends"
+                        :key="friend.id"
+                        class="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm text-secondary hover:bg-inputBg has-[:checked]:border-air-blue has-[:checked]:bg-air-blue/15 has-[:checked]:text-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-air-blue"
+                    >
+                        <input v-model="form.invitee_ids" type="checkbox" :value="Number(friend.id)" class="peer sr-only" />
+                        <span
+                            aria-hidden="true"
+                            class="grid h-5 w-5 shrink-0 place-items-center rounded border border-secondary bg-inputBg text-transparent peer-checked:border-air-blue peer-checked:bg-air-blue peer-checked:text-on-accent"
+                        >
+                            <i class="las la-check text-base"></i>
+                        </span>
+                        <span class="min-w-0 break-words">{{ friend.name }}</span>
+                    </label>
                 </div>
             </div>
             <div class="mt-6 flex justify-between gap-3 border-t border-border pt-4">
