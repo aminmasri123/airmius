@@ -760,7 +760,7 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
     <Head :title="translatedPageTitle" />
 
     <div
-        class="w-full bg-bg text-primary"
+        class="airmius-app-shell w-full bg-bg text-primary"
         :class="props.viewportLocked ? 'h-dvh overflow-hidden' : 'min-h-dvh'"
     >
         <a href="#main-content" class="skip-link">{{ t('Zum Hauptinhalt springen') }}</a>

@@ -349,6 +349,15 @@
     text-rendering: optimizeLegibility;
   }
 
+  html:has(.airmius-app-shell) {
+    scroll-padding-top: calc(4rem + 1px);
+  }
+
+  /* Clip horizontal overflow without creating a scroll container for the sticky header. */
+  body:has(.airmius-app-shell) {
+    overflow-x: clip;
+  }
+
   button,
   a,
   input,
