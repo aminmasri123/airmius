@@ -197,11 +197,11 @@ export const useAirmiusShellNavigation = () => {
                 label: 'shell.groups.club',
                 icon: 'las la-users',
                 items: [
-                    isAthlete.value ? item('club-discovery', 'shell.items.club_directory', 'las la-building', route('guest.vereine'), ['/vereine']) : null,
                     isClub.value && can('club-cockpit.view') ? item('club-cockpit', 'shell.items.club_cockpit', 'las la-tachometer-alt', route('auth.club-cockpit.index'), ['/club-cockpit'], null, { panel: null }) : null,
                     (isClub.value || hasClubMembership.value) ? item('club-todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks&task_scope=all`, ['/club-cockpit'], null, { panel: 'tasks' }) : null,
                     isClub.value && can('club-cockpit.view') ? item('club-calendar', 'shell.items.club_calendar', 'las la-calendar-alt', `${route('auth.club-cockpit.index')}?panel=calendar`, ['/club-cockpit'], null, { panel: 'calendar' }) : null,
-                    (isCoach.value || isClub.value) && can('team.index') ? item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams', '/clubs']) : null,
+                    (isCoach.value || isClub.value || hasClubMembership.value) && can('team.index') ? item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams', '/clubs']) : null,
+                    isPlatform.value && can('system.manage') ? item('platform-clubs', 'guest.sports.clubs', 'las la-building', route('admin.clubs.index'), ['/admin/clubs']) : null,
                     isClub.value && can('club-memberships.view') ? item('members', 'shell.items.members', 'las la-id-card', route('auth.club-memberships.index'), ['/club-memberships']) : null,
                     item('family-calendar', 'shell.items.family_calendar', 'las la-calendar-alt', route('auth.family-calendar.index'), ['/family-calendar']),
                     page.props.workAutomationAvailable ? item('work-automation', 'shell.items.work_automation', 'las la-cogs', route('auth.work-automation.index'), ['/club-work-automation']) : null,
@@ -221,6 +221,7 @@ export const useAirmiusShellNavigation = () => {
                 label: 'shell.groups.discover',
                 icon: 'las la-compass',
                 items: [
+                    isAthlete.value ? item('club-discovery', 'guest.subnav.clubs', 'las la-building', route('guest.vereine'), ['/vereine']) : null,
                     item('challenges', 'shell.items.challenges', 'las la-flag-checkered', route('auth.challenges.index'), ['/challenges']),
                     item('marketplace', 'shell.items.marketplace', 'las la-shopping-bag', route('guest.marketplace'), ['/marketplace']),
                     item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), ['/learning']),
