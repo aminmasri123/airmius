@@ -107,7 +107,15 @@ class SportMatchingController extends Controller
 
         $data = $this->validated($request);
         $this->validateTeam($request, $data);
-        $sportMatching->update($data);
+        DB::transaction(function () use ($sportMatching, $data): void {
+            $offer = SportMatching::query()->lockForUpdate()->findOrFail($sportMatching->id);
+            $accepted = $offer->applications()->where('status', 'accepted')->count();
+            abort_if($data['participants_needed'] < $accepted, 422, 'Too many participants already accepted.');
+            if (in_array($offer->status, ['open', 'matched'], true)) {
+                $offer->status = $accepted >= $data['participants_needed'] ? 'matched' : 'open';
+            }
+            $offer->fill($data)->save();
+        });
 
         return (new SportMatchingResource($sportMatching->fresh()->load(['user', 'sport', 'team.club'])))->response();
     }
@@ -155,14 +163,17 @@ class SportMatchingController extends Controller
             $data['team_size'] = null;
         }
 
-        $application = SportMatchingApplication::updateOrCreate(
-            [
-                'sport_matching_id' => $sportMatching->id,
+        $application = DB::transaction(function () use ($sportMatching, $request, $data) {
+            $offer = SportMatching::query()->lockForUpdate()->findOrFail($sportMatching->id);
+            abort_unless($offer->status === 'open', 422, 'This offer is no longer open.');
+            $application = $offer->applications()->firstOrNew([
                 'user_id' => $request->user()->id,
                 'team_id' => $data['team_id'] ?? null,
-            ],
-            ['message' => $data['message'] ?? null, 'team_size' => $data['team_size'], 'status' => 'pending'],
-        );
+            ]);
+            abort_if($application->status === 'accepted', 422, 'Already accepted.');
+            $application->fill(['message' => $data['message'] ?? null, 'team_size' => $data['team_size'], 'status' => 'pending'])->save();
+            return $application;
+        });
         AppNotification::sendLocalized(
             $sportMatching->user_id,
             'sport_matching.application',
@@ -227,8 +238,11 @@ class SportMatchingController extends Controller
             if ($previousStatus === 'accepted') {
                 return response()->json(['data' => $application->fresh(['user', 'team'])]);
             }
-            DB::transaction(function () use ($sportMatching, $application): void {
+            $claimed = DB::transaction(function () use ($sportMatching, $application): bool {
                 $locked = SportMatching::query()->lockForUpdate()->findOrFail($sportMatching->id);
+                if ($application->refresh()->status === 'accepted') {
+                    return false;
+                }
                 abort_unless($locked->status === 'open', 422, 'This offer is no longer open.');
                 $accepted = $locked->applications()->where('status', 'accepted')->count();
                 abort_if($accepted >= $locked->participants_needed, 422, 'This offer is full.');
@@ -236,9 +250,21 @@ class SportMatchingController extends Controller
                 if ($accepted + 1 >= $locked->participants_needed) {
                     $locked->update(['status' => 'matched']);
                 }
+                return true;
+            });
+            if (! $claimed) {
+                return response()->json(['data' => $application->fresh(['user', 'team'])]);
+            }
+        }
+        if ($data['status'] === 'declined') {
+            DB::transaction(function () use ($sportMatching, $application): void {
+                $offer = SportMatching::query()->lockForUpdate()->findOrFail($sportMatching->id);
+                if ($application->refresh()->status === 'accepted' && $offer->status === 'matched') {
+                    $offer->update(['status' => 'open']);
+                }
+                $application->update(['status' => 'declined']);
             });
         }
-        if ($data['status'] === 'declined') $application->update(['status' => 'declined']);
 
         $conversation = null;
 
@@ -420,7 +446,6 @@ class SportMatchingController extends Controller
             $data['team_size'] = null;
             $data['own_team_size'] = null;
             $data['opponent_size_type'] = 'exact';
-            $data['participants_needed'] = 1;
         }
     }
 

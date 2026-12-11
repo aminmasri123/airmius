@@ -45,12 +45,31 @@ class SportMatchingFeatureTest extends TestCase
             'mode' => 'partner', 'sport_id' => $sport->id, 'title' => 'Padel am Samstag',
             'city' => 'Saarbrücken', 'postal_code' => '66111', 'address' => 'Sportstraße 1',
             'location_name' => 'Halle', 'country_code' => 'DE', 'radius_km' => 50,
-            'starts_at' => now()->addDay()->toIso8601String(), 'participants_needed' => 1,
+            'starts_at' => now()->addDay()->toIso8601String(), 'participants_needed' => 8,
             'skill_level' => 'all',
         ])->assertRedirect(route('auth.sport-matching.index', ['mode' => 'partner']));
         $this->assertDatabaseHas('sport_matchings', [
             'user_id' => $user->id, 'title' => 'Padel am Samstag', 'address' => 'Sportstraße 1', 'radius_km' => 50,
+            'participants_needed' => 8,
         ]);
+        $offer = SportMatching::where('user_id', $user->id)->firstOrFail();
+        $applications = [];
+        foreach (User::factory()->count(9)->create() as $runner) {
+            Sanctum::actingAs($runner);
+            $applications[] = $this->postJson("/api/v1/sport-matching/{$offer->id}/apply")
+                ->assertOk()->json('data.id');
+        }
+        Sanctum::actingAs($user);
+        foreach ($applications as $index => $id) {
+            $response = $this->putJson("/api/v1/sport-matching/{$offer->id}/applications/{$id}", ['status' => 'accepted']);
+            if ($index === 8) {
+                $response->assertUnprocessable();
+            } else {
+                $response->assertOk();
+            }
+            $this->assertSame($index < 7 ? 'open' : 'matched', $offer->fresh()->status);
+        }
+        $this->assertSame(8, $offer->applications()->where('status', 'accepted')->count());
     }
 
     public function test_people_can_find_sport_partners_across_cities_and_sports(): void
@@ -296,7 +315,7 @@ class SportMatchingFeatureTest extends TestCase
                 'country_code' => 'DE', 'latitude' => $lat, 'longitude' => $lng,
                 'radius_km' => 500, 'starts_at' => now()->addDay()->toIso8601String(),
                 'participants_needed' => 8, 'skill_level' => 'all',
-            ])->assertCreated()->assertJsonPath('data.participants_needed', 1);
+            ])->assertCreated()->assertJsonPath('data.participants_needed', 8);
         }
 
         Sanctum::actingAs($viewer);

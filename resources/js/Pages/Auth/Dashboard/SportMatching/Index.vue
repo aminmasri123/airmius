@@ -130,7 +130,7 @@ const switchView = (nextView) => {
     }, { preserveState: true, preserveScroll: true })
 }
 const steps = [
-    { key: 'search', fields: ['mode', 'sport_id', 'title', 'skill_level', 'description', 'team_id', 'own_team_size', 'team_size', 'opponent_size_type'] },
+    { key: 'search', fields: ['mode', 'sport_id', 'title', 'skill_level', 'description', 'participants_needed', 'team_id', 'own_team_size', 'team_size', 'opponent_size_type'] },
     { key: 'location', fields: ['city', 'postal_code', 'address', 'location_name', 'country_code', 'radius_km', 'latitude', 'longitude'] },
     { key: 'schedule', fields: ['starts_at', 'ends_at'] },
 ]
@@ -368,6 +368,9 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                             <label v-if="form.mode === 'team'" class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.opponent_size') }}<input v-model.number="form.team_size" required type="number" min="1" max="500" class="mt-2 h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary" /></label>
                         </div>
                     </fieldset>
+                    <label v-else class="block text-sm font-semibold">{{ t('sport_matching.form.people_wanted') }}
+                        <input v-model.number="form.participants_needed" type="number" min="1" max="500" step="1" required class="mt-2 block h-12 w-full rounded-2xl border-border bg-inputBg text-sm text-primary sm:max-w-xs" />
+                    </label>
                 </div>
                 <div v-else-if="activeStep === 1" class="min-w-0">
                     <div class="grid gap-4 sm:grid-cols-2">

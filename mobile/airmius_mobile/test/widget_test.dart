@@ -2459,7 +2459,7 @@ void main() {
     await tester.tap(find.text('Übernehmen'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Erstellen'));
+    await tester.tap(find.text('Suchen'));
     await tester.pumpAndSettle();
     expect(find.text('Wen suchst du?'), findsOneWidget);
     await tester.tap(find.text('Team oder Gegner'));
@@ -2475,7 +2475,7 @@ void main() {
     expect(find.byType(TeamsCenterScreen), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Erstellen'));
+    await tester.tap(find.text('Suchen'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sportpartner').last);
     await tester.pumpAndSettle();
@@ -2483,6 +2483,14 @@ void main() {
     expect(find.text('Stadt / Ort'), findsOneWidget);
     expect(find.text('Land'), findsOneWidget);
     expect(find.text('Land (ISO)'), findsNothing);
+    final partners = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == 'Gesuchte Personen',
+    );
+    final sheet = find.ancestor(of: find.text('Stadt / Ort'), matching: find.byType(ListView)).first;
+    await tester.scrollUntilVisible(partners, 180,
+        scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)).first);
+    await tester.enterText(partners, '8');
+    expect(tester.widget<TextField>(partners).controller!.text, '8');
     expect(find.text('Deutschland'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
