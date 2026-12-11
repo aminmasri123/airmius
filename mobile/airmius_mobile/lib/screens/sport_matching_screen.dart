@@ -1916,10 +1916,10 @@ class _SportMatchingScreenState extends State<SportMatchingScreen> {
               ),
               subtitle: Text(
                 _c(
-                  'Eine Person für gemeinsames Training',
-                  'One person to train with',
-                  'Une personne pour s’entraîner ensemble',
-                  'شخص واحد للتدرب معاً',
+                  'Eine oder mehrere Personen zum gemeinsamen Training',
+                  'One or more people to train with',
+                  'Une ou plusieurs personnes pour s’entraîner ensemble',
+                  'شخص واحد أو أكثر للتدرب معاً',
                 ),
               ),
               onTap: () => Navigator.pop(sheetContext, 'partner'),
@@ -2541,6 +2541,7 @@ class _CreateMatchingSheetState extends State<_CreateMatchingSheet> {
   final _sport = TextEditingController();
   final _description = TextEditingController();
   final _teamSize = TextEditingController();
+  final _partnerCount = TextEditingController(text: '1');
   final _ownTeamSize = TextEditingController();
   String _opponentSizeType = 'exact';
   double? _latitude;
@@ -2630,6 +2631,7 @@ class _CreateMatchingSheetState extends State<_CreateMatchingSheet> {
       _sport,
       _description,
       _teamSize,
+      _partnerCount,
       _ownTeamSize,
     ]) {
       controller.dispose();
@@ -2915,12 +2917,16 @@ class _CreateMatchingSheetState extends State<_CreateMatchingSheet> {
             ),
             const SizedBox(height: 10),
           ] else ...[
-            Text(
-              _copy(
-                'Du suchst genau eine Person zum gemeinsamen Sport.',
-                'You are looking for one person to exercise with.',
-                'Tu cherches une personne pour faire du sport.',
-                'تبحث عن شخص واحد لممارسة الرياضة معه.',
+            TextField(
+              controller: _partnerCount,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: _copy(
+                  'Gesuchte Personen',
+                  'People wanted',
+                  'Personnes recherchées',
+                  'عدد الشركاء المطلوبين',
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -3099,6 +3105,16 @@ class _CreateMatchingSheetState extends State<_CreateMatchingSheet> {
   );
 
   void _submit() {
+    final partners = int.tryParse(_partnerCount.text.trim());
+    if (widget.mode == 'partner' && (partners == null || partners < 1 || partners > 500)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_copy(
+        'Wähle zwischen 1 und 500 Personen.',
+        'Choose between 1 and 500 people.',
+        'Choisissez entre 1 et 500 personnes.',
+        'اختر بين شخص واحد و500 شخص.',
+      ))));
+      return;
+    }
     final opponentSize = int.tryParse(_teamSize.text);
     final ownSize = int.tryParse(_ownTeamSize.text);
     if (_title.text.trim().isEmpty ||
@@ -3150,7 +3166,7 @@ class _CreateMatchingSheetState extends State<_CreateMatchingSheet> {
       'radius_km': _radiusKm,
       'starts_at': _startsAt.toUtc().toIso8601String(),
       if (_endsAt != null) 'ends_at': _endsAt!.toUtc().toIso8601String(),
-      'participants_needed': 1,
+      'participants_needed': widget.mode == 'team' ? 1 : partners,
       'team_size': widget.mode == 'team' ? int.tryParse(_teamSize.text) : null,
       'own_team_size': widget.mode == 'team'
           ? int.tryParse(_ownTeamSize.text)
