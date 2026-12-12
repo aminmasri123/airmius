@@ -20,6 +20,7 @@ use App\Models\ClubSepaFeeRechargeCredit;
 use App\Models\ClubSepaSettlement;
 use App\Models\ClubYearPeriod;
 use App\Models\Folder;
+use App\Models\GuardianChildRelationship;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Team;
@@ -194,6 +195,9 @@ class ClubMembershipController extends Controller
                         ->where('club_id', $club->id)
                         ->get(['id', 'amount', 'status'])
                 );
+                $guardianAssignmentChildren = ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_EDIT)
+                    ? GuardianChildRelationship::query()->where('club_id', $club->id)->distinct()->pluck('child_user_id')
+                    : collect();
 
                 return [
                     'id' => $club->id,
@@ -247,6 +251,7 @@ class ClubMembershipController extends Controller
                         'pivot' => $member->pivot,
                         'invoices_count' => $member->invoices_count,
                         'payments_count' => $member->payments_count,
+                        'has_guardian_assignments' => $guardianAssignmentChildren->contains($member->id),
                     ])->values(),
                     'membership_types' => $club->membershipTypes->map(fn (ClubMembershipType $type) => [
                         'id' => $type->id,

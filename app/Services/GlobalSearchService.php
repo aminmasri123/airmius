@@ -31,7 +31,7 @@ final class GlobalSearchService
     /** @return Collection<int, array<string, mixed>> */
     public function search(User $user, string $term): Collection
     {
-        $like = '%'.$term.'%';
+        $like = '%'.strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
         $groups = [
             $this->modules->search($user, $term, self::PER_TYPE_LIMIT),
             $this->users($user, $like),
@@ -65,10 +65,7 @@ final class GlobalSearchService
                             ->whereHas('friendships', fn (Builder $friendships) => $friendships->where('friend_id', $user->id)));
                 });
             })
-            ->where(function (Builder $query) use ($like, $canSearchEmail): void {
-                $query->where('name', 'like', $like)
-                    ->when($canSearchEmail, fn (Builder $emailQuery) => $emailQuery->orWhere('email', 'like', $like));
-            })
+            ->tap(fn (Builder $query) => $this->whereTextMatches($query, $like, ...($canSearchEmail ? ['name', 'email'] : ['name'])))
             ->orderBy('name')
             ->limit(self::PER_TYPE_LIMIT)
             ->get()
@@ -91,7 +88,7 @@ final class GlobalSearchService
     {
         return Club::query()
             ->visibleTo($user)
-            ->where('name', 'like', $like)
+            ->tap(fn (Builder $query) => $this->whereTextMatches($query, $like, 'name'))
             ->orderBy('name')
             ->limit(self::PER_TYPE_LIMIT)
             ->get(['id', 'name'])
@@ -111,7 +108,7 @@ final class GlobalSearchService
         return Team::query()
             ->with('club:id,name')
             ->visibleTo($user)
-            ->where('name', 'like', $like)
+            ->tap(fn (Builder $query) => $this->whereTextMatches($query, $like, 'name'))
             ->orderBy('name')
             ->limit(self::PER_TYPE_LIMIT)
             ->get(['id', 'club_id', 'name', 'sport_type'])
@@ -136,13 +133,9 @@ final class GlobalSearchService
             ->with(['club:id,name', 'team:id,name'])
             ->visibleTo($user)
             ->where(function (Builder $query) use ($like): void {
-                $query
-                    ->where('title', 'like', $like)
-                    ->orWhere('location', 'like', $like)
-                    ->orWhere('location_name', 'like', $like)
-                    ->orWhere('location_city', 'like', $like)
-                    ->orWhereHas('club', fn (Builder $clubQuery) => $clubQuery->where('name', 'like', $like))
-                    ->orWhereHas('team', fn (Builder $teamQuery) => $teamQuery->where('name', 'like', $like));
+                $this->whereTextMatches($query, $like, 'title', 'location', 'location_name', 'location_city');
+                $query->orWhereHas('club', fn (Builder $clubQuery) => $this->whereTextMatches($clubQuery, $like, 'name'))
+                    ->orWhereHas('team', fn (Builder $teamQuery) => $this->whereTextMatches($teamQuery, $like, 'name'));
             })
             ->orderByDesc('start_time')
             ->limit(self::PER_TYPE_LIMIT)
@@ -172,13 +165,7 @@ final class GlobalSearchService
         return LearningCourse::query()
             ->where('status', 'published')
             ->where('is_public', true)
-            ->where(function (Builder $query) use ($like): void {
-                $query
-                    ->where('title', 'like', $like)
-                    ->orWhere('subtitle', 'like', $like)
-                    ->orWhere('description', 'like', $like)
-                    ->orWhere('category', 'like', $like);
-            })
+            ->tap(fn (Builder $query) => $this->whereTextMatches($query, $like, 'title', 'subtitle', 'description', 'category'))
             ->orderByDesc('published_at')
             ->limit(self::PER_TYPE_LIMIT)
             ->get(['id', 'title', 'subtitle', 'category', 'cover_image'])
@@ -199,13 +186,7 @@ final class GlobalSearchService
         return MarketplaceProduct::query()
             ->where('status', 'published')
             ->where('moderation_status', 'approved')
-            ->where(function (Builder $query) use ($like): void {
-                $query
-                    ->where('title', 'like', $like)
-                    ->orWhere('description', 'like', $like)
-                    ->orWhere('category', 'like', $like)
-                    ->orWhere('sku', 'like', $like);
-            })
+            ->tap(fn (Builder $query) => $this->whereTextMatches($query, $like, 'title', 'description', 'category', 'sku'))
             ->orderByDesc('updated_at')
             ->limit(self::PER_TYPE_LIMIT)
             ->get(['id', 'title', 'description', 'category', 'image_url', 'price_cents', 'currency'])
@@ -227,7 +208,7 @@ final class GlobalSearchService
     {
         $query = File::query()
             ->with(['club:id,name', 'team:id,name', 'event:id,title'])
-            ->where('display_name', 'like', $like)
+            ->tap(fn (Builder $query) => $this->whereTextMatches($query, $like, 'display_name'))
             ->whereDoesntHave('messages');
 
         if (! $user->hasAnyRole(Roles::FULL_ACCESS)) {
@@ -282,10 +263,7 @@ final class GlobalSearchService
         return Invoice::query()
             ->with('club:id,name')
             ->whereIn('club_id', $clubIds)
-            ->where(function (Builder $query) use ($like): void {
-                $query->where('number', 'like', $like)
-                    ->orWhere('title', 'like', $like);
-            })
+            ->tap(fn (Builder $query) => $this->whereTextMatches($query, $like, 'number', 'title'))
             ->latest('id')
             ->limit(self::PER_TYPE_LIMIT)
             ->get(['id', 'club_id', 'number', 'title', 'amount', 'status'])
@@ -298,6 +276,16 @@ final class GlobalSearchService
                 'club_id' => $invoice->club_id,
                 'status' => $invoice->status,
             ]);
+    }
+
+    private function whereTextMatches(Builder $query, string $like, string ...$columns): void
+    {
+        $query->where(function (Builder $match) use ($like, $columns): void {
+            $grammar = $match->getQuery()->getGrammar();
+            foreach ($columns as $column) {
+                $match->orWhereRaw($grammar->wrap($column)." LIKE ? ESCAPE '!'", [$like]);
+            }
+        });
     }
 
     /**

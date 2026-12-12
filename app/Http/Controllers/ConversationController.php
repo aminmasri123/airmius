@@ -884,7 +884,7 @@ class ConversationController extends Controller
                             $q->where('user_id', auth()->id());
                         });
                 })
-                ->select(['id', 'name', 'email'])
+                ->select(['id', 'name'])
                 ->orderBy('name')
                 ->limit(100)
                 ->get(),

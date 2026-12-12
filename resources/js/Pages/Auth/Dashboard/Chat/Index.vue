@@ -77,7 +77,13 @@ const showDirectPrivacyModal = ref(false)
 const showChatOnMobile = ref(!!props.selectedConversation)
 const conversationSearch = ref('')
 const chatMessageSearch = ref(props.messageSearch || '')
-const activeConversationFilter = ref('all')
+const activeConversationFilter = ref(
+    props.selectedConversation?.type === 'direct'
+    && props.selectedConversation?.request_status
+    && props.selectedConversation.request_status !== 'accepted'
+        ? 'requests'
+        : 'all',
+)
 const selectingConversation = ref(false)
 const isPinnedToBottom = ref(true)
 const loadingOlderMessages = ref(false)
@@ -97,7 +103,11 @@ const requestBusy = ref(false)
 const respondToRequest = (decision) => {
     if (requestBusy.value) return
     requestBusy.value = true
-    router.post(route('auth.chat.requests.update', props.selectedConversation.id), { decision }, { preserveScroll: true, onFinish: () => { requestBusy.value = false } })
+    router.post(route('auth.chat.requests.update', props.selectedConversation.id), { decision }, {
+        preserveScroll: true,
+        onSuccess: () => { if (decision === 'accepted') activeConversationFilter.value = 'all' },
+        onFinish: () => { requestBusy.value = false },
+    })
 }
 const conversationFilters = [
     { key: 'requests', label: tx('chat_request.title'), icon: 'las la-envelope-open' },
@@ -153,7 +163,14 @@ const initials = (name) => (name || '?')
     .join('')
     .toUpperCase()
 
-const avatarFor = (user) => user?.profile_photo_thumb || user?.profile_photo_url || null
+const failedAvatarUrls = ref(new Set())
+const avatarFor = (user) => {
+    const url = user?.profile_photo_thumb || user?.profile_photo_url || null
+    return url && !failedAvatarUrls.value.has(url) ? url : null
+}
+const markAvatarFailed = (url) => {
+    if (url) failedAvatarUrls.value = new Set([...failedAvatarUrls.value, url])
+}
 const conversationAvatarFor = (conversation) => {
     if (conversation?.type !== 'direct') return null
 
@@ -1335,6 +1352,7 @@ onUnmounted(() => {
                             v-for="filter in conversationFilters"
                             :key="filter.key"
                             type="button"
+                            :aria-pressed="activeConversationFilter === filter.key"
                             class="inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition"
                             :class="activeConversationFilter === filter.key
                                 ? 'border-primary bg-buttonPrimary text-buttonTextPrimary'
@@ -1399,6 +1417,7 @@ onUnmounted(() => {
                                 :src="conversationAvatarFor(conversation)"
                                 :alt="titleFor(conversation)"
                                 class="h-full w-full object-cover"
+                                @error="markAvatarFailed(conversationAvatarFor(conversation))"
                             >
                             <span v-else>{{ initials(titleFor(conversation)) }}</span>
                         </div>
@@ -1491,6 +1510,7 @@ onUnmounted(() => {
                                 :src="avatarFor(member)"
                                 :alt="member.name"
                                 class="h-full w-full object-cover"
+                                @error="markAvatarFailed(avatarFor(member))"
                             >
                             <span v-else>{{ initials(member.name) }}</span>
                         </div>
@@ -1613,7 +1633,9 @@ onUnmounted(() => {
                                         :src="avatarFor(message.sender)"
                                         :alt="message.sender?.name || ''"
                                         class="h-5 w-5 shrink-0 rounded object-cover"
+                                        @error="markAvatarFailed(avatarFor(message.sender))"
                                     >
+                                    <span v-else class="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-[9px] text-primary" aria-hidden="true">{{ initials(message.sender?.name) }}</span>
                                     <span class="truncate">{{ message.sender?.name }}</span>
                                 </span>
                                 <span class="shrink-0">{{ formatTime(message.created_at) }}</span>
@@ -2201,7 +2223,6 @@ onUnmounted(() => {
                             </div>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-medium text-primary">{{ member.name }}</p>
-                                <p class="truncate text-xs text-secondary">{{ member.email }}</p>
                             </div>
                             <i
                                 class="las text-xl"
@@ -2306,7 +2327,6 @@ onUnmounted(() => {
                             </div>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-medium text-primary">{{ member.name }}</p>
-                                <p class="truncate text-xs text-secondary">{{ member.email }}</p>
                             </div>
                             <i
                                 class="las text-xl"

@@ -18,6 +18,7 @@ __pycache__/
 /auth.json
 /node_modules
 /tmp/
+/artifacts/design-manual-avd/
 /public/hot
 /public/browser-qa-build/
 /public/storage

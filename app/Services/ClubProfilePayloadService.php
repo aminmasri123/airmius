@@ -84,7 +84,7 @@ class ClubProfilePayloadService
         ]);
 
         return [
-            'clubProfile' => $this->clubProfile($club, $isMember, $canManage, $profileCapabilities),
+            'clubProfile' => $this->clubProfile($club, $viewer, $isMember, $canManage, $profileCapabilities),
             'clubRoles' => ClubRoles::ALL,
             'posts' => $this->visiblePosts($club, $viewer, $isMember),
             'viewer' => [
@@ -153,7 +153,7 @@ class ClubProfilePayloadService
         ];
     }
 
-    private function clubProfile(Club $club, bool $isMember, bool $canManage, array $profileCapabilities): array
+    private function clubProfile(Club $club, User $viewer, bool $isMember, bool $canManage, array $profileCapabilities): array
     {
         $contactVisible = $profileCapabilities['contact'] || (bool) $club->contact_details_public;
         $contactPersons = collect($club->contact_persons ?? [])
@@ -222,7 +222,7 @@ class ClubProfilePayloadService
             'membership_application_documents' => collect(ClubMembershipApplication::normalizeDocuments($club->membership_application_documents, $club->membership_application_document_types))
                 ->where('is_visible', true)
                 ->values(),
-            'open_jobs' => $this->openJobs($club),
+            'open_jobs' => $this->openJobs($club, $viewer),
             'is_listed' => (bool) $club->is_listed,
             'teams_are_listed' => (bool) $club->teams_are_listed,
             'members_can_post_to_club' => (bool) $club->members_can_post_to_club,
@@ -275,10 +275,11 @@ class ClubProfilePayloadService
         })->values();
     }
 
-    private function openJobs(Club $club)
+    private function openJobs(Club $club, User $viewer)
     {
         return $club->jobs()
             ->published()
+            ->forAudience(ClubActiveMembership::allows($club, $viewer, allowTeamMembership: false) ? [$club->id] : [])
             ->where(function ($query) {
                 $query->whereNull('ends_at')
                     ->orWhere('ends_at', '>=', now()->startOfDay());
@@ -292,6 +293,7 @@ class ClubProfilePayloadService
                 'id' => $job->id,
                 'title' => $job->title,
                 'type' => $job->type,
+                'audience' => $job->audience,
                 'sport' => $job->sport?->only(['id', 'name', 'slug']),
                 'location' => $job->location,
                 'workload' => $job->workload,

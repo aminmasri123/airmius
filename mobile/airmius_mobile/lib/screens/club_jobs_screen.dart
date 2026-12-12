@@ -204,6 +204,7 @@ class _ClubJobFormScreenState extends State<ClubJobFormScreen> {
   DateTime? _startsAt;
   DateTime? _endsAt;
   late String _type;
+  late String _audience;
   late bool _isPublished;
   bool _saving = false;
   String? _error;
@@ -239,6 +240,7 @@ class _ClubJobFormScreenState extends State<ClubJobFormScreen> {
     _startsAt = _parseDate(job?['starts_at']);
     _endsAt = _parseDate(job?['ends_at']);
     _type = '${job?['type'] ?? 'volunteer'}';
+    _audience = job?['audience'] == 'members' ? 'members' : 'public';
     _isPublished = job?['is_published'] == true;
   }
 
@@ -268,6 +270,7 @@ class _ClubJobFormScreenState extends State<ClubJobFormScreen> {
     final body = {
       'title': _title.text.trim(),
       'type': _type,
+      'audience': _audience,
       'location': _composeLocation(
         city: _city.text,
         postalCode: _postalCode.text,
@@ -379,6 +382,27 @@ class _ClubJobFormScreenState extends State<ClubJobFormScreen> {
                         ? null
                         : (value) =>
                               setState(() => _type = value ?? 'volunteer'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _audience,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: t('recruitingMobile.audienceLabel'),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'public',
+                        child: Text(t('recruitingMobile.audiencePublic')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'members',
+                        child: Text(t('recruitingMobile.audienceMembers')),
+                      ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _audience = value ?? 'public'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -526,6 +550,8 @@ class _JobCard extends StatelessWidget {
               '${job['type'] ?? ''}' == 'professional'
                   ? 'Beruflich'
                   : 'Ehrenamt',
+              if (job['audience'] == 'members')
+                AirmiusScope.of(context).t('recruitingMobile.audienceMembers'),
               if ('${job['location'] ?? ''}'.trim().isNotEmpty)
                 '${job['location']}',
               if (deadline != null) 'Frist ${_displayDate(deadline)}',

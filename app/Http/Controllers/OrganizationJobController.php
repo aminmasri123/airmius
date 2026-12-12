@@ -37,7 +37,7 @@ class OrganizationJobController extends Controller
     {
         $data = $this->validated($request);
         $this->authorizeJobAction($request, $organizationJob->club, ClubPermissions::JOBS_EDIT);
-        if ((bool) $data['is_published'] !== (bool) $organizationJob->is_published) {
+        if ($organizationJob->changesPublication($data)) {
             $this->authorizeJobAction($request, $organizationJob->club, ClubPermissions::JOBS_PUBLISH);
         }
         $data['published_at'] = $data['is_published']
@@ -65,14 +65,14 @@ class OrganizationJobController extends Controller
         return Inertia::render('Guest/Jobs', [
             'canLogin' => Route::has('login'),
             'canRegister' => Route::has('register'),
-            'jobs' => fn () => $directory->paginate($filters)->withQueryString(),
+            'jobs' => fn () => $directory->paginate($filters, viewer: $request->user())->withQueryString(),
             'filters' => $filters,
             'sports' => fn () => Sport::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('name')
                 ->get(['id', 'name', 'slug', 'category']),
-        ]);
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
     public function submitInterest(
@@ -80,7 +80,7 @@ class OrganizationJobController extends Controller
         OrganizationJob $organizationJob,
         OrganizationJobInterestService $interests,
     ) {
-        abort_unless($organizationJob->is_published, 404);
+        abort_unless($organizationJob->acceptsInterestFrom($request->user()), 404);
 
         $data = $request->validate(OrganizationJobInterestService::rules());
         $interests->submit(
@@ -100,6 +100,7 @@ class OrganizationJobController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'type' => ['required', Rule::in(['volunteer', 'professional'])],
+            'audience' => ['sometimes', 'required', Rule::in(OrganizationJob::AUDIENCES)],
             'sport_id' => ['nullable', 'integer', 'exists:sports,id'],
             'minimum_experience_level' => ['nullable', Rule::in(OrganizationJob::EXPERIENCE_LEVELS)],
             'required_qualifications' => ['nullable', 'array', 'max:12'],
@@ -125,6 +126,7 @@ class OrganizationJobController extends Controller
             ->all();
         $data['shift_slots_required'] = $data['shift_slots_required'] ?? 1;
         $data['commitment_type'] = $data['commitment_type'] ?? OrganizationJob::COMMITMENT_VOLUNTARY;
+        $data['is_published'] = (bool) ($data['is_published'] ?? false);
 
         return $data;
     }

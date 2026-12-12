@@ -6,6 +6,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useTheme } from '@/services/useTheme'
 import LanguageDropdown from '@/Components/LanguageDropdown.vue'
 import DeleteConfirmModal from '@/Components/Auth/DeleteConfirmModal.vue'
+import settingsPrivacyLocalization from '@/i18n/settingsPrivacyLocalization.json'
 import { useI18n } from 'vue-i18n'
 
 // Jetstream Components
@@ -19,7 +20,8 @@ import MultiSelectDropdown from '@/Components/Settings/MultiSelectDropdown.vue'
 import { promptDialog } from '@/services/dialogService'
 
 defineOptions({ layout: AppLayout })
-const { t, te, locale } = useI18n()
+const { t, te, locale } = useI18n({ useScope: 'global' })
+const { t: translatePrivacy, te: hasPrivacyTranslation } = useI18n({ useScope: 'local', messages: settingsPrivacyLocalization })
 const page = usePage()
 const invoiceQuestionFeedback = ref('')
 const invoiceQuestionError = ref(false)
@@ -557,6 +559,25 @@ const saveAddress = (showFeedback = true) => {
     })
 }
 
+const savePrivacy = () => {
+    privacyNotice.value = null
+    form.put(route('auth.settings.update'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            privacyNotice.value = {
+                type: 'success',
+                message: settingsText('privacy.saved', 'Privatsphäre-Einstellungen gespeichert.'),
+            }
+        },
+        onError: () => {
+            privacyNotice.value = {
+                type: 'error',
+                message: settingsText('privacy.save_failed', 'Privatsphäre-Einstellungen konnten nicht gespeichert werden. Bitte prüfe die Eingaben.'),
+            }
+        },
+    })
+}
+
 const saveNavigationModules = () => {
     navigationNotice.value = null
 
@@ -652,7 +673,9 @@ const toggleDefaultSport = (sportId) => {
 }
 
 const i18nText = (key, fallback, params = {}) => (te(key) ? t(key, params) : fallback)
-const settingsText = (key, fallback, params = {}) => i18nText(`settings.${key}`, fallback, params)
+const settingsText = (key, fallback, params = {}) => hasPrivacyTranslation(key)
+    ? translatePrivacy(key, params)
+    : i18nText(`settings.${key}`, fallback, params)
 const sportProfileText = (key, fallback, params = {}) => i18nText(`settings.sport_profile.${key}`, fallback, params)
 const notificationChannelOptions = computed(() => [
     { key: 'push', icon: 'las la-mobile-alt' },
@@ -1158,7 +1181,7 @@ const bankTransferRows = () => {
         [settingsText('billing.bank.account_holder', 'Kontoinhaber'), club.sepa_account_holder || club.name || '-'],
         ['IBAN', formatIban(club.sepa_iban)],
         ...(club.sepa_bic ? [['BIC', club.sepa_bic]] : []),
-        [settingsText('billing.bank.amount', 'Betrag'), formatMoney(invoice.amount)],
+        [settingsText('billing.bank.amount', 'Betrag'), formatMoney(invoice.outstanding_amount ?? invoice.amount)],
         [settingsText('billing.bank.reference', 'Verwendungszweck'), paymentReference(invoice)],
     ]
 }
@@ -2520,7 +2543,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 
         <!-- PRIVATSPHÄRE -->
         <div v-if="activeTab === 'privacy'" class="surface-card p-5">
-            <form class="space-y-5" @submit.prevent="saveAddress">
+            <form class="space-y-5" @submit.prevent="savePrivacy">
                 <div>
                     <h2 class="text-sm font-semibold uppercase tracking-wide text-secondary">{{ settingsText('privacy.title', 'Privatsphäre') }}</h2>
                     <p class="mt-1 text-sm text-secondary">

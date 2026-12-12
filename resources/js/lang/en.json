@@ -813,27 +813,6 @@
       "save_button": "Save address & event defaults"
     },
     "privacy": {
-      "title": "Privacy",
-      "description": "Choose who can see your profile, contact you directly or send you friend requests.",
-      "profile_visibility": "Profile visibility",
-      "profile_visibility_help": "This setting controls whether other people can see your profile and profile content.",
-      "direct_messages": "Receive messages",
-      "friend_requests": "Receive friend requests",
-      "ads_title": "Ads & measurement",
-      "ads_description": "Without consent, we only show contextual ads and do not store personalized retargeting signals.",
-      "ads_personalization": "Allow personalized ads",
-      "ads_personalization_help": "Uses previous marketplace interests, for example, to show more relevant ads.",
-      "ads_measurement": "Allow extended ad measurement",
-      "ads_measurement_help": "Allows account-linked attribution for up to 14 days. Anonymous 24-hour campaign statistics work without this consent.",
-      "product_analytics": "Allow anonymous product improvement",
-      "product_analytics_help": "Allows only aggregated usage metrics derived from existing Airmius actions. Advertising consents are not reused, and no additional tracking cookies or SDKs are added.",
-      "connected_providers": "Connected providers",
-      "connected_providers_help": "See the login and sport providers connected to your account. Tokens and external identifiers are never shown.",
-      "no_connected_providers": "No provider is currently connected.",
-      "login_provider": "Login account",
-      "sport_provider": "Sport data provider",
-      "manage_providers": "Manage providers",
-      "save_button": "Save privacy",
       "options": {
         "public": "Public",
         "private": "Private",
@@ -5906,6 +5885,12 @@
     }
   },
   "recruiting": {
+    "audience": {
+      "label": "Visibility and applications",
+      "public": "Public",
+      "members": "Club members only",
+      "interest": "This offer is for active club members. Your details will be forwarded to the club."
+    },
     "criteria": {
       "sport": "Target sport",
       "no_sport": "No fixed sport",

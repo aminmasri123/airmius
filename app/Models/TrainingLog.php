@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class TrainingLog extends Model
 {
@@ -87,5 +88,10 @@ class TrainingLog extends Model
     public function feedbacks()
     {
         return $this->hasMany(TrainingLogFeedback::class)->with('author:id,name,first_name,last_name,email')->oldest();
+    }
+
+    public function latestFeedback(): HasOne
+    {
+        return $this->hasOne(TrainingLogFeedback::class)->latestOfMany(['created_at', 'id']);
     }
 }

@@ -22519,6 +22519,9 @@ final _guestPortalLabelsEn = {
   'recruitingMobile.experience.expert': 'Expert',
   'recruitingMobile.experience.elite': 'Elite',
   'recruitingPipeline.eyebrow': 'Recruiting',
+  'recruitingMobile.audienceLabel': 'Visibility and applications',
+  'recruitingMobile.audiencePublic': 'Public',
+  'recruitingMobile.audienceMembers': 'Club members only',
   'recruitingPipeline.title': 'Recruiting pipeline',
   'recruitingPipeline.subtitle':
       'Review club applications securely and move each person through a clear workflow.',
@@ -22701,6 +22704,9 @@ final _guestPortalLabelsDe = {
   'recruitingMobile.experience.advanced': 'Erfahren',
   'recruitingMobile.experience.expert': 'Experte',
   'recruitingMobile.experience.elite': 'Elite',
+  'recruitingMobile.audienceLabel': 'Sichtbarkeit und Bewerbung',
+  'recruitingMobile.audiencePublic': 'Öffentlich',
+  'recruitingMobile.audienceMembers': 'Nur Vereinsmitglieder',
   'recruitingPipeline.title': 'Recruiting-Pipeline',
   'recruitingPipeline.subtitle':
       'Vereinsbewerbungen sicher prüfen und durch einen klaren Prozess führen.',
@@ -22885,6 +22891,9 @@ final _guestPortalLabelsFr = {
   'recruitingMobile.experience.advanced': 'Avancé',
   'recruitingMobile.experience.expert': 'Expert',
   'recruitingMobile.experience.elite': 'Élite',
+  'recruitingMobile.audienceLabel': 'Visibilité et candidatures',
+  'recruitingMobile.audiencePublic': 'Public',
+  'recruitingMobile.audienceMembers': 'Membres du club uniquement',
   'recruitingPipeline.title': 'Pipeline de recrutement',
   'recruitingPipeline.subtitle':
       'Examiner les candidatures des clubs en toute sécurité et les faire avancer dans un parcours clair.',
@@ -23058,6 +23067,9 @@ final _guestPortalLabelsAr = {
   'recruitingMobile.experience.advanced': 'متقدم',
   'recruitingMobile.experience.expert': 'خبير',
   'recruitingMobile.experience.elite': 'نخبة',
+  'recruitingMobile.audienceLabel': 'الظهور والتقديم',
+  'recruitingMobile.audiencePublic': 'عام',
+  'recruitingMobile.audienceMembers': 'لأعضاء النادي فقط',
   'recruitingPipeline.title': 'مسار التوظيف',
   'recruitingPipeline.subtitle':
       'مراجعة طلبات الأندية بأمان وإدارتها ضمن مسار واضح.',

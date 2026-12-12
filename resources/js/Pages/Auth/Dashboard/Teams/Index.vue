@@ -398,6 +398,12 @@ onMounted(() => {
 
                 <div class="flex flex-wrap items-center gap-2 sm:justify-end">
                     <Link
+                        v-if="club.can_review_sponsor_partnerships"
+                        :href="route('auth.club-sponsor-partnerships.index', club.id)"
+                        class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted"
+                        @click.stop
+                    >{{ tAuto('Offene Partnerschaftsanfragen') }}</Link>
+                    <Link
                         v-if="club.has_member_card"
                         :href="`${route('auth.clubs.show', club.id)}#member-card`"
                         class="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted"
@@ -1510,6 +1516,7 @@ onMounted(() => {
                                 :class="job.is_published ? 'bg-air-green/15 text-readable-emerald' : 'bg-muted text-secondary'"
                             >
                                 {{ job.is_published ? tAuto('Online') : tAuto('Entwurf') }}
+                                <span v-if="job.audience === 'members'"> · {{ t('recruiting.audience.members') }}</span>
                             </span>
                         </div>
 
@@ -2202,6 +2209,19 @@ onMounted(() => {
                     </label>
                 </div>
             </section>
+
+            <label class="block">
+                <span class="text-xs font-semibold uppercase text-secondary">{{ t('recruiting.audience.label') }}</span>
+                <select
+                    v-model="jobFormFor(selectedJobClub).audience"
+                    :disabled="jobFormFor(selectedJobClub).is_published && !selectedJobClub.can_publish_jobs"
+                    class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
+                >
+                    <option value="public">{{ t('recruiting.audience.public') }}</option>
+                    <option value="members">{{ t('recruiting.audience.members') }}</option>
+                </select>
+                <span v-if="errors.audience" class="mt-1 block text-xs text-readable-red">{{ errors.audience }}</span>
+            </label>
 
             <label class="flex items-start gap-3 rounded-lg border border-border bg-bg p-3 text-sm text-primary">
                 <input

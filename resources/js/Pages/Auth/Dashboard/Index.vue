@@ -346,6 +346,18 @@ const formatDateTime = (value) => {
     }).format(new Date(value))
 }
 
+const formatEventDateTime = (event) => {
+    if (!event?.start_time) return tx('Kein Termin')
+
+    return new Intl.DateTimeFormat(localeCode.value, {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: event.event_timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }).format(new Date(event.start_time))
+}
+
 const trendLabel = (value) => {
     const trend = Number(value || 0)
 
@@ -694,7 +706,7 @@ watch(visibleQuickActionKeys, (keys) => {
                 <div v-if="events.next?.length" class="mt-4 divide-y divide-border">
                     <Link v-for="event in events.next.slice(0, 3)" :key="event.id" :href="route('auth.events.index')" class="block py-3">
                         <p class="truncate text-sm font-black text-primary">{{ event.title }}</p>
-                        <p class="mt-1 text-xs text-secondary">{{ formatDateTime(event.start_time) }} · {{ event.location || tx('ohne Ort') }}</p>
+                        <p class="mt-1 text-xs text-secondary">{{ formatEventDateTime(event) }} · {{ event.location || tx('ohne Ort') }}</p>
                     </Link>
                 </div>
                 <div v-else class="mt-5 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-secondary">

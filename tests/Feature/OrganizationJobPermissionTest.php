@@ -78,6 +78,21 @@ class OrganizationJobPermissionTest extends TestCase
         ]);
     }
 
+    public function test_an_editor_needs_publish_permission_to_change_an_online_audience(): void
+    {
+        $owner = User::factory()->create();
+        $editor = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $club->users()->attach($editor->id, ['role' => 'member', 'membership_status' => 'active']);
+        $this->assign($club, $owner, $editor, 'job_editor', [ClubPermissions::JOBS_EDIT]);
+        $payload = $this->payload('Interner Dienst', true);
+        $job = $club->jobs()->create([...$payload, 'audience' => 'members', 'created_by' => $owner->id]);
+
+        $this->actingAs($editor)->putJson(route('auth.organization-jobs.update', $job), [...$payload, 'audience' => 'public'])
+            ->assertForbidden();
+        $this->assertSame('members', $job->fresh()->audience);
+    }
+
     public function test_editor_can_publish_service_task_with_schedule_qualifications_shift_need_and_commitment(): void
     {
         $owner = User::factory()->create();

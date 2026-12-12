@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\ContentReport;
 use App\Models\ModerationFlag;
 use App\Models\AccountWarning;
+use App\Models\Post;
+use App\Support\AppNotification;
 use App\Support\ModerationAuditLog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -28,6 +31,14 @@ class ModerationController extends Controller
                 ->limit(80)
                 ->get()
                 ->map(fn (ContentReport $report) => $this->reportPayload($report)),
+            'reportDecisionLabels' => [
+                'reason' => __('moderation_report.reason'),
+                'appeal' => __('moderation_report.appeal'),
+                'decision' => __('moderation_report.decision'),
+                'accept' => __('moderation_report.accept'),
+                'reject' => __('moderation_report.reject'),
+                'status' => __('moderation_report.status'),
+            ],
             'warnings' => AccountWarning::query()
                 ->with(['user:id,name,email,account_status,suspended_until', 'flag'])
                 ->latest()
@@ -94,76 +105,127 @@ class ModerationController extends Controller
             'decision_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $previousStatus = $report->status;
-        $actionTaken = $data['status'];
+        DB::transaction(function () use ($request, $report, $data) {
+            $report = ContentReport::query()->lockForUpdate()->findOrFail($report->id);
+            $previousStatus = $report->status;
+            $actionTaken = $data['status'];
 
-        if ($data['remove_content'] ?? false) {
-            $this->removeContent($report->reportable);
-            $data['status'] = 'actioned';
-            $actionTaken = 'content_removed';
-        }
+            if ($data['remove_content'] ?? false) {
+                $this->removeContent($report->reportable);
+                $data['status'] = 'actioned';
+                $actionTaken = 'content_removed';
+            }
 
-        $report->update([
-            'status' => $data['status'],
-            'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(),
-            'decision_reason' => $data['decision_reason'] ?? null,
-            'action_taken' => $actionTaken,
-        ]);
-
-        ModerationAuditLog::record(
-            $report,
-            'decision',
-            $request->user(),
-            $previousStatus,
-            $report->status,
-            $data['decision_reason'] ?? null,
-            [
-                ...ModerationAuditLog::contentMetadata($report->reportable),
+            $report->update([
+                'status' => $data['status'],
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now(),
+                'decision_reason' => $data['decision_reason'] ?? null,
                 'action_taken' => $actionTaken,
-            ]
-        );
+            ]);
+
+            ModerationAuditLog::record(
+                $report,
+                'decision',
+                $request->user(),
+                $previousStatus,
+                $report->status,
+                $data['decision_reason'] ?? null,
+                [
+                    ...ModerationAuditLog::contentMetadata($report->reportable),
+                    'action_taken' => $actionTaken,
+                ]
+            );
+
+            if ($data['remove_content'] ?? false) {
+                $this->notifyPostAuthor($report, 'removed');
+            }
+        });
 
         return back()->with('success', 'Meldung wurde aktualisiert.');
     }
 
     public function decideReportAppeal(Request $request, ContentReport $report)
     {
-        abort_unless($report->appeal_status === 'pending', 422, 'Zu dieser Meldung ist keine offene Beschwerde vorhanden.');
-
         $data = $request->validate([
             'appeal_status' => ['required', Rule::in(['accepted', 'rejected'])],
             'appeal_decision' => ['required', 'string', 'min:10', 'max:2000'],
         ]);
 
-        $previousAppealStatus = $report->appeal_status;
-        $updates = [
-            'appeal_status' => $data['appeal_status'],
-            'appeal_decision' => $data['appeal_decision'],
-            'appeal_decided_by' => $request->user()->id,
-            'appeal_decided_at' => now(),
-        ];
+        DB::transaction(function () use ($request, $report, $data) {
+            $report = ContentReport::query()->lockForUpdate()->findOrFail($report->id);
+            abort_unless($report->appeal_status === 'pending', 422, 'Zu dieser Meldung ist keine offene Beschwerde vorhanden.');
+            $updates = [
+                'appeal_status' => $data['appeal_status'],
+                'appeal_decision' => $data['appeal_decision'],
+                'appeal_decided_by' => $request->user()->id,
+                'appeal_decided_at' => now(),
+            ];
 
-        if ($data['appeal_status'] === 'accepted' && $report->status === 'dismissed') {
-            $updates['status'] = 'open';
-        }
+            if ($data['appeal_status'] === 'accepted' && $report->status === 'dismissed') {
+                $updates['status'] = 'open';
+            }
 
-        $report->forceFill($updates)->save();
+            $report->forceFill($updates)->save();
 
-        ModerationAuditLog::record(
-            $report,
-            'appeal_decided',
-            $request->user(),
-            $previousAppealStatus,
-            $report->appeal_status,
-            $data['appeal_decision'],
-            [
-                ...ModerationAuditLog::contentMetadata($report->reportable),
-                'report_status' => $report->status,
-            ]
-        );
+            if ($data['appeal_status'] === 'accepted' && $post = $report->removedPost()) {
+                $this->restorePostUnlessOtherwiseRemoved($post, $report);
+            }
+
+            ModerationAuditLog::record(
+                $report,
+                'appeal_decided',
+                $request->user(),
+                'pending',
+                $report->appeal_status,
+                $data['appeal_decision'],
+                [
+                    ...ModerationAuditLog::contentMetadata($report->reportable),
+                    'report_status' => $report->status,
+                ]
+            );
+            $this->notifyPostAuthor($report, 'appeal_decided');
+        });
 
         return back()->with('success', 'Beschwerde wurde entschieden.');
+    }
+
+    private function restorePostUnlessOtherwiseRemoved(Post $post, ContentReport $report): void
+    {
+        $post = Post::query()->lockForUpdate()->findOrFail($post->id);
+        $anotherRemoval = ContentReport::query()
+            ->whereMorphedTo('reportable', $post)
+            ->whereKeyNot($report->id)
+            ->where('action_taken', 'content_removed')
+            ->where(fn ($query) => $query->whereNull('appeal_status')->orWhere('appeal_status', '!=', 'accepted'))
+            ->exists()
+            || ModerationFlag::query()->whereMorphedTo('flaggable', $post)->where('action_taken', 'content_removed')->exists();
+
+        if (! $anotherRemoval && $post->moderation_status === 'removed') {
+            $post->forceFill(['moderation_status' => 'approved'])->save();
+            $report->setRelation('reportable', $post);
+        }
+    }
+
+    private function notifyPostAuthor(ContentReport $report, string $event): void
+    {
+        $post = $report->removedPost();
+        if (! $post) {
+            return;
+        }
+
+        AppNotification::sendLocalized(
+            $post->user_id,
+            'moderation.'.$event,
+            'moderation_report.notifications.'.$event,
+            replace: ['post' => $post->id],
+            data: [
+                'post_id' => $post->id,
+                'report_id' => $report->id,
+                'url' => route('auth.reports.decision', $report, false),
+            ],
+            options: ['after_commit' => true, 'bypass_preferences' => true],
+        );
     }
 
     private function removeContent(?Model $model): void

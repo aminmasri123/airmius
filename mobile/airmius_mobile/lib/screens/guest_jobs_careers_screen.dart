@@ -561,6 +561,10 @@ class _JobCard extends StatelessWidget {
                       ),
                       color: accent,
                     ),
+                    if (job.membersOnly) ...[
+                      const SizedBox(height: 4),
+                      Text(t('recruitingMobile.audienceMembers')),
+                    ],
                     const SizedBox(height: 8),
                     Text(
                       job.title,
@@ -641,6 +645,7 @@ class _RecruitingJob {
     required this.id,
     required this.title,
     required this.type,
+    required this.membersOnly,
     required this.description,
     required this.location,
     required this.workload,
@@ -654,6 +659,7 @@ class _RecruitingJob {
   final int id;
   final String title;
   final String type;
+  final bool membersOnly;
   final String description;
   final String location;
   final String workload;
@@ -670,6 +676,7 @@ class _RecruitingJob {
       id: _integer(json['id']),
       title: _text(json['title']),
       type: _text(json['type']),
+      membersOnly: json['audience'] == 'members',
       description: _text(json['description']),
       location: _text(json['location']),
       workload: _text(json['workload']),

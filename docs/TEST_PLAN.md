@@ -1,5 +1,7 @@
 # Airmius – Testplan
 
+Für den bereitgestellten PDF-Prüfkatalog führt die [Webprüfmatrix](qa/airmius-web-pruefmatrix.csv) Fall-ID, Schritte, Erwartung, verantwortliche Rolle und aktuellen Nachweis. Die [Webabnahme](qa/AIRMIUS_WEB_ABNAHME.md) verbindet die priorisierten Fälle mit den Live-Berichten des AI Office.
+
 ## Testumgebung
 
 Verwende getrennte, freigegebene Testkonten und synthetische Daten. Richte zwei unabhängige Vereine, getrennte Teams und je nach Vorhaben Sponsor- und Familienkontexte ein. Die vorhandenen Rollen und die sichere Anlage beschreibt [TEST_ACCOUNTS.md](TEST_ACCOUNTS.md). Bevor ein Test Anwendung oder Provider startet, wirksames Umgebungsprofil, Datenbankverbindung, Konfigurationscache, Speicher, Mail, Queue und Providerziele kontrollieren. Die Arbeitsregeln und Zustimmungspflichten stehen in [AGENTS.md](../AGENTS.md).

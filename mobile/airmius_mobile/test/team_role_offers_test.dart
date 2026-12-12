@@ -9,7 +9,11 @@ import 'package:airmius/core/airmius_l10n.dart';
 import 'package:airmius/widgets/team_role_offers_panel.dart';
 
 void main() {
-  setUpAll(() => initializeDateFormatting('de'));
+  setUpAll(() async {
+    for (final locale in ['de', 'en', 'fr', 'ar']) {
+      await initializeDateFormatting(locale);
+    }
+  });
   final offer = AirmiusTeamRoleOffer.fromJson({
     'id': 9,
     'recipient_id': 12,
@@ -126,4 +130,51 @@ void main() {
     await tester.tap(find.text('Annehmen'));
     expect(decision, isNull);
   });
+
+  testWidgets(
+    'role decisions remain usable in four languages on a narrow screen',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const labels = {
+        AirmiusLanguage.de: ('Annehmen', 'Ablehnen'),
+        AirmiusLanguage.en: ('Accept', 'Decline'),
+        AirmiusLanguage.fr: ('Accepter', 'Refuser'),
+        AirmiusLanguage.ar: ('قبول', 'رفض'),
+      };
+      for (final entry in labels.entries) {
+        String? decision;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: entry.key.isRtl
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: TeamRoleOffersPanel(
+                    offers: [offer],
+                    language: entry.key,
+                    onRespond: (o, d) => decision = d,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: entry.key.name);
+        final accept = find.text(entry.value.$1);
+        final decline = find.text(entry.value.$2);
+        expect(accept, findsOneWidget);
+        expect(decline, findsOneWidget);
+        await tester.ensureVisible(accept);
+        await tester.tap(accept);
+        expect(decision, 'accept');
+        await tester.ensureVisible(decline);
+        await tester.tap(decline);
+        expect(decision, 'decline');
+      }
+    },
+  );
 }

@@ -300,6 +300,11 @@ class SponsorProfileParityTest extends TestCase
             ->exists());
 
         $partnershipId = (int) $response->json('data.id');
+        $clubNotification = Notification::query()
+            ->where('user_id', $clubOwner->id)
+            ->where('type', 'sponsor.partnership_requested')
+            ->sole();
+        $this->assertSame(route('auth.club-sponsor-partnerships.show', [$club->id, $partnershipId]), $clubNotification->data['url']);
         $this->getJson('/api/v1/sponsor-workspace')
             ->assertOk()
             ->assertJsonPath('data.summary.partners', 1)

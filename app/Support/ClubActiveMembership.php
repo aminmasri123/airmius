@@ -8,7 +8,7 @@ use App\Models\User;
 
 class ClubActiveMembership
 {
-    public static function allows(Club $club, int|User $user): bool
+    public static function allows(Club $club, int|User $user, bool $allowTeamMembership = true): bool
     {
         $userId = $user instanceof User ? (int) $user->id : $user;
 
@@ -34,7 +34,7 @@ class ClubActiveMembership
             return true;
         }
 
-        return $club->teams()
+        return $allowTeamMembership && $club->teams()
             ->whereHas('users', fn ($query) => $query->where('users.id', $userId))
             ->exists();
     }

@@ -13,6 +13,8 @@ class GlobalSearchController extends Controller
     {
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:'.GlobalSearchService::MAXIMUM_LENGTH],
+        ], [
+            'q.max' => __('search.query_too_long', ['max' => GlobalSearchService::MAXIMUM_LENGTH]),
         ]);
         $term = preg_replace('/\s+/u', ' ', trim((string) ($data['q'] ?? ''))) ?: '';
 

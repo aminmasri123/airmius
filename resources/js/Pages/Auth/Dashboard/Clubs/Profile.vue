@@ -804,10 +804,12 @@ const valueIsMissing = (field, value) => {
     return value === null || value === undefined || String(value).trim() === ''
 }
 
+const membershipTypeMissing = computed(() => Boolean(props.clubProfile.membership_types?.length) && !membershipRequestForm.club_membership_type_id)
+
 const missingMembershipRequestKeys = () => {
     const missing = []
 
-    if (!props.clubProfile.membership_types?.length || !membershipRequestForm.club_membership_type_id) {
+    if (membershipTypeMissing.value) {
         missing.push('membership_type')
     }
 
@@ -859,7 +861,7 @@ const membershipRequestTabHasErrors = (index) => {
     if (!membershipRequestValidationVisible.value) return false
     const tab = membershipRequestTabs.value[index]
     if (!tab) return false
-    if (index === 0) return Boolean(membershipRequestLocalErrors.value.membership_type) && (!props.clubProfile.membership_types?.length || !membershipRequestForm.club_membership_type_id)
+    if (index === 0) return Boolean(membershipRequestLocalErrors.value.membership_type) && membershipTypeMissing.value
     if (tab.key === 'documents') return visibleMembershipDocuments.value.some((document) => document.is_required && membershipRequestForm.accepted_documents[document.id] !== true)
     return applicationSectionsForTab(tab.key).some((section) => section.fields.some((field) => membershipRequestFieldHasError(field.key)))
 }

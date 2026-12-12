@@ -1,0 +1,20 @@
+# Sicherheit und Daten
+
+## Lokaler Zugriff
+
+AI Office bindet an die IPv4-Loopback-Adresse. Der Aufruf erfolgt über `localhost`, die verbundene Testinstanz über `127.0.0.1`. Der Server prüft Host, Ursprung bei Schreibaktionen und den lokalen Sitzungscookie. Der zufällige Startschlüssel steht im URL-Fragment und wird nach dem Einlesen aus der Browseradresse entfernt. Bei Neustart muss die Geschäftsführung den neuen Startlink verwenden. Die Rolle der Geschäftsführung ist eine Einzelplatzrolle.
+
+## Ausführung und Übermittlung
+
+- Die allgemeine Überschriftenprüfung verwendet freigegebene Loopback-URLs, Browserkontexte ohne gespeicherte Anmeldedaten und HTTP-GET/HEAD. HTTP-Weiterleitungen, Anfragen an andere Origins, Service Worker und WebSockets werden blockiert. Der Browser verarbeitet Seiteninhalte als Testdaten.
+- Das eingebaute Airmius-Projekt hat eigene festgelegte Profile. Seine lokalen Browserfälle melden sich mit synthetischen Konten erst nach Prüfung des Isolationsheaders an und dürfen fachliche Aktionen im Testsystem ausführen. Freie Auftragsbeschreibungen ändern weder die ausführbaren Kommandos noch das Zielsystem. Die Suite für Sponsorenrollen läuft mit SQLite im Speicher.
+- Codex verwendet die offizielle lokale ChatGPT-Anmeldung, eine leere temporäre Arbeitsmappe und eine Read-only-Sandbox. Die Anwendungsoberfläche übermittelt nach der Auftragsaktion Brief und Abnahmekriterium. Erst die gekennzeichnete Zuweisung an Leo übermittelt den Button und den Formularhandler des synthetischen Testprojekts. Das Antwortschema erlaubt die erwartete begrenzte Korrektur. Das Schreibrecht liegt beim lokalen Dienst und erfordert die separate Freigabe des Diffs.
+- Der Agent-Adapter übergibt keine OpenAI-API-Schlüssel an Codex. Anwendung und SQLite speichern keine Zugangsdaten des Providers. Strukturierte Terminalausgaben sind begrenzt und bekannte Tokenmuster werden maskiert. Diese Maskierung ist keine Garantie für beliebige vertrauliche Inhalte. Verwende nur synthetische Eingaben und prüfe Dateien vor einer Weitergabe.
+- Ein aktiver Schritt, Zeitlimits für Provider und Browser sowie der Not-Aus begrenzen den Betrieb. Die Implementierung verwendet keine Aufgabenschleife für Folgekorrekturen. Tokenzahlen stammen aus der CLI. Rechnungsdaten und harte Tarifbudgets sind im MVP nicht verfügbar.
+- Freie Airmius-Aufträge trennen die Freigabe zur Übermittlung der ausgewählten Quelldateien von der Freigabe zur lokalen Übernahme. Projektpfade sind rollenbezogen begrenzt. Zugangsdatenmuster, umgeleitete Pfade und Inhalte außerhalb des freigegebenen Umfangs werden zurückgewiesen. Die automatische Erkennung findet nur bestimmte Geheimnismuster. Prüfe den Dateiumfang und die Freigabe einer externen Übermittlung im jeweiligen Projekt.
+- Bei einem Projektauftrag benötigt die externe Planung eine Bestätigung. Sie erhält Auftragstext, gegebenenfalls Antworten, den festen Profilkatalog, zusammengefasste Profilzustände und die Rollen der im Text genannten aktiven Mitarbeiter. Die Dateisuche und die Prüfung der Zuweisung arbeiten lokal. Jeder Quelltextversand und jede lokale Änderung braucht die passende Freigabe für den konkreten Teilauftrag. Der Projektauftrag führt zugelassene lokale Prüfprofile aus, einschließlich Nachprüfung nach der Übernahme.
+- Canva verwendet eine eigene lokale App mit serverseitigem Client-Secret, kurzlebigem einmaligem Zustand und PKCE. Zugangstokens werden nur im Speicher gehalten. Die Vorschau verändert zunächst einen offenen Canva-Entwurf. Die dauerhafte Änderung im bestehenden Handbuch benötigt einen separaten Speicherklick.
+
+## Speicherung
+
+Die Datenbank und Browserbilder liegen unter `.runtime/`, getrennt von Airmius. Auftragsberichte und Aufnahmen spiegeln ihren jeweiligen Ausführungsstand. Sie bleiben lokal erhalten, bis der Betreiber sie entfernt. Verbundene Projekte und die Nachweise sind innerhalb der lokalen Geschäftsführersitzung sichtbar. Produktivbetrieb, Mehrbenutzerrollen, automatische Aufbewahrungsregeln und externe Auslieferung benötigen eine eigene Betriebsarchitektur.

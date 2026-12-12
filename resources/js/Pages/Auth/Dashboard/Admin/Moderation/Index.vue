@@ -16,6 +16,7 @@ const tx = (key, fallback, values = {}) => {
 const props = defineProps({
     flags: { type: Array, default: () => [] },
     reports: { type: Array, default: () => [] },
+    reportDecisionLabels: { type: Object, required: true },
     warnings: { type: Array, default: () => [] },
     warningSummary: { type: Object, default: () => ({}) },
 })
@@ -23,6 +24,10 @@ const props = defineProps({
 const page = usePage()
 const activeTab = ref('reports')
 const warningCategoryFilter = ref('all')
+const reportReasons = ref({})
+const appealReasons = ref({})
+const savingReport = ref(null)
+const decisionErrors = ref({})
 
 const openReports = computed(() => props.reports.filter((item) => item.status === 'open'))
 const openFlags = computed(() => props.flags.filter((item) => item.status === 'open'))
@@ -53,11 +58,29 @@ const contentLabel = (content) => {
 }
 
 const persistReportUpdate = (report, status, removeContent) => {
+    savingReport.value = report.id
+    delete decisionErrors.value[report.id]
     router.put(route('admin.moderation.reports.update', report.id), {
         status,
         remove_content: removeContent,
+        decision_reason: reportReasons.value[report.id] || null,
     }, {
         preserveScroll: true,
+        onError: (errors) => { decisionErrors.value[report.id] = errors.decision_reason },
+        onFinish: () => { savingReport.value = null },
+    })
+}
+
+const decideAppeal = (report, status) => {
+    savingReport.value = report.id
+    delete decisionErrors.value[report.id]
+    router.put(route('admin.moderation.reports.appeal.update', report.id), {
+        appeal_status: status,
+        appeal_decision: appealReasons.value[report.id],
+    }, {
+        preserveScroll: true,
+        onError: (errors) => { decisionErrors.value[report.id] = errors.appeal_decision },
+        onFinish: () => { savingReport.value = null },
     })
 }
 
@@ -206,14 +229,34 @@ const updateFlag = async (flag, status, removeContent = false) => {
                         <p class="mt-2 text-xs text-secondary">
                             {{ tx('moderation.reported_by', 'Gemeldet von') }} {{ report.reporter?.name || tx('moderation.unknown_user', 'Unbekannt') }} · {{ formatDateTime(report.created_at) }}
                         </p>
+                        <p v-if="report.decision_reason" class="mt-2 break-words text-sm text-secondary">{{ report.decision_reason }}</p>
+                        <div v-if="report.appeal_status" class="mt-3 space-y-1 break-words text-sm">
+                            <p class="font-semibold">{{ reportDecisionLabels.status[report.appeal_status] }}</p>
+                            <p>{{ report.appeal_reason }}</p>
+                            <p v-if="report.appeal_decision" class="text-secondary">{{ report.appeal_decision }}</p>
+                        </div>
                     </div>
 
                     <div class="flex flex-col gap-2">
-                        <button class="btn" @click="updateReport(report, 'dismissed')">{{ tx('moderation.actions.dismiss', 'Als unkritisch schließen') }}</button>
-                        <button class="btn-primary" @click="updateReport(report, 'actioned')">{{ tx('moderation.actions.actioned', 'Als bearbeitet markieren') }}</button>
-                        <button class="rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white" @click="updateReport(report, 'actioned', true)">
-                            {{ tx('moderation.actions.remove', 'Inhalt entfernen') }}
-                        </button>
+                        <template v-if="report.status === 'open'">
+                            <label :for="`report-reason-${report.id}`" class="text-sm">{{ reportDecisionLabels.reason }}</label>
+                            <textarea :id="`report-reason-${report.id}`" v-model="reportReasons[report.id]" maxlength="2000" rows="2"
+                                class="w-full rounded-lg border-border bg-inputBg text-primary" />
+                            <button class="btn" :disabled="savingReport !== null" @click="updateReport(report, 'dismissed')">{{ tx('moderation.actions.dismiss', 'Als unkritisch schließen') }}</button>
+                            <button class="btn-primary" :disabled="savingReport !== null" @click="updateReport(report, 'actioned')">{{ tx('moderation.actions.actioned', 'Als bearbeitet markieren') }}</button>
+                            <button class="rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white" :disabled="savingReport !== null"
+                                @click="updateReport(report, 'actioned', true)">{{ tx('moderation.actions.remove', 'Inhalt entfernen') }}</button>
+                        </template>
+                        <template v-if="report.appeal_status === 'pending'">
+                            <label :for="`appeal-decision-${report.id}`" class="text-sm">{{ reportDecisionLabels.decision }}</label>
+                            <textarea :id="`appeal-decision-${report.id}`" v-model="appealReasons[report.id]" minlength="10" maxlength="2000" rows="2"
+                                class="w-full rounded-lg border-border bg-inputBg text-primary" />
+                            <button class="btn-primary" :disabled="savingReport !== null || (appealReasons[report.id]?.trim().length || 0) < 10"
+                                @click="decideAppeal(report, 'accepted')">{{ reportDecisionLabels.accept }}</button>
+                            <button class="btn" :disabled="savingReport !== null || (appealReasons[report.id]?.trim().length || 0) < 10"
+                                @click="decideAppeal(report, 'rejected')">{{ reportDecisionLabels.reject }}</button>
+                        </template>
+                        <p v-if="decisionErrors[report.id]" role="alert" class="text-sm text-readable-red">{{ decisionErrors[report.id] }}</p>
                     </div>
                 </article>
 

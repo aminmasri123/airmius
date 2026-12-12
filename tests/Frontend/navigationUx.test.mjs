@@ -56,7 +56,7 @@ test('desktop sidebar mirrors the app groups without duplicate destinations', ()
     assert.equal(new Set(destinations).size, destinations.length)
 })
 
-test('ordinary athletes can discover clubs and teams without management permissions', () => {
+test('ordinary athletes can discover clubs without team management permissions', () => {
     const page = reactive({ url: '/feed', props: { auth: { user: {} } } })
     const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
         computed, matchesNavigation, usePage: () => page,
@@ -65,8 +65,8 @@ test('ordinary athletes can discover clubs and teams without management permissi
     })
 
     const organization = navigation.groups.value.find(group => group.key === 'organization')
-    assert.ok(organization)
-    assert.ok(organization.items.some(item => item.key === 'club-discovery'))
+    const discover = navigation.groups.value.find(group => group.key === 'discover')
+    assert.ok(discover.items.some(item => item.key === 'club-discovery' && item.href === '/guest.vereine'))
     assert.ok(!organization.items.some(item => item.key === 'teams'))
 })
 

@@ -156,7 +156,7 @@ class SponsorPartnershipService
             'sponsor.partnership.notification_body',
             ['sponsor' => $sponsor->name, 'club' => $club->name],
             [
-                'url' => route('auth.teams.index', ['club_id' => $club->id, 'section' => 'sponsors']),
+                'url' => route('auth.club-sponsor-partnerships.show', ['club' => $club->id, 'partnership' => $partnership->id]),
                 'mobile_url' => $mobileUrl,
                 'mobile_deep_link' => $mobileUrl,
                 'sponsor_id' => $sponsor->id,

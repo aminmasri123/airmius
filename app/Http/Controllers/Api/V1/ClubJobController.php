@@ -53,7 +53,7 @@ class ClubJobController extends Controller
 
         $data = $this->validated($request);
         $this->authorizeJobAction($request, $club, ClubPermissions::JOBS_EDIT);
-        if ((bool) $data['is_published'] !== (bool) $organizationJob->is_published) {
+        if ($organizationJob->changesPublication($data)) {
             $this->authorizeJobAction($request, $club, ClubPermissions::JOBS_PUBLISH);
         }
 
@@ -85,6 +85,7 @@ class ClubJobController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'type' => ['required', Rule::in(['volunteer', 'professional'])],
+            'audience' => ['sometimes', 'required', Rule::in(OrganizationJob::AUDIENCES)],
             'sport_id' => ['nullable', 'integer', 'exists:sports,id'],
             'minimum_experience_level' => ['nullable', Rule::in(OrganizationJob::EXPERIENCE_LEVELS)],
             'required_qualifications' => ['nullable', 'array', 'max:12'],
@@ -129,6 +130,7 @@ class ClubJobController extends Controller
             'sport' => $job->sport,
             'title' => $job->title,
             'type' => $job->type,
+            'audience' => $job->audience,
             'minimum_experience_level' => $job->minimum_experience_level,
             'required_qualifications' => $job->required_qualifications ?? [],
             'location' => $job->location,

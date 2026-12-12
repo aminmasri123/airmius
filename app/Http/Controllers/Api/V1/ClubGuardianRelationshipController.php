@@ -43,7 +43,7 @@ class ClubGuardianRelationshipController extends Controller
                 ],
                 'relationships' => $relationships,
             ],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request, Club $club, User $child): JsonResponse
@@ -107,7 +107,7 @@ class ClubGuardianRelationshipController extends Controller
         return response()->json([
             'message' => 'guardian_relationship_revoked',
             'data' => $this->relationshipData($this->relationships->revoke($relationship, $request->user())->load('guardian:id,name,email')),
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function primary(Request $request, Club $club, User $child, GuardianChildRelationship $relationship): JsonResponse

@@ -14,9 +14,11 @@ const ready = join(state, 'ready')
 const lock = join(state, 'setup.lock')
 const address = '127.0.0.1:43211'
 const mode = process.argv[2] ?? 'serve'
+const fixtureArgs = process.argv.slice(3)
 
-if (!['setup', 'serve'].includes(mode) || process.argv.length > 3) {
-    throw new Error('Usage: node scripts/browser-qa.mjs [setup|serve]')
+if (!['setup', 'serve', 'migrate', 'seed-learning', 'seed-chat', 'seed-chat-request', 'seed-team-role', 'seed-pdf-qa-family', 'seed-pdf-qa-moderation', 'seed-pdf-qa-billing', 'verification-link'].includes(mode)
+    || fixtureArgs.length !== (mode === 'verification-link' ? 1 : 0)) {
+    throw new Error('Usage: node scripts/browser-qa.mjs [setup|serve|migrate|seed-learning|seed-chat|seed-chat-request|seed-team-role|seed-pdf-qa-family|seed-pdf-qa-moderation|seed-pdf-qa-billing|verification-link email]')
 }
 
 for (const directory of [
@@ -98,6 +100,13 @@ if (!existsSync(database) || !existsSync(credentialsPath)) {
 }
 console.log('Browser QA SQLite: ' + relative(root, database))
 console.log('Local fixture credentials: ' + relative(root, credentialsPath))
+
+if (mode === 'migrate' || mode.startsWith('seed-') || mode === 'verification-link') {
+    const seed = spawnSync(php, [...phpOptions, fixture, mode, ...fixtureArgs], {
+        cwd: root, env: phpEnvironment(), stdio: 'inherit',
+    })
+    if (seed.status !== 0) throw new Error('Browser QA fixture command failed.')
+}
 
 if (mode === 'serve') {
     console.log('Browser QA: http://' + address)

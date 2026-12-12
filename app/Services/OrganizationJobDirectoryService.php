@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Club;
 use App\Models\OrganizationJob;
+use App\Models\User;
+use App\Support\ClubActiveMembership;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class OrganizationJobDirectoryService
@@ -22,10 +25,15 @@ class OrganizationJobDirectoryService
         ];
     }
 
-    public function paginate(array $filters, int $perPage = 12): LengthAwarePaginator
+    public function paginate(array $filters, int $perPage = 12, ?User $viewer = null): LengthAwarePaginator
     {
+        $memberClubIds = $viewer ? Club::query()->linkedToUser($viewer)
+            ->get(['id', 'owner_id'])
+            ->filter(fn (Club $club) => ClubActiveMembership::allows($club, $viewer, allowTeamMembership: false))
+            ->modelKeys() : [];
         $jobs = OrganizationJob::query()
             ->published()
+            ->forAudience($memberClubIds)
             ->with([
                 'club:id,name,logo,sport_type,country,street,house_number,postal_code,city,state',
                 'sport:id,name,slug',
@@ -62,6 +70,7 @@ class OrganizationJobDirectoryService
             'id' => $job->id,
             'title' => $job->title,
             'type' => $job->type,
+            'audience' => $job->audience,
             'location' => $job->location,
             'workload' => $job->workload,
             'employment_type' => $job->employment_type,

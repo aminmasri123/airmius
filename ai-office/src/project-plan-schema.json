@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "question", "checks", "changes", "open"],
+  "properties": {
+    "summary": { "type": "string" },
+    "question": { "type": "string" },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["profile", "purpose", "assignee"],
+        "properties": { "profile": { "type": "string" }, "purpose": { "type": "string" }, "assignee": { "type": "string" } }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "brief", "files", "condition", "assignee"],
+        "properties": {
+          "role": { "type": "string", "enum": ["leo", "webdev", "appdev"] },
+          "brief": { "type": "string" },
+          "assignee": { "type": "string" },
+          "files": { "type": "array", "items": { "type": "string" } },
+          "condition": { "type": "string", "enum": ["always", "failed-checks"] }
+        }
+      }
+    },
+    "open": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "condition"],
+        "properties": {
+          "text": { "type": "string" },
+          "condition": { "type": "string", "enum": ["always", "after-failure", "after-change"] }
+        }
+      }
+    }
+  }
+}

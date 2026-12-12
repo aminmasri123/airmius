@@ -821,7 +821,7 @@ async function uploadClubTaskAttachments(task, event) {
 
 
 
-            <section v-if="activeCockpitView === 'tasks' || activeCockpitView === 'calendar'" class="surface-card p-5">
+            <section v-if="activeCockpitView !== 'overview' && activeCockpitView !== 'setup'" class="surface-card p-5">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
                         <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Vereins-To-dos') }}</p>

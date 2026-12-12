@@ -45,6 +45,13 @@ const cancelForm = useForm({ reason: '' })
 const page = usePage()
 const { locale } = useI18n()
 const localeCode = computed(() => ({ ar: 'ar-EG', fr: 'fr-FR', en: 'en-US', de: 'de-DE' })[locale.value] || 'de-DE')
+const detailCopy = computed(() => ({
+    de: { to: 'bis', occupied: 'Plätze belegt', unlimited: 'Ohne Teilnehmerlimit · Zusagen:', late: 'Verspätet', participation: 'Teilnahme', participants: 'Teilnehmer', scheduled: 'Geplant', cancelled: 'Abgesagt', private: 'Team-intern', organization: 'Verein/Organisation', public: 'Öffentlich' },
+    en: { to: 'to', occupied: 'places filled', unlimited: 'No participant limit · Going:', late: 'Late', participation: 'Attendance', participants: 'Participants', scheduled: 'Scheduled', cancelled: 'Cancelled', private: 'Team only', organization: 'Club/organization', public: 'Public' },
+    fr: { to: 'à', occupied: 'places occupées', unlimited: 'Places illimitées · Réponses positives :', late: 'En retard', participation: 'Participation', participants: 'Participants', scheduled: 'Prévu', cancelled: 'Annulé', private: 'Équipe uniquement', organization: 'Club/organisation', public: 'Public' },
+    ar: { to: 'إلى', occupied: 'مقعداً مشغولاً', unlimited: 'بلا حد للمشاركين · الموافقات:', late: 'متأخر', participation: 'المشاركة', participants: 'المشاركون', scheduled: 'مجدول', cancelled: 'ملغى', private: 'للفريق فقط', organization: 'النادي/المنظمة', public: 'عام' },
+}[String(locale.value).split(/[-_]/)[0]] || { to: 'bis', occupied: 'Plätze belegt', unlimited: 'Ohne Teilnehmerlimit · Zusagen:', late: 'Verspätet', participation: 'Teilnahme', participants: 'Teilnehmer', scheduled: 'Geplant', cancelled: 'Abgesagt', private: 'Team-intern', organization: 'Verein/Organisation', public: 'Öffentlich' }))
+const completedLabel = computed(() => ({ de: 'Abgeschlossen', en: 'Completed', fr: 'Terminé', ar: 'مكتمل' }[String(locale.value).split(/[-_]/)[0]] || 'Abgeschlossen'))
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
@@ -61,17 +68,12 @@ const visibilityLabels = {
     public: 'Öffentlich',
 }
 
-const statusLabels = {
-    yes: 'Zusage',
-    late: 'Verspätet',
-    maybe: 'Vielleicht',
-    no: 'Absage',
-}
-
-const eventStatusLabels = {
-    scheduled: 'Geplant',
-    cancelled: 'Abgesagt',
-}
+const statusLabels = computed(() => ({
+    de: { yes: 'Zusage', late: 'Verspätet', maybe: 'Vielleicht', no: 'Absage', waitlist: 'Warteliste' },
+    en: { yes: 'Going', late: 'Late', maybe: 'Maybe', no: 'Decline', waitlist: 'Waitlist' },
+    fr: { yes: 'Présent', late: 'En retard', maybe: 'Peut-être', no: 'Refuser', waitlist: 'Liste d’attente' },
+    ar: { yes: 'موافق', late: 'متأخر', maybe: 'ربما', no: 'اعتذار', waitlist: 'قائمة الانتظار' },
+}[String(locale.value).split(/[-_]/)[0]] || { yes: 'Zusage', late: 'Verspätet', maybe: 'Vielleicht', no: 'Absage', waitlist: 'Warteliste' }))
 
 const recurrenceOptions = [
     { value: '', label: 'Keine' },
@@ -207,7 +209,7 @@ const timeRange = computed(() => {
         return formatDateTime(event.value.start_time)
     }
 
-    return `${formatDateTime(event.value.start_time)} bis ${formatDateTime(event.value.end_time)}`
+    return `${formatDateTime(event.value.start_time)} ${detailCopy.value.to} ${formatDateTime(event.value.end_time)}`
 })
 
 const recurrenceDaysLabel = computed(() => {
@@ -265,8 +267,8 @@ const isFullForYes = computed(() => hasParticipantLimit.value
     && yesCount.value >= Number(event.value.max_participants)
     && currentParticipantStatus.value !== 'yes')
 const capacityLabel = computed(() => hasParticipantLimit.value
-    ? `${yesCount.value}/${event.value.max_participants} Plätze belegt`
-    : `${yesCount.value} Zusagen, unbegrenzt`)
+    ? `${yesCount.value}/${event.value.max_participants} ${detailCopy.value.occupied}`
+    : `${detailCopy.value.unlimited} ${yesCount.value}`)
 
 const syncAttendanceForm = () => {
     const next = {}
@@ -594,11 +596,11 @@ onMounted(() => {
                         class="rounded-full px-2 py-1 text-xs font-semibold"
                         :class="event.status === 'cancelled' ? 'bg-error/10 text-readable-red' : 'bg-success/10 text-readable-emerald'"
                     >
-                        {{ eventStatusLabels[event.status || 'scheduled'] || event.status }}
+                        {{ event.status !== 'cancelled' && event.completed_at ? completedLabel : (detailCopy[event.status || 'scheduled'] || event.status) }}
                     </span>
                 </p>
                 <p class="mt-2 text-sm text-secondary">
-                    {{ $t(typeLabels[event.type] || event.type) }} · {{ $t(visibilityLabels[event.visibility] || event.visibility) }}
+                    {{ $t(typeLabels[event.type] || event.type) }} · {{ detailCopy[event.visibility] || event.visibility }}
                 </p>
             </div>
 
@@ -801,7 +803,7 @@ onMounted(() => {
 
             <aside class="space-y-4">
                 <section class="rounded-lg border border-border bg-card p-5">
-                    <h2 class="text-lg font-semibold text-primary">{{ $t('Teilnahme') }}</h2>
+                    <h2 class="text-lg font-semibold text-primary">{{ detailCopy.participation }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ capacityLabel }}</p>
                     <p v-if="attendanceError" class="mt-3 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red">
                         {{ attendanceError }}
@@ -813,7 +815,7 @@ onMounted(() => {
                         </div>
                         <div class="rounded-lg bg-warning/10 p-3 text-readable-amber">
                             <p class="text-2xl font-bold">{{ lateCount }}</p>
-                            <p class="text-xs font-semibold">{{ $t('Verspätet') }}</p>
+                            <p class="text-xs font-semibold">{{ detailCopy.late }}</p>
                         </div>
                         <div class="rounded-lg bg-air-blue/10 p-3 text-readable-accent">
                             <p class="text-2xl font-bold">{{ maybeCount }}</p>
@@ -844,7 +846,7 @@ onMounted(() => {
                 </section>
 
                 <section class="rounded-lg border border-border bg-card p-5">
-                    <h2 class="text-lg font-semibold text-primary">{{ $t('Teilnehmer') }}</h2>
+                    <h2 class="text-lg font-semibold text-primary">{{ detailCopy.participants }}</h2>
                     <div class="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
                         <div v-for="participant in event.participants" :key="participant.id" class="flex items-center justify-between gap-3 rounded-lg bg-inputBg px-3 py-2 text-sm">
                             <span class="truncate font-medium text-primary">{{ participant.name }}</span>

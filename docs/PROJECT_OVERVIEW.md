@@ -30,6 +30,8 @@ Airmius verbindet Sportlerprofile, Community und Sportorganisation. Nutzer organ
 
 `public/build` enthält im Repository geführte generierte Web-Artefakte. Temporäre Arbeitskopien, lokale Datenbanken, Abhängigkeiten, Backups und Release-Artefakte dienen als Arbeits- oder Betriebsdaten. Für die Funktions- und Schemaübersicht sind Einstiegspunkte, Quellcode, Migrationen und fachliche Verträge maßgeblich.
 
+Unter [`ai-office/`](../ai-office/README.md) liegt eine eigenständige lokale Anwendung für Codex-Orchestrierung und Chromium-Tests mit eigener SQLite-Datenbank und einem synthetischen Testprojekt. Sie gehört nicht zur Laravel- oder Flutter-Laufzeit von Airmius.
+
 ## Lesepfade für die Zusammenarbeit
 
 - Einstieg und Arbeitsregeln über [AGENTS.md](../AGENTS.md) und die vorhandene [README](../README.md).

@@ -47,7 +47,7 @@ class TrainerCockpitWeeklyControlTest extends TestCase
             'scheduled_at' => now()->subDay(),
         ]);
 
-        TrainingLog::query()->create([
+        $intervalLog = TrainingLog::query()->create([
             'user_id' => $athlete->id,
             'created_by' => $athlete->id,
             'trainer_id' => $trainer->id,
@@ -89,12 +89,42 @@ class TrainerCockpitWeeklyControlTest extends TestCase
                 ->component('Auth/Dashboard/TrainerCockpit/Index')
                 ->where('summary.risk_athletes', 1)
                 ->where('summary.overdue_items', 1)
+                ->where('summary.feedback_open', 1)
+                ->where('feedbackOpen.0.id', $intervalLog->id)
                 ->where('coachWeekly.risk_level', 'watch')
                 ->where('coachWeekly.current_week.session_count', 1)
                 ->where('coachWeekly.current_week.average_rpe', 9)
                 ->where('coachWeekly.risk_athletes.0.name', 'Mira Runner')
                 ->where('coachWeekly.team_cards.0.risk_athletes', 1)
                 ->where('coachWeekly.actions.0.key', 'checkRiskAthletes')
+            );
+
+        $this->post(route('auth.training.logs.feedback.store', $intervalLog), [
+            'body' => 'The pacing was good.',
+        ])->assertRedirect();
+
+        $this->get(route('auth.trainer-cockpit.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('summary.feedback_open', 0)
+                ->has('feedbackOpen', 0)
+                ->where('coachWeekly.team_cards.0.feedback_open', 0)
+                ->where('coachWeekly.current_week.session_count', 1)
+                ->where('recentLogs.0.id', $intervalLog->id)
+            );
+
+        $this->actingAs($athlete)
+            ->post(route('auth.training.logs.feedback.store', $intervalLog), [
+                'body' => 'Should I reduce the pace next time?',
+            ])->assertRedirect();
+
+        $this->actingAs($trainer)
+            ->get(route('auth.trainer-cockpit.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('summary.feedback_open', 1)
+                ->where('feedbackOpen.0.id', $intervalLog->id)
+                ->where('coachWeekly.team_cards.0.feedback_open', 1)
             );
     }
 }

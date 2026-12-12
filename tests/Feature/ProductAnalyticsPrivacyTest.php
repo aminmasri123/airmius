@@ -206,11 +206,17 @@ class ProductAnalyticsPrivacyTest extends TestCase
         });
 
         $referenceKeys = $this->flattenKeys($catalogs['de']['product_analytics']);
+        $privacyCatalog = json_decode(
+            file_get_contents(resource_path('js/i18n/settingsPrivacyLocalization.json')),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
 
         foreach ($catalogs as $language => $catalog) {
             $this->assertSame($referenceKeys, $this->flattenKeys($catalog['product_analytics']), "Missing product analytics translations for {$language}.");
-            $this->assertNotEmpty($catalog['settings']['privacy']['product_analytics']);
-            $this->assertNotEmpty($catalog['settings']['privacy']['product_analytics_help']);
+            $this->assertNotEmpty($privacyCatalog[$language]['privacy']['product_analytics']);
+            $this->assertNotEmpty($privacyCatalog[$language]['privacy']['product_analytics_help']);
             $this->assertNotEmpty($catalog['shell']['items']['analytics']);
         }
     }

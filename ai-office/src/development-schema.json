@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "edits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string" },
+          "find": { "type": "string" },
+          "replace": { "type": "string" }
+        },
+        "required": ["path", "find", "replace"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["summary", "edits"],
+  "additionalProperties": false
+}

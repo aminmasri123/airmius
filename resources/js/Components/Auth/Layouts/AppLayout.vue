@@ -417,7 +417,9 @@ const runSearch = async () => {
     } catch (requestError) {
         if (!isCanceledRequest(requestError) && searchController === controller) {
             searchResults.value = []
-            searchError.value = t('search.error')
+            const response = requestError.response
+            const queryError = response?.status === 422 ? response.data?.errors?.q?.[0] : ''
+            searchError.value = queryError || t('search.error')
         }
     } finally {
         if (searchController === controller && !controller.signal.aborted) {

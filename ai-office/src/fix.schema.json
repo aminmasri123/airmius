@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "buttonType": { "type": "string", "enum": ["button", "submit"] },
+    "reason": { "type": "string" }
+  },
+  "required": ["buttonType", "reason"],
+  "additionalProperties": false
+}

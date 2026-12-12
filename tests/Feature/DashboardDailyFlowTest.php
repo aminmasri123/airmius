@@ -165,6 +165,7 @@ class DashboardDailyFlowTest extends TestCase
                 'visibility' => 'organization',
                 'status' => 'scheduled',
                 'start_time' => now()->addDays($offset + 1),
+                'event_timezone' => $offset === 0 ? 'Europe/Berlin' : null,
             ]);
         }
         Event::query()->create([
@@ -183,6 +184,7 @@ class DashboardDailyFlowTest extends TestCase
                 ->where('dashboard.events.upcoming_count', 4)
                 ->has('dashboard.events.next', 4)
                 ->where('dashboard.events.next.0.type', 'training')
+                ->where('dashboard.events.next.0.event_timezone', 'Europe/Berlin')
                 ->where('dashboard.events.next.1.type', 'match')
                 ->where('dashboard.events.next.2.type', 'meeting')
                 ->where('dashboard.events.next.3.type', 'public'));

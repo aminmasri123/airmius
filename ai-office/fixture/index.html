@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lumen Notes</title>
+    <link rel="stylesheet" href="/notes.css">
+    <script type="module" src="/notes.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <header><span aria-hidden="true">✦</span> LUMEN</header>
+      <h1>Notes for today</h1>
+      <p>Keep a thought before it slips away.</p>
+      <form>
+        <label for="note">New note</label>
+        <div class="field">
+          <input id="note" name="note" maxlength="160" required placeholder="Write something…">
+          <button type="button" id="add-note">Add note</button>
+        </div>
+      </form>
+      <h2>All notes</h2>
+      <ul aria-label="All notes"></ul>
+    </main>
+  </body>
+</html>

@@ -1470,14 +1470,14 @@ onUnmounted(() => {
                     <label v-if="form.user_id" class="hidden text-sm font-semibold text-primary md:col-span-2 md:block">{{ tx('training_workspace.log_create.fields.trainer_note') }}
                         <textarea v-model="form.trainer_feedback" rows="3" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" :placeholder="tx('training_workspace.log_create.ui.trainer_feedback_placeholder')" />
                     </label>
-                    <label class="hidden text-sm font-semibold text-primary md:col-span-2 md:block">{{ tx('training_workspace.log_create.fields.visibility') }}
+                    <label class="block text-sm font-semibold text-primary md:col-span-2">{{ tx('training_workspace.log_create.fields.visibility') }}
                         <select v-model="form.privacy_scope" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary">
                             <option value="trainer">{{ tx('training_workspace.log_create.visibility.trainer') }}</option>
                             <option value="private">{{ tx('training_workspace.log_create.visibility.private') }}</option>
                             <option value="team">{{ tx('training_workspace.log_create.visibility.team') }}</option>
                         </select>
                     </label>
-                    <label class="hidden items-start gap-3 rounded-xl border border-border bg-inputBg/40 p-3 text-sm font-semibold text-primary md:col-span-2 md:flex">
+                    <label class="flex items-start gap-3 rounded-xl border border-border bg-inputBg/40 p-3 text-sm font-semibold text-primary md:col-span-2">
                         <input v-model="form.notify_people" type="checkbox" class="mt-1 rounded border-border bg-inputBg" />
                         <span>
                             <span>{{ form.user_id ? tx('training_workspace.log_create.notify.athlete') : tx('training_workspace.log_create.notify.trainer') }}</span>

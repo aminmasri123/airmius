@@ -16,6 +16,7 @@ use App\Http\Controllers\ClubMembershipController;
 use App\Http\Controllers\ClubMemberTimelineController;
 use App\Http\Controllers\ClubNewsletterPageController;
 use App\Http\Controllers\ClubPayoutController;
+use App\Http\Controllers\ClubSponsorPartnershipController;
 use App\Http\Controllers\ClubStaffSchedulingPageController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CommerceCheckoutController;
@@ -467,6 +468,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::get('/clubs/{club}/membership/datev-export', [ClubMembershipController::class, 'exportDatev'])->name('auth.club-memberships.datev-export');
 
     // TEAMS
+    Route::get('/clubs/{club}/sponsor-partnerships', [ClubSponsorPartnershipController::class, 'index'])->name('auth.club-sponsor-partnerships.index');
+    Route::get('/clubs/{club}/sponsor-partnerships/{partnership}', [ClubSponsorPartnershipController::class, 'show'])->name('auth.club-sponsor-partnerships.show');
+    Route::post('/clubs/{club}/sponsor-partnerships/{partnership}/decision', [ClubSponsorPartnershipController::class, 'decide'])->name('auth.club-sponsor-partnerships.decide');
     Route::get('/teams', [TeamController::class, 'index'])->name('auth.teams.index');
     Route::get('/teams/{team}', [TeamController::class, 'show'])->name('auth.teams.show');
     Route::get('/teams/{team}/attendance-stats', [TeamController::class, 'attendanceStats'])->name('auth.teams.attendance-stats');
@@ -552,6 +556,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     // CONTENT REPORTS
     Route::post('/reports', [ContentReportController::class, 'store'])->name('auth.reports.store');
     Route::post('/reports/{report}/appeal', [ContentReportController::class, 'appeal'])->name('auth.reports.appeal');
+    Route::get('/reports/{report}/decision', [ContentReportController::class, 'decision'])->name('auth.reports.decision');
 
     // CHAT
     Route::get('/conversations', [ConversationController::class, 'index'])->name('auth.conversations.index');

@@ -101,9 +101,9 @@ class GlobalSearchTest extends TestCase
         }
 
         $this->actingAs($user)
-            ->getJson(route('auth.search', ['q' => str_repeat('a', 101)]))
+            ->getJson(route('auth.search', ['q' => str_repeat('a', 101)]), ['X-Locale' => 'de'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('q');
+            ->assertJsonPath('errors.q.0', 'Der Suchbegriff darf höchstens 100 Zeichen lang sein.');
     }
 
     public function test_search_routes_use_the_dedicated_rate_limiter(): void
@@ -114,6 +114,26 @@ class GlobalSearchTest extends TestCase
             $this->assertNotNull($route);
             $this->assertContains('throttle:global-search', $route->gatherMiddleware());
         }
+    }
+
+    public function test_empty_and_unknown_queries_return_no_results_and_punctuation_matches_literally(): void
+    {
+        $viewer = User::factory()->create();
+        User::factory()->create(['name' => 'Ordinary visible athlete', 'profile_visibility' => 'public']);
+        $literal = User::factory()->create(['name' => 'Athlete %_! test', 'profile_visibility' => 'public']);
+
+        $this->actingAs($viewer);
+        foreach (['', 'unbekannt-440239', '☃?#'] as $term) {
+            $this->getJson(route('auth.search', ['q' => $term]))
+                ->assertOk()
+                ->assertJsonPath('results', [])
+                ->assertJsonPath('meta.count', 0);
+        }
+
+        $this->getJson(route('auth.search', ['q' => '%_']))
+            ->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.id', $literal->id);
     }
 
     public function test_global_search_returns_users_clubs_and_teams_for_layout_contract(): void

@@ -6,12 +6,34 @@ use App\Models\Friendship;
 use App\Models\User;
 use App\Models\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class ProfileVisibilityTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_private_web_profile_hides_bio_from_other_users_but_keeps_basic_identity(): void
+    {
+        $owner = User::factory()->create([
+            'birth_date' => '1990-01-01',
+            'profile_visibility' => 'private',
+            'bio' => 'Private test biography',
+        ]);
+        $viewer = User::factory()->create(['birth_date' => '1990-01-01']);
+
+        $this->actingAs($viewer)->get('/users/'.$owner->id)->assertOk()->assertInertia(
+            fn (Assert $page) => $page->where('profileUser.name', $owner->name)
+                ->where('profileUser.bio', null)
+                ->has('profileUser.profile_photo_url')
+                ->where('viewer.can_view_private_profile', false)
+        );
+        $this->actingAs($owner)->get('/users/'.$owner->id)->assertOk()->assertInertia(
+            fn (Assert $page) => $page->where('profileUser.bio', 'Private test biography')
+                ->where('viewer.can_view_private_profile', true)
+        );
+    }
 
     public function test_public_private_and_friends_are_distinct_and_fail_closed(): void
     {

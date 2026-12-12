@@ -302,7 +302,11 @@ class TrainerCockpitController extends Controller
                     ->orWhere('performed_at', '<=', now()->endOfDay());
             })
             ->where(function ($query) {
-                $query->whereNull('trainer_feedback')->orWhere('trainer_feedback', '');
+                $query->whereHas('latestFeedback', fn ($feedback) => $feedback->where($feedback->qualifyColumn('role'), 'athlete'))
+                    ->orWhere(function ($withoutThread) {
+                        $withoutThread->doesntHave('feedbacks')
+                            ->where(fn ($legacy) => $legacy->whereNull('trainer_feedback')->orWhere('trainer_feedback', ''));
+                    });
             });
 
         if ($teamIds->isNotEmpty()) {

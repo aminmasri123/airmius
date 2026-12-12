@@ -15,6 +15,18 @@ Arbeitsregel: Nach jeder weiteren Bearbeitung wird diese Datei aktualisiert, dam
 - [x] Die 57 im vorherigen GitHub-Lauf ausgefallenen Flutter-Fälle mit derselben SDK-Version lokal erfolgreich nachtesten. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--flutter-regressionsprüfung).
 - [x] Den korrigierten Stand im MVP-Workflow auf GitHub prüfen. Alle 950 Flutter-Tests und die Jobs für Laravel, Vite und Playwright bestanden. [Abnahme](TEST_RESULTS.md#12-dezember-2026--abnahme-des-qa-stands).
 
+### Webabnahme nach PDF · 12. Dezember 2026
+
+- [x] 490 Fall-IDs mit Rollen und Abnahmenachweis in [Webprüfmatrix](qa/airmius-web-pruefmatrix.csv) erfassen.
+- [x] Bestehende vier Office-Profile auf den drei Webansichtsgrößen ausführen. [Prüfbericht](qa/AIRMIUS_WEB_ABNAHME.md)
+- [x] T03-08 Suche ohne Treffer, Sonderzeichen, Eingabelimit und kontrollierte Anfragen auf Desktop, Tablet und Smartphone nachprüfen.
+- [x] T37-10 Trainingsablauf mit korrigierter Feedback-Warteliste auf Desktop, Tablet und Smartphone nachprüfen.
+- [x] T48-01 Rechnung und Teilzahlung mit Finanzrolle und fremdem Verein über die Web-Endpunkte nachweisen.
+- [x] T48-01 Restbetrag im Mitgliedsportal und im Überweisungsdialog auf einem zweiten Browsergerät prüfen.
+- [x] T48-03 Terminantwort und rollenbezogenen Widerruf für getrennte Kinder in zwei Browser-Sitzungen prüfen.
+- [x] T48-02 Meldung, Moderationsentscheidung, Einspruch des betroffenen Autors und Benachrichtigung auf Desktop, Tablet und Smartphone nachprüfen.
+- [x] T01-05 und T37-01 auf Desktop, Tablet und Smartphone mit getrennten Konten nachprüfen.
+
 ## P0: Sofort starten, blockiert Release
 
 - [x] PHP-Testumgebung reparieren: `pdo_sqlite` und `sqlite3` sind geladen.
@@ -1166,4 +1178,7 @@ Details und bestehende, am unveraenderten Ausgangsstand reproduzierte Regression
 - [x] Isolierte Laravel-Instanz mit synthetischen Konten, zwei Vereinen und getrennten Sponsorbereichen vorbereiten. Gastzugriff und sieben Browser-Logins samt Rollen- und Mandantengrenzen prüfen. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--isolierte-browser-testumgebung).
 - [x] Wiederholbaren Playwright-Lauf für Desktop, Tablet und Smartphone mit HTML-Bericht und Screenshots eingerichtet. Neun Tests erfolgreich. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--wiederholbare-browsersteuerung).
 - [x] Anmeldung, Passwort-Reset, Sprachwechsel und Dashboard auf Desktop, Tablet und Smartphone in DE, EN, FR und AR auditiert. Drei bestätigte Befunde im Nachtest behoben. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--uiux-audit-der-kernabläufe).
-- [x] Chromium-Job in der bestehenden MVP-CI eingerichtet und den Workflow lokal mit Actionlint geprüft. Der Lauf auf GitHub steht aus. [CI-Workflow](../.github/workflows/airmius-mvp-ci.yml).
+- [x] Chromium-Job in der bestehenden MVP-CI eingerichtet und den Workflow lokal mit Actionlint geprüft. Der vorherige QA-Stand wurde auf GitHub geprüft. [Abnahme](TEST_RESULTS.md#12-dezember-2026--abnahme-des-qa-stands). [CI-Workflow](../.github/workflows/airmius-mvp-ci.yml).
+- [x] Offene Vereins-Partnerschaftsanfrage mit synthetischen Konten in der Vereinsliste finden, den eindeutig bezeichneten Prüflink öffnen und die Bearbeitung auf Desktop, Tablet und Smartphone verifizieren. Klickweg in Canva auf Seite 47 mit Testaufnahme dokumentiert. [Testnachweis](TEST_RESULTS.md#12-dezember-2026--offene-sponsor-anfragen-und-canva-handbuch)
+- [x] Öffentliche Veröffentlichung eines Ehrenamtsangebots, Bewerbungen durch Sportler und Gast und den Eingang beim Verein auf Desktop, Tablet und Smartphone im AI-Office-Prüfprofil verifizieren. [Testnachweis](TEST_RESULTS.md#12-dezember-2026--ehrenamtsangebot-und-bewerbungen-im-browser)
+- [x] In AI Office einen Projektauftrag automatisch an Testrollen sowie vorbereitete Entwicklungsaufträge zuweisen und nach freigegebenen Änderungen erneut prüfen. Ehrenamtsangebote mit reiner Mitgliedersichtbarkeit lokal in Browser, API und Flutter-Formular prüfen. [Testnachweis](TEST_RESULTS.md#12-dezember-2026--projektleitung-und-ehrenamt-für-mitglieder)

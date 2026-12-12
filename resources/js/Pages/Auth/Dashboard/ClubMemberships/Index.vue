@@ -6,6 +6,7 @@ import ClubFinanceWorkspace from '@/Components/ClubMemberships/ClubFinanceWorksp
 import ClubDonationForm from '@/Components/ClubMemberships/ClubDonationForm.vue'
 import ClubMetadataSubjectEditor from '@/Components/Clubs/ClubMetadataSubjectEditor.vue'
 import ClubAccessManager from '@/Components/ClubMemberships/ClubAccessManager.vue'
+import ClubGuardianRelationships from '@/Components/ClubMemberships/ClubGuardianRelationships.vue'
 import ClubMembershipProspects from '@/Components/ClubMemberships/ClubMembershipProspects.vue'
 import feeTranslations from '@/i18n/sepaFeeLocalization.json'
 import contributionPolicyLinkTranslations from '@/i18n/contributionPolicyLinkLocalization.json'
@@ -3768,6 +3769,12 @@ const saveExternalMember = async () => {
                             </div>
                         </div>
 
+                        <ClubGuardianRelationships
+                            v-if="member.has_guardian_assignments"
+                            :key="`${selectedClub.id}:${member.id}`"
+                            :club-id="selectedClub.id"
+                            :child-id="member.id"
+                        />
                         <form v-if="editingMemberId === member.id" class="mt-4 grid gap-3 rounded-lg border border-border bg-bg p-4 md:grid-cols-3" @submit.prevent="saveMember(member)">
                             <fieldset>
                                 <legend class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.roles', 'Rollen') }}</legend>

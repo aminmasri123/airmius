@@ -52,6 +52,18 @@ class ContentReport extends Model
         return $this->morphTo();
     }
 
+    public function removedPost(): ?Post
+    {
+        return $this->action_taken === 'content_removed' && $this->reportable instanceof Post
+            ? $this->reportable
+            : null;
+    }
+
+    public function hasRemovedPostAuthor(User $user): bool
+    {
+        return $this->removedPost()?->user_id === $user->id;
+    }
+
     public function appealReviewer()
     {
         return $this->belongsTo(User::class, 'appeal_decided_by');

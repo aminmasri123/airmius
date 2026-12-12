@@ -99,7 +99,7 @@ class DashboardController extends Controller
             ->where('status', '!=', 'cancelled')
             ->orderBy('start_time')
             ->limit(5)
-            ->get(['id', 'title', 'type', 'start_time', 'location_name', 'location', 'team_id']);
+            ->get(['id', 'title', 'type', 'start_time', 'event_timezone', 'location_name', 'location', 'team_id']);
         $latestNotifications = $user->appNotifications()
             ->latest()
             ->limit(4)
@@ -194,6 +194,7 @@ class DashboardController extends Controller
                             'title' => $event->title,
                             'type' => $event->type,
                             'start_time' => $event->start_time?->toIso8601String(),
+                            'event_timezone' => $event->event_timezone,
                             'location' => $event->location_name ?: $event->location,
                         ])
                         ->values(),

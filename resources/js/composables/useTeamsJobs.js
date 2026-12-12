@@ -12,6 +12,7 @@ export function useTeamsJobs({ openDeleteModal, setActionNotice, tx = (key, fall
     const emptyJobForm = (canPublish = true) => ({
         title: '',
         type: 'volunteer',
+        audience: 'public',
         sport_id: '',
         minimum_experience_level: '',
         location: '',
@@ -56,6 +57,7 @@ export function useTeamsJobs({ openDeleteModal, setActionNotice, tx = (key, fall
         jobForms.value[club.id] = {
             title: job.title || '',
             type: job.type || 'volunteer',
+            audience: job.audience || 'public',
             sport_id: job.sport_id || '',
             minimum_experience_level: job.minimum_experience_level || '',
             location: job.location || '',

@@ -19,6 +19,20 @@ class ChatSecurityTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_chat_contact_picker_does_not_expose_friend_email(): void
+    {
+        $viewer = User::factory()->create(['birth_date' => '1990-01-01']);
+        $friend = User::factory()->create(['birth_date' => '1990-01-01']);
+        Friendship::create(['user_id' => $viewer->id, 'friend_id' => $friend->id]);
+
+        $this->actingAs($viewer)->get(route('auth.conversations.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('users.0.id', $friend->id)
+                ->where('users.0.name', $friend->name)
+                ->missing('users.0.email'));
+    }
+
     public function test_group_supports_multiple_owners_and_moderators(): void
     {
         $owner = User::factory()->create();

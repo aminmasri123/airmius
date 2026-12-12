@@ -812,27 +812,6 @@
       "save_button": "Adresse & Event-Defaults speichern"
     },
     "privacy": {
-      "title": "Privatsphäre",
-      "description": "Lege fest, wer dein Profil sehen, dich direkt kontaktieren oder dir Freundschaftsanfragen senden darf.",
-      "profile_visibility": "Profil-Sichtbarkeit",
-      "profile_visibility_help": "Diese Einstellung steuert, ob andere dein Profil und deine Profilinhalte sehen können.",
-      "direct_messages": "Nachrichten erhalten",
-      "friend_requests": "Freundschaftsanfragen erhalten",
-      "ads_title": "Werbung & Messung",
-      "ads_description": "Ohne Einwilligung zeigen wir nur kontextuelle Anzeigen und speichern keine personalisierten Retargeting-Signale.",
-      "ads_personalization": "Personalisierte Anzeigen erlauben",
-      "ads_personalization_help": "Nutzt z. B. vorherige Marketplace-Interessen, um passendere Anzeigen zu zeigen.",
-      "ads_measurement": "Erweiterte Werbemessung erlauben",
-      "ads_measurement_help": "Erlaubt eine kontobezogene Zuordnung bis zu 14 Tage. Die anonyme 24-Stunden-Kampagnenstatistik funktioniert ohne diese Einwilligung.",
-      "product_analytics": "Anonyme Produktverbesserung erlauben",
-      "product_analytics_help": "Erlaubt ausschließlich zusammengefasste Nutzungskennzahlen aus vorhandenen Airmius-Aktionen. Werbeeinwilligungen werden nicht wiederverwendet; es gibt keine zusätzlichen Tracking-Cookies oder SDKs.",
-      "connected_providers": "Verbundene Anbieter",
-      "connected_providers_help": "Hier siehst du verbundene Login- und Sportanbieter. Tokens und externe Kennungen werden nie angezeigt.",
-      "no_connected_providers": "Es ist aktuell kein Anbieter verbunden.",
-      "login_provider": "Anmeldekonto",
-      "sport_provider": "Sportdaten-Anbieter",
-      "manage_providers": "Anbieter verwalten",
-      "save_button": "Privatsphäre speichern",
       "options": {
         "public": "Öffentlich",
         "private": "Privat",
@@ -5887,6 +5866,12 @@
     }
   },
   "recruiting": {
+    "audience": {
+      "label": "Sichtbarkeit und Bewerbung",
+      "public": "Öffentlich",
+      "members": "Nur Vereinsmitglieder",
+      "interest": "Dieses Angebot ist für aktive Vereinsmitglieder. Deine Angaben werden an den Verein weitergeleitet."
+    },
     "criteria": {
       "sport": "Gesuchte Sportart",
       "no_sport": "Keine feste Sportart",

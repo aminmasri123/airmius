@@ -406,6 +406,9 @@ const submitInterest = () => {
                                     {{ sportLabel(job.club?.sport_type) }}
                                 </span>
                                 <span class="text-xs text-secondary">{{ job.club?.name }}</span>
+                                <span v-if="job.audience === 'members'" class="text-xs font-semibold text-secondary">
+                                    {{ t('recruiting.audience.members') }}
+                                </span>
                             </div>
                             <h3 class="text-lg font-bold text-primary">{{ job.title }}</h3>
                             <p class="mt-1 text-sm text-secondary">
@@ -506,7 +509,7 @@ const submitInterest = () => {
                         {{ t('guest.jobs.interest.title') }}
                     </h2>
                     <p class="mt-2 text-sm text-secondary" id="jobs-interest-intro">
-                        {{ t('guest.jobs.interest.intro') }}
+                        {{ t(selectedJob.audience === 'members' ? 'recruiting.audience.interest' : 'guest.jobs.interest.intro') }}
                     </p>
                 </div>
 

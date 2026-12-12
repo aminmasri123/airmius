@@ -813,27 +813,6 @@
       "save_button": "Enregistrer l'adresse et les valeurs par défaut"
     },
     "privacy": {
-      "title": "Confidentialité",
-      "description": "Définis qui peut voir ton profil, te contacter directement ou t'envoyer des demandes d'ami.",
-      "profile_visibility": "Visibilité du profil",
-      "profile_visibility_help": "Ce réglage contrôle si d'autres personnes peuvent voir ton profil et son contenu.",
-      "direct_messages": "Recevoir des messages",
-      "friend_requests": "Recevoir des demandes d'ami",
-      "ads_title": "Publicités et mesure",
-      "ads_description": "Sans consentement, nous affichons uniquement des publicités contextuelles et ne stockons aucun signal de reciblage personnalisé.",
-      "ads_personalization": "Autoriser les publicités personnalisées",
-      "ads_personalization_help": "Utilise par exemple les intérêts précédents du marketplace pour afficher des publicités plus pertinentes.",
-      "ads_measurement": "Autoriser la mesure publicitaire étendue",
-      "ads_measurement_help": "Autorise une attribution liée au compte jusqu’à 14 jours. Les statistiques anonymes sur 24 heures fonctionnent sans ce consentement.",
-      "product_analytics": "Autoriser l’amélioration anonyme du produit",
-      "product_analytics_help": "Autorise uniquement des indicateurs d’usage agrégés, déduits des actions Airmius existantes. Les consentements publicitaires ne sont pas réutilisés et aucun cookie ou SDK de suivi supplémentaire n’est ajouté.",
-      "connected_providers": "Fournisseurs connectés",
-      "connected_providers_help": "Consultez les fournisseurs de connexion et de sport liés à votre compte. Les jetons et identifiants externes ne sont jamais affichés.",
-      "no_connected_providers": "Aucun fournisseur n’est actuellement connecté.",
-      "login_provider": "Compte de connexion",
-      "sport_provider": "Fournisseur de données sportives",
-      "manage_providers": "Gérer les fournisseurs",
-      "save_button": "Enregistrer la confidentialité",
       "options": {
         "public": "Public",
         "private": "Privé",
@@ -5872,6 +5851,12 @@
     }
   },
   "recruiting": {
+    "audience": {
+      "label": "Visibilité et candidatures",
+      "public": "Public",
+      "members": "Membres du club uniquement",
+      "interest": "Cette offre est réservée aux membres actifs du club. Vos coordonnées seront transmises au club."
+    },
     "criteria": {
       "sport": "Sport recherché",
       "no_sport": "Aucun sport imposé",

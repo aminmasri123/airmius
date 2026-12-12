@@ -10,12 +10,88 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class ModerationDsaProcessTest extends TestCase
 {
     use RefreshDatabase;
+
+    public static function appealOutcomes(): array
+    {
+        return [
+            'rejected appeal leaves the post hidden' => ['rejected', 'removed'],
+            'accepted appeal restores the post' => ['accepted', 'approved'],
+        ];
+    }
+
+    #[DataProvider('appealOutcomes')]
+    public function test_post_author_can_appeal_the_removal_from_the_web(string $outcome, string $finalVisibility): void
+    {
+        $author = User::factory()->create(['language' => 'de']);
+        $reporter = User::factory()->create();
+        $unrelated = User::factory()->create();
+        $moderator = User::factory()->create();
+        $this->grantSystemManage($moderator);
+        $post = Post::factory()->create([
+            'user_id' => $author->id,
+            'moderation_status' => 'approved',
+            'visibility' => 'public',
+        ]);
+        $reportId = $this->actingAs($reporter)->postJson(route('auth.reports.store'), [
+            'type' => 'post',
+            'id' => $post->id,
+            'reason' => 'other',
+        ])->assertCreated()->json('data.id');
+
+        $this->actingAs($moderator)->put(route('admin.moderation.reports.update', $reportId), [
+            'status' => 'actioned',
+            'remove_content' => true,
+            'decision_reason' => 'Die Moderation hat den Testbeitrag entfernt.',
+        ])->assertRedirect();
+        $this->assertSame('removed', $post->fresh()->moderation_status);
+        $decisionUrl = route('auth.reports.decision', $reportId, false);
+        $notice = $author->appNotifications()->where('type', 'moderation.removed')->sole();
+        $this->assertSame("Moderationsentscheidung zu Beitrag #{$post->id}", $notice->data['title']);
+        $this->assertSame($post->id, $notice->data['post_id']);
+        $this->assertSame($reportId, $notice->data['report_id']);
+        $this->assertSame($decisionUrl, $notice->data['url']);
+
+        $appeal = [
+            'reason' => 'Der Testbeitrag soll erneut geprüft werden.',
+        ];
+        $this->actingAs($unrelated)->get($decisionUrl)->assertNotFound();
+        $this->postJson(route('auth.reports.appeal', $reportId), $appeal)->assertForbidden();
+        $this->assertFalse($reporter->appNotifications()->where('type', 'moderation.removed')->exists());
+        $this->actingAs($author)->get($decisionUrl)->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Dashboard/Moderation/ReportDecision')
+                ->where('report.post_id', $post->id)
+                ->where('report.can_appeal', true)
+                ->where('labels.reason', __('moderation_report.reason'))
+                ->missing('report.reporter')
+                ->missing('report.details'));
+        $this->postJson(route('auth.reports.appeal', $reportId), $appeal)
+            ->assertCreated()->assertJsonPath('data.appeal_status', 'pending');
+        $this->postJson(route('auth.reports.appeal', $reportId), $appeal)->assertUnprocessable();
+        $this->assertSame('removed', $post->fresh()->moderation_status);
+
+        $this->actingAs($moderator)->put(route('admin.moderation.reports.appeal.update', $reportId), [
+            'appeal_status' => $outcome,
+            'appeal_decision' => 'Die Moderation hat den Einspruch geprüft.',
+        ])->assertRedirect();
+        $this->assertSame($finalVisibility, $post->fresh()->moderation_status);
+        $resolution = $author->appNotifications()->where('type', 'moderation.appeal_decided')->sole();
+        $this->assertSame($post->id, $resolution->data['post_id']);
+        $this->assertSame($decisionUrl, $resolution->data['url']);
+        $this->actingAs($author)->get($decisionUrl)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('report.post_id', $post->id)
+                ->where('report.appeal_status', $outcome)
+                ->where('report.can_appeal', false));
+    }
 
     public function test_report_review_appeal_and_moderation_log_flow(): void
     {

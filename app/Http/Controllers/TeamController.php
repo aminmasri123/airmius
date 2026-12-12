@@ -7,6 +7,7 @@ use App\Models\Club;
 use App\Models\Conversation;
 use App\Models\Event;
 use App\Models\Invoice;
+use App\Models\OrganizationJob;
 use App\Models\Post;
 use App\Models\Sport;
 use App\Models\Team;
@@ -55,6 +56,11 @@ class TeamController extends Controller
     {
         $this->authorize('viewAny', Team::class);
 
+        // Existing partnership notifications used this URL before the club review page existed.
+        if (request('section') === 'sponsors' && request()->integer('club_id') > 0) {
+            return redirect()->route('auth.club-sponsor-partnerships.index', ['club' => request()->integer('club_id')]);
+        }
+
         $user = auth()->user();
         $filters = request()->only(['search', 'sport_type', 'location']);
         $clubs = Club::query()
@@ -97,11 +103,18 @@ class TeamController extends Controller
             ->each(function (Club $club) use ($user) {
                 $club->setAttribute('has_member_card', ClubActiveMembership::allows($club, $user));
                 $club->setAttribute('can_manage', $user->can('update', $club));
+                $club->setAttribute('can_review_sponsor_partnerships', ClubPermissions::allows($club, $user, ClubPermissions::SPONSORS_EDIT));
                 $club->setAttribute('can_view_recruiting', $this->canManageJobsForClub($user, $club));
                 $club->setAttribute('can_manage_jobs', $club->getAttribute('can_view_recruiting'));
                 $club->setAttribute('can_edit_jobs', ClubPermissions::allows($club, $user, ClubPermissions::JOBS_EDIT));
                 $club->setAttribute('can_publish_jobs', ClubPermissions::allows($club, $user, ClubPermissions::JOBS_PUBLISH));
                 $club->setAttribute('can_delete_jobs', ClubPermissions::allows($club, $user, ClubPermissions::JOBS_DELETE));
+                if (! $club->can_view_recruiting && ! $club->can_edit_jobs && ! $club->can_publish_jobs && ! $club->can_delete_jobs) {
+                    $hasMembership = ClubActiveMembership::allows($club, $user, allowTeamMembership: false);
+                    $club->setRelation('jobs', $club->jobs->filter(fn (OrganizationJob $job) => $job->is_published
+                        && ($job->audience === OrganizationJob::AUDIENCE_PUBLIC
+                            || ($job->audience === OrganizationJob::AUDIENCE_MEMBERS && $hasMembership)))->values());
+                }
                 $canCreateTeamsGlobally = ClubPermissions::allows($club, $user, ClubPermissions::TEAMS_EDIT);
                 $teamCreationDepartments = $club->departments
                     ->filter(fn ($department) => $canCreateTeamsGlobally

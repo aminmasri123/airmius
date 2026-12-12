@@ -204,6 +204,19 @@ defineEmits(['close', 'submit'])
                 </div>
             </section>
 
+            <label class="block">
+                <span class="text-xs font-semibold uppercase text-secondary">{{ $t('recruiting.audience.label') }}</span>
+                <select
+                    v-model="jobFormFor(selectedClub).audience"
+                    :disabled="jobFormFor(selectedClub).is_published && !selectedClub.can_publish_jobs"
+                    class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
+                >
+                    <option value="public">{{ $t('recruiting.audience.public') }}</option>
+                    <option value="members">{{ $t('recruiting.audience.members') }}</option>
+                </select>
+                <span v-if="errors.audience" class="mt-1 block text-xs text-readable-red">{{ errors.audience }}</span>
+            </label>
+
             <label class="flex items-start gap-3 rounded-lg border border-border bg-bg p-3 text-sm text-primary">
                 <input
                     v-model="jobFormFor(selectedClub).is_published"

@@ -1,0 +1,42 @@
+{
+    "de": {
+        "title": "Zuordnungen für Sorgeberechtigte",
+        "loading": "Zuordnungen werden geladen",
+        "empty": "Keine Zuordnungen vorhanden",
+        "loadError": "Die Zuordnungen konnten nicht geladen werden.",
+        "revokeError": "Die Zuordnung konnte nicht widerrufen werden.",
+        "revoke": "Zuordnung widerrufen",
+        "confirmation": "Der Zugriff des verknüpften Kontos auf Vereinstermine für dieses Kind endet.",
+        "status": { "accepted": "Aktiv", "invited": "Einladung offen", "declined": "Abgelehnt", "revoked": "Widerrufen", "ambiguous": "Klärung nötig" }
+    },
+    "en": {
+        "title": "Guardian assignments",
+        "loading": "Loading guardian assignments",
+        "empty": "No guardian assignments",
+        "loadError": "Guardian assignments could not be loaded.",
+        "revokeError": "The guardian assignment could not be revoked.",
+        "revoke": "Revoke assignment",
+        "confirmation": "The linked account will lose access to this child’s club events.",
+        "status": { "accepted": "Active", "invited": "Invitation pending", "declined": "Declined", "revoked": "Revoked", "ambiguous": "Review needed" }
+    },
+    "fr": {
+        "title": "Liens avec les responsables légaux",
+        "loading": "Chargement des liens",
+        "empty": "Aucun lien avec un responsable légal",
+        "loadError": "Les liens n’ont pas pu être chargés.",
+        "revokeError": "Le lien n’a pas pu être révoqué.",
+        "revoke": "Révoquer le lien",
+        "confirmation": "Le compte associé perdra l’accès aux événements du club pour cet enfant.",
+        "status": { "accepted": "Actif", "invited": "Invitation en attente", "declined": "Refusé", "revoked": "Révoqué", "ambiguous": "Vérification requise" }
+    },
+    "ar": {
+        "title": "روابط أولياء الأمور",
+        "loading": "جارٍ تحميل روابط أولياء الأمور",
+        "empty": "لا توجد روابط لأولياء الأمور",
+        "loadError": "تعذّر تحميل روابط أولياء الأمور.",
+        "revokeError": "تعذّر إلغاء الرابط.",
+        "revoke": "إلغاء الرابط",
+        "confirmation": "سيفقد الحساب المرتبط إمكانية الوصول إلى فعاليات النادي لهذا الطفل.",
+        "status": { "accepted": "نشط", "invited": "الدعوة معلّقة", "declined": "مرفوض", "revoked": "ملغى", "ambiguous": "يتطلب المراجعة" }
+    }
+}

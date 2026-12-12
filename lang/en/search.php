@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'query_too_long' => 'The search term can contain up to :max characters.',
     'types' => [
         'user' => 'Profile',
         'club' => 'Club',

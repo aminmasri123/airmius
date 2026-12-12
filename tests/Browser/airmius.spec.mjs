@@ -1,5 +1,9 @@
 import { readFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { expect, test } from '@playwright/test'
+
+const execFileAsync = promisify(execFile)
 
 test.beforeEach(async ({ baseURL, context, request }) => {
     const origin = new URL(baseURL).origin
@@ -40,6 +44,125 @@ async function capture(page, testInfo, name) {
     await page.screenshot({ path, animations: 'disabled' })
     await testInfo.attach(name, { path, contentType: 'image/png' })
 }
+
+test('T03-08 Globale Suche zeigt leere Ergebnisse und behandelt Sonderzeichen', async ({ page }) => {
+    await signIn(page, 'sportler')
+    await page.goto('/feed?locale=de')
+    await page.getByRole('button', { name: /^(Globale Suche öffnen|Suche öffnen)$/ }).click()
+    const search = page.getByRole('dialog', { name: 'Airmius durchsuchen' })
+    const input = search.getByRole('searchbox')
+    const searches = []
+    const isSearch = request => new URL(request.url()).pathname === '/search'
+    page.on('request', request => {
+        if (isSearch(request)) searches.push(new URL(request.url()).searchParams.get('q'))
+    })
+    const responseFor = term => page.waitForResponse(response => isSearch(response.request())
+        && new URL(response.url()).searchParams.get('q') === term)
+
+    await input.fill('qa-such')
+    const noMatches = responseFor('qa-suche-ohne-treffer')
+    await input.fill('qa-suche-ohne-treffer')
+    expect((await noMatches).ok()).toBe(true)
+    await expect(search.getByText('Keine passenden Ergebnisse.')).toBeVisible()
+    const symbols = responseFor('%_+~')
+    await input.fill('%_+~')
+    expect((await symbols).ok()).toBe(true)
+    await expect(search.getByText('Keine passenden Ergebnisse.')).toBeVisible()
+    await input.fill('x'.repeat(101))
+    await expect(search.getByRole('alert')).toHaveText(/höchstens 100 Zeichen/)
+
+    const extraRequest = page.waitForRequest(isSearch, { timeout: 650 }).then(() => true, () => false)
+    await input.fill('qa-noch-eine-suche')
+    await input.clear()
+    await expect(search.getByText('Mindestens 2 Zeichen eingeben.')).toBeVisible()
+    expect(await extraRequest).toBe(false)
+    expect(searches).toEqual(['qa-suche-ohne-treffer', '%_+~', 'x'.repeat(101)])
+})
+
+test('Privatsphäre im Web speichern und erneut prüfen', async ({ page }, testInfo) => {
+    await signIn(page, 'sportler')
+    await page.goto('/settings?locale=de', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('tab', { name: 'Privatsphäre', exact: true }).click()
+    await expect(page.getByRole('tab', { name: 'Privatsphäre', exact: true })).toHaveAttribute('aria-selected', 'true')
+    const visibility = page.getByRole('combobox', { name: /Profil-Sichtbarkeit/ })
+    await expect(visibility).toBeVisible()
+    const original = await visibility.inputValue()
+    if (original === 'private') {
+        await visibility.selectOption('friends')
+        await page.getByRole('button', { name: 'Privatsphäre speichern', exact: true }).click()
+        await expect(page.getByText('Privatsphäre-Einstellungen gespeichert')).toBeVisible()
+        await page.reload()
+        await expect(visibility).toHaveValue('friends')
+    }
+    await visibility.selectOption('private')
+    if (testInfo.project.name === 'desktop') {
+        await visibility.scrollIntoViewIfNeeded()
+        await page.screenshot({ path: 'tmp/browser-qa/profil-privatsphaere-handbuch.png', animations: 'disabled' })
+    }
+    const [submission] = await Promise.all([
+        page.waitForRequest(request => request.method() === 'PUT' && new URL(request.url()).pathname === '/settings'),
+        page.getByRole('button', { name: 'Privatsphäre speichern', exact: true }).click(),
+    ])
+    expect(submission.postDataJSON().profile_visibility).toBe('private')
+    await expect(page.getByText('Privatsphäre-Einstellungen gespeichert')).toBeVisible()
+    await page.reload()
+    await expect(visibility).toHaveValue('private')
+    if (original !== 'private') {
+        await visibility.selectOption(original)
+        await page.getByRole('button', { name: 'Privatsphäre speichern', exact: true }).click()
+        await expect(page.getByText('Privatsphäre-Einstellungen gespeichert')).toBeVisible()
+    }
+})
+
+test('Privatsphäre zeigt Erfolg und Validierungsfehler in vier Sprachen', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Sprachprüfung einmal auf Desktop')
+    test.setTimeout(120_000)
+    await signIn(page, 'sportler')
+    const catalog = JSON.parse(await readFile(new URL('../../resources/js/i18n/settingsPrivacyLocalization.json', import.meta.url), 'utf8'))
+    for (const locale of ['de', 'en', 'fr', 'ar']) {
+        const copy = catalog[locale].privacy
+        await page.goto(`/settings?tab=privacy&locale=${locale}`, { waitUntil: 'domcontentloaded' })
+        const save = page.getByRole('button', { name: copy.save_button, exact: true })
+        await expect(save).toBeVisible()
+        if (locale === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+        await page.route('**/settings', async route => {
+            if (route.request().method() !== 'PUT') return route.fallback()
+            const body = route.request().postDataJSON()
+            await route.continue({ postData: JSON.stringify({ ...body, country: '' }) })
+        }, { times: 1 })
+        await save.click()
+        await expect(page.getByText(copy.save_failed, { exact: true })).toBeVisible()
+        await save.click()
+        await expect(page.getByText(copy.saved, { exact: true })).toBeVisible()
+    }
+})
+
+test('Kostenlosen Kurs finden und Lektion abschließen', async ({ page }, testInfo) => {
+    test.setTimeout(120_000)
+    const { stdout } = await execFileAsync(process.execPath, ['scripts/browser-qa.mjs', 'seed-learning'])
+    const fixtureLine = stdout.split(/\r?\n/).find(line => line.startsWith('BROWSER_QA_COURSE='))
+    expect(fixtureLine).toBeTruthy()
+    const course = JSON.parse(fixtureLine.slice('BROWSER_QA_COURSE='.length))
+    await signIn(page, 'sportler')
+    await page.goto('/e-learning?locale=de', { waitUntil: 'domcontentloaded' })
+    await page.getByLabel('Kurse suchen').fill(course.title)
+    await page.getByRole('button', { name: 'Filtern', exact: true }).click()
+    const card = page.locator('article').filter({ hasText: course.title })
+    await expect(card).toBeVisible()
+    await card.getByRole('link', { name: 'Ansehen', exact: true }).click()
+    await expect(page.getByRole('heading', { name: course.title })).toBeVisible()
+    await page.getByRole('button', { name: 'Kostenlos einschreiben', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Zum Lernraum', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /QA Grundlagen/ }).click()
+    await expect(page.getByText('Synthetischer Inhalt für den Handbuchtest.')).toBeVisible()
+    await page.getByRole('button', { name: 'Lektion abschließen', exact: true }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath('lernkurs.png'), animations: 'disabled' })
+    await page.getByRole('button', { name: 'Lektion abschließen', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Lektion abgeschlossen', exact: true })).toBeDisabled()
+    await page.goto('/learning/my-courses?locale=de', { waitUntil: 'domcontentloaded' })
+    const enrollment = page.locator('article').filter({ hasText: course.title })
+    await expect(enrollment).toContainText('100%')
+})
 
 test('Gast wird zur Anmeldung weitergeleitet', async ({ page }, testInfo) => {
     await page.goto('/club-memberships', { waitUntil: 'domcontentloaded' })
@@ -85,6 +208,84 @@ test('Sportler kann sich anmelden und erhält keinen Zugriff auf die Mitgliederv
     const response = await page.goto('/club-memberships', { waitUntil: 'domcontentloaded' })
     expect(response.status()).toBe(403)
     await expect(page).toHaveURL(/\/club-memberships$/)
+})
+
+test('Event-Teilnahmezustände erscheinen in vier Sprachen', async ({ page }) => {
+    await signIn(page, 'sportler')
+    await page.goto('/events?locale=de', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: /Liste/ }).click()
+    const search = page.locator('#event-search')
+    await search.fill('QA Sprachprüfung Event')
+    await page.getByRole('button', { name: 'Suchen', exact: true }).click()
+    await page.waitForURL(/search=QA/)
+    const existing = page.getByRole('link', { name: 'QA Sprachprüfung Event', exact: true })
+    if (await existing.count() === 0) {
+        await page.getByRole('button', { name: /Event erstellen/ }).first().click()
+        await page.locator('#event-title').fill('QA Sprachprüfung Event')
+        await page.locator('#event-team').selectOption({ label: 'QA Team A' })
+        await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+        await page.locator('#event-start').fill('2099-12-20T10:00')
+        await page.locator('#event-end').fill('2099-12-20T11:00')
+        await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+        await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+        await page.getByRole('button', { name: 'Event erstellen', exact: true }).last().click()
+        await page.waitForURL(/\/events\/\d+$/)
+    } else {
+        await existing.first().click()
+        await page.waitForURL(/\/events\/\d+$/)
+    }
+    const eventPath = new URL(page.url()).pathname
+    for (const [locale, heading, statuses, unlimited] of [
+        ['de', 'Teilnahme', ['Zusage', 'Verspätet', 'Vielleicht', 'Absage', 'Warteliste'], 'Ohne Teilnehmerlimit'],
+        ['en', 'Attendance', ['Going', 'Late', 'Maybe', 'Decline', 'Waitlist'], 'No participant limit'],
+        ['fr', 'Participation', ['Présent', 'En retard', 'Peut-être', 'Refuser', 'Liste d’attente'], 'Places illimitées'],
+        ['ar', 'المشاركة', ['موافق', 'متأخر', 'ربما', 'اعتذار', 'قائمة الانتظار'], 'بلا حد للمشاركين'],
+    ]) {
+        await page.goto(`${eventPath}?locale=${locale}`, { waitUntil: 'domcontentloaded' })
+        await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+        for (const status of statuses) await expect(page.getByRole('button', { name: status, exact: true })).toBeVisible()
+        await expect(page.getByText(unlimited, { exact: false })).toBeVisible()
+    }
+})
+
+test('abgeschlossenes Training zeigt den Abschlussstatus', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Statusübergang wird einmal auf Desktop geprüft')
+    await signIn(page, 'trainer')
+    await page.goto('/events?locale=de', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: /Liste/ }).click()
+    await page.getByRole('button', { name: 'Alle', exact: true }).click()
+    await page.locator('#event-search').fill('QA Abschluss Regression')
+    await page.getByRole('button', { name: 'Suchen', exact: true }).click()
+    await page.waitForURL(/search=QA/)
+    const existing = page.getByRole('link', { name: 'QA Abschluss Regression', exact: true })
+    if (await existing.count() === 0) {
+        await page.getByRole('button', { name: /Event erstellen/ }).first().click()
+        await page.locator('#event-title').fill('QA Abschluss Regression')
+        await page.locator('#event-team').selectOption({ label: 'QA Team A' })
+        await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+        await page.locator('#event-start').fill('2020-01-10T10:00')
+        await page.locator('#event-end').fill('2020-01-10T11:00')
+        await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+        await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+        await page.getByRole('button', { name: 'Event erstellen', exact: true }).last().click()
+        await page.waitForURL(/\/events\/\d+$/)
+    } else {
+        await existing.first().click()
+        await page.waitForURL(/\/events\/\d+$/)
+    }
+    const finish = page.getByRole('button', { name: 'Training abschließen', exact: true })
+    if (await finish.count()) {
+        await expect(page.getByText('Geplant', { exact: true })).toBeVisible()
+        const selects = page.getByRole('combobox')
+        for (let i = 0; i < await selects.count(); i++) await selects.nth(i).selectOption({ label: 'Anwesend' })
+        await page.getByRole('button', { name: 'Anwesenheit speichern', exact: true }).click()
+        await expect(page.getByRole('button', { name: 'Anwesenheit speichern', exact: true })).toBeEnabled()
+        await finish.click()
+        await expect(page.getByText('Anwesenheit geprüft und Training abgeschlossen', { exact: true })).toBeVisible()
+    }
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.getByText('Abgeschlossen', { exact: true })).toBeVisible()
+    await expect(page.getByText('Geplant', { exact: true })).toHaveCount(0)
 })
 
 test('Vereinsverantwortlicher sieht nur den eigenen Verein', async ({ page }, testInfo) => {

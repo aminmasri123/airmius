@@ -24,7 +24,8 @@ class PublicRecruitingController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
         $filters = $directory->filters($input);
-        $jobs = $directory->paginate($filters, min(max((int) ($input['per_page'] ?? 20), 1), 50));
+        $user = $request->user() ?: auth('sanctum')->user();
+        $jobs = $directory->paginate($filters, min(max((int) ($input['per_page'] ?? 20), 1), 50), $user);
 
         return response()->json([
             'data' => collect($jobs->items())
@@ -37,7 +38,7 @@ class PublicRecruitingController extends Controller
                 'per_page' => $jobs->perPage(),
                 'total' => $jobs->total(),
             ],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function submitInterest(
@@ -45,9 +46,9 @@ class PublicRecruitingController extends Controller
         OrganizationJob $organizationJob,
         OrganizationJobInterestService $interests,
     ): JsonResponse {
-        abort_unless($organizationJob->is_published, 404);
-        $data = $request->validate(OrganizationJobInterestService::rules());
         $user = $request->user() ?: auth('sanctum')->user();
+        abort_unless($organizationJob->acceptsInterestFrom($user), 404);
+        $data = $request->validate(OrganizationJobInterestService::rules());
         $interests->submit(
             $organizationJob,
             $data,

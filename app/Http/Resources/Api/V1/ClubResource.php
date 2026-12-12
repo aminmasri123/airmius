@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Models\User;
 use App\Services\PlanFeatureService;
 use App\Support\ClubActiveMembership;
 use App\Support\ClubPermissions;
@@ -215,7 +216,7 @@ class ClubResource extends JsonResource
             'posts_count' => $this->whenCounted('posts'),
             'teams' => TeamResource::collection($this->whenLoaded('teams')),
             'open_jobs' => $request->routeIs('api.v1.clubs.show')
-                ? $this->openJobs()
+                ? $this->openJobs($request->user())
                 : [],
             'subscription_capabilities' => $planFeatureService->capabilities($this->resource),
             'created_at' => $this->created_at?->toJSON(),
@@ -223,10 +224,12 @@ class ClubResource extends JsonResource
         ];
     }
 
-    private function openJobs()
+    private function openJobs(?User $viewer)
     {
         return $this->jobs()
             ->published()
+            ->forAudience($viewer && ClubActiveMembership::allows($this->resource, $viewer, allowTeamMembership: false)
+                ? [$this->id] : [])
             ->where(function ($query) {
                 $query->whereNull('ends_at')
                     ->orWhere('ends_at', '>=', now()->startOfDay());
@@ -240,6 +243,7 @@ class ClubResource extends JsonResource
                 'id' => $job->id,
                 'title' => $job->title,
                 'type' => $job->type,
+                'audience' => $job->audience,
                 'sport' => $job->sport?->only(['id', 'name', 'slug']),
                 'location' => $job->location,
                 'workload' => $job->workload,

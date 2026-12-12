@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\ClubActiveMembership;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +14,12 @@ class OrganizationJob extends Model
     use HasFactory;
 
     public const EXPERIENCE_LEVELS = ['beginner', 'intermediate', 'advanced', 'expert', 'elite'];
+
+    public const AUDIENCE_PUBLIC = 'public';
+
+    public const AUDIENCE_MEMBERS = 'members';
+
+    public const AUDIENCES = [self::AUDIENCE_PUBLIC, self::AUDIENCE_MEMBERS];
 
     public const COMMITMENT_VOLUNTARY = 'voluntary';
 
@@ -28,6 +36,7 @@ class OrganizationJob extends Model
         'created_by',
         'title',
         'type',
+        'audience',
         'minimum_experience_level',
         'required_qualifications',
         'location',
@@ -43,6 +52,8 @@ class OrganizationJob extends Model
         'is_published',
         'published_at',
     ];
+
+    protected $attributes = ['audience' => self::AUDIENCE_PUBLIC];
 
     protected function casts(): array
     {
@@ -111,5 +122,32 @@ class OrganizationJob extends Model
     public function scopePublished($query)
     {
         return $query->where('is_published', true);
+    }
+
+    public function scopeForAudience(Builder $query, array $memberClubIds = []): Builder
+    {
+        return $query->where(fn (Builder $audience) => $audience
+            ->where('audience', self::AUDIENCE_PUBLIC)
+            ->orWhere(fn (Builder $members) => $members
+                ->where('audience', self::AUDIENCE_MEMBERS)
+                ->whereIn('club_id', $memberClubIds)));
+    }
+
+    public function acceptsInterestFrom(?User $viewer): bool
+    {
+        return $this->is_published && match ($this->audience) {
+            self::AUDIENCE_PUBLIC => true,
+            self::AUDIENCE_MEMBERS => $viewer && $this->club
+                && ClubActiveMembership::allows($this->club, $viewer, allowTeamMembership: false),
+            default => false,
+        };
+    }
+
+    public function changesPublication(array $data): bool
+    {
+        $publish = (bool) ($data['is_published'] ?? false);
+
+        return $publish !== $this->is_published
+            || ($publish && isset($data['audience']) && $data['audience'] !== $this->audience);
     }
 }

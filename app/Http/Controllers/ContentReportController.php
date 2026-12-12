@@ -13,7 +13,9 @@ use App\Models\User;
 use App\Support\ModerationAuditLog;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 class ContentReportController extends Controller
 {
@@ -80,36 +82,66 @@ class ContentReportController extends Controller
         return back()->with('success', __('platform.social.report_sent'));
     }
 
+    public function decision(Request $request, ContentReport $report)
+    {
+        abort_unless($report->hasRemovedPostAuthor($request->user()), 404);
+
+        return Inertia::render('Auth/Dashboard/Moderation/ReportDecision', [
+            'report' => [
+                'id' => $report->id,
+                'post_id' => $report->reportable_id,
+                'content' => $report->removedPost()->content,
+                'decision_reason' => $report->decision_reason,
+                'appeal_status' => $report->appeal_status,
+                'appeal_decision' => $report->appeal_decision,
+                'can_appeal' => $report->status !== 'open' && $report->appeal_status === null,
+            ],
+            'labels' => [
+                'title' => __('moderation_report.title'),
+                'post' => __('moderation_report.post'),
+                'reason' => __('moderation_report.reason'),
+                'appeal' => __('moderation_report.appeal'),
+                'submit_appeal' => __('moderation_report.submit_appeal'),
+                'status' => __('moderation_report.status'),
+            ],
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
     public function appeal(Request $request, ContentReport $report)
     {
-        abort_unless((int) $report->reporter_id === (int) $request->user()->id, 403);
-        abort_if($report->status === 'open', 422, 'Eine Beschwerde ist erst nach einer Moderationsentscheidung möglich.');
-        abort_if($report->appeal_status === 'pending', 422, 'Zu dieser Meldung ist bereits eine Beschwerde offen.');
+        $user = $request->user();
+        $report = DB::transaction(function () use ($request, $report, $user) {
+            $report = ContentReport::query()->lockForUpdate()->findOrFail($report->id);
+            $isReporter = (int) $report->reporter_id === (int) $user->id;
+            abort_unless($isReporter || $report->hasRemovedPostAuthor($user), 403);
+            abort_if($report->status === 'open', 422, 'Eine Beschwerde ist erst nach einer Moderationsentscheidung möglich.');
+            abort_if($report->appeal_status === 'pending' || (! $isReporter && $report->appeal_status !== null), 422, 'Zu dieser Meldung wurde bereits eine Beschwerde eingereicht.');
 
-        $data = $request->validate([
-            'reason' => ['required', 'string', 'min:10', 'max:2000'],
-        ]);
+            $data = $request->validate([
+                'reason' => ['required', 'string', 'min:10', 'max:2000'],
+            ]);
+            $previousStatus = $report->appeal_status;
+            $report->forceFill([
+                'appeal_reason' => $data['reason'],
+                'appeal_status' => 'pending',
+                'appealed_at' => now(),
+                'appeal_decision' => null,
+                'appeal_decided_by' => null,
+                'appeal_decided_at' => null,
+            ])->save();
 
-        $previousStatus = $report->appeal_status;
+            ModerationAuditLog::record(
+                $report,
+                'appeal_submitted',
+                $user,
+                $previousStatus,
+                'pending',
+                $data['reason'],
+                ModerationAuditLog::contentMetadata($report->reportable)
+            );
 
-        $report->forceFill([
-            'appeal_reason' => $data['reason'],
-            'appeal_status' => 'pending',
-            'appealed_at' => now(),
-            'appeal_decision' => null,
-            'appeal_decided_by' => null,
-            'appeal_decided_at' => null,
-        ])->save();
-
-        ModerationAuditLog::record(
-            $report,
-            'appeal_submitted',
-            $request->user(),
-            $previousStatus,
-            'pending',
-            $data['reason'],
-            ModerationAuditLog::contentMetadata($report->reportable)
-        );
+            return $report;
+        });
 
         if ($request->expectsJson()) {
             return response()->json([

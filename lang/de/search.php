@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'query_too_long' => 'Der Suchbegriff darf höchstens :max Zeichen lang sein.',
     'types' => [
         'user' => 'Profil',
         'club' => 'Verein',
