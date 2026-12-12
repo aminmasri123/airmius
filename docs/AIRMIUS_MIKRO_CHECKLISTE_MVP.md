@@ -10,6 +10,11 @@ Legende:
 
 Arbeitsregel: Nach jeder weiteren Bearbeitung wird diese Datei aktualisiert, damit der Fortschritt sichtbar bleibt.
 
+## 12.12.2026 – Flutter-Regressionen
+
+- [x] Die 57 im vorherigen GitHub-Lauf ausgefallenen Flutter-Fälle mit derselben SDK-Version lokal erfolgreich nachtesten. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--flutter-regressionsprüfung).
+- [x] Den korrigierten Stand im MVP-Workflow auf GitHub prüfen. Alle 950 Flutter-Tests und die Jobs für Laravel, Vite und Playwright bestanden. [Abnahme](TEST_RESULTS.md#12-dezember-2026--abnahme-des-qa-stands).
+
 ## P0: Sofort starten, blockiert Release
 
 - [x] PHP-Testumgebung reparieren: `pdo_sqlite` und `sqlite3` sind geladen.
@@ -1154,3 +1159,11 @@ Details und bestehende, am unveraenderten Ausgangsstand reproduzierte Regression
 - [x] Fehlende GPX-Import-/Exportendpunkte für Web und API ergänzen; 55 gezielte Tests mit 1.032 Assertions bestanden, drei zusätzlich ausgewählte SMTP-Fälle übersprungen.
 - [ ] Vollständige authentifizierte Desktop-/Mobil-Browserprüfung aller Rollen und externer Integrationen; keine pauschale Funktionsfreigabe.
 - [ ] GPX-Import an ein sichtbares Webformular anbinden; Endpunkte und vorhandene Composables sind vorbereitet.
+
+## 12.12.2026 – Lokales Browser-Setup
+
+- [x] Playwright als Entwicklungsabhängigkeit und Chromium projektlokal unter Windows installieren. Formular und Screenshot bei Desktop-, Tablet- und Smartphone-Breite mit synthetischen Daten prüfen. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--lokales-playwright-setup).
+- [x] Isolierte Laravel-Instanz mit synthetischen Konten, zwei Vereinen und getrennten Sponsorbereichen vorbereiten. Gastzugriff und sieben Browser-Logins samt Rollen- und Mandantengrenzen prüfen. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--isolierte-browser-testumgebung).
+- [x] Wiederholbaren Playwright-Lauf für Desktop, Tablet und Smartphone mit HTML-Bericht und Screenshots eingerichtet. Neun Tests erfolgreich. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--wiederholbare-browsersteuerung).
+- [x] Anmeldung, Passwort-Reset, Sprachwechsel und Dashboard auf Desktop, Tablet und Smartphone in DE, EN, FR und AR auditiert. Drei bestätigte Befunde im Nachtest behoben. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--uiux-audit-der-kernabläufe).
+- [x] Chromium-Job in der bestehenden MVP-CI eingerichtet und den Workflow lokal mit Actionlint geprüft. Der Lauf auf GitHub steht aus. [CI-Workflow](../.github/workflows/airmius-mvp-ci.yml).

@@ -197,7 +197,7 @@ class AirmiusPushDeviceRegistry {
       attempt += 1
     ) {
       await Future<void>.delayed(delay);
-      result = await registerOrRefresh(client, userInitiated: true);
+      result = await registerIfOptedIn(client);
       delay *= 2;
     }
     return result;

@@ -457,11 +457,15 @@ void main() {
       await tester.tap(find.text('Sitzung bearbeiten'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      for (var step = 0; step < 2; step++) {
+        await tester.tap(find.widgetWithText(FilledButton, 'Weiter'));
+        await tester.pumpAndSettle();
+      }
       await tester.ensureVisible(
         find.widgetWithText(TextFormField, 'Protokoll / Notizen'),
       );
       expect(tester.takeException(), isNull);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Abbrechen'));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
     });
   }

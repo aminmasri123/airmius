@@ -1,16 +1,20 @@
 import { defineConfig, loadEnv } from 'vite';
+import { resolve } from 'node:path';
 import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
 import { instrumentFormFeedback } from './resources/js/support/formFeedbackCompiler.js';
 import { parse as parseSfc } from '@vue/compiler-sfc';
 
 export default defineConfig(({ mode }) => {
-    const env = loadEnv(mode, process.cwd(), '');
+    const browserQa = mode === 'browser-qa';
+    const envDir = browserQa ? resolve('tmp/browser-qa') : process.cwd();
+    const env = loadEnv(mode, envDir, '');
     const devServerHost = env.VITE_DEV_SERVER_HOST || '127.0.0.1';
     const devServerPort = Number(env.VITE_DEV_SERVER_PORT || 5173);
     const devServerUrl = env.VITE_DEV_SERVER_URL;
 
     return {
+        envDir,
         // Locale loaders consume the default catalog, never per-key exports.
         json: { namedExports: false },
         server: {
@@ -37,6 +41,7 @@ export default defineConfig(({ mode }) => {
             },
             laravel({
                 input: 'resources/js/app.js',
+                ...(browserQa ? { buildDirectory: 'browser-qa-build' } : {}),
                 refresh: true,
             }),
             vue({

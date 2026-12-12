@@ -2953,7 +2953,7 @@ void main() {
       '/api/v1/admin/support/tickets',
       '/api/v1/admin/support/tickets/12',
     ]);
-    expect(transport.requests.first.query, {'overdue': '1'});
+    expect(transport.requests.first.query, {'inbox': 'general', 'overdue': '1'});
     expect(transport.requests.last.method, 'PATCH');
     expect(transport.requests.last.body, containsPair('escalated', true));
   });
@@ -4711,6 +4711,8 @@ void main() {
 
     expect(find.text('Kurse'), findsWidgets);
     expect(find.text('Sicher im Sportverein'), findsOneWidget);
+    await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Mein Lernen'));
+    expect(find.text('Sicher im Sportverein'), findsOneWidget);
     expect(find.text('50%'), findsWidgets);
     expect(transport.paths, contains('/api/v1/learning'));
   });
@@ -4898,7 +4900,7 @@ void main() {
           }),
         ),
         AirmiusApiResponse(statusCode: 200, body: jsonEncode({'data': club})),
-      ]);
+      ], responsesByPath: _clubCockpitAuxiliaryResponses);
       await _pumpAirmiusWidget(
         tester,
         _widgetTestContainer(transport: transport),
@@ -4933,7 +4935,7 @@ void main() {
         body:
             '{"data":{"id":4,"owner_id":1,"name":"Airmius Club","city":"Berlin","sport_type":"running","members_count":2,"teams_count":1,"can_manage":true,"management":{"can_manage":true,"subscription":{"plan":{"name":"Pro","slug":"pro"},"member_usage":2,"member_limit":500,"team_limit":null,"storage_bytes":1572864,"storage_gb":10},"summary":{"active_members_count":2,"pending_membership_requests_count":1,"pending_team_join_requests_count":1,"open_invoices_count":2,"open_invoice_amount":120.5,"total_balance":3400,"income_period_total":1200,"expense_period_total":450,"sepa_ready_members_count":1,"next_event_id":91,"next_event_title":"Vorstandssitzung","next_event_starts_at":"2026-09-24T18:00:00Z","unread_announcements_count":2},"members":[{"id":2,"name":"Mira Member","email":"mira@example.test","membership":{"role":"member","status":"active"}}]}}}',
       ),
-    ]);
+    ], responsesByPath: _clubCockpitAuxiliaryResponses);
 
     await _pumpAirmiusWidget(
       tester,
@@ -4960,7 +4962,7 @@ void main() {
     expect(find.text('Offene Mitgliedsanträge'), findsOneWidget);
     expect(find.text('Vorstandssitzung'), findsOneWidget);
     expect(find.text('Ungelesene Mitteilungen'), findsOneWidget);
-    expect(find.text('Mitglied einladen'), findsOneWidget);
+    expect(find.text('Mitglied hinzufügen'), findsOneWidget);
     expect(find.text('Team erstellen'), findsOneWidget);
     expect(find.text('Vereinsprofil'), findsNothing);
     expect(find.text('Weitere Bereiche anzeigen'), findsOneWidget);
@@ -4976,41 +4978,30 @@ void main() {
       transport.requests.map((request) => request.path),
       containsAllInOrder(['/api/v1/clubs', '/api/v1/clubs/4']),
     );
-    expect(transport.requests.first.query, containsPair('mine', '1'));
+    expect(
+      transport.requests.firstWhere((r) => r.path == '/api/v1/clubs').query,
+      containsPair('mine', '1'),
+    );
     await tester.ensureVisible(find.text('Anpassen'));
     await tester.tap(find.text('Anpassen'));
     await tester.pumpAndSettle();
-    expect(find.text('Mitglied hinzufügen'), findsOneWidget);
+    final addMemberOption = find.widgetWithText(
+      CheckboxListTile,
+      'Mitglied hinzufügen',
+    );
+    expect(addMemberOption, findsOneWidget);
     expect(find.text('Vereinskalender öffnen'), findsOneWidget);
-    expect(find.text('To-dos'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'To-dos'), findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(addMemberOption).value, isTrue);
+    await _tapVisible(tester, addMemberOption);
+    expect(tester.widget<CheckboxListTile>(addMemberOption).value, isFalse);
+    await _tapVisible(tester, addMemberOption);
     expect(
       find.byWidgetPredicate(
         (widget) =>
             widget is CheckboxListTile &&
             widget.title is Text &&
             (widget.title as Text).data == 'Mitglied hinzufügen' &&
-            widget.value == false,
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Mitglied hinzufügen'));
-    await tester.pumpAndSettle();
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is CheckboxListTile &&
-            widget.title is Text &&
-            (widget.title as Text).data == 'Mitglied hinzufügen' &&
-            widget.value == true,
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is CheckboxListTile &&
-            widget.title is Text &&
-            (widget.title as Text).data == 'Mitglied einladen' &&
             widget.value == true,
       ),
       findsOneWidget,
@@ -5042,6 +5033,10 @@ void main() {
             'name': 'Werbeverein',
             'can_manage': true,
             'can_manage_advertising': allowed,
+            'management': {
+              'can_manage': true,
+              'permissions': {'effective': {'advertising.edit': allowed}},
+            },
           };
           final transport = _SequencedTransport(
             [],
@@ -5064,6 +5059,10 @@ void main() {
                 statusCode: 200,
                 body:
                     '{"data":{"club":{"id":4,"name":"Werbeverein"},"clubs":[{"id":4,"name":"Werbeverein","can_manage_advertising":true}],"campaigns":[]}}',
+              ),
+              '/api/v1/commerce/seller': const AirmiusApiResponse(
+                statusCode: 200,
+                body: '{"data":{"campaigns":[],"clubs":[{"id":4,"name":"Werbeverein","can_manage_advertising":true}]}}',
               ),
             },
           );
@@ -5089,18 +5088,32 @@ void main() {
             await tester.tap(more);
             await tester.pumpAndSettle();
           }
-          final advertising = find.text('Werbung & Kampagnen');
+          final advertising = find.text(
+            profile ? 'Werbung & Kampagnen' : 'Shop & Werbung',
+          );
           expect(advertising, allowed ? findsOneWidget : findsNothing);
           if (allowed) {
             await tester.ensureVisible(advertising);
             await tester.pumpAndSettle();
             await tester.tap(advertising);
             await tester.pumpAndSettle();
+            if (!profile) {
+              await _tapVisible(tester, find.text('Kampagnen & Aufträge'));
+            }
             expect(
               transport.requests.map((request) => request.path),
-              contains('/api/v1/clubs/4/advertising'),
+              contains(
+                profile ? '/api/v1/clubs/4/advertising' : '/api/v1/commerce/seller',
+              ),
             );
-            expect(find.text('Werbeverein'), findsOneWidget);
+            expect(find.byType(CommerceCenterScreen), findsOneWidget);
+            final workspace = tester.widget<CommerceCenterScreen>(
+              find.byType(CommerceCenterScreen),
+            );
+            expect(
+              profile ? workspace.advertisingClubId : workspace.preferredWebsiteClubId,
+              4,
+            );
             await tester.tap(find.text('Kampagne erstellen'));
             await tester.pumpAndSettle();
             final selection = find.byWidgetPredicate(
@@ -5157,7 +5170,7 @@ void main() {
     for (final label in [
       'Weitere Bereiche anzeigen',
       'Shop & Werbung',
-      'Werbekampagnen',
+      'Kampagnen & Aufträge',
     ]) {
       await tester.ensureVisible(find.text(label));
       await tester.pumpAndSettle();
@@ -5214,7 +5227,7 @@ void main() {
     for (final label in [
       'Weitere Bereiche anzeigen',
       'Shop & Werbung',
-      'Website anfragen',
+      'Kampagnen & Aufträge',
     ]) {
       await tester.ensureVisible(find.text(label));
       await tester.pumpAndSettle();
@@ -5227,8 +5240,7 @@ void main() {
       contains('/api/v1/commerce/seller'),
     );
     expect(find.text('Eine professionelle Website anfragen'), findsOneWidget);
-    await tester.tap(find.widgetWithText(AirmiusButton, 'Website anfragen'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.widgetWithText(AirmiusButton, 'Website anfragen'));
     expect(find.text('Ziele und gewünschte Inhalte'), findsOneWidget);
     expect(
       tester
@@ -5242,9 +5254,14 @@ void main() {
       find.widgetWithText(TextFormField, 'Ziele und gewünschte Inhalte'),
       'Vereinswebsite mit Kontaktseite',
     );
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.tap(find.text('Anfrage senden'));
-    await tester.pumpAndSettle();
+    await _tapVisible(
+      tester,
+      find.widgetWithText(
+        CheckboxListTile,
+        'Datenschutz für diese Anfrage bestätigen',
+      ),
+    );
+    await _tapVisible(tester, find.text('Anfrage senden'));
 
     final request = transport.requests.firstWhere(
       (item) => item.path == '/api/v1/commerce/seller/website-requests',
@@ -5268,7 +5285,7 @@ void main() {
         body:
             '{"data":{"id":4,"owner_id":1,"name":"Neuer Verein","city":"Berlin","sport_type":"running","members_count":1,"teams_count":0,"can_manage":true,"verification_status":"pending_verification","management":{"can_manage":true,"onboarding":{"completion_percent":22,"progress_label":"2 von 9 Schritten","steps":[{"key":"profile","done":false,"title":"Profil ausfüllen","action":"profile"},{"key":"verification","done":false,"title":"Prüfung abwarten","action":"verification"},{"key":"members","done":false,"title":"Mitglieder einladen","action":"members"},{"key":"team","done":false,"title":"Team erstellen","action":"teams"}]}}}}',
       ),
-    ]);
+    ], responsesByPath: _clubCockpitAuxiliaryResponses);
 
     await _pumpAirmiusWidget(
       tester,
@@ -5363,20 +5380,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Weitere Funktionen').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Änderungen').last);
-    await tester.pumpAndSettle();
+    await _selectMembershipSection(tester, 'Änderungen');
 
     expect(find.text('Zahlung erfasst'), findsOneWidget);
     expect(find.text('Rechnung erstellt'), findsOneWidget);
     expect(find.text('Mitgliedsdaten geändert'), findsOneWidget);
-    expect(find.textContaining('Tara Testverein ·'), findsNWidgets(3));
+    expect(find.textContaining('Tara Testverein\n'), findsNWidgets(3));
     expect(
       find.byWidgetPredicate(
         (widget) =>
             widget is Text &&
-            (widget.data?.contains('Tara Testverein ·') ?? false) &&
+            (widget.data?.contains('Tara Testverein\n') ?? false) &&
             RegExp(r'\d{1,2}:\d{2}').hasMatch(widget.data ?? ''),
       ),
       findsNWidgets(3),
@@ -5415,9 +5429,7 @@ void main() {
     expect(find.text('Mitglieder & Beiträge'), findsWidgets);
     expect(find.text('AKTIVE MITGLIEDER'), findsOneWidget);
     expect(find.text('24,50 EUR'), findsOneWidget);
-    expect(find.text('Finanzen'), findsOneWidget);
-    await tester.tap(find.text('Finanzen'));
-    await tester.pumpAndSettle();
+    await _selectMembershipSection(tester, 'Finanzen');
     expect(
       find.descendant(
         of: find.byType(AppBar),
@@ -5558,12 +5570,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _tapVisible(tester, find.byKey(const ValueKey('finance-view-invoices')));
     expect(find.text('Aktueller Beitrag'), findsOneWidget);
     expect(find.text('Alter Beitrag'), findsOneWidget);
     expect(find.text('Rechnung erstellen'), findsOneWidget);
     expect(find.text('Zahlung erfassen'), findsOneWidget);
 
-    final period = find.byType(DropdownButtonFormField<String>).first;
+    final period = find.widgetWithText(
+      DropdownButtonFormField<String>,
+      'Rechnungszeitraum',
+    );
     await tester.ensureVisible(period);
     await tester.tap(period);
     await tester.pumpAndSettle();
@@ -5650,19 +5666,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await _tapVisible(tester, find.byKey(const ValueKey('finance-view-invoices')));
       expect(find.textContaining('Restbetrag: 80,00'), findsOneWidget);
-      await tester.tap(find.byTooltip('Rechnung verwalten'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Zahlung erfassen').last);
-      await tester.pumpAndSettle();
-      final fields = find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
+      await _tapVisible(tester, find.byTooltip('Rechnung verwalten'));
+      await _tapVisible(tester, find.text('Zahlung erfassen').last);
+      expect(
+        tester.widget<TextField>(_input('Betrag in EUR')).controller!.text,
+        '80,00',
       );
-      expect(tester.widget<TextField>(fields.first).controller!.text, '80,00');
-      await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
-      await tester.pumpAndSettle();
-      expect(transport.requests.last.body, containsPair('amount', '80.00'));
+      await _tapVisible(tester, find.widgetWithText(FilledButton, 'Speichern'));
+      final payment = transport.requests.last;
+      expect(payment.path, '/api/v1/clubs/4/membership-invoices/125/payments');
+      expect(payment.body, containsPair('amount', null));
+      expect(payment.body, containsPair('partial_payment', false));
       expect(find.text('Bezahlt'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -5677,17 +5693,17 @@ void main() {
         const AirmiusApiResponse(
           statusCode: 200,
           body:
-              '{"data":[{"id":4,"owner_id":1,"name":"UC25 Testverein","city":"Berlin","can_manage":true}]}',
-        ),
-        const AirmiusApiResponse(
-          statusCode: 200,
-          body:
               '{"data":{"id":4,"owner_id":1,"name":"UC25 Testverein","city":"Berlin","can_manage":true,"management":{"can_manage":true,"permissions":{"can_manage_finances":true},"summary":{"active_members_count":1,"linked_people_count":1,"open_invoices_count":0,"open_invoice_amount":0},"members":[{"id":25,"name":"UC25 Sportler","email":"sportler.uc25@airmius.test","membership":{"role":"member","status":"active"}}],"invoices":[],"payments":[]}}}',
         ),
         const AirmiusApiResponse(
           statusCode: 201,
           body:
-              '{"message":"Rechnung erstellt und versendet.","data":{"can_manage":true,"permissions":{"can_manage_finances":true},"summary":{"active_members_count":1,"linked_people_count":1,"open_invoices_count":1,"open_invoice_amount":31.5},"members":[{"id":25,"name":"UC25 Sportler","email":"sportler.uc25@airmius.test","membership":{"role":"member","status":"active"}}],"invoices":[{"id":125,"user_id":25,"number":"UC25-INV-001","title":"UC25 Augustbeitrag","amount":"31.50","status":"open","billing_period_start":"2026-08-01","billing_period_end":"2026-08-31","due_date":"2026-09-05T00:00:00Z","user":{"id":25,"name":"UC25 Sportler"}}],"payments":[]}}',
+              '{"message":"Rechnung erstellt und versendet.","data":{"invoice":{"id":125}}}',
+        ),
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":{"id":4,"name":"UC25 Testverein","can_manage":true,"management":{"can_manage":true,"permissions":{"can_manage_finances":true},"summary":{"active_members_count":1,"linked_people_count":1,"open_invoices_count":1,"open_invoice_amount":31.5},"members":[{"id":25,"name":"UC25 Sportler","email":"sportler.uc25@airmius.test","membership":{"role":"member","status":"active"}}],"invoices":[{"id":125,"user_id":25,"number":"UC25-INV-001","title":"UC25 Augustbeitrag","amount":"31.50","status":"open","billing_period_start":"2026-08-01","billing_period_end":"2026-08-31","due_date":"2026-09-05T00:00:00Z","user":{"id":25,"name":"UC25 Sportler"}}],"payments":[]}}}',
         ),
         const AirmiusApiResponse(
           statusCode: 200,
@@ -5696,6 +5712,15 @@ void main() {
         ),
       ],
       responsesByPath: {
+        '/api/v1/clubs': const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":[{"id":4,"owner_id":1,"name":"UC25 Testverein","city":"Berlin","can_manage":true}]}',
+        ),
+        '/api/v1/clubs/4/finance-workspace': const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{"data":{"available":false,"accounts":[]}}',
+        ),
         '/api/v1/saved-views': const AirmiusApiResponse(
           statusCode: 200,
           body: '{"data":[]}',
@@ -5710,18 +5735,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Finanzen'));
-    await tester.pumpAndSettle();
+    await _selectMembershipSection(tester, 'Finanzen');
+    await _tapVisible(tester, find.byKey(const ValueKey('finance-view-invoices')));
     final createButton = find.text('Rechnung erstellen').last;
     await tester.ensureVisible(createButton);
     await tester.tap(createButton);
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    final markPaid = find.descendant(
-      of: find.byType(BottomSheet),
-      matching: find.byType(SwitchListTile),
-    );
+    final markPaid = find.byType(SwitchListTile).last;
     await tester.ensureVisible(markPaid);
     await tester.pumpAndSettle();
     await tester.tap(markPaid);
@@ -5749,8 +5771,7 @@ void main() {
     await tester.enterText(fields.at(2), '2026-08-01');
     await tester.enterText(fields.at(3), '2026-08-31');
     await tester.enterText(fields.at(4), '2026-09-05');
-    await tester.tap(find.widgetWithText(FilledButton, 'Erstellen'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.widgetWithText(FilledButton, 'Erstellen'));
 
     final create = transport.requests.singleWhere(
       (request) => request.path == '/api/v1/clubs/4/members/25/invoices',
@@ -5762,20 +5783,15 @@ void main() {
     expect(create.body, containsPair('billing_period_end', '2026-08-31'));
     expect(find.text('UC25 Augustbeitrag'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Rechnung verwalten'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Zahlung erfassen').last);
-    await tester.pumpAndSettle();
-    fields = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextField),
-    );
+    await _tapVisible(tester, find.byTooltip('Rechnung verwalten'));
+    await _tapVisible(tester, find.text('Zahlung erfassen').last);
+    fields = find.byType(TextField);
     expect(fields, findsNWidgets(4));
     await tester.enterText(fields.at(1), '22.08.2026');
     await tester.enterText(fields.at(2), 'UC25-PAY-001');
-    final paymentMethods = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(DropdownButtonFormField<String>),
+    final paymentMethods = find.widgetWithText(
+      DropdownButtonFormField<String>,
+      'Zahlungsart',
     );
     await tester.tap(paymentMethods);
     await tester.pumpAndSettle();
@@ -5787,13 +5803,14 @@ void main() {
     final payment = transport.requests.last;
     expect(payment.method, 'POST');
     expect(payment.path, '/api/v1/clubs/4/membership-invoices/125/payments');
-    expect(payment.body, containsPair('amount', '31.50'));
+    expect(payment.body, containsPair('amount', null));
+    expect(payment.body, containsPair('partial_payment', false));
     expect(payment.body, containsPair('method', 'bank_transfer'));
     expect(payment.body, containsPair('paid_at', '2026-08-22'));
     expect(payment.body, containsPair('reference', 'UC25-PAY-001'));
     expect(
       transport.requests.where((request) => request.path == '/api/v1/clubs/4'),
-      hasLength(1),
+      hasLength(2),
     );
     expect(find.text('Bezahlt'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -5809,10 +5826,14 @@ void main() {
         body:
             '{"data":{"id":4,"name":"Aufgabenverein","can_manage":true,"management":{"can_manage":true,"summary":{"pending_membership_requests_count":2,"open_invoices_count":1}}}}',
       ),
+      const AirmiusApiResponse(
+        statusCode: 200,
+        body: '{"data":[{"id":4,"name":"Aufgabenverein","can_manage":true}]}',
+      ),
       const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
       const AirmiusApiResponse(
         statusCode: 201,
-        body: '{"data":{"id":9,"title":"Halle buchen","completed_at":null}}',
+        body: '{"data":{"id":9,"title":"Halle buchen","can_update":true,"completed_at":null}}',
       ),
       const AirmiusApiResponse(
         statusCode: 200,
@@ -5829,27 +5850,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Offene Mitgliedsanträge'), findsOneWidget);
     expect(find.text('Ausstehende Zahlungen'), findsOneWidget);
-    await tester.tap(find.text('Aufgabe hinzufügen'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.byKey(const ValueKey('calendar-add-task')));
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Aufgabe'),
       'Halle buchen',
     );
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
-    expect(transport.requests[2].method, 'POST');
-    expect(transport.requests[2].path, '/api/v1/clubs/4/tasks');
-    expect(transport.requests[2].body, {
+    final creation = transport.requests.singleWhere((r) => r.method == 'POST');
+    expect(creation.path, '/api/v1/clubs/4/tasks');
+    expect(creation.body, {
       'title': 'Halle buchen',
       'description': '',
       'status': 'open',
       'priority': 'normal',
       'visibility': 'club',
       'assigned_to': null,
+      'assignment_mode': 'single',
       'team_id': null,
       'due_at': null,
+      'due_time': null,
       'participant_ids': [],
       'checklist': [],
+      'attachment_links': [],
     });
     await tester.ensureVisible(find.byType(Checkbox));
     await tester.tap(find.byType(Checkbox));
@@ -6000,6 +6023,7 @@ void main() {
 
     expect(find.text('الأعضاء والاشتراكات'), findsWidgets);
     expect(find.text('الأعضاء'), findsWidgets);
+    await _selectMembershipSection(tester, 'المالية');
     expect(find.text('المالية'), findsOneWidget);
     expect(
       tester
@@ -6044,21 +6068,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'UC21 Testmitglied');
-    await tester.enterText(fields.at(1), 'mitglied.uc21@airmius.test');
-    await tester.tap(find.text('Erweiterte Angaben'));
-    await tester.pumpAndSettle();
-    await tester.enterText(fields.at(2), 'UC21-001');
-    await tester.enterText(fields.at(3), '19,00');
-    await tester.tap(find.text('Einladung senden').last);
-    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'UC21 Testmitglied');
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'mitglied.uc21@airmius.test',
+    );
+    await tester.enterText(_input('Mitgliedsnummer'), 'UC21-001');
+    await _tapVisible(tester, find.widgetWithText(Tab, 'Beitrag'));
+    await tester.enterText(_input('Beitrag (€)'), '19,00');
+    await _tapVisible(tester, find.text('Einladung senden').last);
 
-    await tester.tap(find.text('Mitglieder').first);
-    await tester.pumpAndSettle();
+    await _selectMembershipSection(tester, 'Mitglieder');
     expect(find.text('UC21 Testmitglied'), findsOneWidget);
-    await tester.tap(find.text('UC21 Testmitglied'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.byTooltip('Mitglied verwalten'));
     expect(find.textContaining('UC21-001'), findsOneWidget);
     expect(
       transport.requests
@@ -6116,40 +6138,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Mitglieder').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Mitglied verwalten'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.byTooltip('Mitglied verwalten'));
     await tester.tap(find.text('Mitgliedsdaten bearbeiten'));
     await tester.pumpAndSettle();
 
-    Finder field(String label) => find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField && widget.decoration?.labelText == label,
-      ),
-    );
-    expect(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      findsNWidgets(13),
-    );
+    Finder field(String label) => _input(label);
+    expect(find.widgetWithText(Tab, 'Adresse'), findsOneWidget);
     await tester.enterText(field('Mitgliedsnummer'), 'UC23-M-001');
     await tester.enterText(field('Lizenznummer'), 'UC23-L-001');
-    await tester.enterText(field('Beitrag in EUR'), '31,50');
-    await tester.enterText(field('Nächstes Rechnungsdatum'), '2026-09-15');
-    await tester.enterText(field('Eintrittsdatum'), '2026-08-22');
+    await tester.enterText(field('Eintrittsdatum'), '22.08.2026');
     await tester.enterText(field('Notizen'), 'Interne UC23 Testnotiz');
+    await _tapVisible(tester, find.widgetWithText(Tab, 'Beitrag'));
+    await tester.enterText(field('Beitrag in EUR'), '31,50');
+    await tester.enterText(field('Nächstes Rechnungsdatum'), '15.09.2026');
 
-    final interval = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.widgetWithText(
-        DropdownButtonFormField<String>,
-        'Intervall',
-      ),
+    final interval = find.widgetWithText(
+      DropdownButtonFormField<String>,
+      'Intervall',
     );
     await tester.ensureVisible(interval);
     await tester.pumpAndSettle();
@@ -6190,19 +6195,17 @@ void main() {
       'UC23-L-001',
     );
     expect(
-      tester
-          .widget<TextField>(field('Nächstes Rechnungsdatum'))
-          .controller
-          ?.text,
-      '2026-09-15',
-    );
-    expect(
       tester.widget<TextField>(field('Eintrittsdatum')).controller?.text,
-      '2026-08-22',
+      '22.08.2026',
     );
     expect(
       tester.widget<TextField>(field('Notizen')).controller?.text,
       'Interne UC23 Testnotiz',
+    );
+    await _tapVisible(tester, find.widgetWithText(Tab, 'Beitrag'));
+    expect(
+      tester.widget<TextField>(field('Nächstes Rechnungsdatum')).controller?.text,
+      '15.09.2026',
     );
     expect(tester.takeException(), isNull);
   });
@@ -6973,10 +6976,12 @@ void main() {
 
     await tester.tap(find.text('Airmius Shirt').first);
     await tester.pumpAndSettle();
-    final details = find.byType(DraggableScrollableSheet);
-    await tester.tap(find.descendant(of: details, matching: remove));
+    await _tapVisible(tester, remove);
+    expect(add, findsOneWidget);
+    expect(remove, findsNothing);
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.descendant(of: details, matching: add), findsOneWidget);
+    expect(add, findsWidgets);
     expect(remove, findsNothing);
     expect(
       transport.requests
@@ -6992,39 +6997,38 @@ void main() {
     WidgetTester tester,
   ) async {
     _setTestViewport(tester, const Size(900, 1400));
-    final transport = _SequencedTransport([
-      const AirmiusApiResponse(
-        statusCode: 200,
-        body:
-            '{"data":[{"id":4,"title":"Airmius Shirt","description":"Atmungsaktiv","category":"equipment","price_cents":3900,"currency":"EUR","availability":{"is_available":true},"viewer":{"is_wishlisted":false},"provider_profile":{"display_name":"Airmius Shop","verified":true},"seller_trust":{"seller_verified":true},"review_summary":{"rating_avg":5,"rating_count":2}}]}',
-      ),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(
-        statusCode: 200,
-        body:
-            '{"data":{"cart":{"id":2,"items_count":1,"items":[{"id":8,"quantity":1,"line_total_cents":3900,"product":{"id":4,"title":"Airmius Shirt","price_cents":3900,"currency":"EUR"}}],"summary":{"item_gross_cents":3900,"shipping_cents":0,"tax_cents":623,"amount_cents":3900,"currency":"EUR"}},"checkout_address":{"country":"DE","postal_code":"10115","city":"Berlin","street":"Sportweg","house_number":"7"},"payment_providers":["stripe","paypal","bank_transfer"]}}',
-      ),
-      const AirmiusApiResponse(
-        statusCode: 201,
-        body:
-            '{"data":{"id":12,"status":"pending","provider":"bank_transfer","payment_action":{"type":"none"}}}',
-      ),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(
-        statusCode: 200,
-        body:
-            '{"data":{"cart":{"id":2,"items_count":0,"items":[],"summary":{"item_gross_cents":0,"shipping_cents":0,"tax_cents":0,"amount_cents":0,"currency":"EUR"}},"checkout_address":{"country":"DE","postal_code":"10115","city":"Berlin","street":"Sportweg","house_number":"7"},"payment_providers":["stripe","paypal","bank_transfer"]}}',
-      ),
-    ]);
-
-    await _pumpAirmiusWidget(
-      tester,
-      _widgetTestContainer(transport: transport),
-      const MarketplaceScreen(),
+    const activeCart = AirmiusApiResponse(
+      statusCode: 200,
+      body:
+          '{"data":{"cart":{"id":2,"items_count":1,"items":[{"id":8,"quantity":1,"line_total_cents":3900,"product":{"id":4,"title":"Airmius Shirt","price_cents":3900,"currency":"EUR"}}],"summary":{"item_gross_cents":3900,"shipping_cents":0,"tax_cents":623,"amount_cents":3900,"currency":"EUR"}},"checkout_address":{"country":"DE","postal_code":"10115","city":"Berlin","street":"Sportweg","house_number":"7"},"payment_providers":["stripe","paypal","bank_transfer"]}}',
     );
+    final transport = _SequencedTransport(
+      [const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}')],
+      responsesByPath: {
+        '/api/v1/commerce/products': const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":[{"id":4,"title":"Airmius Shirt","description":"Atmungsaktiv","category":"equipment","price_cents":3900,"currency":"EUR","availability":{"is_available":true},"viewer":{"is_wishlisted":false},"provider_profile":{"display_name":"Airmius Shop","verified":true},"seller_trust":{"seller_verified":true},"review_summary":{"rating_avg":5,"rating_count":2}}]}',
+        ),
+        '/api/v1/commerce/cart': activeCart,
+        '/api/v1/commerce/cart/checkout': const AirmiusApiResponse(
+          statusCode: 201,
+          body:
+              '{"data":{"id":12,"status":"pending","provider":"bank_transfer","payment_action":{"type":"none"}}}',
+        ),
+      },
+    );
+
+    final buyer = await _authenticatedWidgetTestContainer(
+      const AirmiusUser(
+        id: 21,
+        name: 'Test Buyer',
+        email: 'buyer@example.test',
+        role: 'player',
+      ),
+      transport: transport,
+    );
+    await _pumpAirmiusWidget(tester, buyer, const MarketplaceScreen());
     await tester.pumpAndSettle();
 
     expect(find.text('Airmius Shirt'), findsOneWidget);
@@ -7050,14 +7054,27 @@ void main() {
       findsOneWidget,
     );
 
-    final terms = find.text('AGB und Widerrufsbedingungen akzeptieren');
-    await tester.ensureVisible(terms);
-    await tester.tap(terms);
-    await tester.ensureVisible(placeOrder);
-    await tester.tap(placeOrder);
+    final terms = find.widgetWithText(
+      CheckboxListTile,
+      'AGB und Widerrufsbedingungen akzeptieren',
+    );
+    await _tapVisible(tester, terms);
+    expect(tester.widget<CheckboxListTile>(terms).value, isTrue);
+    final placeOrderButton = find.widgetWithText(
+      FilledButton,
+      'Zahlungspflichtig bestellen',
+    );
+    await tester.ensureVisible(placeOrderButton);
+    await tester.pump();
+    await tester.tap(placeOrderButton.hitTestable());
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('Bestellung erfolgreich erstellt.'), findsOneWidget);
+    final order = transport.requests.singleWhere(
+      (request) => request.path == '/api/v1/commerce/cart/checkout',
+    );
+    expect(order.method, 'POST');
+    expect(order.body, containsPair('accepted_terms', true));
 
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
@@ -7422,8 +7439,7 @@ void main() {
     await tester.tap(find.text('Website anfragen'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Anfrage senden'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Anfrage senden'));
     expect(find.text('Dieses Feld ist erforderlich.'), findsOneWidget);
     expect(
       find.text('Bitte bestätige zuerst die Datenschutzinformation.'),
@@ -7434,18 +7450,27 @@ void main() {
       find.widgetWithText(TextFormField, 'Ziele und gewünschte Inhalte'),
       'Sponsor-Landingpage mit Kontaktanfrage',
     );
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     expect(find.text('Dieses Feld ist erforderlich.'), findsNothing);
 
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
+    final consent = find.widgetWithText(
+      CheckboxListTile,
+      'Datenschutz für diese Anfrage bestätigen',
+    );
+    await _tapVisible(tester, consent);
     expect(
       find.text('Bitte bestätige zuerst die Datenschutzinformation.'),
       findsNothing,
     );
 
-    await tester.tap(find.text('Anfrage senden'));
+    // The validation snackbar overlays the bottom of the form temporarily.
+    await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
+    await _tapVisible(
+      tester,
+      find.widgetWithText(AirmiusButton, 'Anfrage senden'),
+    );
 
     final request = transport.requests.firstWhere(
       (item) => item.path == '/api/v1/commerce/seller/website-requests',
@@ -7812,12 +7837,19 @@ void main() {
     WidgetTester tester,
   ) async {
     _setTestViewport(tester, const Size(390, 1000));
-    final transport = _RecordingTransport(
-      const AirmiusApiResponse(
-        statusCode: 200,
-        body:
-            '{"data":[{"id":7,"type":"product","title":"Laufschuh Pro","subtitle":"Marketplace"}],"meta":{"current_page":1,"last_page":1,"total":1}}',
-      ),
+    final transport = _SequencedTransport(
+      [const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}')],
+      responsesByPath: {
+        '/api/v1/search': const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":[{"id":7,"type":"product","title":"Laufschuh Pro","subtitle":"Marketplace"}],"meta":{"current_page":1,"last_page":1,"total":1}}',
+        ),
+        '/api/v1/commerce/products/7': const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{"data":{"id":7,"title":"Laufschuh Pro","price_cents":8500}}',
+        ),
+      },
     );
 
     await _pumpAirmiusWidget(
@@ -7833,9 +7865,12 @@ void main() {
     await tester.tap(find.text('Laufschuh Pro'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(MarketplaceScreen), findsOneWidget);
+    expect(find.byType(MarketplaceScreen, skipOffstage: false), findsOneWidget);
     expect(find.text('Laufschuh Pro'), findsWidgets);
-    expect(transport.paths, contains('/api/v1/commerce/products/7'));
+    expect(
+      transport.requests.map((request) => request.path),
+      contains('/api/v1/commerce/products/7'),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -8576,6 +8611,8 @@ void main() {
     expect(find.text('Automatisch erkannter Inhalt'), findsOneWidget);
     expect(find.text('Gemeldeter Inhalt'), findsOneWidget);
 
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     final gamificationChip = find.widgetWithText(ChoiceChip, 'Gamification');
     await tester.ensureVisible(gamificationChip);
     await tester.tap(gamificationChip);
@@ -8628,9 +8665,7 @@ void main() {
         FilledButton,
         'Zahlung bestätigen',
       );
-      await tester.ensureVisible(confirmTransfer);
-      await tester.tap(confirmTransfer);
-      await tester.pumpAndSettle();
+      await _tapVisible(tester, confirmTransfer);
       expect(find.text('Zahlung wirklich bestätigen?'), findsOneWidget);
       final confirmDialogButton = find.descendant(
         of: find.byType(AlertDialog),
@@ -8647,16 +8682,12 @@ void main() {
         ChoiceChip,
         'Rechnungen & Zahlungen',
       );
-      await tester.ensureVisible(billingChip);
-      await tester.tap(billingChip);
-      await tester.pumpAndSettle();
+      await _tapVisible(tester, billingChip);
       expect(find.text('SUB-2026-8'), findsOneWidget);
       expect(find.text('MAN-2026-10'), findsOneWidget);
 
       final contractsChip = find.widgetWithText(ChoiceChip, 'Verträge');
-      await tester.ensureVisible(contractsChip);
-      await tester.tap(contractsChip);
-      await tester.pumpAndSettle();
+      await _tapVisible(tester, contractsChip);
       expect(find.text('Hosting Vertrag'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -9377,6 +9408,7 @@ void main() {
   testWidgets('chat polling keeps messages visible without a loading flash', (
     WidgetTester tester,
   ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final transport = _ChatPollingTransport();
     await _pumpAirmiusWidget(
       tester,
@@ -9392,8 +9424,11 @@ void main() {
     expect(find.text('Neue Nachricht 12'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 2500));
+    expect(find.text('Neue Nachricht 12'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
 
     expect(find.text('Neue Nachricht 13'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -9405,6 +9440,7 @@ void main() {
     WidgetTester tester,
   ) async {
     _setTestViewport(tester, const Size(390, 700));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final transport = _ChatPollingTransport();
     await _pumpAirmiusWidget(
       tester,
@@ -9429,14 +9465,15 @@ void main() {
       closeTo(scrollable.position.minScrollExtent, 0.1),
     );
 
-    scrollable.position.jumpTo(200);
+    // The latest message stays in view while the reader is near the bottom.
+    scrollable.position.jumpTo(scrollable.position.minScrollExtent + 40);
     await tester.pump();
     expect(
       scrollable.position.pixels,
       greaterThan(scrollable.position.minScrollExtent),
     );
 
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 2500));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
@@ -9658,13 +9695,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Menü'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
-    await tester.pumpAndSettle();
     final integrationsEntry = find.text('Sport-Apps & Gesundheitsdaten').last;
     expect(integrationsEntry, findsOneWidget);
 
-    await tester.tap(integrationsEntry);
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, integrationsEntry);
 
     expect(find.byType(SportIntegrationsScreen), findsOneWidget);
     expect(find.text('Sport-Apps & Gesundheitsdaten'), findsOneWidget);
@@ -9689,7 +9723,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.byTooltip('Menü'));
     await tester.pumpAndSettle();
+    await _openDrawerGroup(tester, 'Gemeinschaft');
     expect(find.text('Sport-Matching'), findsWidgets);
+    await _openDrawerGroup(tester, 'Verwaltung');
     expect(find.text('Vereins-Cockpit'), findsWidgets);
     expect(find.text('Admin'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -9722,6 +9758,9 @@ void main() {
     await tester.tap(find.byTooltip('Menü'));
     await tester.pumpAndSettle();
 
+    await _openDrawerGroup(tester, 'Gemeinschaft');
+    await _openDrawerGroup(tester, 'Verein & Team');
+    await _openDrawerGroup(tester, 'Verwaltung');
     expect(find.text('Events & Training'), findsWidgets);
     expect(find.text('Sport-Matching'), findsWidgets);
     expect(find.text('Dateien'), findsWidgets);
@@ -11932,6 +11971,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.getTopLeft(find.text('Deine Aktivität')).dy, lessThan(844));
+    await _tapVisible(tester, find.byTooltip('Mehr'));
     expect(find.text('Öffentliches Profil ansehen'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -12109,7 +12149,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Team löschen'), findsNothing);
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.tap(find.byTooltip('Verwaltung'));
     await tester.pumpAndSettle();
     expect(find.text('Team löschen'), findsOneWidget);
     await tester.tapAt(const Offset(20, 300));
@@ -12452,11 +12492,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Beitritt'));
-      await tester.pumpAndSettle();
+      await _tapVisible(tester, find.text('Meine Mitgliedschaft').last);
 
       expect(find.text('Pause beantragen'), findsOneWidget);
-      expect(find.text('Austritt beantragen'), findsOneWidget);
+      expect(find.widgetWithText(AirmiusButton, 'Austritt beantragen'), findsWidgets);
       expect(
         transport.requests.map((request) => request.path),
         contains('/api/v1/clubs/4'),
@@ -13187,7 +13226,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('UC31 team upload appears inline without reloading files', (
+  testWidgets('UC31 team upload refreshes the selected team files', (
     WidgetTester tester,
   ) async {
     _setTestViewport(tester, const Size(390, 1000));
@@ -13197,6 +13236,11 @@ void main() {
           statusCode: 200,
           body:
               '{"data":{"scope":{"type":"team","team_id":9},"capabilities":{"upload":true,"create_folder":true},"folders":[],"files":[],"folders_pagination":{"current_page":1,"last_page":1,"total":0},"files_pagination":{"current_page":1,"last_page":1,"total":0},"available_teams":[{"id":9,"name":"UC31 Laufteam"}],"search":"","sort":"name-asc"}}',
+        ),
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":{"scope":{"type":"team","team_id":9},"capabilities":{"upload":true,"create_folder":true},"folders":[],"files":[{"id":31,"name":"UC31_Testdokument.txt","type":"text/plain","size":128,"url":"https://airmius.test/api/v1/files/31/preview"}],"files_pagination":{"current_page":1,"last_page":1,"total":1}}}',
         ),
       ],
       responsesByPath: {
@@ -13243,6 +13287,7 @@ void main() {
     expect(transport.requests.map((request) => request.path), [
       '/api/v1/files',
       '/api/v1/saved-views',
+      '/api/v1/files',
     ]);
     expect(tester.takeException(), isNull);
   });
@@ -13520,10 +13565,15 @@ void main() {
     expect(find.byType(ChoiceChip), findsNothing);
     expect(find.text('الإشعارات الفورية'), findsOneWidget);
     expect(find.text('طلب عضوية'), findsOneWidget);
-    expect(find.text('تحديد الكل كمقروء'), findsOneWidget);
-    await tester.tap(find.text('تحديد الكل كمقروء'));
-    await tester.pumpAndSettle();
     expect(transport.paths, contains('/api/v1/notifications/read-all'));
+    await _tapVisible(tester, find.byTooltip('الإجراءات').first);
+    await _tapVisible(tester, find.text('تحديد كغير مقروء'));
+    expect(transport.paths, contains('/api/v1/notifications/1/unread'));
+    await _tapVisible(tester, find.text('تحديد الكل كمقروء'));
+    expect(
+      transport.paths.where((path) => path == '/api/v1/notifications/read-all'),
+      hasLength(2),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -13584,7 +13634,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(transport.paths, contains('/api/v1/events/31'));
-    expect(transport.paths, contains('/api/v1/notifications/41/read'));
+    expect(transport.paths, contains('/api/v1/notifications/read-all'));
     expect(find.text('Dieses Event ist nicht verfügbar.'), findsOneWidget);
     expect(find.text('UC28 Testevent'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -13717,6 +13767,39 @@ void _setTestViewport(WidgetTester tester, Size size) {
 }
 
 void _noopClubChange(ClubSummary _) {}
+
+const _clubCockpitAuxiliaryResponses = {
+  '/api/v1/work-automation-clubs': AirmiusApiResponse(
+    statusCode: 200,
+    body: '{"data":[]}',
+  ),
+};
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder.hitTestable());
+  await tester.pumpAndSettle();
+}
+
+Finder _input(String label) => find.byWidgetPredicate(
+  (widget) => widget is TextField && widget.decoration?.labelText == label,
+);
+
+Future<void> _openDrawerGroup(WidgetTester tester, String label) async {
+  final group = find.widgetWithText(ExpansionTile, label);
+  if (!tester.widget<ExpansionTile>(group).initiallyExpanded) {
+    await _tapVisible(tester, find.text(label));
+  }
+}
+
+Future<void> _selectMembershipSection(WidgetTester tester, String label) async {
+  await _tapVisible(
+    tester,
+    find.byKey(const ValueKey('club-membership-section')),
+  );
+  await _tapVisible(tester, find.text(label).hitTestable().last);
+}
 
 class _RecordingTransport implements AirmiusApiTransport {
   _RecordingTransport(this.response);

@@ -490,6 +490,8 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
                 if (organizations.isNotEmpty) const SizedBox(height: 14),
                 if (!widget.clubPartnerships)
                   _hero(profile, capabilities, currentId),
+                if (!widget.clubPartnerships && profile != null)
+                  _profileReview(profile, showStatus: organizations.isEmpty),
                 if (profile == null && capabilities['edit_own_profile'] == true)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -949,6 +951,35 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _profileReview(
+    Map<String, dynamic> profile, {
+    required bool showStatus,
+  }) {
+    final status = _text(
+      profile['verification_status'],
+      fallback: 'pending_review',
+    );
+    if (status == 'verified' && !showStatus) return const SizedBox.shrink();
+    final note = _text(profile['verification_note']);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: AirmiusPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (showStatus)
+              Text(
+                _profileCopy(context, 'status_$status'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            Text(_profileCopy(context, 'verification_$status')),
+            if (status == 'rejected' && note.isNotEmpty) Text(note),
+          ],
+        ),
       ),
     );
   }
@@ -2817,6 +2848,7 @@ class _SponsorProfileEditorState extends State<_SponsorProfileEditor> {
                 required: true,
               ),
               CountryField(
+                key: const ValueKey('sponsor-profile-country_code'),
                 controller: _fields['country_code'],
                 label: _profileCopy(context, 'country'),
                 required: true,

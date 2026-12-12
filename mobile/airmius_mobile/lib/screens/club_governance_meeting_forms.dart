@@ -606,13 +606,15 @@ class _ClubGovernanceMeetingFormState extends State<ClubGovernanceMeetingForm> {
   Widget _progress() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Row(
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        runSpacing: 4,
         children: [
           Text(
             'Schritt ${_step + 1} von ${_stepTitles.length}',
             style: const TextStyle(fontWeight: FontWeight.w800),
           ),
-          const Spacer(),
           Text(_stepTitles[_step]),
         ],
       ),

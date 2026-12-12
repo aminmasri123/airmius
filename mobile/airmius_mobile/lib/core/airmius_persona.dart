@@ -115,6 +115,7 @@ final class AirmiusPersonaResolver {
         'Events & Training',
         'Feed',
         'Challenges',
+        'Sport-Matching',
         'Dateien',
         'Kurse',
         'Marketplace',

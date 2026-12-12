@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:airmius/core/airmius_free_run_draft_store.dart';
 import 'package:airmius/core/airmius_preferences_store_stub.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,20 +56,23 @@ void main() {
 
   test('expired free run drafts are removed', () async {
     final preferences = AirmiusMemoryPreferencesStore();
-    final store = AirmiusFreeRunDraftStore(
-      store: preferences,
-      retention: Duration.zero,
-    );
-
-    await store.write(
-      userId: 7,
-      payload: const {
+    final store = AirmiusFreeRunDraftStore(store: preferences);
+    const key = 'airmius.freeRunDraft.v1.7';
+    await preferences.writeString(
+      key,
+      jsonEncode({
         'track_id': 91,
         'started_at': '2026-08-15T10:00:00.000',
         'points': [],
-      },
+        'schema_version': 1,
+        'user_id': 7,
+        'saved_at': DateTime.now()
+            .subtract(const Duration(days: 2))
+            .toIso8601String(),
+      }),
     );
 
     expect(await store.read(userId: 7), isNull);
+    expect(await preferences.readString(key), isEmpty);
   });
 }

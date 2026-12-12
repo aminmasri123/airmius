@@ -536,7 +536,9 @@ class AirmiusAuthState extends ChangeNotifier {
   void _notifyAuthenticated(AirmiusSession session) {
     final callback = onAuthenticated;
     if (callback == null) return;
-    unawaited(callback(session).catchError((_) {}));
+    unawaited(
+      callback(session).then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+    );
   }
 
   Future<void> _runBeforeSignOut(AirmiusSession session) async {

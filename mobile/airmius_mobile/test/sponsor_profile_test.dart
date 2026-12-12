@@ -7,6 +7,7 @@ import 'package:airmius/core/airmius_l10n.dart';
 import 'package:airmius/core/airmius_service_container.dart';
 import 'package:airmius/core/airmius_services_scope.dart';
 import 'package:airmius/screens/sponsor_cockpit_screen.dart';
+import 'package:airmius/widgets/country_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,6 +41,13 @@ class _Transport extends AirmiusApiTransport {
 
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
+    if (request.path == '/api/v1/country-catalog') {
+      return const AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"data":[{"code":"DE","names":{"de":"Deutschland","en":"Germany"}},{"code":"FR","names":{"de":"Frankreich","en":"France"}}]}',
+      );
+    }
     if (request.method == 'GET') {
       expect(request.path, '/api/v1/sponsor-workspace');
       reads++;
@@ -126,6 +134,11 @@ Future<void> _enter(WidgetTester tester, String key, String value) async {
 String _value(WidgetTester tester, String key) =>
     tester.widget<TextFormField>(_field(key)).controller!.text;
 
+Future<void> _selectCountry(WidgetTester tester, String code) async {
+  await _tap(tester, _field('country_code'));
+  await _tap(tester, find.widgetWithText(ListTile, code));
+}
+
 void main() {
   testWidgets(
     'verified sponsors no longer see the application and verification action',
@@ -157,7 +170,10 @@ void main() {
       final transport = _Transport();
       await _mount(tester, transport);
       await _tap(tester, find.text('Create profile'));
-      expect(_value(tester, 'country_code'), 'DE');
+      expect(
+        tester.widget<CountryField>(_field('country_code')).controller!.text,
+        'DE',
+      );
       expect(
         tester.widget<CheckboxListTile>(_field('rule_legal_accuracy')).value,
         false,
@@ -168,9 +184,10 @@ void main() {
       );
       await _tap(tester, _field('save'));
       expect(transport.writes, isEmpty);
-      for (final key in ['name', 'legal_name', 'country_code']) {
-        await _enter(tester, key, key == 'country_code' ? 'fr' : ' New Brand ');
+      for (final key in ['name', 'legal_name']) {
+        await _enter(tester, key, ' New Brand ');
       }
+      await _selectCountry(tester, 'FR');
       await _tap(tester, _field('save'));
       expect(transport.writes, isEmpty);
       await _tap(tester, _field('rule_legal_accuracy'));
@@ -183,6 +200,8 @@ void main() {
         'name': 'New Brand',
         'legal_name': 'New Brand',
         'country_code': 'FR',
+        'region': '',
+        'city': '',
         'registration_number': '',
         'vat_id': '',
         'contact_name': '',
@@ -458,12 +477,25 @@ void main() {
         final transport = _Transport(profile: {..._profile});
         await _mount(tester, transport, language: language, width: 320);
         await _tap(tester, find.byIcon(Icons.business_outlined));
-        await _enter(tester, 'country_code', 'D');
-        await _tap(tester, _field('save'));
+        await _tap(tester, _field('country_code'));
+        await tester.enterText(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is TextField &&
+                widget.decoration?.prefixIcon is Icon &&
+                (widget.decoration!.prefixIcon! as Icon).icon == Icons.search,
+          ),
+          'ZZ',
+        );
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(ListTile, 'ZZ'), findsNothing);
+        await tester.tap(find.byIcon(Icons.close).last);
+        await tester.pumpAndSettle();
         expect(transport.writes, isEmpty);
-        await _enter(tester, 'country_code', 'DE');
+        await _selectCountry(tester, 'FR');
         await _tap(tester, _field('save'));
         expect(transport.writes, hasLength(1));
+        expect(transport.writes.single.body!['country_code'], 'FR');
       },
     );
   }

@@ -3211,6 +3211,7 @@ class _WebsiteRequestSheetState extends State<_WebsiteRequestSheet> {
             const SizedBox(height: 20),
             DropdownButtonFormField<String>(
               initialValue: _contactPreference,
+              isExpanded: true,
               decoration: InputDecoration(
                 labelText: websiteText(context, 'contactPreference'),
               ),
