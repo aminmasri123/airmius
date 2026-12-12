@@ -1,5 +1,17 @@
 # Airmius – Testergebnisse
 
+## 13. Dezember 2026 – Flutter-Analyse nach dem Main-Push
+
+Der GitHub-Workflow für `674a96037` meldete einen unbenutzten Material-Import in `integration_test/local_onboarding_test.dart`. Der Import wurde entfernt. [Android-Workflow](https://github.com/aminmasri123/airmius/actions/runs/49037291672)
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| `flutter analyze --no-pub --no-fatal-infos` unter Windows 11 | Bestanden mit 28 Hinweisen der Stufe `info`. |
+| `flutter test --no-pub` für `club_job_audience_test.dart` und `team_role_offers_test.dart` | **6 bestanden** mit synthetischen Testdaten. |
+| Onboarding auf einem Android-Gerät | Für die Importkorrektur nicht erneut ausgeführt. Der Ablauf war nicht Teil des Analysefehlers. |
+
+Der Push des Flutter-Folgecommits überspringt den lokalen PHP- und Vite-Hook. Backend und Web entsprechen dem Stand `674a96037`, dessen vollständiger lokaler Pre-Push-Lauf mit 3.785 bestandenen und sieben übersprungenen Backend-Tests endete.
+
 ## 12. Dezember 2026 – Integration auf main
 
 Windows 11 und Node 26.13.1. Geprüft wurde der auf `ae3b6856f` übernommene lokale Stand `2429bf440` mit den Dashboard-Korrekturen aus `fd3aa1548`.

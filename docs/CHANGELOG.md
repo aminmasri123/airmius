@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 13. Dezember 2026 – Flutter-Analyse
+
+- Unbenutzten Material-Import aus dem lokalen Onboarding-Test entfernt. [Testergebnisse](TEST_RESULTS.md#13-dezember-2026--flutter-analyse-nach-dem-main-push)
+
 ## 12. Dezember 2026 – Dashboard und Prüfstand auf main
 
 - Das Dashboard zeigt anstehende Ereignisse in ihrer gespeicherten Zeitzone. Das Vereins-Cockpit bietet den Aufgabenbereich auch in weiteren internen Ansichten an.
