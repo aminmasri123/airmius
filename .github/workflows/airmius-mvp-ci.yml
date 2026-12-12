@@ -77,8 +77,9 @@ jobs:
       PLAYWRIGHT_BROWSERS_PATH: '0'
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      # Checkout's early cleanup traverses the legacy gitlink. Remove the header directly.
+      - name: Remove checkout credentials
+        run: git config --local --unset-all "http.${GITHUB_SERVER_URL%/}/.extraheader"
       - name: Setup PHP for isolated SQLite
         uses: shivammathur/setup-php@v2
         with:

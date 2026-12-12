@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 12. Dezember 2026 – Playwright-Checkout repariert
+
+- Der Playwright-Job verwendet den Standard-Checkout und entfernt den GitHub-HTTP-Header direkt danach. Dadurch bleibt die Runner-Anmeldung auf den Checkout beschränkt und die frühe Submodule-Bereinigung blockiert den Job nicht. [CI-Workflow](../.github/workflows/airmius-mvp-ci.yml).
+
 ## 12. Dezember 2026 – UI/UX-Audit und Browserprüfungen in CI
 
 - Die Cookie-Schaltfläche auf Authentifizierungsseiten oben platziert. Passwort-Link und Cookie-Einstellungen bleiben erreichbar. Die Zurück-Schaltflächen haben übersetzte Beschriftungen für Assistenztechnik und folgen der Leserichtung.

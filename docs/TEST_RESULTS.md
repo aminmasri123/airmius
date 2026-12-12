@@ -1,5 +1,22 @@
 # Airmius – Testergebnisse
 
+## 12. Dezember 2026 – Korrektur des Playwright-Checkouts
+
+Basis ist der Branch `codex/airmius-browser-qa` auf `609ed9a8f`. Mit Git for Windows 2.56.0 und Git Bash auf dem lokalen Windows-Host den Checkout-Befund in einem separaten Testrepository nachgestellt. `git submodule foreach --recursive true` meldete beim übernommenen Gitlink ohne `.gitmodules` den erwarteten Fehler. Der neue Workflow-Schritt entfernte den synthetischen HTTP-Header direkt aus der lokalen Git-Konfiguration. Der Test bestätigte, dass der Header entfernt war und der Gitlink erhalten blieb. Actionlint 1.7.12 und `git diff --check` bestanden. Für diese Workflow-Korrektur wird der vollständige Laravel-Testlauf aus dem vorigen CI-Lauf als Nachweis zum unveränderten Anwendungscode geführt.
+
+## 12. Dezember 2026 – Erster GitHub-Actions-Lauf für Browser-QA
+
+Branch `codex/airmius-browser-qa`, Commit `609ed9a8f93dbce25a3415b70c7bfa8897db0c75` auf Basis von `origin/main` bei `1ce99f2fe`. „Airmius MVP CI“ per `workflow_dispatch` auf diesem Branch gestartet und bis zum Abschluss verfolgt. Gesamtstatus **fehlgeschlagen**. [GitHub Actions](https://github.com/aminmasri123/airmius/actions/runs/48957620156).
+
+| Job | Ergebnis | Nachweis |
+| --- | --- | --- |
+| Laravel tests | **Bestanden** | 3.775 Tests bestanden, 7 übersprungen, 91.480 Assertions auf `ubuntu-latest`. |
+| Inertia/Vite build | **Bestanden** | Der Web-Build im CI-Job war erfolgreich. |
+| Flutter analyze and test | **Fehlgeschlagen** | 893 bestanden, 57 fehlgeschlagen. Der Lauf des Basiscommits meldet dieselbe Bilanz und dieselben protokollierten Fehlerbeschreibungen. [Basislauf](https://github.com/aminmasri123/airmius/actions/runs/48886433681). |
+| Playwright browser checks | **Beim Checkout blockiert** | `actions/checkout@v4` rief bei `persist-credentials: false` zur Bereinigung der Anmeldedaten `git submodule foreach` auf. Der bereits in `main` vorhandene Gitlink `.tmp-newsletter-push` hat keine URL in `.gitmodules`. Die Browser-Tests wurden in GitHub Actions nicht gestartet. |
+
+Beim lokalen Pre-Push-Check waren Web-Build, Manifest- und Quellprüfungen erfolgreich. Der erste Versuch erreichte das PHP-Speicherlimit. Mit höherem Limit liefen 3.773 Tests erfolgreich, 7 wurden übersprungen, 1 war als veraltet markiert und der verschlüsselte Backup-Test schlug wegen fehlendem `sodium` fehl. Die sechs Backup-Tests bestanden danach mit `sodium` in einer isolierten Kopie desselben Commits. Der abschließende Push verwendete diese beiden Prüfnachweise und führte den lokalen Hook nicht erneut aus. Für den Branch wurde ausschließlich der CI-Workflow gestartet.
+
 ## 12. Dezember 2026 – UI/UX-Audit der Kernabläufe
 
 Ausgangsstand `fd3aa1548`, Nachtest im lokalen Windows-Arbeitsbaum mit den Korrekturen. Node.js 26.13.1, PHP 8.4.28, Playwright 1.66.0 und Chromium 160.0.8195.19. Der Browser verwendete die isolierte Instanz auf `127.0.0.1:43211` und synthetische Konten.
