@@ -1,5 +1,17 @@
 # Airmius – Testergebnisse
 
+## 12. Dezember 2026 – Flutter-Regressionsprüfung
+
+Auf `codex/airmius-browser-qa` ab Ausgangscommit `e35db6136` in einer isolierten Quellkopie mit Flutter 3.44.5 und Dart 3.12.2 geprüft. Die Widget-Tests verwendeten synthetische API-Antworten und Konten.
+
+| Prüfung | Ergebnis | Ablauf und Umfang |
+| --- | --- | --- |
+| Flutter-Suite auf Windows | 947 bestanden, 3 fehlgeschlagen | `flutter test --no-pub --reporter json`. Alle 57 Fälle aus dem vorherigen GitHub-Lauf bestanden. Zwei zusätzliche Entwurfstests zeigten eine Abhängigkeit von der lokalen Uhrenauflösung. Der Live-Workout-Bildvergleich wich unter Windows um 2,04 Prozent von der Referenz ab. |
+| Lokaler Nachtest der Entwurfsabläufe | Bestanden | `flutter test --no-pub` für die Entwurfsfälle in `free_run_draft_store_test.dart`, `training_draft_store_test.dart` und `widget_test.dart`, einschließlich erneutem Prüfen des Website-Formulars. Die beiden Ablaufprüfungen verwenden jetzt Daten mit abgelaufenem Zeitstempel und prüfen auch die Löschung. |
+| Statische Analyse auf Windows | Bestanden | `flutter analyze --no-pub --no-fatal-infos` mit bestehenden Hinweisen der Stufe `info`. |
+| Live-Workout-Bildvergleich auf Linux | GitHub-Lauf ausstehend | Die Referenzdatei bleibt für die Linux-CI erhalten. |
+| Reale Geräte und Push-Zustellung | Nicht ausgeführt | Widget-Tests und API-Fakes decken SDK-unabhängige Flows ab. |
+
 ## 12. Dezember 2026 – Korrektur des Playwright-Checkouts
 
 Basis ist der Branch `codex/airmius-browser-qa` auf `609ed9a8f`. Mit Git for Windows 2.56.0 und Git Bash auf dem lokalen Windows-Host den Checkout-Befund in einem separaten Testrepository nachgestellt. `git submodule foreach --recursive true` meldete beim übernommenen Gitlink ohne `.gitmodules` den erwarteten Fehler. Der neue Workflow-Schritt entfernte den synthetischen HTTP-Header direkt aus der lokalen Git-Konfiguration. Der Test bestätigte, dass der Header entfernt war und der Gitlink erhalten blieb. Actionlint 1.7.12 und `git diff --check` bestanden. Für diese Workflow-Korrektur wird der vollständige Laravel-Testlauf aus dem vorigen CI-Lauf als Nachweis zum unveränderten Anwendungscode geführt.

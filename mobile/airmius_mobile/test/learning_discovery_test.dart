@@ -178,9 +178,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<MarketplaceScreen>(find.byType(MarketplaceScreen))
+            .widget<MarketplaceScreen>(
+              find.byType(MarketplaceScreen, skipOffstage: false),
+            )
             .initialProductId,
         8,
+      );
+      expect(
+        transport.requests.map((request) => request.path),
+        contains('/api/v1/commerce/products/8'),
       );
       expect(
         transport.requests.where((r) => r.path.endsWith('/enroll')),

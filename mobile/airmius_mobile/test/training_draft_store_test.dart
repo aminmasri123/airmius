@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:airmius/core/airmius_preferences_store_stub.dart';
 import 'package:airmius/core/airmius_training_draft_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,17 +31,22 @@ void main() {
 
   test('expired workout drafts are ignored and removed', () async {
     final preferences = AirmiusMemoryPreferencesStore();
-    final store = AirmiusTrainingDraftStore(
-      store: preferences,
-      retention: Duration.zero,
-    );
-
-    await store.write(
-      userId: 7,
-      planItemId: 42,
-      payload: const {'actual_exercises': []},
+    final store = AirmiusTrainingDraftStore(store: preferences);
+    const key = 'airmius.trainingDraft.v1.7.42';
+    await preferences.writeString(
+      key,
+      jsonEncode({
+        'actual_exercises': [],
+        'schema_version': 1,
+        'user_id': 7,
+        'plan_item_id': 42,
+        'saved_at': DateTime.now()
+            .subtract(const Duration(days: 2))
+            .toIso8601String(),
+      }),
     );
 
     expect(await store.read(userId: 7, planItemId: 42), isNull);
+    expect(await preferences.readString(key), isEmpty);
   });
 }

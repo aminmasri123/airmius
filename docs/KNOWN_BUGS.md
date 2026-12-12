@@ -6,6 +6,15 @@ Stand: 12. Dezember 2026. Ein bestätigter Produktfehler braucht einen nachvollz
 
 Bei der Dokumentationsaufnahme wurde kein neuer Produktfehler reproduziert. Die Aussage gilt für die hier ausgeführten Prüfungen. Sie ersetzt weder die PHP-Feature-Suite noch eine manuelle Abnahme.
 
+## Behobene Flutter-Fehler
+
+Am 12. Dezember 2026 auf dem QA-Ausgangsstand `e35db6136` mit Widget-Tests nachvollzogen.
+
+- Fehlgeschlagene Push-Registrierungen konnten nach erfolgreicher Anmeldung eine typbedingte Folgeausnahme auslösen. Ein verspäteter Push-Token umging beim Wiederholungsversuch das Speichern der bereits erteilten Zustimmung.
+- Schrittüberschriften im Sitzungsformular, Sammelaktionen und das Auswahlfeld der Website-Anfrage liefen bei schmaler Anzeige oder großer Schrift über. Auf einem Smartphone konnte auch das Menü für zusätzliche Profilaktionen unten überlaufen.
+- Der Mitgliedseditor verwendete bereits freigegebene Text-Controller während der Schließanimation. Das Rechnungsformular meldete einen verdeckten Material-Hintergrund für einen Schalter.
+- Der Sponsor-Arbeitsbereich zeigte ohne Organisationsauswahl den Prüfstatus nicht an. Hinterlegte Korrekturhinweise waren im Arbeitsbereich nicht sichtbar. Beim Verein fehlte der Einstieg ins persönliche Sport-Matching. [Testergebnisse](TEST_RESULTS.md).
+
 ## Behobene Produktfehler aus dem Browser-Audit
 
 ### UI-01 – Cookie-Schaltfläche überdeckt Teil des Passwort-Links

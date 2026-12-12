@@ -10,6 +10,10 @@ Legende:
 
 Arbeitsregel: Nach jeder weiteren Bearbeitung wird diese Datei aktualisiert, damit der Fortschritt sichtbar bleibt.
 
+## 12.12.2026 – Flutter-Regressionen
+
+- [x] Die 57 im vorherigen GitHub-Lauf ausgefallenen Flutter-Fälle mit derselben SDK-Version lokal erfolgreich nachtesten. [Testergebnisse](TEST_RESULTS.md#12-dezember-2026--flutter-regressionsprüfung).
+
 ## P0: Sofort starten, blockiert Release
 
 - [x] PHP-Testumgebung reparieren: `pdo_sqlite` und `sqlite3` sind geladen.

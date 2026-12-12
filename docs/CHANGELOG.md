@@ -1,5 +1,12 @@
 # Airmius – Changelog
 
+## 12. Dezember 2026 – Flutter-Regressionen repariert
+
+- Die Push-Registrierung behandelt Fehler bei der Anmeldung wieder im vorgesehenen Hintergrundablauf und prüft bei jedem Wiederholungsversuch die gespeicherte Zustimmung.
+- Sitzungsformulare, Mitgliederverwaltung, Website-Anfrage und Profilaktionen passen sich an schmale Fenster und große Schrift an. Der Mitgliedseditor gibt seine Controller nach der Schließanimation frei.
+- Der Sponsor-Arbeitsbereich zeigt den Prüfstatus und hinterlegte Korrekturhinweise wieder an. Die Vereinsnavigation bietet wieder den Einstieg in das persönliche Sport-Matching.
+- Die Widget-Tests öffnen aktuelle Dialoge, Seiten und Auswahlfelder. Die API-Fakes bilden unter anderem Rechnungsaktualisierung, Club-Berechtigungen, Benachrichtigungen und den Upload ins ausgewählte Team ab. [Testergebnisse](TEST_RESULTS.md).
+
 ## 12. Dezember 2026 – Playwright-Checkout repariert
 
 - Der Playwright-Job verwendet den Standard-Checkout und entfernt den GitHub-HTTP-Header direkt danach. Dadurch bleibt die Runner-Anmeldung auf den Checkout beschränkt und die frühe Submodule-Bereinigung blockiert den Job nicht. [CI-Workflow](../.github/workflows/airmius-mvp-ci.yml).

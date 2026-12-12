@@ -169,7 +169,14 @@ void main() {
     (tester) async {
       final transport = _PlanningTransport();
       await _pump(tester, transport, const SeasonPlanningScreen());
-      expect(find.text('Create season plan'), findsNWidgets(2));
+      expect(
+        find.widgetWithText(FloatingActionButton, 'Create season plan'),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('divide the season into phases'),
+        150,
+      );
       expect(
         find.textContaining('divide the season into phases'),
         findsOneWidget,
@@ -293,7 +300,16 @@ void main() {
         await tester.tap(find.byTooltip('Save'));
         await tester.pumpAndSettle();
         expect(find.text('Preserved draft'), findsOneWidget);
+        final editorScroll = find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ).first;
         if (code == 422) {
+          await tester.scrollUntilVisible(
+            find.text('name: Invalid name'),
+            150,
+            scrollable: editorScroll,
+          );
           expect(find.text('name: Invalid name'), findsOneWidget);
           expect(
             tester
@@ -322,7 +338,9 @@ void main() {
                 .onPressed,
             isNull,
           );
-          expect(find.widgetWithText(TextButton, 'Reload'), findsOneWidget);
+          final reload = find.widgetWithText(TextButton, 'Reload');
+          await tester.scrollUntilVisible(reload, 150, scrollable: editorScroll);
+          expect(reload, findsOneWidget);
         }
         expect(transport.requests.where((r) => r.method == 'POST').length, 1);
       }

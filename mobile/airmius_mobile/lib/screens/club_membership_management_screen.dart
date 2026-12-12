@@ -2973,25 +2973,28 @@ class _ClubMembershipManagementScreenState
                                 ),
                               ),
                             ),
-                            child: SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              value: waived,
-                              onChanged: (value) => setSheetState(() {
-                                waived = value;
-                                if (value) markPaid = false;
-                              }),
-                              title: Text(
-                                _tr('membership.waiveInvoice'),
-                                style: TextStyle(
-                                  color: airmiusTextColor(context),
-                                  fontWeight: FontWeight.w900,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: waived,
+                                onChanged: (value) => setSheetState(() {
+                                  waived = value;
+                                  if (value) markPaid = false;
+                                }),
+                                title: Text(
+                                  _tr('membership.waiveInvoice'),
+                                  style: TextStyle(
+                                    color: airmiusTextColor(context),
+                                    fontWeight: FontWeight.w900,
+                                  ),
                                 ),
-                              ),
-                              subtitle: Text(
-                                _tr('membership.waiveInvoiceHint'),
-                                style: TextStyle(
-                                  color: airmiusMutedColor(context),
-                                  fontWeight: FontWeight.w700,
+                                subtitle: Text(
+                                  _tr('membership.waiveInvoiceHint'),
+                                  style: TextStyle(
+                                    color: airmiusMutedColor(context),
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -4726,8 +4729,9 @@ class _ClubMembershipManagementScreenState
     final metadataKey = GlobalKey<ClubMetadataSubjectScreenState>();
     var savingMetadata = false;
 
-    final confirmed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
+    late final MaterialPageRoute<bool> route;
+    final confirmed = await Navigator.of(context).push(
+      route = MaterialPageRoute<bool>(
         builder: (pageContext) => StatefulBuilder(
           builder: (context, setDialogState) => Scaffold(
             appBar: AppBar(
@@ -5279,6 +5283,7 @@ class _ClubMembershipManagementScreenState
         ),
       ),
     );
+    await route.completed;
     if (confirmed == true && mounted) {
       final payload = <String, dynamic>{
         'role': role,
@@ -8239,17 +8244,17 @@ class _ClubMembershipManagementScreenState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Row(
+                                Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
                                   children: [
-                                    Expanded(
-                                      child: Text(
-                                        selectedMembers.isEmpty
-                                            ? 'Sammelaktionen'
-                                            : '${selectedMembers.length} ausgewählt',
-                                        style: TextStyle(
-                                          color: airmiusTextColor(context),
-                                          fontWeight: FontWeight.w900,
-                                        ),
+                                    Text(
+                                      selectedMembers.isEmpty
+                                          ? 'Sammelaktionen'
+                                          : '${selectedMembers.length} ausgewählt',
+                                      style: TextStyle(
+                                        color: airmiusTextColor(context),
+                                        fontWeight: FontWeight.w900,
                                       ),
                                     ),
                                     TextButton(
@@ -9898,6 +9903,7 @@ class _MembershipSectionTabs extends StatelessWidget {
           : null;
 
       return DropdownButtonFormField<String>(
+        key: const ValueKey('club-membership-section'),
         initialValue: selectedValue,
         isExpanded: true,
         dropdownColor: airmiusSurfaceColor(context),
