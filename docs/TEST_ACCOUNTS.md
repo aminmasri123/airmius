@@ -23,6 +23,8 @@ Diese Datei dokumentiert die Rollen, die lokal oder in Staging fuer Smoke Tests 
 
 ## Muss-Verknuepfungen fuer Tests
 
+Die isolierte Browser-Instanz hat einen eigenen, rein synthetischen Kontensatz. [Lokale Browser-QA-Konten](#lokale-browser-qa-konten).
+
 - Der Verein-Admin besitzt oder verwaltet einen Testverein.
 - Der Trainer ist im Testverein und in mindestens einem Team als `coach` verknuepft.
 - Der Sportler ist Mitglied im Testverein und Spieler im Testteam.
@@ -75,3 +77,17 @@ $user->syncRoles(['player']);
 3. Trainer: Team oeffnen, Training oder Event pruefen.
 4. Sportler: Feed, Chat, Event-Zusage, Upload und Mitgliedsantrag pruefen.
 5. Elternteil: Guardian-Login, Kind/Einwilligung und Benachrichtigungen pruefen.
+
+## Lokale Browser-QA-Konten
+
+Das [Browser-QA-Setup](TEST_PLAN.md#lokale-airmius-instanz-für-browsertests) verwendet die folgenden Adressen jeweils mit `@airmius.test`. Das generierte Passwort steht im Feld `password` der lokal ignorierten Datei `tmp/browser-qa/credentials.json`.
+
+| Login | Kontext |
+| --- | --- |
+| `sportler`, `trainer`, `verein` | Spieler, Trainer und Eigentümer von QA Verein A mit QA Team A |
+| `verein-b` | Eigentümer von QA Verein B mit QA Team B |
+| `sponsor`, `sponsor-b` | Eigentümer zweier separater Sponsor-Arbeitsbereiche |
+| `elternteil`, `kind` | Verknüpfte Testfamilie, deren Kind bei QA Verein A Mitglied ist |
+| `admin` | Plattform-Admin. Für die Admin-Oberfläche gilt weiterhin der reguläre 2FA-Ablauf. |
+
+Die Konten verwenden die normalen Anmelde- und Berechtigungsabläufe. Die Basisdaten enthalten keine Vereinsrechnungen, Zahlungsanbieter oder externen Testkonten.

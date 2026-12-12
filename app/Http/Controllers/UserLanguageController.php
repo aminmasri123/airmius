@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Identity\UpdateUserLanguage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Uri;
 use Illuminate\Validation\Rule;
 
 class UserLanguageController extends Controller
@@ -22,6 +23,13 @@ class UserLanguageController extends Controller
         $request->session()->put('locale', $data['language']);
         app()->setLocale($data['language']);
 
-        return back();
+        $redirect = back();
+        $target = Uri::of($redirect->getTargetUrl());
+
+        if ($target->query()->has('locale')) {
+            $redirect->setTargetUrl((string) $target->withQuery(['locale' => $data['language']]));
+        }
+
+        return $redirect;
     }
 }

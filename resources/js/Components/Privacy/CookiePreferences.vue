@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Link } from '@inertiajs/vue3'
+import { Link, usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import {
     OPEN_COOKIE_PREFERENCES_EVENT,
@@ -9,6 +9,7 @@ import {
 } from '@/services/privacyConsent'
 
 const { t } = useI18n()
+const page = usePage()
 const isOpen = ref(false)
 const hasDecision = ref(false)
 const showDetails = ref(false)
@@ -19,6 +20,8 @@ const previousFocus = ref(null)
 const previousBodyOverflow = ref('')
 
 const isDetailedDialog = computed(() => hasDecision.value || showDetails.value)
+const isAuthenticationPage = computed(() =>
+    page.component?.startsWith('Auth/') && !page.component.startsWith('Auth/Dashboard/'))
 
 const hydrate = () => {
     const stored = readBrowserCookieConsent()
@@ -139,7 +142,10 @@ onBeforeUnmount(() => {
     <button
         v-if="hasDecision && !isOpen"
         type="button"
-        class="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] start-4 z-[90] flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-xl text-primary shadow-lg transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-buttonPrimary focus:ring-offset-2 focus:ring-offset-bg md:bottom-4"
+        class="fixed z-[90] flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-xl text-primary shadow-lg transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-buttonPrimary focus:ring-offset-2 focus:ring-offset-bg"
+        :class="isAuthenticationPage
+            ? 'end-4 top-[max(1rem,env(safe-area-inset-top))]'
+            : 'start-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-4'"
         :aria-label="t('cookie_consent.open')"
         :title="t('cookie_consent.open')"
         @click="openPreferences"

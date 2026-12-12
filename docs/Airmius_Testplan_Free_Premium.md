@@ -1,5 +1,7 @@
 # Airmius Testplan: erst Free, dann Premium
 
+> Historischer Testplan. Für aktuelle Prüfungen und Matrixquellen gilt der Abschnitt [Rollenbasierter Durchlauf von Free zu Premium](TEST_PLAN.md#rollenbasierter-durchlauf-von-free-zu-premium).
+
 Diese Datei erklärt, wie die Use-Case-Testmatrix sinnvoll getestet wird. Die eigentliche Matrix liegt in:
 
 - `docs/Airmius_Use_Cases_Testmatrix.csv`

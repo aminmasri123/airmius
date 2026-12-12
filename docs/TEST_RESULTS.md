@@ -1,0 +1,103 @@
+# Airmius – Testergebnisse
+
+## 12. Dezember 2026 – UI/UX-Audit der Kernabläufe
+
+Ausgangsstand `fd3aa1548`, Nachtest im lokalen Windows-Arbeitsbaum mit den Korrekturen. Node.js 26.13.1, PHP 8.4.28, Playwright 1.66.0 und Chromium 160.0.8195.19. Der Browser verwendete die isolierte Instanz auf `127.0.0.1:43211` und synthetische Konten.
+
+| Prüfung | Ergebnis | Ablauf und Umfang |
+| --- | --- | --- |
+| Browser-Audit vor und nach den Korrekturen | **12 von 12 Kombinationen im Nachtest bestanden** | Desktop 1440×900, Tablet 768×1024 und Smartphone 390×844 mit DE, EN, FR und AR. Sprachauswahl auf der Startseite bedienen, Anmeldung und Passwort-Anforderung öffnen, mit dem synthetischen Sportler anmelden und Dashboard prüfen. Vorher scheiterte der Sprachwechsel mit explizitem `locale` in 12 Fällen, die Cookie-Schaltfläche war bei der Passwort-Anforderung in 12 Fällen verdeckt und überlappte auf dem Smartphone in allen vier Sprachen den Passwort-Link. Danach stimmten Sprache und Richtung bis zum Dashboard. Cookie-Schaltfläche und Passwort-Link waren ohne Überdeckung erreichbar. Dokumentbreite ohne horizontalen Überlauf. |
+| Zusätzliche Smartphone-Größen | **4 bestanden** | DE und AR bei 360×800 und 844×390 mit Touch geprüft. Passwort-Link und Cookie-Dialog geöffnet und Überschneidung der Bedienelemente gemessen. |
+| `npm.cmd run build:browser-qa` und `npm.cmd run test:browser` | **Build und 12 Browser-Tests bestanden** | Neue Assets aus `public/browser-qa-build` geladen. Gastumleitung, Passwort-Link, Cookie-Dialog, Sprachparameter, arabisches RTL, Rollen und Vereinsgrenzen geprüft. Die drei Gastfälle bestanden auch im gezielten Wiederholungslauf. |
+| `node --test --test-reporter=spec 'tests/Frontend/*.test.mjs'` | **198 bestanden** | Bestehende Node-Frontend-Suite, 0 fehlgeschlagen und 0 übersprungen. |
+| Gezieltes PHPUnit | **18 bestanden, 489 Assertions** | `vendor/bin/phpunit` mit isoliertem Bootstrap und SQLite `:memory:` ausgeführt. `AuthenticationTest`, `PasswordResetTest`, `FrontendLocaleBundleContractTest`, `MobileWebSmokeTest` und den gemeinsamen Sprachwechseltest von `PlatformDeliveryFoundationTest` geprüft. Passwort-Anforderung und erfolgreicher Reset mit synthetischem Token und gefälschter Benachrichtigung enthalten. |
+| `actionlint .github/workflows/airmius-mvp-ci.yml` | **Bestanden** | Actionlint 1.7.12 mit geprüfter Release-Prüfsumme. Job, Schritte und Ausdrücke lokal validiert. |
+| GitHub-Runner, Flutter, reale Geräte, echte E-Mail-Zustellung und übrige Produktbereiche | **Nicht ausgeführt** | Der Workflow liegt lokal vor. Der Auditblock beschränkte sich auf die dokumentierten Kernabläufe. |
+
+Vorher-Nachher-Matrix und Screenshots liegen unter `tmp/browser-qa/ui-audit`. Der PHPUnit-Aufruf wurde nach einer Lesbarkeitsmeldung des expliziten Bootstrap-Attributs mit einer temporären Konfigurationskopie ohne dieses Attribut wiederholt. Composer lud den Autoloader weiterhin selbst. Die geänderte Konfiguration lag unter `tmp/browser-qa`.
+
+## 12. Dezember 2026 – Wiederholbare Browsersteuerung
+
+Basis ist der lokale Windows-Arbeitsbaum auf `fd3aa1548`. Umgebung: Node.js 26.13.1, PHP 8.4.28, Playwright 1.66.0 und Chromium 160.0.8195.19. Der Browser verwendete die markierte isolierte Airmius-Instanz auf `127.0.0.1:43211` und synthetische Konten.
+
+| Prüfung | Ergebnis | Ablauf und Umfang |
+| --- | --- | --- |
+| `npm.cmd run test:browser` | **9 bestanden** | Gastumleitung, Anmeldung und verweigerter Vereinszugriff eines Sportlers, Anmeldung und eigener Vereinskontext eines Vereinsverantwortlichen. Desktop 1440×900, Tablet 768×1024 und Smartphone 390×844, jeweils Chromium und Deutsch. |
+| HTML-Bericht und Screenshots | **Bestanden** | Sechs PNGs mit den erwarteten Abmessungen sowie neun erfolgreiche Fälle im HTML-Bericht geprüft. Der Bericht enthält weder das generierte Testpasswort noch den lokalen App-Schlüssel. Ausgabe unter `tmp/browser-qa/playwright-report`. |
+| Mobile Anmeldeseite | **Überdeckung bestätigt** | Bei 390×844 nach „Nur notwendige“ überlagert die Cookie-Schaltfläche den Link „Passwort vergessen?“ auf 11×19 Pixeln. Ein Treffer in der Mitte der Überdeckung landet auf der Cookie-Schaltfläche. [Befund](KNOWN_BUGS.md#ui-01--cookie-schaltfläche-überdeckt-teil-des-passwort-links). |
+| `node --test --test-reporter=spec 'tests/Frontend/*.test.mjs'` | **198 bestanden** | Bestehende Node-Frontend-Suite, 0 fehlgeschlagen und 0 übersprungen. |
+| Vollständiges UI/UX-Audit, weitere Sprachen und reale Geräte | **Nicht ausgeführt** | Der Lauf prüfte die eingerichtete Browsersteuerung anhand ausgewählter Rollen und Chromium-Profile. |
+
+Beim ersten Lauf schlug die Sichtbarkeitsprüfung für den Vereinsnamen fehl. Die Serverdaten und die ausgewählte Option waren korrekt. Nach Umstellung auf die ausgewählte Option im Feld „Aktiver Verein“ bestand der vollständige Wiederholungslauf. Der Lauf nutzte die bereits gestartete Testinstanz auf dem lokalen Windows-Host, da die Shell-Sandbox Loopback blockiert.
+
+## 12. Dezember 2026 – Isolierte Browser-Testumgebung
+
+Basis ist der lokale Windows-Arbeitsbaum auf `fd3aa1548`. Umgebung: PHP 8.4.28 mit PDO SQLite, Node.js 26.13.1 und Playwright 1.66.0. Das Ziel war ausschließlich `http://127.0.0.1:43211` mit eigener Datenbank unter `tmp/browser-qa`.
+
+| Prüfung | Ergebnis | Ablauf und Umfang |
+| --- | --- | --- |
+| `node scripts/browser-qa.mjs setup` | **Bestanden** | 513 Migrationen in der lokalen SQLite-Datei. Leseabfrage bestätigte neun synthetische Konten, zwei Vereine, zwei Teams, zwei Sponsor-Mitgliedschaften und eine Familienverknüpfung. Wiederholung verwendete die vorbereitete Datenbank. |
+| Lokaler Server und Gastzugriff | **Bestanden** | `node scripts/browser-qa.mjs serve` gestartet. `/up` und Startseite lieferten HTTP 200. Die Mitgliederverwaltung leitete ohne Anmeldung auf `/login` um. |
+| Browser-Login und Rollen | **7 bestanden** | Playwright in sieben separaten Kontexten. Im Cookie-Dialog jeweils „Nur notwendige“ gewählt, mit dem synthetischen Konto angemeldet und die Zielseite geprüft. Sportler bekam HTTP 403 in der Mitgliederverwaltung. Trainer-Cockpit, die beiden getrennten Vereinsansichten, Familienansicht und die beiden getrennten Sponsorbereiche lieferten HTTP 200. Inertia-Datenprüfung bestätigte je Verein und Sponsor den eigenen Kontext sowie das verknüpfte Kind in der Familienansicht. Externe Browser-Requests wurden abgebrochen. |
+| PHP-, Node- und Dokumentationsprüfung | **Bestanden** | `php -l tests/Fixtures/browser_qa.php`, `node --check scripts/browser-qa.mjs`, Git-Ignorierprüfung für SQLite-Datei und Zugangsdaten, `git diff --check` und lokale Dokumentationslinks. |
+| Vollständige Browser-Abnahme, Admin-2FA, Flutter und Provider | **Nicht ausgeführt** | Der Lauf diente der Einrichtung und dem gezielten Rollen-Smoke-Test. |
+
+Die Windows-Sandbox meldete den neuen Laravel-Cacheordner trotz erfolgreichem Schreibversuch als nicht beschreibbar und verweigerte Playwright die Loopback-Verbindung. Die erstmalige Migration sowie der Server und Browser liefen für die Abnahme auf dem lokalen Windows-Host. In den ersten Loginversuchen blockierte der reguläre Cookie-Dialog den Anmeldebutton. Der Nachtest bediente den Dialog vor dem Login.
+
+## 12. Dezember 2026 – Lokales Playwright-Setup
+
+Basis ist der lokale Windows-Arbeitsbaum auf `fd3aa1548` mit aktualisierten npm-Abhängigkeiten. Umgebung: Node.js 26.13.1, npm 11.20.0, Playwright 1.66.0 und Chromium 160.0.8195.19.
+
+| Prüfung | Ergebnis | Ablauf und Umfang |
+| --- | --- | --- |
+| Playwright und Chromium | **Bestanden** | `PLAYWRIGHT_BROWSERS_PATH=0` für den Prozess gesetzt, Chromium über die lokale Playwright-CLI installiert und Version sowie Installationspfade mit `playwright --version` und `playwright install --list` geprüft. |
+| Isolierter Browser-Smoke-Test | **6 bestanden** | Mit `node --input-type=module -` ein synthetisches HTML-Formular per `context.route()` geladen und alle sonstigen Requests abgebrochen. Chrome for Testing und Chromium Headless Shell bei 1440×900, 768×1024 und 390×844 geprüft. Navigation, Pflichtfeld, Eingabe, Klick, Erfolgsmeldung, PNG-Screenshot mit passenden Maßen und fehlende Seitenfehler verifiziert. |
+| `node --test --test-reporter=spec 'tests/Frontend/*.test.mjs'` | **198 bestanden**, 0 fehlgeschlagen, 0 übersprungen | Bestehende Node-Frontend-Suite. |
+| Airmius-End-to-End, T27, Laravel und Geräte | **Nicht ausgeführt** | Der Installationscheck verwendete eine abgefangene Testseite im Browser. Der Airmius-Server, eine Datenbank und Provider waren für diesen Schritt nicht erforderlich. |
+
+## 12. Dezember 2026 – Dokumentationsaufnahme
+
+Basis: `fd3aa1548`. Die selektierten Prüfungen wurden auf diesem Stand wiederholt, nachdem die vorbestehenden Arbeitsbaumänderungen von `c177627f1` in einen neuen Commit aufgenommen worden waren. Umgebung: Windows, Node.js 26.13.1, PHP 8.4.28 und PHPUnit 11.5.56.
+
+| Prüfung | Ergebnis | Umfang und Grenze |
+| --- | --- | --- |
+| `node --test --test-reporter=spec 'tests/Frontend/*.test.mjs'` | **198 bestanden**, 0 fehlgeschlagen, 0 übersprungen | Node-Frontend-Suite mit Quell-, Render- und Funktionsverträgen. |
+| Direktes PHPUnit mit vier ausgewählten Unit-Dateien, `--no-configuration --do-not-cache-result` | **15 bestanden**, 333 Assertions | Rollenmatrix, SEPA-Datenvalidierung, Plattformmodulregister und T36-Dokumentations-/Quellvertrag. Die Auswahl erfordert keine Datenbank oder Laravel-Anwendungsinitialisierung. |
+| `git diff --check` und lokale Links im Projektgedächtnis | **Bestanden** | Zehn Markdown-Dateien mit 244 lokalen Links auf Dateien, Verzeichnisse und Überschriften. Zusätzliche Prüfung der neuen Dateien auf Konfliktmarker und Leerzeichen am Zeilenende. |
+| Gesamte Laravel Unit-/Feature-Suite und datenbankgestützte Tests | **Nicht ausgeführt** | Der Auftrag beschränkte sich auf Dokumentation. Der Standard-PHP-Prozess lud keine PDO-Treiber. |
+| Vite-Build, Deployment-Vertragstests und Release-Preflight | **Nicht ausgeführt** | Prüfung auf Quell- und Dokumentationsebene sowie anhand der ausgewählten Suite. |
+| Flutter Analyze und Tests | **Nicht ausgeführt** | Flutter und Dart waren im lokalen PATH nicht verfügbar. |
+| Browser, Tablet, Android/iOS, manuelle Barrierefreiheit und Übersetzungsabnahme | **Nicht ausgeführt** | Keine neue manuelle oder reale Geräteabnahme in dieser Phase. |
+| Datenbankinstanz, Provider, Staging, Pilot und Release-Gates | **Nicht ausgeführt** | Das Datenmodell wurde anhand von Code und Migrationen gelesen. Externe Nachweise siehe [Backlog](BACKLOG.md). |
+
+Der erste PHPUnit-Aufruf wurde vor der Testausführung von fehlendem `mbstring` blockiert. Mit der installierten Erweiterung als Prozessoption schlug die zusätzliche Bootstrap-Angabe fehl. Der Composer-Proxy `vendor/bin/phpunit` lädt den Autoloader selbst. Der erfolgreiche Aufruf nutzte ihn ohne den zusätzlichen Parameter. Konfigurationsdateien wurden dafür nicht bearbeitet.
+
+```powershell
+$phpExe = (Get-Command php).Source
+$extDir = Join-Path (Split-Path $phpExe) 'ext'
+& $phpExe -d "extension_dir=$extDir" -d extension=mbstring vendor/bin/phpunit --no-configuration --do-not-cache-result tests/Unit/AirmiusRoleMatrixTest.php tests/Unit/SepaDataTest.php tests/Unit/PlatformModuleRegistryTest.php tests/Unit/DeveloperTechnicalCompletenessPhase36ContractTest.php
+```
+
+## 12. Dezember 2026 – Projektgedächtnis im neuen Codex-Chat
+
+Basis ist der lokale Windows-Arbeitsbaum auf `fd3aa1548`. Die Anleitung liegt als lokale Datei im Laravel-Hauptverzeichnis. In der lokalen Codex-Konfiguration stehen `gpt-6.2-sol` und `xhigh`. Diese Prüfung lief mit auf das Projekt beschränkten Schreibrechten und automatischer Prüfung von Anfragen auf erweiterten Zugriff.
+
+| Prüfung | Ergebnis | Ablauf und Umfang |
+| --- | --- | --- |
+| Automatische Projektanweisungen | **Bestanden** | Den separaten lokalen Chat „Projektgedächtnis überprüfen“ in Airmius gestartet und nach den beim Start verfügbaren Regeln gefragt. Der Chat nannte ohne Werkzeugaufruf die Projektquellen, abhängige Regressionen, Web und Flutter, Mandantentrennung, Freigaben und die erforderlichen Testnachweise aus AGENTS.md. |
+| Projektgedächtnis und historischer Prüfplan | **Bestanden** | Pflichtdateien, Markdown-Links und Überschriftenanker mit Node.js geprüft. `git diff --check` und Prüfung der Markdown-Dateien auf Konfliktmarker und Leerzeichen am Zeilenende ausgeführt. Beim historischen Free-/Premium-Testplan ist der ursprüngliche Text erhalten und die aktuelle Prüfreihenfolge verlinkt. |
+| Anwendungs- und Browsertests | **Nicht erneut ausgeführt** | Der Folgeauftrag betraf ausschließlich Dokumentation und die Übernahme der Regeln im neuen Chat. Die Ergebnisse der vorausgegangenen Bestandsaufnahme stehen oben. |
+
+## 12. Dezember 2026 – Ergänzte Arbeitsregeln zu Datenschutz, Jugendschutz und Sportarten
+
+Basis ist der lokale Windows-Arbeitsbaum auf `fd3aa1548`. Geprüft wurden mit Node.js die unveränderten zwölf Grundregeln, die Querverweise und Überschriftenanker in den vier bearbeiteten Markdown-Dateien sowie die neuen Prüffälle im Testplan. `git diff --check` und die gezielte Formatprüfung der Markdown-Dateien waren erfolgreich. Anwendungs- und Browsertests wurden für die reine Dokumentationsänderung nicht erneut ausgeführt.
+
+## Vorhandene historische Belege
+
+- **6. Dezember 2026:** Der [Web-QA-Bericht](Airmius_Web_QA_Ergebnis_2026-12-06.md) nennt 198 Frontend-Tests, 141 PHP-Unit-Tests, 3.629 PHP-Feature-Tests und 7 übersprungene Feature-Fälle, einen erfolgreichen Web-Build sowie ausgewählte Web- und Responsive-Prüfungen. SMTP- und externe Nachweise waren dort offen. Der Bericht bezieht sich auf seine damalige Umgebung.
+- **28. November 2026 und Nachträge:** Das [Funktionsaudit](ux-review/functional-audit.md) dokumentiert einen konsolidierten Teststand und verlinkt separate Nachtests für GPX, Login-Sperren und Air-Kontrast. Die Zeitpunkte und jeweiligen Prüfgrenzen stehen in den verlinkten Berichten.
+- **Weitere Belege:** [Vollständiges App-Prüfprotokoll](full-app-qa-2026-09-07.md), [MVP-Smoke-Bericht](Airmius_Smoke_Check_Report.md), [Web-/App-Parität T29–T40](PHASE_29_40_WEB_MOBILE_PARITY_2026-10-15.md). Die jeweiligen Ergebnisse sind datiert. Maßgeblich für eine neue Freigabe ist versionsgebundene Evidenz.
+
+## Format für neue Einträge
+
+Pro Lauf Datum, Commit/Arbeitsbaum, Umgebung, Geräte und Rollen, Befehl oder manuellen Ablauf, Ergebnis, geprüften Umfang und Nachweis erfassen. Bei einem Fehler Reproduktion und Folgeticket verlinken. Für nicht ausgeführte, übersprungene oder blockierte Prüfungen einen Grund angeben. Nur bereinigte Evidenz ohne Zugangsdaten, Tokens oder personenbezogene Daten verlinken.

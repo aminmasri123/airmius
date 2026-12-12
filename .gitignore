@@ -19,6 +19,7 @@ __pycache__/
 /node_modules
 /tmp/
 /public/hot
+/public/browser-qa-build/
 /public/storage
 /storage/*.key
 /storage/pail
