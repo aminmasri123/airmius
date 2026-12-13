@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+### 13.12.2026 – Web-Lernraum
+
+Nach der Einschreibung stehen Lektion, Medien und Aufgaben im Hauptbereich. Der Kursplan ist einklappbar und auf schmalen Bildschirmen zunächst geschlossen. Vor- und Zurücknavigation überspringt gesperrte Lektionen. Antworten bleiben während eines Lektionswechsels im Arbeitsspeicher. Notizen, Fragen und Bewertungen lassen sich getrennt öffnen.
+
 ### 13.12.2026 – Tutor-Studio in der Verwaltung
 
 Plattformrollen mit Verwaltungszugriff erreichen das Tutor-Studio direkt unter „Inhalte“ im Verwaltungsmenü. Die Kursrechte bleiben unverändert.

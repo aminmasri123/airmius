@@ -1,5 +1,9 @@
 # Airmius – Funktionen und Geschäftslogik
 
+### Web-Lernraum (13.12.2026)
+
+`LearningCourseShow.vue` zeigt die öffentliche Beschreibung vor der Einschreibung und bei Kurszugriff einen Lernbereich mit Fortschritt, Kursplan und Lektionsnavigation. Ab 1024 px steht der Plan neben dem Inhalt. „Zum Lernraum“ springt zur nächsten verfügbaren unerledigten Lektion. Der Wechsel über die Navigation schließt keine Lektion ab. Pflichtstatus und Rückmeldung stehen an der Aufgabe. Entwürfe der Aufgaben sind an ID, Revision und Abgabezeit gebunden und gehen beim Neuladen verloren. Es gibt keine zusätzliche serverseitige Speicherung.
+
 Ergänzungen aus der [Webabnahme vom 12. Dezember 2026](qa/AIRMIUS_WEB_ABNAHME.md). Bei fehlenden veröffentlichten Mitgliedschaftstypen ist die allgemeine Online-Vereinsanfrage verfügbar. Im Trainer-Cockpit berücksichtigt die Warteliste den letzten Beitrag im Feedbackverlauf. Moderationsentscheidungen eröffnen dem betroffenen Autor im Web den vorgesehenen Einspruch. Vereinsverantwortliche mit Bearbeitungsrecht können in der Mitgliederverwaltung den Familienzugriff für ein zugeordnetes Kind entziehen.
 
 Stand: 12. Dezember 2026. Die Übersicht ordnet die im Repository belegten Fachbereiche ein. Verfügbarkeit hängt unter anderem von Konto, Rolle, Sichtbarkeit, Tarif und aktivierten Integrationen ab. Den Laufzeitnachweis führt [TEST_RESULTS.md](TEST_RESULTS.md). Für einzelne Aktionen und Routen weiter im [Funktionsindex](FUNCTIONS_INDEX.md) oder direkt im aktuellen Routencode suchen.

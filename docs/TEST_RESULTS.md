@@ -1,5 +1,15 @@
 # Airmius – Testergebnisse
 
+### 13.12.2026 – Web-Lernraum
+
+Der erste Pre-Push-Lauf meldete in `Wcag22AccessibilityContractTest.php:155` fehlende Button-Typen (30 bestanden, 1 fehlgeschlagen). Die vier Navigationsschaltflächen erhielten explizit `type="button"`.
+
+Windows, lokaler Arbeitsstand auf `d31f6dae1` mit parallelen Änderungen. `npm.cmd run build:browser-qa` erfolgreich. `php vendor/bin/phpunit --do-not-cache-result tests/Feature/LearningParticipationTest.php tests/Feature/LearningAutomaticAssignmentTest.php tests/Feature/LearningLocalizationContractTest.php` mit PHP 8.4.28, SQLite im Speicher und Array-Mailer bestand mit 13 Tests und 502 Assertions. Geprüft wurden unter anderem fremde und entzogene Teilnahme, Fortschritt, automatische Bewertung und Lokalisierung.
+
+Isolierter Komponententest in Chromium mit temporärem Skript `node tmp/room-preview.cjs`. Vue-Komponenten mit QA-CSS, synthetischem Kurs, drei Lektionen inklusive einer zeitgesperrten Lektion und Freitextaufgabe geladen. Seitenrahmen, Inertia, Übersetzungsdienst und Abschlussantwort simuliert. Bei 1440, 768 und 390 px auf Deutsch, 390 px mit arabischer Schreibrichtung, 320 px mit englischen und 1024 px mit französischen Lernraumtexten bestanden Kursplan-Umschaltung, Vor/Zurück unter Auslassung der Sperre, Entwurfserhalt, Abschlussanzeige und Prüfung auf horizontales Überlaufen. Kein vollständiger Sprachtest.
+
+Blockiert war `node node_modules/@playwright/test/cli.js test tests/Browser/airmius.spec.mjs --grep "Kostenlosen Kurs finden"`. Die Sandbox sperrte lokale Sockets. Auch außerhalb wurde der QA-Server unter 127.0.0.1:43211 innerhalb von 180 Sekunden nicht erreichbar. Die erweiterte SQLite-Fixture und der Browserfall sind syntaktisch geprüft, der vollständige Ablauf mit Login, Einschreibung und gespeichertem Fortschritt bleibt offen. Keine Live-Abgabe, Video-, Quiz-, Screenreader- oder Flutter-Prüfung in diesem Web-Auftrag.
+
 ### 13.12.2026 – Tutor-Studio im Webmenü
 
 Windows, Arbeitsbaum auf ce3a1a99e. `node --test tests/Frontend/navigationUx.test.mjs` bestand mit 9 von 9 Tests. Der neue Test prüft Link und aktive Markierung für Admin und Super-Admin sowie das Ausblenden für Vereinsadmin und Sportler. Keine visuelle Geräteprüfung, da nur die gemeinsame Navigationslogik geändert wurde.

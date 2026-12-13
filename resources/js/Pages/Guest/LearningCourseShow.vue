@@ -1,6 +1,7 @@
 ﻿<script setup>
 import { Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, ref, watch, onMounted, nextTick } from 'vue'
+import { roomText } from '@/support/learningRoom'
 import Nav from '@/Components/Guest/Nav.vue'
 import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
@@ -27,6 +28,8 @@ const props = defineProps({
 
 const page = usePage()
 const { t, locale } = useI18n()
+const room = key => roomText(locale.value, key)
+const assignmentDrafts = new Map()
 const ex = key => learningText(locale.value,key)
 const ax=key=>assessmentText(locale.value,key)
 const enrolling = ref(false)
@@ -38,19 +41,31 @@ const lx = (key, values = {}) => Object.entries(values).reduce(
     localizationCopy.value[key] || learningContentLocalization.de[key] || key,
 )
 const allLessons = computed(() => props.course.sections?.flatMap((section) => section.lessons || []) || [])
+const inRoom = computed(() => Boolean(props.canUseLearningRoom || props.enrollment) && !props.accessRevoked)
+const planOpen = ref(typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches)
+const pending = lesson => (lesson.assignments || []).filter(a => !a.submission || a.submission.status === 'needs_revision').length
+const available = lesson => !lesson.locked && !lesson.drip_locked
+const resume = () => nextLearningLesson(allLessons.value) || allLessons.value.find(available)
 const firstLesson = computed(() => allLessons.value[0] || null)
-const selectedLesson = ref(firstLesson.value)
+const selectedLesson = ref((inRoom.value && resume()) || firstLesson.value)
+const position = computed(() => allLessons.value.findIndex(l => l.id === selectedLesson.value?.id))
+const previous = computed(() => allLessons.value.slice(0, position.value).reverse().find(available))
+const following = computed(() => allLessons.value.slice(position.value + 1).find(available))
+const drafts = new Map()
 const previewLessons = computed(() => allLessons.value.filter(l => l.is_preview && !l.locked && !l.drip_locked))
 const openLesson = async lesson => {
-    if (!lesson) return
+    if (!lesson || lessonCompleting.value) return
+    if (inRoom.value && !window.matchMedia('(min-width: 1024px)').matches) planOpen.value = false
     selectedLesson.value = lesson
     await nextTick()
-    document.getElementById('learning-room')?.scrollIntoView({behavior:'smooth',block:'start'})
+    const panel = document.getElementById('learning-room')
+    panel?.focus({ preventScroll: true })
+    panel?.scrollIntoView({ block: 'start' })
 }
 onMounted(() => {
     const requested = Number(new URLSearchParams(window.location.search).get('lesson'))
     if (window.location.hash === '#learning-room' || requested) {
-        openLesson(allLessons.value.find(l=>l.id===requested && !l.locked && !l.drip_locked) || nextLearningLesson(allLessons.value))
+        openLesson(allLessons.value.find(l=>l.id===requested && !l.locked && !l.drip_locked) || resume())
     }
 })
 const isAuthed = computed(() => Boolean(page.props.auth?.user))
@@ -91,7 +106,7 @@ watch(allLessons, (lessons) => {
     }
 
     const freshLesson = lessons.find((lesson) => lesson.id === selectedLesson.value.id)
-    if (freshLesson) selectedLesson.value = freshLesson
+    selectedLesson.value = freshLesson || resume() || lessons[0] || null
 })
 
 const noteForm = useForm({ body: '' })
@@ -106,6 +121,18 @@ const reviewForm = useForm({
     body: props.myReview?.body || '',
 })
 
+watch(inRoom, active => {
+    drafts.clear()
+    assignmentDrafts.clear()
+    if (active) openLesson(resume() || firstLesson.value)
+})
+watch(() => selectedLesson.value?.id, (id, oldId) => {
+    completionNotice.value = null
+    drafts.set(oldId, [noteForm.body, commentForm.body])
+    const [note, comment] = drafts.get(id) || ['', '']
+    noteForm.body = note
+    commentForm.body = comment
+})
 const formatMinutes = (minutes) => {
     const value = Number(minutes || 0)
     if (value < 60) return `${value} Min.`
@@ -145,17 +172,19 @@ const enroll = () => {
 
 const submitNote = () => {
     if (!selectedLesson.value) return
+    const id = selectedLesson.value.id
     noteForm.post(route('auth.learning.lessons.notes.store', [props.course.id, selectedLesson.value.id]), {
         preserveScroll: true,
-        onSuccess: () => noteForm.reset(),
+        onSuccess: () => { if (selectedLesson.value?.id === id) noteForm.reset() },
     })
 }
 
 const submitComment = () => {
     if (!selectedLesson.value) return
+    const id = selectedLesson.value.id
     commentForm.post(route('auth.learning.lessons.comments.store', [props.course.id, selectedLesson.value.id]), {
         preserveScroll: true,
-        onSuccess: () => commentForm.reset(),
+        onSuccess: () => { if (selectedLesson.value?.id === id) commentForm.reset() },
     })
 }
 
@@ -218,12 +247,13 @@ const trackVideoProgress = (event) => {
         [lessonId]: seconds,
     }
 
-    window.axios.put(route('auth.learning.lessons.progress.update', [props.course.id, selectedLesson.value.id]), {
+    const tracked = selectedLesson.value
+    window.axios.put(route('auth.learning.lessons.progress.update', [props.course.id, tracked.id]), {
         watch_seconds: seconds,
     }).then((response) => {
-        selectedLesson.value.watch_seconds = response.data.watch_seconds
-        selectedLesson.value.watch_percent = response.data.watch_percent
-        if (response.data.completed) selectedLesson.value.completed = true
+        tracked.watch_seconds = response.data.watch_seconds
+        tracked.watch_percent = response.data.watch_percent
+        if (response.data.completed) tracked.completed = true
     }).catch(() => {})
 }
 
@@ -231,12 +261,13 @@ const finishVideoProgress = (event) => {
     if (!selectedLesson.value || !canTrackSelectedLesson.value) return
 
     const seconds = Math.floor(event.target.currentTime || 0)
-    window.axios.put(route('auth.learning.lessons.progress.update', [props.course.id, selectedLesson.value.id]), {
+    const tracked = selectedLesson.value
+    window.axios.put(route('auth.learning.lessons.progress.update', [props.course.id, tracked.id]), {
         watch_seconds: seconds,
     }).then((response) => {
-        selectedLesson.value.watch_seconds = response.data.watch_seconds
-        selectedLesson.value.watch_percent = response.data.watch_percent
-        if (response.data.completed) selectedLesson.value.completed = true
+        tracked.watch_seconds = response.data.watch_seconds
+        tracked.watch_percent = response.data.watch_percent
+        if (response.data.completed) tracked.completed = true
     }).catch(() => {})
 }
 
@@ -288,8 +319,26 @@ onMounted(async () => {
         <Subnav />
 
         <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1" :lang="course.language" :dir="course.content_direction">
-            <section class="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                <div>
+            <section class="mx-auto max-w-7xl" :class="inRoom ? 'space-y-5' : 'grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]'">
+                <header v-if="inRoom" class="flex flex-wrap items-center gap-4">
+                    <div class="min-w-0 flex-1 basis-64">
+                        <Link :href="route('guest.e-learning')" class="text-sm font-semibold text-readable-orange">{{ t('Zurück zur Lernplattform') }}</Link>
+                        <h1 class="mt-1 text-xl font-bold [overflow-wrap:anywhere]">{{ course.title }}</h1>
+                    </div>
+                    <div v-if="enrollment" class="min-w-40 grow sm:max-w-xs">
+                        <div class="flex justify-between text-sm font-semibold"><span>{{ t('Fortschritt') }}</span><span>{{ enrollment.progress_percent || 0 }}%</span></div>
+                        <div class="mt-2 h-2 overflow-hidden rounded-full bg-inputBg">
+                            <div class="h-full bg-air-orange" :style="{ width: (enrollment.progress_percent || 0) + '%' }"></div>
+                        </div>
+                    </div>
+                    <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-bold text-buttonTextPrimary" @click="enroll">{{ ctaLabel }}</button>
+                    <button type="button" class="rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold" aria-controls="course-plan" :aria-expanded="planOpen" @click="planOpen = !planOpen">
+                        <i class="las la-list-ul me-1" aria-hidden="true"></i>{{ t('Kursplan') }} {{ planOpen ? '−' : '+' }}
+                    </button>
+                </header>
+                <div :class="inRoom ? ['grid items-start gap-5', planOpen && 'lg:grid-cols-[19rem_minmax(0,1fr)]'] : 'contents'">
+                <div v-show="!inRoom || planOpen" id="course-plan" class="min-w-0" :class="inRoom && 'lg:sticky lg:top-40 lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto'">
+                    <template v-if="!inRoom">
                     <Link :href="route('guest.e-learning')" class="text-sm font-semibold text-readable-orange">{{ t('Zurück zur Lernplattform') }}</Link>
                     <div v-if="course.is_locale_fallback" class="mt-5 rounded-lg border border-air-orange/40 bg-air-orange/10 px-4 py-3 text-sm leading-relaxed text-readable-orange" role="status">
                         {{ lx('fallback_notice', { language: lx(course.language) }) }}
@@ -401,7 +450,8 @@ onMounted(async () => {
                         <p class="mt-2 text-sm text-secondary">{{ previewLessons.length ? ex('preview_hint') : ex('no_preview') }}</p>
                         <div class="mt-3 flex flex-wrap gap-2"><button v-for="lesson in previewLessons" :key="lesson.id" type="button" class="rounded-lg border border-air-blue px-4 py-2 font-semibold" @click="openLesson(lesson)"><i class="las la-play-circle"></i> {{ lesson.title }}</button></div>
                     </section>
-                    <section class="mt-6 surface-card overflow-hidden">
+                    </template>
+                    <section :class="!inRoom && 'mt-6'" class="surface-card overflow-hidden">
                         <div class="border-b border-border p-5">
                             <h2 class="text-lg font-bold text-primary">{{ t('Kursplan') }}</h2>
                             <p class="mt-1 text-sm text-secondary">{{ t('Kapitel, Themen und Lektionen in Reihenfolge.') }}</p>
@@ -410,28 +460,31 @@ onMounted(async () => {
                             <details v-for="section in course.sections" :key="section.id" class="p-5" open>
                                 <summary class="cursor-pointer font-bold text-primary">{{ section.title }} · {{ section.lessons?.length || 0 }} {{ ex('lessons') }}</summary>
                                 <p v-if="section.description" class="mt-1 text-sm text-secondary">{{ section.description }}</p>
-                                <div class="mt-4 grid gap-2">
+                                <div class="mt-4 grid grid-cols-1 gap-2">
                                     <button
                                         v-for="lesson in section.lessons"
                                         :key="lesson.id"
                                         type="button"
-                                        class="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg p-3 text-left transition hover:border-air-orange"
+                                        class="flex items-center justify-between gap-3 rounded-lg border p-3 text-start transition hover:border-air-orange"
+                                        :aria-current="inRoom && selectedLesson?.id === lesson.id ? 'step' : undefined"
+                                        :class="inRoom && selectedLesson?.id === lesson.id ? 'border-air-orange bg-air-orange/10' : 'border-border bg-bg'"
+                                        :disabled="inRoom && (lesson.locked || lesson.drip_locked || lessonCompleting)"
                                         @click="openLesson(lesson)"
                                     >
                                         <div class="min-w-0">
-                                            <p class="truncate font-semibold text-primary">{{ lesson.title }}</p>
-                                            <p class="text-xs text-secondary">{{ lesson.type }} - {{ formatMinutes(lesson.duration_minutes) }}</p>
+                                            <p class="break-words font-semibold text-primary"><span v-if="inRoom && selectedLesson?.id === lesson.id" class="me-1 text-readable-orange" aria-hidden="true">●</span>{{ lesson.title }}</p>
+                                            <p class="text-xs text-secondary">{{ lesson.duration_minutes ? formatMinutes(lesson.duration_minutes) : '' }} <span v-if="inRoom && pending(lesson)">{{ lesson.duration_minutes ? ' · ' : '' }}{{ room('tasks') }} ({{ pending(lesson) }})</span></p>
                                         </div>
                                         <span v-if="lesson.completed" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">{{ t('Erledigt') }}</span>
                                         <span v-else-if="lesson.drip_locked" class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-readable-amber">{{ t('Ab') }} {{ formatDateTime(lesson.available_at) }}</span>
-                                        <span v-else-if="lesson.is_preview || canUseLearningRoom" class="rounded-full bg-card px-2 py-1 text-xs font-semibold text-secondary">{{ t('Öffnen') }}</span>
+                                        <span v-else-if="!lesson.locked && (lesson.is_preview || canUseLearningRoom)" class="rounded-full bg-card px-2 py-1 text-xs font-semibold text-secondary">{{ t('Öffnen') }}</span>
                                         <i v-else class="las la-lock text-secondary"></i>
                                     </button>
                                 </div>
                             </details>
                         </div>
                     </section>
-
+                    <template v-if="!inRoom">
                     <section v-if="course.reviews?.length" class="mt-6 surface-card overflow-hidden">
                         <div class="border-b border-border p-5">
                             <h2 class="text-lg font-bold text-primary">{{ t('Bewertungen') }}</h2>
@@ -447,10 +500,10 @@ onMounted(async () => {
                             </article>
                         </div>
                     </section>
+                    </template>
                 </div>
-
-                <aside class="space-y-5 lg:sticky lg:top-28 lg:self-start">
-                    <article class="surface-card p-5">
+                <div class="min-w-0 space-y-5 [overflow-wrap:anywhere]" :class="!inRoom && 'lg:sticky lg:top-28 lg:self-start'">
+                    <article v-if="!inRoom" class="surface-card p-5">
                         <p class="text-xs font-semibold uppercase tracking-wide text-readable-orange">{{ t('Tutor') }}</p>
                         <div class="mt-3 flex items-center gap-3">
                             <img
@@ -490,15 +543,149 @@ onMounted(async () => {
                                 {{ t('Nach der Einschreibung kannst du Notizen schreiben und Fragen im Kurs posten.') }}
                             </span>
                         </p>
-                        <div v-if="enrollment" class="mt-4 rounded-lg border border-border bg-bg p-3">
-                            <div class="flex items-center justify-between text-xs font-semibold text-secondary">
-                                <span>{{ t('Fortschritt') }}</span>
-                                <span>{{ enrollment.progress_percent || 0 }}%</span>
+                    </article>
+                    <article v-if="selectedLesson" id="learning-room" tabindex="-1" class="surface-card scroll-mt-44 overflow-hidden">
+                        <div class="border-b border-border p-5">
+                            <p class="text-xs font-semibold uppercase text-secondary">{{ t('Lernraum') }} <span v-if="inRoom"> · {{ position + 1 }} / {{ allLessons.length }}</span></p>
+                            <h2 class="mt-1 text-lg font-bold text-primary">{{ selectedLesson.title }}</h2>
+                        </div>
+                        <div class="p-5">
+                            <p v-if="selectedLesson.summary" class="text-sm leading-relaxed text-secondary">{{ selectedLesson.summary }}</p>
+                            <div v-if="canOpenSelectedLesson" class="mt-5 grid grid-cols-1 gap-4">
+                                <div v-if="selectedLesson.content" class="max-w-prose whitespace-pre-line text-base leading-7 text-primary">{{ selectedLesson.content }}</div>
+                                <div v-if="selectedLesson.video_url && isVideoUrl(selectedLesson.video_url)" class="overflow-hidden rounded-lg border border-border bg-black">
+                                    <video :key="selectedLesson.id"
+                                        class="aspect-video w-full"
+                                        controls
+                                        playsinline
+                                        :src="selectedLesson.secure_video_url || selectedLesson.video_url"
+                                        @timeupdate="trackVideoProgress"
+                                        @ended="finishVideoProgress"
+                                    ></video>
+                                </div>
+                                <a v-else-if="selectedLesson.video_url" :href="selectedLesson.video_url" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ t('Video öffnen') }}</a>
+                                <div v-if="canTrackSelectedLesson && selectedLesson.video_url" class="rounded-lg border border-border bg-bg p-3">
+                                    <div class="flex items-center justify-between text-xs font-semibold text-secondary">
+                                        <span>{{ t('Video-Fortschritt') }}</span>
+                                        <span>{{ selectedLesson.watch_percent || 0 }}% - {{ formatSeconds(selectedLesson.watch_seconds) }}</span>
+                                    </div>
+                                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-inputBg">
+                                        <div class="h-full rounded-full bg-air-blue" :style="{ width: `${selectedLesson.watch_percent || 0}%` }"></div>
+                                    </div>
+                                    <p class="mt-2 text-xs text-secondary">{{ t('Ab 80% Watch-Time wird die Lektion automatisch abgeschlossen.') }}</p>
+                                </div>
+                                <div v-if="selectedLesson.attachments?.length" class="grid gap-2">
+                                    <a v-for="attachment in selectedLesson.attachments" :key="attachment.url || attachment.name" :href="attachment.url" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-border bg-bg px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">
+                                        {{ attachment.name || t('Material öffnen') }}
+                                    </a>
+                                </div>
+                                <h3 v-if="selectedLesson.assignments?.length" class="text-lg font-bold">{{ room('tasks') }} · {{ selectedLesson.assignments.length }}</h3>
+                                <LearningAssignmentResponse v-for="assignment in selectedLesson.assignments || []" :key="assignment.id" :assignment="assignment" :drafts="assignmentDrafts" :can-submit="Boolean(enrollment)" @submit="submitAssignment(assignment,$event)" />
+                                <button
+                                    v-if="canTrackSelectedLesson"
+                                    type="button"
+                                    class="rounded-lg border px-4 py-2 text-sm font-semibold"
+                                    :class="selectedLesson.completed ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-transparent bg-buttonPrimary text-buttonTextPrimary'"
+                                    :disabled="selectedLesson.completed || lessonCompleting"
+                                    :aria-busy="lessonCompleting"
+                                    @click="completeLesson"
+                                >
+                                    {{ lessonCompleting ? t('Wird abgeschlossen…') : (selectedLesson.completed ? t('Lektion abgeschlossen') : t('Lektion abschließen')) }}
+                                </button>
+                                <p
+                                    v-if="completionNotice"
+                                    role="status"
+                                    class="rounded-lg border px-3 py-2 text-sm font-semibold"
+                                    :class="completionNotice.type === 'error' ? 'border-error/30 bg-error/10 text-readable-red' : 'border-success/30 bg-success/10 text-readable-emerald'"
+                                >
+                                    {{ completionNotice.message }}
+                                </p>
+                                <nav v-if="inRoom && (previous || following)" class="flex flex-wrap justify-between gap-2">
+                                    <button type="button" v-if="previous" :disabled="lessonCompleting" class="rounded-lg border border-border px-4 py-3 font-semibold" @click="openLesson(previous)">{{ room('previous') }}</button>
+                                    <button type="button" v-if="following" :disabled="lessonCompleting" class="ms-auto rounded-lg border border-border px-4 py-3 font-semibold" :class="selectedLesson.completed && 'bg-buttonPrimary text-buttonTextPrimary'" @click="openLesson(following)">{{ room('next') }}</button>
+                                </nav>
+                                <details v-if="canUseLearningRoom" class="border-t border-border">
+                                    <summary class="cursor-pointer py-3 font-semibold">{{ t('Private Notiz zu dieser Lektion') }}</summary>
+                                <form v-if="canUseLearningRoom" class="grid gap-2" @submit.prevent="submitNote">
+                                    <textarea v-model="noteForm.body" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="t('Private Notiz zu dieser Lektion')" :placeholder="t('Private Notiz zu dieser Lektion')"></textarea>
+                                    <button type="submit" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ t('Notiz speichern') }}</button>
+                                </form>
+                                </details>
+                                <details v-if="canUseLearningRoom" class="border-t border-border">
+                                    <summary class="cursor-pointer py-3 font-semibold">{{ t('Fragen und Antworten') }} · {{ selectedLesson.comments?.length || 0 }}</summary>
+                                <form v-if="canUseLearningRoom" class="grid gap-2" @submit.prevent="submitComment">
+                                    <textarea v-model="commentForm.body" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="t('Frage an den Tutor oder Kurschat')" :placeholder="t('Frage an den Tutor oder Kurschat')"></textarea>
+                                    <button type="submit" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">{{ t('Frage senden') }}</button>
+                                </form>
+                                <div v-if="canUseLearningRoom && selectedLesson.comments?.length" class="grid gap-3">
+                                    <p class="text-xs font-semibold uppercase text-secondary">{{ t('Fragen und Antworten') }}</p>
+                                    <article v-for="comment in selectedLesson.comments" :key="comment.id" class="rounded-lg border border-border bg-bg p-3">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <p class="text-sm font-semibold text-primary">{{ comment.user?.name || 'Teilnehmer' }}</p>
+                                            <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="comment.status === 'resolved' ? 'bg-success/10 text-readable-emerald' : comment.status === 'answered' ? 'bg-air-blue/10 text-readable-accent' : 'bg-warning/10 text-readable-amber'">
+                                                {{ comment.status }}
+                                            </span>
+                                        </div>
+                                        <p class="mt-2 text-sm leading-relaxed text-secondary">{{ comment.body }}</p>
+                                        <div v-if="comment.replies?.length" class="mt-3 grid gap-2 border-l border-border pl-3">
+                                            <div v-for="reply in comment.replies" :key="reply.id" class="rounded-lg bg-card p-3">
+                                                <p class="text-xs font-semibold text-readable-accent">{{ reply.user?.name || 'Tutor' }}</p>
+                                                <p class="mt-1 text-sm leading-relaxed text-secondary">{{ reply.body }}</p>
+                                            </div>
+                                        </div>
+                                    </article>
+                                </div>
+                                </details>
+                                <div v-if="!canUseLearningRoom" class="rounded-lg border border-border bg-bg p-4 text-sm text-secondary">
+                                    {{ t('Das ist eine freigegebene Vorschau. Für Notizen und Kursfragen brauchst du Zugriff auf den Kurs.') }}
+                                </div>
                             </div>
-                            <div class="mt-2 h-2 overflow-hidden rounded-full bg-inputBg">
-                                <div class="h-full rounded-full bg-air-orange" :style="{ width: `${enrollment.progress_percent || 0}%` }"></div>
+                            <div v-else-if="selectedLesson.drip_locked" class="mt-5 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-readable-amber">
+                                {{ t('guest.learning.cta.lesson_unlock', { date: formatDateTime(selectedLesson.available_at) }) }}
+                            </div>
+                            <div v-else class="mt-5 rounded-lg border border-border bg-bg p-4 text-sm text-secondary">
+                                {{ t('Schreibe dich ein, um Inhalte, Notizen und Kursfragen zu nutzen.') }}
                             </div>
                         </div>
+                    </article>
+
+                    <LearningAssignmentResponse v-for="assignment in (course.assignments||[]).filter(item=>!item.learning_lesson_id)" v-show="canUseLearningRoom" :key="assignment.id" :assignment="assignment" :drafts="assignmentDrafts" :can-submit="Boolean(enrollment)" @submit="submitAssignment(assignment,$event)" />
+
+                    <article v-if="canUseLearningRoom && course.quizzes?.length" class="surface-card overflow-hidden">
+                        <div class="border-b border-border p-5">
+                            <p class="text-xs font-semibold uppercase text-secondary">{{ t('Wissenscheck') }}</p>
+                            <h2 class="mt-1 text-lg font-bold text-primary">{{ t('Quiz') }}</h2>
+                        </div>
+                        <div class="grid gap-4 p-5">
+                            <form v-for="quiz in course.quizzes" :key="quiz.id" class="rounded-lg border border-border bg-bg p-4" @submit.prevent="submitQuiz(quiz)">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="font-semibold text-primary">{{ quiz.title }}</p>
+                                        <p v-if="quiz.description" class="mt-1 text-sm text-secondary">{{ quiz.description }}</p>
+                                    </div>
+                                    <span v-if="quiz.attempt" class="rounded-full px-2 py-1 text-xs font-semibold" :class="quiz.attempt.passed ? 'bg-success/10 text-readable-emerald' : 'bg-warning/10 text-readable-amber'">
+                                        {{ quiz.attempt.score_percent }}%
+                                    </span>
+                                    <span v-else-if="quiz.locked" class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-readable-amber">
+                                        {{ t('Ab') }} {{ formatDateTime(quiz.available_at) }}
+                                    </span>
+                                </div>
+                                <div v-if="quiz.locked" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-readable-amber">
+                                    {{ t('Dieser Wissenscheck wird zusammen mit der Lektion freigeschaltet.') }}
+                                </div>
+                                <div v-else class="mt-4 grid gap-4">
+                                    <LearningAssessmentAnswers :model-value="quizAnswers[String(quiz.id)]||{}" :questions="quiz.questions" @update:model-value="quizAnswers[String(quiz.id)]=$event" />
+                                    <p v-if="quiz.attempt?.review_status==='pending'" role="status" class="text-readable-amber">{{ ax('pending_review') }}</p>
+                                    <p v-if="quiz.attempt?.feedback" class="text-sm">{{ quiz.attempt.feedback }}</p>
+                                </div>
+                                <button type="submit" :disabled="quiz.locked || quiz.attempt?.passed" class="mt-4 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-60">
+                                    {{ quiz.attempt?.passed ? t('Quiz bestanden') : t('Quiz abgeben') }}
+                                </button>
+                            </form>
+                        </div>
+                    </article>
+
+                    <article v-if="inRoom && (completionRequirements.length || enrollment?.certificate || completionBadges.length)" class="surface-card px-5 pb-5">
                         <div v-if="completionRequirements.length" class="mt-4 rounded-lg border border-border bg-bg p-3">
                             <p class="text-xs font-semibold uppercase text-secondary">{{ t('Abschlussanforderungen') }}</p>
                             <div class="mt-3 grid gap-2">
@@ -535,138 +722,9 @@ onMounted(async () => {
                         </div>
                     </article>
 
-                    <article v-if="selectedLesson" id="learning-room" class="surface-card scroll-mt-28 overflow-hidden">
-                        <div class="border-b border-border p-5">
-                            <p class="text-xs font-semibold uppercase text-secondary">{{ t('Lernraum') }}</p>
-                            <h2 class="mt-1 text-lg font-bold text-primary">{{ selectedLesson.title }}</h2>
-                        </div>
-                        <div class="p-5">
-                            <p class="text-sm leading-relaxed text-secondary">{{ selectedLesson.summary || 'Wähle eine Lektion, um Inhalte, Notizen und Fragen zu bearbeiten.' }}</p>
-                            <div v-if="canOpenSelectedLesson" class="mt-5 grid gap-4">
-                                <div v-if="selectedLesson.content" class="rounded-lg border border-border bg-bg p-4 text-sm leading-relaxed text-primary whitespace-pre-line">{{ selectedLesson.content }}</div>
-                                <div v-if="selectedLesson.video_url && isVideoUrl(selectedLesson.video_url)" class="overflow-hidden rounded-lg border border-border bg-black">
-                                    <video
-                                        class="aspect-video w-full"
-                                        controls
-                                        playsinline
-                                        :src="selectedLesson.secure_video_url || selectedLesson.video_url"
-                                        @timeupdate="trackVideoProgress"
-                                        @ended="finishVideoProgress"
-                                    ></video>
-                                </div>
-                                <a v-else-if="selectedLesson.video_url" :href="selectedLesson.video_url" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ t('Video öffnen') }}</a>
-                                <div v-if="canTrackSelectedLesson && selectedLesson.video_url" class="rounded-lg border border-border bg-bg p-3">
-                                    <div class="flex items-center justify-between text-xs font-semibold text-secondary">
-                                        <span>{{ t('Video-Fortschritt') }}</span>
-                                        <span>{{ selectedLesson.watch_percent || 0 }}% - {{ formatSeconds(selectedLesson.watch_seconds) }}</span>
-                                    </div>
-                                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-inputBg">
-                                        <div class="h-full rounded-full bg-air-blue" :style="{ width: `${selectedLesson.watch_percent || 0}%` }"></div>
-                                    </div>
-                                    <p class="mt-2 text-xs text-secondary">{{ t('Ab 80% Watch-Time wird die Lektion automatisch abgeschlossen.') }}</p>
-                                </div>
-                                <div v-if="selectedLesson.attachments?.length" class="grid gap-2">
-                                    <a v-for="attachment in selectedLesson.attachments" :key="attachment.url || attachment.name" :href="attachment.url" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-border bg-bg px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">
-                                        {{ attachment.name || t('Material öffnen') }}
-                                    </a>
-                                </div>
-                                <LearningAssignmentResponse v-for="assignment in selectedLesson.assignments || []" :key="assignment.id" :assignment="assignment" :can-submit="Boolean(enrollment)" @submit="submitAssignment(assignment,$event)" />
-                                <button
-                                    v-if="canTrackSelectedLesson"
-                                    type="button"
-                                    class="rounded-lg border px-4 py-2 text-sm font-semibold"
-                                    :class="selectedLesson.completed ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-border text-primary hover:bg-muted'"
-                                    :disabled="selectedLesson.completed || lessonCompleting"
-                                    :aria-busy="lessonCompleting"
-                                    @click="completeLesson"
-                                >
-                                    {{ lessonCompleting ? t('Wird abgeschlossen…') : (selectedLesson.completed ? t('Lektion abgeschlossen') : t('Lektion abschließen')) }}
-                                </button>
-                                <p
-                                    v-if="completionNotice"
-                                    role="status"
-                                    class="rounded-lg border px-3 py-2 text-sm font-semibold"
-                                    :class="completionNotice.type === 'error' ? 'border-error/30 bg-error/10 text-readable-red' : 'border-success/30 bg-success/10 text-readable-emerald'"
-                                >
-                                    {{ completionNotice.message }}
-                                </p>
-                                <form v-if="canUseLearningRoom" class="grid gap-2" @submit.prevent="submitNote">
-                                    <textarea v-model="noteForm.body" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="t('Private Notiz zu dieser Lektion')" :placeholder="t('Private Notiz zu dieser Lektion')"></textarea>
-                                    <button type="submit" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ t('Notiz speichern') }}</button>
-                                </form>
-                                <form v-if="canUseLearningRoom" class="grid gap-2" @submit.prevent="submitComment">
-                                    <textarea v-model="commentForm.body" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="t('Frage an den Tutor oder Kurschat')" :placeholder="t('Frage an den Tutor oder Kurschat')"></textarea>
-                                    <button type="submit" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">{{ t('Frage senden') }}</button>
-                                </form>
-                                <div v-if="canUseLearningRoom && selectedLesson.comments?.length" class="grid gap-3">
-                                    <p class="text-xs font-semibold uppercase text-secondary">{{ t('Fragen und Antworten') }}</p>
-                                    <article v-for="comment in selectedLesson.comments" :key="comment.id" class="rounded-lg border border-border bg-bg p-3">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <p class="text-sm font-semibold text-primary">{{ comment.user?.name || 'Teilnehmer' }}</p>
-                                            <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="comment.status === 'resolved' ? 'bg-success/10 text-readable-emerald' : comment.status === 'answered' ? 'bg-air-blue/10 text-readable-accent' : 'bg-warning/10 text-readable-amber'">
-                                                {{ comment.status }}
-                                            </span>
-                                        </div>
-                                        <p class="mt-2 text-sm leading-relaxed text-secondary">{{ comment.body }}</p>
-                                        <div v-if="comment.replies?.length" class="mt-3 grid gap-2 border-l border-border pl-3">
-                                            <div v-for="reply in comment.replies" :key="reply.id" class="rounded-lg bg-card p-3">
-                                                <p class="text-xs font-semibold text-readable-accent">{{ reply.user?.name || 'Tutor' }}</p>
-                                                <p class="mt-1 text-sm leading-relaxed text-secondary">{{ reply.body }}</p>
-                                            </div>
-                                        </div>
-                                    </article>
-                                </div>
-                                <div v-if="!canUseLearningRoom" class="rounded-lg border border-border bg-bg p-4 text-sm text-secondary">
-                                    {{ t('Das ist eine freigegebene Vorschau. Für Notizen und Kursfragen brauchst du Zugriff auf den Kurs.') }}
-                                </div>
-                            </div>
-                            <div v-else-if="selectedLesson.drip_locked" class="mt-5 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-readable-amber">
-                                {{ t('guest.learning.cta.lesson_unlock', { date: formatDateTime(selectedLesson.available_at) }) }}
-                            </div>
-                            <div v-else class="mt-5 rounded-lg border border-border bg-bg p-4 text-sm text-secondary">
-                                {{ t('Schreibe dich ein, um Inhalte, Notizen und Kursfragen zu nutzen.') }}
-                            </div>
-                        </div>
-                    </article>
+                    <details v-if="enrollment" class="surface-card p-5">
+                        <summary class="cursor-pointer font-bold">{{ t('Kurs bewerten') }}</summary>
 
-                    <LearningAssignmentResponse v-for="assignment in (course.assignments||[]).filter(item=>!item.learning_lesson_id)" v-show="canUseLearningRoom" :key="assignment.id" :assignment="assignment" :can-submit="Boolean(enrollment)" @submit="submitAssignment(assignment,$event)" />
-
-                    <article v-if="canUseLearningRoom && course.quizzes?.length" class="surface-card overflow-hidden">
-                        <div class="border-b border-border p-5">
-                            <p class="text-xs font-semibold uppercase text-secondary">{{ t('Wissenscheck') }}</p>
-                            <h2 class="mt-1 text-lg font-bold text-primary">{{ t('Quiz') }}</h2>
-                        </div>
-                        <div class="grid gap-4 p-5">
-                            <form v-for="quiz in course.quizzes" :key="quiz.id" class="rounded-lg border border-border bg-bg p-4" @submit.prevent="submitQuiz(quiz)">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div>
-                                        <p class="font-semibold text-primary">{{ quiz.title }}</p>
-                                        <p v-if="quiz.description" class="mt-1 text-sm text-secondary">{{ quiz.description }}</p>
-                                    </div>
-                                    <span v-if="quiz.attempt" class="rounded-full px-2 py-1 text-xs font-semibold" :class="quiz.attempt.passed ? 'bg-success/10 text-readable-emerald' : 'bg-warning/10 text-readable-amber'">
-                                        {{ quiz.attempt.score_percent }}%
-                                    </span>
-                                    <span v-else-if="quiz.locked" class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-readable-amber">
-                                        {{ t('Ab') }} {{ formatDateTime(quiz.available_at) }}
-                                    </span>
-                                </div>
-                                <div v-if="quiz.locked" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-readable-amber">
-                                    {{ t('Dieser Wissenscheck wird zusammen mit der Lektion freigeschaltet.') }}
-                                </div>
-                                <div v-else class="mt-4 grid gap-4">
-                                    <LearningAssessmentAnswers :model-value="quizAnswers[String(quiz.id)]||{}" :questions="quiz.questions" @update:model-value="quizAnswers[String(quiz.id)]=$event" />
-                                    <p v-if="quiz.attempt?.review_status==='pending'" role="status" class="text-readable-amber">{{ ax('pending_review') }}</p>
-                                    <p v-if="quiz.attempt?.feedback" class="text-sm">{{ quiz.attempt.feedback }}</p>
-                                </div>
-                                <button type="submit" :disabled="quiz.locked || quiz.attempt?.passed" class="mt-4 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-60">
-                                    {{ quiz.attempt?.passed ? t('Quiz bestanden') : t('Quiz abgeben') }}
-                                </button>
-                            </form>
-                        </div>
-                    </article>
-
-                    <article v-if="enrollment" class="surface-card p-5">
-                        <h2 class="text-lg font-bold text-primary">{{ t('Kurs bewerten') }}</h2>
                         <form class="mt-4 grid gap-3" @submit.prevent="submitReview">
                             <div class="flex gap-2">
                                 <button
@@ -685,8 +743,49 @@ onMounted(async () => {
                                 {{ t('Bewertung speichern') }}
                             </button>
                         </form>
-                    </article>
-                </aside>
+                    </details>
+                </div>
+                </div>
+                <details v-if="inRoom" class="surface-card p-5">
+                    <summary class="cursor-pointer font-semibold">{{ room('about') }} · {{ course.tutor?.name }}</summary>
+                    <p class="mt-4 max-w-prose whitespace-pre-line leading-7">{{ course.description || course.subtitle }}</p>
+                    <ul v-if="course.learning_goals?.length" class="mt-3 list-inside list-disc">
+                        <li v-for="goal in course.learning_goals" :key="goal">{{ goal }}</li>
+                    </ul>
+                    <details v-for="item in course.faq_items || []" :key="item.question" class="mt-3">
+                        <summary class="cursor-pointer font-semibold">{{ item.question }}</summary>
+                        <p class="whitespace-pre-line">{{ item.answer }}</p>
+                    </details>
+                            <nav v-if="translations.length > 1" class="mt-4 flex flex-wrap items-center gap-2" :aria-label="lx('available_languages')">
+                                <span class="text-xs font-semibold text-secondary">{{ lx('available_languages') }}:</span>
+                                <Link
+                                    v-for="translation in translations"
+                                    :key="translation.locale"
+                                    :href="translation.url"
+                                    :hreflang="translation.locale"
+                                    class="rounded-full border px-3 py-1 text-xs font-semibold"
+                                    :class="translation.locale === course.language ? 'border-air-orange bg-air-orange/10 text-readable-orange' : 'border-border text-secondary hover:bg-muted'"
+                                    :aria-current="translation.locale === course.language ? 'page' : undefined"
+                                >
+                                    {{ lx(translation.locale) }}
+                                </Link>
+                            </nav>
+                    <section v-if="course.reviews?.length" class="mt-6 surface-card overflow-hidden">
+                        <div class="border-b border-border p-5">
+                            <h2 class="text-lg font-bold text-primary">{{ t('Bewertungen') }}</h2>
+                            <p class="mt-1 text-sm text-secondary">{{ t('Echte Rückmeldungen von eingeschriebenen Teilnehmern.') }}</p>
+                        </div>
+                        <div class="grid gap-3 p-5 md:grid-cols-2">
+                            <article v-for="review in course.reviews" :key="review.id" class="rounded-lg border border-border bg-bg p-4">
+                                <div class="flex items-center justify-between gap-3">
+                                    <p class="font-semibold text-primary">{{ review.user?.name || 'Teilnehmer' }}</p>
+                                    <p class="text-sm font-bold text-readable-orange">{{ review.rating }} / 5</p>
+                                </div>
+                                <p v-if="review.body" class="mt-2 text-sm leading-relaxed text-secondary">{{ review.body }}</p>
+                            </article>
+                        </div>
+                    </section>
+                </details>
             </section>
         </main>
 

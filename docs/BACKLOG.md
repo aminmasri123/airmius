@@ -1,5 +1,9 @@
 # Airmius – Backlog
 
+## 13.12.2026 – Web-Lernraum (Layout umgesetzt, Abnahme offen)
+
+Die schmale Seitenleiste für Aufgaben und der irreführende Auswahlhinweis sind entfernt. Den erweiterten Browserfall „Kostenlosen Kurs finden“ mit echtem QA-Server nachholen. Lange Aufgaben, Abgabe, Quiz, Feedback und Zertifikate im vollständigen Seitenrahmen mit Tastatur, Zoom und RTL abnehmen.
+
 ## PDF-Webabnahme
 
 Die [Prüfmatrix](qa/airmius-web-pruefmatrix.csv) führt 490 Fall-IDs mit Zuständigkeiten und einzelnem Status. T02-06 benötigt für den Kanalwechsel einen App-Nachweis. Anbieterabhängige Fälle werden mit passenden Testkonten und Testanbietern geprüft. [Ablauf und erste Welle](qa/AIRMIUS_WEB_ABNAHME.md)

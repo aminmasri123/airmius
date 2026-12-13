@@ -258,9 +258,18 @@ if (($argv[1] ?? null) === 'seed-learning') {
         'status' => 'published', 'is_public' => true, 'is_free' => true, 'published_at' => now(),
     ]);
     $section = $course->sections()->create(['title' => 'Erste Schritte', 'position' => 1]);
-    $section->lessons()->create([
+    $intro = $section->lessons()->create([
         'learning_course_id' => $course->id, 'title' => 'QA Grundlagen', 'position' => 1,
         'content' => 'Synthetischer Inhalt für den Handbuchtest.',
+    ]);
+    $course->assignments()->create([
+        'learning_lesson_id' => $intro->id, 'title' => 'Aufwärmphase planen',
+        'instructions' => 'Beschreibe zwei Übungen zur Vorbereitung auf das Training.',
+        'is_required' => false, 'grading_mode' => 'manual', 'points' => 10,
+    ]);
+    $section->lessons()->create([
+        'learning_course_id' => $course->id, 'title' => 'QA Trainingsplanung', 'position' => 2,
+        'content' => 'Zweiter Abschnitt des Handbuchtests.',
     ]);
     echo 'BROWSER_QA_COURSE='.json_encode(['id' => $course->id, 'title' => $course->title], JSON_THROW_ON_ERROR)."\n";
     return;
