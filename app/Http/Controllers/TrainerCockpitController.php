@@ -44,6 +44,8 @@ class TrainerCockpitController extends Controller
         private TrainingLogAccessService $logAccess,
     ) {}
 
+    private array $filters = [];
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -52,6 +54,15 @@ class TrainerCockpitController extends Controller
         abort_unless($hasTrainerAccess, 403);
         $period = $request->validate(['period' => ['sometimes', 'in:week,month,year']])['period'] ?? 'week';
 
+        $this->filters = $request->validate([
+            'team_id' => ['sometimes', 'integer', 'min:1'],
+            'athlete_id' => ['sometimes', 'integer', 'min:1'],
+            'sport' => ['sometimes', 'string', 'max:120'],
+            'week' => ['sometimes', 'date_format:Y-m-d'],
+        ]);
+        if (isset($this->filters['week'])) {
+            $period = 'week';
+        }
         $teamIds = $this->trainerTeamIds($user);
         $teamCount = $teamIds->count();
 
@@ -70,6 +81,27 @@ class TrainerCockpitController extends Controller
             ->map(fn (Team $team) => $this->teamSummary($team))
             ->values();
 
+        $options = $teams->map(fn ($team) => [
+            'id' => $team['id'], 'name' => $team['name'], 'sport' => $team['sport_type'],
+            'athletes' => collect($team['athletes'])->map(fn ($a) => ['id' => $a['id'], 'name' => $a['name']]),
+        ]);
+        if ($this->filters) {
+            $teams = $teams->filter(fn ($team) =>
+                (!isset($this->filters['team_id']) || $team['id'] == $this->filters['team_id'])
+                && (!isset($this->filters['sport']) || $team['sport_type'] === $this->filters['sport'])
+                && (!isset($this->filters['athlete_id']) || collect($team['athletes'])->contains('id', $this->filters['athlete_id']))
+            )->values();
+            abort_if($teams->isEmpty() && array_diff_key($this->filters, ['week' => true]), 403);
+            $teamIds = $teams->pluck('id');
+            $teamCount = $teams->count();
+        }
+        if (isset($this->filters['athlete_id'])) {
+            $teams = $teams->map(function ($team) {
+                $team['athletes'] = collect($team['athletes'])->where('id', $this->filters['athlete_id'])->values();
+                $team['stats']['athletes'] = $team['athletes']->count();
+                return $team;
+            });
+        }
         $upcomingEvents = $this->upcomingEvents($teamIds);
         $plannedItems = $this->plannedItems($teamIds);
         $recentLogs = $this->recentLogs($teamIds, $user);
@@ -79,6 +111,8 @@ class TrainerCockpitController extends Controller
         $coachWeekly = $this->coachWeekly($teamIds, $teams, $feedbackOpen, $overdueItems, $user);
 
         $payload = [
+            'filterTeams' => $options,
+            'filters' => $this->filters,
             'teams' => $teams,
             'summary' => [
                 'teams' => $teamCount,
@@ -233,7 +267,7 @@ class TrainerCockpitController extends Controller
         return Event::query()
             ->whereIn('team_id', $teamIds)
             ->where('status', 'scheduled')
-            ->where('start_time', '>=', now())
+            ->when(isset($this->filters['week']), fn ($q) => $q->whereBetween('start_time', [$this->windowEnd()->startOfWeek(1), $this->windowEnd()]), fn ($q) => $q->where('start_time', '>=', now()))
             ->with('team:id,name')
             ->orderBy('start_time')
             ->limit(8)
@@ -257,9 +291,10 @@ class TrainerCockpitController extends Controller
         }
 
         return TrainingPlanItem::query()
-            ->whereHas('plan', fn ($query) => $query->whereIn('team_id', $teamIds))
+            ->whereHas('plan', fn ($query) => $this->scopePlan($query->releasedTo(request()->user())->whereIn('team_id', $teamIds)))
+            ->when($this->filters['sport'] ?? null, fn ($q, $sport) => $q->where('sport_type', $sport))
             ->whereNotNull('scheduled_at')
-            ->whereBetween('scheduled_at', [now()->startOfDay(), now()->addDays(14)->endOfDay()])
+            ->whereBetween('scheduled_at', isset($this->filters['week']) ? [$this->windowEnd()->startOfWeek(1), $this->windowEnd()] : [now()->startOfDay(), now()->addDays(14)->endOfDay()])
             ->with(['plan:id,title,team_id', 'plan.team:id,name'])
             ->withCount(['logs as completed_logs_count' => fn ($query) => $query->where('status', 'completed')])
             ->orderBy('scheduled_at')
@@ -276,10 +311,13 @@ class TrainerCockpitController extends Controller
         }
 
         return TrainingPlanItem::query()
-            ->whereHas('plan', fn ($query) => $query->whereIn('team_id', $teamIds))
+            ->whereHas('plan', fn ($query) => $this->scopePlan($query->releasedTo(request()->user())->whereIn('team_id', $teamIds)))
+            ->when($this->filters['sport'] ?? null, fn ($q, $sport) => $q->where('sport_type', $sport))
             ->whereNotNull('scheduled_at')
             ->where('scheduled_at', '<', now()->startOfDay())
-            ->whereDoesntHave('logs', fn ($query) => $query->where('status', 'completed'))
+            ->when(isset($this->filters['week']), fn ($q) => $q->whereBetween('scheduled_at', [$this->windowEnd()->startOfWeek(1), $this->windowEnd()]))
+            ->whereDoesntHave('logs', fn ($query) => $query->where('status', 'completed')
+                ->when($this->filters['athlete_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id)))
             ->with(['plan:id,title,team_id', 'plan.team:id,name'])
             ->orderByDesc('scheduled_at')
             ->limit(8)
@@ -290,12 +328,15 @@ class TrainerCockpitController extends Controller
 
     private function visibleTrainingLogs(User $user)
     {
-        return $this->logAccess->visibleQuery($user);
+        return $this->logAccess->visibleQuery($user)
+            ->when($this->filters['athlete_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
+            ->when($this->filters['sport'] ?? null, fn ($q, $sport) => $q->where('sport_type', $sport));
     }
 
     private function feedbackOpen($teamIds, User $user)
     {
         $query = $this->visibleTrainingLogs($user)
+            ->when(isset($this->filters['week']), fn ($q) => $q->whereBetween('performed_at', [$this->windowEnd()->startOfWeek(1), $this->windowEnd()]))
             ->where('status', 'completed')
             ->where(function ($query) {
                 $query->whereNull('performed_at')
@@ -326,7 +367,8 @@ class TrainerCockpitController extends Controller
 
     private function recentLogs($teamIds, User $user)
     {
-        $query = $this->visibleTrainingLogs($user);
+        $query = $this->visibleTrainingLogs($user)
+            ->when(isset($this->filters['week']), fn ($q) => $q->whereBetween('performed_at', [$this->windowEnd()->startOfWeek(1), $this->windowEnd()]));
 
         if ($teamIds->isNotEmpty()) {
             $query->whereIn('team_id', $teamIds);
@@ -343,9 +385,20 @@ class TrainerCockpitController extends Controller
             ->values();
     }
 
+    private function scopePlan($query)
+    {
+        return $query->when($this->filters['athlete_id'] ?? null, fn ($q, $id) => $q
+            ->where(fn ($plans) => $plans->doesntHave('assignments')
+                ->orWhereHas('assignments', fn ($a) => $a->where('user_id', $id)
+                    ->orWhereColumn('training_plan_assignments.team_id', 'training_plans.team_id'))))
+            ->when(isset($this->filters['week']), fn ($q) => $q
+                ->where(fn ($start) => $start->whereNull('starts_on')->orWhereDate('starts_on', '<=', $this->windowEnd()))
+                ->where(fn ($end) => $end->whereNull('ends_on')->orWhereDate('ends_on', '>=', $this->windowEnd()->startOfWeek(1))));
+    }
+
     private function plans($teamIds, User $user)
     {
-        $query = TrainingPlan::query()->releasedTo($user)
+        $query = $this->scopePlan(TrainingPlan::query()->releasedTo($user))
             ->with(['team:id,name'])
             ->withCount('items')
             ->latest('updated_at')
@@ -356,7 +409,9 @@ class TrainerCockpitController extends Controller
                 $query->whereIn('team_id', $teamIds);
             }
 
-            $query->orWhere('created_by', $user->id);
+            if (!array_diff_key($this->filters, ['week' => true])) {
+                $query->orWhere('created_by', $user->id);
+            }
         });
 
         return $query->get()
@@ -372,10 +427,17 @@ class TrainerCockpitController extends Controller
             ->values();
     }
 
+    private function windowEnd()
+    {
+        return isset($this->filters['week'])
+            ? \Illuminate\Support\Carbon::parse($this->filters['week'])->endOfWeek(7)
+            : now();
+    }
+
     private function trainingPeriod(User $user, $teamIds, string $period): array
     {
         $days = ['week' => 7, 'month' => 30, 'year' => 365][$period];
-        $end = now();
+        $end = $this->windowEnd();
         $start = $end->copy()->startOfDay()->subDays($days - 1);
         $previousStart = $start->copy()->subDays($days);
         $previousEnd = $start->copy()->subDay()->endOfDay();
@@ -385,6 +447,9 @@ class TrainerCockpitController extends Controller
                     $query->whereIn('team_id', $teamIds);
                 }
 
+                if (array_diff_key($this->filters, ['week' => true])) {
+                    return;
+                }
                 $query->orWhere(function ($individual) use ($user) {
                     $individual
                         ->whereNull('team_id')
@@ -392,11 +457,19 @@ class TrainerCockpitController extends Controller
                 });
             })
             ->where('status', 'completed')
-            ->whereBetween('performed_at', [$previousStart, $end])->get();
+            ->whereBetween('performed_at', [$previousStart, $end->copy()->min(now())])->get();
         $current = $this->trainingWindowStats($logs->filter(fn ($log) => $log->performed_at->gte($start)));
         $previous = $this->trainingWindowStats($logs->filter(fn ($log) => $log->performed_at->lt($start)));
 
         return [
+            'sessions' => isset($this->filters['athlete_id']) ? $logs->filter(fn ($log) => $log->performed_at->gte($start))
+                ->sortByDesc('performed_at')->take(30)->map(fn ($log) => [
+                    'id' => $log->id, 'title' => $log->title, 'date' => $log->performed_at->toDateString(),
+                    'minutes' => (int) $log->duration_minutes,
+                ])->values() : [],
+            'history' => $logs->filter(fn ($log) => $log->performed_at->gte($start))
+                ->groupBy(fn ($log) => $log->performed_at->copy()->startOfWeek(1)->toDateString())
+                ->sortKeys()->map(fn ($week, $date) => ['date' => $date, 'minutes' => (int) $week->sum('duration_minutes')])->values(),
             'period' => $period, 'days' => $days,
             'from' => $start->toDateString(), 'to' => $end->toDateString(),
             'previous_from' => $previousStart->toDateString(), 'previous_to' => $previousEnd->toDateString(),
@@ -424,16 +497,16 @@ class TrainerCockpitController extends Controller
             ];
         }
 
-        $currentStart = now()->startOfDay()->subDays(6);
-        $previousStart = now()->startOfDay()->subDays(13);
-        $previousEnd = now()->startOfDay()->subDays(7)->endOfDay();
+        $currentStart = $this->windowEnd()->startOfDay()->subDays(6);
+        $previousStart = $currentStart->copy()->subWeek();
+        $previousEnd = $currentStart->copy()->subSecond();
 
         $logs = $this->visibleTrainingLogs($user)
             ->whereIn('team_id', $teamIds)
             ->where('status', 'completed')
             ->whereNotNull('performed_at')
             ->where('performed_at', '>=', $previousStart)
-            ->where('performed_at', '<=', now())
+            ->where('performed_at', '<=', $this->windowEnd()->min(now()))
             ->with(['athlete:id,name,first_name,last_name,profile_photo_path', 'team:id,name'])
             ->get();
 

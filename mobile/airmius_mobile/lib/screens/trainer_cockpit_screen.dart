@@ -24,6 +24,7 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
   Future<Map<String, dynamic>>? _future;
   String _tab = 'overview';
   String _period = 'week';
+  final _filters = <String, String>{};
   bool _busy = false;
 
   AirmiusApiClient get _client {
@@ -37,8 +38,9 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
     _future ??= _load();
   }
 
-  Future<Map<String, dynamic>> _load() async =>
-      _coachMap((await _client.trainerCockpit(period: _period))['data']);
+  Future<Map<String, dynamic>> _load() async => _coachMap(
+    (await _client.trainerCockpit(period: _period, filters: _filters))['data'],
+  );
 
   void _reload() {
     setState(() {
@@ -106,6 +108,7 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _filtersPanel(data),
                 _hero(data),
                 const SizedBox(height: 12),
                 AirmiusButton(
@@ -158,6 +161,154 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _filtersPanel(Map<String, dynamic> data) {
+    final labels =
+        {
+          'de': [
+            'Alle Sportarten',
+            'Alle Teams',
+            'Alle Sportler',
+            'Kalenderwoche',
+            'Filter zurücksetzen',
+          ],
+          'ar': [
+            'كل الرياضات',
+            'كل الفرق',
+            'كل الرياضيين',
+            'الأسبوع',
+            'إعادة ضبط',
+          ],
+          'fr': [
+            'Tous les sports',
+            'Toutes les équipes',
+            'Tous les sportifs',
+            'Semaine',
+            'Réinitialiser',
+          ],
+        }[Localizations.localeOf(context).languageCode] ??
+        ['All sports', 'All teams', 'All athletes', 'Calendar week', 'Reset'];
+    final teams = _coachMaps(data['filterTeams']);
+    final available = teams.where(
+      (t) => _filters['sport'] == null || t['sport'] == _filters['sport'],
+    );
+    final people = available
+        .where(
+          (t) =>
+              _filters['team_id'] == null ||
+              '${t['id']}' == _filters['team_id'],
+        )
+        .expand((t) => _coachMaps(t['athletes']));
+    final sessions = _coachMaps(_coachMap(data['coachPeriod'])['sessions']);
+    final history = _coachMaps(_coachMap(data['coachPeriod'])['history']);
+    final peak = history.fold<int>(
+      1,
+      (n, row) => _coachInt(row['minutes']) > n ? _coachInt(row['minutes']) : n,
+    );
+    Widget select(String key, String label, Map<String, String> options) =>
+        DropdownButton<String>(
+          isExpanded: true,
+          value: options.containsKey(_filters[key]) ? _filters[key] : '',
+          items: [
+            DropdownMenuItem(value: '', child: Text(label)),
+            for (final item in options.entries)
+              DropdownMenuItem(
+                value: item.key,
+                child: Text(item.value, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (v) {
+            if (key == 'sport') _filters.remove('team_id');
+            if (key != 'athlete_id') _filters.remove('athlete_id');
+            if (v == null || v.isEmpty) {
+              _filters.remove(key);
+            } else {
+              _filters[key] = v;
+            }
+            _reload();
+          },
+        );
+    return AirmiusPanel(
+      child: Column(
+        children: [
+          select('sport', labels[0], {
+            for (final t in teams)
+              if (t['sport'] != null && t['sport'] != '')
+                '${t['sport']}': '${t['sport']}',
+          }),
+          select('team_id', labels[1], {
+            for (final t in available) '${t['id']}': '${t['name']}',
+          }),
+          select('athlete_id', labels[2], {
+            for (final a in people) '${a['id']}': '${a['name']}',
+          }),
+          Wrap(
+            children: [
+              TextButton.icon(
+                icon: const Icon(Icons.date_range),
+                label: Text(_filters['week'] ?? labels[3]),
+                onPressed: () async {
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate:
+                        DateTime.tryParse(_filters['week'] ?? '') ??
+                        DateTime.now(),
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (!mounted || d == null) return;
+                  _filters['week'] = d.toIso8601String().split('T').first;
+                  _period = 'week';
+                  _reload();
+                },
+              ),
+              IconButton(
+                tooltip: labels[4],
+                icon: const Icon(Icons.filter_alt_off),
+                onPressed: () {
+                  _filters.clear();
+                  _period = 'week';
+                  _reload();
+                },
+              ),
+            ],
+          ),
+          if (sessions.isNotEmpty)
+            ExpansionTile(
+              title: Text(labels[2] + ' · ' + sessions.length.toString()),
+              children: [
+                for (final log in sessions)
+                  ListTile(
+                    title: Text(_coachText(log['title'])),
+                    subtitle: Text("${log['date']} · ${log['minutes']} min"),
+                  ),
+              ],
+            ),
+          if (history.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 160),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final row in history)
+                    Row(
+                      children: [
+                        Text('${row['date']}  '),
+                        Expanded(
+                          child: LinearProgressIndicator(
+                            value: _coachInt(row['minutes']) / peak,
+                          ),
+                        ),
+                        Text('  ${row['minutes']} min'),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -357,8 +508,9 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
             for (final value in ['week', 'month', 'year'])
               ChoiceChip(
                 label: Text(copy(value)),
-                selected: _period == value,
+                selected: !_filters.containsKey('week') && _period == value,
                 onSelected: (_) => setState(() {
+                  _filters.remove('week');
                   _period = value;
                   _future = _load();
                 }),
@@ -459,6 +611,20 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Eyebrow(t('coach.quickActions')),
+          TextButton.icon(
+            icon: const Icon(Icons.add),
+            label: Text(t('trainingHub.addPlan')),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      const TrainingPlansLogsScreen(createPlanOnOpen: true),
+                ),
+              );
+              if (mounted) _reload();
+            },
+          ),
           const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -589,7 +755,20 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
           ...overdue.map(
             (item) => Padding(
               padding: const EdgeInsets.only(bottom: 9),
-              child: _ScheduleCard(item: item, overdue: true),
+              child: InkWell(
+                onTap: () async {
+                  final id = _coachInt(_coachMap(item['plan'])['id']);
+                  if (id <= 0) return;
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => TrainingPlanApiDetailScreen(planId: id),
+                    ),
+                  );
+                  if (mounted) _reload();
+                },
+                child: _ScheduleCard(item: item, overdue: true),
+              ),
             ),
           ),
         const SizedBox(height: 8),

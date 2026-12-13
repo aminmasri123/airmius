@@ -124,6 +124,7 @@ class TrainingPlansLogsScreen extends StatefulWidget {
   const TrainingPlansLogsScreen({
     super.key,
     this.initialTab = 0,
+    this.createPlanOnOpen = false,
     this.createLogOnOpen = false,
     this.initialLogTitle,
     this.initialLogNotes,
@@ -132,6 +133,7 @@ class TrainingPlansLogsScreen extends StatefulWidget {
   });
 
   final int initialTab;
+  final bool createPlanOnOpen;
   final bool createLogOnOpen;
   final String? initialLogTitle;
   final String? initialLogNotes;
@@ -202,6 +204,15 @@ class _TrainingPlansLogsScreenState extends State<TrainingPlansLogsScreen> {
         if (mounted && _canCreatePersonalPlans != canCreatePersonalPlans) {
           setState(() => _canCreatePersonalPlans = canCreatePersonalPlans);
         }
+      });
+    }
+    if (mounted &&
+        widget.createPlanOnOpen &&
+        !_initialComposerOpened &&
+        canCreatePersonalPlans) {
+      _initialComposerOpened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _createPlan();
       });
     }
     return _TrainingData(

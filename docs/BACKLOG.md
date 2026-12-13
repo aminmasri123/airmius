@@ -1,5 +1,9 @@
 # Airmius – Backlog
 
+## 13.12.2026 – Trainer-Cockpit T15-02
+
+T15-02 mit zwei betreuten Teams und getrenntem Trainerkonto auf Desktop, Tablet, Android und iOS prüfen. Auch RTL, Planwechsel und Feedbackversand abnehmen. Individuell fehlende Protokolle für Teilgruppen gesondert prüfen.
+
 ## 13.12.2026 – Web-Lernraum (Layout umgesetzt, Abnahme offen)
 
 Die schmale Seitenleiste für Aufgaben und der irreführende Auswahlhinweis sind entfernt. Den erweiterten Browserfall „Kostenlosen Kurs finden“ mit echtem QA-Server nachholen. Lange Aufgaben, Abgabe, Quiz, Feedback und Zertifikate im vollständigen Seitenrahmen mit Tastatur, Zoom und RTL abnehmen.

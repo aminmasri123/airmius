@@ -397,6 +397,21 @@ class MobileTrainerCockpitApiTest extends TestCase
         ]);
     }
 
+    public function test_cockpit_selection_checks_team_and_roster_before_loading_week(): void
+    {
+        [$coach, $player, $team] = $this->coachTeam();
+        [, $other, $foreign] = $this->coachTeam();
+        Sanctum::actingAs($coach);
+        $url = '/api/v1/trainer-cockpit?team_id=';
+        $this->getJson($url.$foreign->id)->assertForbidden();
+        $this->getJson($url.$team->id.'&athlete_id='.$other->id)->assertForbidden();
+        $this->getJson($url.$team->id.'&week=invalid')->assertUnprocessable();
+        $this->getJson($url.$team->id.'&week=2026-12-09&sport=running&athlete_id='.$player->id)
+            ->assertOk()->assertJsonPath('data.coachPeriod.from', '2026-12-07')
+            ->assertJsonPath('data.coachPeriod.to', '2026-12-13')
+            ->assertJsonCount(1, 'data.teams');
+    }
+
     /**
      * @return array{User, User, Team}
      */

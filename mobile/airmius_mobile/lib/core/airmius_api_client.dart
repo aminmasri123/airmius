@@ -3171,8 +3171,8 @@ class AirmiusApiClient {
   Future<AirmiusJson> closeEventDecision(int eventId, int decisionId) =>
       _json('POST', '/api/v1/events/$eventId/decisions/$decisionId/close');
 
-  Future<AirmiusJson> trainerCockpit({String period = 'week'}) =>
-      _json('GET', '/api/v1/trainer-cockpit', query: {'period': period});
+  Future<AirmiusJson> trainerCockpit({String period = 'week', Map<String, String> filters = const {}}) =>
+      _json('GET', '/api/v1/trainer-cockpit', query: {...filters, 'period': period});
 
   Future<AirmiusJson> trainingPlanEvaluation(Map<String, String> filters) =>
       _json('GET', '/api/v1/trainer-cockpit/plan-evaluation', query: filters);

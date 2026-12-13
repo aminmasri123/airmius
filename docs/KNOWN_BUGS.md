@@ -1,5 +1,9 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 13.12.2026 – Trainer-Cockpit T15-02
+
+T15-02, Codebefund am 13.12.2026. Die Rollen-Klickanleitung 6.1 nannte das Cockpit, in useAirmiusShellNavigation.js fehlte der direkte Eintrag unter Mein Sport. Eintrag ergänzt, Live-Abnahme offen.
+
 ## 13.12.2026 – Lokaler Start mit Dotenv blockiert
 
 Beim Studio-Test auf Basis `3326dfbe5` meldete Dotenv einen ungültigen Variablennamen in der lokalen Umgebung. Bestätigt für den ersten PHPUnit-Start, keine Aussage zum Hosting. Eine isolierte leere `.env.testing` ermöglichte den Test ohne Änderung der lokalen `.env`.

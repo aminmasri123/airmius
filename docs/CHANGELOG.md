@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 13.12.2026 – Trainer-Cockpit T15-02
+
+Trainer-Cockpit in der Sportnavigation, direktes Webfeedback, Filter und Wochenverlauf in Web und App sowie Schnellzugriff zur Planerstellung.
+
 ## 13.12.2026 – Kurserstellung
 
 Eigene Seite für neue Kurse, vier Schritte für Entwürfe, Vorschau, lokale Zwischenspeicherung der ersten Eingaben, Drag-and-drop für Lektionen und private Kurskopien mit neu zugeordneten Aufgaben und Quizfragen.

@@ -1,5 +1,9 @@
 # Airmius – Testergebnisse
 
+## 13.12.2026 – Trainer-Cockpit T15-02
+
+T15-02, Arbeitsbaum auf 1487adb59, Windows PHP 8.3 SQLite :memory:. vendor/bin/phpunit --filter "MobileTrainerCockpitApiTest|TrainerCockpitWeeklyControlTest" mit Bootstrap vendor/autoload.php erfolgreich (14 Tests, 165 Assertions inklusive lokalem Sortiertest). Vite-Build und dart analyze der drei geänderten Dateien im Zwischenstand erfolgreich (12 Hinweise). Keine Geräte-, RTL- oder Live-Abnahme.
+
 ## 13.12.2026 – Kurserstellung auf Basis 3326dfbe5
 
 - Windows, PHP 8.4.28, PHPUnit 11.5.56, SQLite im Speicher, temporäre leere `.env.testing`, zufälliger Testschlüssel, Array-Mailer. `php -d memory_limit=512M vendor/bin/phpunit --do-not-cache-result tests/Feature/LearningStudioTest.php tests/Feature/Wcag22AccessibilityContractTest.php` mit den lokalen PHP-Erweiterungen bestand mit **50 Tests und 542 Assertions**. Getestet wurden unter anderem Erstellerzugriff, fremde Eigentümer, fremde und eigene Vereine, private Kopie und neue Lektionszuordnung von Quiz und Aufgaben. Vorläufe mit Dotenv-Fehler, 128-MB-Speicherlimit und abweichender HTML-Fehlerweiterleitung. Der negative POST-Test prüft den JSON-Status 403.

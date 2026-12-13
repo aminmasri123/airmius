@@ -2,7 +2,7 @@
 import PlanEvaluationPanel from '@/Components/Training/PlanEvaluationPanel.vue'
 import evaluationCopy from '@/lang/planEvaluation.json'
 import { computed, ref } from 'vue'
-import { Head, Link, usePage } from '@inertiajs/vue3'
+import { Head, Link, router, usePage, useForm } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 
@@ -17,6 +17,9 @@ const props = defineProps({
     overdueItems: { type: Array, default: () => [] },
     recentLogs: { type: Array, default: () => [] },
     plans: { type: Array, default: () => [] },
+    filters: [Array, Object],
+    filterTeams: Array,
+    coachPeriod: Object,
     coachWeekly: { type: Object, default: () => ({}) },
 })
 
@@ -112,6 +115,28 @@ const formatTrend = (value) => {
     return `${sign}${numberFormat.value.format(number)}%`
 }
 
+const labels = computed(() => ({
+    de: ['Alle Sportarten','Alle Teams','Alle Sportler','Kalenderwoche','7 Tage','30 Tage','365 Tage','Zurücksetzen','Plan erstellen','Senden','Vorzeitraum'],
+    en: ['All sports','All teams','All athletes','Calendar week','7 days','30 days','365 days','Reset','Create plan','Send','Previous period'],
+    fr: ['Tous les sports','Toutes les équipes','Tous les sportifs','Semaine','7 jours','30 jours','365 jours','Réinitialiser','Créer un plan','Envoyer','Période précédente'],
+    ar: ['كل الرياضات','كل الفرق','كل الرياضيين','الأسبوع','٧ أيام','٣٠ يومًا','٣٦٥ يومًا','إعادة ضبط','إنشاء خطة','إرسال','الفترة السابقة'],
+}[locale.value] || []))
+const teamsForSport = computed(() => props.filterTeams.filter(team => !props.filters.sport || team.sport === props.filters.sport))
+const roster = computed(() => [...new Map(teamsForSport.value.filter(team => !props.filters.team_id || team.id == props.filters.team_id)
+    .flatMap(team => team.athletes).map(a => [a.id, a])).values()])
+const peak = computed(() => Math.max(1, ...props.coachPeriod.history.map(row => row.minutes)))
+const busy = ref(false)
+const change = (patch) => {
+    const params = patch ? { period: props.coachPeriod.period, ...props.filters, ...patch } : {}
+    router.get(route('auth.trainer-cockpit.index'), Object.fromEntries(Object.entries(params).filter(([,v]) => v)),
+        { preserveScroll: true, replace: true, onStart: () => busy.value = true, onFinish: () => busy.value = false })
+}
+const replying = ref(null)
+const reply = useForm({body: ''})
+const send = id => reply.post(route('auth.training.logs.feedback.store', id), {
+    preserveScroll: true, onSuccess: () => { reply.reset(); replying.value = null },
+})
+
 const switchTab = (tab) => {
     activeTab.value = tab
 }
@@ -121,6 +146,41 @@ const switchTab = (tab) => {
     <Head :title="t('Trainer-Cockpit')" />
 
     <div class="space-y-5">
+        <section class="surface-card space-y-4 p-4 sm:p-6">
+            <fieldset :disabled="busy" class="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <select class="min-w-0 rounded-xl border-border bg-inputBg" :aria-label="labels[0]" :value="filters.sport || ''" @change="change({sport:$event.target.value,team_id:null,athlete_id:null})">
+                    <option value="">{{ labels[0] }}</option>
+                    <option v-for="sport in [...new Set(filterTeams.map(team => team.sport).filter(Boolean))]" :key="sport">{{ sport }}</option>
+                </select>
+                <select class="min-w-0 rounded-xl border-border bg-inputBg" :aria-label="labels[1]" :value="filters.team_id || ''" @change="change({team_id:$event.target.value,athlete_id:null})">
+                    <option value="">{{ labels[1] }}</option>
+                    <option v-for="team in teamsForSport" :key="team.id" :value="team.id">{{ team.name }}</option>
+                </select>
+                <select class="min-w-0 rounded-xl border-border bg-inputBg" :aria-label="labels[2]" :value="filters.athlete_id || ''" @change="change({athlete_id:$event.target.value})">
+                    <option value="">{{ labels[2] }}</option>
+                    <option v-for="a in roster" :key="a.id" :value="a.id">{{ a.name }}</option>
+                </select>
+                <label class="grid text-xs">{{ labels[3] }}<input type="date" class="min-w-0 rounded-xl border-border bg-inputBg" :value="filters.week || ''" @change="change({week:$event.target.value,period:'week'})"></label>
+            </fieldset>
+            <div class="flex flex-wrap gap-2">
+                <button v-for="(key,i) in ['week','month','year']" :key="key" :disabled="busy" :aria-pressed="!filters.week && coachPeriod.period===key" class="rounded-full border border-border px-4 py-2 aria-pressed:bg-buttonPrimary aria-pressed:text-buttonTextPrimary" @click="change({period:key,week:null})">{{ labels[i+4] }}</button>
+                <button class="px-3 underline" @click="change(null)">{{ labels[7] }}</button>
+                <Link class="rounded-xl bg-buttonPrimary px-4 py-2 font-bold text-buttonTextPrimary" :href="route('auth.training.plans.create')">{{ labels[8] }}</Link>
+            </div>
+            <div aria-live="polite">
+                <strong>{{ coachPeriod.from }} – {{ coachPeriod.to }} · {{ coachPeriod.current.session_count }} {{ t('trainerCockpit.weekSessions') }} · {{ coachPeriod.current.duration_minutes }} {{ t('Minuten') }}</strong>
+                <p class="text-sm text-secondary">{{ labels[10] }} · {{ coachPeriod.previous_from }} – {{ coachPeriod.previous_to }} · {{ coachPeriod.previous.session_count }} · {{ coachPeriod.previous.duration_minutes }} {{ t('Minuten') }}</p>
+            </div>
+            <details v-if="coachPeriod.sessions.length">
+                <summary class="cursor-pointer font-semibold">{{ t('trainerCockpit.athlete') }} · {{ coachPeriod.sessions.length }}</summary>
+                <Link v-for="log in coachPeriod.sessions" :key="log.id" class="block border-b border-border py-3" :href="route('auth.training.logs.show', log.id)">{{ log.date }} · {{ log.title }} · {{ log.minutes }} {{ t('Minuten') }}</Link>
+            </details>
+            <div class="max-h-44 space-y-2 overflow-auto">
+                <div v-for="row in coachPeriod.history" :key="row.date" class="flex items-center gap-3 text-xs tabular-nums">
+                    {{ row.date }} <div class="h-2 flex-1 rounded-full bg-muted"><div class="h-full rounded-full bg-air-blue" :style="{width: row.minutes/peak*100+'%'}"></div></div>{{ row.minutes }} min
+                </div>
+            </div>
+        </section>
         <Link :href="route('auth.trainer-resignation.index')" class="inline-block text-readable-accent">Trainerrollen verwalten</Link>
         <section class="surface-card overflow-hidden">
             <div class="grid gap-5 p-5 lg:grid-cols-[1fr_auto] lg:items-end">
@@ -251,7 +311,8 @@ const switchTab = (tab) => {
                                 <a
                                     v-for="action in coachWeekly.actions || []"
                                     :key="action.key"
-                                    :href="action.href || '#'"
+                                    :href="action.href || (action.key === 'checkRiskAthletes' ? '#risks' : route('auth.training.index'))"
+                                    @click="action.href?.startsWith('#') && switchTab(action.href.slice(1))"
                                     class="block rounded-lg border p-3 text-sm transition hover:border-borderHover"
                                     :class="actionTone(action.tone)"
                                 >
@@ -262,7 +323,7 @@ const switchTab = (tab) => {
                         </div>
 
                         <div class="rounded-lg border border-border bg-inputBg p-4">
-                            <p class="text-sm font-bold text-primary">{{ t('trainerCockpit.riskAthletes') }}</p>
+                            <p id="risks" class="text-sm font-bold text-primary">{{ t('trainerCockpit.riskAthletes') }}</p>
                             <div v-if="coachWeekly.risk_athletes?.length" class="mt-3 space-y-2">
                                 <div v-for="athlete in coachWeekly.risk_athletes" :key="athlete.id" class="rounded-lg bg-bg p-3">
                                     <p class="font-bold text-primary">{{ athlete.name }}</p>
@@ -323,6 +384,7 @@ const switchTab = (tab) => {
                         v-for="item in focusItems"
                         :key="item.key"
                         :href="item.href"
+                        @click="item.href.startsWith('#') && switchTab(item.href.slice(1))"
                         class="block rounded-lg border border-border bg-inputBg p-4 transition hover:border-borderHover"
                     >
                         <div class="flex items-start justify-between gap-3">
@@ -424,7 +486,8 @@ const switchTab = (tab) => {
                 <h2 class="mt-1 text-xl font-bold text-primary">{{ t('trainerCockpit.openFeedback') }}</h2>
 
                 <div v-if="feedbackOpen.length" class="mt-4 space-y-3">
-                    <Link v-for="log in feedbackOpen" :key="log.id" :href="log.href" class="block rounded-lg border border-border bg-inputBg p-4 hover:border-borderHover">
+                    <div v-for="log in feedbackOpen" :key="log.id">
+                    <Link :href="log.href" class="block rounded-lg border border-border bg-inputBg p-4 hover:border-borderHover">
                         <p class="font-bold text-primary">{{ log.title }}</p>
                         <p class="mt-1 text-sm text-secondary">
                             {{ log.athlete?.name || t('trainerCockpit.athlete') }}
@@ -433,6 +496,13 @@ const switchTab = (tab) => {
                         </p>
                         <p class="mt-2 text-xs font-semibold text-readable-accent">{{ formatDateTime(log.performed_at) }}</p>
                     </Link>
+                    <button class="p-2 font-bold text-readable-accent" :disabled="reply.processing" @click="reply.reset(); reply.clearErrors(); replying=log.id">{{ t('trainerCockpit.feedback') }}</button>
+                    <form v-if="replying===log.id" @submit.prevent="send(log.id)">
+                        <textarea v-model.trim="reply.body" class="w-full rounded-xl border-border bg-inputBg" required minlength="2" maxlength="3000" :aria-label="t('trainerCockpit.feedback')"></textarea>
+                        <p role="alert">{{ reply.errors.body }}</p>
+                        <button :disabled="reply.processing" class="rounded-xl bg-buttonPrimary px-4 py-2 text-buttonTextPrimary">{{ labels[9] }}</button>
+                    </form>
+                    </div>
                 </div>
                 <p v-else class="mt-4 rounded-lg border border-dashed border-border p-6 text-center text-sm text-secondary">
                     {{ t('trainerCockpit.noFeedback') }}

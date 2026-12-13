@@ -175,6 +175,7 @@ export const useAirmiusShellNavigation = () => {
                 label: 'shell.groups.sport',
                 icon: 'las la-running',
                 items: [
+                    isCoach.value ? item('coach_cockpit', 'Trainer-Cockpit', 'las la-chalkboard-teacher', route('auth.trainer-cockpit.index'), ['/trainer-cockpit']) : null,
                     (isAthlete.value || isCoach.value) ? item('training', 'shell.items.training', 'las la-dumbbell', route('auth.training.index'), ['/training']) : null,
                     can('event.index') ? item('events', 'shell.items.events', 'las la-calendar-check', route('auth.events.index'), ['/events']) : null,
                     (isClub.value || isCoach.value || hasClubMembership.value) ? item('planning', 'shell.items.planning', 'las la-trophy', route('auth.planning.index'), ['/planning']) : null,

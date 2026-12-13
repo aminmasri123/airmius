@@ -1,5 +1,9 @@
 # Airmius – Funktionen und Geschäftslogik
 
+## 13.12.2026 – Trainer-Cockpit T15-02
+
+Das Trainer-Cockpit unter /trainer-cockpit und in Flutter bietet Team-, Teamsport- und Personenfilter, Datumswahl für Montag bis Sonntag und eine Auswertung für 7, 30 oder 365 Tage mit Vorzeitraum. Balken zeigen Minuten je Woche mit Aktivität. Persönliche Historie bis 30 Einheiten. Die separate Planauswertung behält eigene Filter.
+
 ### Tutor-Studio im Web (13.12.2026)
 
 „Neuen Kurs erstellen“ öffnet `/learning/studio/create` mit eigener Berechtigungsprüfung. Der erste Schritt speichert die Grundangaben bei verfügbarem `sessionStorage` pro Benutzer im Tab zwischen. Nach 24 Stunden werden sie beim nächsten Aufruf verworfen, ebenso bei Abbruch über „Zurück“ oder erfolgreicher Anlage. Erst „Entwurf speichern und weiter“ legt den privaten Kurs serverseitig an. Anschließend führen Inhalte, Einstellungen und Prüfung durch den Editor. In Entwürfen liegt die Statusauswahl im letzten Schritt. Die Vorschau zeigt einen Auszug der Kursdaten. Lektionen lassen sich innerhalb eines Kapitels ziehen oder mit den Verschiebeschaltflächen sortieren.
