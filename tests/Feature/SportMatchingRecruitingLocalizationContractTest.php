@@ -285,7 +285,11 @@ class SportMatchingRecruitingLocalizationContractTest extends TestCase
             'email' => 'nora@example.test',
         ]);
         $this->assertDatabaseCount('organization_job_interests', 1);
-        Notification::assertSentTo($owner, OrganizationJobInterestReceived::class);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $owner->id,
+            'type' => 'recruiting.application_received',
+        ]);
+        $this->assertDatabaseCount('notifications', 1);
     }
 
     /** @return list<string> */
