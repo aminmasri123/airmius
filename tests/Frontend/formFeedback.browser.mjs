@@ -85,7 +85,9 @@ try {
         check(expiry.defaultPrevented && el('first').textContent.includes('Sitzung'), 'session expiry keeps unsaved form on screen');
         for (const status of [403,419,500]) { el('save').click(); await tick(); fail(status); await tick(); check(el('name').value === 'Corrected name' && el('first').querySelector('[role=alert]'), status+' retains draft with feedback'); }
         el('save').click(); await tick(); succeed(); await tick();
-        check(el('saved').textContent === '1' && el('first').textContent.includes('erfolgreich'), 'retry succeeds and is announced');
+        check(el('saved').textContent === '1' && document.querySelector('.form-feedback-global')?.textContent.includes('erfolgreich') && !el('first').textContent.includes('erfolgreich'), 'retry succeeds and success appears below the page');
+        await new Promise(resolve => setTimeout(resolve, 4700));
+        check(!document.querySelector('.form-feedback-global .form-feedback-status:not([hidden])'), 'success message disappears automatically');
         el('save').click(); await tick(); el('save-other').click(); await tick();
         const firstRequest = h.requests.shift(), otherRequest = h.requests.shift();
         otherRequest.reject({config:otherRequest.config,response:{status:422,data:{errors:{name:['Other form error']}}}}); await tick();

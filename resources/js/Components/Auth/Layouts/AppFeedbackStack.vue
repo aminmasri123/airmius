@@ -10,7 +10,7 @@ const emit = defineEmits(['remove'])
     <Teleport to="body">
         <div
             v-if="messages.length"
-            class="pointer-events-none fixed inset-x-0 bottom-4 z-[90] flex flex-col gap-2 px-3 sm:bottom-auto sm:left-auto sm:right-4 sm:top-4 sm:w-[min(24rem,calc(100vw-2rem))] sm:px-0"
+            class="pointer-events-none fixed inset-x-0 bottom-4 z-[90] flex flex-col gap-2 px-3 sm:left-auto sm:right-4 sm:w-[min(24rem,calc(100vw-2rem))] sm:px-0"
         >
             <TransitionGroup name="airmius-feedback" tag="div" class="space-y-2">
                 <article

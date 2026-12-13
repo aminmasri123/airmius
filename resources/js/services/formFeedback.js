@@ -93,6 +93,7 @@ export function installFormFeedback({ router, axios, document: doc = document, w
     let currentVisit = null
     const pending = new WeakMap()
     const states = new WeakMap()
+    const statusTimers = new Set()
     const dirty = new Set()
     const revisions = new WeakMap()
     const global = doc.createElement('div')
@@ -138,6 +139,7 @@ export function installFormFeedback({ router, axios, document: doc = document, w
     }
     const status = (ctx, kind, message) => {
         const scope = ctx?.scope?.isConnected ? ctx.scope : global
+        const host = kind === 'success' ? global : scope
         let state = states.get(scope)
         if (!state) {
             const box = doc.createElement('div')
@@ -147,18 +149,23 @@ export function installFormFeedback({ router, axios, document: doc = document, w
             close.type = 'button'
             close.textContent = '×'
             close.setAttribute('aria-label', text('close'))
-            close.onclick = () => { box.hidden = true }
+            close.onclick = () => { box.hidden = true; if (state?.timer) { win.clearTimeout(state.timer); statusTimers.delete(state.timer); state.timer = null } }
             box.append(content, close)
-            scope.prepend(box)
-            state = { box, content, count: 0 }
+            state = { box, content, count: 0, timer: null }
             states.set(scope, state)
         }
+        if (state.timer) { win.clearTimeout(state.timer); statusTimers.delete(state.timer); state.timer = null }
+        host.prepend(state.box)
         state.box.hidden = false
         state.box.dataset.kind = kind
         state.box.setAttribute('role', kind === 'error' ? 'alert' : 'status')
         state.box.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite')
         state.content.textContent = message
-        if (ctx) setTimeout(() => { if (!scope.isConnected) status(null, kind, message) }, 0)
+        if (kind !== 'pending') {
+            const timer = win.setTimeout(() => { state.box.hidden = true; statusTimers.delete(timer); state.timer = null }, kind === 'success' ? 4500 : 8000)
+            state.timer = timer
+            statusTimers.add(timer)
+        }
         return state
     }
     const start = ctx => {
@@ -299,6 +306,8 @@ export function installFormFeedback({ router, axios, document: doc = document, w
         doc.removeEventListener('input', input, true)
         doc.removeEventListener('change', input, true)
         win.removeEventListener('airmius:session-expired', sessionExpired)
+        for (const timer of statusTimers) win.clearTimeout(timer)
+        statusTimers.clear()
         global.remove()
     }
 }
