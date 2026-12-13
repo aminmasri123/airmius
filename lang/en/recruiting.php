@@ -22,6 +22,8 @@ return [
         'description' => 'Protected application chat. Share only information needed for this process.',
     ],
     'notifications' => [
+        'application_received_title' => 'New application received',
+        'application_received_body' => ':name applied for “:title”.',
         'chat_title' => 'Application chat opened',
         'chat_body' => 'The club started a chat about your application for “:title”.',
         'offer_title' => 'An offer for your application',

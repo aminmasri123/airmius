@@ -22,6 +22,8 @@ return [
         'description' => 'محادثة طلب محمية. شارك فقط المعلومات اللازمة لهذا الإجراء.',
     ],
     'notifications' => [
+        'application_received_title' => 'تم استلام طلب جديد',
+        'application_received_body' => 'تقدّم :name بطلب إلى «:title».',
         'chat_title' => 'تم فتح محادثة الطلب',
         'chat_body' => 'بدأ النادي محادثة بشأن طلبك لفرصة «:title».',
         'offer_title' => 'عرض لطلبك',

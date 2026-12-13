@@ -5,9 +5,8 @@ namespace App\Services;
 use App\Models\OrganizationJob;
 use App\Models\OrganizationJobInterest;
 use App\Models\User;
-use App\Notifications\OrganizationJobInterestReceived;
+use App\Support\AppNotification;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -81,18 +80,19 @@ class OrganizationJobInterestService
             ->filter()
             ->unique('id')
             ->values();
-        $notification = new OrganizationJobInterestReceived($interest, $requestLocale);
-
-        try {
-            if ($loadedJob->contact_email) {
-                Notification::route('mail', $loadedJob->contact_email)->notify($notification);
-            }
-
-            if ($recipients->isNotEmpty()) {
-                Notification::send($recipients, $notification);
-            }
-        } catch (\Throwable $exception) {
-            report($exception);
+        if ($recipients->isNotEmpty()) {
+            $recipients->each(fn (User $recipient) => AppNotification::sendLocalized(
+                $recipient,
+                'recruiting.application_received',
+                'recruiting.notifications.application_received_title',
+                'recruiting.notifications.application_received_body',
+                ['name' => $interest->name, 'title' => $loadedJob->title],
+                [
+                    'url' => route('auth.recruiting-pipeline.index', ['job_id' => $loadedJob->id]),
+                    'job_id' => $loadedJob->id,
+                    'application_id' => $interest->id,
+                ],
+            ));
         }
 
         return $interest;

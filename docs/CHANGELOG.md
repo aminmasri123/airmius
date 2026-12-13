@@ -1,5 +1,36 @@
 # Airmius – Changelog
 
+## 13. Dezember 2026 – Airmius-Befunde an die Entwicklung
+
+- AI Office weist bestätigte Prüfbefunde und gemeldete fehlende Funktionen der passenden Entwicklungsrolle zu. Ein passender freigegebener Dateistand erlaubt automatische Vorschläge. Der Diff wird nach Freigabe lokal übernommen und über das hinterlegte Profil geprüft. [Bedienung](../ai-office/README.md#team-und-freie-aufträge)
+
+## 13. Dezember 2026 – Parallele Aufträge im AI Office
+
+- Unabhängige Aufträge laufen gemeinsam. Für kollidierende lokale Prüfungen zeigt der Verlauf den Wartegrund und startet sie automatisch, sobald ihre Arbeitsmittel frei sind. Die Dauerprüfung reserviert ihre Testressourcen je Phase. [Bedienung](../ai-office/README.md#mehrere-aufträge-gleichzeitig)
+
+## 13. Dezember 2026 – Gemeinsame Live-Ansicht im Prüfbüro
+
+- Die Dauerprüfung zeigt die Browserbilder aller gestarteten Arbeitsplätze in einer gemeinsamen Ansicht. Jede Sitzung kann einzeln geöffnet werden. [Bedienung](../ai-office/README.md#automatische-dauerprüfung)
+
+## 13. Dezember 2026 – Team-Browser in der Airmius-Dauerprüfung
+
+- Nach dem lokalen Web-Build startet die Dauerprüfung bis zu zwölf interaktive Browserprüfungen parallel. Jeder Arbeitsplatz hat eine eigene Live-Ansicht und einen Nachweis im gemeinsamen Prüfauftrag. [Testplan](TEST_PLAN.md#laufende-prüfung-im-ai-office)
+
+## 13. Dezember 2026 – Parallele Webprüfungen im AI Office
+
+- Ein Teamlauf startet bis zu zwölf getrennte Chromium-Sitzungen. Das Büro zeigt pro Arbeitsplatz laufende Schritte, Browserbilder und den letzten Prüfnachweis. [Testplan](TEST_PLAN.md#paralleler-browserlauf-im-ai-office)
+
+## 13. Dezember 2026 – Sichtbare Airmius-Prüfungen im AI Office
+
+- Der Prüfkatalog zeigt alle 490 Fälle der Webabnahme. Sieben Fälle sind mit startbaren Profilen verknüpft.
+- Laufende Browserprüfungen zeigen Schritte und Aufnahmen pro Mitarbeiter. Ein sichtbares lokales Chromium-Fenster kann für Einzelprüfungen aktiviert werden.
+- Ein gemeinsamer API-Prüflauf deckt 300 Sportler in fünf Vereinen, fünf Trainer und drei getrennte Sponsororganisationen ab. [Testplan](TEST_PLAN.md#rollenübergreifende-qa-wellen)
+
+## 13. Dezember 2026 – Airmius-Dauerprüfung im AI Office
+
+- Das Büro startet wiederkehrende Sportler-, Vereins- und Sponsorprüfungen und legt Folgeaufträge für offene Ergebnisse an.
+- Die gemeinsame Funktionsprüfung nutzt den Sportartenkatalog und prüft je Eintrag Vereinsaufnahme, Team, Training und Sponsoring mit getrennten Testkonten. [Testplan](TEST_PLAN.md#laufende-prüfung-im-ai-office)
+
 ## 13. Dezember 2026 – Flutter-Analyse
 
 - Unbenutzten Material-Import aus dem lokalen Onboarding-Test entfernt. [Testergebnisse](TEST_RESULTS.md#13-dezember-2026--flutter-analyse-nach-dem-main-push)
@@ -323,3 +354,77 @@ Seite 29 der Canva-Bedienungsanleitung zeigt jetzt den Feedbackbereich eines syn
 ## 12. Dezember 2026 – Profilseite im Rollenwegweiser
 
 Die inzwischen vorhandene Seite 30 der Canva-Bedienungsanleitung behandelt Profilbearbeitung und Profilsichtbarkeit. Seite 24 verweist unter „Für alle“ nun darauf. Der gespeicherte Text beider Seiten und das Layout des Wegweisers wurden abgeglichen. Die weitergehenden Profil- und Privatsphärefunktionen wurden in diesem Durchlauf nicht erneut getestet.
+
+
+## 13. Dezember 2026 – KI-Team im Projektauftrag
+
+Unter **Neuer Auftrag → Ganzes KI-Team einsetzen** plant jede aktive Fachkraft mit eigenen Anweisungen und bis zu acht dauerhaft gespeicherten Merksätzen. Die Projektleitung erhält Vorschläge und Prüfstatus. Für Entwicklung gelten weiterhin Quellfreigabe, Diff-Prüfung und lokale Übernahme.
+
+
+## 13. Dezember 2026 – Autonome Auswertung und Prüferfahrung
+
+Unter **Aufträge & Tests → Automatische Dauerprüfung → Autonomes KI-Team einschalten** beginnt die tägliche Prüfung bei bisher ausgeschalteter Automatik sofort, sonst zum nächsten Termin. AI Office muss laufen. Das Team wiederholt offene Zusatzprofile, wertet Prüfstatus aus und wählt weitere lokale Tests. Die Projektleitung priorisiert die Vorschläge. **KI-Team pausieren** stoppt weitere KI-Aufrufe der Dauerprüfung. Lokale Prüfungen laufen weiter.
+
+
+## 13. Dezember 2026 – Automatische Reparatur mit Nachprüfung
+
+Unter **Aufträge & Tests → Automatische Dauerprüfung → Automatische Fehlerbehebung** zeigt das Büro die erlaubten Dateien je Profil. **Quellübermittlung und lokale Reparaturen erlauben** aktiviert die Bearbeitung bestehender und neuer bestätigter Fehler mit offener Dateiauswahl. Die Testrolle wiederholt das Profil vor der Korrektur. Bei Erfolg endet der Auftrag ohne Änderung. Bei erneut bestätigtem Fehler erstellt die Entwicklung einen lokalen Patch. Nach der Übernahme prüft die Testrolle erneut. Bei Fehlschlag nimmt das Büro den Patch zurück, sofern der Arbeitsstand noch übereinstimmt.
+
+
+## 13. Dezember 2026 – Fortlaufende Praxisrunden
+
+Unter **Aufträge & Tests → Automatische Dauerprüfung → Fortlaufende Praxisrunden starten** wechseln sieben Runden zwischen Vereinsbeitritt, Training, Sponsoring, Ehrenamt, Beiträgen, Familie und Bedienung. Nach Build und Team-Browsern kommen offene Fachprüfungen zuerst. Die tägliche Gesamtprüfung behält ihren Termin. **Weitere Praxisrunden pausieren** lässt den aktiven Lauf enden. Bei laufendem Büro startet die nächste Runde nach etwa einer Minute, nach Blockierung oder Abbruch nach fünf Minuten. Not-Aus pausiert den Betrieb.
+
+
+## 13. Dezember 2026 – Eigene Testfälle und zusätzliche Praxisteams
+
+Die Projektleitung stellt für Praxisrunden zwei bis fünf zusätzliche Paare aus Sportlern und Vereinsleitungen zusammen. Die Personen behalten ihre Anweisungen und ihr Gedächtnis. In jedem Lauf arbeiten sie mit neuen synthetischen Konten, getrennten Sitzungen, Vereinen und Teams. Bis zu 22 Arbeitsplätze laufen parallel. Die KI wertet bis zu drei Fachbeiträge gleichzeitig aus. Danach erhält die Projektleitung die Ergebnisse. Unter **Aufträge & Tests → Automatische Dauerprüfung → Erkundung** stehen die entdeckten Kombinationen aus Rolle, Seite und Bildschirmbreite. **Eigene Testfälle** im Auftrag zeigt die konkreten Nachweise. Die Erkundung folgt sichtbaren internen Links und prüft Darstellung, zugängliche Namen und Reiter. Die KI kann für eine spätere Runde eine Prüfung der Hauptüberschrift, Linknamen oder Bildalternativen einplanen. Die Zähler beziehen sich nur auf erkundete Ziele. Die 490 fachlichen Katalogfälle behalten ihre eigenen Nachweise.
+
+
+## 13.12.2026 · Training und AI Office
+
+Trainingsentwürfe und gespeicherte Einheiten übertragen die Ortszeit als UTC. Zukünftige oder gleichzeitige Einträge verdrängen neue aktuelle Einheiten im Trainer-Cockpit nicht mehr. Nach einem Serverneustart nimmt das Office unterbrochene Aufträge mit derselben ID wieder auf. Ein laufender Einzeltest beginnt erneut. Team und Projektleitung behalten abgeschlossene Prüfungen. Die automatische Reparatur wiederholt vor einem neuen Entwurf die Ausgangsprüfung. Liegt bereits ein Patch vor, prüft das Office den Dateistand und setzt die Nachprüfung ohne erneuten Codex-Aufruf fort. Not-Aus, archivierte Projekte und widerrufene Reparaturfreigaben bleiben gesperrt. Abgebrochene Aufträge starten nicht erneut. Einmalige Quellfreigaben müssen vor einem erneuten Versand bestätigt werden.
+
+
+## 13.12.2026 · Laufende Aufgabenverteilung
+
+Unter **Aufträge & Tests → Automatische Dauerprüfung** aktiviert „Fortlaufende Praxisrunden starten“ die Aufgabenverteilung. Die aktive Projektleitung prüft alle zwei Sekunden, wer passende lokale Testprofile übernehmen kann. Bis zu zwei Zusatzaufträge laufen neben der Runde. Die Vergabe berücksichtigt Rollen, frühere Befunde, reservierte Personen, laufende Prüfungen und gemeinsame Arbeitsmittel. Sichtbar sind die Projektleitung, der zuletzt abgerufene Prüfzeitpunkt und laufende Zusatzaufträge. Die Pause unterbindet neue Zusatzaufträge und lässt begonnene Arbeit auslaufen.
+
+
+## 13.12.2026 · Entwicklung, Nachtest und Aufgabenverteilung
+
+Die Projektleitung reserviert den Checkout nur während der tatsächlichen Prüfphasen. Eine wartende automatische Reparatur erhält zwischen diesen Phasen exklusiven Zugriff. Salvatore verteilt nach erfolgreicher Teamrunde weitere Seiten an freie Browserrollen, einschließlich zusätzlicher Sportler und Vereine, in Gruppen bis zwölf Personen mit getrennten Konten. Pro Person und Runde gibt es höchstens einen solchen Zusatzauftrag. Laufende Prüfungen, belegte Ressourcen, Not-Aus und Pausen haben Vorrang. Offene Entwicklungsaufträge werden nach Rolle und Auslastung verteilt.
+
+Luna kann bestätigte namenlose Schaltflächen in der Bildnavigation von /login lokal korrigieren. Die Regel für AuthVisualSlider.vue sendet keine Quellen. Frühere wegen ungültigem Vorschlag blockierte Fälle dieses Typs werden erneut geprüft. Bei ungültigem Antwortformat anderer automatischer Reparaturen ist nach erneuter Freigabeprüfung ein zweiter Modellaufruf möglich. Bei leerem Entwurf bleibt die Begründung sichtbar. Für Flutter-Teamrollen übernimmt die Sportler-QA den Nachtest. Im Auftragsdetail stehen Übernahme, Rücknahme oder Abschluss ohne Änderung getrennt vom Tokenverbrauch.
+
+
+## 13.12.2026 · Zusatzaufträge während der Entwicklung
+
+Bei laufenden Praxisrunden vergibt die Projektleitung auch während eines automatischen Codex-Entwurfs lokale Prüfaufträge. Ist der Web-Build des Browserprofils erfolgreich, können freie Rollen parallel weitere Seiten erkunden. Die zugewiesene Entwicklung und der zuständige Tester bleiben reserviert. Die Übernahme wartet auf laufende Lesezugriffe. Der Nachtest prüft den neuen Stand, bevor weitere Änderungen zugelassen werden.
+
+
+## 13.12.2026 · Verbesserungen nach bestandenen Tests
+
+Unter **Aufträge & Tests → Automatische Dauerprüfung → Verbesserungen nach bestandenen Prüfungen** ist eine separate Freigabe verfügbar. Bei laufenden Praxisrunden und aktiver Fehlerbehebung vergibt die Projektleitung auch nach bestandenen Fachprüfungen einen Verbesserungsauftrag. Web, App und Backend wechseln sich ab. Ein Teamvorschlag kann die Prüfung ergänzen. Die bisherige Fehlerbehebung behält Vorrang. Eine andere Rolle prüft denselben Ablauf vor und nach der Änderung. Das Ergebnis, der Diff und eine mögliche Rücknahme stehen im Auftrag. Ohne klaren Nutzen bleibt der Code unverändert. Die Arbeit läuft weiter, solange der Server läuft und der Betrieb freigegeben ist.
+
+
+## 13.12.2026 · Anmeldung, Teamrollen und Sponsoring
+
+Die Anmeldung verknüpft Hinweise zu E-Mail und Passwort mit den Formularfeldern für Screenreader. Die Flutter-Ansicht liest das Ablaufdatum eines Rollenangebots einmal ein und kann nicht lesbare Werte unverändert anzeigen. Die Liste offener Sponsoring-Anfragen lädt nur die für Liste und Sponsorzuordnung benötigten Felder. Die Detailansicht und Zugriffsprüfungen bleiben erhalten.
+
+## 13.12.2026 · Entwicklungsfortschritt im AI Office
+
+Neue Registerkarte mit Tages-, Sieben- und Dreißigtagebilanz, Gesamtverlauf, Teamstatus, Rücknahmen, Bildvergleich, Diff und Testbericht. Die Projektleitung erkennt laufende Tests ohne lokale Übernahme nach zwei Stunden und vergibt unter den bestehenden Freigaben begrenzte Zusatzaufträge. Die Serveränderung erfordert einen Neustart.
+
+### 13.12.2026 – Öffentliche Testdaten
+
+ClubsTeamsUsersSeeder, FeedChatSeeder und MarketplaceDemoSeeder laufen nur in local und testing. Bestehende Einträge bleiben zunächst unverändert. Nach freigegebenem Deployment zeigt php artisan airmius:hide-public-test-data Kandidaten an. Vor der Anwendung Ziel, Eigentümer, Buchungen, Teilnehmer und ursprüngliche Werte prüfen und sichern. Nur ausdrücklich freigegebene Schlüssel einzeln mit --apply=Tabelle/ID angeben. Bei abweichenden Treffern wird die gesamte Auswahl abgelehnt. Vereine werden ausgelistet, Artikel und Produkte auf Entwurf gesetzt, Termine privat geschaltet. Die direkte Änderung versendet keine Nachrichten. Bei Terminen ohne Team vorab die Bearbeitbarkeit klären, da der EventController für private Termine ein Team verlangt. Anschließend Listen, Suche, Detailseiten und Sitemap nach Cacheablauf anonym nachprüfen. Rücknahme anhand der gesicherten Einzelwerte.
+### 13.12.2026 – Eingeloggte Suche und sichtbare Bedienelemente
+
+Die globale Suche berücksichtigt jetzt Sportarten in Vereins- und Teamdatensätzen und löst die Synonyme Fußball, Fussball und Soccer auf. Der Marketplace-Button „Entdecken“ erhält auf mobilen Promo-Karten einen kontrastreichen grünen Hintergrund. Die Cookie-Einstellungs-Schaltfläche sitzt auf kleinen Bildschirmen mit größerem Abstand über der unteren Navigation.
+### 13.12.2026 – Freigegebene Profildaten bei Jobbewerbungen
+
+Die Recruiting-Pipeline zeigt bei einer Bewerbung jetzt die vom Bewerber ausdrücklich freigegebenen Sportarten und Erfahrungsstufen an. Ohne gesetzte Profilfreigabe bleibt die Anzeige verborgen. Die bestehende serverseitige Prüfung und Einwilligung bleiben maßgeblich.
+### 13.12.2026 – Benachrichtigung bei neuer Jobbewerbung
+
+Bei einer neuen Bewerbung erhalten der Vereinsinhaber und die Vereinsadministratoren jetzt eine ungelesene Airmius-Benachrichtigung mit direktem Link zur Recruiting-Pipeline. Der Bewerbungsvorgang versendet dafür keine E-Mail. Die Empfänger bleiben auf den betroffenen Verein begrenzt.

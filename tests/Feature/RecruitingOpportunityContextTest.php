@@ -49,6 +49,13 @@ class RecruitingOpportunityContextTest extends TestCase
             'allow_in_app_contact' => true,
         ])->assertCreated();
 
+        Notification::assertNothingSent();
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $owner->id,
+            'type' => 'recruiting.application_received',
+            'read' => false,
+        ]);
+
         $interest = OrganizationJobInterest::query()->firstOrFail();
         $this->assertSame($candidate->id, $interest->user_id);
         $this->assertSame(['sports', 'experience'], $interest->shared_profile_fields);

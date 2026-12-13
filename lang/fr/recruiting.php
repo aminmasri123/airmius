@@ -22,6 +22,8 @@ return [
         'description' => 'Chat de candidature protégé. Partage uniquement les informations nécessaires à cette procédure.',
     ],
     'notifications' => [
+        'application_received_title' => 'Nouvelle candidature reçue',
+        'application_received_body' => ':name a postulé à « :title ».',
         'chat_title' => 'Chat de candidature ouvert',
         'chat_body' => 'Le club a démarré un chat au sujet de ta candidature pour « :title ».',
         'offer_title' => 'Une offre pour ta candidature',

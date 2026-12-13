@@ -22,6 +22,8 @@ return [
         'description' => 'Geschützter Chat zur Bewerbung. Teile nur Informationen, die für das Verfahren notwendig sind.',
     ],
     'notifications' => [
+        'application_received_title' => 'Neue Bewerbung eingegangen',
+        'application_received_body' => ':name hat sich für „:title“ beworben.',
         'chat_title' => 'Bewerbungs-Chat geöffnet',
         'chat_body' => 'Der Verein hat einen Chat zu deiner Bewerbung für „:title“ gestartet.',
         'offer_title' => 'Angebot zu deiner Bewerbung',

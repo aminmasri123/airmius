@@ -1,5 +1,53 @@
 # Airmius – Testergebnisse
 
+## 13. Dezember 2026 – Entwicklungszuweisung im AI Office
+
+Im lokalen Arbeitsbaum auf Basis `724dd6ff7` mit Windows 11, Node 26.13.1, PHP 8.4.28 und Playwright 1.66.0 bestanden der Office-Build und `node --test --test-concurrency=1 test/office.test.mjs test/airmius-team.test.mjs` mit **24 von 24 Tests**. Die Regression prüfte automatische Entwicklungszuweisung, deduplizierte Testbefunde, fehlende Funktionen, widerrufbare Quellfreigaben, Diff-Ansicht und Übernahme samt Folgetest im isolierten Checkout. Die Vorschläge verwendeten einen lokalen Anbieteradapter. Ein echtes Playwright-Protokoll bestätigte die Unterscheidung wiederholter Sollabweichungen und technischer Setup-Fehler. T48-01 bestand mit **60 Assertions**. Das Flutter-Teamrollenprofil bestand mit strukturiertem Protokoll. [Office-Testprotokoll](../ai-office/TESTING.md#automatische-entwicklungszuweisung--13-dezember-2026)
+
+T37-10 scheiterte im aktualisierten lokalen Büro auf Desktop, Tablet und Smartphone auch nach Wiederholung, weil der Test den Link zum Trainingsprotokoll unter „Offenes Feedback“ nicht fand. Aus den drei Nachweisen entstand automatisch ein einzelner Entwicklungsauftrag für Luna. Für den Vorschlag sind Dateiauswahl und Quellfreigabe offen. [Aktueller Befund](KNOWN_BUGS.md#t37-10-trainingsprotokoll-fehlt-im-offenen-trainerfeedback)
+
+## 13. Dezember 2026 – Parallele Auftragssteuerung im AI Office
+
+Windows 11, Node 26.13.1, PHP 8.4.28 und Playwright 1.66.0. Lokaler Arbeitsbaum auf Basis von `724dd6ff7`. In `ai-office` bestanden `npm run build` und `node --test --test-concurrency=1 test/office.test.mjs test/airmius-team.test.mjs` mit **23 von 23 Tests**. Die Regression prüfte sichtbare Wartegründe, parallele Aufträge, das Limit von drei Ausführungen, automatischen Start, Phasenwechsel, Abbruch, Not-Aus und den Wiederanlauf der Warteschlange. Die beiden Teamtests bestätigten jeweils zwölf echte Chromium-Sitzungen. [Office-Testprotokoll](../ai-office/TESTING.md#parallele-aufträge--13-dezember-2026)
+
+Im lokalen Büro lief T48-01 als Serverprüfung mit SQLite im Speicher parallel zur responsiven Trainingsansicht. Eine zweite Browserprüfung wartete wegen derselben Browser-Testinstanz und startete danach automatisch. Beide Browserprofile bestanden jeweils auf Desktop, Tablet und Smartphone, und T48-01 bestand. Nach dem Neustart waren alle drei Aufträge im Verlauf erreichbar. Alle verwendeten Fachkonten waren synthetisch. Der gesamte Prüfkatalog, externe Dienste und native Testgeräte wurden in diesem Auftrag nicht erneut geprüft.
+
+## 13. Dezember 2026 – Zwölf Browserbilder in einer Übersicht
+
+Windows 11, lokaler Arbeitsbaum auf Basis `724dd6ff7`, Node 26.13.1, PHP 8.4.28 und Playwright 1.66.0. Der Web-Build und die kombinierte Office- und Airmius-Team-Suite bestanden mit **19 von 19 Tests**. Der Browsertest prüfte zwölf Kacheln im selben Dauerprüfauftrag, mehrere Live-Bilder, einen separaten Tab für Amelia und die direkte Übersicht bei 390 Pixeln. Teamprüfungen liefen gegen eine isolierte lokale SQLite-Instanz mit synthetischen Konten. [Office-Testprotokoll](../ai-office/TESTING.md#gemeinsame-live-browseransicht--13-dezember-2026)
+
+Der neu gestartete Dauerprüfauftrag `e06423a9-10be-4108-b138-131574c4c957` im lokalen Prüfbüro zeigte **zwölf gleichzeitig aktive Sitzungen** im Raster. **Alle zwölf Browserprüfungen bestanden**. Die ergänzenden Fachprüfungen liefen beim Ende dieser Abnahme weiter.
+
+## 13. Dezember 2026 – Parallele Browserphase der Dauerprüfung
+
+Arbeitsbaum auf Basis von `724dd6ff7`, Windows 11, Node 26.13.1, PHP 8.4.28 und Playwright 1.66.0. Der Office-Build und `node --test --test-concurrency=1 test/airmius-team.test.mjs test/office.test.mjs` bestanden mit **19 von 19 Tests**. Der Start über die Dauerprüfung öffnete **zwölf gleichzeitig aktive Chromium-Sitzungen**, alle zwölf Browserprüfungen bestanden. Amelias Live-Browser war im eigenen Tab erreichbar. Ein lokaler Testadapter lieferte die Ergebnisse der ergänzenden Fachprofile im selben Auftrag und bestätigte die Wiederholung zum gespeicherten Termin. [Office-Testprotokoll](../ai-office/TESTING.md#team-browser-in-der-dauerprüfung--13-dezember-2026)
+
+Im bestehenden Prüfbüro wurde der reale Dauerprüfauftrag `977f7a4f-7d5a-4ae2-a6c4-0292bd3371f4` gestartet. Er bestand nach dem Web-Build in der parallelen Phase mit **zwölf gleichzeitig aktiven Sitzungen und zwölf bestandenen Browserprüfungen**. Die weiteren Fachprofile starteten anschließend und waren beim Ende dieser Abnahme noch aktiv.
+
+## 13. Dezember 2026 – Zwölf parallele Browserprüfungen
+
+Windows 11, Arbeitsbaum auf Basis von `724dd6ff7`, Node 26.13.1, PHP 8.4.28 und Playwright 1.66.0. `node --test test/airmius-team.test.mjs` bestätigte zwölf gleichzeitig aktive und **zwölf bestandene Airmius-Webprüfungen**. Die Abnahme las mehrere Live-Bilder aus getrennten Browser-Sitzungen, öffnete einen separaten Tab für Amelia, prüfte die Bildschirmbreite von 390 Pixeln und bestätigte zwölf gespeicherte Nachweise. Der Not-Aus brach den zweiten lokalen Teamlauf bereits während der Vorbereitung ab. Die bestehende Office-Regression bestand **17 von 17 Fällen**. Die Einzelprüfung für Gastweiterleitung, Cookie-Dialog und Passwort-Link bestand zusätzlich auf der bisherigen Browser-QA. [Office-Testprotokoll](../ai-office/TESTING.md#zwölf-parallele-browserprüfungen--13-dezember-2026)
+
+Die parallele QA verwendete eine separate SQLite-Datei, synthetische Konten und eigene Chromium-Kontexte. Native Geräte, externe Zustellung, produktive Daten und die parallele Ausführung aller 490 Katalogfälle waren außerhalb dieser Abnahme.
+
+Der anschließende Lauf im vorhandenen lokalen Prüfbüro `5615b732-7e3a-4ebe-b603-4dab6d83a1d5` bestätigte ebenfalls **zwölf gleichzeitig aktive und zwölf bestandene Prüfungen**. Amelias Ansicht zeigte während des Laufs die Anmeldung im eigenen Browserkontext.
+
+## 13. Dezember 2026 – Sichtbare QA im AI Office
+
+Arbeitsbaum auf Basis von `724dd6ff7`, Windows 11, Node 26.13.1, PHP 8.4.28 und Playwright 1.66.0. Der lokale Office-Build und **17 Office-Regressionstests** bestanden. Die neue Katalogprüfung bestätigte 490 Einträge in 48 Kapiteln sowie den Start eines verknüpften Falls aus der Oberfläche. Der echte Sponsoring-Test im sichtbaren Chromium-Fenster bestand auf drei Bildschirmgrößen. Alle neun Browserbilder gehörten zum ausgeführten Fall, das erste Bild war im Büro bereits vor dem Ende des Profils sichtbar. [Office-Testprotokoll](../ai-office/TESTING.md#prüfkatalog-und-sichtbarer-airmius-browser--13-dezember-2026)
+
+Das PHP-Profil `tests/Office/OfficeTeamPopulationTest.php` bestand mit **1 Test und 676 Assertions**. Alle 313 synthetischen Konten wurden in SQLite im Speicher erzeugt. Fünf Trainer legten private Trainings an, 300 Sportler antworteten und drei Vereine entschieden über Anfragen getrennter Sponsoren. Die Vergleiche prüften Teilnehmerzahlen, Wiederholung einer Antwort und verweigerte Zugriffe. Das separate Finanzprofil zu T48-01 bestand mit **1 Test und 60 Assertions**.
+
+Der gemeinsame Lauf `node node_modules/@playwright/test/cli.js test` für `airmius.spec.mjs`, `pdf-qa-onboarding.spec.mjs`, `pdf-qa-training.spec.mjs`, `pdf-qa-community.spec.mjs` und `pdf-qa-billing.spec.mjs` filterte per `--grep` auf T01-05, T03-08, T37-01, T37-10, T48-01, T48-02 und T48-03. **33 von 33 Browserprüfungen** bestanden in 10,5 Minuten auf Desktop, Tablet und Smartphone. SQLite, Anmeldedaten, Verifizierungsmail und Finanzvorgänge kamen aus der lokalen Browser-QA. Die Testdateien schrieben Nachweise unter `tmp/browser-qa/catalog-verification`.
+
+Webprüfmatrix vollständig eingelesen. Die übrigen 483 Fälle, Browser-Logins für sämtliche 313 Konten, physische Geräte, echte Provider und Parallelbelastung wurden hier nicht ausgeführt. [Testplan](TEST_PLAN.md#rollenübergreifende-qa-wellen)
+
+## 13. Dezember 2026 – Automatische Dauerprüfung für Airmius
+
+Windows 11, Arbeitsbaum auf Basis von `724dd6ff7`. Die Desktop-, Tablet- und Smartphone-Steuerung des AI Office und die Terminverwaltung bestanden in `npm.cmd test` (**16 von 16**). Der Laravel-Einzellauf für Fußball prüfte mit PHP 8.3.36 und SQLite im Speicher alle gemeinsamen Rollenübergänge bis zur Sponsorentscheidung (**1 Test, 44 Assertions**). Physische Geräte, echte Provider und sportartspezifische Regeln waren außerhalb dieses Prüfumfangs. [Befehle und Umfang](../ai-office/TESTING.md#automatische-dauerprüfung--13-dezember-2026)
+
+Ein echter Dauerprüfauftrag in einer eigenen Arbeitskopie beendete alle elf Profile mit **163 bestandenen Nachweisen**. Der gemeinsame Sportler-, Vereins- und Sponsorablauf bestand für **alle 136 Sportarten** aus dem Repository-Katalog. Die Projektleitung legte drei Folgeaufträge für native Geräte, disziplinspezifische Regeln und externe Testanbieter an. [Ausführung im AI Office](../ai-office/TESTING.md#automatische-dauerprüfung--13-dezember-2026)
+
 ## 13. Dezember 2026 – Flutter-Analyse nach dem Main-Push
 
 Der GitHub-Workflow für `674a96037` meldete einen unbenutzten Material-Import in `integration_test/local_onboarding_test.dart`. Der Import wurde entfernt. [Android-Workflow](https://github.com/aminmasri123/airmius/actions/runs/49037291672)
@@ -561,3 +609,80 @@ Der erweiterte Playwright-Fall `npx.cmd playwright test tests/Browser/training-f
 ## 12. Dezember 2026 – Feedbackansicht für die Anleitung
 
 Der Desktop-Browsertest `npx.cmd playwright test tests/Browser/training-feedback-handbook.spec.mjs --project=desktop` bestand erneut: **1 Test, 33,2 s Gesamtlauf**. Er speichert vor dem Feedbackversand eine Aufnahme des Trainerformulars unter `tmp/browser-qa/feedback-handbuch.png`; sie zeigt ausschließlich synthetische QA-Daten. Der Test legt dazu Plan, Bericht und Feedback in der isolierten Browser-QA-Datenbank an. Die Aufnahme dient der Illustration, beweist für sich allein keine Rechte oder Zustellung. Weitere Prüfgrenzen stehen im vorangehenden Feedbacktest.
+
+
+## 13. Dezember 2026 – KI-Team im Projektauftrag
+
+Windows, Node 26.13.1, lokaler Arbeitsbaum, isoliertes Testbüro mit SQLite. npm.cmd run build bestanden. node --test --test-concurrency=1 test/agents.test.mjs test/office.test.mjs bestand 24/24 einschließlich Zuweisung, Testauswahl, getrennter Erinnerungen und Übergabe. Nach zusätzlichem Chromium-Test und Korrektur der Tablet-Kopfzeile bestand node --test test/agents.test.mjs 2/2 einschließlich Speichern bei 1440, 768 und 390 Pixeln. Codex und Fachprüfungen im Agententest simuliert. Kein externer Lauf mangels Freigabe zur Übermittlung, keine visuelle KI-Auswertung.
+
+
+## 13. Dezember 2026 – Autonome Auswertung und Prüferfahrung
+
+Windows, Node 26.13.1, lokaler Arbeitsbaum, isolierte SQLite-Testbüros, simulierte Codex- und Fachadapter. npm.cmd run build bestanden. node --test --test-concurrency=1 test/agents.test.mjs test/office.test.mjs bestand 28/28. Nach Ergänzung der Arbeitsplatzhistorie und automatischen Wiederholung bestand node --test test/agents.test.mjs 5/5 inklusive Neustart, Pause, Not-Aus, Wiederholung eines fehlgeschlagenen UI-Profils, getrennter Erinnerungen, relevanter älterer Notiz und Chromium bei 1440, 768 und 390 Pixeln. Kein Live-Codex-Lauf ohne Übermittlungsfreigabe. Kein realer 24-Stunden-Warteversuch.
+
+
+## 13. Dezember 2026 – Automatische Reparatur mit Nachprüfung
+
+Windows, lokaler Arbeitsbaum, Node 26.13.1, Chromium, PHP 8.4.28. npm.cmd run build bestanden. node --test --test-concurrency=1 test/repair.test.mjs test/agents.test.mjs test/office.test.mjs bestand 31/31. Nach Erweiterung der Profilliste, Prüfung der Ergebnisanzahl und Textbefunde bestand node --test test/repair.test.mjs 4/4. Isolierte Git-Arbeitskopien, SQLite und Testadapter für Codex und Fachtests. Übernahme, Rücknahme, nicht reproduzierbarer Fehler sowie Schalter und Dateiliste bei 1440, 768 und 390 Pixeln geprüft. Separat im Airmius-Checkout mit CI=true und synthetischer SQLite-Instanz auf Port 43211 die Playwright-Fälle T37-01 und Teamrollenangebot annehmen aus pdf-qa-onboarding.spec.mjs und team-role-handbook.spec.mjs auf allen drei Bildschirmgrößen ausgeführt. 6/6 bestanden. Keine echte Quellübermittlung und keine Live-Übernahme. Prozessabsturz während der Übernahme nicht getestet.
+
+
+## 13. Dezember 2026 – Fortlaufende Praxisrunden
+
+Windows, lokaler Arbeitsbaum, Node 26.13.1, Chromium, PHP 8.4.28. npm.cmd run build bestanden. node --test --test-concurrency=1 test/rounds.test.mjs test/agents.test.mjs test/repair.test.mjs test/office.test.mjs zunächst 33/35, da die Browseransicht den Pausenknopf verdeckte. Nach Korrektur node --test test/rounds.test.mjs 3/3. Isolierte SQLite-Büros, Testadapter, 1440/768/390 Pixel. Sieben Szenarien, fälliger Termin nach Neustart, Rollen, Not-Aus und Pause. executeAirmiusJob mit team-population und SQLite im Speicher verifizierte 300 Sportler, 5 Vereine, 5 Trainer, 3 Sponsorverantwortliche, Zusagewechsel und fremde Vereinskontexte. Erster Sandbox-Aufruf ohne Zugriff auf Autoloader, dann fehlerhafter Ausgabeadapter nach bestandenem PHPUnit. Wiederholung einschließlich Ergebnisausgabe bestanden, 1 Test mit 736 Assertions. Kein externer KI-Test, kein mehrtägiger Lasttest.
+
+
+## 13. Dezember 2026 – Erkundung und parallele Praxisteams
+
+Windows, Arbeitsbaum mit lokalen Änderungen, Node 26.13.1, PHP 8.4.28 und Chromium. npm.cmd run build, php -l tests/Fixtures/browser_qa.php und git diff --check für geänderte Office-Quellen bestanden. node --test --test-concurrency=1 test/explore.test.mjs test/rounds.test.mjs test/agents.test.mjs test/repair.test.mjs test/office.test.mjs bestand 37/37. Nach Anpassung des Lernstands bei Rücknahme bestanden test/explore.test.mjs und test/repair.test.mjs zusammen 6/6. Lokale Provideradapter, eigene Git-Arbeitskopie, synthetische HTML-Seite, echte Browserinteraktion. Der Adapter lieferte bis zu drei parallele Beiträge und einen Testvorschlag zur Hauptüberschrift. Die folgende Runde erkannte die fehlende Überschrift. Die Entwicklung korrigierte die Testdatei, die Wiederholung bestand und das Gedächtnis enthielt das Ergebnis. Keine externe Codex-Übermittlung im Test.
+
+Im isolierten Browserlauf test/practice-live.test.mjs verwendete die Teamphase Chromium, den lokalen PHP-Server und eigene SQLite-Konten. Die übrigen Fachprofile liefen über einen Adapter. Nach Behebung der doppelten Inhaberzuordnung bestanden alle 22 Basisaufträge. Die erste Erkundung lieferte wegen kurzer Zeitlimits nur sechs Fälle. Nach Anpassung entstanden 50 Fälle. Die Testabnahme der Teamgröße unterscheidet sich vom fachlichen Ergebnis. Die Feed-Reiter meldeten unter Last zunächst Abweichungen. Die isolierte Nachprüfung bei 390 und 768 Pixeln bestand. Die Erkundung berücksichtigt nun auch ausstehende und abgebrochene Anfragen. Keine Messung einer garantierten Beschleunigung, keine vollständige Abnahme aller Funktionen oder nativen Geräte.
+
+Abschließender Lauf mit node --test --test-concurrency=1 test/explore.test.mjs test/practice-live.test.mjs bestand 4/4. 22/22 Basisaufgaben, 474 entdeckte Kombinationen, 50 eigene Fälle mit 46 bestandenen und vier ungeklärten Feed-Tabwechseln unter Last. Zwei weitere Ziele (/ und /club-memberships) ergaben keine eindeutige Erkundung. Die beiden separaten Feed-Prüfungen bestanden. Nach Umstellung des Gesamtstatus für unklare Erkundungen auf offen bestand node --test test/explore.test.mjs 3/3. Kein erneuter Volllauf nach dieser Statusänderung.
+
+
+## 13.12.2026 · AI Office · Wiederanlauf und Projektleitung
+
+Lokaler Arbeitsbaum unter Windows, Node 26, Chromium und getrennte SQLite-Testbüros. In ai-office npm.cmd run build, dann node --test --test-concurrency=1 test/explore.test.mjs test/rounds.test.mjs test/agents.test.mjs test/repair.test.mjs test/office.test.mjs mit lokalem PLAYWRIGHT_BROWSERS_PATH. 44 bestanden, 0 übersprungen. Geprüft wurden laufende und eingereihte Einzelaufträge, Teilabschluss beim Teamabsturz, Not-Aus, ein einzelner Patch mit unterbrochenem Nachtest und anschließend nicht verfügbarem Anbieter, zwei parallele Zusatzaufträge und Pause. Simulierter Codex, synthetischer Git-Checkout. Der echte Entwurf mit externer Quellübermittlung wurde durch die automatische Freigabeprüfung blockiert. Das laufende Benutzerbüro wurde nicht neu gestartet und seine Aufträge nicht manuell umgebucht.
+
+## 13.12.2026 · Training und Trainerfeedback
+
+Windows, Arbeitsbaum, PHP 8.4.28 und PHPUnit 11.5.56, APP_ENV=testing, SQLite :memory:, keine gecachte Konfiguration. vendor/bin/phpunit --do-not-cache-result mit MobileTrainerCockpitApiTest, TrainerCockpitWeeklyControlTest, TrainingPrivacyBoundaryRegressionTest und TrainingLogApiCrudTest aus tests/Feature. 17 bestanden, 215 Assertions. Neue Regression für acht zukünftige und neun gleichzeitige Einheiten.
+
+Der erste Versuch mit lokaler Browserzeit allein scheiterte dreimal an der Wochenzahl. Nach UTC-Umrechnung und Priorisierung fälliger Einträge erfolgreich gebaut mit node node_modules/vite/bin/vite.js build --mode browser-qa --no-emptyOutDir. Playwright mit je einer eigenen synthetischen SQLite-Kopie unter tmp/browser-qa/team, lokalem serve-team auf 127.0.0.1:43981 und einem Worker. tests/Browser/pdf-qa-training.spec.mjs (T37-10, Europe/Paris) und nach Korrektur der Trainingsliste tests/Browser/training-feedback-handbook.spec.mjs jeweils Desktop, Tablet, Smartphone bestanden, insgesamt 6/6. Direkt aufgerufene Profile, kein manuell gesetzter Office-Erfolg. Kein Flutter-UI-Lauf und kein Produktivtest. Keine Altdaten umgerechnet.
+
+
+## 13.12.2026 · Lokale Reparatur der Bildnavigation und parallele Arbeitsverteilung
+
+Windows, lokaler Arbeitsbaum, Node 26, Chromium und isolierte SQLite-Testinstanzen. npm.cmd run build in ai-office erfolgreich. Mit lokalem PLAYWRIGHT_BROWSERS_PATH lief node --test --test-concurrency=1 test/explore.test.mjs test/rounds.test.mjs test/agents.test.mjs test/repair.test.mjs test/office.test.mjs test/practice-live.test.mjs mit 51 bestandenen und 0 übersprungenen Tests. Enthalten sind automatische Übergaben für Web, Backend und App, ungültiges Antwortformat, Wiederanlauf, Rücknahme, Vorrang der Reparatur zwischen Prüfphasen und Zusatzgruppen mit mindestens 18 verschiedenen freien Rollen im simulierten Ablauf. Echte Browser in der Praxisrunde mit fünf Vereinspaaren, 21 Erkundungen und 50 eigenen Prüffällen. Fachwerkzeuge für die Paarprüfung und Modellausgaben für die Entwicklerregression waren simuliert. Kein externer Modelltest, keine produktiven Daten.
+
+Getrennter lokaler Office-Lauf 73cd0f28-5d02-41f2-864b-3b0410c2ca31 mit bestätigtem Befund 3fce58b0 als Ausgangspunkt, lokaler Regel ohne Modell und echtem Git-Checkout. Vite browser-qa und Playwright ui-copy vor und nach der Änderung, je 12 bestanden. Zusätzlich führte Henry den ursprünglichen zugänglichen Namenstest auf /login bei 768 px vor und nach Lunas Vue-Patch aus, 4/11 ohne Namen auf 0/11. Neue Regression tests/Browser/airmius.spec.mjs mit Filter Oberflächentexte der Anmeldung auf isolierter serve-team-Kopie, Desktop, Tablet, Smartphone und DE/EN/FR/AR, 12/12 bestanden. Im separat gestarteten Büro wurden Aufträge & Tests, der Eintrag Code geändert und geprüft sowie Diff ansehen mit Chromium bei 1440, 768 und 390 px kontrolliert. Nach Korrektur des Testselektors auf pre.diff-preview sichtbarer Diff mit aria-label und 0 px Überbreite. Die laufende Office-Datenbank wurde dafür nicht verändert.
+
+## 13.12.2026 · Zusatzaufträge parallel zur Codeerstellung
+
+Windows, Node 26, lokaler Arbeitsbaum, isolierte SQLite-Testinstanzen, Chromium, simulierte Modellantworten. In ai-office mit lokalem PLAYWRIGHT_BROWSERS_PATH node --test --test-concurrency=1 test/explore.test.mjs test/rounds.test.mjs test/agents.test.mjs test/repair.test.mjs test/office.test.mjs. 50 bestanden, keine ausgelassen. Der neue Fall in repair.test.mjs prüft parallele Erkundung durch freie Rollen, zwei weitere Leseaufträge, Ausschluss der reservierten Entwicklerin und des Testers, unveränderte Datei während des Lesens sowie die anschließende Übernahme und Nachprüfung. Fachwerkzeuge für diesen Paralleltest simuliert. Die beiden gesonderten Praxistests mit echten Konten wurden für die letzte Änderung nicht wiederholt. Im laufenden älteren Office bestätigten Maya und Henry die korrigierte Anmeldung bei 1440 px mit je 0 von 11 unbenannten Schaltflächen, Aufträge 72de90 und deef86. Die Aktivierung der neuen Aufgabenverteilung im laufenden Benutzerbüro steht noch aus.
+
+
+## 13.12.2026 · Verbesserungen nach grünen Prüfungen
+
+Lokaler Windows-Arbeitsbaum, Node 26, getrennte Office-Datenbanken, Chromium, PHP 8.4.28 und Flutter. In ai-office npm.cmd run build -- --no-emptyOutDir erfolgreich. Mit lokalem PLAYWRIGHT_BROWSERS_PATH node --test --test-concurrency=1 test/explore.test.mjs test/rounds.test.mjs test/agents.test.mjs test/repair.test.mjs test/office.test.mjs test/improvements.test.mjs ergab 56 bestandene Tests ohne Auslassungen. Der separat hinzugefügte Test mit --test-name-pattern=Verbesserungsfreigabe in test/improvements.test.mjs bestand inklusive Untertest. Er prüft Persistenz und Widerruf in der Oberfläche bei 1440, 768 und 390 px. Modellantworten simuliert, inklusive leerer Empfehlung, fehlgeschlagener Ausgangsprüfung und Rücknahme.
+
+Drei gespeicherte Runden mit bestandenen Profilen in einer getrennten Office-Instanz erneut zur Auftragswahl verwendet. Reale Änderungen im Checkout über die lokalen Regeln ohne externen Modellaufruf. Profil appdev mit Flutter test --no-pub test/team_role_offers_test.dart vor und nach Änderung erfolgreich (e44c8e, Liam und Ethan). Profil ui-copy zweimal je 12 bestandene Browserprüfungen mit Playwright, isolierter SQLite-Kopie und serve-team (ba81f2, Luna und Henry). Profil sponsor-review zweimal mit ClubSponsorPartnershipReviewTest.php und SQLite im Speicher erfolgreich (d8f92d, Backendrolle Leo und Amelia). Alle drei Dateiwerte nach Normalisierung der Zeilenenden mit dem gespeicherten Stand verglichen. Anschließend die erweiterten Prüfungen für Fehlermeldungs-IDs (12/12), ungültiges Ablaufdatum (Flutter erfolgreich) und Sponsoring (1 Test, 51 Assertions) ausgeführt. Die Freigabe wurde im Benutzerbüro gespeichert. Den laufenden Benutzerprozess auf Wunsch nicht neu gestartet. Ein echter externer Verbesserungsaufruf und die nächste Runde im Benutzerbüro sind nicht verifiziert.
+
+## 13.12.2026 · Entwicklungsfortschritt und automatische Aufsicht
+
+Windows, Node 26.13.1, Chromium aus dem übergeordneten playwright-core-Verzeichnis, lokaler Arbeitsstand im Ordner ai-office. npm.cmd run build erfolgreich. Nach gesperrtem lokalen Socket und fehlendem Standardbrowser mit lokalem Testserverzugriff und PLAYWRIGHT_BROWSERS_PATH auf node_modules/playwright-core/.local-browsers des Hauptprojekts wiederholt. node --test --test-concurrency=1 test/office.test.mjs test/progress.test.mjs test/repair.test.mjs test/improvements.test.mjs ergab 48 bestanden, 0 übersprungen. Nach zusätzlicher Aufschlüsselung ohne Änderung, Abfrageoptimierung und Bildvergleichstest erneut gebaut und node --test --test-concurrency=1 test/progress.test.mjs test/repair.test.mjs ausgeführt, 14 bestanden, 0 übersprungen.
+
+Isolierte SQLite-Datenbanken, synthetische Testereignisse und lokale Git-Testprojekte. Überprüft wurden die Zwei-Stunden-Schwelle, Testpausen, Freigaben, zwei Projekt-Diffs, Nachtests, Ablehnung bei geänderten Dateien und falschem Hash, erfolgreiche und doppelte Rücknahme, Browseransicht bei 1440, 1024, 768, 390 und 320 Pixeln, Zeitfilter und zwei gespeicherte Testbilder. Kein zweistündiger Echtzeitlauf, keine externe Modellanfrage und kein Neustart des Benutzerbüros. Die Bildanzeige nutzt synthetische Aufnahmen. Das Öffnen einer laufenden Airmius-QA und zusätzliche Aufnahmen in einem echten Fachlauf wurden nicht live geprüft, um den parallelen Betrieb des Benutzerbüros nicht zu beeinflussen. Keine Änderungen an Flutter-Oberflächen.
+
+### 13.12.2026 – Sichtbare Testdaten
+
+Windows, Arbeitsbaum 724dd6ff7, PHP 8.4.28 mit mbstring, pdo_sqlite, sqlite3, openssl und fileinfo, testing mit SQLite :memory: und Array-Cache. php vendor/bin/phpunit tests/Feature/PublicTestDataTest.php tests/Feature/PublicDiscoverySeoTest.php bestand 10 Tests mit 547 Assertions. Demo-Sperre, Vorschau, Namensgleichheit, geänderte Auswahl, Anbieterprodukte, ältere Fussball-Schreibweise, Auslistung, öffentliche Detailseiten, Städte und Sitemap. Nach fehlendem mbstring und Lesefehler im Sandbox-Bootstrap mit Erweiterungen außerhalb der Sandbox ausgeführt. Öffentliche GET-Stichprobe siehe KNOWN_BUGS. Keine produktive Anwendung oder Nachprüfung nach Deployment ohne Freigabe. Keine Layout- oder Flutter-Tests, da nur Seeder und CLI betroffen sind.
+### 13.12.2026 – Such-Synonyme und mobile Sichtbarkeit
+
+Windows, PHP 8.4.28, SQLite `:memory:` und Array-Cache. `php vendor/bin/phpunit tests/Feature/GlobalSearchTest.php` bestand mit **16 Tests und 220 Assertions**. Der neue Fall prüft, dass ein eingeloggter Vereinsnutzer Verein und Team mit `sport_type=fussball` über die Suche `Fußball` findet. Zusätzlich wurden die Marketplace-Promo-Schaltfläche und die Position der Cookie-Einstellungs-Schaltfläche per Codeprüfung angepasst. Kein produktiver Deployment-Lauf.
+### 13.12.2026 – Bewerbungs-Profilfreigabe
+
+`php vendor/bin/phpunit tests/Feature/RecruitingOpportunityContextTest.php` bestand mit **6 Tests und 70 Assertions**. Geprüft wurden Speicherung der Freigabefelder, fehlende Einwilligung, Pipeline-Matching und Datenschutzgrenzen. Die Anzeigeänderung betrifft die Recruiting-Pipeline-Oberfläche. Kein produktiver Datenzugriff.
+### 13.12.2026 – Recruiting-Benachrichtigung
+
+`php vendor/bin/phpunit tests/Feature/RecruitingOpportunityContextTest.php` bestand mit **6 Tests und 72 Assertions**. Der Nachweis prüft, dass beim Eingang einer Bewerbung eine ungelesene `recruiting.application_received`-Benachrichtigung für den Vereinsinhaber angelegt wird und keine E-Mail-Notification versendet wird. Bestehende Zugriffstests bleiben bestanden.
