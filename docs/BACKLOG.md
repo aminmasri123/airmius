@@ -1,5 +1,9 @@
 # Airmius – Backlog
 
+## 13.12.2026 – Airmius Gym Mode
+
+Auf echten Geräten bei gesperrtem Display, App-Neustart, längerer Netzunterbrechung und eingeschaltetem Energiesparmodus prüfen. Ein dauerhaft laufender Hintergrunddienst und der Wechsel eines laufenden Entwurfs zwischen Geräten sind nicht Teil der lokalen Wiederaufnahme.
+
 ## 13.12.2026 – Trainer-Cockpit T15-02
 
 T15-02 mit zwei betreuten Teams und getrenntem Trainerkonto auf Desktop, Tablet, Android und iOS prüfen. Auch RTL, Planwechsel und Feedbackversand abnehmen. Individuell fehlende Protokolle für Teilgruppen gesondert prüfen.

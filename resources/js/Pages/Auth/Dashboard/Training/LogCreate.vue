@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { nextSet, remaining } from '@/Components/Training/gymSession'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
 const energyChoices = [
@@ -399,6 +400,7 @@ const completedGymSetCount = computed(() => form.gym_exercises.reduce(
 const totalEntryDistanceKm = computed(() => form.entries.reduce((total, entry) => total + Number(entry.distance_km || 0), 0))
 const totalEntryMinutes = computed(() => form.entries.reduce((total, entry) => total + Number(entry.duration_minutes || 0), 0))
 const gymVolumeKg = computed(() => form.gym_exercises.reduce((total, exercise) => total + exercise.sets.reduce((setTotal, set) => {
+    if (!set.completed) return setTotal
     const reps = Number(set.reps || 0)
     const weight = Number(set.weight_kg || 0)
 
@@ -926,9 +928,8 @@ const toggleGymSetDone = (exerciseIndex, setIndex) => {
     const set = form.gym_exercises[exerciseIndex].sets[setIndex]
     set.completed = !set.completed
 
-    if (set.completed) {
-        startRestTimer()
-    }
+    if (set.completed && completedGymSetCount.value < gymSetCount.value) startRestTimer()
+    else stopRestTimer()
 }
 
 const setActiveGymSet = (exerciseIndex, setIndex) => {
@@ -950,29 +951,24 @@ const adjustActiveGymSet = (field, delta, step = 1) => {
 }
 
 const nextActiveGymSet = () => {
-    if (!activeGymExercise.value) return
-
-    if (activeGymSetIndex.value < activeGymExercise.value.sets.length - 1) {
-        activeGymSetIndex.value += 1
-        return
-    }
-
-    addGymSet(activeGymExerciseIndex.value)
+    const next = nextSet(form.gym_exercises, activeGymExerciseIndex.value, activeGymSetIndex.value)
+    if (next) setActiveGymSet(...next)
+    return Boolean(next)
 }
 
 const finishActiveGymSet = () => {
     if (!activeGymSet.value) return
-
     activeGymSet.value.completed = true
-    startRestTimer()
-    nextActiveGymSet()
+    if (nextActiveGymSet()) startRestTimer()
+    else stopRestTimer()
 }
 
 const startRestTimer = (seconds = 90) => {
     stopRestTimer()
+    const end = Date.now() + seconds * 1000
     restSeconds.value = seconds
     restInterval = window.setInterval(() => {
-        restSeconds.value -= 1
+        restSeconds.value = remaining(end, Date.now())
         if (restSeconds.value <= 0) {
             stopRestTimer()
         }

@@ -1,5 +1,11 @@
 # Airmius – Funktionen und Geschäftslogik
 
+## 13.12.2026 – Airmius Gym Mode
+
+Unter Mein Sport → Training öffnet Airmius Gym Mode ein freies Training. Im Web gibt es zusätzliche Einstiege bei strukturierten Übungen und Kraft-Einheiten, in Flutter über die Startaktion der Planeinheit. Aus den letzten 30 sichtbaren Logs werden nur eigene, absolvierte Kraftsätze für Wiederholung und Vergleich genutzt. Der Wechsel über die Übungsauswahl behält alle offenen Sätze. Ersetzen tauscht nur die offenen Sätze aus. Maximal 40 Sätze pro Protokoll. Das Volumen zählt abgeschlossene Wiederholungen mal Gewicht. Pausen beziehen sich auf einen absoluten Endzeitpunkt.
+
+Freie Einheiten werden privat gespeichert. Die Flutter-Startaktion eines Plans behält die bisherige Trainerfreigabe. Die Web-Vorschau speichert beim Abschluss privat. Entwürfe sind kontogebunden. Im Web bleibt der Entwurf im gleichen Tab für bis zu 24 Stunden ab Start wiederherstellbar. Flutter nutzt den lokalen Entwurf pro Planeinheit, freie Einheiten belegen Platz 0. Die Aufbewahrung beträgt dort 24 Stunden ab letzter Speicherung. Nach unklarer Übertragung werden Schlüssel und Inhalt für den erneuten Versuch beibehalten. Der Versuch läuft bei geöffnetem Trainingsbildschirm oder nach Wiederaufnahme. Die API weist einen abweichenden Kontoinhaber zurück.
+
 ## 13.12.2026 – Trainer-Cockpit T15-02
 
 Das Trainer-Cockpit unter /trainer-cockpit und in Flutter bietet Team-, Teamsport- und Personenfilter, Datumswahl für Montag bis Sonntag und eine Auswertung für 7, 30 oder 365 Tage mit Vorzeitraum. Balken zeigen Minuten je Woche mit Aktivität. Persönliche Historie bis 30 Einheiten. Die separate Planauswertung behält eigene Filter.

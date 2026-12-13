@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 13.12.2026 – Airmius Gym Mode
+
+Gym Mode in der Web-Trainingsübersicht und in Flutter ergänzt. Freies Training, letzte eigene Kraftsätze, Übungswechsel, Zusatzsätze, Satzpausen und Abschluss mit lokalem Entwurf und wiederholbarer Übertragung. Beim Übungstausch bleiben bereits dokumentierte Sätze erhalten.
+
 ## 13.12.2026 – Trainer-Cockpit T15-02
 
 Trainer-Cockpit in der Sportnavigation, direktes Webfeedback, Filter und Wochenverlauf in Web und App sowie Schnellzugriff zur Planerstellung.

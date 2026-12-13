@@ -11,6 +11,39 @@ class TrainingLogApiCrudTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_gym_retries_store_one_private_log_and_reject_a_changed_account(): void
+    {
+        $user = User::factory()->create();
+        $payload = [
+            'gym_user_id' => $user->id,
+            'title' => 'Airmius Gym',
+            'sport_type' => 'gym',
+            'status' => 'partial',
+            'performed_at' => now()->toIso8601String(),
+            'duration_minutes' => 15,
+            'privacy_scope' => 'private',
+            'entries' => [
+                ['title' => 'Rudern', 'exercise_key' => 'row', 'set_index' => 1, 'sets' => 1,
+                    'tracking_mode' => 'reps', 'weight_kg' => 42.5, 'reps' => 8, 'completed' => true],
+                ['title' => 'Rudern', 'exercise_key' => 'row', 'set_index' => 2, 'sets' => 1,
+                    'tracking_mode' => 'reps', 'completed' => false, 'skip_reason' => 'skipped'],
+            ],
+        ];
+        $headers = ['Idempotency-Key' => 'gym-session-retry'];
+        $this->actingAs($user, 'web');
+        $first = $this->postJson('/api/v1/training/logs', $payload, $headers)
+            ->assertCreated()->assertJsonPath('data.user_id', $user->id)
+            ->assertJsonPath('data.metrics.privacy_scope', 'private')
+            ->assertJsonPath('data.entries.0.metrics.completed', true)
+            ->assertJsonPath('data.entries.1.metrics.skip_reason', 'skipped');
+        $this->postJson('/api/v1/training/logs', $payload, $headers)
+            ->assertCreated()->assertHeader('X-Idempotent-Replay', 'true')
+            ->assertJsonPath('data.id', $first->json('data.id'));
+        Sanctum::actingAs(User::factory()->create());
+        $this->postJson('/api/v1/training/logs', $payload, $headers)->assertUnprocessable();
+        $this->assertDatabaseCount('training_logs', 1);
+    }
+
     public function test_mobile_user_can_create_update_and_delete_own_training_log(): void
     {
         $user = User::factory()->create();

@@ -484,6 +484,12 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                FilledButton.icon(
+                  onPressed: () => openGymMode(context),
+                  icon: const Icon(Icons.fitness_center),
+                  label: const Text('Airmius Gym Mode'),
+                ),
+                const SizedBox(height: 10),
                 _WebParityHeader(
                   workspace: workspace,
                   hasEvents: events.isNotEmpty,

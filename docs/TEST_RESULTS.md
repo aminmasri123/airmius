@@ -1,5 +1,13 @@
 # Airmius – Testergebnisse
 
+## 13.12.2026 – Airmius Gym Mode
+
+Windows, Arbeitsstand auf Basis 8464089ca. Node 26, PHP 8.4 und lokale SQLite-Datenbank. `node --test tests/Frontend/*.test.mjs` bestand mit 203 Tests. `vendor/bin/phpunit tests/Feature/TrainingLogApiCrudTest.php tests/Feature/TrainingPrivacyBoundaryRegressionTest.php` bestand mit temporärem APP_KEY, fünf Tests und 68 Assertions zu gespeicherten Werten, fremdem Konto und mehrfacher Übertragung. Der erste Lauf ohne Testschlüssel scheiterte bei der Verschlüsselung.
+
+`vite build --mode browser-qa` und Playwright für `tests/Browser/gym-mode.spec.mjs` mit Edge über die isolierte QA-Instanz bestanden bei 1440, 768 und 390 Pixeln. Geprüft wurden das freie Training, der Zusatzsatz, Gewicht, Pause, Neuladen, Ersetzen, Verwerfen der ersten Serverantwort, erneutes Senden mit derselben Log-ID und Wiederholen mit zurückgesetzten Sätzen. Der erste Durchlauf fand das Startsymbol im zugänglichen Namen. Der erste Smartphone-Screenshot zeigte einen zu engen Abschlussknopf. Beides korrigiert und erneut geprüft. Die erste Push-Prüfung meldete neun statische Vue-Beschriftungen. Markenname, Kurztitel und Zeitangaben in die Sprachkataloge übernommen.
+
+Flutter unter Windows. `flutter test --no-pub --reporter expanded` bestand mit 960 Tests. `flutter analyze --no-pub --no-fatal-infos` für die geänderten Dart-Dateien ohne Fehler oder Warnungen, zwölf Hinweise. Die drei Tests in `training_live_workout_widget_test.dart` prüfen den Telefon-Screenshot, 320 Pixel mit arabischem Text und Vergrößerung, Wiederherstellung, Restzeit nach Unterbrechung, Übungswechsel, Korrektur von Gewicht und Wiederholungen und stabile Daten bei wiederholtem Senden. Das Flutter-Netz wird im Widget-Test simuliert. Keine physische Geräteprüfung und kein produktiver Logeintrag.
+
 ## 13.12.2026 – Trainer-Cockpit T15-02
 
 T15-02, Arbeitsbaum auf 1487adb59, Windows PHP 8.3 SQLite :memory:. vendor/bin/phpunit --filter "MobileTrainerCockpitApiTest|TrainerCockpitWeeklyControlTest" mit Bootstrap vendor/autoload.php erfolgreich (14 Tests, 165 Assertions inklusive lokalem Sortiertest). Vite-Build und dart analyze der drei geänderten Dateien im Zwischenstand erfolgreich (12 Hinweise). Keine Geräte-, RTL- oder Live-Abnahme.

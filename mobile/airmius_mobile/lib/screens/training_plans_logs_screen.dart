@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../widgets/airmius_form.dart';
 import '../core/exercise_suitability.dart';
 
@@ -247,6 +248,14 @@ class _TrainingPlansLogsScreenState extends State<TrainingPlansLogsScreen> {
       appBar: AppBar(
         title: Text(t('trainingHub.title')),
         actions: [
+          IconButton(
+            tooltip: 'Airmius Gym Mode',
+            icon: const Icon(Icons.fitness_center),
+            onPressed: () async {
+              await openGymMode(context);
+              if (mounted) _reload();
+            },
+          ),
           PopupMenuButton<String>(
             tooltip: t('trainingHub.moreTools'),
             icon: const Icon(Icons.more_vert_rounded),
@@ -1224,40 +1233,13 @@ class _TrainingPlanApiDetailScreenState
     _TrainingPlanItem item, {
     required bool canNotifyTrainer,
   }) async {
-    final userId = AirmiusServicesScope.of(context).authState.user?.id ?? 0;
-    final payload = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(
-        builder: (_) => _LiveWorkoutScreen(
-          item: item,
-          exercises: _workoutExercisesFromPlanItem(item),
-          userId: userId,
-          canNotifyTrainer: canNotifyTrainer,
-        ),
-      ),
+    await _runWorkout(
+      context,
+      item,
+      _workoutExercisesFromPlanItem(item),
+      canNotifyTrainer: canNotifyTrainer,
     );
-    if (payload == null || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      final response = await _client.createTrainingLog(payload);
-      await AirmiusTrainingDraftStore().clear(
-        userId: userId,
-        planItemId: item.id,
-      );
-      final logId = _asInt(_singleData(response)['id']);
-      if (!mounted) return;
-      if (logId > 0) {
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => TrainingLogApiDetailScreen(logId: logId),
-          ),
-        );
-      }
-      _reload();
-    } on AirmiusApiException catch (error) {
-      _message(error.userMessage);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    if (mounted) _reload();
   }
 
   Future<void> _editPlan(_TrainingPlan plan) async {
@@ -4502,7 +4484,11 @@ Widget buildTrainingPlanItemEditorPreview({
 );
 
 @visibleForTesting
-Widget buildTrainingLiveWorkoutPreview() {
+Widget buildTrainingLiveWorkoutPreview({
+  AirmiusTrainingDraftStore? store,
+  Future<int> Function(Map<String, dynamic>, String)? submit,
+  DateTime Function()? now,
+}) {
   final item = _TrainingPlanItem.fromJson({
     'id': -731,
     'title': 'Ganzkörper Kraft',
@@ -4538,8 +4524,138 @@ Widget buildTrainingLiveWorkoutPreview() {
     item: item,
     exercises: _workoutExercisesFromPlanItem(item),
     userId: -731,
-    enablePersistence: false,
+    enablePersistence: store != null,
+    store: store,
+    submit: submit,
+    now: now,
   );
+}
+
+Future<List<List<_WorkoutExerciseDraft>>> _recentWorkouts(
+  AirmiusApiClient client,
+  int userId,
+) async {
+  try {
+    final response = await client.trainingLogs();
+    final history = <List<_WorkoutExerciseDraft>>[];
+    for (final log in _mapList(response['data'])) {
+      if (_asInt(log['user_id']) != userId ||
+          !const ['completed', 'partial'].contains(log['status'])) {
+        continue;
+      }
+      final entries = _mapList(log['entries'])
+          .map(_TrainingLogEntry.fromJson)
+          .where(
+            (e) =>
+                e.completed &&
+                (e.skipReason ?? '').isEmpty &&
+                (e.reps ?? 0) > 0 &&
+                _inferWorkoutMode(e) == 'reps',
+          )
+          .toList();
+      final exercises = _workoutExercisesFromEntries(entries);
+      if (exercises.isNotEmpty && _workoutEntryCount(exercises) <= 40) {
+        history.add(exercises);
+      }
+    }
+    return history;
+  } catch (_) {
+    return [];
+  }
+}
+
+Future<void> openGymMode(BuildContext context) async {
+  final services = AirmiusServicesScope.of(context);
+  final userId = services.authState.user?.id;
+  if (userId == null) return;
+  final client = services.clientForSession(services.authState.session);
+  final t = AirmiusScope.of(context).t;
+  final history = _recentWorkouts(client, userId);
+  final draft = await AirmiusTrainingDraftStore().read(
+    userId: userId,
+    planItemId: 0,
+  );
+  if (!context.mounted) return;
+  final exercises = _mapList(
+    draft?['actual_exercises'],
+  ).map(_WorkoutExerciseDraft.fromLiveDraftJson).toList();
+  if (exercises.isEmpty) {
+    final selection = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _WorkoutReplacementSheet(
+        templates: _builtInWorkoutTemplates(t),
+        heading: t('gym.start'),
+        history: history,
+      ),
+    );
+    if (!context.mounted || selection == null) return;
+    if (selection['repeat'] == true) {
+      exercises.addAll((await history).first);
+    } else if (selection['custom'] == true) {
+      final result = await showDialog<_WorkoutExerciseDraft>(
+        context: context,
+        builder: (_) => const _WorkoutExerciseDialog(),
+      );
+      if (result == null) return;
+      exercises.add(result);
+    } else {
+      exercises.add(_WorkoutExerciseDraft.fromTemplate(selection));
+    }
+  }
+  if (!context.mounted || services.authState.user?.id != userId) return;
+  await _runWorkout(
+    context,
+    const _TrainingPlanItem(id: 0, title: 'Airmius Gym Mode', sportType: 'gym'),
+    exercises,
+    history: history,
+  );
+}
+
+Future<void> _runWorkout(
+  BuildContext context,
+  _TrainingPlanItem item,
+  List<_WorkoutExerciseDraft> exercises, {
+  bool canNotifyTrainer = false,
+  Future<List<List<_WorkoutExerciseDraft>>>? history,
+}) async {
+  final services = AirmiusServicesScope.of(context);
+  final userId = services.authState.user?.id;
+  if (userId == null) return;
+  final client = services.clientForSession(services.authState.session);
+  final id = await Navigator.of(context).push<int>(
+    MaterialPageRoute(
+      builder: (_) => _LiveWorkoutScreen(
+        item: item,
+        exercises: exercises,
+        userId: userId,
+        history: history ?? _recentWorkouts(client, userId),
+        canNotifyTrainer: canNotifyTrainer,
+        submit: (payload, key) async {
+          if (services.authState.user?.id != userId) {
+            throw StateError('Session changed');
+          }
+          final response = await client.createTrainingLog(
+            payload,
+            idempotencyKey: key,
+          );
+          return _asInt(_singleData(response)['id']);
+        },
+      ),
+    ),
+  );
+  if (context.mounted &&
+      id != null &&
+      id > 0 &&
+      services.authState.user?.id == userId) {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TrainingLogApiDetailScreen(logId: id),
+      ),
+    );
+  }
 }
 
 class _LiveSetPosition {
@@ -4555,6 +4671,10 @@ class _LiveWorkoutScreen extends StatefulWidget {
     required this.exercises,
     required this.userId,
     this.enablePersistence = true,
+    this.store,
+    this.now,
+    this.history,
+    this.submit,
     this.canNotifyTrainer = false,
   });
 
@@ -4562,6 +4682,10 @@ class _LiveWorkoutScreen extends StatefulWidget {
   final List<_WorkoutExerciseDraft> exercises;
   final int userId;
   final bool enablePersistence;
+  final AirmiusTrainingDraftStore? store;
+  final DateTime Function()? now;
+  final Future<List<List<_WorkoutExerciseDraft>>>? history;
+  final Future<int> Function(Map<String, dynamic>, String)? submit;
   final bool canNotifyTrainer;
 
   @override
@@ -4582,8 +4706,49 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
   bool _restActive = false;
   bool _readyToFinish = false;
   bool _restoringDraft = true;
-  bool _savingDraft = false;
-  bool _draftSavePending = false;
+  Future<void> _writes = Future.value();
+  bool _closing = false;
+  bool _sending = false;
+  bool _localFailure = false;
+  String? _syncError;
+  String? _requestKey;
+  DateTime? _firstAttempt;
+  bool get _expired =>
+      _firstAttempt != null &&
+      _now.difference(_firstAttempt!) >= const Duration(hours: 23, minutes: 59);
+  Map<String, dynamic>? _pending;
+  Timer? _retry;
+  DateTime? _restUntil;
+  List<_WorkoutExerciseDraft> _history = [];
+
+  double get _volume => _actual
+      .expand((ex) => ex.sets)
+      .where((set) => set.completed)
+      .fold<double>(
+        0,
+        (total, set) =>
+            total +
+            (int.tryParse(set.reps) ?? 0) *
+                (double.tryParse(set.weightKg.replaceAll(',', '.')) ?? 0),
+      );
+
+  void _updateRest() {
+    final until = _restUntil;
+    final seconds = until == null
+        ? 0
+        : (until.difference(_now).inMilliseconds / 1000).ceil();
+    if (seconds <= 0 && _restActive) unawaited(HapticFeedback.mediumImpact());
+    _restActive = seconds > 0;
+    _restRemaining = _restActive ? seconds : 0;
+    if (!_restActive) _restUntil = null;
+  }
+
+  void _setRest(int seconds) {
+    _restActive = false;
+    _restUntil = seconds > 0 ? _now.add(Duration(seconds: seconds)) : null;
+    _updateRest();
+  }
+
   DateTime? _lastSavedAt;
 
   List<_LiveSetPosition> get _positions => [
@@ -4611,7 +4776,8 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
         total + exercise.sets.where((set) => set.completed).length,
   );
 
-  int get _elapsedSeconds => DateTime.now().difference(_startedAt).inSeconds;
+  DateTime get _now => widget.now?.call() ?? DateTime.now();
+  int get _elapsedSeconds => _now.difference(_startedAt).inSeconds;
 
   @override
   void initState() {
@@ -4621,20 +4787,20 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
     _actual = widget.exercises
         .map((exercise) => exercise.forExecution())
         .toList();
-    _draftStore = AirmiusTrainingDraftStore();
-    _startedAt = DateTime.now();
+    _draftStore = widget.store ?? AirmiusTrainingDraftStore();
+    _startedAt = _now;
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() {
-        if (_restActive && _restRemaining > 0) _restRemaining -= 1;
-        if (_restActive && _restRemaining <= 0) _restActive = false;
-      });
+      if (mounted && _pending == null) setState(_updateRest);
+    });
+    widget.history?.then((history) {
+      if (mounted) {
+        setState(() => _history = history.expand((list) => list).toList());
+      }
     });
     if (widget.enablePersistence) {
-      _autosaveTicker = Timer.periodic(
-        const Duration(seconds: 15),
-        (_) => unawaited(_persistDraft()),
-      );
+      _autosaveTicker = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (_pending == null) unawaited(_persistDraft());
+      });
       unawaited(_restoreDraft());
     } else {
       _restoringDraft = false;
@@ -4645,6 +4811,7 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
+    _retry?.cancel();
     _autosaveTicker?.cancel();
     _autosaveDebounce?.cancel();
     super.dispose();
@@ -4652,9 +4819,9 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
+    if (state == AppLifecycleState.resumed) {
+      setState(_updateRest);
+    } else if (_pending == null) {
       unawaited(_persistDraft());
     }
   }
@@ -4679,7 +4846,15 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
           ..addAll(restoredExercises);
         _startedAt =
             DateTime.tryParse('${draft?['started_at'] ?? ''}') ?? _startedAt;
-        _cursor = _nullableInt(draft?['cursor']) ?? 0;
+        _cursor = (_nullableInt(draft?['cursor']) ?? 0).clamp(
+          0,
+          _positions.length - 1,
+        );
+        _restUntil = DateTime.tryParse('${draft?['rest_until'] ?? ''}');
+        _updateRest();
+        _requestKey = draft?['request_key'] as String?;
+        _firstAttempt = DateTime.tryParse('${draft?['first_attempt'] ?? ''}');
+        _pending = draft?['pending'] as Map<String, dynamic>?;
         _lastSavedAt = DateTime.tryParse('${draft?['saved_at'] ?? ''}');
         _readyToFinish = _actual.every(
           (exercise) => exercise.sets.every(
@@ -4689,7 +4864,11 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
       }
       _restoringDraft = false;
     });
-    if (restoredExercises.isNotEmpty) {
+    if (_pending != null && _requestKey != null) {
+      unawaited(_syncWorkout());
+    } else if (restoredExercises.isEmpty) {
+      unawaited(_persistDraft());
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AirmiusScope.of(context).t('liveWorkout.restored')),
@@ -4707,36 +4886,103 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
     );
   }
 
-  Future<void> _persistDraft() async {
-    if (!widget.enablePersistence || _restoringDraft || _actual.isEmpty) return;
-    if (_savingDraft) {
-      _draftSavePending = true;
-      return;
+  Future<void> _persistDraft() {
+    if (_closing ||
+        !widget.enablePersistence ||
+        _restoringDraft ||
+        _actual.isEmpty) {
+      return _writes;
     }
-    _savingDraft = true;
-    try {
-      await _draftStore.write(
+    _writes = _writes.then((_) async {
+      try {
+        await _draftStore.write(
+          userId: widget.userId,
+          planItemId: widget.item.id,
+          payload: {
+            'started_at': _startedAt.toIso8601String(),
+            'cursor': _cursor,
+            'rest_until': _restUntil?.toUtc().toIso8601String(),
+            'request_key': _requestKey,
+            'first_attempt': _firstAttempt?.toUtc().toIso8601String(),
+            'pending': _pending,
+            'actual_exercises': [
+              for (final exercise in _actual) exercise.toLiveDraftPayload(),
+            ],
+          },
+        );
+        if (mounted) {
+          setState(() {
+            _lastSavedAt = DateTime.now();
+            _localFailure = false;
+          });
+        }
+      } catch (_) {
+        if (mounted) setState(() => _localFailure = true);
+      }
+    });
+    return _writes;
+  }
+
+  Future<void> _clearDraft() async {
+    _closing = true;
+    _autosaveDebounce?.cancel();
+    _retry?.cancel();
+    await _writes;
+    if (widget.enablePersistence) {
+      await _draftStore.clear(
         userId: widget.userId,
         planItemId: widget.item.id,
-        payload: {
-          'started_at': _startedAt.toIso8601String(),
-          'cursor': _cursor,
-          'actual_exercises': [
-            for (final exercise in _actual) exercise.toLiveDraftPayload(),
-          ],
-        },
       );
-      if (mounted) setState(() => _lastSavedAt = DateTime.now());
-    } finally {
-      _savingDraft = false;
-      if (_draftSavePending) {
-        _draftSavePending = false;
-        unawaited(_persistDraft());
+    }
+  }
+
+  Future<void> _syncWorkout() async {
+    final payload = _pending;
+    if (!mounted ||
+        _closing ||
+        _sending ||
+        payload == null ||
+        widget.submit == null) {
+      return;
+    }
+    _retry?.cancel();
+    if (_expired) {
+      setState(() => _syncError = 'gym.retryLimit');
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _syncError = null;
+    });
+    try {
+      final id = await widget.submit!(payload, _requestKey!);
+      if (id <= 0) throw StateError('Missing log id');
+      await _clearDraft();
+      if (mounted) Navigator.pop(context, id);
+    } catch (error) {
+      if (!mounted) return;
+      _closing = false;
+      final code = error is AirmiusApiException ? error.statusCode : 0;
+      final retry = code == 0 || code >= 500 || code == 429 || code == 409;
+      setState(() {
+        _sending = false;
+        _syncError = retry && !_localFailure ? 'gym.waiting' : 'gym.failed';
+        if (code == 422) {
+          _pending = null;
+          _requestKey = null;
+        }
+      });
+      if (code == 422) {
+        await _persistDraft();
+      } else if (retry && mounted) {
+        _retry = Timer(const Duration(seconds: 30), _syncWorkout);
       }
     }
   }
 
   Future<void> _confirmExit() async {
+    if (_sending || _closing) return;
+    _retry?.cancel();
     final t = AirmiusScope.of(context).t;
     final choice = await showDialog<String>(
       context: context,
@@ -4760,21 +5006,27 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
         ],
       ),
     );
-    if (!mounted || choice == null || choice == 'continue') return;
-    if (choice == 'discard' && widget.enablePersistence) {
-      await _draftStore.clear(
-        userId: widget.userId,
-        planItemId: widget.item.id,
-      );
-    } else {
+    if (!mounted) return;
+    if (choice == null || choice == 'continue') {
+      if (_pending != null && _syncError == 'gym.waiting') {
+        _retry = Timer(const Duration(seconds: 30), _syncWorkout);
+      }
+      return;
+    }
+    if (choice == 'discard') {
+      await _clearDraft();
+    } else if (_pending == null || _localFailure) {
       await _persistDraft();
+      if (_localFailure) return;
     }
     if (mounted) Navigator.pop(context);
   }
 
   _WorkoutSetDraft? _plannedSet(_LiveSetPosition position) {
-    if (position.exerciseIndex >= _planned.length) return null;
-    final sets = _planned[position.exerciseIndex].sets;
+    final key = _actual[position.exerciseIndex].exerciseKey;
+    final planned = _planned.where((ex) => ex.exerciseKey == key).firstOrNull;
+    if (planned == null) return null;
+    final sets = planned.sets;
     return position.setIndex < sets.length ? sets[position.setIndex] : null;
   }
 
@@ -4816,8 +5068,7 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
     setState(() {
       _readyToFinish = next < 0;
       if (next >= 0) _cursor = next;
-      _restRemaining = restSeconds;
-      _restActive = next >= 0 && restSeconds > 0;
+      _setRest(next >= 0 ? restSeconds : 0);
     });
   }
 
@@ -4827,10 +5078,41 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
     final position = positions[_cursor.clamp(0, positions.length - 1)];
     final set = _actual[position.exerciseIndex].sets[position.setIndex];
     final rest = int.tryParse(set.restSeconds.trim()) ?? 0;
+    if (_actual[position.exerciseIndex].mode == 'reps') {
+      final reps = int.tryParse(set.reps) ?? 0;
+      final kg = set.weightKg.isEmpty
+          ? 0
+          : double.tryParse(set.weightKg.replaceAll(',', '.'));
+      if (reps < 1 ||
+          reps > 10000 ||
+          kg == null ||
+          !kg.isFinite ||
+          kg < 0 ||
+          kg > 2000) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AirmiusScope.of(context).t('gym.invalid'))),
+        );
+        return;
+      }
+    }
+    final exercise = _actual[position.exerciseIndex];
+    if (widget.item.id == 0 && exercise.mode == 'reps') {
+      final original = _plannedSet(position);
+      for (final later in exercise.sets.skip(position.setIndex + 1)) {
+        if (original != null &&
+            !later.completed &&
+            later.skipReason.isEmpty &&
+            later.weightKg == original.weightKg &&
+            later.reps == original.reps) {
+          later.weightKg = set.weightKg;
+          later.reps = set.reps;
+        }
+      }
+    }
     set.completed = true;
     set.skipReason = '';
     _advance(restSeconds: rest);
-    _scheduleDraftSave();
+    unawaited(_persistDraft());
   }
 
   Future<void> _skipSet() async {
@@ -4886,7 +5168,7 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
     }
   }
 
-  Future<void> _replaceExercise() async {
+  Future<void> _replaceExercise({bool add = false}) async {
     final t = AirmiusScope.of(context).t;
     final positions = _positions;
     if (positions.isEmpty) return;
@@ -4897,8 +5179,10 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) =>
-          _WorkoutReplacementSheet(templates: _builtInWorkoutTemplates(t)),
+      builder: (_) => _WorkoutReplacementSheet(
+        templates: _builtInWorkoutTemplates(t),
+        heading: add ? t('gym.add') : null,
+      ),
     );
     if (selection == null || !mounted) return;
 
@@ -4920,14 +5204,36 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
       title: execution.title,
       mode: execution.mode,
       notes: execution.notes,
-      substitutedFor: source.substitutedFor ?? source.exerciseKey,
+      substitutedFor: add ? null : source.substitutedFor ?? source.exerciseKey,
       sets: execution.sets,
     );
+    final kept = source.sets
+        .where((set) => set.completed || set.skipReason.isNotEmpty)
+        .toList();
+    final removed = add ? 0 : source.sets.length - kept.length;
+    if (_workoutEntryCount(_actual) - removed + execution.sets.length > 40) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(t('workout.entryLimit'))));
+      return;
+    }
+    final target = add
+        ? _actual.length
+        : exerciseIndex + (kept.isEmpty ? 0 : 1);
     setState(() {
-      _actual[exerciseIndex] = substituted;
+      if (!add) {
+        if (kept.isEmpty) {
+          _actual.removeAt(exerciseIndex);
+        } else {
+          source.sets
+            ..clear()
+            ..addAll(kept);
+        }
+      }
+      _actual.insert(target, substituted);
       _readyToFinish = false;
     });
-    _moveTo(exerciseIndex, 0);
+    _moveTo(target, 0);
     _scheduleDraftSave();
   }
 
@@ -4954,27 +5260,32 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
   }
 
   Future<void> _finish() async {
+    if (_visitedCount == 0 || _pending != null) return;
     final result = await showModalBottomSheet<_WorkoutCompletionResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
       builder: (_) => _WorkoutCompletionSheet(
+        volume: _volume,
         completedSets: _completedCount,
         totalSets: _workoutEntryCount(_actual),
         canNotifyTrainer: widget.canNotifyTrainer,
       ),
     );
     if (result == null || !mounted) return;
-    await _persistDraft();
-    if (!mounted) return;
+    _autosaveDebounce?.cancel();
     final elapsedMinutes = (_elapsedSeconds + 59) ~/ 60;
     final allCompleted = _actual.every(
       (exercise) => exercise.sets.every((set) => set.completed),
     );
-    Navigator.pop(context, <String, dynamic>{
+    _firstAttempt = _now;
+    _requestKey =
+        'gym-${widget.userId}-${DateTime.now().microsecondsSinceEpoch}';
+    _pending = <String, dynamic>{
+      'gym_user_id': widget.userId,
       'title': widget.item.title,
-      'training_plan_item_id': widget.item.id,
+      if (widget.item.id > 0) 'training_plan_item_id': widget.item.id,
       'sport_type': widget.item.sportType,
       'sport_route_id': widget.item.sportRoute?.id,
       'status': allCompleted ? 'completed' : 'partial',
@@ -4986,14 +5297,21 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
       'intensity': result.rpe <= 3
           ? 'locker'
           : (result.rpe >= 8 ? 'hart' : 'mittel'),
-      'privacy_scope': 'trainer',
+      'privacy_scope': widget.item.id == 0 ? 'private' : 'trainer',
       if (widget.canNotifyTrainer) 'notify_trainer': result.notifyTrainer,
       'notes': result.notes,
       'wellness': {'rpe': result.rpe, 'pain': result.pain},
       'entries': [
-        for (final exercise in _actual) ...exercise.toPayloadEntries(),
+        for (final exercise in _actual)
+          ...exercise.toPayloadEntries().where(
+            (entry) =>
+                entry['completed'] == true || entry['skip_reason'] != null,
+          ),
       ],
-    });
+    };
+    setState(() {});
+    await _persistDraft();
+    await _syncWorkout();
   }
 
   @override
@@ -5019,6 +5337,12 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
     final exercise = _actual[position.exerciseIndex];
     final actualSet = exercise.sets[position.setIndex];
     final plannedSet = _plannedSet(position);
+    final last = _history.where((ex) => ex.title == exercise.title).firstOrNull;
+    final previous = last != null && position.setIndex < last.sets.length
+        ? last.sets[position.setIndex]
+        : null;
+    final pending = _pending != null;
+    final visited = actualSet.completed || actualSet.skipReason.isNotEmpty;
     final accent = Theme.of(context).colorScheme.primary;
 
     return PopScope(
@@ -5037,253 +5361,452 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
           actions: [
             IconButton(
               tooltip: t('liveWorkout.finish'),
-              onPressed: _finish,
+              onPressed: _visitedCount == 0 || pending ? null : _finish,
               icon: const Icon(Icons.flag_outlined),
             ),
           ],
         ),
-        body: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      t('liveWorkout.progress')
-                          .replaceFirst('{done}', '$_visitedCount')
-                          .replaceFirst('{total}', '$total'),
-                      style: const TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                  Text(
-                    _formatWorkoutClock(_elapsedSeconds),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(value: progress, minHeight: 8),
-              const SizedBox(height: 7),
-              Row(
-                children: [
-                  Icon(
-                    Icons.save_outlined,
-                    size: 16,
-                    color: airmiusMutedColor(context),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    t(
-                      _lastSavedAt == null
-                          ? 'liveWorkout.autosaveActive'
-                          : 'liveWorkout.autosaved',
-                    ),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: airmiusMutedColor(context),
-                    ),
-                  ),
-                ],
-              ),
-              if (_restActive) ...[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: accent.withValues(alpha: .28)),
-                  ),
-                  child: Row(
+        body: pending
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.hourglass_bottom_outlined, color: accent),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      if (_sending) const CircularProgressIndicator(),
+                      if (_localFailure) Text(t('gym.noStorage')),
+                      if (_syncError != null) Text(t(_syncError!)),
+                      if (!_sending)
+                        FilledButton.icon(
+                          onPressed: _syncWorkout,
+                          icon: const Icon(Icons.sync),
+                          label: Text(t('gym.retry')),
+                        ),
+                    ],
+                  ),
+                ),
+              )
+            : SafeArea(
+                bottom: false,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t('liveWorkout.progress')
+                                .replaceFirst('{done}', '$_visitedCount')
+                                .replaceFirst('{total}', '$total'),
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                        Text(
+                          _formatWorkoutClock(_elapsedSeconds),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w900),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(value: progress, minHeight: 8),
+                    if (_syncError != null) Text(t(_syncError!)),
+                    if (_localFailure) Text(t('gym.noStorage')),
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.save_outlined,
+                          size: 16,
+                          color: airmiusMutedColor(context),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            t(
+                              _lastSavedAt == null
+                                  ? 'liveWorkout.autosaveActive'
+                                  : 'liveWorkout.autosaved',
+                            ),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: airmiusMutedColor(context)),
+                          ),
+                        ),
+                        if (_volume > 0)
+                          Text(
+                            '${_compactNumber(_volume)} kg',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                      ],
+                    ),
+                    if (_restActive) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: .10),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: accent.withValues(alpha: .28),
+                          ),
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              t('liveWorkout.rest'),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
+                            Icon(
+                              Icons.hourglass_bottom_outlined,
+                              color: accent,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    t('liveWorkout.rest'),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  Text(
+                                    _formatWorkoutClock(_restRemaining),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall
+                                        ?.copyWith(fontWeight: FontWeight.w900),
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              _formatWorkoutClock(_restRemaining),
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.w900),
+                            IconButton.filledTonal(
+                              tooltip: t('liveWorkout.add30'),
+                              onPressed: () {
+                                setState(() => _setRest(_restRemaining + 30));
+                                _scheduleDraftSave();
+                              },
+                              icon: const Icon(Icons.add_alarm_outlined),
                             ),
                           ],
                         ),
                       ),
-                      IconButton.filledTonal(
-                        tooltip: t('liveWorkout.add30'),
-                        onPressed: () => setState(() => _restRemaining += 30),
-                        icon: const Icon(Icons.add_alarm_outlined),
-                      ),
                     ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              Text(
-                t('liveWorkout.exerciseProgress')
-                    .replaceFirst('{current}', '${position.exerciseIndex + 1}')
-                    .replaceFirst('{total}', '${_actual.length}'),
-                style: TextStyle(
-                  color: airmiusMutedColor(context),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      exercise.title,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    tooltip: t('liveWorkout.replaceExercise'),
-                    onPressed: _replaceExercise,
-                    icon: const Icon(Icons.swap_horiz),
-                  ),
-                ],
-              ),
-              if (exercise.substitutedFor != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  t('liveWorkout.replacementActive'),
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-              if (exercise.notes.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(exercise.notes),
-              ],
-              const SizedBox(height: 14),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (
-                      var setIndex = 0;
-                      setIndex < exercise.sets.length;
-                      setIndex++
-                    ) ...[
-                      if (setIndex > 0) const SizedBox(width: 7),
-                      ChoiceChip(
-                        selected: position.setIndex == setIndex,
-                        avatar: Icon(
-                          exercise.sets[setIndex].completed
-                              ? Icons.check_circle
-                              : (exercise.sets[setIndex].skipReason.isNotEmpty
-                                    ? Icons.skip_next
-                                    : Icons.radio_button_unchecked),
-                          size: 18,
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButton<int>(
+                            isExpanded: true,
+                            value: position.exerciseIndex,
+                            items: [
+                              for (int i = 0; i < _actual.length; i++)
+                                DropdownMenuItem(
+                                  value: i,
+                                  child: Text(
+                                    _actual[i].title,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            onChanged: (i) {
+                              if (i == null) return;
+                              final next = _actual[i].sets.indexWhere(
+                                (s) => !s.completed && s.skipReason.isEmpty,
+                              );
+                              _moveTo(i, next < 0 ? 0 : next);
+                            },
+                          ),
                         ),
-                        label: Text('${t('workout.set')} ${setIndex + 1}'),
-                        onSelected: (_) =>
-                            _moveTo(position.exerciseIndex, setIndex),
+                        IconButton(
+                          tooltip: t('gym.add'),
+                          onPressed: () => _replaceExercise(add: true),
+                          icon: const Icon(Icons.add),
+                        ),
+                        if (exercise.sets.any(
+                          (s) => !s.completed && s.skipReason.isEmpty,
+                        ))
+                          IconButton.filledTonal(
+                            tooltip: t('gym.swap'),
+                            onPressed: _replaceExercise,
+                            icon: const Icon(Icons.swap_horiz),
+                          ),
+                      ],
+                    ),
+                    if (exercise.substitutedFor != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        t('liveWorkout.replacementActive'),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerHighest.withValues(alpha: .35),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Theme.of(context).dividerColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _WorkoutComparisonLine(
-                      label: t('workout.planned'),
-                      value: plannedSet == null
-                          ? t('liveWorkout.extraSet')
-                          : _workoutSetSummary(plannedSet, exercise.mode, t),
+                    if (exercise.notes.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(exercise.notes),
+                    ],
+                    const SizedBox(height: 14),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (
+                            var setIndex = 0;
+                            setIndex < exercise.sets.length;
+                            setIndex++
+                          ) ...[
+                            if (setIndex > 0) const SizedBox(width: 7),
+                            ChoiceChip(
+                              selected: position.setIndex == setIndex,
+                              avatar: Icon(
+                                exercise.sets[setIndex].completed
+                                    ? Icons.check_circle
+                                    : (exercise
+                                              .sets[setIndex]
+                                              .skipReason
+                                              .isNotEmpty
+                                          ? Icons.skip_next
+                                          : Icons.radio_button_unchecked),
+                                size: 18,
+                              ),
+                              label: Text(
+                                '${t('workout.set')} ${setIndex + 1}',
+                              ),
+                              onSelected: (_) =>
+                                  _moveTo(position.exerciseIndex, setIndex),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                    const Divider(height: 24),
-                    _WorkoutComparisonLine(
-                      label: t('workout.actual'),
-                      value: _workoutSetSummary(actualSet, exercise.mode, t),
+                    const SizedBox(height: 20),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest
+                            .withValues(alpha: .35),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: Theme.of(context).dividerColor,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (exercise.mode == 'reps') ...[
+                            if (previous != null && !visited)
+                              TextButton(
+                                onPressed: () {
+                                  setState(() {
+                                    actualSet.reps = previous.reps;
+                                    actualSet.weightKg = previous.weightKg;
+                                  });
+                                  _scheduleDraftSave();
+                                },
+                                child: Text(
+                                  "${t('gym.previous')} · ${previous.reps} × ${previous.weightKg.isEmpty ? '0' : previous.weightKg} kg ↵",
+                                ),
+                              ),
+                            _GymStepper(
+                              label: t('workout.repsShort'),
+                              value: actualSet.reps,
+                              step: 1,
+                              min: 1,
+                              max: 10000,
+                              onChange: (value) {
+                                setState(() => actualSet.reps = value);
+                                _scheduleDraftSave();
+                              },
+                            ),
+                            _GymStepper(
+                              label: 'kg',
+                              value: actualSet.weightKg,
+                              step: 2.5,
+                              min: 0,
+                              max: 2000,
+                              onChange: (value) {
+                                setState(() => actualSet.weightKg = value);
+                                _scheduleDraftSave();
+                              },
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          _WorkoutComparisonLine(
+                            label: t('workout.planned'),
+                            value: plannedSet == null
+                                ? t('liveWorkout.extraSet')
+                                : _workoutSetSummary(
+                                    plannedSet,
+                                    exercise.mode,
+                                    t,
+                                  ),
+                          ),
+                          if (exercise.mode != 'reps')
+                            const Divider(height: 24),
+                          if (exercise.mode != 'reps')
+                            _WorkoutComparisonLine(
+                              label: t('workout.actual'),
+                              value: _workoutSetSummary(
+                                actualSet,
+                                exercise.mode,
+                                t,
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _editActualSet,
+                            icon: const Icon(Icons.edit_outlined),
+                            label: Text(t('liveWorkout.editActual')),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: _editActualSet,
-                      icon: const Icon(Icons.edit_outlined),
-                      label: Text(t('liveWorkout.editActual')),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton.icon(
+                            onPressed: visited
+                                ? () {
+                                    setState(() {
+                                      actualSet.completed = false;
+                                      actualSet.skipReason = '';
+                                      _readyToFinish = false;
+                                      _setRest(0);
+                                    });
+                                    _scheduleDraftSave();
+                                  }
+                                : _skipSet,
+                            icon: Icon(
+                              visited ? Icons.undo : Icons.skip_next_outlined,
+                            ),
+                            label: Text(
+                              t(visited ? 'gym.undo' : 'liveWorkout.skipSet'),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: TextButton.icon(
+                            onPressed: _addSet,
+                            icon: const Icon(Icons.add),
+                            label: Text(t('liveWorkout.addSet')),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: _skipSet,
-                      icon: const Icon(Icons.skip_next_outlined),
-                      label: Text(t('liveWorkout.skipSet')),
+        bottomNavigationBar: pending
+            ? null
+            : SafeArea(
+                minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton.icon(
+                  onPressed: _restActive
+                      ? () {
+                          setState(() => _setRest(0));
+                          _scheduleDraftSave();
+                        }
+                      : (_readyToFinish
+                            ? _finish
+                            : (visited && actualSet.completed
+                                  ? () => _advance()
+                                  : _completeSet)),
+                  icon: Icon(
+                    _restActive
+                        ? Icons.skip_next
+                        : (_readyToFinish ? Icons.flag : Icons.check),
+                  ),
+                  label: Text(
+                    t(
+                      _restActive
+                          ? 'liveWorkout.endRest'
+                          : (_readyToFinish
+                                ? 'liveWorkout.finish'
+                                : actualSet.completed
+                                ? 'gym.next'
+                                : 'liveWorkout.completeSet'),
                     ),
                   ),
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: _addSet,
-                      icon: const Icon(Icons.add),
-                      label: Text(t('liveWorkout.addSet')),
-                    ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _GymStepper extends StatelessWidget {
+  const _GymStepper({
+    required this.label,
+    required this.value,
+    required this.step,
+    required this.min,
+    required this.max,
+    required this.onChange,
+  });
+  final String label;
+  final String value;
+  final double step;
+  final int min;
+  final int max;
+  final ValueChanged<String> onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = double.tryParse(value.replaceAll(',', '.')) ?? 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          IconButton.filledTonal(
+            tooltip: '$label −',
+            icon: const Icon(Icons.remove),
+            onPressed: current <= min
+                ? null
+                : () => onChange(
+                    _compactNumber((current - step).clamp(min, max)),
                   ),
-                ],
-              ),
-            ],
           ),
-        ),
-        bottomNavigationBar: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton.icon(
-            onPressed: _restActive
-                ? () => setState(() => _restActive = false)
-                : (_readyToFinish ? _finish : _completeSet),
-            icon: Icon(
-              _restActive
-                  ? Icons.skip_next
-                  : (_readyToFinish ? Icons.flag : Icons.check),
-            ),
-            label: Text(
-              t(
-                _restActive
-                    ? 'liveWorkout.endRest'
-                    : (_readyToFinish
-                          ? 'liveWorkout.finish'
-                          : 'liveWorkout.completeSet'),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${value.isEmpty ? 0 : value} $label',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
           ),
-        ),
+          IconButton.filledTonal(
+            tooltip: '$label +',
+            icon: const Icon(Icons.add),
+            onPressed: current >= max
+                ? null
+                : () => onChange(
+                    _compactNumber((current + step).clamp(min, max)),
+                  ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _WorkoutReplacementSheet extends StatefulWidget {
-  const _WorkoutReplacementSheet({required this.templates});
+  const _WorkoutReplacementSheet({
+    required this.templates,
+    this.heading,
+    this.history,
+  });
+  final String? heading;
+  final Future<List<List<_WorkoutExerciseDraft>>>? history;
 
   final List<Map<String, dynamic>> templates;
 
@@ -5314,7 +5837,7 @@ class _WorkoutReplacementSheetState extends State<_WorkoutReplacementSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: Text(
-              t('liveWorkout.selectReplacement'),
+              widget.heading ?? t('liveWorkout.selectReplacement'),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
@@ -5323,7 +5846,7 @@ class _WorkoutReplacementSheetState extends State<_WorkoutReplacementSheet> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
-              autofocus: true,
+              autofocus: false,
               decoration: InputDecoration(
                 labelText: t('liveWorkout.searchReplacement'),
                 prefixIcon: const Icon(Icons.search),
@@ -5332,10 +5855,25 @@ class _WorkoutReplacementSheetState extends State<_WorkoutReplacementSheet> {
             ),
           ),
           const SizedBox(height: 8),
+          if (widget.history != null)
+            FutureBuilder<List<List<_WorkoutExerciseDraft>>>(
+              future: widget.history,
+              builder: (context, snapshot) => snapshot.data?.isNotEmpty == true
+                  ? ListTile(
+                      leading: const Icon(Icons.replay),
+                      title: Text(t('gym.repeat')),
+                      onTap: () => Navigator.pop(context, <String, dynamic>{
+                        'repeat': true,
+                      }),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ListTile(
             leading: const Icon(Icons.add_circle_outline),
             title: Text(
-              t('liveWorkout.customReplacement'),
+              widget.heading == null
+                  ? t('liveWorkout.customReplacement')
+                  : t('workout.addExercise'),
               style: const TextStyle(fontWeight: FontWeight.w900),
             ),
             onTap: () =>
@@ -5520,11 +6058,13 @@ class _WorkoutCompletionResult {
 
 class _WorkoutCompletionSheet extends StatefulWidget {
   const _WorkoutCompletionSheet({
+    required this.volume,
     required this.completedSets,
     required this.totalSets,
     required this.canNotifyTrainer,
   });
 
+  final double volume;
   final int completedSets;
   final int totalSets;
   final bool canNotifyTrainer;
@@ -5574,6 +6114,8 @@ class _WorkoutCompletionSheetState extends State<_WorkoutCompletionSheet> {
                   .replaceFirst('{total}', '${widget.totalSets}'),
             ),
             const SizedBox(height: 16),
+            if (widget.volume > 0)
+              Text("${t('gym.volume')} · ${_compactNumber(widget.volume)} kg"),
             Text('${t('trainingHub.rpe')}: ${_rpe.round()}/10'),
             Slider(
               value: _rpe,
@@ -8749,6 +9291,11 @@ List<Map<String, dynamic>> _builtInWorkoutTemplates(String Function(String) t) {
   return [
     template('warmup', 'time', sets: 1, duration: 8, rest: 0),
     template('squat', 'reps', sets: 3, reps: 10, rest: 90),
+    for (final key in ['bench', 'row', 'press', 'lift', 'pull'])
+      {
+        ...template('squat', 'reps', sets: 3, reps: 10, rest: 90),
+        'name': t('gym.$key'),
+      },
     template('runIntervals', 'distance', sets: 6, distance: .4, rest: 90),
     template('swimTechnique', 'distance', sets: 8, distance: .05, rest: 30),
     template('bikeTempo', 'time', sets: 4, duration: 5, rest: 120),

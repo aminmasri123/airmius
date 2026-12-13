@@ -3334,8 +3334,15 @@ class AirmiusApiClient {
   Future<AirmiusJson> trainingLog(int logId) =>
       _json('GET', '/api/v1/training/logs/$logId');
 
-  Future<AirmiusJson> createTrainingLog(AirmiusJson body) =>
-      _json('POST', '/api/v1/training/logs', body: body);
+  Future<AirmiusJson> createTrainingLog(
+    AirmiusJson body, {
+    String? idempotencyKey,
+  }) => _json(
+    'POST',
+    '/api/v1/training/logs',
+    body: body,
+    headers: {'Idempotency-Key': ?idempotencyKey},
+  );
 
   Future<AirmiusJson> updateTrainingLog(int logId, AirmiusJson body) =>
       _json('PUT', '/api/v1/training/logs/$logId', body: body);

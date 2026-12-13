@@ -2,11 +2,16 @@
 import AppLayout from "@/Components/Auth/Layouts/AppLayout.vue"
 import TrainingModalStack from "@/Components/Training/TrainingModalStack.vue"
 import { useTrainingWorkspace } from "@/composables/useTrainingWorkspace"
-import { Head, Link } from "@inertiajs/vue3"
+import { computed, ref } from 'vue'
+import gymCopy from '@/Components/Training/gymCopy.json'
+import GymMode from '@/Components/Training/GymMode.vue'
+import { fromPlan } from '@/Components/Training/gymSession'
+import { Head, Link, router } from "@inertiajs/vue3"
 import { useI18n } from 'vue-i18n'
 import trainingWorkspaceCopy from './trainingWorkspaceCopy.json'
 
 defineOptions({ layout: AppLayout })
+const gymMode = ref(null)
 
 const { t, locale, messages } = useI18n()
 const tx = (key, fallback = key, params = {}) => {
@@ -25,6 +30,7 @@ const workspaceLocale = () => {
     const candidate = String(locale.value || 'de').toLowerCase().split(/[-_]/)[0]
     return Object.hasOwn(trainingWorkspaceCopy, candidate) ? candidate : 'de'
 }
+const gymLabels = computed(() => gymCopy[workspaceLocale()] || gymCopy.en)
 const workspaceMessage = (catalog, key) => key
     .split('.')
     .reduce((value, segment) => value && value[segment], catalog)
@@ -246,7 +252,9 @@ const updateDeleteText = (value) => {
     <Head :title="tx('training_workspace.page_title')" />
 
     <div class="space-y-3 pb-24 sm:space-y-4 sm:pb-0">
+        <GymMode v-if="$page.props.auth?.user?.id" :key="$page.props.auth.user.id" ref="gymMode" :owner="Number($page.props.auth.user.id)" @saved="router.reload()" />
         <div v-if="activeTrainingSection !== 'analysis'" class="flex flex-wrap justify-end gap-2">
+            <button type="button" class="me-auto rounded-xl bg-air-blue px-4 py-2 font-semibold text-slate-950" @click="gymMode.open()"><i aria-hidden="true" class="las la-dumbbell"></i> {{ gymLabels.brand }}</button>
             <Link :href="route('auth.training.availability')" class="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ tx('Verfügbarkeit') }}</Link>
             <Link :href="route('auth.training.exercises.index')" class="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ tx('Übungsbibliothek') }}</Link>
         </div>
@@ -277,6 +285,7 @@ const updateDeleteText = (value) => {
                                 <p class="truncate text-sm font-semibold text-primary">{{ nextTrainingItem.title }}</p>
                                 <p class="truncate text-xs text-secondary">{{ nextTrainingItem.plan.title }} · {{ formatDate(nextTrainingItem.scheduled_at) }} {{ formatTime(nextTrainingItem.scheduled_at) }}</p>
                             </div>
+                            <button v-if="fromPlan(nextTrainingItem).length" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-bold text-readable-accent" @click="gymMode.open(nextTrainingItem)">{{ gymLabels.short }}</button>
                             <button type="button" class="hidden rounded-xl border border-success/40 px-3 py-2 text-xs font-semibold text-readable-emerald hover:bg-success/10 sm:inline-flex" @click="documentPlanItem(nextTrainingItem)">
                                 {{ tx('training_workspace.actions.start') }}
                             </button>
@@ -456,6 +465,7 @@ const updateDeleteText = (value) => {
                                     <i class="las la-route me-1"></i>{{ item.sport_route.title }}
                                 </p>
                                 <div class="mt-3 flex flex-wrap gap-2">
+                                    <button v-if="fromPlan(item).length" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-bold text-readable-accent" @click="gymMode.open(item)">{{ gymLabels.short }}</button>
                                     <button type="button" class="rounded-lg border border-success/40 px-3 py-1.5 text-xs font-semibold text-readable-emerald hover:bg-success/10" @click="documentPlanItem(item)">
                                         {{ wc('actions.document') }}
                                     </button>
@@ -579,6 +589,7 @@ const updateDeleteText = (value) => {
                                 </div>
                                 <p class="mt-1 text-xs text-secondary">{{ sportLabel(item.sport_type) }} · {{ formatDuration(item.duration_minutes) }}</p>
                                 <div class="mt-3 flex flex-wrap gap-2 [&>button]:min-h-10 [&>button]:flex-auto">
+                                    <button v-if="fromPlan(item).length" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-bold text-readable-accent" @click="gymMode.open(item)">{{ gymLabels.short }}</button>
                                     <button type="button" class="rounded-md border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-muted" @click="documentPlanItem(item)">
                                         {{ wc('mobile.log') }}
                                     </button>
@@ -884,7 +895,9 @@ const updateDeleteText = (value) => {
                                                 </span>
                                             </div>
 
+                                            <button v-if="!plan.can_write && fromPlan(item).length" type="button" class="mt-2 rounded-lg border border-border px-3 py-2 text-xs font-bold text-readable-accent" @click="gymMode.open(item)">{{ gymLabels.short }}</button>
                                             <div v-if="plan.can_write" class="mt-2 flex flex-wrap gap-2">
+                                                <button v-if="fromPlan(item).length" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-bold text-readable-accent" @click="gymMode.open(item)">{{ gymLabels.short }}</button>
                                                 <button type="button" class="rounded-lg border border-success/40 px-2.5 py-1.5 text-[11px] font-semibold text-readable-emerald hover:bg-success/10" @click="documentPlanItem(item)">
                                                     {{ wc('actions.document') }}
                                                 </button>

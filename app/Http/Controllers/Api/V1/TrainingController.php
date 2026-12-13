@@ -622,6 +622,7 @@ class TrainingController extends Controller
         $teamIds = $request->user()->teams()->pluck('teams.id')->all();
 
         return $request->validate([
+            'gym_user_id' => ['sometimes', 'integer', Rule::in([$request->user()->id])],
             'team_id' => ['nullable', 'integer', Rule::in($teamIds)],
             'training_plan_item_id' => ['nullable', 'integer', 'exists:training_plan_items,id'],
             'sport_route_id' => ['nullable', 'integer'],

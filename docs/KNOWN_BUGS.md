@@ -1,5 +1,9 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 13.12.2026 – Airmius Gym Mode
+
+Behoben im Arbeitsstand auf Basis von 8464089ca. LogCreate.vue und useTrainingLogCreateForm.js kopierten nach dem letzten Satz einen neuen Satz und zählten offene Sätze beim Volumen. Der Flutter-Livebildschirm ersetzte beim Austausch die komplette Übung einschließlich bearbeiteter Sätze. Beide Pausenanzeigen zählten Timer-Aufrufe, wodurch die Anzeige nach Unterbrechungen abweichen konnte.
+
 ## 13.12.2026 – Trainer-Cockpit T15-02
 
 T15-02, Codebefund am 13.12.2026. Die Rollen-Klickanleitung 6.1 nannte das Cockpit, in useAirmiusShellNavigation.js fehlte der direkte Eintrag unter Mein Sport. Eintrag ergänzt, Live-Abnahme offen.

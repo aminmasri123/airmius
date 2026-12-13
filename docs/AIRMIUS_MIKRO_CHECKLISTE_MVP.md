@@ -1,6 +1,8 @@
 # 54 -> 25
 # AIRMIUS Mikro-Checkliste fuer den stabilen MVP
 
+- [x] 13.12.2026 – Gym Mode im Web und in Flutter mit Satzerfassung, Übungstausch, Pausentimer und Wiederaufnahme umgesetzt. Lokale Prüfungen siehe TEST_RESULTS.md.
+
 - [x] 13.12.2026 – Tutor-Studio mit separater Kurserstellung, Entwurfsassistent und berechtigungsgeprüfter Kurskopie im Web.
 
 - [x] 13.12.2026 – Web-Lernraum mit breitem Aufgabenbereich, einklappbarem Kursplan und Navigation zwischen verfügbaren Lektionen umgesetzt. Isolierte Komponentenprüfung siehe TEST_RESULTS.md.
