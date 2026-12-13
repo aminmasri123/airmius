@@ -559,7 +559,7 @@ const updateDeleteText = (value) => {
             </div>
         </section>
 
-        <section v-if="activeTrainingSection === 'week'" role="tabpanel" aria-labelledby="training-section-tab-week" class="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+        <section v-if="activeTrainingSection === 'week'" role="tabpanel" aria-labelledby="training-section-tab-week" class="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <div class="rounded-2xl border border-border bg-card p-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -568,37 +568,37 @@ const updateDeleteText = (value) => {
                     </div>
                     <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-secondary">{{ wc('week.planned_count', { count: plannedThisWeekCount }) }}</span>
                 </div>
-                <div class="mt-4 grid gap-2 md:grid-cols-7">
-                    <div v-for="day in weekDays" :key="day.key" class="min-h-32 rounded-xl border border-border bg-inputBg/40 p-2 transition hover:border-air-blue/50" role="group" :aria-label="wc('week.day_label', { day: formatWeekday(day.date), count: day.items.length })" @dragover.prevent @drop="dropItemOnDay(day)">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ formatWeekday(day.date) }}</p>
-                        <div class="mt-2 space-y-2">
-                            <div v-for="item in day.items.slice(0, 3)" :key="item.id" :draggable="Boolean(item.plan?.can_write)" class="rounded-lg border border-border bg-card p-2" :class="item.plan?.can_write ? 'cursor-grab active:cursor-grabbing' : ''" @dragstart="startDragItem(item)">
-                                <div class="flex items-start justify-between gap-2">
-                                    <p class="line-clamp-2 text-xs font-semibold text-primary">{{ translatedUserText(item.title) }}</p>
-                                    <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" :class="itemStatusClass(item)">{{ itemStatusLabel(item) }}</span>
+                <div class="mt-4 grid grid-cols-1 gap-2">
+                    <div v-for="day in weekDays" :key="day.key" class="grid min-w-0 items-start gap-2 sm:grid-cols-[7rem_minmax(0,1fr)] [overflow-wrap:anywhere] rounded-xl border border-border bg-inputBg/40 p-2 transition hover:border-air-blue/50" role="group" :aria-label="wc('week.day_label', { day: formatWeekday(day.date), count: day.items.length })" @dragover.prevent @drop="dropItemOnDay(day)">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-secondary py-2 px-1">{{ formatWeekday(day.date) }}</p>
+                        <div class="min-w-0 space-y-2">
+                            <div v-for="item in day.items" :key="item.id" :draggable="Boolean(item.plan?.can_write)" class="rounded-lg border border-border bg-card p-2" :class="item.plan?.can_write ? 'cursor-grab active:cursor-grabbing' : ''" @dragstart="startDragItem(item)">
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <p class="text-sm font-semibold text-primary">{{ translatedUserText(item.title) }}</p>
+                                    <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="itemStatusClass(item)">{{ itemStatusLabel(item) }}</span>
                                 </div>
-                                <p class="mt-1 text-[11px] text-secondary">{{ sportLabel(item.sport_type) }} · {{ formatDuration(item.duration_minutes) }}</p>
-                                <div class="mt-2 flex gap-1">
-                                    <button type="button" class="rounded-md border border-border px-2 py-1 text-[11px] font-semibold text-primary hover:bg-muted" @click="documentPlanItem(item)">
+                                <p class="mt-1 text-xs text-secondary">{{ sportLabel(item.sport_type) }} · {{ formatDuration(item.duration_minutes) }}</p>
+                                <div class="mt-3 flex flex-wrap gap-2 [&>button]:min-h-10 [&>button]:flex-auto">
+                                    <button type="button" class="rounded-md border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-muted" @click="documentPlanItem(item)">
                                         {{ wc('mobile.log') }}
                                     </button>
-                                    <button type="button" class="rounded-md border border-border px-2 py-1 text-[11px] font-semibold text-primary hover:bg-muted" @click="openPlanItem(item)">
+                                    <button type="button" class="rounded-md border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-muted" @click="openPlanItem(item)">
                                         {{ wc('actions.details') }}
                                     </button>
-                                    <button type="button" class="rounded-md border border-border px-2 py-1 text-[11px] font-semibold text-primary hover:bg-muted" @click="openModal('item-missed', item.plan, item)">
+                                    <button type="button" class="rounded-md border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-muted" @click="openModal('item-missed', item.plan, item)">
                                         {{ wc('actions.missed') }}
                                     </button>
                                 </div>
-                                <div v-if="item.plan?.can_write" class="mt-1 grid grid-cols-2 gap-1">
-                                    <button type="button" class="rounded-md border border-border px-1.5 py-1 text-[10px] font-semibold text-secondary hover:bg-muted" :aria-label="wc('week.move_previous', { title: item.title })" @click="movePlanItemByDays(item, -1)">
+                                <div v-if="item.plan?.can_write" class="mt-2 grid grid-cols-2 gap-2 [&>button]:min-h-10">
+                                    <button type="button" class="rounded-md border border-border px-1.5 py-1 text-xs font-semibold text-secondary hover:bg-muted" :aria-label="wc('week.move_previous', { title: item.title })" @click="movePlanItemByDays(item, -1)">
                                         {{ wc('week.previous_short') }}
                                     </button>
-                                    <button type="button" class="rounded-md border border-border px-1.5 py-1 text-[10px] font-semibold text-secondary hover:bg-muted" :aria-label="wc('week.move_next', { title: item.title })" @click="movePlanItemByDays(item, 1)">
+                                    <button type="button" class="rounded-md border border-border px-1.5 py-1 text-xs font-semibold text-secondary hover:bg-muted" :aria-label="wc('week.move_next', { title: item.title })" @click="movePlanItemByDays(item, 1)">
                                         {{ wc('week.next_short') }}
                                     </button>
                                 </div>
                             </div>
-                            <p v-if="!day.items.length" class="text-xs text-secondary">{{ wc('week.free') }}</p>
+                            <p v-if="!day.items.length" class="px-2 py-2 text-xs text-secondary">{{ wc('week.free') }}</p>
                         </div>
                     </div>
                 </div>
