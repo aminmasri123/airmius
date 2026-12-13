@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 13.12.2026 – Kurserstellung
+
+Eigene Seite für neue Kurse, vier Schritte für Entwürfe, Vorschau, lokale Zwischenspeicherung der ersten Eingaben, Drag-and-drop für Lektionen und private Kurskopien mit neu zugeordneten Aufgaben und Quizfragen.
+
 ### 13.12.2026 – Web-Lernraum
 
 Nach der Einschreibung stehen Lektion, Medien und Aufgaben im Hauptbereich. Der Kursplan ist einklappbar und auf schmalen Bildschirmen zunächst geschlossen. Vor- und Zurücknavigation überspringt gesperrte Lektionen. Antworten bleiben während eines Lektionswechsels im Arbeitsspeicher. Notizen, Fragen und Bewertungen lassen sich getrennt öffnen.

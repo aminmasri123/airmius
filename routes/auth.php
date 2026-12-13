@@ -274,6 +274,8 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::get('/learning/my-courses', [PublicLearningController::class, 'myCourses'])->name('auth.learning.my-courses.index');
     Route::get('/learning/certificates/{certificate}', [PublicLearningController::class, 'downloadCertificate'])->name('auth.learning.certificates.show');
     Route::get('/learning/studio', [LearningStudioController::class, 'index'])->name('auth.learning.studio.index');
+    Route::get('/learning/studio/create', [LearningStudioController::class, 'create'])->name('auth.learning.studio.create');
+    Route::post('/learning/studio/courses/{course}/duplicate', [LearningStudioController::class, 'duplicate'])->name('auth.learning.studio.courses.duplicate');
     Route::post('/learning/studio/courses', [LearningStudioController::class, 'storeCourse'])->name('auth.learning.studio.courses.store');
     Route::put('/learning/studio/courses/{course}', [LearningStudioController::class, 'updateCourse'])->name('auth.learning.studio.courses.update');
     Route::delete('/learning/studio/courses/{course}', [LearningStudioController::class, 'destroyCourse'])->name('auth.learning.studio.courses.destroy');

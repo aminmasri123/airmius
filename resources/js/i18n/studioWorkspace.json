@@ -5,7 +5,7 @@
     "all": "Alle Status",
     "empty": "Keine passenden Kurse",
     "reset": "Filter zurücksetzen",
-    "new": "Neuer Kurs",
+    "new": "Neuen Kurs erstellen",
     "back": "Zurück",
     "more": "Weitere Kursangaben",
     "stats": "Statistik und Sicherheit",
@@ -19,7 +19,25 @@
     "manage": "Betreuung",
     "publish": "Preis und Veröffentlichung",
     "save": "Gespeichert",
-    "title": "Titel und Beschreibung"
+    "title": "Titel und Beschreibung",
+    "first": "Ersten Kurs erstellen",
+    "steps": [
+      "Grundlagen",
+      "Inhalte",
+      "Einstellungen",
+      "Prüfung"
+    ],
+    "next": "Weiter",
+    "draftNext": "Entwurf speichern und weiter",
+    "draftHint": "Dein Kurs bleibt privat, bis du ihn freigibst.",
+    "local": "In diesem Tab zwischengespeichert",
+    "preview": "Vorschau",
+    "duplicate": "Kurs duplizieren",
+    "copy": "Kopie",
+    "drafts": "Entwürfe",
+    "target": "Zielgruppen, je Zeile eine",
+    "summary": "Kursübersicht",
+    "saveReview": "Speichern und prüfen"
   },
   "en": {
     "studio": "Tutor studio",
@@ -27,7 +45,7 @@
     "all": "All statuses",
     "empty": "No matching courses",
     "reset": "Reset filters",
-    "new": "New course",
+    "new": "Create course",
     "back": "Back",
     "more": "Additional course details",
     "stats": "Analytics and security",
@@ -41,7 +59,25 @@
     "manage": "Support",
     "publish": "Pricing and publication",
     "save": "Saved",
-    "title": "Title and description"
+    "title": "Title and description",
+    "first": "Create your first course",
+    "steps": [
+      "Basics",
+      "Content",
+      "Settings",
+      "Review"
+    ],
+    "next": "Continue",
+    "draftNext": "Save draft and continue",
+    "draftHint": "Your course stays private until you publish it.",
+    "local": "Saved in this tab",
+    "preview": "Preview",
+    "duplicate": "Duplicate course",
+    "copy": "Copy",
+    "drafts": "Drafts",
+    "target": "Target groups, one per line",
+    "summary": "Course overview",
+    "saveReview": "Save and review"
   },
   "fr": {
     "studio": "Studio formateur",
@@ -49,7 +85,7 @@
     "all": "Tous les statuts",
     "empty": "Aucun cours correspondant",
     "reset": "Réinitialiser les filtres",
-    "new": "Nouveau cours",
+    "new": "Créer un cours",
     "back": "Retour",
     "more": "Informations complémentaires",
     "stats": "Statistiques et sécurité",
@@ -63,7 +99,25 @@
     "manage": "Suivi",
     "publish": "Tarif et publication",
     "save": "Enregistré",
-    "title": "Titre et description"
+    "title": "Titre et description",
+    "first": "Créer mon premier cours",
+    "steps": [
+      "Informations",
+      "Contenu",
+      "Paramètres",
+      "Vérification"
+    ],
+    "next": "Continuer",
+    "draftNext": "Enregistrer le brouillon et continuer",
+    "draftHint": "Votre cours reste privé avant publication.",
+    "local": "Enregistré dans cet onglet",
+    "preview": "Aperçu",
+    "duplicate": "Dupliquer le cours",
+    "copy": "Copie",
+    "drafts": "Brouillons",
+    "target": "Publics, un par ligne",
+    "summary": "Aperçu du cours",
+    "saveReview": "Enregistrer et vérifier"
   },
   "ar": {
     "studio": "استوديو المدرّس",
@@ -71,7 +125,7 @@
     "all": "كل الحالات",
     "empty": "لا توجد دورات مطابقة",
     "reset": "إعادة ضبط الفلاتر",
-    "new": "دورة جديدة",
+    "new": "إنشاء دورة جديدة",
     "back": "رجوع",
     "more": "تفاصيل إضافية",
     "stats": "الإحصاءات والأمان",
@@ -85,6 +139,24 @@
     "manage": "المتابعة",
     "publish": "السعر والنشر",
     "save": "تم الحفظ",
-    "title": "العنوان والوصف"
+    "title": "العنوان والوصف",
+    "first": "إنشاء أول دورة",
+    "steps": [
+      "الأساسيات",
+      "المحتوى",
+      "الإعدادات",
+      "المراجعة"
+    ],
+    "next": "متابعة",
+    "draftNext": "حفظ المسودة والمتابعة",
+    "draftHint": "تبقى الدورة خاصة حتى تنشرها.",
+    "local": "تم الحفظ في علامة التبويب هذه",
+    "preview": "معاينة",
+    "duplicate": "نسخ الدورة",
+    "copy": "نسخة",
+    "drafts": "المسودات",
+    "target": "الفئات المستهدفة، واحدة في كل سطر",
+    "summary": "نظرة عامة على الدورة",
+    "saveReview": "حفظ ومراجعة"
   }
 }

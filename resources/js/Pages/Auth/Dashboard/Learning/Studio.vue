@@ -1,4 +1,5 @@
 ﻿<script setup>
+import CourseSteps from '@/Components/Learning/CourseSteps.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, ref, watch, onBeforeUnmount, onMounted, nextTick } from 'vue'
@@ -36,9 +37,8 @@ const deleteLearningContent = target => {
         onFinish: () => { deleting.value = false },
     })
 }
-const newCertificateUploading = ref(false)
 const courseCertificateUploading = ref(false)
-const certificateUploading = computed(() => newCertificateUploading.value || courseCertificateUploading.value)
+const certificateUploading = computed(() => courseCertificateUploading.value)
 const localizationCopy = computed(() => learningContentLocalization[locale.value] || learningContentLocalization.de)
 const lx = (key, values = {}) => Object.entries(values).reduce(
     (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
@@ -63,6 +63,8 @@ const tx = (key, fallback, values = {}) => {
 
 const props = defineProps({
     canCreateCourses: Boolean,
+    createMode: Boolean,
+    canCopyInClub: Boolean,
     creatorLabels: { type: Object, default: () => ({}) },
     courses: { type: Array, default: () => [] },
     selectedCourse: { type: Object, default: null },
@@ -74,7 +76,31 @@ const page = usePage()
 const ui = computed(() => studioCopy[locale.value] || studioCopy.de)
 const search = ref('')
 const statusFilter = ref('')
-const creating = ref(false)
+const creating = ref(props.createMode)
+const detailStep = ref(2)
+const guided = computed(() => props.selectedCourse?.status === 'draft')
+const currentStep = computed(() => activePanel.value === 'details' ? detailStep.value : 1)
+const copyForm = useForm({ title: '' })
+const copying = ref(false)
+function duplicate() {
+    if (copyForm.processing || !props.selectedCourse || (dirty.value && !window.confirm(ui.value.leave))) return
+    copyForm.post(route('auth.learning.studio.courses.duplicate', props.selectedCourse.id), {
+        preserveState: 'errors',
+    })
+}
+function goToStep(index) {
+    if (courseForm.processing || assetUploading.value || certificateUploading.value) return
+    if (index !== 1) detailStep.value = index
+    selectPanel(index === 1 ? 'structure' : 'details')
+}
+const dragged = ref(null)
+function dropLesson(section, target) {
+    const source = dragged.value
+    dragged.value = null
+    if (!source || section.id !== source.section) return
+    const list = [...section.lessons].sort((a,b) => a.position - b.position)
+    moveLesson(section, source.lesson, list.indexOf(target) - list.indexOf(source.lesson))
+}
 const queryParams = computed(() => new URL(page.url, 'https://studio.local').searchParams)
 const inEditor = computed(() => props.selectedCourse && ['course', 'panel', 'submission', 'assignment'].some(key => queryParams.value.has(key)))
 const filteredCourses = computed(() => props.courses.filter(course =>
@@ -120,9 +146,15 @@ function closeCreation() {
     if (newCourseForm.processing || certificateUploading.value || (newCourseForm.isDirty && !window.confirm(ui.value.leave))) return
     newCourseForm.reset()
     newCourseForm.clearErrors()
-    creating.value = false
+    if (props.createMode) {
+        clearDraft()
+        router.get(route('auth.learning.studio.index'))
+    } else creating.value = false
 }
 async function selectPanel(key, target) {
+    if (target && key === 'details') {
+        detailStep.value = ['status', 'public'].includes(target) ? 3 : ['cover', 'description'].includes(target) ? 0 : 2
+    }
     activePanel.value = key
     if (checklist.value) checklist.value.open = false
     await nextTick()
@@ -505,7 +537,7 @@ const filterByLanguage = (language) => {
         preserveState: true,
         preserveScroll: true,
         replace: true,
-        only: ['courses', 'selectedCourse', 'filters'],
+        only: ['courses', 'selectedCourse', 'filters', 'canCopyInClub'],
     })
 }
 
@@ -545,21 +577,79 @@ const startTranslation = (course, targetLocale) => {
     showCreation()
 }
 
+// Only the initial form is cached. Existing courses always use their server state.
+const cached = ref(false)
+const previewCover = ref('')
+function refreshCover() {
+    const url = newCourseForm.cover_image?.trim()
+    previewCover.value = /^https:\/\//i.test(url) ? url : ''
+}
+const draftFields = ['title', 'subtitle', 'category', 'offer_type', 'level', 'language', 'sport_type',
+    'description', 'learning_goals_text', 'target_groups_text', 'cover_image']
+const draftKey = props.createMode && page.props.auth?.user?.id
+    ? 'studio:new:' + page.props.auth.user.id : null
+let restoring = false
+function clearDraft() {
+    if (!draftKey) return
+    try { sessionStorage.removeItem(draftKey) } catch { /* Storage may be disabled. */ }
+    cached.value = false
+}
+onMounted(() => {
+    if (!props.createMode) return
+    newCourseTitleInput.value?.focus()
+    if (!draftKey) return
+    restoring = true
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(draftKey))
+        if (saved?.expires > Date.now()) {
+            for (const field of draftFields) {
+                if (typeof saved.fields[field] === 'string') newCourseForm[field] = saved.fields[field]
+            }
+            refreshCover()
+            cached.value = true
+        } else clearDraft()
+    } catch { clearDraft() }
+    finally { restoring = false }
+})
+watch(() => draftFields.map(field => newCourseForm[field]), () => {
+    if (restoring || !draftKey || !creating.value) return
+    const fields = Object.fromEntries(draftFields.map(field => [field, newCourseForm[field]]))
+    try {
+        sessionStorage.setItem(draftKey, JSON.stringify({ fields, expires: Date.now() + 86400000 }))
+        cached.value = true
+    } catch { cached.value = false }
+}, { flush: 'sync' })
+
 const createCourse = () => {
-    if (certificateUploading.value) return
+    if (newCourseForm.processing || certificateUploading.value) return
     newCourseForm
         .transform(() => payloadWithPrice(newCourseForm))
         .post(route('auth.learning.studio.courses.store'), {
             preserveScroll: false,
-            onSuccess: () => { newCourseForm.reset(); creating.value = false; activePanel.value = 'structure' },
+            onSuccess: () => { creating.value = false; clearDraft(); newCourseForm.reset(); activePanel.value = 'structure' },
         })
 }
 
-const updateCourse = () => {
-    if (!props.selectedCourse || certificateUploading.value) return
+const updateCourse = (advance = false) => {
+    if (!props.selectedCourse || courseForm.processing || certificateUploading.value || assetUploading.value) return
+    if (guided.value && detailStep.value !== 3) {
+        courseForm.status = props.selectedCourse.status
+        courseForm.is_public = Boolean(props.selectedCourse.is_public)
+    }
     courseForm
         .transform(() => payloadWithPrice(courseForm))
-        .put(route('auth.learning.studio.courses.update', props.selectedCourse.id), { preserveScroll: true })
+        .put(route('auth.learning.studio.courses.update', props.selectedCourse.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (advance) nextTick(() => goToStep(detailStep.value === 0 ? 1 : 3))
+            },
+            onError: errors => {
+                if (!guided.value) return
+                const field = Object.keys(errors)[0]
+                detailStep.value = ['title', 'subtitle', 'cover_image', 'category', 'level', 'language', 'sport_type', 'description', 'offer_type'].includes(field)
+                    ? 0 : ['status', 'is_public'].includes(field) ? 3 : 2
+            },
+        })
 }
 
 const createSection = () => {
@@ -791,18 +881,20 @@ onMounted(async () => {
             <Link :href="route('auth.learning.creator.index')" class="font-semibold text-readable-accent underline">{{ creatorLabels.title || ui.create }}</Link>
         </section>
 
-        <article v-if="creating && canCreateCourses" ref="newCoursePanel" class="surface-card mx-auto max-w-3xl p-5 sm:p-8">
+        <article v-if="creating && canCreateCourses" ref="newCoursePanel" class="mx-auto max-w-6xl space-y-5">
             <button type="button" class="mb-4 text-sm font-semibold text-readable-accent" @click="closeCreation">‹ {{ ui.back }}</button>
             <h1 class="text-2xl font-bold">{{ ui.new }}</h1>
-                    <form class="mt-4 grid gap-3" @submit.prevent="createCourse">
+            <CourseSteps :labels="ui.steps" :current="0" locked />
+            <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+                    <form class="surface-card grid gap-4 p-5 sm:p-7" @submit.prevent="createCourse">
                         <p v-if="newCourseForm.translation_of_id" class="rounded-lg border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs leading-relaxed text-readable-accent">
                             {{ lx('translation_source', { title: courses.find((course) => course.id === newCourseForm.translation_of_id)?.title || selectedCourse?.title || '' }) }}
                         </p>
                         <label class="grid min-w-0 gap-1 text-sm font-medium">
                             <span>{{ tx('learning_studio_ui.course_title', 'Kurstitel') }}</span>
-                            <input ref="newCourseTitleInput" v-model="newCourseForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            <input ref="newCourseTitleInput" v-model="newCourseForm.title" required maxlength="255" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                         </label>
-                        <details open class="grid gap-3"><summary class="cursor-pointer py-2 font-semibold">{{ ui.more }}</summary><div class="grid gap-3">
+                        <div class="grid gap-4">
                         <label class="grid min-w-0 gap-1 text-sm font-medium">
                             <span>{{ tx('learning_studio_ui.course_subtitle', 'Kurzversprechen') }}</span>
                             <input v-model="newCourseForm.subtitle" class="rounded-lg border-border bg-inputBg text-sm text-primary">
@@ -843,18 +935,48 @@ onMounted(async () => {
                             <span>{{ tx('learning_studio_ui.course_description', 'Worum geht es in diesem Kurs?') }}</span>
                             <textarea v-model="newCourseForm.description" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
                         </label>
+                        <details :open="!!newCourseForm.errors.cover_image" class="border-t border-border pt-3">
+                            <summary class="cursor-pointer py-2 font-semibold">{{ ui.more }}</summary>
+                            <div class="mt-2 grid gap-4">
                         <label class="grid min-w-0 gap-1 text-sm font-medium">
                             <span>{{ tx('learning_studio_ui.learning_goals', 'Lernziele, je Zeile eins') }}</span>
                             <textarea v-model="newCourseForm.learning_goals_text" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
                         </label>
-                        <LearningCertificateLogoField v-model="newCourseForm.certificate_logo_url" @busy="newCertificateUploading = $event" />
-                        </div></details>
+                        <label class="grid gap-1 text-sm font-medium">
+                            {{ ui.target }}
+                            <textarea v-model="newCourseForm.target_groups_text" rows="2" class="rounded-lg border-border bg-inputBg"></textarea>
+                        </label>
+                        <label class="grid gap-1 text-sm font-medium">
+                            {{ tx('learning_studio_form.cover_url', 'Cover-Bild URL') }}
+                            <input v-model="newCourseForm.cover_image" type="url" maxlength="500" class="rounded-lg border-border bg-inputBg" @change="refreshCover">
+                        </label>
+                            </div>
+                        </details>
+                        </div>
+                        <p v-if="cached" role="status" class="text-sm text-secondary">{{ ui.local }}</p>
                         <p v-for="(message, field) in newCourseForm.errors" :key="field" role="alert" class="text-readable-red">{{ message }}</p>
-                        <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="newCourseForm.processing || certificateUploading">
-                            {{ tx('learning_studio.create_course', 'Kurs anlegen') }}
+                        <button type="submit" class="min-h-12 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="newCourseForm.processing || certificateUploading">
+                            {{ ui.draftNext }}
                         </button>
                     </form>
-                </article>
+                    <aside class="surface-card overflow-hidden xl:sticky xl:top-24">
+                        <div class="grid aspect-video place-items-center bg-air-blue/10 text-readable-accent">
+                            <img v-if="previewCover" :src="previewCover" alt="" referrerpolicy="no-referrer" class="aspect-video w-full object-cover" @error="previewCover = ''">
+                            <svg v-else viewBox="0 0 64 48" class="w-16" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 17 32 4l29 13-29 13zM14 23v12q18 12 36 0V23M4 17v20"/>
+                                <circle cx="4" cy="39" r="2"/>
+                            </svg>
+                        </div>
+                        <div class="space-y-3 p-5">
+                            <p class="text-xs font-bold uppercase tracking-wide text-readable-accent">{{ ui.preview }}</p>
+                            <h2 class="text-xl font-bold">{{ newCourseForm.title || ui.new }}</h2>
+                            <p class="text-sm">{{ newCourseForm.subtitle }}</p>
+                            <p class="text-sm text-secondary">{{ levels.find(([value]) => value === newCourseForm.level)?.[1] }} · {{ languageName(newCourseForm.language) }}</p>
+                            <p class="border-t border-border pt-3 text-sm text-secondary">{{ ui.draftHint }}</p>
+                        </div>
+                    </aside>
+            </div>
+        </article>
         <section v-else-if="!inEditor" class="space-y-5">
             <header class="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -862,11 +984,23 @@ onMounted(async () => {
                     <h1 class="mt-1 text-3xl font-bold">{{ ui.overview }} <span class="text-secondary">{{ courses.length }}</span></h1>
                 </div>
                 <Link v-if="canCreateCourses && creatorLabels.mine" :href="route('auth.learning.creator.index')" class="font-semibold text-readable-accent underline">{{ creatorLabels.mine }}</Link>
-                <button v-if="canCreateCourses" type="button" class="min-h-11 rounded-xl bg-buttonPrimary px-5 font-semibold text-buttonTextPrimary" @click="showCreation">
+                <Link v-if="canCreateCourses && (courses.length || filters.language)" :href="route('auth.learning.studio.create')" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-buttonPrimary px-5 font-semibold text-buttonTextPrimary">
                     <i class="las la-plus" aria-hidden="true"></i> {{ ui.new }}
-                </button>
+                </Link>
             </header>
-            <article class="surface-card overflow-hidden">
+            <div v-if="courses.length" class="grid grid-cols-2 gap-3">
+                <p class="surface-card p-4">{{ ui.drafts }} <strong class="ms-2">{{ courses.filter(c => c.status === 'draft').length }}</strong></p>
+                <p class="surface-card p-4">{{ tx('learning_studio_ui.panel_students','Teilnehmer') }} <strong class="ms-2">{{ courses.reduce((sum,c) => sum + Number(c.enrollments_count || 0), 0) }}</strong></p>
+            </div>
+            <article v-if="canCreateCourses && !courses.length && !filters.language" class="surface-card space-y-4 p-8 text-center">
+                <i class="las la-graduation-cap text-5xl text-readable-accent" aria-hidden="true"></i>
+                <h2 class="text-xl font-bold">{{ tx('learning_studio_ui.no_courses', 'Noch kein Kurs angelegt.') }}</h2>
+                <p class="text-secondary">{{ ui.draftHint }}</p>
+                <Link :href="route('auth.learning.studio.create')" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-buttonPrimary px-5 font-semibold text-buttonTextPrimary">
+                    <i class="las la-plus" aria-hidden="true"></i>{{ ui.first }}
+                </Link>
+            </article>
+            <article v-else class="surface-card overflow-hidden">
                 <div class="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
                     <input v-model="search" type="search" :placeholder="ui.search" :aria-label="ui.search" class="rounded-lg border-border bg-inputBg sm:col-span-2 lg:col-span-1">
                     <select v-model="statusFilter" :aria-label="ui.all" class="rounded-lg border-border bg-inputBg">
@@ -898,6 +1032,7 @@ onMounted(async () => {
         </section>
 
         <section v-else-if="selectedCourse" class="min-w-0 space-y-4">
+            <CourseSteps v-if="guided" :labels="ui.steps" :current="currentStep" @select="goToStep" />
             <header class="surface-card overflow-hidden">
                 <div class="flex flex-wrap items-center justify-between gap-3 p-5">
                     <div class="min-w-0 flex-1 basis-64">
@@ -907,10 +1042,19 @@ onMounted(async () => {
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
                         <span role="status" class="text-sm font-semibold">{{ dirty ? ui.dirty : courseForm.recentlySuccessful ? ui.save : '' }}</span>
+                        <button v-if="canCreateCourses && (!selectedCourse.club_id || canCopyInClub)" type="button" :aria-expanded="copying" class="rounded-lg border border-border px-4 py-3 text-sm font-semibold"
+                            @click="copying = !copying; copyForm.title = (ui.copy + ' · ' + selectedCourse.title).slice(0,255)">{{ ui.duplicate }}</button>
                         <a v-if="selectedCourse.preview_url" :href="selectedCourse.preview_url" target="_blank" rel="noopener" class="rounded-lg border border-border px-4 py-3 text-sm font-semibold">{{ tx('learning_studio_ui.view_as_student', 'Als Teilnehmer ansehen') }} ↗</a>
                         <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary" @click="selectPanel('details', 'status')">{{ ui.publish }}</button>
                     </div>
                 </div>
+                <form v-if="copying" class="flex flex-wrap items-end gap-3 border-t border-border p-5" @submit.prevent="duplicate">
+                    <label class="grid flex-1 gap-1 text-sm">{{ tx('learning_studio_ui.course_title','Kurstitel') }}
+                        <input v-model="copyForm.title" required maxlength="255" class="rounded-lg border-border bg-inputBg">
+                    </label>
+                    <button type="submit" class="rounded-lg bg-buttonPrimary px-4 py-3 font-semibold text-buttonTextPrimary" :disabled="copyForm.processing">{{ ui.duplicate }}</button>
+                    <p v-if="copyForm.errors.title" role="alert">{{ copyForm.errors.title }}</p>
+                </form>
                 <details ref="checklist" class="border-t border-border">
                     <summary class="cursor-pointer p-4 font-semibold">{{ ui.check }} · {{ selectedCourse.publish_checklist?.done_count || 0 }}/{{ selectedCourse.publish_checklist?.items?.length || 0 }}
                         <progress class="ms-2 h-2 w-24 rounded-full accent-air-blue" :value="selectedCourse.publish_checklist?.done_count || 0" :max="selectedCourse.publish_checklist?.items?.length || 1" :aria-label="ui.check"></progress>
@@ -1002,6 +1146,9 @@ onMounted(async () => {
                     </div>
                 </nav>
                 <div class="min-w-0">
+                <div v-if="guided && currentStep === 1" class="mb-3 flex justify-end">
+                    <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-3 font-semibold text-buttonTextPrimary" @click="goToStep(2)">{{ ui.next }} · {{ ui.steps[2] }}</button>
+                </div>
                 <div id="learning-studio-panel-structure" v-show="activePanel === 'structure'" role="tabpanel" aria-labelledby="learning-studio-tab-structure" class="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_24rem]">
                     <article class="surface-card overflow-hidden">
                         <div class="border-b border-border p-5">
@@ -1023,6 +1170,8 @@ onMounted(async () => {
                                     <div
                                         v-for="lesson in section.lessons"
                                         :key="lesson.id"
+                                        draggable="true" @dragstart="dragged = { section: section.id, lesson }" @dragend="dragged = null"
+                                        @dragover.prevent @drop.prevent="dropLesson(section, lesson)"
                                         class="grid gap-3 rounded-lg border border-border bg-bg p-3 transition hover:border-air-blue md:grid-cols-[minmax(0,1fr)_8rem_auto] md:items-center"
                                     >
                                         <button type="button" class="min-w-0 text-left" @click="editLesson(lesson)">
@@ -1127,7 +1276,8 @@ onMounted(async () => {
                                     {{ lx('create_translation') }}: {{ languageName(targetLocale) }}
                                 </button>
                             </div>
-                    <form class="mt-5 grid gap-4" @submit.prevent="updateCourse">
+                    <form class="mt-5 grid gap-4" @submit.prevent="updateCourse()">
+                        <fieldset v-if="!guided || detailStep === 0" class="grid min-w-0 gap-4">
                         <div class="grid gap-3 lg:grid-cols-2">
                             <label class="grid min-w-0 gap-1 text-sm font-medium">
                                 <span>{{ tx('learning_studio_ui.course_title', 'Kurstitel') }}</span>
@@ -1184,6 +1334,8 @@ onMounted(async () => {
                             <span>{{ tx('learning_studio_form.description', 'Beschreibung') }}</span>
                             <textarea id="studio-description" v-model="courseForm.description" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
                         </label>
+                        </fieldset>
+                        <fieldset v-if="!guided || detailStep === 2" class="grid min-w-0 gap-4">
                         <div class="grid gap-3 lg:grid-cols-4">
                             <label class="grid min-w-0 gap-1 text-sm font-medium">
                                 <span>{{ tx('learning_studio_form.capacity', 'Kapazität') }}</span>
@@ -1242,8 +1394,32 @@ onMounted(async () => {
                             <span>{{ tx('learning_studio_form.tags', 'Tags durch Komma trennen') }}</span>
                             <input v-model="courseForm.tags_text" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                         </label>
-                        <h3 class="font-bold">{{ ui.publish }}</h3>
-                        <div class="grid gap-3 lg:grid-cols-4">
+                            <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm text-secondary">
+                                <input id="studio-price" v-model="courseForm.is_free" type="checkbox" class="rounded border-border bg-inputBg">
+                                {{ tx('learning_studio_ui.free', 'Kostenlos') }}
+                            </label>
+                            <input v-if="!courseForm.is_free" v-model="courseForm.price" inputmode="decimal" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.price_euro', 'Preis in Euro')">
+                            </div>
+                        </fieldset>
+                        <fieldset v-if="!guided || detailStep === 3" class="grid min-w-0 gap-4">
+                            <section v-if="guided" class="space-y-3 rounded-xl border border-border bg-bg p-5">
+                                <p class="text-sm font-bold text-readable-accent">{{ ui.preview }}</p>
+                                <h3 class="text-xl font-bold">{{ courseForm.title }}</h3>
+                                <p class="whitespace-pre-line">{{ courseForm.description }}</p>
+                                <p>{{ languageName(courseForm.language) }} · {{ courseForm.is_free ? tx('learning_studio_ui.free','Kostenlos') : formatMoney(majorToCents(courseForm.price)) }}</p>
+                                <details v-for="lesson in allLessons" :key="lesson.id" class="border-t border-border pt-2">
+                                    <summary class="cursor-pointer font-semibold">{{ lesson.title }}</summary>
+                                    <p class="whitespace-pre-line py-2">{{ lesson.content || lesson.summary }}</p>
+                                    <div v-for="task in lesson.assignments" :key="task.id" class="mt-2 rounded-lg border border-border p-3">
+                                        <strong>{{ task.title }}</strong>
+                                        <p class="whitespace-pre-line">{{ task.instructions }}</p>
+                                    </div>
+                                </details>
+                                <button type="button" class="font-semibold text-readable-accent" @click="checklist.open = true; checklist.scrollIntoView({block:'center'})">{{ ui.check }}</button>
+                            </section>
+                            <h3 class="font-bold">{{ ui.publish }}</h3>
+                            <div class="grid gap-3 sm:grid-cols-2">
                             <label class="grid min-w-0 gap-1 text-sm font-medium">
                                 <span>{{ tx('learning_studio_form.status', 'Status') }}</span>
                                 <select id="studio-status" v-model="courseForm.status" :aria-label="tx('learning_studio_form.status', 'Status')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
@@ -1257,15 +1433,14 @@ onMounted(async () => {
                                 <input id="studio-public" v-model="courseForm.is_public" type="checkbox" class="rounded border-border bg-inputBg">
                                 {{ tx('learning_studio_form.public', 'Öffentlich sichtbar') }}
                             </label>
-                            <label class="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm text-secondary">
-                                <input id="studio-price" v-model="courseForm.is_free" type="checkbox" class="rounded border-border bg-inputBg">
-                                {{ tx('learning_studio_ui.free', 'Kostenlos') }}
-                            </label>
-                            <input v-if="!courseForm.is_free" v-model="courseForm.price" inputmode="decimal" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.price_euro', 'Preis in Euro')">
-                        </div>
+                            </div>
+                        </fieldset>
                         <p v-for="(message, field) in courseForm.errors" :key="field" role="alert" class="text-readable-red">{{ message }}</p>
                         <button class="justify-self-start rounded-lg bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="courseForm.processing || certificateUploading">
                             {{ tx('learning_studio_form.save_course', 'Kursdaten speichern') }}
+                        </button>
+                        <button v-if="guided && detailStep !== 3" type="button" class="justify-self-start rounded-lg border border-border px-5 py-3 font-semibold" :disabled="courseForm.processing || certificateUploading || assetUploading" @click="updateCourse(true)">
+                            {{ detailStep === 0 ? ui.draftNext : ui.saveReview }}
                         </button>
                     </form>
                     <button type="button" :disabled="deleting || certificateUploading" class="mt-4 rounded-lg border border-error px-4 py-2 text-sm text-readable-red" @click="deleteTarget = { kind: 'course', id: selectedCourse.id, title: selectedCourse.title }">{{ deletionLabels.remove_course }}</button>

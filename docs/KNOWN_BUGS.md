@@ -1,5 +1,9 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 13.12.2026 – Lokaler Start mit Dotenv blockiert
+
+Beim Studio-Test auf Basis `3326dfbe5` meldete Dotenv einen ungültigen Variablennamen in der lokalen Umgebung. Bestätigt für den ersten PHPUnit-Start, keine Aussage zum Hosting. Eine isolierte leere `.env.testing` ermöglichte den Test ohne Änderung der lokalen `.env`.
+
 ## Behobene Flutter-Fehler
 
 Am 12. Dezember 2026 auf dem QA-Ausgangsstand `e35db6136` mit Widget-Tests nachvollzogen.

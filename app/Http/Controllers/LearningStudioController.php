@@ -17,6 +17,8 @@ use App\Models\LearningSecurityEvent;
 use App\Models\MarketplaceProduct;
 use App\Models\User;
 use App\Services\Learning\AssessmentSchema;
+use App\Services\Learning\CreatorAccess;
+use App\Services\Learning\DuplicateLearningCourse;
 use App\Services\Learning\LearningDeletionService;
 use App\Services\Learning\LearningEnrollmentService;
 use App\Services\Learning\LearningOfferEvaluationService;
@@ -66,6 +68,8 @@ class LearningStudioController extends Controller
 
         $payload = [
             'canCreateCourses' => \App\Services\Learning\CreatorAccess::allowed($request->user()),
+            'canCopyInClub' => $selectedCourse?->club_id && $selectedCourse->club
+                && $request->user()->can('update', $selectedCourse->club),
             'creatorLabels' => __('creator'),
             'courses' => $courses,
             'supportedLocales' => $this->courseTranslations->locales(),
@@ -100,6 +104,31 @@ class LearningStudioController extends Controller
         }
 
         return Inertia::render('Auth/Dashboard/Learning/Studio', $payload);
+    }
+
+    public function create(Request $request)
+    {
+        abort_unless(CreatorAccess::allowed($request->user()), 403, __('creator.required'));
+
+        return Inertia::render('Auth/Dashboard/Learning/Studio', [
+            'canCreateCourses' => true,
+            'createMode' => true,
+            'supportedLocales' => $this->courseTranslations->locales(),
+        ]);
+    }
+
+    public function duplicate(Request $request, LearningCourse $course, DuplicateLearningCourse $duplicate)
+    {
+        $this->authorizeCourse($request, $course);
+        abort_unless(CreatorAccess::allowed($request->user()), 403);
+        if ($course->club_id) {
+            abort_unless($course->club && $request->user()->can('update', $course->club), 403);
+        }
+        $data = $request->validate(['title' => ['required', 'string', 'max:255']]);
+        $copy = $duplicate->handle($course, $data['title']);
+
+        return redirect()->route('auth.learning.studio.index', ['course' => $copy->id])
+            ->with('success', __('learning.responses.course_created'));
     }
 
     public function storeCourse(Request $request)

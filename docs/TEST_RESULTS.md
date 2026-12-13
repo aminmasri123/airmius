@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 13.12.2026 – Kurserstellung auf Basis 3326dfbe5
+
+- Windows, PHP 8.4.28, PHPUnit 11.5.56, SQLite im Speicher, temporäre leere `.env.testing`, zufälliger Testschlüssel, Array-Mailer. `php -d memory_limit=512M vendor/bin/phpunit --do-not-cache-result tests/Feature/LearningStudioTest.php tests/Feature/Wcag22AccessibilityContractTest.php` mit den lokalen PHP-Erweiterungen bestand mit **50 Tests und 542 Assertions**. Getestet wurden unter anderem Erstellerzugriff, fremde Eigentümer, fremde und eigene Vereine, private Kopie und neue Lektionszuordnung von Quiz und Aufgaben. Vorläufe mit Dotenv-Fehler, 128-MB-Speicherlimit und abweichender HTML-Fehlerweiterleitung. Der negative POST-Test prüft den JSON-Status 403.
+- `$env:PLAYWRIGHT_BROWSERS_PATH='0'; node tests/Frontend/studioWorkspace.browser.mjs` bestand in Chromium für 360 und 1366 px DE, 768 px AR/RTL, 390 px FR und 1024 px EN. Geprüft wurden Link, Fokus, Vorschau, Wiederherstellung im Tab, private Erstanlage mit simulierter Inertia-Antwort, Entfernung des Zwischenspeichers, vier Schritte, Checkliste und sieben Editorbereiche. Visuelle Stichprobe bei 360 und 1366 px. `npm.cmd run build:browser-qa` erfolgreich.
+- Die Komponententests verwenden synthetische Daten ohne AppLayout. Kein vollständiger Browserlauf gegen Laravel wegen lokaler Konfiguration. Drag-and-drop, echte Medienübertragung, Screenreader und Veröffentlichung nicht im Browser geprüft. Flutter blieb außerhalb des Webauftrags.
+
 ### 13.12.2026 – Web-Lernraum
 
 Der erste Pre-Push-Lauf meldete in `Wcag22AccessibilityContractTest.php:155` fehlende Button-Typen (30 bestanden, 1 fehlgeschlagen). Die vier Navigationsschaltflächen erhielten explizit `type="button"`.

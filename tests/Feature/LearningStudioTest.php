@@ -32,6 +32,50 @@ class LearningStudioTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_create_screen_requires_creator_access_and_does_not_load_other_courses(): void
+    {
+        $url = route('auth.learning.studio.create');
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+        $this->actingAs(User::factory()->courseCreator()->create())->get($url)
+            ->assertInertia(fn (Assert $page) => $page->component('Auth/Dashboard/Learning/Studio')
+                ->where('createMode', true)->missing('selectedCourse')->missing('courses'));
+    }
+
+    public function test_duplicate_is_private_and_remaps_only_the_owners_content(): void
+    {
+        $owner = User::factory()->courseCreator()->create();
+        $course = LearningCourse::create([
+            'user_id' => $owner->id, 'title' => 'Sprint', 'category' => 'training',
+            'level' => 'beginner', 'status' => 'published', 'published_at' => now(), 'is_public' => true,
+        ]);
+        $section = $course->sections()->create(['title' => 'Start', 'position' => 1]);
+        $lesson = $section->lessons()->create(['learning_course_id' => $course->id, 'title' => 'Warm-up']);
+        $course->assignments()->create(['title' => 'Übung', 'learning_lesson_id' => $lesson->id, 'instructions' => 'Laufen']);
+        $quiz = $course->quizzes()->create(['title' => 'Test', 'learning_lesson_id' => $lesson->id]);
+        $quiz->questions()->create(['question' => 'Wie?', 'options' => ['A', 'B'], 'correct_options' => ['A']]);
+        $url = route('auth.learning.studio.courses.duplicate', $course);
+        $data = ['title' => 'Sprint 2', 'status' => 'published', 'is_public' => true];
+        $this->actingAs(User::factory()->courseCreator()->create())->postJson($url, $data)->assertForbidden();
+        $this->actingAs($owner)->post($url, $data)->assertRedirect();
+        $copy = LearningCourse::where('title', 'Sprint 2')->sole();
+        $this->assertSame('draft', $copy->status);
+        $this->assertFalse($copy->is_public);
+        $this->assertNull($copy->published_at);
+        $this->assertNotSame($course->translation_group, $copy->translation_group);
+        $newLesson = $copy->sections()->sole()->lessons()->sole();
+        $this->assertNotSame($lesson->id, $newLesson->id);
+        $this->assertSame($newLesson->id, $copy->assignments()->sole()->learning_lesson_id);
+        $this->assertSame($newLesson->id, $copy->quizzes()->sole()->learning_lesson_id);
+        $this->assertSame('Wie?', $copy->quizzes()->sole()->questions()->sole()->question);
+        $otherClub = \App\Models\Club::factory()->create(['owner_id' => User::factory()->create()->id]);
+        $course->update(['club_id' => $otherClub->id]);
+        $this->actingAs($owner)->postJson($url, $data)->assertForbidden();
+        $ownClub = \App\Models\Club::factory()->create(['owner_id' => $owner->id]);
+        $course->update(['club_id' => $ownClub->id]);
+        $this->actingAs($owner)->post($url, ['title' => 'Vereinskopie', 'club_id' => $otherClub->id])->assertRedirect();
+        $this->assertSame($ownClub->id, LearningCourse::where('title', 'Vereinskopie')->sole()->club_id);
+    }
+
     public function test_public_course_exposes_the_tutor_profile_photo_url(): void
     {
         config(['jetstream.profile_photo_disk' => 'public']);

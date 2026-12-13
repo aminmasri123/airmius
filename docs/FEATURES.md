@@ -1,5 +1,13 @@
 # Airmius – Funktionen und Geschäftslogik
 
+### Tutor-Studio im Web (13.12.2026)
+
+„Neuen Kurs erstellen“ öffnet `/learning/studio/create` mit eigener Berechtigungsprüfung. Der erste Schritt speichert die Grundangaben bei verfügbarem `sessionStorage` pro Benutzer im Tab zwischen. Nach 24 Stunden werden sie beim nächsten Aufruf verworfen, ebenso bei Abbruch über „Zurück“ oder erfolgreicher Anlage. Erst „Entwurf speichern und weiter“ legt den privaten Kurs serverseitig an. Anschließend führen Inhalte, Einstellungen und Prüfung durch den Editor. In Entwürfen liegt die Statusauswahl im letzten Schritt. Die Vorschau zeigt einen Auszug der Kursdaten. Lektionen lassen sich innerhalb eines Kapitels ziehen oder mit den Verschiebeschaltflächen sortieren.
+
+Duplizieren setzt Eigentum und Erstellerrecht voraus, bei Vereinskursen zusätzlich die Änderungsberechtigung am selben Verein. Die Kopie hat eine eigene Übersetzungsgruppe und übernimmt Inhalte samt Medienverweisen, jedoch keine Teilnahmen, Abgaben, Freigaben, Termine oder Gutscheine.
+
+Ohne Kurs- oder Bearbeitungsparameter zeigt `/learning/studio` die Kursübersicht. Suche und Status filtern lokal innerhalb der gewählten Sprache. Im Editor wechseln sieben Bereiche über vertikale Tabs oder auf schmalen Flächen über ein Auswahlfeld. Die Checkliste zeigt den gespeicherten Stand. Beim Neuladen und bei Inertia-GET-Navigation warnt das Studio vor offenen Formularänderungen. Speichern bleibt manuell.
+
 ### Web-Lernraum (13.12.2026)
 
 `LearningCourseShow.vue` zeigt die öffentliche Beschreibung vor der Einschreibung und bei Kurszugriff einen Lernbereich mit Fortschritt, Kursplan und Lektionsnavigation. Ab 1024 px steht der Plan neben dem Inhalt. „Zum Lernraum“ springt zur nächsten verfügbaren unerledigten Lektion. Der Wechsel über die Navigation schließt keine Lektion ab. Pflichtstatus und Rückmeldung stehen an der Aufgabe. Entwürfe der Aufgaben sind an ID, Revision und Abgabezeit gebunden und gehen beim Neuladen verloren. Es gibt keine zusätzliche serverseitige Speicherung.
