@@ -1,7 +1,8 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
-import { computed, ref, watch, onMounted, nextTick } from 'vue'
+import { computed, ref, watch, onBeforeUnmount, onMounted, nextTick } from 'vue'
+import studioCopy from '@/i18n/studioWorkspace.json'
 import { useI18n } from 'vue-i18n'
 import { majorToCents } from '@/utils/currency'
 import { confirmDialog } from '@/services/dialogService'
@@ -70,7 +71,78 @@ const props = defineProps({
 })
 
 const page = usePage()
-const activePanel = ref(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('panel') === 'assignments' ? 'assignments' : 'structure')
+const ui = computed(() => studioCopy[locale.value] || studioCopy.de)
+const search = ref('')
+const statusFilter = ref('')
+const creating = ref(false)
+const queryParams = computed(() => new URL(page.url, 'https://studio.local').searchParams)
+const inEditor = computed(() => props.selectedCourse && ['course', 'panel', 'submission', 'assignment'].some(key => queryParams.value.has(key)))
+const filteredCourses = computed(() => props.courses.filter(course =>
+    (!statusFilter.value || course.status === statusFilter.value) &&
+    [course.title, course.subtitle, course.sport_type].join(' ').toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())
+))
+const panels = computed(() => [
+    ['structure', tx('learning_studio_ui.panel_structure', 'Struktur'), 'las la-list'],
+    ['details', tx('learning_studio_ui.panel_details', 'Kursdaten'), 'las la-sliders-h'],
+    ['sales', tx('learning_studio_ui.panel_sales', 'Landingpage'), 'las la-bullhorn'],
+    ['quiz', tx('learning_studio_ui.panel_quiz', 'Quiz'), 'las la-question-circle'],
+    ['assignments', tx('learning_studio_ui.panel_assignments', 'Aufgaben'), 'las la-clipboard-check'],
+    ['students', tx('learning_studio_ui.panel_students', 'Teilnehmer'), 'las la-users'],
+    ['questions', tx('learning_studio_ui.panel_questions', 'Fragen'), 'las la-comments'],
+])
+const activePanel = ref(panels.value.find(([key]) => key === queryParams.value.get('panel'))?.[0] || 'structure')
+const editorTop = ref(null)
+const checklist = ref(null)
+const dirty = computed(() => [newCourseForm, courseForm, sectionForm, lessonForm, couponForm, enrollmentForm, quizForm, assignmentForm].some(form => form.isDirty))
+function warnOnExit(event) {
+    if (!dirty.value) return
+    event.preventDefault()
+    event.returnValue = true
+}
+let stopGuard
+onMounted(() => {
+    window.addEventListener('beforeunload', warnOnExit)
+    stopGuard = router.on('before', event => {
+        if (event.detail.visit.method === 'get' && dirty.value && !window.confirm(ui.value.leave)) event.preventDefault()
+    })
+})
+onBeforeUnmount(() => {
+    stopGuard?.()
+    window.removeEventListener('beforeunload', warnOnExit)
+})
+async function showCreation() {
+    creating.value = true
+    await nextTick()
+    newCourseTitleInput.value?.focus()
+    newCoursePanel.value?.scrollIntoView({ block: 'start' })
+}
+function closeCreation() {
+    if (newCourseForm.processing || certificateUploading.value || (newCourseForm.isDirty && !window.confirm(ui.value.leave))) return
+    newCourseForm.reset()
+    newCourseForm.clearErrors()
+    creating.value = false
+}
+async function selectPanel(key, target) {
+    activePanel.value = key
+    if (checklist.value) checklist.value.open = false
+    await nextTick()
+    const field = target && document.getElementById('studio-' + target)
+    const destination = field || editorTop.value
+    destination?.focus({ preventScroll: true })
+    destination?.scrollIntoView({ block: 'start' })
+}
+function jumpToCheck(key) {
+    if (key === 'lessons' && !props.selectedCourse.sections.length) key = 'structure'
+    selectPanel(({ structure: 'structure', lessons: 'structure', completion: 'quiz' })[key] || 'details', key)
+}
+function moveTab(event, index) {
+    const delta = { ArrowDown: 1, ArrowUp: -1, Home: -index, End: panels.value.length - 1 - index }[event.key]
+    if (delta === undefined) return
+    event.preventDefault()
+    const key = panels.value[(index + delta + panels.value.length) % panels.value.length][0]
+    activePanel.value = key
+    document.getElementById('learning-studio-tab-' + key)?.focus()
+}
 const editingLesson = ref(null)
 const replyForms = ref({})
 const uploadState = ref({ key: '', error: '' })
@@ -377,9 +449,7 @@ watch(() => props.selectedCourse?.id, () => {
     quizEditing.value = null
     assignmentEditing.value = null
     quizForm.reset()
-    quizForm.questions = [newAssessmentQuestion()]
     assignmentForm.reset()
-    assignmentForm.questions = [newAssessmentQuestion('long_text')]
     const forms = {}
     ;(props.selectedCourse?.assignments || []).forEach((assignment) => {
         ;(assignment.submissions || []).forEach((submission) => {
@@ -394,12 +464,7 @@ watch(() => props.selectedCourse?.id, () => {
 }, { immediate: true })
 
 const allLessons = computed(() => (props.selectedCourse?.sections || []).flatMap((section) => section.lessons || []))
-const courseStats = computed(() => [
-    ['Kapitel', props.selectedCourse?.sections?.length || 0],
-    ['Lektionen', allLessons.value.length],
-    ['Quiz', props.selectedCourse?.quizzes?.length || 0],
-    ['Teilnehmer', props.selectedCourse?.enrollments?.length || 0],
-])
+
 
 const payloadWithPrice = (form) => ({
     title: form.title,
@@ -435,7 +500,7 @@ const payloadWithPrice = (form) => ({
 const filterByLanguage = (language) => {
     router.get(route('auth.learning.studio.index'), {
         ...(language ? { language } : {}),
-        ...(props.selectedCourse ? { course: props.selectedCourse.id } : {}),
+
     }, {
         preserveState: true,
         preserveScroll: true,
@@ -445,6 +510,7 @@ const filterByLanguage = (language) => {
 }
 
 const startTranslation = (course, targetLocale) => {
+    if (dirty.value && !window.confirm(ui.value.leave)) return
     newCourseForm.reset()
     Object.assign(newCourseForm, {
         title: '',
@@ -476,8 +542,7 @@ const startTranslation = (course, targetLocale) => {
         tags_text: '',
         translation_of_id: course.id,
     })
-    newCoursePanel.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    window.requestAnimationFrame(() => newCourseTitleInput.value?.focus())
+    showCreation()
 }
 
 const createCourse = () => {
@@ -485,8 +550,8 @@ const createCourse = () => {
     newCourseForm
         .transform(() => payloadWithPrice(newCourseForm))
         .post(route('auth.learning.studio.courses.store'), {
-            preserveScroll: true,
-            onSuccess: () => newCourseForm.reset(),
+            preserveScroll: false,
+            onSuccess: () => { newCourseForm.reset(); creating.value = false; activePanel.value = 'structure' },
         })
 }
 
@@ -543,6 +608,7 @@ const editLesson = (lesson) => {
         unlock_after_days: lesson.unlock_after_days || 0,
     })
     lessonForm.reset()
+    selectPanel('structure', 'lessons')
 }
 
 const submitLesson = () => {
@@ -602,7 +668,7 @@ const createQuiz = () => {
     const name = quizEditing.value ? 'auth.learning.studio.quizzes.update' : 'auth.learning.studio.quizzes.store'
     quizForm[quizEditing.value ? 'put' : 'post'](route(name,quizEditing.value ? [props.selectedCourse.id,quizEditing.value.id] : props.selectedCourse.id), {
         preserveScroll: true,
-        onSuccess: () => { quizForm.reset(); quizForm.questions=[newAssessmentQuestion()];quizEditing.value=null },
+        onSuccess: () => { quizForm.reset(); ;quizEditing.value=null },
     })
 }
 const editQuiz = quiz => {
@@ -645,7 +711,7 @@ const createAssignment = () => {
     const name=assignmentEditing.value?'auth.learning.studio.assignments.update':'auth.learning.studio.assignments.store'
     assignmentForm[assignmentEditing.value?'put':'post'](route(name,assignmentEditing.value?[props.selectedCourse.id,assignmentEditing.value.id]:props.selectedCourse.id), {
         preserveScroll: true,
-        onSuccess: () => {assignmentForm.reset();assignmentForm.questions=[newAssessmentQuestion('long_text')];assignmentEditing.value=null},
+        onSuccess: () => {assignmentForm.reset();assignmentEditing.value=null},
     })
 }
 const editAssignment = assignment => {
@@ -718,133 +784,148 @@ onMounted(async () => {
     <Head :title="tx('learning_studio.page_title', 'Airmius Lernplattform')" />
     <LearningDeleteDialog :target="deleteTarget" :busy="deleting" :error="page.props.errors?.confirmation" @close="deleteTarget = null" @confirm="deleteLearningContent" />
 
-    <div class="space-y-6">
-        <section class="surface-card p-4">
-            <p v-if="!canCreateCourses">{{ creatorLabels.required }}</p>
-            <Link :href="route('auth.learning.creator.index')" class="text-air-blue font-semibold">{{ creatorLabels.title }}</Link>
-        </section>
-        <section class="surface-card overflow-hidden">
-            <div class="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-center">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('learning_studio.eyebrow', 'Airmius Lernplattform') }}</p>
-                    <h1 class="mt-1 text-2xl font-bold text-primary">{{ tx('learning_studio.title', 'Kurs-Studio für Trainer und Tutoren') }}</h1>
-                    <p class="mt-2 max-w-3xl text-sm text-secondary">
-                        {{ tx('learning_studio.intro', 'Plane echte Online-Kurse mit Kapiteln, Lektionen, Aufgaben, Anhängen, Quiz, Notizen und Kurskommunikation.') }}
-                    </p>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div v-for="[label, value] in courseStats" :key="label" class="rounded-lg border border-border bg-bg p-3">
-                        <p class="text-xs uppercase text-secondary">{{ label }}</p>
-                        <p class="mt-1 text-xl font-bold text-primary">{{ value }}</p>
-                    </div>
-                </div>
-            </div>
-            <div v-if="page.props.flash?.success" class="border-t border-success/30 bg-success/10 px-5 py-3 text-sm font-semibold text-readable-emerald">
-                {{ page.props.flash.success }}
-            </div>
+    <div class="studio min-w-0 space-y-5 text-primary">
+        <p v-if="page.props.flash?.success" role="status" class="rounded-xl bg-success/10 p-3 text-readable-emerald">{{ page.props.flash.success }}</p>
+        <section v-if="!canCreateCourses" class="surface-card p-4">
+            <p>{{ creatorLabels.required }}</p>
+            <Link :href="route('auth.learning.creator.index')" class="font-semibold text-readable-accent underline">{{ creatorLabels.title || ui.create }}</Link>
         </section>
 
-        <section class="grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
-            <aside class="space-y-4">
-                <article v-if="canCreateCourses" ref="newCoursePanel" class="surface-card p-4">
-                    <h2 class="text-base font-semibold text-primary">{{ tx('learning_studio.new_course', 'Neuen Kurs planen') }}</h2>
+        <article v-if="creating && canCreateCourses" ref="newCoursePanel" class="surface-card mx-auto max-w-3xl p-5 sm:p-8">
+            <button type="button" class="mb-4 text-sm font-semibold text-readable-accent" @click="closeCreation">‹ {{ ui.back }}</button>
+            <h1 class="text-2xl font-bold">{{ ui.new }}</h1>
                     <form class="mt-4 grid gap-3" @submit.prevent="createCourse">
                         <p v-if="newCourseForm.translation_of_id" class="rounded-lg border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs leading-relaxed text-readable-accent">
                             {{ lx('translation_source', { title: courses.find((course) => course.id === newCourseForm.translation_of_id)?.title || selectedCourse?.title || '' }) }}
                         </p>
-                        <input ref="newCourseTitleInput" v-model="newCourseForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.course_title', 'Kurstitel')">
-                        <p v-if="newCourseForm.errors.title" class="text-sm text-readable-red">{{ newCourseForm.errors.title }}</p>
-                        <input v-model="newCourseForm.subtitle" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.course_subtitle', 'Kurzversprechen')">
-                        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                            <select v-model="newCourseForm.category" :aria-label="tx('learning_studio_form.category', 'Kategorie')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
-                                <option v-for="[value, label] in courseCategories" :key="value" :value="value">{{ label }}</option>
-                            </select>
-                            <select v-model="newCourseForm.offer_type" :aria-label="tx('learning_studio_form.offer_type', 'Angebotsart')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
-                                <option v-for="[value, label] in offerTypes" :key="value" :value="value">{{ label }}</option>
-                            </select>
-                            <select v-model="newCourseForm.level" :aria-label="tx('learning_studio_form.level', 'Niveau')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
-                                <option v-for="[value, label] in levels" :key="value" :value="value">{{ label }}</option>
-                            </select>
-                            <select v-model="newCourseForm.language" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="lx('content_language')">
-                                <option v-for="supportedLocale in supportedLocales" :key="supportedLocale" :value="supportedLocale">{{ languageName(supportedLocale) }}</option>
-                            </select>
+                        <label class="grid min-w-0 gap-1 text-sm font-medium">
+                            <span>{{ tx('learning_studio_ui.course_title', 'Kurstitel') }}</span>
+                            <input ref="newCourseTitleInput" v-model="newCourseForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                        </label>
+                        <details open class="grid gap-3"><summary class="cursor-pointer py-2 font-semibold">{{ ui.more }}</summary><div class="grid gap-3">
+                        <label class="grid min-w-0 gap-1 text-sm font-medium">
+                            <span>{{ tx('learning_studio_ui.course_subtitle', 'Kurzversprechen') }}</span>
+                            <input v-model="newCourseForm.subtitle" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                        </label>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.category', 'Kategorie') }}</span>
+                                <select v-model="newCourseForm.category" :aria-label="tx('learning_studio_form.category', 'Kategorie')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                    <option v-for="[value, label] in courseCategories" :key="value" :value="value">{{ label }}</option>
+                                </select>
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.offer_type', 'Angebotsart') }}</span>
+                                <select v-model="newCourseForm.offer_type" :aria-label="tx('learning_studio_form.offer_type', 'Angebotsart')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                    <option v-for="[value, label] in offerTypes" :key="value" :value="value">{{ label }}</option>
+                                </select>
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.level', 'Niveau') }}</span>
+                                <select v-model="newCourseForm.level" :aria-label="tx('learning_studio_form.level', 'Niveau')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                    <option v-for="[value, label] in levels" :key="value" :value="value">{{ label }}</option>
+                                </select>
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ lx('content_language') }}</span>
+                                <select v-model="newCourseForm.language" :aria-label="lx('content_language')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                    <option v-for="supportedLocale in supportedLocales" :key="supportedLocale" :value="supportedLocale">{{ languageName(supportedLocale) }}</option>
+                                </select>
+                            </label>
                         </div>
                         <p v-if="newCourseForm.errors.language" class="text-sm text-readable-red">{{ newCourseForm.errors.language }}</p>
                         <p v-if="newCourseForm.translation_of_id" class="text-xs leading-relaxed text-secondary">{{ lx('translation_hint') }}</p>
-                        <input v-model="newCourseForm.sport_type" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.sport', 'Sportart, z. B. Fußball')">
-                        <textarea v-model="newCourseForm.description" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.course_description', 'Worum geht es in diesem Kurs?')"></textarea>
-                        <textarea v-model="newCourseForm.learning_goals_text" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.learning_goals', 'Lernziele, je Zeile eins')"></textarea>
+                        <label class="grid min-w-0 gap-1 text-sm font-medium">
+                            <span>{{ tx('learning_studio_ui.sport', 'Sportart, z. B. Fußball') }}</span>
+                            <input v-model="newCourseForm.sport_type" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                        </label>
+                        <label class="grid min-w-0 gap-1 text-sm font-medium">
+                            <span>{{ tx('learning_studio_ui.course_description', 'Worum geht es in diesem Kurs?') }}</span>
+                            <textarea v-model="newCourseForm.description" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
+                        </label>
+                        <label class="grid min-w-0 gap-1 text-sm font-medium">
+                            <span>{{ tx('learning_studio_ui.learning_goals', 'Lernziele, je Zeile eins') }}</span>
+                            <textarea v-model="newCourseForm.learning_goals_text" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
+                        </label>
                         <LearningCertificateLogoField v-model="newCourseForm.certificate_logo_url" @busy="newCertificateUploading = $event" />
+                        </div></details>
+                        <p v-for="(message, field) in newCourseForm.errors" :key="field" role="alert" class="text-readable-red">{{ message }}</p>
                         <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="newCourseForm.processing || certificateUploading">
                             {{ tx('learning_studio.create_course', 'Kurs anlegen') }}
                         </button>
                     </form>
                 </article>
-
-                <article class="surface-card overflow-hidden">
-                    <div class="grid gap-3 border-b border-border p-4">
-                        <h2 class="text-base font-semibold text-primary">{{ tx('learning_studio.my_courses', 'Meine Kurse') }}</h2>
+        <section v-else-if="!inEditor" class="space-y-5">
+            <header class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <p class="text-sm font-bold text-readable-accent">{{ ui.studio }}</p>
+                    <h1 class="mt-1 text-3xl font-bold">{{ ui.overview }} <span class="text-secondary">{{ courses.length }}</span></h1>
+                </div>
+                <Link v-if="canCreateCourses && creatorLabels.mine" :href="route('auth.learning.creator.index')" class="font-semibold text-readable-accent underline">{{ creatorLabels.mine }}</Link>
+                <button v-if="canCreateCourses" type="button" class="min-h-11 rounded-xl bg-buttonPrimary px-5 font-semibold text-buttonTextPrimary" @click="showCreation">
+                    <i class="las la-plus" aria-hidden="true"></i> {{ ui.new }}
+                </button>
+            </header>
+            <article class="surface-card overflow-hidden">
+                <div class="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+                    <input v-model="search" type="search" :placeholder="ui.search" :aria-label="ui.search" class="rounded-lg border-border bg-inputBg sm:col-span-2 lg:col-span-1">
+                    <select v-model="statusFilter" :aria-label="ui.all" class="rounded-lg border-border bg-inputBg">
+                        <option value="">{{ ui.all }}</option>
+                        <option v-for="status in ['draft','review','published','archived']" :key="status" :value="status">{{ statusLabel(status) }}</option>
+                    </select>
                         <select :value="filters.language || ''" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="lx('content_language')" @change="filterByLanguage($event.target.value)">
                             <option value="">{{ lx('all_languages') }}</option>
                             <option v-for="supportedLocale in supportedLocales" :key="supportedLocale" :value="supportedLocale">{{ languageName(supportedLocale) }}</option>
                         </select>
+                </div>
+                <div class="divide-y divide-border">
+                    <Link v-for="course in filteredCourses" :key="course.id" :href="route('auth.learning.studio.index', { course: course.id, language: filters.language || undefined })"
+                        class="flex flex-wrap items-center gap-4 p-5 transition hover:bg-muted focus-visible:bg-muted">
+                        <div class="hidden h-14 w-14 items-center justify-center rounded-xl bg-air-blue/10 text-3xl text-readable-accent sm:flex"><i class="las la-book-open" aria-hidden="true"></i></div>
+                        <div class="min-w-0 flex-1 basis-52">
+                            <h2 class="text-lg font-bold">{{ course.title }}</h2>
+                            <p class="mt-1 text-sm text-secondary">{{ languageName(course.language) }} · {{ offerTypeLabel(course.offer_type) }} · {{ levels.find(([key]) => key === course.level)?.[1] }} · {{ ui.lessons }} {{ course.lessons_count }}</p>
+                        </div>
+                        <span class="rounded-full px-3 py-1 text-sm font-semibold" :class="course.status === 'published' ? 'bg-success/10 text-readable-emerald' : 'bg-muted text-primary'">{{ statusLabel(course.status) }}</span>
+                        <span class="inline-flex min-h-11 items-center gap-2 font-semibold text-readable-accent">{{ ui.edit }} <i class="las la-arrow-right rtl:rotate-180" aria-hidden="true"></i></span>
+                    </Link>
+                    <div v-if="!filteredCourses.length" class="p-8 text-center" role="status">
+                        <p>{{ search || statusFilter || filters.language ? ui.empty : tx('learning_studio_ui.no_courses', 'Noch kein Kurs angelegt.') }}</p>
+                        <button v-if="search || statusFilter || filters.language" type="button" class="mt-3 font-semibold text-readable-accent" @click="search = ''; statusFilter = ''; filters.language && filterByLanguage('')">{{ ui.reset }}</button>
                     </div>
-                    <div class="divide-y divide-border">
-                        <Link
-                            v-for="course in courses"
-                            :key="course.id"
-                            :href="route('auth.learning.studio.index', { course: course.id })"
-                            class="block p-4 transition hover:bg-muted"
-                            :class="selectedCourse?.id === course.id ? 'bg-muted' : ''"
-                        >
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <p class="truncate font-semibold text-primary">{{ course.title }}</p>
-                                    <p class="mt-1 text-xs text-secondary">{{ statusLabel(course.status) }} - {{ offerTypeLabel(course.offer_type) }} - {{ course.lessons_count }} Lektionen</p>
-                                </div>
-                                <div class="flex flex-col items-end gap-1">
-                                    <span class="rounded-full bg-bg px-2 py-1 text-xs font-semibold uppercase text-secondary">{{ course.language }}</span>
-                                    <span class="rounded-full bg-bg px-2 py-1 text-xs font-semibold text-secondary">{{ course.level }}</span>
-                                </div>
-                            </div>
-                        </Link>
-                        <p v-if="!courses.length" class="p-4 text-sm text-secondary">{{ tx('learning_studio_ui.no_courses', 'Noch kein Kurs angelegt.') }}</p>
-                    </div>
-                </article>
-            </aside>
+                </div>
+            </article>
+        </section>
 
-            <section v-if="selectedCourse" class="space-y-4">
-                <article class="surface-card overflow-hidden">
-                    <div class="grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
-                        <div class="min-w-0">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('learning_studio_ui.current_course', 'Aktueller Kurs') }}</p>
-                            <h2 class="mt-1 break-words text-2xl font-bold text-primary">{{ selectedCourse.title }}</h2>
-                            <p class="mt-2 text-sm text-secondary">{{ selectedCourse.subtitle || selectedCourse.description || tx('learning_studio_ui.course_fallback', 'Beschreibe den Kurs, damit Sportler sofort wissen, was sie lernen.') }}</p>
-                            <div class="mt-4 flex flex-wrap items-center gap-2">
-                                <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold uppercase text-secondary">{{ selectedCourse.language }}</span>
-                                <button
-                                    v-for="targetLocale in supportedLocales.filter((item) => !courseVariantLocales(selectedCourse).has(item))"
-                                    :key="targetLocale"
-                                    type="button"
-                                    class="rounded-full border border-air-blue/40 px-3 py-1 text-xs font-semibold text-readable-accent hover:bg-air-blue/10"
-                                    @click="startTranslation(selectedCourse, targetLocale)"
-                                >
-                                    {{ lx('create_translation') }}: {{ languageName(targetLocale) }}
-                                </button>
-                            </div>
-                        </div>
-                        <div class="rounded-lg border border-border bg-bg p-3">
-                            <p class="text-xs uppercase text-secondary">{{ tx('learning_studio_ui.status', 'Status') }}</p>
-                            <p class="mt-1 text-lg font-bold text-primary">{{ statusLabel(selectedCourse.status) }}</p>
-                            <p class="mt-2 text-xs text-secondary">{{ offerTypeLabel(selectedCourse.offer_type) }} - {{ selectedCourse.is_free ? tx('learning_studio_ui.free', 'Kostenlos') : formatMoney(selectedCourse.price_cents, selectedCourse.currency) }} - {{ selectedCourse.capacity ? `${selectedCourse.capacity} Plätze` : tx('learning_studio_form.capacity_open', 'Kapazität offen') }}</p>
-                            <p v-if="selectedCourse.registration_deadline_at" class="mt-1 text-xs text-secondary">{{ tx('learning_studio_form.registration_deadline', 'Anmeldeschluss') }}: {{ datetimeLocalValue(selectedCourse.registration_deadline_at).replace('T', ' ') }}</p>
-                            <p class="mt-1 text-xs text-secondary">{{ formatMinutes(selectedCourse.estimated_minutes) }}</p>
-                            <a v-if="selectedCourse.preview_url" :href="selectedCourse.preview_url" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-muted">
-                                {{ tx('learning_studio_ui.view_as_student', 'Als Teilnehmer ansehen') }}
-                            </a>
-                        </div>
+        <section v-else-if="selectedCourse" class="min-w-0 space-y-4">
+            <header class="surface-card overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-3 p-5">
+                    <div class="min-w-0 flex-1 basis-64">
+                        <Link :href="route('auth.learning.studio.index', { language: filters.language || undefined })" class="text-sm font-semibold text-readable-accent">‹ {{ ui.overview }}</Link>
+                        <h1 class="mt-2 text-2xl font-bold">{{ selectedCourse.title }}</h1>
+                        <p class="mt-1 text-sm text-secondary">{{ statusLabel(selectedCourse.status) }} · {{ languageName(selectedCourse.language) }} · {{ ui.lessons }} {{ allLessons.length }}</p>
                     </div>
-                    <div class="grid gap-3 border-t border-border p-5 md:grid-cols-4 xl:grid-cols-10">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span role="status" class="text-sm font-semibold">{{ dirty ? ui.dirty : courseForm.recentlySuccessful ? ui.save : '' }}</span>
+                        <a v-if="selectedCourse.preview_url" :href="selectedCourse.preview_url" target="_blank" rel="noopener" class="rounded-lg border border-border px-4 py-3 text-sm font-semibold">{{ tx('learning_studio_ui.view_as_student', 'Als Teilnehmer ansehen') }} ↗</a>
+                        <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary" @click="selectPanel('details', 'status')">{{ ui.publish }}</button>
+                    </div>
+                </div>
+                <details ref="checklist" class="border-t border-border">
+                    <summary class="cursor-pointer p-4 font-semibold">{{ ui.check }} · {{ selectedCourse.publish_checklist?.done_count || 0 }}/{{ selectedCourse.publish_checklist?.items?.length || 0 }}
+                        <progress class="ms-2 h-2 w-24 rounded-full accent-air-blue" :value="selectedCourse.publish_checklist?.done_count || 0" :max="selectedCourse.publish_checklist?.items?.length || 1" :aria-label="ui.check"></progress>
+                    </summary>
+                    <div class="grid gap-2 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <button v-for="item in selectedCourse.publish_checklist?.items || []" :key="item.key" type="button" class="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-start text-sm hover:bg-muted" @click="jumpToCheck(item.key)">
+                            <i :class="item.done ? 'las la-check-circle text-readable-emerald' : 'las la-circle text-secondary'" aria-hidden="true"></i>
+                            <span class="sr-only">{{ item.done ? tx('learning_studio_ui.ready','Bereit') : tx('learning_studio_ui.still_open','Noch offen') }}</span>
+                            {{ item.label }} <i class="las la-angle-right ms-auto rtl:rotate-180" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </details>
+                <details class="border-t border-border">
+                    <summary class="cursor-pointer p-4 text-sm font-semibold">{{ ui.stats }} <span v-if="selectedCourse.analytics?.critical_security_events_24h" class="text-readable-red">⚠ {{ selectedCourse.analytics.critical_security_events_24h }}</span></summary>
+                    <div class="grid gap-3 border-t border-border p-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
                         <div class="rounded-lg border border-border bg-bg p-3">
                             <p class="text-xs uppercase text-secondary">{{ tx('learning_studio_ui.average', 'Durchschnitt') }}</p>
                             <p class="mt-1 text-xl font-bold text-primary">{{ selectedCourse.analytics?.average_progress || 0 }}%</p>
@@ -886,24 +967,6 @@ onMounted(async () => {
                             <p class="mt-1 text-xl font-bold text-primary">{{ selectedCourse.analytics?.blocked_video_attempts_24h || 0 }}</p>
                         </div>
                     </div>
-                    <div class="border-t border-border p-5">
-                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                                <p class="text-xs font-semibold uppercase text-secondary">{{ tx('learning_studio_ui.publish_check', 'Publish-Check') }}</p>
-                                <p class="mt-1 text-sm text-secondary">
-                                    {{ tx('learning_studio_ui.checklist_progress', '{done} of {total} points complete ({score}%)', { done: selectedCourse.publish_checklist?.done_count || 0, total: selectedCourse.publish_checklist?.total_count || 0, score: selectedCourse.publish_checklist?.score ?? formatPercent(selectedCourse.publish_checklist?.done_count, selectedCourse.publish_checklist?.total_count) }) }}
-                                </p>
-                            </div>
-                            <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="selectedCourse.publish_checklist?.ready ? 'bg-success/10 text-readable-emerald' : 'bg-warning/10 text-readable-amber'">
-                                {{ selectedCourse.publish_checklist?.ready ? tx('learning_studio_ui.ready', 'Bereit') : tx('learning_studio_ui.still_open', 'Noch offen') }}
-                            </span>
-                        </div>
-                        <div class="mt-4 grid gap-2 md:grid-cols-3">
-                            <div v-for="item in selectedCourse.publish_checklist?.items || []" :key="item.key" class="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm">
-                                <i :class="item.done ? 'las la-check-circle text-readable-emerald' : 'las la-circle text-secondary'"></i>
-                                <span :class="item.done ? 'text-primary' : 'text-secondary'">{{ item.label }}</span>
-                            </div>
-                        </div>
                         <div v-if="selectedCourse.security_events?.length" class="mt-5 rounded-lg border border-border bg-bg p-4">
                             <div class="flex items-center justify-between gap-3">
                                 <p class="text-xs font-semibold uppercase text-secondary">{{ tx('learning_studio_ui.monitoring', 'Monitoring') }}</p>
@@ -920,34 +983,25 @@ onMounted(async () => {
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="flex gap-2 overflow-x-auto border-t border-border p-2" role="tablist" :aria-label="tx('learning_studio_ui.workspace_sections', 'Kursbereiche')">
-                        <button
-                            v-for="panel in [
-                                ['structure', tx('learning_studio_ui.panel_structure', 'Struktur'), 'las la-list'],
-                                ['details', tx('learning_studio_ui.panel_details', 'Kursdaten'), 'las la-sliders-h'],
-                                ['sales', tx('learning_studio_ui.panel_sales', 'Landingpage'), 'las la-bullhorn'],
-                                ['quiz', tx('learning_studio_ui.panel_quiz', 'Quiz'), 'las la-question-circle'],
-                                ['assignments', tx('learning_studio_ui.panel_assignments', 'Aufgaben'), 'las la-clipboard-check'],
-                                ['students', tx('learning_studio_ui.panel_students', 'Teilnehmer'), 'las la-users'],
-                                ['questions', tx('learning_studio_ui.panel_questions', 'Fragen'), 'las la-comments'],
-                            ]"
-                            :key="panel[0]"
-                            :id="`learning-studio-tab-${panel[0]}`"
-                            type="button"
-                            role="tab"
-                            :aria-selected="activePanel === panel[0]"
-                            :aria-controls="`learning-studio-panel-${panel[0]}`"
-                            class="flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition"
-                            :class="activePanel === panel[0] ? 'bg-buttonPrimary text-buttonTextPrimary' : 'text-secondary hover:bg-muted hover:text-primary'"
-                            @click="activePanel = panel[0]"
-                        >
-                            <i :class="panel[2]"></i>
-                            <span>{{ panel[1] }}</span>
+                </details>
+            </header>
+            <div ref="editorTop" tabindex="-1" class="studio-layout grid items-start gap-4 outline-none">
+                <nav class="surface-card p-2" :aria-label="ui.studio">
+                    <select class="w-full rounded-lg border-border bg-inputBg" :value="activePanel" :aria-label="ui.studio" @change="selectPanel($event.target.value)">
+                        <option v-for="[key, label] in panels" :key="key" :value="key">{{ label }}</option>
+                    </select>
+                    <div class="studio-tabs flex-col gap-1" role="tablist" aria-orientation="vertical" :aria-label="ui.studio">
+                        <button v-for="(panel, index) in panels" :key="panel[0]" :id="'learning-studio-tab-' + panel[0]" type="button" role="tab"
+                            :aria-selected="activePanel === panel[0]" :tabindex="activePanel === panel[0] ? 0 : -1"
+                            :aria-controls="'learning-studio-panel-' + panel[0]" @keydown="moveTab($event, index)" @click="activePanel = panel[0]"
+                            class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-start text-sm font-semibold"
+                            :class="[activePanel === panel[0] ? 'bg-buttonPrimary text-buttonTextPrimary' : 'hover:bg-muted', index === 5 && 'mt-3']">
+                            <i :class="panel[2]" aria-hidden="true"></i>{{ panel[1] }}
+                            <span v-if="panel[0] === 'questions' && selectedCourse.analytics?.open_questions" class="ms-auto">{{ selectedCourse.analytics.open_questions }}</span>
                         </button>
                     </div>
-                </article>
-
+                </nav>
+                <div class="min-w-0">
                 <div id="learning-studio-panel-structure" v-show="activePanel === 'structure'" role="tabpanel" aria-labelledby="learning-studio-tab-structure" class="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_24rem]">
                     <article class="surface-card overflow-hidden">
                         <div class="border-b border-border p-5">
@@ -997,7 +1051,7 @@ onMounted(async () => {
                         <article class="surface-card p-5">
                             <h2 class="text-base font-semibold text-primary">{{ tx('learning_studio_ui.add_chapter', 'Kapitel hinzufügen') }}</h2>
                             <form class="mt-4 grid gap-3" @submit.prevent="createSection">
-                                <input v-model="sectionForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.chapter_name', 'Kapitelname')">
+                                <input id="studio-structure" v-model="sectionForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.chapter_name', 'Kapitelname')">
                                 <textarea v-model="sectionForm.description" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.short_description', 'Kurzbeschreibung')"></textarea>
                                 <button class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ tx('learning_studio_ui.create_chapter', 'Kapitel erstellen') }}</button>
                             </form>
@@ -1010,7 +1064,7 @@ onMounted(async () => {
                                     <option v-for="section in selectedCourse.sections" :key="section.id" :value="section.id">{{ section.title }}</option>
                                 </select>
                                 <div class="grid gap-3 sm:grid-cols-2">
-                                    <input v-model="lessonForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.lesson_title', 'Lektionstitel')">
+                                    <input id="studio-lessons" v-model="lessonForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.lesson_title', 'Lektionstitel')">
                                     <select v-model="lessonForm.type" :aria-label="tx('learning_studio_form.lesson_type', 'Lektionstyp')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                                         <option v-for="[value, label] in lessonTypes" :key="value" :value="value">{{ label }}</option>
                                     </select>
@@ -1061,28 +1115,63 @@ onMounted(async () => {
 
                 <article id="learning-studio-panel-details" v-show="activePanel === 'details'" role="tabpanel" aria-labelledby="learning-studio-tab-details" class="surface-card p-5">
                     <h2 class="text-lg font-semibold text-primary">{{ tx('learning_studio_form.course_data_title', 'Kursdaten und Veröffentlichung') }}</h2>
-                    <button type="button" :disabled="deleting || certificateUploading" class="mt-4 rounded-lg border border-error px-4 py-2 text-sm text-readable-red" @click="deleteTarget = { kind: 'course', id: selectedCourse.id, title: selectedCourse.title }">{{ deletionLabels.remove_course }}</button>
+                            <div class="mt-4 flex flex-wrap items-center gap-2">
+                                <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold uppercase text-secondary">{{ selectedCourse.language }}</span>
+                                <button
+                                    v-for="targetLocale in supportedLocales.filter((item) => !courseVariantLocales(selectedCourse).has(item))"
+                                    :key="targetLocale"
+                                    type="button"
+                                    class="rounded-full border border-air-blue/40 px-3 py-1 text-xs font-semibold text-readable-accent hover:bg-air-blue/10"
+                                    @click="startTranslation(selectedCourse, targetLocale)"
+                                >
+                                    {{ lx('create_translation') }}: {{ languageName(targetLocale) }}
+                                </button>
+                            </div>
                     <form class="mt-5 grid gap-4" @submit.prevent="updateCourse">
                         <div class="grid gap-3 lg:grid-cols-2">
-                            <input v-model="courseForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.course_title', 'Kurstitel')">
-                            <input v-model="courseForm.subtitle" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.course_subtitle', 'Kurzversprechen')">
-                            <select v-model="courseForm.category" :aria-label="tx('learning_studio_form.category', 'Kategorie')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
-                                <option v-for="[value, label] in courseCategories" :key="value" :value="value">{{ label }}</option>
-                            </select>
-                            <select v-model="courseForm.offer_type" :aria-label="tx('learning_studio_form.offer_type', 'Angebotsart')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
-                                <option v-for="[value, label] in offerTypes" :key="value" :value="value">{{ label }}</option>
-                            </select>
-                            <input v-model="courseForm.sport_type" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.sport', 'Sportart')">
-                            <select v-model="courseForm.level" :aria-label="tx('learning_studio_form.level', 'Niveau')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
-                                <option v-for="[value, label] in levels" :key="value" :value="value">{{ label }}</option>
-                            </select>
-                            <select v-model="courseForm.language" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="lx('content_language')">
-                                <option v-for="supportedLocale in supportedLocales" :key="supportedLocale" :value="supportedLocale">{{ languageName(supportedLocale) }}</option>
-                            </select>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_ui.course_title', 'Kurstitel') }}</span>
+                                <input v-model="courseForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_ui.course_subtitle', 'Kurzversprechen') }}</span>
+                                <input v-model="courseForm.subtitle" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.category', 'Kategorie') }}</span>
+                                <select v-model="courseForm.category" :aria-label="tx('learning_studio_form.category', 'Kategorie')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                    <option v-for="[value, label] in courseCategories" :key="value" :value="value">{{ label }}</option>
+                                </select>
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.offer_type', 'Angebotsart') }}</span>
+                                <select v-model="courseForm.offer_type" :aria-label="tx('learning_studio_form.offer_type', 'Angebotsart')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                    <option v-for="[value, label] in offerTypes" :key="value" :value="value">{{ label }}</option>
+                                </select>
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_ui.sport', 'Sportart') }}</span>
+                                <input v-model="courseForm.sport_type" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.level', 'Niveau') }}</span>
+                                <select v-model="courseForm.level" :aria-label="tx('learning_studio_form.level', 'Niveau')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                    <option v-for="[value, label] in levels" :key="value" :value="value">{{ label }}</option>
+                                </select>
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ lx('content_language') }}</span>
+                                <select v-model="courseForm.language" :aria-label="lx('content_language')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                    <option v-for="supportedLocale in supportedLocales" :key="supportedLocale" :value="supportedLocale">{{ languageName(supportedLocale) }}</option>
+                                </select>
+                            </label>
                             <p v-if="courseForm.errors.language" class="text-sm text-readable-red">{{ courseForm.errors.language }}</p>
                         </div>
                         <div class="grid gap-2">
-                            <input v-model="courseForm.cover_image" type="url" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.cover_url', 'Cover-Bild URL')">
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.cover_url', 'Cover-Bild URL') }}</span>
+                                <input id="studio-cover" v-model="courseForm.cover_image" type="url" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
                             <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-bg px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">
                                 <i class="las la-image"></i>
                                 {{ tx('learning_studio_form.upload_cover', 'Cover hochladen') }}
@@ -1091,50 +1180,95 @@ onMounted(async () => {
                             <p v-if="uploadState.key === 'cover'" class="text-xs text-secondary">{{ tx('learning_studio_form.cover_uploading', 'Cover wird hochgeladen...') }}</p>
                             <p v-if="uploadState.error && uploadState.key === 'cover'" class="text-xs text-readable-red">{{ uploadState.error }}</p>
                         </div>
-                        <textarea v-model="courseForm.description" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.description', 'Beschreibung')"></textarea>
+                        <label class="grid min-w-0 gap-1 text-sm font-medium">
+                            <span>{{ tx('learning_studio_form.description', 'Beschreibung') }}</span>
+                            <textarea id="studio-description" v-model="courseForm.description" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
+                        </label>
                         <div class="grid gap-3 lg:grid-cols-4">
-                            <input v-model="courseForm.capacity" type="number" min="1" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.capacity', 'Kapazität')">
-                            <input v-model="courseForm.registration_deadline_at" type="datetime-local" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tx('learning_studio_form.registration_deadline', 'Anmeldeschluss')">
-                            <input v-model="courseForm.starts_at" type="datetime-local" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tx('learning_studio_form.starts_at', 'Start')">
-                            <input v-model="courseForm.ends_at" type="datetime-local" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tx('learning_studio_form.ends_at', 'Ende')">
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.capacity', 'Kapazität') }}</span>
+                                <input v-model="courseForm.capacity" type="number" min="1" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.registration_deadline', 'Anmeldeschluss') }}</span>
+                                <input v-model="courseForm.registration_deadline_at" type="datetime-local" :aria-label="tx('learning_studio_form.registration_deadline', 'Anmeldeschluss')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.starts_at', 'Start') }}</span>
+                                <input v-model="courseForm.starts_at" type="datetime-local" :aria-label="tx('learning_studio_form.starts_at', 'Start')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.ends_at', 'Ende') }}</span>
+                                <input v-model="courseForm.ends_at" type="datetime-local" :aria-label="tx('learning_studio_form.ends_at', 'Ende')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
                         </div>
                         <div class="grid gap-3 lg:grid-cols-3">
-                            <textarea v-model="courseForm.learning_goals_text" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Lernziele, je Zeile eins"></textarea>
-                            <textarea v-model="courseForm.requirements_text" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.requirements', 'Voraussetzungen, je Zeile eine')"></textarea>
-                            <textarea v-model="courseForm.target_groups_text" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.target_groups', 'Zielgruppen, je Zeile eine')"></textarea>
+                            <textarea id="studio-goals" v-model="courseForm.learning_goals_text" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Lernziele, je Zeile eins"></textarea>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.requirements', 'Voraussetzungen, je Zeile eine') }}</span>
+                                <textarea v-model="courseForm.requirements_text" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.target_groups', 'Zielgruppen, je Zeile eine') }}</span>
+                                <textarea v-model="courseForm.target_groups_text" rows="5" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
+                            </label>
                         </div>
                         <div class="grid gap-3 lg:grid-cols-3">
-                            <textarea v-model="courseForm.sales_points_text" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.sales_points', 'Verkaufsargumente, je Zeile eins')"></textarea>
-                            <textarea v-model="courseForm.faq_items_text" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.faq', 'FAQ: Frage | Antwort')"></textarea>
-                            <textarea v-model="courseForm.guarantee_text" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.guarantee', 'Garantie / Betreuung / Rückfragen')"></textarea>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.sales_points', 'Verkaufsargumente, je Zeile eins') }}</span>
+                                <textarea id="studio-sales" v-model="courseForm.sales_points_text" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.faq', 'FAQ: Frage | Antwort') }}</span>
+                                <textarea id="studio-faq" v-model="courseForm.faq_items_text" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.guarantee', 'Garantie / Betreuung / Rückfragen') }}</span>
+                                <textarea v-model="courseForm.guarantee_text" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary"></textarea>
+                            </label>
                         </div>
                         <div class="grid gap-3 lg:grid-cols-3">
                             <LearningCertificateLogoField v-model="courseForm.certificate_logo_url" @busy="courseCertificateUploading = $event" />
-                            <input v-model="courseForm.certificate_signature_name" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.certificate_signature', 'Signatur auf Zertifikat')">
-                            <input v-model="courseForm.certificate_footer_text" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.certificate_footer', 'Zertifikat Fußzeile')">
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.certificate_signature', 'Signatur auf Zertifikat') }}</span>
+                                <input v-model="courseForm.certificate_signature_name" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.certificate_footer', 'Zertifikat Fußzeile') }}</span>
+                                <input v-model="courseForm.certificate_footer_text" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                            </label>
                         </div>
-                        <input v-model="courseForm.tags_text" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.tags', 'Tags durch Komma trennen')">
+                        <label class="grid min-w-0 gap-1 text-sm font-medium">
+                            <span>{{ tx('learning_studio_form.tags', 'Tags durch Komma trennen') }}</span>
+                            <input v-model="courseForm.tags_text" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                        </label>
+                        <h3 class="font-bold">{{ ui.publish }}</h3>
                         <div class="grid gap-3 lg:grid-cols-4">
-                            <select v-model="courseForm.status" :aria-label="tx('learning_studio_form.status', 'Status')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
-                                <option value="draft">{{ tx('learning_studio_form.draft', 'Entwurf') }}</option>
-                                <option value="review">{{ tx('learning_studio_form.review', 'Zur Prüfung') }}</option>
-                                <option value="published">{{ tx('learning_studio_form.published', 'Veröffentlicht') }}</option>
-                                <option value="archived">{{ tx('learning_studio_form.archived', 'Archiviert') }}</option>
-                            </select>
+                            <label class="grid min-w-0 gap-1 text-sm font-medium">
+                                <span>{{ tx('learning_studio_form.status', 'Status') }}</span>
+                                <select id="studio-status" v-model="courseForm.status" :aria-label="tx('learning_studio_form.status', 'Status')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                                    <option value="draft">{{ tx('learning_studio_form.draft', 'Entwurf') }}</option>
+                                    <option value="review">{{ tx('learning_studio_form.review', 'Zur Prüfung') }}</option>
+                                    <option value="published">{{ tx('learning_studio_form.published', 'Veröffentlicht') }}</option>
+                                    <option value="archived">{{ tx('learning_studio_form.archived', 'Archiviert') }}</option>
+                                </select>
+                            </label>
                             <label class="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm text-secondary">
-                                <input v-model="courseForm.is_public" type="checkbox" class="rounded border-border bg-inputBg">
+                                <input id="studio-public" v-model="courseForm.is_public" type="checkbox" class="rounded border-border bg-inputBg">
                                 {{ tx('learning_studio_form.public', 'Öffentlich sichtbar') }}
                             </label>
                             <label class="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm text-secondary">
-                                <input v-model="courseForm.is_free" type="checkbox" class="rounded border-border bg-inputBg">
+                                <input id="studio-price" v-model="courseForm.is_free" type="checkbox" class="rounded border-border bg-inputBg">
                                 {{ tx('learning_studio_ui.free', 'Kostenlos') }}
                             </label>
                             <input v-if="!courseForm.is_free" v-model="courseForm.price" inputmode="decimal" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.price_euro', 'Preis in Euro')">
                         </div>
+                        <p v-for="(message, field) in courseForm.errors" :key="field" role="alert" class="text-readable-red">{{ message }}</p>
                         <button class="justify-self-start rounded-lg bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="courseForm.processing || certificateUploading">
                             {{ tx('learning_studio_form.save_course', 'Kursdaten speichern') }}
                         </button>
                     </form>
+                    <button type="button" :disabled="deleting || certificateUploading" class="mt-4 rounded-lg border border-error px-4 py-2 text-sm text-readable-red" @click="deleteTarget = { kind: 'course', id: selectedCourse.id, title: selectedCourse.title }">{{ deletionLabels.remove_course }}</button>
                 </article>
 
                 <article id="learning-studio-panel-sales" v-show="activePanel === 'sales'" role="tabpanel" aria-labelledby="learning-studio-tab-sales" class="surface-card overflow-hidden">
@@ -1210,12 +1344,12 @@ onMounted(async () => {
                                 <option value="">{{ tx('learning_studio_ui.general_course_quiz', 'Allgemeines Kursquiz') }}</option>
                                 <option v-for="lesson in allLessons" :key="lesson.id" :value="lesson.id">{{ lesson.title }}</option>
                             </select>
-                            <input v-model="quizForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.quiz_title', 'Quiztitel')" :aria-label="tx('learning_studio_ui.quiz_title', 'Quiztitel')">
+                            <input id="studio-completion" v-model="quizForm.title" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.quiz_title', 'Quiztitel')" :aria-label="tx('learning_studio_ui.quiz_title', 'Quiztitel')">
                             <textarea v-model="quizForm.description" rows="2" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.description', 'Beschreibung')" :aria-label="tx('learning_studio_ui.description', 'Beschreibung')"></textarea>
                             <input v-model="quizForm.pass_percent" type="number" min="1" max="100" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.pass_percent', 'Bestehensgrenze in %')" :aria-label="tx('learning_studio_ui.pass_percent', 'Bestehensgrenze in %')">
                             <LearningAssessmentEditor v-model="quizForm.questions" :solutions="true" :course-id="selectedCourse.id" @busy="quizImageBusy=$event" />
                             <p v-for="(error,key) in quizForm.errors" :key="key" role="alert" class="text-sm text-readable-red">{{ error }}</p>
-                            <button v-if="quizEditing" type="button" :disabled="quizImageBusy" class="rounded-lg border border-border p-2" @click="quizEditing=null;quizForm.reset();quizForm.questions=[newAssessmentQuestion()]">{{ ax('cancel') }}</button>
+                            <button v-if="quizEditing" type="button" :disabled="quizImageBusy" class="rounded-lg border border-border p-2" @click="quizEditing=null;quizForm.reset()">{{ ax('cancel') }}</button>
                             <button :disabled="quizImageBusy || quizForm.processing" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50">{{ tx('learning_studio_ui.save_quiz', 'Quiz speichern') }}</button>
                         </form>
                     </div>
@@ -1279,7 +1413,7 @@ onMounted(async () => {
                             <label v-if="assignmentForm.grading_mode==='automatic'" class="block">{{ ax('pass_percent') }}<input v-model.number="assignmentForm.pass_percent" type="number" min="1" max="100" class="rounded border border-border bg-inputBg" /></label>
                             <LearningAssessmentEditor v-model="assignmentForm.questions" :solutions="assignmentForm.grading_mode==='automatic'" :course-id="selectedCourse.id" @busy="assignmentImageBusy=$event" />
                             <p v-for="(error,key) in assignmentForm.errors" :key="key" role="alert" class="text-sm text-readable-red">{{ error }}</p>
-                            <button v-if="assignmentEditing" type="button" :disabled="assignmentImageBusy" class="rounded-lg border border-border p-2" @click="assignmentEditing=null;assignmentForm.reset();assignmentForm.questions=[newAssessmentQuestion('long_text')]">{{ ax('cancel') }}</button>
+                            <button v-if="assignmentEditing" type="button" :disabled="assignmentImageBusy" class="rounded-lg border border-border p-2" @click="assignmentEditing=null;assignmentForm.reset()">{{ ax('cancel') }}</button>
                             <button :disabled="assignmentImageBusy || assignmentForm.processing" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50">{{ tx('learning_studio_ui.save_assignment', 'Aufgabe speichern') }}</button>
                         </form>
                     </div>
@@ -1363,17 +1497,29 @@ onMounted(async () => {
                         <p v-if="!selectedCourse.questions?.length" class="p-5 text-sm text-secondary">{{ tx('learning_studio_ui.no_questions', 'Noch keine Kursfragen vorhanden.') }}</p>
                     </div>
                 </article>
-            </section>
-
-            <section v-else class="surface-card flex min-h-[28rem] items-center justify-center p-8 text-center">
-                <div class="max-w-md">
-                    <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-border bg-bg">
-                        <i class="las la-graduation-cap text-4xl text-readable-accent"></i>
-                    </div>
-                    <h2 class="mt-4 text-xl font-bold text-primary">{{ tx('learning_studio_ui.start_title', 'Starte deine Online-Lernplattform') }}</h2>
-                    <p class="mt-2 text-sm text-secondary">{{ tx('learning_studio_ui.start_intro', 'Lege links deinen ersten Kurs an. Danach kannst du Kapitel, Lektionen und Quiz direkt im Studio bauen.') }}</p>
                 </div>
-            </section>
+            </div>
         </section>
     </div>
 </template>
+
+<style scoped>
+.studio { container-type: inline-size; overflow-wrap: anywhere; }
+.studio :is(input, select, textarea, article, aside, form, section, .grid > *) { min-width: 0; max-width: 100%; }
+.studio :is(input, select, textarea, [tabindex], article) { scroll-margin-block-start: 7rem; }
+.studio :is(input:not([type=checkbox],[type=file]), select) { min-height: 2.75rem; }
+.studio-tabs { display: none; }
+@container (min-width: 68rem) {
+    .studio-layout { grid-template-columns: 13rem minmax(0, 1fr); }
+    .studio-layout > nav { position: sticky; top: 6rem; }
+    .studio-layout > nav > select { display: none; }
+    .studio-tabs { display: flex; }
+}
+@container (max-width: 67.99rem) {
+    .studio [role=tabpanel].grid, .studio [role=tabpanel] > .grid:not(form) { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 44rem) {
+    .studio form .grid, .studio [role=tabpanel] .grid { grid-template-columns: minmax(0, 1fr); }
+    .studio :is(input, select, textarea) { font-size: 1rem; }
+}
+</style>
