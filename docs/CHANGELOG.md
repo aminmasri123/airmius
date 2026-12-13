@@ -428,3 +428,6 @@ Die Recruiting-Pipeline zeigt bei einer Bewerbung jetzt die vom Bewerber ausdrü
 ### 13.12.2026 – Benachrichtigung bei neuer Jobbewerbung
 
 Bei einer neuen Bewerbung erhalten der Vereinsinhaber und die Vereinsadministratoren jetzt eine ungelesene Airmius-Benachrichtigung mit direktem Link zur Recruiting-Pipeline. Der Bewerbungsvorgang versendet dafür keine E-Mail. Die Empfänger bleiben auf den betroffenen Verein begrenzt.
+### 13.12.2026 – Challenge-Kommentarzähler
+
+Nach dem erfolgreichen Absenden eines Challenge-Kommentars wird der sichtbare Kommentarzähler sofort im lokalen Challenge-Zustand erhöht. Eine Seitenaktualisierung ist dafür nicht mehr erforderlich.

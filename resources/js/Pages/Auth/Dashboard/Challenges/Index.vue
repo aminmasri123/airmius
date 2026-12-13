@@ -230,6 +230,10 @@ async function addComment(challenge) {
     try {
         const response = await window.axios.post(`/api/v1/challenges/${challenge.id}/comments`, { content })
         comments[challenge.id] = [...(comments[challenge.id] || []), response.data.data]
+        challenge.comments_count = Number(challenge.comments_count || 0) + 1
+        if (details[challenge.id]) {
+            details[challenge.id].comments_count = challenge.comments_count
+        }
         commentDrafts[challenge.id] = ''
     } catch (exception) {
         error.value = apiError(exception)

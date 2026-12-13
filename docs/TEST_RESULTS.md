@@ -686,3 +686,6 @@ Windows, PHP 8.4.28, SQLite `:memory:` und Array-Cache. `php vendor/bin/phpunit 
 ### 13.12.2026 – Recruiting-Benachrichtigung
 
 `php vendor/bin/phpunit tests/Feature/RecruitingOpportunityContextTest.php` bestand mit **6 Tests und 72 Assertions**. Der Nachweis prüft, dass beim Eingang einer Bewerbung eine ungelesene `recruiting.application_received`-Benachrichtigung für den Vereinsinhaber angelegt wird und keine E-Mail-Notification versendet wird. Bestehende Zugriffstests bleiben bestanden.
+### 13.12.2026 – Challenge-Kommentarzähler
+
+Die Vue-Änderung wurde per Diff- und Syntaxprüfung kontrolliert. Der bestehende Kommentar-Submit hängt den Serverdatensatz weiterhin an die Detailansicht an und erhöht zusätzlich `comments_count` der sichtbaren Challenge. Ein dedizierter Browserlauf wurde nicht ausgeführt.
