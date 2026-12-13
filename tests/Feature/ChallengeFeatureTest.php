@@ -229,6 +229,13 @@ class ChallengeFeatureTest extends TestCase
         $this->getJson('/api/v1/challenges')->assertOk()->assertJsonPath('data.0.can_join', true);
         $this->postJson("/api/v1/challenges/{$challengeId}/join")
             ->assertOk()->assertJsonPath('data.status', 'accepted');
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $admin->id,
+            'type' => 'challenge.response',
+        ]);
+        $this->postJson("/api/v1/challenges/{$challengeId}/join")->assertOk();
+        $this->assertDatabaseCount('notifications', 1);
     }
 
     public function test_club_challenges_are_only_visible_inside_the_club(): void

@@ -146,11 +146,10 @@
       "cancelled": "Abgebrochen"
     },
     "filters": {
-      "all": "Alle",
-      "active": "Aktiv",
-      "invited": "Einladungen",
-      "upcoming": "Demnächst",
-      "finished": "Beendet"
+      "public": "Öffentlich",
+      "mine": "Meine",
+      "invited": "Teilnahme & Einladungen",
+      "club_team": "Verein & Team"
     },
     "units": {
       "steps": "Schritte",

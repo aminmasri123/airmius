@@ -54,6 +54,7 @@
     "aboutAccount": "معلومات عن حذف الحساب"
   },
   "challenges": {
+  "filters": {"public":"عامة","mine":"تحدياتي","invited":"مشاركتي ودعواتي","club_team":"النادي والفريق"},
   "wizard": {
     "basics": "الأساسيات",
     "goal": "الهدف",

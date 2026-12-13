@@ -146,11 +146,10 @@
       "cancelled": "Cancelled"
     },
     "filters": {
-      "all": "All",
-      "active": "Active",
-      "invited": "Invitations",
-      "upcoming": "Upcoming",
-      "finished": "Finished"
+      "public": "Public",
+      "mine": "Mine",
+      "invited": "Joined & invited",
+      "club_team": "Club & team"
     },
     "units": {
       "steps": "Steps",

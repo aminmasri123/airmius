@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, Link, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import challengeArabicLocalization from '@/i18n/challengeArabicLocalization.json'
 import { useI18n } from 'vue-i18n'
@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 defineOptions({ layout: AppLayout })
 
 const props = defineProps({ initialInviteeId: { type: Number, default: null } })
+const viewerId = usePage().props.auth?.user?.id
 const { t, te, locale, mergeLocaleMessage } = useI18n({ useScope: 'global' })
 mergeLocaleMessage('ar', { challenges: challengeArabicLocalization })
 mergeLocaleMessage('ar', { challenges: { fields: { status: 'الحالة' }, states: { draft: 'مسودة' }, actions: { delete: 'حذف' } } })
@@ -62,7 +63,7 @@ function submitStep() {
 }
 
 const initialInviteApplied = ref(false)
-const filter = ref('all')
+const filter = ref('public')
 const expanded = ref(null)
 const details = reactive({})
 const comments = reactive({})
@@ -84,9 +85,14 @@ const frequencyLabels = computed(() => Object.fromEntries(['daily', 'weekly', 'o
 const visibilityLabels = computed(() => Object.fromEntries(['public', 'club', 'team', 'invite_only'].map((key) => [key, t(`challenges.visibilities.${key}`)])))
 const stateLabels = computed(() => Object.fromEntries(['draft', 'active', 'upcoming', 'finished', 'cancelled'].map((key) => [key, tx(`challenges.states.${key}`, key === 'draft' ? 'Entwurf' : key)])))
 const unitDefaults = computed(() => ({ steps: t('challenges.units.steps'), distance_meters: 'm', duration_minutes: t('challenges.units.minutes'), sessions: t('challenges.units.sessions'), repetitions: t('challenges.units.repetitions'), calories: 'kcal', custom: '' }))
-const filterOptions = computed(() => ['all', 'active', 'invited', 'upcoming', 'finished'].map((key) => [key, t(`challenges.filters.${key}`)]))
+const filterOptions = computed(() => ['public', 'mine', 'invited', 'club_team'].map((key) => [key, t(`challenges.filters.${key}`)]))
 
-const visibleChallenges = computed(() => filter.value === 'all' ? challenges.value : challenges.value.filter((item) => item.state === filter.value || (filter.value === 'invited' && item.my_participation?.status === 'pending')))
+const visibleChallenges = computed(() => challenges.value.filter((item) => {
+    if (filter.value === 'public') return item.visibility === 'public'
+    if (filter.value === 'mine') return Number(item.creator?.id) === Number(viewerId)
+    if (filter.value === 'invited') return Number(item.creator?.id) !== Number(viewerId) && !!item.my_participation
+    return ['club', 'team'].includes(item.visibility) && !item.my_participation && Number(item.creator?.id) !== Number(viewerId)
+}))
 const creatableClubs = computed(() => (meta.value.clubs || []).filter((item) => item.can_create))
 const creatableTeams = computed(() => (meta.value.teams || []).filter((item) => item.can_create))
 const visibilityOptions = computed(() => ['invite_only', ...(creatableClubs.value.length ? ['club'] : []), ...(creatableTeams.value.length ? ['team'] : []), ...(meta.value.can_create_public ? ['public'] : [])])

@@ -268,10 +268,22 @@ class ChallengeController extends Controller
         abort_if($challenge->status !== 'published' || $challenge->ends_on->isBefore(today()), 422, __('challenges.errors.not_joinable'));
         abort_if($challenge->visibility === 'invite_only', 403, __('challenges.errors.invitation_required'));
 
+        $previousStatus = $challenge->participants()->where('user_id', $request->user()->id)->value('status');
         $participant = $challenge->participants()->updateOrCreate(
             ['user_id' => $request->user()->id],
             ['status' => 'accepted', 'responded_at' => now(), 'joined_at' => now()],
         );
+
+        if ($previousStatus !== 'accepted' && (int) $challenge->creator_id !== (int) $request->user()->id) {
+            AppNotification::sendLocalized(
+                $challenge->creator_id,
+                'challenge.response',
+                'challenges.notifications.accepted_title',
+                'challenges.notifications.accepted_body',
+                ['user' => $request->user()->name, 'challenge' => $challenge->title],
+                ['url' => route('auth.challenges.index'), 'deep_link' => 'airmius://challenges/'.$challenge->id, 'challenge_id' => $challenge->id],
+            );
+        }
 
         return response()->json(['data' => $this->participantData($participant->load('user'))]);
     }
