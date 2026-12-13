@@ -646,7 +646,7 @@ const submitInterest = () => {
                     {{ t('guest.jobs.interest.privacy_notice') }}
                 </p>
                 <label class="flex items-start gap-3 rounded-lg border border-border px-3 py-3 text-sm text-primary">
-                    <input v-model="interestForm.accepted_privacy" type="checkbox" class="mt-0.5 rounded border-border text-readable-accent" required>
+                    <input v-model="interestForm.accepted_privacy" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-secondary bg-inputBg text-blue-700 checked:bg-blue-700 checked:hover:bg-blue-800 checked:focus:bg-blue-700 focus:ring-air-blue focus:ring-offset-card" required>
                     <span>{{ t('guest.jobs.interest.privacy_accept') }}</span>
                 </label>
                 <span v-if="errors.accepted_privacy" class="text-xs text-readable-red">{{ errors.accepted_privacy }}</span>
@@ -656,16 +656,16 @@ const submitInterest = () => {
                     <p class="mt-1 text-xs leading-5 text-secondary">{{ t('recruiting.profile_share.help') }}</p>
                     <div class="mt-3 grid gap-2 sm:grid-cols-2">
                         <label v-for="field in ['sports', 'experience']" :key="field" class="flex items-start gap-2 text-sm text-primary">
-                            <input v-model="interestForm.shared_profile_fields" :value="field" type="checkbox" class="mt-0.5 rounded border-border text-readable-accent">
+                            <input v-model="interestForm.shared_profile_fields" :value="field" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-secondary bg-inputBg text-blue-700 checked:bg-blue-700 checked:hover:bg-blue-800 checked:focus:bg-blue-700 focus:ring-air-blue focus:ring-offset-card">
                             <span>{{ t(`recruiting.profile_share.${field}`) }}</span>
                         </label>
                     </div>
                     <label v-if="interestForm.shared_profile_fields.length" class="mt-3 flex items-start gap-2 border-t border-border pt-3 text-sm text-primary">
-                        <input v-model="interestForm.accepted_profile_sharing" type="checkbox" class="mt-0.5 rounded border-border text-readable-accent" required>
+                        <input v-model="interestForm.accepted_profile_sharing" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-secondary bg-inputBg text-blue-700 checked:bg-blue-700 checked:hover:bg-blue-800 checked:focus:bg-blue-700 focus:ring-air-blue focus:ring-offset-card" required>
                         <span>{{ t('recruiting.profile_share.consent') }}</span>
                     </label>
                     <label class="mt-3 flex items-start gap-2 text-sm text-primary">
-                        <input v-model="interestForm.allow_in_app_contact" type="checkbox" class="mt-0.5 rounded border-border text-readable-accent">
+                        <input v-model="interestForm.allow_in_app_contact" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-secondary bg-inputBg text-blue-700 checked:bg-blue-700 checked:hover:bg-blue-800 checked:focus:bg-blue-700 focus:ring-air-blue focus:ring-offset-card">
                         <span>{{ t('recruiting.profile_share.chat_consent') }}</span>
                     </label>
                     <p class="mt-2 text-xs text-secondary">{{ t('recruiting.profile_share.revoke') }}</p>
