@@ -133,6 +133,7 @@
       "once": "One-time"
     },
     "visibilities": {
+      "official": "Official Airmius challenge",
       "public": "Public",
       "club": "Club",
       "team": "Team",

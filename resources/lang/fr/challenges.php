@@ -8,6 +8,7 @@ return [
         'not_active' => 'Ce défi n’est pas actif.',
         'automatic_only' => 'Ce défi est suivi uniquement automatiquement.',
         'invalid_date' => 'La date est en dehors de la période du défi.',
+        'official_forbidden' => 'Seuls les administrateurs peuvent créer des défis officiels Airmius.',
         'public_forbidden' => 'Seuls les administrateurs et collaborateurs autorisés peuvent créer des défis publics.',
         'club_forbidden' => 'Vous ne pouvez pas créer de défi pour ce club.',
         'team_forbidden' => 'Vous ne pouvez pas créer de défi pour cette équipe.',

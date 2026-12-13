@@ -8,6 +8,7 @@ return [
         'not_active' => 'Diese Challenge ist nicht aktiv.',
         'automatic_only' => 'Diese Challenge wird ausschließlich automatisch erfasst.',
         'invalid_date' => 'Das Datum liegt außerhalb des Challenge-Zeitraums.',
+        'official_forbidden' => 'Nur Admins dürfen offizielle Airmius-Challenges erstellen.',
         'public_forbidden' => 'Öffentliche Challenges dürfen nur von Admins und autorisierten Mitarbeitern erstellt werden.',
         'club_forbidden' => 'Du darfst für diesen Verein keine Challenge erstellen.',
         'team_forbidden' => 'Du darfst für dieses Team keine Challenge erstellen.',

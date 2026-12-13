@@ -1,3 +1,6 @@
+import 'package:flutter/material.dart';
+import 'package:airmius/core/airmius_l10n.dart';
+import 'package:airmius/screens/challenges_screen.dart';
 import 'package:airmius/core/airmius_api_client.dart';
 import 'package:airmius/core/airmius_deep_links.dart';
 import 'package:airmius/navigation/airmius_deep_link_navigator.dart';
@@ -5,6 +8,32 @@ import 'package:airmius/screens/admin_platform_settings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final role in ['player', 'coach', 'club', 'moderator', 'admin']) {
+    testWidgets('challenge visibility for $role', (tester) async {
+      final club = role != 'player';
+      final platform = role == 'moderator' || role == 'admin';
+      await tester.pumpWidget(AirmiusScope(
+        language: AirmiusLanguage.de,
+        setLanguage: (_) {},
+        child: MaterialApp(home: ChallengeCreateScreen(
+          client: AirmiusApiClient(transport: _RecordingTransport(), baseUrl: 'https://example.test', token: 'test'),
+          meta: {
+            'clubs': [{'id': 1, 'name': 'C', 'can_create': club}],
+            'teams': [{'id': 1, 'name': 'T', 'can_create': club}],
+            'can_create_public': platform,
+            'can_create_official': role == 'admin',
+          },
+        )),
+      ));
+      final menu = tester.widgetList<DropdownButton<String>>(find.byType(DropdownButton<String>))
+          .firstWhere((item) => item.value == 'invite_only');
+      expect(menu.items!.map((item) => item.value), [
+        'invite_only', if (club) 'club', if (club) 'team',
+        if (platform) 'public', if (role == 'admin') 'official',
+      ]);
+    });
+  }
+
   test('challenge API client uses the shared v1 challenge contract', () async {
     final transport = _RecordingTransport();
     final client = AirmiusApiClient(

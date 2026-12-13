@@ -339,7 +339,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              '${challenge['title'] ?? ''}',
+              '${challenge['visibility'] == 'official' ? '🏅 Airmius · ' : ''}${challenge['title'] ?? ''}',
               style: Theme.of(
                 context,
               ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
@@ -874,6 +874,7 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
       if (clubs.isNotEmpty) 'club',
       if (teams.isNotEmpty) 'team',
       if (widget.meta['can_create_public'] == true) 'public',
+      if (widget.meta['can_create_official'] == true) 'official',
     ];
     return Scaffold(
       appBar: AppBar(
@@ -924,6 +925,7 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
           ),
           DropdownButtonFormField<String>(
             initialValue: _visibility,
+            isExpanded: true,
             decoration: InputDecoration(
               labelText: _c(
                 'Sichtbarkeit',
@@ -1358,6 +1360,7 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
   };
 
   String _visibilityLabel(String item) => switch (item) {
+    'official' => _c('Offizielle Airmius-Challenge', 'Official Airmius challenge', 'Défi officiel Airmius', 'تحدي Airmius الرسمي'),
     'public' => _c('Öffentlich', 'Public', 'Public', 'عام'),
     'club' => _c('Verein', 'Club', 'Club', 'نادي'),
     'team' => _c('Team', 'Team', 'Équipe', 'فريق'),
@@ -1423,7 +1426,7 @@ class _ChallengeCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${challenge['title'] ?? ''}',
+                      '${challenge['visibility'] == 'official' ? '🏅 Airmius · ' : ''}${challenge['title'] ?? ''}',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w900,
                       ),

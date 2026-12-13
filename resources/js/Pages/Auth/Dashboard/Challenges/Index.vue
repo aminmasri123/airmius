@@ -82,20 +82,20 @@ const form = reactive({
 
 const metricLabels = computed(() => Object.fromEntries(['steps', 'distance_meters', 'duration_minutes', 'sessions', 'repetitions', 'calories', 'custom'].map((key) => [key, t(`challenges.metrics.${key}`)])))
 const frequencyLabels = computed(() => Object.fromEntries(['daily', 'weekly', 'once'].map((key) => [key, t(`challenges.frequencies.${key}`)])))
-const visibilityLabels = computed(() => Object.fromEntries(['public', 'club', 'team', 'invite_only'].map((key) => [key, t(`challenges.visibilities.${key}`)])))
+const visibilityLabels = computed(() => Object.fromEntries(['public', 'official', 'club', 'team', 'invite_only'].map((key) => [key, t(`challenges.visibilities.${key}`)])))
 const stateLabels = computed(() => Object.fromEntries(['draft', 'active', 'upcoming', 'finished', 'cancelled'].map((key) => [key, tx(`challenges.states.${key}`, key === 'draft' ? 'Entwurf' : key)])))
 const unitDefaults = computed(() => ({ steps: t('challenges.units.steps'), distance_meters: 'm', duration_minutes: t('challenges.units.minutes'), sessions: t('challenges.units.sessions'), repetitions: t('challenges.units.repetitions'), calories: 'kcal', custom: '' }))
 const filterOptions = computed(() => ['public', 'mine', 'invited', 'club_team'].map((key) => [key, t(`challenges.filters.${key}`)]))
 
 const visibleChallenges = computed(() => challenges.value.filter((item) => {
-    if (filter.value === 'public') return item.visibility === 'public'
+    if (filter.value === 'public') return ['public', 'official'].includes(item.visibility) && item.status !== 'draft'
     if (filter.value === 'mine') return Number(item.creator?.id) === Number(viewerId)
     if (filter.value === 'invited') return Number(item.creator?.id) !== Number(viewerId) && !!item.my_participation
     return ['club', 'team'].includes(item.visibility) && !item.my_participation && Number(item.creator?.id) !== Number(viewerId)
 }))
 const creatableClubs = computed(() => (meta.value.clubs || []).filter((item) => item.can_create))
 const creatableTeams = computed(() => (meta.value.teams || []).filter((item) => item.can_create))
-const visibilityOptions = computed(() => ['invite_only', ...(creatableClubs.value.length ? ['club'] : []), ...(creatableTeams.value.length ? ['team'] : []), ...(meta.value.can_create_public ? ['public'] : [])])
+const visibilityOptions = computed(() => ['invite_only', ...(creatableClubs.value.length ? ['club'] : []), ...(creatableTeams.value.length ? ['team'] : []), ...(meta.value.can_create_public === true ? ['public'] : []), ...(meta.value.can_create_official === true ? ['official'] : [])])
 
 const apiError = (exception) => {
     const errors = exception?.response?.data?.errors
@@ -175,6 +175,7 @@ async function createChallenge() {
         }
         if (form.id) await window.axios.put(`/api/v1/challenges/${form.id}`, payload)
         else await window.axios.post('/api/v1/challenges', payload)
+        filter.value = 'mine'
         showCreate.value = false
         resetForm()
         await load()

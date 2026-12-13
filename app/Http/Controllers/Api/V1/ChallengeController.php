@@ -476,8 +476,22 @@ class ChallengeController extends Controller
         abort_unless(Challenge::query()->visibleTo($user)->whereKey($challenge->id)->exists(), 404);
     }
 
+    private function canPublishPublic(User $user): bool
+    {
+        return $user->hasAnyRole(Roles::FULL_ACCESS) || $user->can('community.moderate');
+    }
+
     private function authorizeCreationScope(User $user, array $data): void
     {
+        if ($data['visibility'] === 'official') {
+            abort_unless($user->hasAnyRole(Roles::FULL_ACCESS), 403, __('challenges.errors.official_forbidden'));
+        }
+        if ($data['visibility'] === 'public') {
+            abort_unless($this->canPublishPublic($user), 403, __('challenges.errors.public_forbidden'));
+        }
+        if (in_array($data['visibility'], ['club', 'team'], true) && $this->canPublishPublic($user)) {
+            return;
+        }
         if ($data['visibility'] === 'club') {
             abort_unless($this->canManageClub($user, (int) $data['club_id']), 403, __('challenges.errors.club_forbidden'));
         }
@@ -540,22 +554,26 @@ class ChallengeController extends Controller
         }
 
         return match ($challenge->visibility) {
-            'club' => $challenge->club_id && $this->canManageClub($user, (int) $challenge->club_id),
-            'team' => $challenge->team_id && $this->canManageTeam($user, (int) $challenge->team_id),
+            'club' => $this->canPublishPublic($user) || ($challenge->club_id && $this->canManageClub($user, (int) $challenge->club_id)),
+            'team' => $this->canPublishPublic($user) || ($challenge->team_id && $this->canManageTeam($user, (int) $challenge->team_id)),
+            'public' => $this->canPublishPublic($user) || (int) $challenge->creator_id === (int) $user->id,
+            'official' => false,
             default => (int) $challenge->creator_id === (int) $user->id,
         };
     }
 
     private function canEdit(User $user, Challenge $challenge): bool
     {
-        if ((int) $challenge->creator_id === (int) $user->id || $user->hasAnyRole(Roles::FULL_ACCESS)) {
+        if ($user->hasAnyRole(Roles::FULL_ACCESS)) {
             return true;
         }
 
         return match ($challenge->visibility) {
-            'club' => $challenge->club_id && $this->canManageClub($user, (int) $challenge->club_id),
-            'team' => $challenge->team_id && $this->canManageTeam($user, (int) $challenge->team_id),
-            default => false,
+            'club' => $this->canPublishPublic($user) || ($challenge->club_id && $this->canManageClub($user, (int) $challenge->club_id)),
+            'team' => $this->canPublishPublic($user) || ($challenge->team_id && $this->canManageTeam($user, (int) $challenge->team_id)),
+            'public' => $this->canPublishPublic($user),
+            'official' => false,
+            default => (int) $challenge->creator_id === (int) $user->id,
         };
     }
 
@@ -566,16 +584,27 @@ class ChallengeController extends Controller
 
     private function catalogs(User $user): array
     {
+        $platform = $this->canPublishPublic($user);
+        $clubs = Club::query();
+        $teams = Team::query();
+        if (! $platform) {
+            $clubs->where(fn ($query) => $query->where('owner_id', $user->id)
+                ->orWhereIn('id', $user->clubs()->select('clubs.id')));
+            $teams->where(fn ($query) => $query->whereIn('club_id', (clone $clubs)->select('id'))
+                ->orWhereIn('id', $user->teams()->select('teams.id')));
+        }
+
         return [
             'sports' => Sport::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'slug']),
             'friends' => $user->friendships()->with('friend:id,name,profile_photo_path')->get()->map(fn ($friendship) => ['id' => $friendship->friend->id, 'name' => $friendship->friend->name, 'profile_photo_url' => $friendship->friend->profile_photo_url])->values(),
             'people' => $this->inviteablePeople($user),
-            'clubs' => $user->clubs()->get(['clubs.id', 'clubs.name'])->map(fn ($club) => ['id' => $club->id, 'name' => $club->name, 'can_create' => $this->canManageClub($user, $club->id)])->values(),
-            'teams' => $user->teams()->get(['teams.id', 'teams.name'])->map(fn ($team) => ['id' => $team->id, 'name' => $team->name, 'can_create' => $this->canManageTeam($user, $team->id)])->values(),
+            'clubs' => $clubs->get(['id', 'name'])->map(fn ($club) => ['id' => $club->id, 'name' => $club->name, 'can_create' => $platform || $this->canManageClub($user, $club->id)])->values(),
+            'teams' => $teams->get(['id', 'name'])->map(fn ($team) => ['id' => $team->id, 'name' => $team->name, 'can_create' => $platform || $this->canManageTeam($user, $team->id)])->values(),
             'metrics' => Challenge::METRICS,
             'frequencies' => Challenge::FREQUENCIES,
             'visibilities' => Challenge::VISIBILITIES,
-            'can_create_public' => true,
+            'can_create_public' => $platform,
+            'can_create_official' => $user->hasAnyRole(Roles::FULL_ACCESS),
         ];
     }
 

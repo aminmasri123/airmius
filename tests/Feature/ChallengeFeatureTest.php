@@ -143,20 +143,48 @@ class ChallengeFeatureTest extends TestCase
         $this->travelBack();
     }
 
-    public function test_regular_users_can_publish_public_challenges(): void
+    public function test_challenge_audiences_by_account_and_on_update(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-
-        $this->postJson('/api/v1/challenges', [
-            'title' => 'Public Challenge',
-            'visibility' => 'public',
-            'metric' => 'steps',
-            'target_value' => 10000,
-            'frequency' => 'daily',
-            'verification' => 'manual',
-            'starts_on' => today()->toDateString(),
-            'ends_on' => today()->addWeek()->toDateString(),
-        ])->assertCreated()->assertJsonPath('data.visibility', 'public');
+        $owner = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $moderator = User::factory()->create();
+        $moderator->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('community.moderate', 'web'));
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('admin', 'web'));
+        $coach = User::factory()->create();
+        $team->users()->attach($coach->id, ['role' => TeamRoles::COACH]);
+        $athlete = User::factory()->create();
+        $team->users()->attach($athlete->id, ['role' => TeamRoles::PLAYER]);
+        $base = [
+            'title' => 'Challenge audience', 'metric' => 'steps', 'target_value' => 10000,
+            'frequency' => 'daily', 'verification' => 'manual',
+            'starts_on' => today()->toDateString(), 'ends_on' => today()->addWeek()->toDateString(),
+        ];
+        foreach ([
+            [$athlete, false, false, false, false],
+            [$coach, true, false, false, false],
+            [$owner, true, true, false, false],
+            [$moderator, true, true, true, false],
+            [$admin, true, true, true, true],
+        ] as [$account, $teamAllowed, $clubAllowed, $public, $official]) {
+            Sanctum::actingAs($account);
+            $this->getJson('/api/v1/challenges')->assertOk()
+                ->assertJsonPath('meta.can_create_public', $public)
+                ->assertJsonPath('meta.can_create_official', $official);
+            $id = $this->postJson('/api/v1/challenges', $base + ['visibility' => 'invite_only'])
+                ->assertCreated()->json('data.id');
+            foreach (['team' => $teamAllowed, 'club' => $clubAllowed, 'public' => $public, 'official' => $official] as $visibility => $allowed) {
+                $payload = $base + ['visibility' => $visibility, 'team_id' => $team->id, 'club_id' => $club->id];
+                $this->postJson('/api/v1/challenges', $payload)->assertStatus($allowed ? 201 : 403);
+                if (! $allowed) {
+                    $this->putJson("/api/v1/challenges/{$id}", $payload)->assertForbidden();
+                }
+            }
+        }
+        Sanctum::actingAs($athlete);
+        $this->getJson('/api/v1/challenges?visibility=official')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.can_edit', false);
     }
 
     public function test_creator_can_save_edit_publish_and_delete_draft_challenge(): void

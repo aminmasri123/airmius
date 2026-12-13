@@ -10,7 +10,7 @@ class Challenge extends Model
 {
     use HasFactory;
 
-    public const VISIBILITIES = ['public', 'club', 'team', 'invite_only'];
+    public const VISIBILITIES = ['public', 'official', 'club', 'team', 'invite_only'];
 
     public const METRICS = ['steps', 'distance_meters', 'duration_minutes', 'sessions', 'repetitions', 'calories', 'custom'];
 
@@ -91,7 +91,7 @@ class Challenge extends Model
                 ->orWhere(function (Builder $published) use ($user) {
                     $published->where('status', '!=', 'draft')
                         ->where(function (Builder $audience) use ($user) {
-                            $audience->where('visibility', 'public')
+                            $audience->whereIn('visibility', ['public', 'official'])
                                 ->orWhereHas('participants', fn (Builder $participants) => $participants->where('user_id', $user->id))
                                 ->orWhere(function (Builder $clubs) use ($user) {
                                     $clubs->where('visibility', 'club')

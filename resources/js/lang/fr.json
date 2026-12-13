@@ -133,6 +133,7 @@
       "once": "unique"
     },
     "visibilities": {
+      "official": "Défi officiel Airmius",
       "public": "Public",
       "club": "Club",
       "team": "Équipe",

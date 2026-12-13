@@ -19,7 +19,7 @@
   "fields": { "title": "العنوان", "visibility": "الظهور", "sport": "الرياضة", "club": "النادي", "team": "الفريق", "metric": "نوع الهدف", "target": "القيمة المستهدفة", "unit": "الوحدة", "frequency": "التكرار", "start": "البداية", "end": "النهاية", "description": "الوصف" },
   "metrics": { "steps": "الخطوات", "distance_meters": "المسافة", "duration_minutes": "مدة التدريب", "sessions": "الجلسات", "repetitions": "التكرارات", "calories": "السعرات الحرارية", "custom": "هدف مخصص" },
   "frequencies": { "daily": "يومي", "weekly": "أسبوعي", "once": "لمرة واحدة" },
-  "visibilities": { "public": "عام", "club": "النادي", "team": "الفريق", "invite_only": "خاص / دعوات" },
+  "visibilities": { "official": "تحدي Airmius الرسمي", "public": "عام", "club": "النادي", "team": "الفريق", "invite_only": "خاص / دعوات" },
   "states": { "active": "نشط", "upcoming": "قادم", "finished": "منتهٍ", "cancelled": "ملغى" },
   "filters": { "all": "الكل", "active": "النشطة", "invited": "الدعوات", "upcoming": "القادمة", "finished": "المنتهية" },
   "units": { "steps": "خطوات", "minutes": "دقائق", "sessions": "جلسات", "repetitions": "تكرارات" },
