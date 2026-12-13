@@ -4,6 +4,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import challengeArabicLocalization from '@/i18n/challengeArabicLocalization.json'
 import { useI18n } from 'vue-i18n'
+import { confirmDialog } from '@/services/dialogService'
 
 defineOptions({ layout: AppLayout })
 
@@ -68,8 +69,14 @@ const expanded = ref(null)
 const details = reactive({})
 const comments = reactive({})
 const commentDrafts = reactive({})
-const values = reactive({})
-const notes = reactive({})
+const dates = reactive({})
+const checkinLabels = {
+    de: ['Datum', 'Speichern', 'Teilnahme beenden', 'Nur deine Teilnahme endet. Deine bisherigen Einträge bleiben erhalten.', 'Abbrechen'],
+    en: ['Date', 'Save', 'Leave challenge', 'Only your participation ends. Your entries are retained.', 'Cancel'],
+    fr: ['Date', 'Enregistrer', 'Quitter le défi', 'Seule ta participation prend fin. Tes saisies sont conservées.', 'Annuler'],
+    ar: ['التاريخ', 'حفظ', 'مغادرة التحدي', 'ستنتهي مشاركتك فقط وستبقى سجلاتك محفوظة.', 'إلغاء'],
+}
+const labels = computed(() => checkinLabels[locale.value.split('-')[0]] || checkinLabels.en)
 
 const today = new Date().toISOString().slice(0, 10)
 const inThirtyDays = new Date(Date.now() + 29 * 86400000).toISOString().slice(0, 10)
@@ -90,8 +97,8 @@ const filterOptions = computed(() => ['public', 'mine', 'invited', 'club_team'].
 const visibleChallenges = computed(() => challenges.value.filter((item) => {
     if (filter.value === 'public') return ['public', 'official'].includes(item.visibility) && item.status !== 'draft'
     if (filter.value === 'mine') return Number(item.creator?.id) === Number(viewerId)
-    if (filter.value === 'invited') return Number(item.creator?.id) !== Number(viewerId) && !!item.my_participation
-    return ['club', 'team'].includes(item.visibility) && !item.my_participation && Number(item.creator?.id) !== Number(viewerId)
+    if (filter.value === 'invited') return Number(item.creator?.id) !== Number(viewerId) && ['pending', 'accepted'].includes(item.my_participation?.status)
+    return ['club', 'team'].includes(item.visibility) && !['pending', 'accepted'].includes(item.my_participation?.status) && Number(item.creator?.id) !== Number(viewerId)
 }))
 const creatableClubs = computed(() => (meta.value.clubs || []).filter((item) => item.can_create))
 const creatableTeams = computed(() => (meta.value.teams || []).filter((item) => item.can_create))
@@ -216,13 +223,29 @@ async function openDetails(challenge, force = false) {
     }
 }
 
-async function checkin(challenge, completed = true) {
-    const entered = values[challenge.id]
-    await action(challenge, 'put', `/check-ins/${today}`, {
-        completed,
-        value: !completed || entered === '' || entered === undefined ? null : Number(entered),
-        note: notes[challenge.id] || null,
+const selectedDate = c => dates[c.id] || c.checkin_today || today
+function entry(c, slot) {
+    let day = selectedDate(c)
+    if (c.frequency === 'once') day = c.starts_on
+    if (c.frequency === 'weekly' && day) {
+        const date = new Date(day + 'T00:00:00Z')
+        date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 7 - (c.week_start || 1)) % 7)
+        day = date.toISOString().slice(0, 10)
+        if (day < c.starts_on) day = c.starts_on
+    }
+    return c.my_checkins?.find(item => item.date === day && (item.slot || 'anytime') === slot)
+}
+async function checkin(c, slot, form) {
+    const day = selectedDate(c)
+    if (day < c.starts_on || day > (c.checkin_today || today)) return
+    await action(c, 'put', '/check-ins/' + day, {
+        slot, completed: !!form, value: form ? Number(new FormData(form).get('amount')) : null,
     })
+}
+async function leave(c) {
+    if (await confirmDialog({ title: labels.value[2], message: labels.value[3], confirmLabel: labels.value[2], cancelLabel: labels.value[4], danger: true })) {
+        await action(c, 'put', '/invitation', { status: 'declined' })
+    }
 }
 
 async function addComment(challenge) {
@@ -241,7 +264,6 @@ async function addComment(challenge) {
     }
 }
 
-const isDoneToday = (challenge) => challenge.my_checkins?.some((item) => item.date === today && item.completed)
 const dateLocale = computed(() => ({ de: 'de-DE', en: 'en-US', fr: 'fr-FR', ar: 'ar' }[locale.value] || 'de-DE'))
 const formatDate = (date) => new Intl.DateTimeFormat(dateLocale.value, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(`${date}T12:00:00`))
 const formatTime = (date) => new Intl.DateTimeFormat(dateLocale.value, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(date))
@@ -379,10 +401,25 @@ onMounted(load)
                     <div v-if="challenge.my_participation?.status === 'pending'" class="mt-5 flex gap-2"><button class="flex-1 rounded-xl bg-air-green px-4 py-2.5 font-black text-white" @click="action(challenge, 'put', '/invitation', { status: 'accepted' })">{{ t('challenges.actions.accept') }}</button><button class="rounded-xl border border-border px-4 py-2.5 font-bold text-secondary" @click="action(challenge, 'put', '/invitation', { status: 'declined' })">{{ t('challenges.actions.decline') }}</button></div>
                     <button v-else-if="challenge.can_join" class="mt-5 w-full rounded-xl bg-air-blue px-4 py-2.5 font-black text-on-accent" @click="action(challenge, 'post', '/join')">{{ t('challenges.actions.join') }}</button>
 
-                    <div v-if="challenge.can_checkin" class="mt-5 rounded-2xl border p-4" :class="isDoneToday(challenge) ? 'border-air-green/40 bg-air-green/5' : 'border-border'">
-                        <div class="flex items-center justify-between"><p class="font-black text-primary">{{ t('challenges.today') }}</p><span v-if="isDoneToday(challenge)" class="font-black text-readable-emerald"><i class="las la-check-circle"></i> {{ t('challenges.completed') }}</span></div>
-                        <div class="mt-3 flex gap-2"><input v-model="values[challenge.id]" type="number" min="0" step="0.01" :placeholder="t('challenges.value_placeholder', { unit: challenge.unit })" class="min-w-0 flex-1 rounded-xl border-border bg-card text-sm text-primary" /><button class="rounded-xl bg-air-green px-4 font-black text-white" @click="checkin(challenge, true)"><i class="las la-check"></i></button><button v-if="isDoneToday(challenge)" class="rounded-xl border border-border px-3 text-secondary" :title="t('challenges.actions.remove_checkin')" @click="checkin(challenge, false)"><i class="las la-undo"></i></button></div>
+                    <div v-if="challenge.can_checkin" class="mt-5 grid gap-3 rounded-2xl border border-border p-4">
+                        <label class="grid gap-1 text-sm font-bold">{{ labels[0] }}
+                            <input type="date" required :min="challenge.starts_on" :max="challenge.checkin_today || today" :value="selectedDate(challenge)"
+                                class="min-w-0 w-full rounded-xl border-border bg-card text-primary" @change="dates[challenge.id] = $event.target.value" />
+                        </label>
+                        <form v-for="slot in challenge.checkin_slots || ['anytime']" :key="[slot,selectedDate(challenge),entry(challenge,slot)?.value].join(':')"
+                            class="flex flex-wrap items-end gap-2" @submit.prevent="checkin(challenge, slot, $event.currentTarget)">
+                            <label class="grid min-w-0 flex-auto gap-1 text-sm">
+                                <span>{{ slot === 'anytime' ? challenge.unit : t('challenges.checkin_slots.' + slot) + ' · ' + challenge.unit }}
+                                    <strong v-if="entry(challenge, slot)?.completed" class="text-readable-emerald">✓ {{ t('challenges.completed') }}</strong>
+                                </span>
+                                <input name="amount" type="number" required min="0" max="999999999" step="any" :value="entry(challenge, slot)?.value ?? ''"
+                                    :placeholder="t('challenges.value_placeholder', { unit: challenge.unit })" class="w-full min-w-0 rounded-xl border-border bg-card text-primary" />
+                            </label>
+                            <button class="rounded-xl bg-air-blue px-3 py-2 font-bold text-on-accent">{{ labels[1] }}</button>
+                            <button v-if="entry(challenge, slot)?.completed || entry(challenge, slot)?.value != null" type="button" class="rounded-xl border border-border p-2" :aria-label="t('challenges.actions.remove_checkin')" @click="checkin(challenge, slot)"><i class="las la-undo"></i></button>
+                        </form>
                     </div>
+                    <button v-if="challenge.my_participation?.status === 'accepted' && challenge.status === 'published'" class="mt-3 text-sm font-semibold text-readable-red" @click="leave(challenge)">{{ labels[2] }}</button>
 
                     <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><span class="text-xs font-bold text-secondary"><i class="las la-users"></i> {{ challenge.participants_count }} · <i class="las la-comments"></i> {{ challenge.comments_count }}</span><div class="flex flex-wrap gap-3"><button v-if="challenge.can_edit" class="text-sm font-black text-readable-accent" @click="editChallenge(challenge)">{{ tx('challenges.actions.edit', 'Bearbeiten') }}</button><button class="text-sm font-black text-readable-accent" @click="openDetails(challenge)">{{ expanded === challenge.id ? t('challenges.actions.less') : t('challenges.actions.details') }}</button></div></div>
                 </div>

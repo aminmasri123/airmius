@@ -63,6 +63,15 @@ class ChallengeFeatureTest extends TestCase
             ->assertJsonPath('data.progress.completed', 1)
             ->assertJsonPath('data.my_checkins.0.value', 10250)
             ->assertJsonPath('data.comments.0.content', 'Tag eins ist geschafft!');
+
+        $this->travel(1)->days();
+        $url = "/api/v1/challenges/{$challengeId}/check-ins/";
+        $yesterday = today()->subDay()->toDateString();
+        $this->putJson($url.$yesterday, ['value' => 9500])->assertOk()->assertJsonPath('data.completed', false);
+        $this->getJson("/api/v1/challenges/{$challengeId}")->assertJsonCount(1, 'data.my_checkins')->assertJsonPath('data.progress.completed', 0);
+        $this->putJson($url.today()->addDay()->toDateString(), ['value' => 1])->assertUnprocessable();
+        $this->putJson("/api/v1/challenges/{$challengeId}/invitation", ['status' => 'declined'])->assertOk();
+        $this->putJson($url.$yesterday, ['value' => 11000])->assertForbidden();
     }
 
     public function test_private_challenges_are_not_visible_to_uninvited_users(): void

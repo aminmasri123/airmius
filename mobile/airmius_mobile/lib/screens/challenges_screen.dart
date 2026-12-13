@@ -272,6 +272,7 @@ class ChallengeDetailScreen extends StatefulWidget {
 
 class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
   final Map<String, TextEditingController> _values = {};
+  String? _selectedDay;
   final _comment = TextEditingController();
   Future<AirmiusJson>? _future;
   bool _busy = false;
@@ -332,6 +333,28 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
         final comments = _maps(challenge['comments']);
         final participants = _maps(challenge['participants']);
         final checkins = _maps(challenge['my_checkins']);
+        final last = DateTime.parse(challenge['checkin_today'] ?? _today());
+        final first = DateTime.parse(challenge['starts_on']);
+        final day = _selectedDay ?? _date(last);
+        var period = DateTime.parse(day);
+        if (challenge['frequency'] == 'weekly') {
+          final offset =
+              (period.weekday - _int(challenge['week_start'] ?? 1)) % 7;
+          period = DateTime(period.year, period.month, period.day - offset);
+        }
+        if (period.isBefore(first) || challenge['frequency'] == 'once') {
+          period = first;
+        }
+        final entries = {
+          for (final item in checkins)
+            if (item['date'] == _date(period)) item['slot'] ?? 'anytime': item,
+        };
+        final leave = _c(
+          'Teilnahme beenden',
+          'Leave challenge',
+          'Quitter le défi',
+          'مغادرة التحدي',
+        );
         final slots = _strings(challenge['checkin_slots']).isEmpty
             ? const ['anytime']
             : _strings(challenge['checkin_slots']);
@@ -470,6 +493,27 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
             ],
             if (challenge['can_checkin'] == true) ...[
               const SizedBox(height: 16),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.calendar_today),
+                label: Text(
+                  MaterialLocalizations.of(
+                    context,
+                  ).formatFullDate(DateTime.parse(day)),
+                ),
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.parse(day),
+                          firstDate: first,
+                          lastDate: last,
+                        );
+                        if (mounted && picked != null) {
+                          setState(() => _selectedDay = _date(picked));
+                        }
+                      },
+              ),
               for (final slot in slots) ...[
                 _CheckinCard(
                   title: _slotLabel(slot),
@@ -478,31 +522,17 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                   valueLabel:
                       '${challenge['unit'] ?? _c('Wert', 'Value', 'Valeur', 'القيمة')}',
                   controller: _controllerForSlot(
-                    slot,
-                    '${challenge['target_value'] ?? ''}',
+                    '${_date(period)}/$slot',
+                    '${entries[slot]?['value'] ?? ''}',
                   ),
-                  done: checkins.any(
-                    (item) =>
-                        item['date'] == _today() &&
-                        '${item['slot'] ?? 'anytime'}' == slot &&
-                        item['completed'] == true,
-                  ),
+                  done: entries[slot]?['completed'] == true,
+                  recorded: entries[slot]?['value'] != null,
                   busy: _busy,
-                  onToggle: (done) => _checkin(slot, !done),
-                  doneLabel: _c(
-                    'Für heute bestätigt ✓',
-                    'Confirmed for today ✓',
-                    'Confirmé pour aujourd’hui ✓',
-                    'تم التأكيد لليوم ✓',
-                  ),
-                  confirmLabel: _c(
-                    'Bestätigen',
-                    'Confirm',
-                    'Confirmer',
-                    'تأكيد',
-                  ),
+                  onToggle: (undo) => _checkin(_date(period), slot, !undo),
+                  doneLabel: _c('Geschafft', 'Completed', 'Terminé', 'مكتمل'),
+                  confirmLabel: _c('Speichern', 'Save', 'Enregistrer', 'حفظ'),
                   undoLabel: _c(
-                    'Bestätigung entfernen',
+                    'Eintrag zurücksetzen',
                     'Remove confirmation',
                     'Retirer la confirmation',
                     'إزالة التأكيد',
@@ -511,6 +541,46 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                 const SizedBox(height: 10),
               ],
             ],
+            if (participation?['status'] == 'accepted' &&
+                challenge['status'] == 'published')
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text(leave),
+                            content: Text(
+                              _c(
+                                'Nur deine Teilnahme endet. Deine bisherigen Einträge bleiben erhalten.',
+                                'Only your participation ends. Your entries are retained.',
+                                'Seule ta participation prend fin. Tes saisies sont conservées.',
+                                'ستنتهي مشاركتك فقط وستبقى سجلاتك محفوظة.',
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: Text(
+                                  MaterialLocalizations.of(
+                                    ctx,
+                                  ).cancelButtonLabel,
+                                ),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: Text(leave),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (mounted && confirmed == true) {
+                          await _respond('declined');
+                        }
+                      },
+                child: Text(leave),
+              ),
             const SizedBox(height: 20),
             Text(
               _c('Teilnehmer', 'Participants', 'Participants', 'المشاركون'),
@@ -721,7 +791,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     'morning' => _c('Morgens', 'Morning', 'Matin', 'صباحًا'),
     'midday' => _c('Mittags', 'Midday', 'Midi', 'ظهرًا'),
     'evening' => _c('Abends', 'Evening', 'Soir', 'مساءً'),
-    _ => _c('Heutiges Ziel', 'Today’s goal', 'Objectif du jour', 'هدف اليوم'),
+    _ => _c('Ziel', 'Goal', 'Objectif', 'الهدف'),
   };
 
   String _frequencyLabel(String frequency) => switch (frequency) {
@@ -737,31 +807,35 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     _ => _c('Unbekannt', 'Unknown', 'Inconnu', 'غير معروف'),
   };
 
-  Future<void> _checkin(String slot, bool completed) => _run(() async {
-    final parsed = parseChallengeValue(_controllerForSlot(slot, '').text);
-    if (completed && parsed == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _c(
-              'Bitte gib eine Zahl zwischen 0 und 999999999 ein.',
-              'Please enter a number between 0 and 999999999.',
-              'Saisis un nombre entre 0 et 999999999.',
-              'أدخل رقمًا بين 0 و999999999.',
+  Future<void> _checkin(String day, String slot, bool completed) =>
+      _run(() async {
+        final parsed = parseChallengeValue(
+          _controllerForSlot('$day/$slot', '').text,
+        );
+        if (completed && parsed == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                _c(
+                  'Bitte gib eine Zahl zwischen 0 und 999999999 ein.',
+                  'Please enter a number between 0 and 999999999.',
+                  'Saisis un nombre entre 0 et 999999999.',
+                  'أدخل رقمًا بين 0 و999999999.',
+                ),
+              ),
             ),
-          ),
-        ),
-      );
-      return;
-    }
-    await _client.checkInChallenge(
-      widget.challengeId,
-      _today(),
-      completed: completed,
-      value: completed ? parsed : null,
-      slot: slot,
-    );
-  });
+          );
+          return;
+        }
+        await _client.checkInChallenge(
+          widget.challengeId,
+          day,
+          completed: completed,
+          value: completed ? parsed : null,
+          slot: slot,
+        );
+        if (!completed && mounted) _values['$day/$slot']?.clear();
+      });
   Future<void> _sendComment() => _run(() async {
     final content = _comment.text.trim();
     if (content.isEmpty) return;
@@ -1190,19 +1264,42 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.person_add_alt_1_outlined),
-              label: Text('${_c('Personen auswählen', 'Choose people', 'Choisir des personnes', 'اختيار الأشخاص')} (${_invitees.length})'),
-              onPressed: _busy ? null : () async {
-                final selected = await Navigator.of(context).push<Set<int>>(MaterialPageRoute(
-                  builder: (_) => ChallengePeoplePicker(people: friends, selected: _invitees, copy: _c),
-                ));
-                if (selected == null || !mounted) return;
-                setState(() { _invitees.clear(); _invitees.addAll(selected); });
-              },
+              label: Text(
+                '${_c('Personen auswählen', 'Choose people', 'Choisir des personnes', 'اختيار الأشخاص')} (${_invitees.length})',
+              ),
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      final selected = await Navigator.of(context)
+                          .push<Set<int>>(
+                            MaterialPageRoute(
+                              builder: (_) => ChallengePeoplePicker(
+                                people: friends,
+                                selected: _invitees,
+                                copy: _c,
+                              ),
+                            ),
+                          );
+                      if (selected == null || !mounted) return;
+                      setState(() {
+                        _invitees.clear();
+                        _invitees.addAll(selected);
+                      });
+                    },
             ),
             if (_invitees.isNotEmpty)
-              Text(friends.where((person) => _invitees.contains(_int(person['id'])))
-                  .take(3).map((person) => '${person['name']}').join(', ')
-                  + (_invitees.length > 3 ? ' … (+${_invitees.length - 3})' : '')),
+              Text(
+                friends
+                        .where(
+                          (person) => _invitees.contains(_int(person['id'])),
+                        )
+                        .take(3)
+                        .map((person) => '${person['name']}')
+                        .join(', ') +
+                    (_invitees.length > 3
+                        ? ' … (+${_invitees.length - 3})'
+                        : ''),
+              ),
           ],
           const SizedBox(height: 28),
           Row(
@@ -1360,7 +1457,12 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
   };
 
   String _visibilityLabel(String item) => switch (item) {
-    'official' => _c('Offizielle Airmius-Challenge', 'Official Airmius challenge', 'Défi officiel Airmius', 'تحدي Airmius الرسمي'),
+    'official' => _c(
+      'Offizielle Airmius-Challenge',
+      'Official Airmius challenge',
+      'Défi officiel Airmius',
+      'تحدي Airmius الرسمي',
+    ),
     'public' => _c('Öffentlich', 'Public', 'Public', 'عام'),
     'club' => _c('Verein', 'Club', 'Club', 'نادي'),
     'team' => _c('Team', 'Team', 'Équipe', 'فريق'),
@@ -1452,7 +1554,7 @@ class _ChallengeCard extends StatelessWidget {
                 ),
               ),
               Text('$metricLabel · $frequencyLabel'),
-              if (challenge['my_participation'] != null) ...[
+              if (_status(challenge) == 'accepted') ...[
                 const SizedBox(height: 12),
                 LinearProgressIndicator(
                   value: (_num(progress['percentage']) / 100).clamp(0, 1),
@@ -1553,6 +1655,7 @@ class _CheckinCard extends StatelessWidget {
     required this.valueLabel,
     required this.controller,
     required this.done,
+    required this.recorded,
     required this.busy,
     required this.onToggle,
     required this.doneLabel,
@@ -1564,6 +1667,7 @@ class _CheckinCard extends StatelessWidget {
   final String target;
   final String valueLabel;
   final TextEditingController controller;
+  final bool recorded;
   final bool done;
   final bool busy;
   final ValueChanged<bool> onToggle;
@@ -1596,16 +1700,21 @@ class _CheckinCard extends StatelessWidget {
           const SizedBox(height: 10),
           TextField(
             controller: controller,
-            enabled: !done,
+            enabled: !busy,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(labelText: valueLabel),
           ),
           const SizedBox(height: 10),
           FilledButton.icon(
-            onPressed: busy ? null : () => onToggle(done),
-            icon: Icon(done ? Icons.undo : Icons.check_circle),
-            label: Text(done ? undoLabel : confirmLabel),
+            onPressed: busy ? null : () => onToggle(false),
+            icon: Icon(Icons.save_outlined),
+            label: Text(confirmLabel),
           ),
+          if (done || recorded)
+            TextButton(
+              onPressed: busy ? null : () => onToggle(true),
+              child: Text(undoLabel),
+            ),
         ],
       ),
     ),

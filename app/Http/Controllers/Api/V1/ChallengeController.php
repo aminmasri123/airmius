@@ -292,13 +292,14 @@ class ChallengeController extends Controller
     {
         $data = $request->validate(['status' => ['required', Rule::in(['accepted', 'declined'])]]);
         $participant = $challenge->participants()->where('user_id', $request->user()->id)->firstOrFail();
+        $leaving = $participant->status === 'accepted' && $data['status'] === 'declined';
         $participant->update([
             'status' => $data['status'],
             'responded_at' => now(),
             'joined_at' => $data['status'] === 'accepted' ? now() : null,
         ]);
 
-        if ((int) $challenge->creator_id !== (int) $request->user()->id) {
+        if (!$leaving && (int) $challenge->creator_id !== (int) $request->user()->id) {
             AppNotification::sendLocalized(
                 $challenge->creator_id,
                 'challenge.response',
@@ -343,10 +344,18 @@ class ChallengeController extends Controller
         }
 
         $slot = $data['slot'] ?? 'anytime';
-        $checkin = $challenge->checkins()->updateOrCreate(
-            ['user_id' => $request->user()->id, 'checkin_date' => $checkinDate->toDateString(), 'slot' => $slot],
-            ['value' => $data['value'] ?? null, 'completed' => $completed, 'source' => 'manual', 'note' => $data['note'] ?? null],
-        );
+        $checkin = $challenge->checkins()
+            ->whereDate('checkin_date', $checkinDate->toDateString())
+            ->updateOrCreate(
+                ['user_id' => $request->user()->id, 'slot' => $slot],
+                [
+                    'checkin_date' => $checkinDate->toDateString(),
+                    'value' => $data['value'] ?? null,
+                    'completed' => $completed,
+                    'source' => 'manual',
+                    ...array_intersect_key($data, ['note' => true]),
+                ],
+            );
 
         return response()->json(['data' => $this->checkinData($checkin)]);
     }
@@ -435,8 +444,10 @@ class ChallengeController extends Controller
             'comments_count' => (int) ($challenge->comments_count ?? 0),
             'my_participation' => $mine ? $this->participantData($mine) : null,
             'my_checkins' => $myCheckins->map(fn ($checkin) => $this->checkinData($checkin))->values(),
+            'checkin_today' => today()->toDateString(),
+            'week_start' => today()->startOfWeek()->dayOfWeekIso,
             'progress' => ['completed' => $completed, 'total' => $periods, 'percentage' => $periods > 0 ? min(100, (int) round($completed / $periods * 100)) : 0],
-            'can_join' => ! $mine && $challenge->visibility !== 'invite_only' && $challenge->status === 'published' && ! $challenge->ends_on->isBefore(today()),
+            'can_join' => (! $mine || $mine->status === 'declined') && $challenge->visibility !== 'invite_only' && $challenge->status === 'published' && ! $challenge->ends_on->isBefore(today()),
             'can_checkin' => $mine?->status === 'accepted' && $state === 'active' && $challenge->verification !== 'automatic',
             'can_comment' => $mine?->status === 'accepted',
             'can_cancel' => $this->canCancel($viewer, $challenge),
