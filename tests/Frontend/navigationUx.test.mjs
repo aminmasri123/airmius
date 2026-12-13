@@ -32,6 +32,23 @@ test('club overview, tasks and calendar have exactly one active tool, including 
     }
 })
 
+test('platform administrators can open the tutor studio from management without activating My Courses', () => {
+    const page = reactive({ url: '/learning/studio?course=4', props: { auth: { user: {} } } })
+    for (const role of ['super_admin', 'admin', 'club_admin', 'player']) {
+        const nav = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+            computed, matchesNavigation, usePage: () => page,
+            usePermissions: () => ({ can: () => true, hasAny: () => true, hasAnyRole: roles => roles.includes(role) }),
+            route: name => name === 'auth.learning.studio.index' ? '/learning/studio' : `/${name}`,
+        })
+        const studio = nav.groups.value.find(g => g.key === 'operations').items.find(i => i.key === 'tutor-studio')
+        if (['admin', 'super_admin'].includes(role)) {
+            assert.equal(studio.href, '/learning/studio')
+            assert.equal(studio.active, true)
+            assert.equal(nav.groups.value.find(g => g.key === 'discover').items.find(i => i.key === 'courses').active, false)
+        } else assert.equal(studio, undefined)
+    }
+})
+
 test('desktop sidebar mirrors the app groups without duplicate destinations', () => {
     const page = reactive({ url: '/feed', props: { auth: { user: {} } } })
     const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {

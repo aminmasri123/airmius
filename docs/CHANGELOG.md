@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+### 13.12.2026 – Tutor-Studio in der Verwaltung
+
+Plattformrollen mit Verwaltungszugriff erreichen das Tutor-Studio direkt unter „Inhalte“ im Verwaltungsmenü. Die Kursrechte bleiben unverändert.
+
 ## 13. Dezember 2026 – Airmius-Befunde an die Entwicklung
 
 - AI Office weist bestätigte Prüfbefunde und gemeldete fehlende Funktionen der passenden Entwicklungsrolle zu. Ein passender freigegebener Dateistand erlaubt automatische Vorschläge. Der Diff wird nach Freigabe lokal übernommen und über das hinterlegte Profil geprüft. [Bedienung](../ai-office/README.md#team-und-freie-aufträge)

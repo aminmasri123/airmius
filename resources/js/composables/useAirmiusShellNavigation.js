@@ -28,6 +28,8 @@ export const useAirmiusShellNavigation = () => {
     const isAthlete = computed(() => Boolean(page.props.auth?.user))
     const workspaceCount = computed(() => [isCoach.value, isClub.value, isSponsor.value].filter(Boolean).length)
     const canOperate = computed(() => hasAny(OPERATION_PERMISSIONS))
+    const showStudio = computed(() => isPlatform.value && canOperate.value)
+    const learningPaths = computed(() => showStudio.value && matchesNavigation(page.url, ['/learning/studio']) ? [] : ['/learning'])
 
     const item = (key, labelKey, icon, href, activePaths = [], badge = null, activeQuery = {}) => ({
         key,
@@ -96,9 +98,9 @@ export const useAirmiusShellNavigation = () => {
         item('plan', 'shell.spaces.plan', 'las la-calendar-alt', planHome.value, ['/training', '/events', '/nutrition', '/sport-map', '/planning', '/family-calendar']),
         item('community', 'shell.spaces.community', 'las la-comments', route('auth.feed.index'), ['/feed', '/conversations', '/friends', '/challenges', '/sport-matching', '/rides']),
         item('organization', 'shell.spaces.organization', 'las la-sitemap', organizationHome.value, ['/teams', '/clubs', '/club-memberships', '/club-work-automation', '/files']),
-        item('discover', 'shell.spaces.discover', 'las la-compass', route('guest.marketplace'), ['/marketplace', '/learning', '/blog', '/outfit-subscriptions', '/abos']),
+        item('discover', 'shell.spaces.discover', 'las la-compass', route('guest.marketplace'), ['/marketplace', ...learningPaths.value, '/blog', '/outfit-subscriptions', '/abos']),
         isPlatform.value && canOperate.value
-            ? item('operations', 'shell.spaces.operations', 'las la-shield-alt', operationsHome.value, ['/admin'])
+            ? item('operations', 'shell.spaces.operations', 'las la-shield-alt', operationsHome.value, ['/admin', '/learning/studio'])
             : null,
     ].filter(Boolean))
 
@@ -111,7 +113,7 @@ export const useAirmiusShellNavigation = () => {
             profile: () => item('profile', 'shell.items.profile', 'las la-user', route('profile.show'), ['/user/profile']),
             events: () => item('events', 'shell.items.events', 'las la-calendar-check', route('auth.events.index'), ['/events']),
             drink: () => item('drink', 'shell.items.drink', 'las la-tint', `${route('auth.nutrition.index')}?tab=water`, ['/nutrition'], null, { tab: 'water' }),
-            courses: () => item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), ['/learning']),
+            courses: () => item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), learningPaths.value),
             sport_map: () => item('sport_map', 'Sportkarte', 'las la-map-marked-alt', route('auth.sport-map.index'), ['/sport-map']),
             messages: () => can('chat.view') ? item('messages', 'shell.items.messages', 'las la-comments', route('auth.conversations.index'), ['/conversations']) : null,
             sport_matching: () => item('sport_matching', 'shell.items.matching', 'las la-random', route('auth.sport-matching.index'), ['/sport-matching']),
@@ -224,7 +226,7 @@ export const useAirmiusShellNavigation = () => {
                     isAthlete.value ? item('club-discovery', 'guest.subnav.clubs', 'las la-building', route('guest.vereine'), ['/vereine']) : null,
                     item('challenges', 'shell.items.challenges', 'las la-flag-checkered', route('auth.challenges.index'), ['/challenges']),
                     item('marketplace', 'shell.items.marketplace', 'las la-shopping-bag', route('guest.marketplace'), ['/marketplace']),
-                    item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), ['/learning']),
+                    item('courses', 'shell.items.courses', 'las la-graduation-cap', route('auth.learning.my-courses.index'), learningPaths.value),
                     item('blog', 'shell.items.blog', 'las la-pen-nib', route('guest.blog.index'), ['/blog']),
                     !isSponsor.value ? item('become-sponsor', 'Sponsor-Antrag', 'las la-handshake', route('auth.sponsor-applications.create'), ['/sponsor-werden']) : null,
                 ].filter(Boolean),
@@ -257,6 +259,7 @@ export const useAirmiusShellNavigation = () => {
                     can('subscriptions.view') ? item('commerce', 'shell.items.commerce', 'las la-chart-line', route('admin.commerce.index'), ['/admin/commerce', '/admin/payments', '/admin/invoices']) : null,
                     can('subscriptions.view') ? item('subscription-management', 'shell.items.subscription_management', 'las la-credit-card', route('admin.subscriptions.index'), ['/admin/subscriptions', '/admin/subscription-invoices']) : null,
                     can('blog.view') ? item('content', 'shell.items.content', 'las la-pen-nib', route('blogs.index'), ['/admin/blogs']) : null,
+                    showStudio.value ? item('tutor-studio', 'Tutor-Studio öffnen', 'las la-chalkboard-teacher', route('auth.learning.studio.index'), ['/learning/studio']) : null,
                     can('sponsors.view') ? item('sponsors', 'shell.items.sponsors', 'las la-handshake', route('sponsors.index'), ['/admin/sponsors']) : null,
                     can('analytics.view') ? item('analytics', 'shell.items.analytics', 'las la-chart-bar', route('admin.product-analytics.index'), ['/admin/product-analytics']) : null,
                     can('admin.settings.view') ? item('admin-settings', 'shell.items.system', 'las la-cog', route('admin.settings.index'), ['/admin/settings']) : null,

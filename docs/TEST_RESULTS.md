@@ -1,5 +1,9 @@
 # Airmius – Testergebnisse
 
+### 13.12.2026 – Tutor-Studio im Webmenü
+
+Windows, Arbeitsbaum auf ce3a1a99e. `node --test tests/Frontend/navigationUx.test.mjs` bestand mit 9 von 9 Tests. Der neue Test prüft Link und aktive Markierung für Admin und Super-Admin sowie das Ausblenden für Vereinsadmin und Sportler. Keine visuelle Geräteprüfung, da nur die gemeinsame Navigationslogik geändert wurde.
+
 ## 13. Dezember 2026 – Entwicklungszuweisung im AI Office
 
 Im lokalen Arbeitsbaum auf Basis `724dd6ff7` mit Windows 11, Node 26.13.1, PHP 8.4.28 und Playwright 1.66.0 bestanden der Office-Build und `node --test --test-concurrency=1 test/office.test.mjs test/airmius-team.test.mjs` mit **24 von 24 Tests**. Die Regression prüfte automatische Entwicklungszuweisung, deduplizierte Testbefunde, fehlende Funktionen, widerrufbare Quellfreigaben, Diff-Ansicht und Übernahme samt Folgetest im isolierten Checkout. Die Vorschläge verwendeten einen lokalen Anbieteradapter. Ein echtes Playwright-Protokoll bestätigte die Unterscheidung wiederholter Sollabweichungen und technischer Setup-Fehler. T48-01 bestand mit **60 Assertions**. Das Flutter-Teamrollenprofil bestand mit strukturiertem Protokoll. [Office-Testprotokoll](../ai-office/TESTING.md#automatische-entwicklungszuweisung--13-dezember-2026)
