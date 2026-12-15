@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/airmius_api_client.dart';
+import '../core/airmius_external_url.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
@@ -25,11 +26,13 @@ class SponsorCockpitScreen extends StatefulWidget {
     this.initialSection = 0,
     this.clubPartnerships = false,
     this.initialClubId,
+    this.initialPartnershipId,
     this.initialDeliverableId,
   });
 
   final int? initialSponsorId;
   final int? initialClubId;
+  final int? initialPartnershipId;
   final int? initialDeliverableId;
   final int initialSection;
   final bool clubPartnerships;
@@ -46,12 +49,14 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
   bool _scrolledToDeliverable = false;
 
   bool _isTargetPartner(Map<String, dynamic> partner) =>
-      widget.initialDeliverableId != null &&
-      (widget.initialClubId == null ||
-          _int(_map(partner['club'])['id']) == widget.initialClubId) &&
-      _list(
-        partner['deliverables'],
-      ).any((item) => _int(item['id']) == widget.initialDeliverableId);
+      widget.initialDeliverableId == null
+      ? widget.initialPartnershipId != null &&
+            _int(partner['id']) == widget.initialPartnershipId
+      : (widget.initialClubId == null ||
+                _int(_map(partner['club'])['id']) == widget.initialClubId) &&
+            _list(
+              partner['deliverables'],
+            ).any((item) => _int(item['id']) == widget.initialDeliverableId);
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -65,7 +70,9 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
     super.initState();
     _selectedSponsorId = widget.initialSponsorId;
     _selectedSection =
-        widget.clubPartnerships || widget.initialDeliverableId != null
+        widget.clubPartnerships ||
+            widget.initialDeliverableId != null ||
+            widget.initialPartnershipId != null
         ? 2
         : widget.initialSection;
   }
@@ -79,6 +86,7 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
   Future<Map<String, dynamic>> _load() async {
     final response = await _client.sponsorWorkspace(
       sponsorId: _selectedSponsorId,
+      partnershipId: widget.initialPartnershipId,
     );
     return _map(response['data']);
   }
@@ -142,19 +150,20 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
     }
   }
 
-  Future<void> _inviteTeamMember(int sponsorId) async {
-    final email = TextEditingController();
+  Future<void> _inviteTeamMember(int sponsorId, bool canAssignAdmin) async {
+    var email = '';
     var role = 'viewer';
     final submitted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
           title: Text(t('sponsorCockpit.inviteMember')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                controller: email,
+                onChanged: (value) => email = value,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   labelText: t('sponsorCockpit.email'),
@@ -163,12 +172,13 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: role,
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: t('sponsorCockpit.role'),
                 ),
                 items:
-                    const [
-                          'administrator',
+                    [
+                          if (canAssignAdmin) 'administrator',
                           'campaign_manager',
                           'finance',
                           'viewer',
@@ -198,8 +208,7 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
         ),
       ),
     );
-    final address = email.text.trim();
-    email.dispose();
+    final address = email.trim();
     if (submitted != true || address.isEmpty || !mounted) return;
     try {
       await _client.inviteSponsorTeamMember({
@@ -441,7 +450,9 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
               : null;
           final campaigns = _list(data['campaigns']);
           final partners = _list(data['partners']);
-          if (widget.initialDeliverableId != null) {
+          if (partners.isNotEmpty &&
+              (widget.initialDeliverableId != null ||
+                  widget.initialPartnershipId != null)) {
             partners.sort(
               (a, b) => (_isTargetPartner(a) ? 0 : 1).compareTo(
                 _isTargetPartner(b) ? 0 : 1,
@@ -527,6 +538,7 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
                       team,
                       capabilities['manage_team'] == true,
                       _text(currentOrganization['role']),
+                      capabilities['transfer_ownership'] == true,
                     ),
                     const SizedBox(height: 16),
                     _activities(activities),
@@ -704,6 +716,7 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
     List<Map<String, dynamic>> team,
     bool canManage,
     String currentRole,
+    bool mayTransfer,
   ) {
     return AirmiusPanel(
       child: Column(
@@ -712,7 +725,9 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
           _sectionHeader(
             t('sponsorCockpit.teamAccess'),
             canManage ? t('sponsorCockpit.inviteMember') : null,
-            canManage ? () => _inviteTeamMember(sponsorId) : null,
+            canManage
+                ? () => _inviteTeamMember(sponsorId, currentRole == 'owner')
+                : null,
           ),
           const SizedBox(height: 6),
           Text(
@@ -763,9 +778,14 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
                       ],
                     ),
                   ),
-                  if (_text(member['role']) == 'owner' || !canManage)
-                    StatusPill(
-                      t('sponsorCockpit.role.${_text(member['role'])}'),
+                  if (_text(member['role']) == 'owner' ||
+                      !canManage ||
+                      (currentRole != 'owner' &&
+                          member['role'] == 'administrator'))
+                    Flexible(
+                      child: StatusPill(
+                        t('sponsorCockpit.role.${_text(member['role'])}'),
+                      ),
                     )
                   else
                     PopupMenuButton<String>(
@@ -780,8 +800,8 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
                         }
                       },
                       itemBuilder: (_) => [
-                        for (final role in const [
-                          'administrator',
+                        for (final role in [
+                          if (currentRole == 'owner') 'administrator',
                           'campaign_manager',
                           'finance',
                           'viewer',
@@ -790,7 +810,7 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
                             value: role,
                             child: Text(t('sponsorCockpit.role.$role')),
                           ),
-                        if (currentRole == 'owner' &&
+                        if (mayTransfer &&
                             _text(member['status']) == 'active' &&
                             member['is_current_user'] != true) ...[
                           const PopupMenuDivider(),
@@ -1129,7 +1149,12 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
                                 ),
                               ),
                             ),
-                            _status(_text(campaign['status'])),
+                            _status(
+                              _text(
+                                campaign['display_status'] ??
+                                    campaign['status'],
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 9),
@@ -1378,18 +1403,22 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
         border: Border.all(color: airmiusBorderColor(context)),
       ),
       child: ExpansionTile(
+        key: widget.initialDeliverableId == null && _isTargetPartner(partner)
+            ? _targetDeliverableKey
+            : null,
         initiallyExpanded: _isTargetPartner(partner),
         shape: const Border(),
         collapsedShape: const Border(),
         leading: const Icon(Icons.handshake_outlined),
-        title: Row(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: Text(
-                _text(partner['name']),
-                style: const TextStyle(fontWeight: FontWeight.w900),
-              ),
+            Text(
+              _text(partner['name']),
+              style: const TextStyle(fontWeight: FontWeight.w900),
             ),
+            const SizedBox(height: 6),
             _status(_text(partner['status'])),
           ],
         ),
@@ -1600,6 +1629,8 @@ class _SponsorCockpitScreenState extends State<SponsorCockpitScreen> {
               child: Image.memory(
                 base64Decode((image as String).split(',').last),
                 height: 180,
+                semanticLabel: t('sponsorCockpit.deliverableEvidence'),
+                errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
               ),
             ),
         ],
@@ -2405,6 +2436,7 @@ class _SponsorDeliverableEditorState extends State<_SponsorDeliverableEditor> {
                           ),
                         ),
                         IconButton(
+                          tooltip: t('common.delete'),
                           onPressed: _busy
                               ? null
                               : () => setState(() => _images.remove(image)),
@@ -2685,6 +2717,10 @@ class _SponsorProfileEditorState extends State<_SponsorProfileEditor> {
 
   Widget _logoPicker(String variant, String label, String currentUrl) {
     final selected = _logoFiles[variant];
+    final error = Tooltip(
+      message: _profileCopy(context, 'logo_unavailable'),
+      child: const Icon(Icons.broken_image_outlined, color: Colors.redAccent),
+    );
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -2700,17 +2736,27 @@ class _SponsorProfileEditorState extends State<_SponsorProfileEditor> {
             height: 64,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: airmiusSurfaceColor(context),
+              color: switch (variant) {
+                'light' => Colors.white,
+                'dark' => const Color(0xFF0F172A),
+                _ => airmiusSurfaceColor(context),
+              },
               borderRadius: BorderRadius.circular(8),
             ),
             child: selected?.bytes != null
-                ? Image.memory(selected!.bytes!, fit: BoxFit.contain)
-                : currentUrl.isNotEmpty
-                ? Image.network(
-                    currentUrl,
+                ? Image.memory(
+                    selected!.bytes!,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
+                    errorBuilder: (_, _, _) => error,
                   )
+                : currentUrl.trim().isNotEmpty
+                ? safeExternalHttpUrl(currentUrl, httpsOnly: false) == null
+                      ? error
+                      : Image.network(
+                          currentUrl.trim(),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => error,
+                        )
                 : const Icon(Icons.image_outlined),
           ),
           const SizedBox(width: 12),
@@ -2754,49 +2800,59 @@ class _SponsorProfileEditorState extends State<_SponsorProfileEditor> {
   }) {
     final isUrl = key == 'website' || key.startsWith('logo');
     final t = AirmiusScope.of(context).t;
+    final field = TextFormField(
+      key: ValueKey('sponsor-profile-$key'),
+      controller: _fields[key],
+      enabled: !_busy,
+      maxLength: max,
+      textCapitalization: key == 'country_code'
+          ? TextCapitalization.characters
+          : TextCapitalization.none,
+      keyboardType: isUrl
+          ? TextInputType.url
+          : key == 'email'
+          ? TextInputType.emailAddress
+          : TextInputType.text,
+      textInputAction: TextInputAction.next,
+      decoration: InputDecoration(
+        labelText: required ? '$label *' : label,
+        hintText: isUrl ? 'https://' : null,
+        errorText: _errors[key],
+        errorMaxLines: 4,
+        counterText: '',
+      ),
+      onChanged: (_) {
+        if (_errors.containsKey(key)) setState(() => _errors.remove(key));
+      },
+      validator: (value) {
+        final text = value?.trim() ?? '';
+        if (required && text.isEmpty) return t('seller.required');
+        if (key == 'country_code' && text.length != 2) {
+          return t('seller.countryCodeHint');
+        }
+        if (isUrl && text.isNotEmpty) {
+          final uri = Uri.tryParse(text);
+          if (uri == null ||
+              !uri.hasAuthority ||
+              uri.host.isEmpty ||
+              (uri.scheme != 'http' && uri.scheme != 'https')) {
+            return t('sponsors.invalidWebsite');
+          }
+        }
+        return null;
+      },
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
-        key: ValueKey('sponsor-profile-$key'),
-        controller: _fields[key],
-        enabled: !_busy,
-        maxLength: max,
-        textCapitalization: key == 'country_code'
-            ? TextCapitalization.characters
-            : TextCapitalization.none,
-        keyboardType: isUrl
-            ? TextInputType.url
-            : key == 'email'
-            ? TextInputType.emailAddress
-            : TextInputType.text,
-        textInputAction: TextInputAction.next,
-        decoration: InputDecoration(
-          labelText: required ? '$label *' : label,
-          hintText: isUrl ? 'https://' : null,
-          errorText: _errors[key],
-          errorMaxLines: 4,
-          counterText: '',
-        ),
-        onChanged: (_) {
-          if (_errors.containsKey(key)) setState(() => _errors.remove(key));
-        },
-        validator: (value) {
-          final text = value?.trim() ?? '';
-          if (required && text.isEmpty) return t('seller.required');
-          if (key == 'country_code' && text.length != 2) {
-            return t('seller.countryCodeHint');
-          }
-          if (isUrl && text.isNotEmpty) {
-            final uri = Uri.tryParse(text);
-            if (uri == null ||
-                !uri.hasAuthority ||
-                (uri.scheme != 'http' && uri.scheme != 'https')) {
-              return t('sponsors.invalidWebsite');
-            }
-          }
-          return null;
-        },
-      ),
+      child: key.startsWith('logo')
+          ? Focus(
+              canRequestFocus: false,
+              onFocusChange: (focused) {
+                if (!focused && mounted) setState(() {});
+              },
+              child: field,
+            )
+          : field,
     );
   }
 
@@ -3022,6 +3078,8 @@ const _profileMessages = <AirmiusLanguage, Map<String, String>>{
         'Bitte korrigiere die beanstandeten Angaben und reiche das Profil erneut ein.',
     'logo_light': 'Logo für hellen Hintergrund',
     'logo_dark': 'Logo für dunklen Hintergrund',
+    'logo_unavailable':
+        'Bild nicht verfügbar. Prüfe die Datei oder die Bild-URL.',
     'review_after_save': 'Nach dem Speichern wird das Profil erneut geprüft.',
     'queued':
         'Das Profil wurde zur späteren Übertragung vorgemerkt. Die Speicherung auf dem Server ist noch nicht bestätigt.',
@@ -3050,6 +3108,7 @@ const _profileMessages = <AirmiusLanguage, Map<String, String>>{
         'Correct the flagged details and submit the profile again.',
     'logo_light': 'Logo for light backgrounds',
     'logo_dark': 'Logo for dark backgrounds',
+    'logo_unavailable': 'Image unavailable. Check the file or image URL.',
     'review_after_save': 'Saving submits the profile for review again.',
     'queued':
         'The profile is queued for later delivery. Saving on the server is not yet confirmed.',
@@ -3076,6 +3135,7 @@ const _profileMessages = <AirmiusLanguage, Map<String, String>>{
         'Corrigez les informations signalées et renvoyez le profil.',
     'logo_light': 'Logo sur fond clair',
     'logo_dark': 'Logo sur fond sombre',
+    'logo_unavailable': 'Image indisponible. Vérifiez le fichier ou son URL.',
     'review_after_save':
         'Après enregistrement, le profil sera à nouveau examiné.',
     'queued':
@@ -3102,6 +3162,7 @@ const _profileMessages = <AirmiusLanguage, Map<String, String>>{
         'صحّح البيانات المشار إليها ثم أرسل الملف من جديد.',
     'logo_light': 'شعار للخلفيات الفاتحة',
     'logo_dark': 'شعار للخلفيات الداكنة',
+    'logo_unavailable': 'الصورة غير متاحة. تحقق من الملف أو رابط الصورة.',
     'review_after_save': 'يُرسل الملف للمراجعة مجدداً عند الحفظ.',
     'queued':
         'الملف في انتظار الإرسال لاحقاً. لم يتم تأكيد حفظه على الخادم بعد.',

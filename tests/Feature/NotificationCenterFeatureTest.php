@@ -16,6 +16,28 @@ class NotificationCenterFeatureTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_web_inbox_and_bulk_action_reject_a_stale_account_after_a_session_switch(): void
+    {
+        [$previous, $current] = User::factory()->count(2)->create();
+        $notice = $current->appNotifications()->create([
+            'type' => 'event.reminder', 'data' => ['title' => 'My reminder'], 'read' => false,
+        ]);
+
+        $this->actingAs($current);
+        $this->get(route('auth.notifications.index'), [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => app(\App\Http\Middleware\HandleInertiaRequests::class)->version(request()),
+            'X-Inertia-Partial-Component' => 'Auth/Dashboard/Notifications/Index',
+            'X-Inertia-Partial-Data' => 'notifications,notificationCenter',
+        ])->assertOk()->assertJsonPath('props.notificationCenter.actor_id', $current->id)
+            ->assertJsonPath('props.notifications.actor_id', $current->id)
+            ->assertJsonPath('props.notifications.data.0.id', $notice->id);
+        $this->postJson(route('auth.notifications.read-all'), ['actor_id' => $previous->id])->assertForbidden();
+        $this->assertFalse($notice->refresh()->read);
+        $this->post(route('auth.notifications.read-all'), ['actor_id' => $current->id])->assertRedirect();
+        $this->assertTrue($notice->refresh()->read);
+    }
+
     public function test_bulk_read_is_owner_scoped_and_keeps_chat_unread_for_all_personas(): void
     {
         $this->seed(RolesPermissionsSeeder::class);

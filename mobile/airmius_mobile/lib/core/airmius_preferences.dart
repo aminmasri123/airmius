@@ -256,6 +256,9 @@ class AirmiusPreferences {
     'announcements',
     'finance',
     'documents',
+    'inventory',
+    'procurement',
+    'recruiting',
   };
   static String _clubQuickActionsKey(int userId, int clubId) =>
       'airmius.clubQuickActions.v1.$userId.$clubId';

@@ -21,10 +21,10 @@ class TrainingLogResource extends JsonResource
             'created_by' => $this->created_by,
             'trainer_id' => $this->trainer_id,
             'team_id' => $this->team_id,
-            'training_plan_id' => $this->training_plan_id,
-            'training_plan_item_id' => $this->training_plan_item_id,
-            'sport_route_id' => $this->relationLoaded('sportRoute') && $this->sportRoute ? $this->sportRoute->id : null,
-            'sport_route_track_id' => $this->relationLoaded('sportRouteTrack') && $this->sportRouteTrack ? $this->sportRouteTrack->id : null,
+            'training_plan_id' => $canViewProtectedCaseFile ? $this->training_plan_id : null,
+            'training_plan_item_id' => $canViewProtectedCaseFile ? $this->training_plan_item_id : null,
+            'sport_route_id' => $canViewProtectedCaseFile && $this->relationLoaded('sportRoute') && $this->sportRoute ? $this->sportRoute->id : null,
+            'sport_route_track_id' => $canViewProtectedCaseFile && $this->relationLoaded('sportRouteTrack') && $this->sportRouteTrack ? $this->sportRouteTrack->id : null,
             'sport_type' => $this->sport_type,
             'title' => $this->title,
             'status' => $this->status,
@@ -33,14 +33,15 @@ class TrainingLogResource extends JsonResource
             'distance_meters' => $this->distance_meters,
             'calories' => $this->calories,
             'intensity' => $this->intensity,
-            'notes' => $this->notes,
+            'can_feedback' => $canViewProtectedCaseFile && $this->status !== 'draft',
+            'notes' => $canViewProtectedCaseFile ? $this->notes : null,
             'trainer_feedback' => $canViewProtectedCaseFile ? $this->trainer_feedback : null,
-            'metrics' => $this->metrics,
-            'athlete' => new UserResource($this->whenLoaded('athlete')),
-            'trainer' => new UserResource($this->whenLoaded('trainer')),
-            'team' => new TeamResource($this->whenLoaded('team')),
-            'plan' => new TrainingPlanResource($this->whenLoaded('plan')),
-            'plan_item' => $this->relationLoaded('planItem') && $this->planItem ? [
+            'metrics' => $canViewProtectedCaseFile ? $this->metrics : ['privacy_scope' => 'team'],
+            'athlete' => $this->whenLoaded('athlete', fn () => $this->athlete->only('id', 'name', 'first_name', 'last_name')),
+            'trainer' => $this->whenLoaded('trainer', fn () => $this->trainer->only('id', 'name', 'first_name', 'last_name')),
+            'team' => $this->whenLoaded('team', fn () => $this->team->only('id', 'name', 'club_id')),
+            'plan' => $canViewProtectedCaseFile ? new TrainingPlanResource($this->whenLoaded('plan')) : null,
+            'plan_item' => $canViewProtectedCaseFile && $this->relationLoaded('planItem') && $this->planItem ? [
                 'id' => $this->planItem->id,
                 'title' => $this->planItem->title,
                 'sport_type' => $this->planItem->sport_type,
@@ -48,10 +49,10 @@ class TrainingLogResource extends JsonResource
                 'distance_meters' => $this->planItem->distance_meters,
                 'metrics' => $this->planItem->metrics,
             ] : null,
-            'sport_route' => $this->relationLoaded('sportRoute') && $this->sportRoute
+            'sport_route' => $canViewProtectedCaseFile && $this->relationLoaded('sportRoute') && $this->sportRoute
                 ? app(TrainingResourceService::class)->routeReference($this->sportRoute)
                 : null,
-            'sport_route_track' => $this->relationLoaded('sportRouteTrack') && $this->sportRouteTrack
+            'sport_route_track' => $canViewProtectedCaseFile && $this->relationLoaded('sportRouteTrack') && $this->sportRouteTrack
                 ? app(TrainingResourceService::class)->trackReference($this->sportRouteTrack)
                 : null,
             'entries' => $this->whenLoaded('entries', fn () => $this->entries->map(fn ($entry) => [
@@ -63,8 +64,8 @@ class TrainingLogResource extends JsonResource
                 'duration_seconds' => $entry->duration_seconds,
                 'distance_meters' => $entry->distance_meters,
                 'intensity' => $entry->intensity,
-                'notes' => $entry->notes,
-                'metrics' => $entry->metrics,
+                'notes' => $canViewProtectedCaseFile ? $entry->notes : null,
+                'metrics' => $canViewProtectedCaseFile ? $entry->metrics : [],
                 'sort_order' => $entry->sort_order,
             ])->values()),
             'feedbacks' => $canViewProtectedCaseFile ? $this->whenLoaded('feedbacks', fn () => $this->feedbacks->map(fn ($feedback) => [

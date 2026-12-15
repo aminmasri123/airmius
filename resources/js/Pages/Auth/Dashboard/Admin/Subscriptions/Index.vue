@@ -1,8 +1,9 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import AdminListControls from '@/Components/Admin/AdminListControls.vue'
 import ConfirmActionModal from '@/Components/ConfirmActionModal.vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { centsToMajor, moneyInputAttrs, transformMoneyFields } from '@/utils/currency'
 import { useI18n } from 'vue-i18n'
 
@@ -15,6 +16,7 @@ const props = defineProps({
     userSubscriptions: { type: Array, default: () => [] },
     pendingBankTransfers: { type: Array, default: () => [] },
     filters: { type: Object, default: () => ({}) },
+    pagination: { type: Object, default: () => ({}) },
 })
 
 const page = usePage()
@@ -29,12 +31,16 @@ const userSearch = ref(props.filters.user_query || '')
 const userSubscriptionsSection = ref(null)
 const editingPlanId = ref(null)
 const pendingCancellation = ref(null)
+const pendingTransfer = ref(null)
+const transferProcessing = ref(false)
 const cancellationProcessing = ref(false)
 const clubForms = ref({})
 const userForms = ref({})
 const planForms = ref({})
 const resetUserForms = () => { userForms.value = {} }
 let searchTimer = null
+const listFields = ['clubs', 'users', 'userSubscriptions', 'pendingBankTransfers', 'pagination']
+const updatedFields = [...listFields, 'plans', 'flash']
 
 onMounted(() => {
     if (props.filters.user_id && window.location.hash === '#user-subscriptions') {
@@ -42,15 +48,21 @@ onMounted(() => {
     }
 })
 
+onUnmounted(() => clearTimeout(searchTimer))
+
 watch([clubSearch, userSearch], () => {
     clearTimeout(searchTimer)
     searchTimer = setTimeout(() => {
+        const query = Object.fromEntries(new URL(page.url, window.location.origin).searchParams)
+        if (clubSearch.value.trim() !== props.filters.club_query) delete query.clubs_page
+        if (userSearch.value.trim() !== props.filters.user_query) delete query.users_page
         router.get(route('admin.subscriptions.index'), {
+            ...query,
             club_query: clubSearch.value.trim() || undefined,
             user_query: userSearch.value.trim() || undefined,
             user_id: props.filters.user_id || undefined,
         }, {
-            only: ['clubs', 'users', 'filters'],
+            only: [...listFields, 'filters'],
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -108,14 +120,8 @@ const selectedUserPlans = computed(() => {
     return props.plans.filter((plan) => plan.target_actor === selectedActor.value)
 })
 
-const filteredClubs = computed(() => {
-    const query = clubSearch.value.trim().toLowerCase()
-    if (!query) return props.clubs
-
-    return props.clubs.filter((club) =>
-        `${club.name} ${club.plan?.name || ''}`.toLowerCase().includes(query),
-    )
-})
+// The server searches the whole directory, including plans on other pages.
+const filteredClubs = computed(() => clubSearch.value.trim() === (props.filters.club_query || '') ? props.clubs : [])
 
 const subscriptionForUser = (user) => {
     if (selectedActor.value === 'all' || selectedActor.value === 'verein') return null
@@ -123,18 +129,7 @@ const subscriptionForUser = (user) => {
     return (user.subscriptions || []).find((subscription) => subscription.plan?.target_actor === selectedActor.value) || null
 }
 
-const filteredUsers = computed(() => {
-    const query = userSearch.value.trim().toLowerCase()
-    if (!query) return props.users
-
-    return props.users.filter((user) => {
-        const subscription = subscriptionForUser(user)
-
-        return `${user.name || ''} ${user.first_name || ''} ${user.last_name || ''} ${user.email || ''} ${subscription?.plan?.name || ''}`
-            .toLowerCase()
-            .includes(query)
-    })
-})
+const filteredUsers = computed(() => userSearch.value.trim() === (props.filters.user_query || '') ? props.users : [])
 
 const summary = computed(() => ({
     plans: props.plans.length,
@@ -256,7 +251,7 @@ const savePlan = (plan) => {
 
 const saveClub = (club) => {
     formForClub(club).put(route('admin.clubs.subscription.update', club.id), {
-        only: ['clubs', 'plans', 'flash'],
+        only: updatedFields,
         preserveScroll: true,
         onSuccess: () => delete clubForms.value[club.id],
     })
@@ -264,7 +259,7 @@ const saveClub = (club) => {
 
 const saveUserSubscription = (subscription) => {
     formForUserSubscription(subscription).put(route('admin.users.subscription.update', subscription.user.id), {
-        only: ['users', 'userSubscriptions', 'plans', 'flash'],
+        only: updatedFields,
         preserveScroll: true,
         onSuccess: resetUserForms,
     })
@@ -272,7 +267,7 @@ const saveUserSubscription = (subscription) => {
 
 const saveUser = (user) => {
     formForUser(user).put(route('admin.users.subscription.update', user.id), {
-        only: ['users', 'userSubscriptions', 'plans', 'flash'],
+        only: updatedFields,
         preserveScroll: true,
         onSuccess: resetUserForms,
     })
@@ -297,13 +292,9 @@ const confirmCancellation = () => {
     const targetRoute = pending.kind === 'club'
         ? route('admin.club-subscriptions.cancel', pending.id)
         : route('admin.user-subscriptions.cancel', pending.id)
-    const only = pending.kind === 'club'
-        ? ['clubs', 'plans', 'flash']
-        : ['users', 'userSubscriptions', 'plans', 'flash']
-
     cancellationProcessing.value = true
     router.post(targetRoute, { mode: pending.mode }, {
-        only,
+        only: updatedFields,
         preserveScroll: true,
         onSuccess: () => {
             if (pending.kind === 'club') delete clubForms.value[pending.formKey]
@@ -321,7 +312,7 @@ const closeCancellation = () => {
 const renewClubSubscription = (club, months = 1) => {
     if (!club.subscription) return
     router.post(route('admin.club-subscriptions.renew', club.subscription.id), { months }, {
-        only: ['clubs', 'plans', 'flash'],
+        only: updatedFields,
         preserveScroll: true,
         onSuccess: () => delete clubForms.value[club.id],
     })
@@ -341,15 +332,20 @@ const cancelUserSubscription = (subscription, mode = 'period_end', name = null) 
 const renewUserSubscription = (subscription, months = 1) => {
     if (!subscription) return
     router.post(route('admin.user-subscriptions.renew', subscription.id), { months }, {
-        only: ['users', 'userSubscriptions', 'plans', 'flash'],
+        only: updatedFields,
         preserveScroll: true,
         onSuccess: resetUserForms,
     })
 }
 
-const markTransferPaid = (checkout) => {
+const markTransferPaid = () => {
+    const checkout = pendingTransfer.value
+    if (!checkout || transferProcessing.value) return
+    transferProcessing.value = true
     router.post(route('admin.subscription-checkouts.mark-paid', checkout.id), {}, {
-        only: ['pendingBankTransfers', 'users', 'userSubscriptions', 'plans', 'flash'],
+        only: updatedFields,
+        onSuccess: () => { pendingTransfer.value = null },
+        onFinish: () => { transferProcessing.value = false },
         preserveScroll: true,
     })
 }
@@ -607,11 +603,12 @@ const markTransferPaid = (checkout) => {
                         </p>
                     </div>
                     <span class="rounded-full bg-air-blue/15 px-3 py-1 text-xs font-semibold text-readable-accent">
-                        {{ pendingBankTransfers.length }} {{ tx('offen') }}
+                        {{ pagination.pending_transfers?.total ?? pendingBankTransfers.length }} {{ tx('offen') }}
                     </span>
                 </div>
             </div>
 
+            <AdminListControls list="pending_transfers" />
             <div class="custom-scrollbar overflow-x-auto">
                 <table v-if="pendingBankTransfers.length" class="min-w-full text-left text-sm">
                     <thead class="bg-bg text-xs uppercase text-secondary">
@@ -638,7 +635,7 @@ const markTransferPaid = (checkout) => {
                             <td class="px-5 py-3 font-semibold text-primary">{{ checkout.amount }}</td>
                             <td class="px-5 py-3 text-secondary">{{ checkout.due_at || '-' }}</td>
                             <td class="px-5 py-3 text-right">
-                                <button type="button" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary" @click="markTransferPaid(checkout)">
+                                <button type="button" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary" :disabled="transferProcessing" @click="pendingTransfer = checkout">
                                     {{ tx('Als bezahlt markieren') }}
                                 </button>
                             </td>
@@ -647,7 +644,7 @@ const markTransferPaid = (checkout) => {
                 </table>
 
                 <p v-else class="px-5 py-8 text-sm text-secondary">
-                    {{ tx('Keine offenen Überweisungen.') }}
+                    {{ pagination.pending_transfers?.search ? tx('search.no_results') : tx('Keine offenen Überweisungen.') }}
                 </p>
             </div>
         </section>
@@ -666,6 +663,7 @@ const markTransferPaid = (checkout) => {
                 </div>
             </div>
 
+            <AdminListControls list="clubs" />
             <div class="custom-scrollbar overflow-x-auto">
                 <table class="min-w-full text-left text-sm">
                     <thead class="bg-bg text-xs uppercase text-secondary">
@@ -752,6 +750,7 @@ const markTransferPaid = (checkout) => {
                 </div>
             </div>
 
+            <AdminListControls list="users" />
             <div class="custom-scrollbar overflow-x-auto">
                 <table class="min-w-full text-left text-sm">
                     <thead class="bg-bg text-xs uppercase text-secondary">
@@ -836,6 +835,7 @@ const markTransferPaid = (checkout) => {
                 </div>
             </div>
 
+            <AdminListControls list="user_subscriptions" :status-label="statusLabel" />
             <div class="custom-scrollbar overflow-x-auto">
                 <table class="min-w-full text-left text-sm">
                     <thead class="bg-bg text-xs uppercase text-secondary">
@@ -890,11 +890,22 @@ const markTransferPaid = (checkout) => {
                 </table>
 
                 <p v-if="!userSubscriptions.length" class="px-5 py-8 text-sm text-secondary">
-                    {{ tx('Noch keine Nutzer-Abos vorhanden.') }}
+                    {{ pagination.user_subscriptions?.search || pagination.user_subscriptions?.status
+                        ? tx('search.no_results') : tx('Noch keine Nutzer-Abos vorhanden.') }}
                 </p>
             </div>
         </section>
 
+        <ConfirmActionModal
+            :show="Boolean(pendingTransfer)"
+            :title="tx('Als bezahlt markieren')"
+            :message="[pendingTransfer?.payment_reference, pendingTransfer?.club?.name || pendingTransfer?.user?.name, pendingTransfer?.amount].filter(Boolean).join(' · ')"
+            :confirm-label="tx('Als bezahlt markieren')"
+            :cancel-label="tx('Abbrechen')"
+            :processing="transferProcessing"
+            @cancel="!transferProcessing && (pendingTransfer = null)"
+            @confirm="markTransferPaid"
+        />
         <ConfirmActionModal
             :show="Boolean(pendingCancellation)"
             :title="tx('subscriptions.admin.confirm_cancel_title', 'Abo-Kündigung bestätigen')"

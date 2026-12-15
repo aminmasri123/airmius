@@ -97,8 +97,8 @@ class EventPolicy extends BasePolicy
             return false;
         }
 
-        if ($event && $this->view($user, $event)) {
-            return true;
+        if ($event) {
+            return $this->view($user, $event);
         }
 
         return $user->can('event.join')

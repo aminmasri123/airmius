@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ManagesNutritionPayloads;
 use App\Http\Resources\Api\V1\NutritionGoalResource;
-use App\Http\Resources\Api\V1\NutritionMealResource;
 use App\Models\NutritionGoal;
 use App\Models\NutritionMeal;
 use App\Models\TrainingLog;
@@ -12,6 +11,7 @@ use App\Services\Ai\AirmiusAiService;
 use App\Services\NutritionFoodLookupService;
 use App\Services\NutritionPremiumFeatureService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use RuntimeException;
@@ -23,48 +23,32 @@ class NutritionController extends Controller
     public function index(Request $request, AirmiusAiService $ai, NutritionPremiumFeatureService $premium)
     {
         $user = $request->user();
-        $date = $request->date('date')?->toDateString() ?? now()->toDateString();
-        $goal = NutritionGoal::query()->firstOrCreate(
-            ['user_id' => $user->id],
-            [
-                'goal_type' => 'maintain',
-                'diet_style' => 'balanced',
-                'daily_calories_target' => 2200,
-                'protein_target_g' => 120,
-                'carbs_target_g' => 260,
-                'fat_target_g' => 75,
-                'water_target_ml' => 2500,
-                'water_target_mode' => 'auto',
-            ],
-        );
-
-        $meals = NutritionMeal::query()
-            ->forUser($user)
-            ->whereDate('eaten_on', $date)
-            ->latest('created_at')
-            ->get();
+        $diary = $this->nutritionDayData($request, $premium);
+        $goal = $diary['goal'];
 
         $recentTraining = TrainingLog::query()
             ->where('user_id', $user->id)
+            ->where(fn ($query) => $query->whereNull('status')
+                ->orWhereNotIn('status', ['draft', 'planned', 'missed']))
             ->latest('performed_at')
             ->latest('id')
             ->limit(4)
             ->get(['id', 'title', 'sport_type', 'performed_at', 'duration_minutes', 'calories', 'intensity']);
 
         return Inertia::render('Auth/Dashboard/Nutrition/Index', [
-            'todayDate' => now()->toDateString(),
-            'selectedDate' => $date,
+            'todayDate' => $diary['today'],
+            'selectedDate' => $diary['date'],
             'goal' => (new NutritionGoalResource($goal))->resolve(),
-            'meals' => NutritionMealResource::collection($meals)->resolve(),
-            'todaySummary' => $this->summaryForDate($user, $date),
-            'weeklySummaries' => $this->weeklySummaries($user, $date),
-            'waterRecommendation' => $this->waterRecommendation($user, $goal, $date),
+            'meals' => $diary['meals'],
+            'todaySummary' => $diary['summary'],
+            'weeklySummaries' => $diary['week'],
+            'waterRecommendation' => $diary['water'],
             'catalog' => $this->nutritionCatalog(),
             'recipes' => $this->nutritionRecipes($goal->goal_type, $goal->diet_style),
             'tips' => $this->nutritionTips($goal->goal_type),
             'trainingSuggestions' => $this->trainingNutritionSuggestions($recentTraining, $goal->goal_type),
             'aiCapabilities' => $ai->capabilities($user),
-            'nutritionAccess' => $premium->capabilities($user),
+            'nutritionAccess' => $diary['access'],
             'recentTraining' => $recentTraining->map(fn (TrainingLog $log) => [
                 'id' => $log->id,
                 'title' => $log->title,
@@ -99,10 +83,7 @@ class NutritionController extends Controller
         ]);
 
         return response()->json([
-            'data' => collect($lookup->search($data['q']))
-                ->map(fn (array $product) => $premium->filterProduct($product, $request->user()))
-                ->values()
-                ->all(),
+            'data' => $premium->filterItems($lookup->search($data['q']), $request->user()),
         ]);
     }
 
@@ -140,8 +121,11 @@ class NutritionController extends Controller
                 'diet_style' => $data['diet_style'] ?? null,
             ]);
         } catch (RuntimeException $exception) {
+            Log::warning('Nutrition image analysis failed.', ['exception' => $exception::class]);
+
             return response()->json([
-                'message' => $exception->getMessage(),
+                'message' => __('nutrition.responses.ai_unavailable'),
+                'code' => 'nutrition_ai_unavailable',
             ], 422);
         }
 
@@ -153,18 +137,15 @@ class NutritionController extends Controller
 
     public function storeMeal(Request $request)
     {
-        $meal = NutritionMeal::query()->create(
-            $this->mealPayload($request->user(), $this->validateMealData($request))
-        );
+        $meal = $this->storeSubmittedMeal($request);
 
-        return back()->with('success', __('nutrition.responses.meal_saved_named', ['meal' => $meal->title]));
+        return to_route('auth.nutrition.index', ['date' => $meal->eaten_on->toDateString()])
+            ->with('success', __('nutrition.responses.meal_saved_named', ['meal' => $meal->title]));
     }
 
     public function storeWater(Request $request)
     {
-        $entry = NutritionMeal::query()->create(
-            $this->waterPayload($request->user(), $this->validateWaterData($request))
-        );
+        $entry = $this->storeSubmittedWater($request);
 
         return back()->with([
             'success' => __('nutrition.responses.water_logged', ['amount' => $entry->water_ml]),
@@ -180,7 +161,8 @@ class NutritionController extends Controller
             $this->mealPayload($request->user(), $this->validateMealData($request, true), $nutritionMeal)
         );
 
-        return back()->with('success', __('nutrition.responses.meal_updated'));
+        return to_route('auth.nutrition.index', ['date' => $nutritionMeal->eaten_on->toDateString()])
+            ->with('success', __('nutrition.responses.meal_updated'));
     }
 
     public function destroyMeal(Request $request, NutritionMeal $nutritionMeal)

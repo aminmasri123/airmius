@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -32,6 +33,16 @@ class ModerationFlag extends Model
             'matched_terms' => 'array',
             'reviewed_at' => 'datetime',
         ];
+    }
+
+    public static function availableCategories(bool $warningsOnly): array
+    {
+        return static::query()
+            ->when($warningsOnly, fn (Builder $query) => $query->whereIn('id', AccountWarning::query()->select('moderation_flag_id')))
+            ->select(['id', 'categories'])->lazyById()
+            ->flatMap(fn ($flag) => $flag->categories ?? [])
+            ->filter(fn ($category) => is_string($category) && $category !== '')
+            ->uniqueStrict()->sort()->values()->all();
     }
 
     public function flaggable()

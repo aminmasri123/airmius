@@ -12,6 +12,8 @@ return [
         'erased' => 'La candidature et les coordonnées ont été supprimées.',
     ],
     'validation' => [
+        'withdrawal_closed' => 'Cette candidature est déjà clôturée et ne peut plus être retirée.',
+        'already_applied' => 'Vous avez déjà postulé.',
         'profile_login_required' => 'Connecte-toi pour partager des données de profil avec cette candidature.',
         'profile_consent_required' => 'Confirme le partage du profil limité à cette finalité.',
         'invalid_transition' => 'Ce changement de statut n’est pas autorisé dans le parcours de recrutement.',

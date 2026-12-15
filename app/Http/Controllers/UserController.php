@@ -12,7 +12,9 @@ use App\Models\UserBlock;
 use App\Models\UserSport;
 use App\Models\UserSportSkill;
 use App\Services\GamificationService;
+use App\Services\ProfileFeedbackService;
 use App\Services\SportProfileScoutService;
+use App\Services\UserSocialProfileService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -137,37 +139,24 @@ class UserController extends Controller
 
         $sportCv = $this->sportProfiles->sportCv($user, $viewer);
 
+        $visibleSports = $profileVisible ? $this->sportProfiles->visibleSports($user, $viewer) : collect();
         $sportSkills = collect();
         $recommendations = collect();
         $posts = collect();
 
         if ($profileVisible && $activeTab === 'skills') {
-            $sportSkills = $user->sportSkills()
-                ->where('is_visible', true)
+            $sportSkills = app(ProfileFeedbackService::class)->skills($user, $viewer)
                 ->with([
                     'sport:id,name,slug,category',
                     'skill:id,sport_id,key,name,description,sort_order',
                     'endorsements.endorser:id,name,profile_photo_path',
                 ])
-                ->withCount('endorsements')
-                ->orderBy('sport_id')
-                ->orderBy('sport_skill_id')
                 ->get();
         }
 
         if ($profileVisible && $activeTab === 'recommendations') {
-            $recommendations = $user->recommendationsReceived()
-                ->where(function ($query) use ($viewer, $user) {
-                    $query->where('status', 'approved')
-                        ->when($viewer->is($user), fn ($query) => $query->orWhere('status', 'pending'));
-                })
-                ->orWhere(function ($query) use ($viewer, $user) {
-                    $query->where('profile_user_id', $user->id)
-                        ->where('author_id', $viewer->id)
-                        ->where('status', 'pending');
-                })
+            $recommendations = app(ProfileFeedbackService::class)->recommendations($user, $viewer)
                 ->with('author:id,name,profile_photo_path')
-                ->latest('id')
                 ->limit(12)
                 ->get();
         }
@@ -220,7 +209,7 @@ class UserController extends Controller
                 'athlete_license_valid_until' => $profileVisible ? $user->athlete_license_valid_until?->toDateString() : null,
                 'bio' => $profileVisible ? $user->bio : null,
                 'profile_visibility' => $user->profile_visibility,
-                'profile_photo_url' => $user->profile_photo_url,
+                'profile_photo_url' => $profileVisible ? $user->profile_photo_url : null,
                 'direct_message_privacy' => $user->direct_message_privacy ?? 'everyone',
                 'friend_request_privacy' => $user->friend_request_privacy ?? 'everyone',
                 'sport_cv' => $sportCv,
@@ -230,17 +219,18 @@ class UserController extends Controller
                 'posts_count' => $user->posts_count,
                 'clubs' => $profileVisible ? $user->clubs : [],
                 'teams' => $profileVisible ? $user->teams : [],
-                'sport_profiles' => $profileVisible ? $user->sportProfiles->map(fn ($profile) => [
+                'sport_profiles' => $visibleSports->map(fn ($profile) => [
                     'id' => $profile->id,
                     'status' => $profile->status,
                     'experience_level' => $profile->experience_level,
+                    ...($viewer->is($user) ? ['visibility' => $profile->visibility ?? 'private'] : []),
                     'sport' => $profile->sport,
                     'performance_metrics' => $this->visiblePerformanceMetrics($profile, $viewer, $user),
-                ])->values() : [],
+                ])->values(),
                 'sport_skills' => $profileVisible ? $sportSkills->map(fn (UserSportSkill $userSkill) => [
                     'id' => $userSkill->id,
                     'self_level' => $userSkill->self_level,
-                    'notes' => $userSkill->notes,
+                    ...($viewer->is($user) ? ['notes' => $userSkill->notes, 'is_visible' => $userSkill->is_visible] : []),
                     'sport' => $userSkill->sport,
                     'skill' => $userSkill->skill,
                     'endorsements_count' => $userSkill->endorsements_count,
@@ -249,7 +239,7 @@ class UserController extends Controller
                         'id' => $endorsement->id,
                         'relationship' => $endorsement->relationship,
                         'level' => $endorsement->level,
-                        'comment' => $endorsement->comment,
+                        ...($viewer->is($user) || $viewer->id === $endorsement->endorser_id ? ['comment' => $endorsement->comment] : []),
                         'endorser' => $endorsement->endorser,
                     ])->values(),
                 ])->values() : [],
@@ -294,8 +284,10 @@ class UserController extends Controller
             'activeTab' => $activeTab,
             'viewer' => [
                 'is_self' => $viewer->is($user),
+                'feedback_relationships' => in_array($activeTab, ['skills', 'recommendations'], true)
+                    ? app(ProfileFeedbackService::class)->relationships($user, $viewer) : [],
                 'is_following' => $user->isFollowedBy($viewer),
-                'can_follow' => ! $viewer->is($user) && $viewer->can('follow.user'),
+                'can_follow' => ! $viewer->is($user) && ! $viewerHasBlocked && ! $viewerIsBlocked && $viewer->can('follow.user'),
                 'friendship_status' => $friendshipStatus,
                 'friend_invitation_id' => $pendingFriendInvitation?->id,
                 'can_send_friend_request' => ! $viewer->is($user)
@@ -322,41 +314,9 @@ class UserController extends Controller
         ]);
     }
 
-    public function block(Request $request, User $user)
+    public function block(Request $request, User $user, UserSocialProfileService $social)
     {
-        abort_if($request->user()->is($user), 422, 'Du kannst dich nicht selbst blockieren.');
-
-        UserBlock::firstOrCreate([
-            'user_id' => $request->user()->id,
-            'blocked_user_id' => $user->id,
-        ]);
-
-        Friendship::query()
-            ->where(function ($query) use ($request, $user) {
-                $query->where('user_id', $request->user()->id)
-                    ->where('friend_id', $user->id);
-            })
-            ->orWhere(function ($query) use ($request, $user) {
-                $query->where('user_id', $user->id)
-                    ->where('friend_id', $request->user()->id);
-            })
-            ->delete();
-
-        FriendInvitation::query()
-            ->where('status', 'pending')
-            ->where(function ($query) use ($request, $user) {
-                $query->where(function ($query) use ($request, $user) {
-                    $query->where('sender_id', $request->user()->id)
-                        ->where('recipient_id', $user->id);
-                })->orWhere(function ($query) use ($request, $user) {
-                    $query->where('sender_id', $user->id)
-                        ->where('recipient_id', $request->user()->id);
-                });
-            })
-            ->update([
-                'status' => 'declined',
-                'responded_at' => now(),
-            ]);
+        $social->block($user, $request->user());
 
         return back()->with('success', 'Person wurde blockiert.');
     }

@@ -34,7 +34,9 @@ class _Transport extends AirmiusApiTransport {
 
   Map<String, dynamic>? profile;
   final bool canEdit;
+  Map<String, dynamic> workspace = {};
   final writes = <AirmiusApiRequest>[];
+  final workspaceQueries = <Map<String, String>>[];
   int reads = 0;
   int loadStatus = 200;
   Future<AirmiusApiResponse> Function(AirmiusApiRequest)? onSave;
@@ -50,6 +52,7 @@ class _Transport extends AirmiusApiTransport {
     }
     if (request.method == 'GET') {
       expect(request.path, '/api/v1/sponsor-workspace');
+      workspaceQueries.add(request.query);
       reads++;
       return AirmiusApiResponse(
         statusCode: loadStatus,
@@ -58,6 +61,7 @@ class _Transport extends AirmiusApiTransport {
           'data': {
             'own_profile': profile,
             'capabilities': {'edit_own_profile': canEdit},
+            ...workspace,
           },
         }),
       );
@@ -85,6 +89,7 @@ Future<void> _mount(
   _Transport transport, {
   AirmiusLanguage language = AirmiusLanguage.en,
   double width = 390,
+  int? partnershipId,
 }) async {
   await tester.binding.setSurfaceSize(Size(width, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -110,7 +115,7 @@ Future<void> _mount(
                 : TextDirection.ltr,
             child: child!,
           ),
-          home: const SponsorCockpitScreen(),
+          home: SponsorCockpitScreen(initialPartnershipId: partnershipId),
         ),
       ),
     ),
@@ -140,6 +145,105 @@ Future<void> _selectCountry(WidgetTester tester, String code) async {
 }
 
 void main() {
+  for (final (role, mayTransfer) in [
+    ('administrator', false),
+    ('owner', false),
+    ('owner', true),
+  ]) {
+    testWidgets('team actions for $role, ownership transfer $mayTransfer', (
+      tester,
+    ) async {
+      final transport = _Transport(profile: {..._profile})
+        ..workspace = {
+          'current_organization': {'id': 7, 'role': role, 'name': 'Team QA'},
+          'capabilities': {
+            'manage_team': true,
+            'transfer_ownership': mayTransfer,
+          },
+          'team': [
+            for (final name in ['administrator', 'viewer'])
+              {
+                'name': name,
+                'email': '$name@example.test',
+                'role': name,
+                'status': 'active',
+                'id': name == 'viewer' ? 8 : 9,
+              },
+          ],
+        };
+      await _mount(tester, transport, width: 320);
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Team'));
+      final menus = find.byTooltip('Manage access');
+      expect(menus, findsNWidgets(role == 'owner' ? 2 : 1));
+      await _tap(tester, menus.last);
+      expect(
+        find.byType(PopupMenuItem<String>),
+        findsNWidgets(4 + (role == 'owner' ? 1 : 0) + (mayTransfer ? 1 : 0)),
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Invite employee'));
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'person@example.test',
+      );
+      await tester.binding.setSurfaceSize(const Size(640, 320));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(transport.writes, isEmpty);
+    });
+  }
+
+  testWidgets('a partnership link requests the selected record from the API', (
+    tester,
+  ) async {
+    final transport = _Transport(profile: {..._profile});
+    await _mount(tester, transport, partnershipId: 701);
+    expect(transport.workspaceQueries.single['partnership_id'], '701');
+  });
+
+  testWidgets(
+    'unavailable logo previews have an accessible error and remain editable',
+    (tester) async {
+      final transport = _Transport(profile: {..._profile});
+      await _mount(tester, transport);
+      expect(
+        transport.workspaceQueries.single.containsKey('partnership_id'),
+        isFalse,
+      );
+      await _tap(tester, find.text('Edit profile'));
+      await _enter(tester, 'logo_dark', 'ftp://invalid.test/image');
+      await _tap(tester, _field('logo_light'));
+      expect(
+        find.byTooltip('Image unavailable. Check the file or image URL.'),
+        findsWidgets,
+      );
+      await _tap(tester, _field('save'));
+      expect(transport.writes, isEmpty);
+      expect(_value(tester, 'logo_dark'), 'ftp://invalid.test/image');
+    },
+  );
+
+  testWidgets('a logo URL needs a host before the profile can be submitted', (
+    tester,
+  ) async {
+    final transport = _Transport(profile: {..._profile});
+    await _mount(tester, transport);
+    await _tap(tester, find.text('Edit profile'));
+    await _enter(tester, 'logo_dark', 'https:///dark.png');
+    await _tap(tester, _field('save'));
+    expect(transport.writes, isEmpty);
+    expect(_value(tester, 'logo_dark'), 'https:///dark.png');
+    await _enter(tester, 'logo_dark', 'https://example.test/dark.png');
+    await _tap(tester, _field('save'));
+    expect(transport.writes.single.body!['logo_dark'], _profile['logo_dark']);
+  });
+
   testWidgets(
     'verified sponsors no longer see the application and verification action',
     (tester) async {

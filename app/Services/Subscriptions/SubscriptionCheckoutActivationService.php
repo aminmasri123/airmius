@@ -39,19 +39,29 @@ final class SubscriptionCheckoutActivationService
     }
 
     /** @return array{checkout: PaymentCheckout, subscription: Model|null, activated: bool} */
-    public function activate(PaymentCheckout $checkout): array
+    public function activate(PaymentCheckout $checkout, ?int $confirmedBy = null, ?int $invoiceId = null): array
     {
-        $result = DB::transaction(function () use ($checkout): array {
+        $result = DB::transaction(function () use ($checkout, $confirmedBy, $invoiceId): array {
             $locked = PaymentCheckout::query()
-                ->with(['coupon', 'club', 'user', 'invoice', 'plan'])
+                ->with(['coupon', 'club', 'user', 'plan'])
                 ->whereKey($checkout->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($locked->status === 'completed') {
+            $invoice = $locked->invoice()->lockForUpdate()->first();
+            $locked->setRelation('invoice', $invoice);
+            if (! in_array($locked->status, ['pending', 'awaiting_transfer'], true)
+                || ($invoice && ! in_array($invoice->status, ['open', 'awaiting_transfer', 'overdue'], true))) {
+                abort_if($confirmedBy !== null, 422, __('subscription.validation.payment_not_open'));
                 return ['checkout' => $locked, 'subscription' => null, 'activated' => false];
             }
 
+            if ($confirmedBy !== null) {
+                abort_if($invoiceId !== null && $invoice?->id !== $invoiceId, 422, __('subscription.validation.payment_not_open'));
+                $locked->payload = array_merge($locked->payload ?? [], [
+                    'marked_paid_by' => $confirmedBy, 'marked_paid_at' => now()->toISOString(),
+                ]);
+            }
             $locked->coupon?->increment('redeemed_count');
             $periodEndsAt = $locked->billing_interval === 'yearly'
                 ? now()->addYear()
@@ -79,6 +89,7 @@ final class SubscriptionCheckoutActivationService
                 'subscription_type' => $locked->club_id ? 'club' : 'user',
                 'subscription_id' => $subscription->id,
                 'meta' => array_merge($locked->invoice->meta ?? [], [
+                    ...($confirmedBy === null ? [] : ['manually_marked_paid_by' => $confirmedBy, 'manually_marked_paid_at' => now()->toISOString()]),
                     'provider_checkout_id' => $locked->provider_checkout_id,
                     'provider_subscription_id' => $locked->provider_subscription_id,
                     'provider_customer_id' => $locked->provider_customer_id,

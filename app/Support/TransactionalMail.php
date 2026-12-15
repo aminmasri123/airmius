@@ -124,8 +124,7 @@ class TransactionalMail
         $cacheKey = $this->cacheKey($dedupeKey);
 
         if (! Cache::add($cacheKey, true, now()->addSeconds(max(1, $throttleSeconds)))) {
-            Log::info('Transactional mail skipped by throttle.', $context + [
-                'dedupe_key' => $dedupeKey,
+            Log::info('Transactional mail skipped by throttle.', [
                 'throttle_seconds' => $throttleSeconds,
             ]);
 
@@ -147,10 +146,9 @@ class TransactionalMail
         try {
             $notifiable->notify($notificationFactory($primary));
 
-            Log::info('Transactional mail sent.', $context + [
+            Log::info('Transactional mail sent.', [
                 'category' => $primaryCategory,
                 'mailer' => $primary['mailer'],
-                'from' => $primary['address'],
             ]);
 
             $this->recordDelivery($notifiable, [
@@ -168,11 +166,10 @@ class TransactionalMail
 
             return true;
         } catch (Throwable $exception) {
-            Log::warning('Transactional mail primary sender failed.', $context + [
+            Log::warning('Transactional mail primary sender failed.', [
                 'category' => $primaryCategory,
                 'mailer' => $primary['mailer'],
-                'from' => $primary['address'],
-                'message' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
 
@@ -182,7 +179,7 @@ class TransactionalMail
                 'mail_type' => $context['mail_type'] ?? 'unknown',
                 'status' => 'failed',
                 'primary_category' => $primaryCategory,
-                'error_message' => $exception->getMessage(),
+                'error_message' => 'Mail delivery failed.',
                 'context' => $context,
             ]);
 
@@ -196,10 +193,9 @@ class TransactionalMail
         try {
             $notifiable->notify($notificationFactory($fallback));
 
-            Log::info('Transactional mail sent with fallback sender.', $context + [
+            Log::info('Transactional mail sent with fallback sender.', [
                 'category' => $fallbackCategory,
                 'mailer' => $fallback['mailer'],
-                'from' => $fallback['address'],
             ]);
 
             $this->recordDelivery($notifiable, [
@@ -217,11 +213,10 @@ class TransactionalMail
 
             return true;
         } catch (Throwable $exception) {
-            Log::warning('Transactional mail fallback sender failed.', $context + [
+            Log::warning('Transactional mail fallback sender failed.', [
                 'category' => $fallbackCategory,
                 'mailer' => $fallback['mailer'],
-                'from' => $fallback['address'],
-                'message' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
 
@@ -234,7 +229,7 @@ class TransactionalMail
             'used_category' => $fallback['category'],
             'mailer' => $fallback['mailer'],
             'from_address' => $fallback['address'],
-            'error_message' => $exception->getMessage(),
+            'error_message' => 'Mail delivery failed.',
             'context' => $context,
         ]);
 
@@ -309,7 +304,7 @@ class TransactionalMail
                 'recipient_name' => $notifiable->name ?? null,
             ]);
         } catch (Throwable $exception) {
-            report($exception);
+            Log::warning('Mail delivery history could not be saved.', ['exception' => $exception::class]);
         }
     }
 }

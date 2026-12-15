@@ -32,6 +32,12 @@ class CompetitionRegistration extends Model
         ];
     }
 
+    public function allowsGameLineup(int $teamId): bool
+    {
+        return (int) $this->team_id === $teamId
+            && ! in_array($this->status, ['rejected', 'withdrawn'], true);
+    }
+
     public function club()
     {
         return $this->belongsTo(Club::class);

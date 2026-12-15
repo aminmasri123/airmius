@@ -32,6 +32,12 @@ const { locale } = useI18n()
 const t = (key, replacements = {}) => translateAdminClubs(locale.value, key, replacements)
 const query = ref(props.filters.query || '')
 const verification = ref(props.filters.verification || '')
+const detailUrl = club => route('admin.clubs.show', {
+    club: club.id,
+    list_query: props.filters.query || undefined,
+    list_verification: props.filters.verification || undefined,
+    list_page: props.clubs.current_page > 1 ? props.clubs.current_page : undefined,
+})
 const deletingClubId = ref(null)
 const updatingStatusClubId = ref(null)
 const notice = ref(null)
@@ -123,7 +129,7 @@ const deleteClub = async (club) => {
         onError: (errors) => {
             notice.value = {
                 type: 'error',
-                message: errors.confirmation_name || t('admin_clubs.delete.error'),
+                message: errors.confirmation_name || errors.club || t('admin_clubs.delete.error'),
             }
         },
         onFinish: () => {
@@ -279,7 +285,7 @@ const changeVerificationStatus = async (club, nextStatus, event = null) => {
                     <tbody class="divide-y divide-border">
                         <tr v-for="club in clubs.data" :key="club.id" class="hover:bg-muted/40">
                             <td class="px-5 py-4">
-                                <Link :href="route('admin.clubs.show', club.id)" class="font-semibold text-readable-accent">{{ club.name }} →</Link>
+                                <Link :href="detailUrl(club)" class="font-semibold text-readable-accent">{{ club.name }} →</Link>
                                 <p class="mt-1 text-xs text-secondary">
                                     {{ [club.city, club.country].filter(Boolean).join(', ') || '-' }} · {{ t('admin_clubs.created', { date: dateLabel(club.created_at) }) }}
                                 </p>
@@ -357,7 +363,7 @@ const changeVerificationStatus = async (club, nextStatus, event = null) => {
                 <article v-for="club in clubs.data" :key="club.id" class="space-y-4 p-4">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <Link :href="route('admin.clubs.show', club.id)" class="truncate font-semibold text-readable-accent">{{ club.name }} →</Link>
+                            <Link :href="detailUrl(club)" class="truncate font-semibold text-readable-accent">{{ club.name }} →</Link>
                             <p class="mt-1 text-xs text-secondary">{{ [club.city, club.country].filter(Boolean).join(', ') || '-' }}</p>
                         </div>
                         <label class="sr-only" :for="`club-mobile-status-${club.id}`">{{ t('admin_clubs.status_change.select_label') }}</label>

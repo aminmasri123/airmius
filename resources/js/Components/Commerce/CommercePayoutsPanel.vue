@@ -18,20 +18,20 @@ const emit = defineEmits(['store-payout-profile', 'request-payout'])
                 <h2 class="text-lg font-semibold text-primary">{{ $t('commerce.payout.ui.data_title') }}</h2>
                 <p class="mt-1 text-sm text-secondary">{{ $t('commerce.payout.ui.data_intro') }}</p>
                 <form class="mt-4 grid gap-3 md:grid-cols-2" @submit.prevent="emit('store-payout-profile')">
-                    <input v-model="payoutForm.account_holder" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('commerce.ui.account_holder_placeholder')">
-                    <input v-model="payoutForm.paypal_email" type="email" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('commerce.payout.ui.paypal_email')">
-                    <input v-model="payoutForm.iban" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('commerce.ui.iban_placeholder')">
-                    <input v-model="payoutForm.bic" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('commerce.ui.bic_placeholder')">
-                    <input v-model="payoutForm.tax_number" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('commerce.payout.ui.tax_number_optional')">
-                    <input v-model="payoutForm.country_code" maxlength="2" class="rounded-lg border-border bg-inputBg text-sm uppercase text-primary" :placeholder="$t('commerce.payout.ui.country_code')">
-                    <select v-model="payoutForm.tax_status" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                    <input v-model="payoutForm.account_holder" required class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.ui.account_holder_placeholder')" :placeholder="$t('commerce.ui.account_holder_placeholder')">
+                    <input v-model="payoutForm.paypal_email" type="email" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.payout.ui.paypal_email')" :placeholder="$t('commerce.payout.ui.paypal_email')">
+                    <input v-model="payoutForm.iban" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.ui.iban_placeholder')" :placeholder="$t('commerce.ui.iban_placeholder')">
+                    <input v-model="payoutForm.bic" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.ui.bic_placeholder')" :placeholder="$t('commerce.ui.bic_placeholder')">
+                    <input v-model="payoutForm.tax_number" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.payout.ui.tax_number_optional')" :placeholder="$t('commerce.payout.ui.tax_number_optional')">
+                    <input v-model="payoutForm.country_code" required maxlength="2" pattern="[a-zA-Z]{2}" class="rounded-lg border-border bg-inputBg text-sm uppercase text-primary" :aria-label="$t('commerce.payout.ui.country_code')" :placeholder="$t('commerce.payout.ui.country_code')">
+                    <select v-model="payoutForm.tax_status" required :aria-label="$t('commerce.payout.ui.tax_status')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                         <option value="">{{ $t('commerce.payout.ui.tax_status') }}</option>
                         <option value="taxable">{{ $t('commerce.payout.ui.taxable') }}</option>
                         <option value="small_business">{{ $t('commerce.payout.ui.small_business') }}</option>
                         <option value="private_occasional">{{ $t('commerce.payout.ui.private_occasional') }}</option>
                         <option value="tax_exempt">{{ $t('commerce.payout.ui.tax_exempt') }}</option>
                     </select>
-                    <textarea v-model="payoutForm.notes" rows="2" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('commerce.payout.ui.payout_notes')"></textarea>
+                    <textarea v-model="payoutForm.notes" rows="2" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.payout.ui.payout_notes')" :placeholder="$t('commerce.payout.ui.payout_notes')"></textarea>
                     <div class="grid gap-2 rounded-lg border border-border bg-bg p-3 text-sm text-primary md:col-span-2">
                         <label class="flex items-start gap-2">
                             <input v-model="payoutForm.beneficial_owner_confirmed" required type="checkbox" class="mt-1 rounded border-border bg-inputBg">
@@ -42,7 +42,8 @@ const emit = defineEmits(['store-payout-profile', 'request-payout'])
                             <span>{{ $t('commerce.payout.ui.terms_accept') }}</span>
                         </label>
                     </div>
-                    <button class="md:col-span-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">{{ $t('commerce.payout.ui.save_data') }}</button>
+                    <p v-for="(message, field) in payoutForm.errors" :key="field" role="alert" class="md:col-span-2 text-sm text-readable-red">{{ message }}</p>
+                    <button :disabled="payoutForm.processing" class="md:col-span-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">{{ $t('commerce.payout.ui.save_data') }}</button>
                 </form>
                 <p v-if="payoutProfile" class="mt-3 text-sm text-secondary">{{ $t('commerce.payout.ui.status') }}: {{ payoutStatusLabel(payoutProfile.status) }}</p>
 
@@ -58,11 +59,11 @@ const emit = defineEmits(['store-payout-profile', 'request-payout'])
                         {{ payoutRequestForm.errors.payout }}
                     </div>
                     <form class="mt-4 grid gap-3 md:grid-cols-[12rem_minmax(0,1fr)_auto]" @submit.prevent="emit('request-payout')">
-                        <select v-model="payoutRequestForm.method" class="rounded-lg border-border bg-inputBg text-sm text-primary">
+                        <select v-model="payoutRequestForm.method" :aria-label="$t('commerce.payout.ui.method')" class="rounded-lg border-border bg-inputBg text-sm text-primary">
                             <option value="bank_transfer">{{ $t('commerce.payment.bank_transfer') }}</option>
                             <option value="paypal">{{ $t('commerce.payment.paypal') }}</option>
                         </select>
-                        <input v-model="payoutRequestForm.notes" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="$t('commerce.payout.ui.note_optional')">
+                        <input v-model="payoutRequestForm.notes" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('commerce.payout.ui.note_optional')" :placeholder="$t('commerce.payout.ui.note_optional')">
                         <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="payoutRequestForm.processing || !Number(payoutSummary.amount_cents || 0)">
                             {{ $t('commerce.payout.ui.request') }}
                         </button>

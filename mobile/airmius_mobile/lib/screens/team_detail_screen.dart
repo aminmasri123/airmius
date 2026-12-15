@@ -15,7 +15,6 @@ import 'conversations_center_screen.dart';
 import 'event_management_screen.dart';
 import 'file_manager_screen.dart';
 import 'file_preview_screen.dart';
-import 'team_operations_screen.dart';
 import 'club_finance_workspace_screen.dart';
 import 'training_event_detail_screen.dart';
 import 'planning_workspace_screen.dart';
@@ -29,7 +28,7 @@ String _safeTeamError(BuildContext context, Object error) {
       : AirmiusScope.of(context).t('common.errorDetails');
 }
 
-class TeamDetailScreen extends StatefulWidget {
+class TeamDetailScreen extends StatelessWidget {
   const TeamDetailScreen({
     super.key,
     required this.title,
@@ -44,16 +43,37 @@ class TeamDetailScreen extends StatefulWidget {
   final AirmiusTeam? team;
 
   @override
-  State<TeamDetailScreen> createState() => _TeamDetailScreenState();
+  Widget build(BuildContext context) => _TeamDetail(
+    key: ValueKey((teamId, team?.id)),
+    title: title,
+    mode: mode,
+    teamId: teamId,
+    team: team,
+  );
 }
 
-class _TeamDetailScreenState extends State<TeamDetailScreen> {
+class _TeamDetail extends StatefulWidget {
+  const _TeamDetail({
+    super.key,
+    required this.title,
+    required this.mode,
+    required this.teamId,
+    required this.team,
+  });
+
+  final String title;
+  final String mode;
+  final int? teamId;
+  final AirmiusTeam? team;
+
+  @override
+  State<_TeamDetail> createState() => _TeamDetailScreenState();
+}
+
+class _TeamDetailScreenState extends State<_TeamDetail> {
   late String _section;
   Future<AirmiusTeam>? _teamFuture;
   Future<JsonMap>? _competitionFuture;
-  bool _joinRequests = true;
-  bool _teamChat = true;
-  bool _guardianGate = true;
   bool _requestingJoin = false;
   bool _reviewingJoinRequest = false;
   int? _updatingRoleUserId;
@@ -92,18 +112,21 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
     final teamId = widget.teamId;
     if (_teamFuture == null && teamId != null && teamId > 0) {
       final repository = AirmiusServicesScope.of(context).repositories.clubs;
-      _teamFuture = repository.team(teamId);
+      _teamFuture = repository.team(teamId)..ignore();
     }
   }
 
+  // A fast failure can arrive before FutureBuilder subscribes next frame.
+  // ignore() handles that interval. The builder still receives the error.
   void _reloadTeam() {
     final teamId = widget.teamId;
     if (teamId == null || teamId <= 0) return;
     setState(() {
       final repository = AirmiusServicesScope.of(context).repositories.clubs;
-      _teamFuture = repository.team(teamId);
+      _teamFuture = repository.team(teamId)..ignore();
       if (_competitionFuture != null || _section == 'Wettbewerb') {
-        _competitionFuture = repository.teamCompetitivenessInsights(teamId);
+        _competitionFuture = repository.teamCompetitivenessInsights(teamId)
+          ..ignore();
       }
     });
   }
@@ -273,7 +296,9 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
         context,
       ).repositories.clubs.respondToTeamRoleOffer(offer.id, decision);
       if (!mounted) return;
-      setState(() => _teamFuture = Future.value(updated));
+      setState(() {
+        _teamFuture = Future.value(updated);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -301,23 +326,34 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
     return FutureBuilder<AirmiusTeam>(
       future: future,
       builder: (context, snapshot) {
-        final team = snapshot.data ?? widget.team;
-        return _buildScaffold(
-          team,
-          isLoading:
-              snapshot.connectionState == ConnectionState.waiting &&
-              team == null,
-          error: snapshot.error,
-        );
+        if (snapshot.connectionState != ConnectionState.done) {
+          return Scaffold(
+            appBar: AppBar(title: Text(_tr('teamDetail.team'))),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError || snapshot.data?.id != widget.teamId) {
+          return Scaffold(
+            appBar: AppBar(title: Text(_tr('teamDetail.team'))),
+            body: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text(_tr('teamDetail.loadFailed')),
+                if (snapshot.hasError) Text(_errorMessage(snapshot.error!)),
+                FilledButton(
+                  onPressed: _reloadTeam,
+                  child: Text(_tr('common.retry')),
+                ),
+              ],
+            ),
+          );
+        }
+        return _buildScaffold(snapshot.requireData);
       },
     );
   }
 
-  Widget _buildScaffold(
-    AirmiusTeam? team, {
-    bool isLoading = false,
-    Object? error,
-  }) {
+  Widget _buildScaffold(AirmiusTeam? team) {
     final title = team?.name ?? widget.title;
     final subtitle = _teamSubtitle(team);
     if (_section == 'Einladungen') {
@@ -339,11 +375,7 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
     if (!sections.contains(_section)) {
       _section = 'Profil';
     }
-    if (canManageTeam &&
-        (team?.pendingJoinRequests.isNotEmpty ?? false) &&
-        _section == 'Kader') {
-      _section = 'Einladen';
-    }
+    final pendingCount = team?.pendingJoinRequests.length ?? 0;
     return Scaffold(
       appBar: AppBar(
         backgroundColor:
@@ -366,8 +398,18 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (_) => value == 'season'
-                      ? SeasonPlanningScreen(initialTeamId: widget.teamId)
-                      : CompetitionPlanningScreen(initialTeamId: widget.teamId),
+                      ? SeasonPlanningScreen(
+                          initialClubId: (team?.clubId ?? 0) > 0
+                              ? team?.clubId
+                              : null,
+                          initialTeamId: widget.teamId,
+                        )
+                      : CompetitionPlanningScreen(
+                          initialClubId: (team?.clubId ?? 0) > 0
+                              ? team?.clubId
+                              : null,
+                          initialTeamId: widget.teamId,
+                        ),
                 ),
               ),
               itemBuilder: (_) => [
@@ -490,23 +532,6 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
                       ),
                     ],
                   ),
-                  if (isLoading) ...[
-                    const SizedBox(height: 12),
-                    LinearProgressIndicator(
-                      color: airmiusAccentColor(context),
-                      backgroundColor: airmiusSurfaceSoftColor(context),
-                    ),
-                  ],
-                  if (error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      '${_tr('teamDetail.loadFailed')}: ${_errorMessage(error)}',
-                      style: TextStyle(
-                        color: airmiusMutedColor(context),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
                     key: ValueKey('team-detail-section-$_section'),
@@ -557,7 +582,11 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
                     FilledButton.icon(
                       onPressed: () => setState(() => _section = 'Einladen'),
                       icon: const Icon(Icons.person_add_alt_1_outlined),
-                      label: Text(_tr('teamDetail.tab.invites')),
+                      label: Text(
+                        pendingCount == 0
+                            ? _tr('teamDetail.tab.invites')
+                            : "${_tr('teamDetail.tab.invites')} ($pendingCount)",
+                      ),
                     ),
                   if (_section != 'Kalender')
                     OutlinedButton.icon(
@@ -629,14 +658,8 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
                 team: team,
                 fallbackTitle: title,
                 canManageTeam: canManageTeam,
-                joinRequests: _joinRequests,
-                teamChat: _teamChat,
-                guardianGate: _guardianGate,
                 onSectionSelected: (section) =>
                     setState(() => _section = section),
-                onJoin: (value) => setState(() => _joinRequests = value),
-                onChat: (value) => setState(() => _teamChat = value),
-                onGuardian: (value) => setState(() => _guardianGate = value),
                 onUpdated: (updatedTeam) => setState(() {
                   _teamFuture = Future.value(updatedTeam);
                 }),
@@ -717,18 +740,6 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
                     label: _tr('teamDetail.reload'),
                     icon: Icons.refresh_outlined,
                     onPressed: _reloadTeam,
-                  ),
-                if (canManageTeam)
-                  AirmiusButton(
-                    label: _tr('teamDetail.operations'),
-                    icon: Icons.tune_outlined,
-                    secondary: true,
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const TeamOperationsScreen(),
-                      ),
-                    ),
                   ),
               ],
             ),
@@ -912,7 +923,9 @@ class _PenaltiesPanelState extends State<_PenaltiesPanel> {
   }
 
   void _reload() {
-    setState(() => _future = _client.teamPenalties(widget.team.id));
+    setState(() {
+      _future = _client.teamPenalties(widget.team.id);
+    });
   }
 
   Future<void> _run(
@@ -1811,26 +1824,14 @@ class _ProfilePanel extends StatelessWidget {
     required this.team,
     required this.fallbackTitle,
     required this.canManageTeam,
-    required this.joinRequests,
-    required this.teamChat,
-    required this.guardianGate,
     required this.onSectionSelected,
-    required this.onJoin,
-    required this.onChat,
-    required this.onGuardian,
     required this.onUpdated,
   });
 
   final AirmiusTeam? team;
   final String fallbackTitle;
   final bool canManageTeam;
-  final bool joinRequests;
-  final bool teamChat;
-  final bool guardianGate;
   final ValueChanged<String> onSectionSelected;
-  final ValueChanged<bool> onJoin;
-  final ValueChanged<bool> onChat;
-  final ValueChanged<bool> onGuardian;
   final ValueChanged<AirmiusTeam> onUpdated;
 
   @override
@@ -1909,81 +1910,14 @@ class _ProfilePanel extends StatelessWidget {
                   secondary: true,
                   onPressed: () => onSectionSelected('Chat'),
                 ),
-                AirmiusButton(
-                  label: t('teamDetail.settings'),
-                  icon: Icons.settings_outlined,
-                  secondary: true,
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const TeamOperationsScreen(),
-                    ),
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 14),
-            Eyebrow(t('teamDetail.mobileFunctions')),
-            const SizedBox(height: 8),
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                value: joinRequests,
-                onChanged: onJoin,
-                activeThumbColor: airmiusAccentColor(context),
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  t('teamDetail.allowJoinRequests'),
-                  style: TextStyle(
-                    color: airmiusTextColor(context),
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                subtitle: Text(
-                  t('teamDetail.allowJoinRequestsBody'),
-                  style: TextStyle(color: airmiusMutedColor(context)),
-                ),
-              ),
-            ),
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                value: teamChat,
-                onChanged: onChat,
-                activeThumbColor: airmiusAccentColor(context),
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  t('teamDetail.teamChatActive'),
-                  style: TextStyle(
-                    color: airmiusTextColor(context),
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                subtitle: Text(
-                  t('teamDetail.teamChatBody'),
-                  style: TextStyle(color: airmiusMutedColor(context)),
-                ),
-              ),
-            ),
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                value: guardianGate,
-                onChanged: onGuardian,
-                activeThumbColor: airmiusAccentColor(context),
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  t('teamDetail.guardianCheck'),
-                  style: TextStyle(
-                    color: airmiusTextColor(context),
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                subtitle: Text(
-                  t('teamDetail.guardianCheckBody'),
-                  style: TextStyle(color: airmiusMutedColor(context)),
-                ),
-              ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.shield_outlined),
+              title: Text(t('teamDetail.guardianCheck')),
+              subtitle: Text(t('teamDetail.guardianCheckBody')),
             ),
           ],
         ],
@@ -2910,7 +2844,9 @@ class _CalendarPanelState extends State<_CalendarPanel> {
   }
 
   void _reload() {
-    setState(() => _workspaceFuture = _loadWorkspace());
+    setState(() {
+      _workspaceFuture = _loadWorkspace();
+    });
   }
 
   @override
@@ -3011,7 +2947,9 @@ class _CalendarPanelState extends State<_CalendarPanel> {
             secondary: true,
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const EventManagementScreen()),
+              MaterialPageRoute(
+                builder: (_) => EventManagementScreen(initialTeamId: team.id),
+              ),
             ),
           ),
         ],
@@ -3170,7 +3108,9 @@ class _TeamFilesPanelState extends State<_TeamFilesPanel> {
   }
 
   void _reload() {
-    setState(() => _workspaceFuture = _loadWorkspace());
+    setState(() {
+      _workspaceFuture = _loadWorkspace();
+    });
   }
 
   void _openFile(AirmiusManagedFile file) {
@@ -3466,7 +3406,9 @@ class _TeamChatPanelState extends State<_TeamChatPanel> {
   }
 
   void _reload() {
-    setState(() => _conversationsFuture = _loadConversations());
+    setState(() {
+      _conversationsFuture = _loadConversations();
+    });
   }
 
   Future<void> _createTeamChat() async {

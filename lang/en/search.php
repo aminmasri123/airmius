@@ -43,6 +43,12 @@ return [
         'users' => 'Users & members',
         'roles' => 'Roles & permissions',
         'commerce' => 'Commerce & payments',
+        'rides' => 'Carpooling',
+        'family_calendar' => 'Family calendar',
+        'notifications' => 'Notifications',
+        'exercises' => 'Exercise library',
+        'availability' => 'Training availability',
+        'subscriptions' => 'Subscriptions & pricing',
     ],
     'subtitles' => [
         'private_profile' => 'Private profile',

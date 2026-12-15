@@ -4,21 +4,37 @@ import '../widgets/airmius_form.dart';
 import '../core/airmius_api_client.dart';
 import '../core/airmius_date_input.dart';
 import '../core/airmius_l10n.dart';
+import '../core/form_text_limits.dart';
 import '../core/airmius_services_scope.dart';
 
-class AdminMembersScreen extends StatefulWidget {
+class AdminMembersScreen extends StatelessWidget {
   const AdminMembersScreen({super.key});
+
   @override
-  State<AdminMembersScreen> createState() => _MembersState();
+  Widget build(BuildContext context) {
+    final auth = AirmiusServicesScope.of(context).authState;
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) => _MemberDirectory(key: ObjectKey(auth.session)),
+    );
+  }
 }
 
-class _MembersState extends State<AdminMembersScreen> {
+class _MemberDirectory extends StatefulWidget {
+  const _MemberDirectory({required super.key});
+
+  @override
+  State<_MemberDirectory> createState() => _MembersState();
+}
+
+class _MembersState extends State<_MemberDirectory> {
   final _search = TextEditingController();
   Future<AirmiusJson>? _future;
   int _page = 1;
   String _status = 'all';
   String _section = 'users';
   String _inactiveStage = 'all';
+  String _warningCategory = 'all';
   bool _busy = false;
   String t(String key) => AirmiusScope.of(context).t(key);
   AirmiusApiClient get _client {
@@ -42,7 +58,9 @@ class _MembersState extends State<AdminMembersScreen> {
 
   Future<AirmiusJson> _load() async => Map<String, dynamic>.from(
     (await _client.adminMembers(
-          page: _page,
+          page: _section == 'warnings' ? 1 : _page,
+          warningsPage: _section == 'warnings' ? _page : null,
+          warningsCategory: _warningCategory,
           search: _search.text.trim(),
           status: _status,
           inactiveStage: _inactiveStage,
@@ -50,21 +68,39 @@ class _MembersState extends State<AdminMembersScreen> {
         as Map,
   );
   void _reload() {
-    final future = _load();
+    final future = _load()..ignore();
     setState(() {
       _future = future;
     });
   }
 
   Future<void> _edit([int? id]) async {
-    final changed = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => _MemberEditor(id: id)));
-    if (changed == true && mounted) _reload();
+    if (_busy) return;
+    final auth = AirmiusServicesScope.of(context).authState;
+    final session = auth.session;
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ListenableBuilder(
+          listenable: auth,
+          builder: (context, _) => auth.session?.token == session?.token
+              ? _MemberEditor(id: id)
+              : Scaffold(
+                  appBar: AppBar(),
+                  body: Center(
+                    child: Text(
+                      AirmiusScope.of(context).t('platformAdmin.loadFailed'),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+    if (mounted) _reload();
   }
 
   Future<void> _delete(Map user) async {
-    if (_busy) return;
+    if (_busy || user['can_delete'] == false) return;
+    final client = _client;
     final userId = (user['id'] as num).toInt();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -93,10 +129,16 @@ class _MembersState extends State<AdminMembersScreen> {
         );
       },
     );
-    if (confirmed != true || !mounted || _busy) return;
+    if (confirmed != true ||
+        !mounted ||
+        _busy ||
+        client.token == null ||
+        _client.token != client.token) {
+      return;
+    }
     setState(() => _busy = true);
     try {
-      await _client.adminDeleteMember(userId);
+      await client.adminDeleteMember(userId);
       if (mounted) _reload();
     } on AirmiusApiException catch (error) {
       if (mounted) {
@@ -110,6 +152,7 @@ class _MembersState extends State<AdminMembersScreen> {
   }
 
   Future<void> _notice(Map user, String stage) async {
+    final client = _client;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -129,16 +172,23 @@ class _MembersState extends State<AdminMembersScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true ||
+        !mounted ||
+        _busy ||
+        client.token == null ||
+        _client.token != client.token) {
+      return;
+    }
     setState(() => _busy = true);
     try {
-      await _client.adminSendInactivityNotice(
+      await client.adminSendInactivityNotice(
         (user['id'] as num).toInt(),
         stage,
       );
       if (mounted) _reload();
     } on AirmiusApiException catch (error) {
       if (mounted) {
+        if (error.statusCode == 403) _reload();
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.userMessage)));
@@ -200,7 +250,9 @@ class _MembersState extends State<AdminMembersScreen> {
               ),
               const SizedBox(height: 12),
               TextField(
+                key: const ValueKey('member-search'),
                 controller: _search,
+                textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   labelText: t('adminNative.search'),
                   suffixIcon: IconButton(
@@ -218,24 +270,27 @@ class _MembersState extends State<AdminMembersScreen> {
                 },
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: _status,
-                items: [
-                  for (final status in ['all', 'active', 'suspended'])
-                    DropdownMenuItem(
-                      value: status,
-                      child: Text(t('adminNative.$status')),
-                    ),
-                ],
-                onChanged: (value) {
-                  _status = value!;
-                  _page = 1;
-                  _reload();
-                },
-              ),
+              if (_section == 'users')
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('member-status'),
+                  isExpanded: true,
+                  initialValue: _status,
+                  items: [
+                    for (final status in ['all', 'active', 'suspended'])
+                      DropdownMenuItem(
+                        value: status,
+                        child: Text(t('adminNative.$status')),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    _status = value!;
+                    _page = 1;
+                    _reload();
+                  },
+                ),
               if (_section == 'inactivity')
                 DropdownButtonFormField<String>(
+                  key: const ValueKey('member-inactivity-stage'),
                   isExpanded: true,
                   initialValue: _inactiveStage,
                   items: [
@@ -281,9 +336,72 @@ class _MembersState extends State<AdminMembersScreen> {
               if (_section == 'warnings') {
                 final warnings = (snapshot.data?['warnings'] as List? ?? [])
                     .whereType<Map>();
+                final meta = snapshot.data?['warningsMeta'] as Map? ?? {};
+                final page = (meta['current_page'] as num?)?.toInt() ?? 1;
+                final last = (meta['last_page'] as num?)?.toInt() ?? 1;
+                final categories = {
+                  'all',
+                  _warningCategory,
+                  ...(snapshot.data?['warningCategories'] as List? ?? [])
+                      .whereType<String>(),
+                };
                 return ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('member-warning-category'),
+                      isExpanded: true,
+                      initialValue: _warningCategory,
+                      decoration: InputDecoration(
+                        labelText: t('backoffice.category'),
+                      ),
+                      items: [
+                        for (final category in categories)
+                          DropdownMenuItem(
+                            value: category,
+                            child: Text(
+                              category == 'all'
+                                  ? t('adminNative.all')
+                                  : category,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        _warningCategory = value ?? 'all';
+                        _page = 1;
+                        _reload();
+                      },
+                    ),
+                    if (last > 1)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            tooltip: t('adminNative.previous'),
+                            onPressed: page <= 1
+                                ? null
+                                : () {
+                                    _page = page - 1;
+                                    _reload();
+                                  },
+                            icon: const Icon(Icons.chevron_left),
+                          ),
+                          Flexible(
+                            child: Text('$page / $last · ${meta['total']}'),
+                          ),
+                          IconButton(
+                            key: const ValueKey('member-warning-next'),
+                            tooltip: t('adminNative.next'),
+                            onPressed: page >= last
+                                ? null
+                                : () {
+                                    _page = page + 1;
+                                    _reload();
+                                  },
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ],
+                      ),
                     if (warnings.isEmpty) Text(t('adminNative.empty')),
                     for (final warning in warnings)
                       ListTile(
@@ -295,6 +413,8 @@ class _MembersState extends State<AdminMembersScreen> {
                         ),
                         onTap:
                             can('users.edit') &&
+                                (warning['user'] as Map?)?['can_edit'] !=
+                                    false &&
                                 (warning['user'] as Map?)?['id'] != null
                             ? () =>
                                   _edit((warning['user']['id'] as num).toInt())
@@ -309,6 +429,7 @@ class _MembersState extends State<AdminMembersScreen> {
                           : 'users']
                       as Map? ??
                   {};
+              final current = (page['current_page'] as num?)?.toInt() ?? _page;
               final users = (page['data'] as List? ?? []).whereType<Map>();
               final inactivityRules =
                   (snapshot.data?['inactiveRules'] as List? ?? [])
@@ -368,11 +489,12 @@ class _MembersState extends State<AdminMembersScreen> {
                       subtitle: Text(
                         '${user['email']}\n${t('adminNative.${user['account_status'] ?? 'active'}')}',
                       ),
-                      onTap: can('users.edit')
+                      onTap: can('users.edit') && user['can_edit'] != false
                           ? () => _edit((user['id'] as num).toInt())
                           : null,
                       trailing:
                           can('users.delete') &&
+                              user['can_delete'] != false &&
                               user['id'] !=
                                   AirmiusServicesScope.of(
                                     context,
@@ -416,21 +538,23 @@ class _MembersState extends State<AdminMembersScreen> {
                     children: [
                       IconButton(
                         tooltip: t('adminNative.previous'),
-                        onPressed: _page <= 1
+                        key: const ValueKey('member-prev'),
+                        onPressed: current <= 1
                             ? null
                             : () {
-                                _page--;
+                                _page = current - 1;
                                 _reload();
                               },
                         icon: const Icon(Icons.chevron_left),
                       ),
-                      Text('$_page / ${page['last_page'] ?? 1}'),
+                      Text('$current / ${page['last_page'] ?? 1}'),
                       IconButton(
                         tooltip: t('adminNative.next'),
-                        onPressed: _page >= (page['last_page'] as num? ?? 1)
+                        key: const ValueKey('member-next'),
+                        onPressed: current >= (page['last_page'] as num? ?? 1)
                             ? null
                             : () {
-                                _page++;
+                                _page = current + 1;
                                 _reload();
                               },
                         icon: const Icon(Icons.chevron_right),
@@ -474,6 +598,7 @@ class _EditorState extends State<_MemberEditor> {
   List<String> _availableRoles = [];
   Set<String> _roles = {};
   bool _canManageRoles = false;
+  bool _canChangeStatus = false;
   bool _canManageSubscriptions = false;
   List<Map<String, dynamic>> _subscriptionPlans = [];
   Map<String, dynamic>? _subscription;
@@ -511,7 +636,9 @@ class _EditorState extends State<_MemberEditor> {
   Future<void> _load() async {
     if (widget.id == null) return;
     final data = (await _client.adminMember(widget.id!))['data'] as Map;
+    if (!mounted) return;
     final user = data['user'] as Map;
+    _canChangeStatus = data['canChangeStatus'] == true;
     for (final entry in _fields.entries) {
       final rawValue = '${user[entry.key] ?? ''}';
       entry.value.text = entry.key == 'birth_date'
@@ -540,8 +667,47 @@ class _EditorState extends State<_MemberEditor> {
     _originalSubscriptionStatus = _subscriptionStatus;
   }
 
+  String? _fieldError(String key, String? raw) {
+    final text = trimFormText(raw ?? '');
+    if (['name', 'email', 'password', 'password_confirmation'].contains(key) &&
+        text.isEmpty) {
+      return t('adminNative.required');
+    }
+    const limits = {
+      'name': 255,
+      'first_name': 120,
+      'last_name': 120,
+      'email': 255,
+      'bio': 1000,
+      'suspension_reason': 500,
+    };
+    final limit = limits[key];
+    if (widget.id != null && limit != null && text.runes.length > limit) {
+      return textLimitMessage(AirmiusScope.of(context).language, limit);
+    }
+    return null;
+  }
+
   Future<void> _save() async {
-    if (!_form.currentState!.validate() || _busy) return;
+    if (_busy) return;
+    if (widget.id != null) {
+      // A lazy list can dispose fields as they scroll off-screen.
+      for (final entry in _fields.entries) {
+        if (entry.key.startsWith('password') ||
+            entry.key == 'suspension_reason' &&
+                (_suspension.isEmpty || _suspension == 'lift')) {
+          continue;
+        }
+        final issue = _fieldError(entry.key, entry.value.text);
+        if (issue != null) {
+          showFormFeedback(context, '${t('adminNative.${entry.key}')}: $issue');
+          _form.currentState!.validate();
+          return;
+        }
+      }
+    }
+    if (!_form.currentState!.validate()) return;
+    final client = _client;
     setState(() {
       _busy = true;
       _error = null;
@@ -555,17 +721,18 @@ class _EditorState extends State<_MemberEditor> {
                 ? entry.value.text
                 : entry.key == 'birth_date'
                 ? formatAirmiusApiDate(parseAirmiusDate(entry.value.text))
-                : entry.value.text.trim(),
+                : trimFormText(entry.value.text),
         'profile_visibility': _visibility,
         if (widget.id == null) ...{
           'generate_password': _generatePassword,
           'send_credentials': _sendCredentials,
         },
-        if (widget.id != null) 'suspension_action': _suspension,
+        if (widget.id != null && _canChangeStatus)
+          'suspension_action': _suspension,
         if (_canManageRoles) 'roles': _roles.toList(),
       };
       if (widget.id == null) {
-        final result = await _client.adminCreatePlatformUser(payload);
+        final result = await client.adminCreatePlatformUser(payload);
         final password = (result['data'] as Map?)?['generated_password'];
         if (password is String && mounted) {
           await showDialog<void>(
@@ -583,12 +750,13 @@ class _EditorState extends State<_MemberEditor> {
           );
         }
       } else {
-        await _client.adminUpdateMember(widget.id!, payload);
+        await client.adminUpdateMember(widget.id!, payload);
+        if (!mounted || client.token != _client.token) return;
         if (_canManageSubscriptions &&
             _selectedPlanId > 0 &&
             (_selectedPlanId != _originalPlanId ||
                 _subscriptionStatus != _originalSubscriptionStatus)) {
-          await _client.adminAssignUserSubscription(widget.id!, {
+          await client.adminAssignUserSubscription(widget.id!, {
             'user_subscription_id': _subscription?['id'],
             'subscription_plan_id': _selectedPlanId,
             'status': _subscriptionStatus,
@@ -600,7 +768,13 @@ class _EditorState extends State<_MemberEditor> {
       }
       if (mounted) Navigator.pop(context, true);
     } on AirmiusApiException catch (error) {
-      if (mounted) setState(() => _error = error.userMessage);
+      if (!mounted) return;
+      if ([401, 403, 404].contains(error.statusCode)) {
+        Navigator.pop(context, false);
+        return;
+      }
+      showFormFeedback(context, error.userMessage);
+      setState(() => _error = error.userMessage);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -666,6 +840,7 @@ class _EditorState extends State<_MemberEditor> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: TextFormField(
+                    key: ValueKey('member-field-$key'),
                     controller: _fields[key],
                     enabled: !_busy,
                     obscureText: key.startsWith('password'),
@@ -684,16 +859,7 @@ class _EditorState extends State<_MemberEditor> {
                     inputFormatters: key == 'birth_date'
                         ? const [AirmiusDateInputFormatter()]
                         : null,
-                    validator: (value) =>
-                        [
-                              'name',
-                              'email',
-                              'password',
-                              'password_confirmation',
-                            ].contains(key) &&
-                            (value?.trim().isEmpty ?? true)
-                        ? t('adminNative.required')
-                        : null,
+                    validator: (value) => _fieldError(key, value),
                   ),
                 ),
               if (widget.id == null)
@@ -805,30 +971,31 @@ class _EditorState extends State<_MemberEditor> {
                   const Divider(),
                 ],
                 const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: _suspension,
-                  decoration: InputDecoration(
-                    labelText: t('adminNative.suspension'),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: '',
-                      child: Text(t('adminNative.unchanged')),
+                if (_canChangeStatus)
+                  DropdownButtonFormField<String>(
+                    initialValue: _suspension,
+                    decoration: InputDecoration(
+                      labelText: t('adminNative.suspension'),
                     ),
-                    DropdownMenuItem(
-                      value: 'lift',
-                      child: Text(t('adminNative.lift')),
-                    ),
-                    for (final days in [1, 3, 7, 10, 14, 30, 60, 90])
+                    items: [
                       DropdownMenuItem(
-                        value: '$days',
-                        child: Text('$days ${t('adminNative.days')}'),
+                        value: '',
+                        child: Text(t('adminNative.unchanged')),
                       ),
-                  ],
-                  onChanged: _busy
-                      ? null
-                      : (value) => setState(() => _suspension = value!),
-                ),
+                      DropdownMenuItem(
+                        value: 'lift',
+                        child: Text(t('adminNative.lift')),
+                      ),
+                      for (final days in [1, 3, 7, 10, 14, 30, 60, 90])
+                        DropdownMenuItem(
+                          value: '$days',
+                          child: Text('$days ${t('adminNative.days')}'),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() => _suspension = value!),
+                  ),
                 if (_suspension != '' && _suspension != 'lift')
                   Padding(
                     padding: const EdgeInsets.only(top: 16),

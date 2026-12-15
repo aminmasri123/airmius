@@ -26,11 +26,7 @@ class PublishDomainOutboxEvent implements ShouldQueue
     {
         $claimed = DomainOutboxEvent::query()
             ->whereKey($this->outboxEventId)
-            ->whereNull('published_at')
-            ->where(function ($query) {
-                $query->whereNull('processing_at')
-                    ->orWhere('processing_at', '<', now()->subMinutes(5));
-            })
+            ->processable()
             ->update([
                 'processing_at' => now(),
                 'queued_at' => null,
@@ -44,21 +40,27 @@ class PublishDomainOutboxEvent implements ShouldQueue
 
         $event = DomainOutboxEvent::query()->findOrFail($this->outboxEventId);
 
+        // A late worker must not clear the state of a newer attempt.
+        $owned = DomainOutboxEvent::query()->whereKey($event->id)
+            ->where('attempts', $event->attempts)
+            ->whereNotNull('processing_at')
+            ->whereNull('published_at');
+
         try {
             event(new DomainEventPublished($event->envelope()));
 
-            $event->forceFill([
+            $owned->update([
                 'published_at' => now(),
                 'queued_at' => null,
                 'processing_at' => null,
                 'last_error' => null,
-            ])->save();
+            ]);
         } catch (Throwable $exception) {
-            $event->forceFill([
+            $owned->update([
                 'processing_at' => null,
                 'queued_at' => null,
                 'last_error' => mb_substr($exception->getMessage(), 0, 4000),
-            ])->save();
+            ]);
 
             throw $exception;
         }

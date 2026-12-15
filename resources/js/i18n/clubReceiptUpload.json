@@ -1,0 +1,38 @@
+{
+    "de": {
+        "upload": "Beleg hochladen",
+        "review": "Beleg prüfen",
+        "hint": "Die Vorschläge stammen aus dem Dateinamen. Prüfe Betrag, Datum und Konto vor der Buchung.",
+        "confirm": "Beleg buchen",
+        "already": "Dieser Beleg wurde bereits gebucht.",
+        "failed": "Der Beleg konnte nicht hochgeladen werden.",
+        "file": "Beleg"
+    },
+    "en": {
+        "upload": "Upload receipt",
+        "review": "Review receipt",
+        "hint": "Suggestions come from the file name. Check the amount, date and account before booking.",
+        "confirm": "Record receipt",
+        "already": "This receipt has already been recorded.",
+        "failed": "Unable to upload the receipt.",
+        "file": "Receipt"
+    },
+    "fr": {
+        "upload": "Importer un justificatif",
+        "review": "Vérifier le justificatif",
+        "hint": "Les suggestions viennent du nom du fichier. Vérifiez le montant, la date et le compte avant de valider.",
+        "confirm": "Enregistrer le justificatif",
+        "already": "Ce justificatif a déjà été enregistré.",
+        "failed": "Impossible d’importer le justificatif.",
+        "file": "Justificatif"
+    },
+    "ar": {
+        "upload": "تحميل إيصال",
+        "review": "مراجعة الإيصال",
+        "hint": "الاقتراحات مأخوذة من اسم الملف. راجع المبلغ والتاريخ والحساب قبل التسجيل.",
+        "confirm": "تسجيل الإيصال",
+        "already": "تم تسجيل هذا الإيصال مسبقًا.",
+        "failed": "تعذّر تحميل الإيصال.",
+        "file": "الإيصال"
+    }
+}

@@ -73,8 +73,9 @@ class _TrainerResignationState extends State<TrainerResignationScreen> {
         if (snapshot.hasError) {
           return Center(
             child: TextButton(
-              onPressed: () =>
-                  setState(() => _future = _client.trainerResignationStatus()),
+              onPressed: () => setState(() {
+                _future = _client.trainerResignationStatus();
+              }),
               child: const Text('Erneut laden'),
             ),
           );

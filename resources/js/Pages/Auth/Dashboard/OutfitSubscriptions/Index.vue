@@ -936,11 +936,11 @@ const submitIssue = async () => {
             </div>
         </Modal>
 
-        <div v-if="pendingCancelSubscription" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-            <div class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-2xl">
+        <Modal :show="Boolean(pendingCancelSubscription)" :closeable="!subscriptionAction" max-width="md" aria-labelledby="outfit-cancel-title" @close="closeCancelModal">
+            <div v-if="pendingCancelSubscription" class="w-full rounded-lg bg-card p-5">
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <h2 class="text-lg font-bold text-primary">
+                        <h2 id="outfit-cancel-title" class="text-lg font-bold text-primary">
                             {{ isPendingPayment(pendingCancelSubscription) ? tx('outfit_ui.cancel_request_title', 'Outfit-Abo-Anfrage abbrechen?') : tx('outfit_ui.cancel_title', 'Outfit-Abo kündigen?') }}
                         </h2>
                         <p class="mt-2 text-sm leading-6 text-secondary">
@@ -949,7 +949,7 @@ const submitIssue = async () => {
                                 : tx('outfit_ui.cancel_text', 'Das Abo wird beendet. Bereits geplante interne Bearbeitungsschritte werden danach nicht weitergeführt.') }}
                         </p>
                     </div>
-                    <button type="button" class="rounded-lg p-2 text-secondary hover:bg-muted hover:text-primary" @click="closeCancelModal">
+                    <button type="button" class="rounded-lg p-2 text-secondary hover:bg-muted hover:text-primary" :aria-label="tx('auto.Abbrechen', 'Abbrechen')" :disabled="Boolean(subscriptionAction)" @click="closeCancelModal">
                         <i class="las la-times text-xl"></i>
                     </button>
                 </div>
@@ -970,10 +970,10 @@ const submitIssue = async () => {
                     </button>
                 </div>
             </div>
-        </div>
+        </Modal>
 
-        <div v-if="pendingIssueDelivery" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-            <div class="w-full max-w-lg rounded-lg border border-border bg-card p-5 shadow-2xl">
+        <Modal :show="Boolean(pendingIssueDelivery)" :closeable="!issueSubmitting" max-width="lg" :aria-label="tx('auto.Lieferproblem melden', 'Lieferproblem melden')" @close="closeIssueModal">
+            <div v-if="pendingIssueDelivery" class="w-full rounded-lg bg-card p-5">
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-accent">{{ tx('auto.Lieferproblem melden', 'Lieferproblem melden') }}</p>
@@ -982,7 +982,7 @@ const submitIssue = async () => {
                             {{ tx('auto.Beschreibe kurz, was nicht passt. Das Support-Team sieht Lieferung, Tracking und dein Style-Profil direkt dazu.', 'Beschreibe kurz, was nicht passt. Das Support-Team sieht Lieferung, Tracking und dein Style-Profil direkt dazu.') }}
                         </p>
                     </div>
-                    <button type="button" class="rounded-lg p-2 text-secondary hover:bg-muted hover:text-primary" @click="closeIssueModal">
+                    <button type="button" class="rounded-lg p-2 text-secondary hover:bg-muted hover:text-primary" :aria-label="tx('auto.Abbrechen', 'Abbrechen')" :disabled="issueSubmitting" @click="closeIssueModal">
                         <i class="las la-times text-xl"></i>
                     </button>
                 </div>
@@ -991,7 +991,7 @@ const submitIssue = async () => {
                     <label class="block">
                         <span class="text-sm font-semibold text-primary">{{ tx('auto.Art des Problems', 'Art des Problems') }}</span>
                         <select v-model="issueForm.issue_type" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                            <option value="exchange">{{ tx('auto.Umtausch / andere Grüße', 'Umtausch / andere Grüße') }}</option>
+                            <option value="exchange">{{ tx('outfit_ui.exchange_size', 'Umtausch / andere Größe') }}</option>
                             <option value="return">{{ tx('auto.Retoure', 'Retoure') }}</option>
                             <option value="damaged">{{ tx('auto.Beschädigt', 'Beschädigt') }}</option>
                             <option value="missing_item">{{ tx('auto.Artikel fehlt', 'Artikel fehlt') }}</option>
@@ -1026,6 +1026,6 @@ const submitIssue = async () => {
                     </button>
                 </div>
             </div>
-        </div>
+        </Modal>
     </div>
 </template>

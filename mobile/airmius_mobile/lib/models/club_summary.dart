@@ -45,6 +45,7 @@ class ClubSummary {
     this.canCloseSurveys = false,
     this.canDeleteSurveys = false,
     this.canDelete = false,
+    this.deletionRequestedAt,
     this.deletionScheduledAt,
     this.management,
     this.membershipStatus,
@@ -131,6 +132,7 @@ class ClubSummary {
   final bool canCloseSurveys;
   final bool canDeleteSurveys;
   final bool canDelete;
+  final DateTime? deletionRequestedAt;
   final DateTime? deletionScheduledAt;
   final AirmiusClubManagement? management;
   final String? membershipStatus;
@@ -144,6 +146,9 @@ class ClubSummary {
   final String? pausedFrom;
   final String? pausedUntil;
   final bool memberPauseRequestsEnabled;
+
+  bool get hasPendingDeletion =>
+      deletionRequestedAt != null || deletionScheduledAt != null;
 
   bool get canEditAnyClubData =>
       canEditClubProfile ||
@@ -222,6 +227,7 @@ class ClubSummary {
     canCloseSurveys: canCloseSurveys,
     canDeleteSurveys: canDeleteSurveys,
     canDelete: canDelete,
+    deletionRequestedAt: deletionRequestedAt,
     deletionScheduledAt: deletionScheduledAt,
     management: management ?? this.management,
     membershipStatus: membershipStatus,
@@ -281,6 +287,7 @@ class ClubSummary {
     canCloseSurveys: club.canCloseSurveys,
     canDeleteSurveys: club.canDeleteSurveys,
     canDelete: club.canDelete,
+    deletionRequestedAt: club.deletionRequestedAt,
     deletionScheduledAt: club.deletionScheduledAt,
     management: club.management,
     membershipStatus: club.membershipStatus,

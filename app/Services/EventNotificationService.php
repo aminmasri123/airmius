@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Event;
+use App\Models\EventComment;
 use App\Models\User;
 use App\Support\AppNotification;
 use App\Support\TeamRoles;
@@ -10,6 +11,76 @@ use Illuminate\Support\Collection;
 
 final class EventNotificationService
 {
+    public function notifyComment(Event $event, EventComment $comment, User $actor): void
+    {
+        $audience = User::query()->where('users.id', '!=', $actor->id);
+        $audience->where(function ($users) use ($event) {
+            $users->where('users.id', $event->user_id);
+            if ($event->visibility === 'organization') {
+                $users->orWhereHas('clubs', fn ($clubs) => $clubs->where('clubs.id', $event->club_id)
+                    ->where('club_user.membership_status', 'active'));
+
+                return;
+            }
+
+            $users->orWhereIn('users.id', $event->participantRecords()->select('user_id'));
+            if ($event->team_id) {
+                $users->orWhereHas('teams', fn ($teams) => $teams->where('teams.id', $event->team_id));
+            }
+        });
+
+        $audience->eachById(fn (User $recipient) => AppNotification::sendLocalized(
+            $recipient,
+            'event.comment',
+            'server.events.notifications.comment_title',
+            'server.events.notifications.comment_body',
+            ['actor' => $actor->name, 'event' => $event->title],
+            [
+                'url' => route('auth.events.show', $event),
+                'mobile_url' => 'airmius://events/'.$event->id,
+                'deep_link' => 'airmius://events/'.$event->id,
+                'actor_id' => $actor->id,
+                'actor_name' => $actor->name,
+                'event_id' => $event->id,
+                'event_title' => $event->title,
+                'comment_id' => $comment->id,
+                'team_id' => $event->team_id,
+                'club_id' => $event->club_id ?: $event->team?->club_id,
+            ],
+        ));
+    }
+
+    public function notifyCancellation(Event $event): void
+    {
+        $event->participants()
+            ->wherePivotIn('status', ['yes', 'late', 'waitlist'])
+            ->when($event->cancelled_by, fn ($query, $actor) => $query->where('users.id', '!=', $actor))
+            ->when($event->visibility === 'organization', fn ($query) => $query
+                ->whereHas('clubs', fn ($clubs) => $clubs->where('clubs.id', $event->club_id)
+                    ->where('club_user.membership_status', 'active')))
+            ->chunkById(100, function ($recipients) use ($event) {
+                foreach ($recipients as $recipient) {
+                    AppNotification::sendLocalized(
+                        $recipient,
+                        'event.cancelled',
+                        'server.events.notifications.cancelled_title',
+                        'server.events.notifications.cancelled_body',
+                        ['event' => $event->title],
+                        [
+                            'url' => route('auth.events.show', $event),
+                            'mobile_url' => 'airmius://events/'.$event->id,
+                            'deep_link' => 'airmius://events/'.$event->id,
+                            'event_id' => $event->id,
+                            'event_title' => $event->title,
+                            'action' => 'cancelled',
+                            'team_id' => $event->team_id,
+                            'club_id' => $event->club_id ?: $event->team?->club_id,
+                        ],
+                    );
+                }
+            }, 'users.id', 'id');
+    }
+
     public function notifyPublished(Event $event, User $actor): void
     {
         $event->loadMissing(['club:id,name', 'team:id,club_id,name']);

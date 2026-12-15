@@ -55,7 +55,11 @@ class _AdminClubsState extends State<AdminClubsScreen> {
     return Map<String, dynamic>.from(response['data'] as Map);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _run(Future<AirmiusJson> Function() action) async {
     if (_busy) return;
@@ -65,9 +69,7 @@ class _AdminClubsState extends State<AdminClubsScreen> {
       if (mounted) _reload();
     } on AirmiusApiException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+        showFormFeedback(context, error.userMessage);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -110,7 +112,7 @@ class _AdminClubsState extends State<AdminClubsScreen> {
   }
 
   Future<void> _delete(Map club) async {
-    final name = TextEditingController();
+    var confirmation = '';
     final form = GlobalKey<FormState>();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -125,7 +127,7 @@ class _AdminClubsState extends State<AdminClubsScreen> {
                 Text(t('adminNative.deleteClubWarning')),
                 const SizedBox(height: 16),
                 TextFormField(
-                  controller: name,
+                  onChanged: (value) => confirmation = value.trim(),
                   decoration: InputDecoration(labelText: '${club['name']}'),
                   validator: (value) => value?.trim() == club['name']
                       ? null
@@ -154,8 +156,6 @@ class _AdminClubsState extends State<AdminClubsScreen> {
         ],
       ),
     );
-    final confirmation = name.text.trim();
-    name.dispose();
     if (confirmed == true && mounted) {
       await _run(
         () =>
@@ -253,6 +253,7 @@ class _AdminClubsState extends State<AdminClubsScreen> {
               final data = snapshot.data ?? {};
               final page = data['clubs'] as Map? ?? {};
               final clubs = (page['data'] as List? ?? []).whereType<Map>();
+              final current = (page['current_page'] as num?)?.toInt() ?? _page;
               return ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
@@ -261,14 +262,19 @@ class _AdminClubsState extends State<AdminClubsScreen> {
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       title: TextButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => AdminClubWorkspaceScreen(
-                              clubId: (club['id'] as num).toInt(),
-                            ),
-                          ),
-                        ),
+                        onPressed: _busy
+                            ? null
+                            : () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => AdminClubWorkspaceScreen(
+                                      clubId: (club['id'] as num).toInt(),
+                                    ),
+                                  ),
+                                );
+                                if (mounted) _reload();
+                              },
                         child: Text('${club['name']} →'),
                       ),
                       subtitle: Text(
@@ -337,22 +343,22 @@ class _AdminClubsState extends State<AdminClubsScreen> {
                     children: [
                       IconButton(
                         tooltip: t('adminNative.previous'),
-                        onPressed: _page <= 1 || _busy
+                        onPressed: current <= 1 || _busy
                             ? null
                             : () {
-                                _page--;
+                                _page = current - 1;
                                 _reload();
                               },
                         icon: const Icon(Icons.chevron_left),
                       ),
-                      Text('$_page / ${page['last_page'] ?? 1}'),
+                      Text('$current / ${page['last_page'] ?? 1}'),
                       IconButton(
                         tooltip: t('adminNative.next'),
                         onPressed:
-                            _page >= (page['last_page'] as num? ?? 1) || _busy
+                            current >= (page['last_page'] as num? ?? 1) || _busy
                             ? null
                             : () {
-                                _page++;
+                                _page = current + 1;
                                 _reload();
                               },
                         icon: const Icon(Icons.chevron_right),

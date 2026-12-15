@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,7 +12,10 @@ import '../core/airmius_api_models.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
+import '../core/pending_submission.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/draft_leave_guard.dart';
+import '../widgets/media_picker_error.dart';
 import 'nutrition_barcode_scanner_screen.dart';
 import 'notification_preferences_screen.dart';
 
@@ -25,20 +29,36 @@ class NutritionCenterScreen extends StatefulWidget {
   const NutritionCenterScreen({
     super.key,
     this.initialSection = NutritionSection.overview,
+    this.onSectionChanged,
   });
 
   final NutritionSection initialSection;
+  final ValueChanged<NutritionSection>? onSectionChanged;
 
   @override
   State<NutritionCenterScreen> createState() => _NutritionCenterScreenState();
 }
 
 class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
-  DateTime _selectedDate = _dateOnly(DateTime.now());
+  DateTime _today = _dateOnly(DateTime.now());
+  DateTime? _day;
+  DateTime get _selectedDate => _day ?? _today;
   Future<JsonMap>? _dayFuture;
   JsonMap? _dayData;
   bool _busy = false;
+  final _pendingMeal = PendingSubmission();
+  final _pendingWater = PendingSubmission();
+  VoidCallback? _dismissWaterNotice;
   late NutritionSection _section = widget.initialSection;
+
+  @override
+  void didUpdateWidget(NutritionCenterScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialSection != widget.initialSection) {
+      _section = widget.initialSection;
+    }
+  }
+
   static const _quickWaterAmounts = [150, 250, 500, 750];
 
   AirmiusApiClient get _client {
@@ -52,14 +72,34 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
     _dayFuture ??= _loadDay();
   }
 
+  int _loadVersion = 0;
+
   Future<JsonMap> _loadDay() async {
-    final response = await _client.nutrition(date: _isoDate(_selectedDate));
+    final version = ++_loadVersion;
+    // Let the server resolve "today" in the account's timezone. Once a day
+    // is displayed, pin it across edits and retries, even over midnight.
+    final requested = _day;
+    final response = await _client.nutrition(
+      date: requested == null ? null : _isoDate(requested),
+    );
     final data = _map(response['data']);
-    _dayData = data;
+    if (mounted && version == _loadVersion) {
+      // The capture action in the app bar lives outside the FutureBuilder.
+      setState(() {
+        final selected = DateTime.tryParse(_text(data['selected_date']));
+        _today =
+            DateTime.tryParse(_text(data['today'])) ??
+            (requested == null ? selected : null) ??
+            _today;
+        _day = requested ?? selected ?? _today;
+        _dayData = data;
+      });
+    }
     return data;
   }
 
   void _reload() {
+    _closeWaterNotice();
     setState(() {
       _dayData = null;
       _dayFuture = _loadDay();
@@ -67,10 +107,16 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
   }
 
   void _changeDay(int offset) {
-    final next = _dateOnly(_selectedDate.add(Duration(days: offset)));
-    if (next.isAfter(_dateOnly(DateTime.now()))) return;
+    if (_busy) return;
+    final next = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day + offset,
+    );
+    if (next.isAfter(_today)) return;
+    _closeWaterNotice();
     setState(() {
-      _selectedDate = next;
+      _day = next;
       _dayData = null;
       _dayFuture = _loadDay();
     });
@@ -92,7 +138,7 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
         actions: [
           IconButton(
             tooltip: t('nutrition.captureAction'),
-            onPressed: _busy ? null : _openCaptureMenu,
+            onPressed: _busy || _dayData == null ? null : _openCaptureMenu,
             icon: const Icon(Icons.add_circle_outline),
           ),
           IconButton(
@@ -152,19 +198,26 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
       children: [
         _DateNavigator(
           selectedDate: _selectedDate,
+          isToday: _selectedDate == _today,
+          onToday: _busy
+              ? null
+              : () {
+                  if (_busy) return;
+                  _day = null;
+                  _reload();
+                },
           onPrevious: _busy ? null : () => _changeDay(-1),
-          onNext:
-              _busy ||
-                  _dateOnly(
-                    _selectedDate,
-                  ).isAtSameMomentAs(_dateOnly(DateTime.now()))
+          onNext: _busy || !_selectedDate.isBefore(_today)
               ? null
               : () => _changeDay(1),
         ),
         const SizedBox(height: 14),
         _NutritionSectionTabs(
           section: _section,
-          onChanged: (section) => setState(() => _section = section),
+          onChanged: (section) {
+            setState(() => _section = section);
+            widget.onSectionChanged?.call(section);
+          },
         ),
         if (_section == NutritionSection.drink) ...[
           const SizedBox(height: 14),
@@ -246,7 +299,7 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
           AirmiusButton(
             label: t('nutrition.addMeal'),
             icon: Icons.add_circle_outline,
-            onPressed: _busy ? null : _openCaptureMenu,
+            onPressed: _busy || _dayData == null ? null : _openCaptureMenu,
           ),
           const SizedBox(height: 14),
           AirmiusPanel(
@@ -359,7 +412,27 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
           ],
           if (tips.isNotEmpty || recipes.isNotEmpty) ...[
             const SizedBox(height: 14),
-            _SuggestionsPanel(tips: tips, recipes: recipes),
+            _SuggestionsPanel(
+              tips: tips,
+              recipes: recipes,
+              onRecipe: _busy
+                  ? null
+                  : (recipe) => _editMeal(
+                      catalog: catalog,
+                      prefill: {
+                        ...recipe,
+                        'source': 'recipe',
+                        'meal_type': recipe['category'] == 'Vor dem Lauf'
+                            ? 'breakfast'
+                            : 'lunch',
+                        'items': [
+                          for (final name in _strings(recipe['ingredients']))
+                            {'name': name},
+                        ],
+                        'notes': _strings(recipe['steps']).join(' '),
+                      },
+                    ),
+            ),
           ],
         ],
       ],
@@ -408,30 +481,42 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
     JsonMap? meal,
     JsonMap? prefill,
   }) async {
-    final payload = await showDialog<JsonMap>(
+    if (_busy) return;
+    final date = _isoDate(_selectedDate);
+    final client = _client;
+    final saved = await showDialog<bool>(
       context: context,
       builder: (_) => _MealEditorDialog(
-        date: _isoDate(_selectedDate),
+        date: date,
         meal: meal,
         prefill: prefill,
         mealTypes: _maps(catalog['meal_types']),
         sourceTypes: _maps(catalog['source_types']),
+        save: (payload) async {
+          if (!mounted || client.token != _client.token) {
+            throw StateError('Session changed');
+          }
+          if (meal != null) {
+            final id = _integer(meal['id']);
+            if (id <= 0) throw StateError('Missing meal id');
+            await client.updateNutritionMeal(id, payload);
+          } else {
+            await client.createNutritionMeal({
+              ...payload,
+              'submission_id': _pendingMeal.forPayload(payload),
+            });
+            _pendingMeal.clear();
+          }
+        },
       ),
     );
-    if (payload == null || !mounted) return;
-    await _run(
-      () async {
-        final mealId = _integer(meal?['id']);
-        if (mealId > 0) {
-          await _client.updateNutritionMeal(mealId, payload);
-        } else {
-          await _client.createNutritionMeal(payload);
-        }
-      },
-      successKey: meal == null
-          ? 'nutrition.mealCreated'
-          : 'nutrition.mealUpdated',
+    if (!mounted || saved != true || client.token != _client.token) return;
+    _toast(
+      AirmiusScope.of(
+        context,
+      ).t(meal == null ? 'nutrition.mealCreated' : 'nutrition.mealUpdated'),
     );
+    _reload();
   }
 
   Future<void> _editGoal({
@@ -488,8 +573,47 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
     await _logWaterAmount(amount);
   }
 
+  void _closeWaterNotice() {
+    _dismissWaterNotice?.call();
+    _dismissWaterNotice = null;
+  }
+
+  void _showWaterNotice(String message, {SnackBarAction? action}) {
+    // Never close another feature's message while this one is still queued.
+    bool visible = false;
+    bool dismissed = false;
+    late final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> notice;
+    void dismiss() {
+      dismissed = true;
+      if (visible) notice.close();
+    }
+
+    notice = ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: Duration(seconds: action == null ? 4 : 6),
+        action: action,
+        onVisible: () {
+          visible = true;
+          if (dismissed || !mounted) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (visible) notice.close();
+            });
+          }
+        },
+      ),
+    );
+    _dismissWaterNotice = dismiss;
+    notice.closed.then((_) {
+      visible = false;
+      if (_dismissWaterNotice == dismiss) _dismissWaterNotice = null;
+    });
+  }
+
   Future<void> _logWaterAmount(int amount) async {
     if (amount <= 0 || _busy) return;
+    _closeWaterNotice();
+    final date = _isoDate(_selectedDate);
     final previousData = _dayData;
     final optimisticTotal =
         _integer(_map(previousData?['summary'])['water_ml']) + amount;
@@ -504,9 +628,14 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
 
     try {
       final response = await _client.logNutritionWater(
-        date: _isoDate(_selectedDate),
+        date: date,
         amountMl: amount,
+        submissionId: _pendingWater.forPayload({
+          'eaten_on': date,
+          'amount_ml': amount,
+        }),
       );
+      _pendingWater.clear();
       if (!mounted) return;
       final data = _map(response['data']);
       final authoritativeTotal = _integer(
@@ -518,35 +647,40 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
       setState(() {
         final currentData = _dayData ?? previousData;
         if (currentData != null) {
-          _dayData = _withWaterTotal(currentData, authoritativeTotal);
+          _dayData = _withWaterTotal(
+            currentData,
+            authoritativeTotal,
+            date: date,
+            entry: data,
+          );
         }
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t('nutrition.waterAdded')),
-          duration: const Duration(seconds: 6),
-          action: entryId > 0
-              ? SnackBarAction(
-                  label: t('nutrition.undo'),
-                  onPressed: () =>
-                      _undoWaterEntry(entryId: entryId, amount: amount),
-                )
-              : null,
-        ),
+      _showWaterNotice(
+        t('nutrition.waterAdded'),
+        action: entryId > 0
+            ? SnackBarAction(
+                label: t('nutrition.undo'),
+                onPressed: () {
+                  if (mounted && _isoDate(_selectedDate) == date) {
+                    _undoWaterEntry(
+                      entryId: entryId,
+                      amount: _integer(data['water_ml'], fallback: amount),
+                    );
+                  }
+                },
+              )
+            : null,
       );
     } on AirmiusApiException catch (error) {
+      if (error.statusCode == 422) _pendingWater.clear();
       if (!mounted) return;
       setState(() => _dayData = previousData);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+      _showWaterNotice(error.userMessage);
     } catch (_) {
       if (!mounted) return;
       setState(() => _dayData = previousData);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t('nutrition.saveError'))));
+      _showWaterNotice(t('nutrition.saveError'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -565,7 +699,12 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
     setState(() {
       _busy = true;
       if (previousData != null) {
-        _dayData = _withWaterTotal(previousData, optimisticTotal);
+        _dayData = _withWaterTotal(
+          previousData,
+          optimisticTotal,
+          date: _isoDate(_selectedDate),
+          removeId: entryId,
+        );
       }
     });
 
@@ -687,10 +826,11 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
     final t = AirmiusScope.of(context).t;
     final source = await showModalBottomSheet<_MealImageSource>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: airmiusSurfaceColor(context),
       showDragHandle: true,
       builder: (context) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -725,16 +865,24 @@ class _NutritionCenterScreenState extends State<NutritionCenterScreen> {
     );
     if (source == null || !mounted) return null;
 
-    if (source == _MealImageSource.gallery) {
-      final picked = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
-        allowMultiple: false,
-        withData: true,
-      );
-      return picked?.files.single;
-    }
+    return pickMediaWithRecovery<PlatformFile>(
+      context,
+      camera: source == _MealImageSource.camera ? _takeMealPhoto : null,
+      fileFailure: MediaPickerFailure.image,
+      fileLabel: t('nutrition.choosePhoto'),
+      files: () async {
+        final picked = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+          allowMultiple: false,
+          withData: true,
+        );
+        return picked?.files.firstOrNull;
+      },
+    );
+  }
 
+  Future<PlatformFile?> _takeMealPhoto() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.camera,
       imageQuality: 88,
@@ -957,6 +1105,7 @@ class _AiMealConsentDialogState extends State<_AiMealConsentDialog> {
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _mealType,
+              isExpanded: true,
               decoration: InputDecoration(labelText: t('nutrition.mealType')),
               items: widget.mealTypes
                   .map(
@@ -1234,20 +1383,21 @@ class _NutritionCaptureChoice extends StatelessWidget {
 class _DateNavigator extends StatelessWidget {
   const _DateNavigator({
     required this.selectedDate,
+    required this.isToday,
+    required this.onToday,
     required this.onPrevious,
     required this.onNext,
   });
 
   final DateTime selectedDate;
+  final bool isToday;
+  final VoidCallback? onToday;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
-    final isToday = _dateOnly(
-      selectedDate,
-    ).isAtSameMomentAs(_dateOnly(DateTime.now()));
     return AirmiusPanel(
       child: Row(
         children: [
@@ -1267,6 +1417,11 @@ class _DateNavigator extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
+                if (!isToday)
+                  TextButton(
+                    onPressed: onToday,
+                    child: Text(t('nutrition.today')),
+                  ),
                 Text(
                   t('nutrition.selectDayHint'),
                   style: TextStyle(
@@ -1799,10 +1954,15 @@ class _WeeklyPanel extends StatelessWidget {
 }
 
 class _SuggestionsPanel extends StatelessWidget {
-  const _SuggestionsPanel({required this.tips, required this.recipes});
+  const _SuggestionsPanel({
+    required this.tips,
+    required this.recipes,
+    required this.onRecipe,
+  });
 
   final List<String> tips;
   final List<JsonMap> recipes;
+  final ValueChanged<JsonMap>? onRecipe;
 
   @override
   Widget build(BuildContext context) {
@@ -1814,12 +1974,13 @@ class _SuggestionsPanel extends StatelessWidget {
         children: [
           for (final tip in tips.take(2))
             _SuggestionLine(icon: Icons.lightbulb_outline, text: tip),
-          for (final recipe in recipes.take(2))
-            _SuggestionLine(
-              icon: Icons.menu_book_outlined,
-              text: _text(
-                recipe['title'] ?? recipe['name'],
-                fallback: t('nutrition.recipe'),
+          for (final recipe in recipes)
+            TextButton.icon(
+              key: ValueKey('recipe-${recipe['key']}'),
+              onPressed: onRecipe == null ? null : () => onRecipe!(recipe),
+              icon: const Icon(Icons.menu_book_outlined),
+              label: Text(
+                '${_text(recipe['title'], fallback: t('nutrition.recipe'))} · ${_integer(recipe['calories'])} kcal',
               ),
             ),
         ],
@@ -1857,6 +2018,7 @@ class _SuggestionLine extends StatelessWidget {
 
 class _MealEditorDialog extends StatefulWidget {
   const _MealEditorDialog({
+    required this.save,
     required this.date,
     required this.mealTypes,
     required this.sourceTypes,
@@ -1865,6 +2027,7 @@ class _MealEditorDialog extends StatefulWidget {
   });
 
   final String date;
+  final Future<void> Function(JsonMap payload) save;
   final List<JsonMap> mealTypes;
   final List<JsonMap> sourceTypes;
   final JsonMap? meal;
@@ -1875,6 +2038,11 @@ class _MealEditorDialog extends StatefulWidget {
 }
 
 class _MealEditorDialogState extends State<_MealEditorDialog> {
+  final _form = GlobalKey<FormState>();
+  final _scroll = ScrollController();
+  late final Map<TextEditingController, String> _initial;
+  late final String _initialType;
+  bool _saving = false;
   late final TextEditingController _title;
   late final TextEditingController _amount;
   late final TextEditingController _calories;
@@ -1894,7 +2062,7 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
   late String _mealType;
   late String _source;
   String? _error;
-  bool _updatingAmount = false;
+  static final _decimal = RegExp(r'^(?:\d+(?:[.,]\d+)?|[.,]\d+)$');
 
   @override
   void initState() {
@@ -1903,10 +2071,28 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
     _title = TextEditingController(
       text: _text(values['title'] ?? values['name'] ?? values['product_name']),
     );
-    _hasPrefillAmount = widget.meal == null && widget.prefill != null;
-    _prefillIsDrink = _isDrinkProduct(values);
+    _items = _maps(values['items']);
+    final storedProduct =
+        widget.meal != null &&
+        values['source'] == 'barcode' &&
+        _items.length == 1;
+    final label = storedProduct
+        ? _text(_items.single['amount'])
+        : _text(values['quantity_label'] ?? values['serving_size']);
+    final measure = RegExp(
+      r'^(\d+(?:[.,]\d+)?)\s*(g|ml)$',
+      caseSensitive: false,
+    ).firstMatch(label.trim());
+    _hasPrefillAmount =
+        (storedProduct ||
+            (widget.prefill != null &&
+                values['source'] != 'recipe' &&
+                values['source'] != 'photo_estimate')) &&
+        measure != null &&
+        _numberFromInput(measure.group(1)!) > 0;
+    _prefillIsDrink = measure?.group(2)?.toLowerCase() == 'ml';
     _prefillAmountUnit = _prefillIsDrink ? 'ml' : 'g';
-    _prefillBaseAmount = _servingAmount(values, _prefillAmountUnit);
+    _prefillBaseAmount = _numberFromInput(measure?.group(1) ?? '');
     _prefillBaseNutrition = {
       'calories': _number(
         values['calories'] ??
@@ -1929,7 +2115,7 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
       'water_ml': _number(values['water_ml']),
     };
     _amount = TextEditingController(
-      text: _hasPrefillAmount ? _inputNumber(_prefillBaseAmount) : '',
+      text: _hasPrefillAmount ? measure!.group(1)!.replaceAll(',', '.') : '',
     );
     _calories = TextEditingController(
       text: _inputNumber(
@@ -1959,7 +2145,6 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
     _sugar = TextEditingController(text: _inputNumber(values['sugar_g']));
     _water = TextEditingController(text: _inputNumber(values['water_ml']));
     _notes = TextEditingController(text: _text(values['notes']));
-    _items = _maps(values['items']);
     _mealType = _text(
       values['meal_type'],
       fallback: _hasPrefillAmount && _prefillIsDrink
@@ -1972,14 +2157,28 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
             fallback: _firstKey(widget.sourceTypes, 'manual'),
           )
         : _sourceForPrefill(widget.prefill!);
-    if (_hasPrefillAmount) {
-      _amount.addListener(_applyPrefillAmount);
-      _applyPrefillAmount();
-    }
+    if (_hasPrefillAmount && widget.meal == null) _applyPrefillAmount();
+    _initialType = _mealType;
+    _initial = {
+      for (final field in [
+        _title,
+        _amount,
+        _calories,
+        _protein,
+        _carbs,
+        _fat,
+        _fiber,
+        _sugar,
+        _water,
+        _notes,
+      ])
+        field: field.text,
+    };
   }
 
   @override
   void dispose() {
+    _scroll.dispose();
     _title.dispose();
     _amount.dispose();
     _calories.dispose();
@@ -1995,6 +2194,15 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
+    return DraftLeaveGuard(
+      fields: _initial.keys.toList(),
+      options: _mealType,
+      busy: _saving,
+      child: _editor(context),
+    );
+  }
+
+  Widget _editor(BuildContext context) {
     final t = AirmiusScope.of(context).t;
     return AlertDialog(
       backgroundColor: airmiusSurfaceColor(context),
@@ -2004,170 +2212,218 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_source == 'photo_estimate') ...[
-                AirmiusPanel(
-                  borderColor: Theme.of(
-                    context,
-                  ).colorScheme.tertiary.withValues(alpha: .5),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.fact_check_outlined,
-                        color: Theme.of(context).colorScheme.tertiary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
+          controller: _scroll,
+          child: Form(
+            key: _form,
+            child: ExcludeFocus(
+              excluding: _saving,
+              child: AbsorbPointer(
+                absorbing: _saving,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_displayDate(DateTime.parse(widget.date))),
+                    if (_error != null)
+                      Semantics(
+                        liveRegion: true,
                         child: Text(
-                          t('nutrition.aiReviewHint'),
+                          _error!,
                           style: TextStyle(
-                            color: airmiusMutedColor(context),
-                            height: 1.35,
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
                       ),
+                    if (_source == 'recipe')
+                      Text(
+                        _items.map((item) => _text(item['name'])).join(', '),
+                      ),
+                    if (_source == 'photo_estimate') ...[
+                      AirmiusPanel(
+                        borderColor: Theme.of(
+                          context,
+                        ).colorScheme.tertiary.withValues(alpha: .5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.fact_check_outlined,
+                              color: Theme.of(context).colorScheme.tertiary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                t('nutrition.aiReviewHint'),
+                                style: TextStyle(
+                                  color: airmiusMutedColor(context),
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              TextField(
-                controller: _title,
-                autofocus: true,
-                maxLength: 160,
-                decoration: InputDecoration(
-                  labelText: t('nutrition.mealTitle'),
-                  errorText: _error,
-                ),
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: _mealType,
-                decoration: InputDecoration(labelText: t('nutrition.mealType')),
-                items: widget.mealTypes
-                    .map(
-                      (item) => DropdownMenuItem(
-                        value: _text(item['key']),
-                        child: Text(
-                          _localizedCatalogLabel(
-                            context,
-                            item,
-                            'nutrition.mealType',
-                          ),
+                    TextFormField(
+                      controller: _title,
+                      autofocus: true,
+                      maxLength: 160,
+                      maxLengthEnforcement: MaxLengthEnforcement.none,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      validator: (value) {
+                        final title = value?.trim() ?? '';
+                        if (title.isEmpty) return t('nutrition.titleRequired');
+                        if (title.runes.length > 160) {
+                          return '${title.runes.length} / 160';
+                        }
+                        return null;
+                      },
+                      decoration: InputDecoration(
+                        labelText: t('nutrition.mealTitle'),
+                        errorMaxLines: 3,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: _mealType,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: t('nutrition.mealType'),
+                      ),
+                      items: widget.mealTypes
+                          .map(
+                            (item) => DropdownMenuItem(
+                              value: _text(item['key']),
+                              child: Text(
+                                _localizedCatalogLabel(
+                                  context,
+                                  item,
+                                  'nutrition.mealType',
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) setState(() => _mealType = value);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    if (_hasPrefillAmount) ...[
+                      _metric(
+                        controller: _amount,
+                        label: t('nutrition.consumedAmount'),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        t(
+                          'nutrition.consumedAmountHint',
+                        ).replaceFirst('{unit}', _prefillAmountUnit),
+                        style: TextStyle(
+                          color: airmiusMutedColor(context),
+                          fontSize: 12,
+                          height: 1.35,
                         ),
                       ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => _mealType = value);
-                },
-              ),
-              const SizedBox(height: 10),
-              if (_hasPrefillAmount) ...[
-                _NumberField(
-                  controller: _amount,
-                  label: t('nutrition.consumedAmount'),
-                  suffixText: _prefillAmountUnit,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  t('nutrition.consumedAmountHint').replaceFirst(
-                    '{unit}',
-                    _prefillAmountUnit,
-                  ),
-                  style: TextStyle(
-                    color: airmiusMutedColor(context),
-                    fontSize: 12,
-                    height: 1.35,
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-              _NumberField(
-                controller: _calories,
-                label: '${t('nutrition.calories')} (kcal)',
-                integer: true,
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _NumberField(
-                      controller: _protein,
-                      label: '${t('nutrition.protein')} (g)',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _NumberField(
-                      controller: _carbs,
-                      label: '${t('nutrition.carbs')} (g)',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _NumberField(
-                      controller: _fiber,
-                      label: '${t('nutrition.fiber')} (g)',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _NumberField(
-                      controller: _sugar,
-                      label: '${t('nutrition.sugar')} (g)',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _NumberField(
-                      controller: _fat,
-                      label: '${t('nutrition.fat')} (g)',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _NumberField(
-                      controller: _water,
-                      label: '${t('nutrition.water')} (ml)',
+                      const SizedBox(height: 10),
+                    ],
+                    _metric(
+                      controller: _calories,
+                      label: '${t('nutrition.calories')} (kcal)',
                       integer: true,
+                      max: 20000,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _metric(
+                            controller: _protein,
+                            max: 1000,
+                            label: '${t('nutrition.protein')} (g)',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _metric(
+                            controller: _carbs,
+                            max: 1500,
+                            label: '${t('nutrition.carbs')} (g)',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _metric(
+                            controller: _fiber,
+                            max: 300,
+                            label: '${t('nutrition.fiber')} (g)',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _metric(
+                            controller: _sugar,
+                            max: 1000,
+                            label: '${t('nutrition.sugar')} (g)',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _metric(
+                            controller: _fat,
+                            max: 1000,
+                            label: '${t('nutrition.fat')} (g)',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _metric(
+                            controller: _water,
+                            max: 10000,
+                            label: '${t('nutrition.water')} (ml)',
+                            integer: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _notes,
+                      minLines: 2,
+                      maxLines: 4,
+                      maxLength: 1200,
+                      maxLengthEnforcement: MaxLengthEnforcement.none,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      validator: (value) {
+                        final count = value?.trim().runes.length ?? 0;
+                        return count > 1200 ? '$count / 1200' : null;
+                      },
+                      decoration: InputDecoration(
+                        labelText: t('nutrition.notes'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _notes,
-                minLines: 2,
-                maxLines: 4,
-                maxLength: 1200,
-                decoration: InputDecoration(labelText: t('nutrition.notes')),
-              ),
-            ],
+            ),
           ),
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _saving ? null : () => Navigator.maybePop(context),
           child: Text(t('cancel')),
         ),
         FilledButton.icon(
-          onPressed: _submit,
+          onPressed: _saving ? null : _submit,
           icon: const Icon(Icons.save_outlined),
           label: Text(t('save')),
         ),
@@ -2175,34 +2431,113 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
     );
   }
 
-  void _submit() {
+  Widget _metric({
+    required TextEditingController controller,
+    required String label,
+    int? max,
+    bool integer = false,
+  }) => TextFormField(
+    controller: controller,
+    // Selection-only changes must not overwrite manual corrections.
+    onChanged: controller == _amount ? (_) => _applyPrefillAmount() : null,
+    keyboardType: TextInputType.numberWithOptions(decimal: !integer),
+    decoration: InputDecoration(
+      labelText: label,
+      errorMaxLines: 3,
+      suffixText: controller == _amount ? _prefillAmountUnit : null,
+    ),
+    autovalidateMode: AutovalidateMode.onUserInteraction,
+    validator: (value) {
+      final text = value?.trim() ?? '';
+      if (text.isEmpty) {
+        return controller == _calories || controller == _amount
+            ? AirmiusScope.of(context).t('required')
+            : null;
+      }
+      final valid = (integer ? RegExp(r'^\d+$') : _decimal).hasMatch(text);
+      final number = _numberFromInput(text);
+      if (max == null) {
+        if (_amountLabel(text).length > 80) return '≤ 80';
+        return valid && number.isFinite && number > 0
+            ? null
+            : '> 0 $_prefillAmountUnit';
+      }
+      return valid && number.isFinite && number >= 0 && number <= max
+          ? null
+          : integer
+          ? '0, 1, 2 … $max'
+          : '0 – $max';
+    },
+  );
+
+  JsonMap _payload() {
+    final create = widget.meal == null;
+    bool changed(TextEditingController field) =>
+        create || field.text != _initial[field];
     final title = _title.text.trim();
-    if (title.isEmpty) {
-      setState(
-        () => _error = AirmiusScope.of(context).t('nutrition.titleRequired'),
-      );
+    // PATCH must not overwrite an unedited date, precision or filtered item details.
+    return {
+      if (create) 'eaten_on': widget.date,
+      if (create || _initialType != _mealType) 'meal_type': _mealType,
+      if (changed(_title)) 'title': title,
+      if (changed(_calories)) 'calories': int.parse(_calories.text.trim()),
+      if (changed(_protein)) 'protein_g': _numberFromInput(_protein.text),
+      if (changed(_carbs)) 'carbs_g': _numberFromInput(_carbs.text),
+      if (changed(_fat)) 'fat_g': _numberFromInput(_fat.text),
+      if (changed(_fiber)) 'fiber_g': _nullableNumberFromInput(_fiber.text),
+      if (changed(_sugar)) 'sugar_g': _nullableNumberFromInput(_sugar.text),
+      if (changed(_water)) 'water_ml': int.tryParse(_water.text.trim()) ?? 0,
+      if (create) 'source': _source,
+      if (changed(_amount))
+        'items': _hasPrefillAmount ? [_prefillItem(title)] : _items,
+      if (changed(_notes))
+        'notes': _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+    };
+  }
+
+  Future<void> _submit() async {
+    if (_saving || ModalRoute.of(context)?.isCurrent != true) return;
+    FocusScope.of(context).unfocus();
+    final errors = _form.currentState!.validateGranularly();
+    if (errors.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && errors.first.mounted) {
+          Scrollable.ensureVisible(errors.first.context, alignment: .35);
+        }
+      });
       return;
     }
-    Navigator.pop(context, <String, dynamic>{
-      'eaten_on': widget.date,
-      'meal_type': _mealType,
-      'title': title,
-      'calories': _integerFromInput(_calories.text),
-      'protein_g': _numberFromInput(_protein.text),
-      'carbs_g': _numberFromInput(_carbs.text),
-      'fat_g': _numberFromInput(_fat.text),
-      'fiber_g': _numberFromInput(_fiber.text),
-      'sugar_g': _numberFromInput(_sugar.text),
-      'water_ml': _integerFromInput(_water.text),
-      'source': _source,
-      'items': _hasPrefillAmount
-          ? [
-              ..._items,
-              _prefillItem(title),
-            ]
-          : _items,
-      'notes': _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+    final payload = _payload();
+    if (payload.isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _error = null;
+      _saving = true;
     });
+    try {
+      await widget.save(payload);
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      final scope = AirmiusScope.of(context);
+      setState(() {
+        _saving = false;
+        _error = submissionConfirmationMissing(error)
+            ? submissionRetryHint(scope.language)
+            : error is AirmiusApiException
+            ? error.userMessage
+            : '${scope.t('nutrition.saveError')} ${scope.t('common.errorDetails')}';
+      });
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    }
+  }
+
+  String _amountLabel(String text) {
+    final number = text.replaceAll(',', '.');
+    final decimal = number.startsWith('.') ? '0$number' : number;
+    return '$decimal $_prefillAmountUnit';
   }
 
   JsonMap _prefillItem(String title) {
@@ -2211,12 +2546,23 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
         ? amount / _prefillBaseAmount
         : 1.0;
 
+    // Product names have a separate 120-character limit. Keep the full
+    // editable meal title on the meal, even if it is too long for the item.
+    final product = widget.meal != null
+        ? _text(_items.single['name'])
+        : _initial[_title]!.trim();
     return {
-      'name': title,
-      'amount':
-          '${_numberLabel(_numberFromInput(_amount.text))} $_prefillAmountUnit',
+      if (product.runes.length <= 120)
+        'name': product
+      else if (title.runes.length <= 120)
+        'name': title,
+      'amount': _amountLabel(_amount.text.trim()),
       'micronutrients': _scaledMicronutrients(
-        _maps(widget.prefill?['micronutrients']),
+        _maps(
+          widget.meal != null
+              ? _items.single['micronutrients']
+              : widget.prefill?['micronutrients'],
+        ),
         factor,
       ),
     };
@@ -2239,23 +2585,24 @@ class _MealEditorDialogState extends State<_MealEditorDialog> {
           .toList();
 
   void _applyPrefillAmount() {
-    if (!_hasPrefillAmount || _updatingAmount) return;
-    final amount = _numberFromInput(_amount.text);
-    if (amount <= 0 || _prefillBaseAmount <= 0) return;
+    final text = _amount.text.trim();
+    if (_amountLabel(text).length > 80 || !_decimal.hasMatch(text)) {
+      return;
+    }
+    final amount = _numberFromInput(text);
+    if (!amount.isFinite || amount <= 0 || _prefillBaseAmount <= 0) return;
     final factor = amount / _prefillBaseAmount;
-    _updatingAmount = true;
     _setScaled(_calories, _prefillBaseNutrition['calories'] ?? 0, factor, true);
     _setScaled(_protein, _prefillBaseNutrition['protein_g'] ?? 0, factor);
     _setScaled(_carbs, _prefillBaseNutrition['carbs_g'] ?? 0, factor);
     _setScaled(_fat, _prefillBaseNutrition['fat_g'] ?? 0, factor);
     _setScaled(_fiber, _prefillBaseNutrition['fiber_g'] ?? 0, factor);
     _setScaled(_sugar, _prefillBaseNutrition['sugar_g'] ?? 0, factor);
-    if (_prefillIsDrink) {
+    if (_prefillIsDrink && widget.meal == null) {
       _water.text = _inputNumber(amount.round());
     } else {
       _setScaled(_water, _prefillBaseNutrition['water_ml'] ?? 0, factor, true);
     }
-    _updatingAmount = false;
   }
 
   void _setScaled(
@@ -2834,8 +3181,15 @@ class _BarcodeDialogState extends State<_BarcodeDialog> {
   }
 
   Future<void> _lookup() async {
+    if (_loading) return;
     final value = _barcode.text.replaceAll(RegExp(r'[\s-]'), '');
-    if (value.length < 6) return;
+    if (!RegExp(r'^\d{6,32}$').hasMatch(value)) {
+      setState(
+        () =>
+            _error = AirmiusScope.of(context).t('nutrition.barcodeScanInvalid'),
+      );
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -2889,6 +3243,7 @@ class _BarcodeDialogState extends State<_BarcodeDialog> {
               const SizedBox(height: 14),
               TextField(
                 controller: _barcode,
+                enabled: !_loading,
                 autofocus: true,
                 keyboardType: TextInputType.number,
                 textInputAction: TextInputAction.search,
@@ -2931,20 +3286,18 @@ class _NumberField extends StatelessWidget {
     required this.controller,
     required this.label,
     this.integer = false,
-    this.suffixText,
   });
 
   final TextEditingController controller;
   final String label;
   final bool integer;
-  final String? suffixText;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
       keyboardType: TextInputType.numberWithOptions(decimal: !integer),
-      decoration: InputDecoration(labelText: label, suffixText: suffixText),
+      decoration: InputDecoration(labelText: label),
     );
   }
 }
@@ -3061,10 +3414,29 @@ String _inputNumber(Object? value) {
 String _waterLitres(int ml) =>
     (ml / 1000).toStringAsFixed(ml % 1000 == 0 ? 0 : 1).replaceAll('.', ',');
 
-JsonMap _withWaterTotal(JsonMap data, int waterMl) {
+JsonMap _withWaterTotal(
+  JsonMap data,
+  int waterMl, {
+  String? date,
+  JsonMap? entry,
+  int? removeId,
+}) {
+  final id = removeId ?? _integer(entry?['id']);
   return {
     ...data,
     'summary': {..._map(data['summary']), 'water_ml': waterMl},
+    if (date != null)
+      'weekly_summaries': [
+        for (final day in _maps(data['weekly_summaries']))
+          if (day['date'] == date) {...day, 'water_ml': waterMl} else day,
+      ],
+    if (id > 0)
+      'meals': [
+        if (entry != null)
+          Map<String, dynamic>.of(entry)..remove('water_total_ml'),
+        for (final meal in _maps(data['meals']))
+          if (_integer(meal['id']) != id) meal,
+      ],
   };
 }
 
@@ -3166,7 +3538,11 @@ String _localizedCatalogLabel(
 
 String _sourceForPrefill(JsonMap food) {
   final source = _text(food['source']);
-  if (source == 'barcode') return 'barcode';
+  if (source == 'recipe') return 'recipe';
+  if (source == 'barcode' ||
+      (source == 'open_food_facts' && _text(food['code']).isNotEmpty)) {
+    return 'barcode';
+  }
   if (source == 'photo_estimate') return 'photo_estimate';
   return 'manual';
 }
@@ -3191,71 +3567,6 @@ List<JsonMap> _mealMicronutrients(JsonMap meal) {
   }
 
   return grouped.values.toList();
-}
-
-bool _isDrinkProduct(JsonMap food) {
-  final fields = [
-    food['meal_type'],
-    food['serving_size'],
-    food['quantity_label'],
-    food['quantity'],
-    food['category'],
-    food['categories'],
-    food['title'],
-    food['name'],
-    food['product_name'],
-  ].map((value) => _text(value).toLowerCase()).join(' ');
-
-  final liquidUnitPattern = RegExp(
-    r'\b(ml|milliliter|millilitre|cl|l|liter|litre)\b',
-  );
-  if (liquidUnitPattern.hasMatch(fields)) {
-    return true;
-  }
-
-  const drinkWords = [
-    'drink',
-    'beverage',
-    'water',
-    'wasser',
-    'milch',
-    'milk',
-    'saft',
-    'juice',
-    'smoothie',
-    'shake',
-    'tee',
-    'tea',
-    'kaffee',
-    'coffee',
-    'cola',
-    'limonade',
-    'lemonade',
-  ];
-  return drinkWords.any(fields.contains);
-}
-
-double _servingAmount(JsonMap food, String fallbackUnit) {
-  final serving = _text(food['serving_size']);
-  final servingAmount = _amountFromText(serving, fallbackUnit);
-  if (servingAmount > 0) return servingAmount;
-
-  return 100;
-}
-
-double _amountFromText(String value, String fallbackUnit) {
-  final match = RegExp(
-    r'(\d+(?:[.,]\d+)?)\s*(ml|milliliter|millilitre|cl|l|liter|litre|g|gramm|gram|kg)?',
-    caseSensitive: false,
-  ).firstMatch(value);
-  if (match == null) return 0;
-
-  var amount = double.tryParse(match.group(1)!.replaceAll(',', '.')) ?? 0;
-  final unit = (match.group(2) ?? fallbackUnit).toLowerCase();
-  if (unit == 'l' || unit == 'liter' || unit == 'litre') amount *= 1000;
-  if (unit == 'cl') amount *= 10;
-  if (unit == 'kg') amount *= 1000;
-  return amount;
 }
 
 String _imageExtension(PlatformFile file) {

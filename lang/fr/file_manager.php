@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'link_expired' => 'Ce lien de partage a expiré.',
+    'link_unavailable' => 'Ce lien de partage est invalide ou a été révoqué.',
+    'link_request' => 'Demandez un nouveau lien à la personne qui a partagé le fichier.',
+    'blocked_type' => 'Ce type de fichier est interdit pour des raisons de sécurité.',
     'folder_scope_mismatch' => 'Ce dossier ne fait pas partie de l’espace sélectionné. Choisissez un autre dossier de destination.',
     'folder_created' => 'Dossier créé.',
     'folder_renamed' => 'Dossier renommé.',

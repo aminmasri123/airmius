@@ -257,7 +257,14 @@ class _AirmiusAdSlotState extends State<AirmiusAdSlot>
     };
     final headline = '${ad['headline'] ?? ad['name'] ?? ''}';
     final body = '${ad['primary_text'] ?? ad['description'] ?? ''}';
-    final image = '${ad['image_url'] ?? ''}';
+    final original = '${ad['image_url'] ?? ''}';
+    final variant = Theme.of(context).brightness == Brightness.dark
+        ? ad['image_dark_url']
+        : ad['image_light_url'];
+    final image = safeExternalHttpUrl(variant?.toString(), httpsOnly: false)
+            ?.toString() ??
+        original;
+    const placeholder = Center(child: Icon(Icons.campaign_outlined));
     return Padding(
       key: _visibilityKey,
       padding: const EdgeInsets.only(bottom: 14),
@@ -281,8 +288,13 @@ class _AirmiusAdSlotState extends State<AirmiusAdSlot>
                   child: Image.network(
                     image,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) =>
-                        const Center(child: Icon(Icons.campaign_outlined)),
+                    errorBuilder: (_, _, _) => original.isEmpty || original == image
+                        ? placeholder
+                        : Image.network(
+                            original,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => placeholder,
+                          ),
                   ),
                 ),
               Padding(

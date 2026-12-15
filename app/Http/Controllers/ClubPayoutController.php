@@ -6,6 +6,7 @@ use App\Models\Club;
 use App\Models\ClubPayoutAccount;
 use App\Models\CommerceOrderItem;
 use App\Services\MarketplacePayoutService;
+use App\Support\AdminListPages;
 use App\Support\ClubPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,16 +36,75 @@ class ClubPayoutController extends Controller
         return $request->expectsJson() ? response()->json(['status' => 'pending']) : back();
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $accounts = ClubPayoutAccount::query()->join('clubs', 'clubs.id', '=', 'club_payout_accounts.club_id')
-            ->whereIn('club_payout_accounts.status', ['pending', 'verified'])
-            ->get(['club_payout_accounts.*', 'clubs.name as club_name'])
-            ->map(fn ($account) => [...$account->only('id', 'club_id', 'club_name', 'holder', 'status'), 'iban' => $account->iban]);
-        $items = CommerceOrderItem::whereNotNull('shop_club_id')->whereNull('club_paid_at')
+        if ($request->is('api/*')) {
+            $request->validate([
+                'page' => ['integer', 'min:1', 'max:10000000'],
+                'review_page' => ['integer', 'min:1', 'max:10000000'],
+            ]);
+        }
+
+        $positions = CommerceOrderItem::whereNotNull('shop_club_id')->whereNull('club_paid_at')
             ->whereHas('order', fn ($order) => $order->where('status', 'completed'))
-            ->orderBy('id')->paginate(50, ['id', 'shop_club_id', 'title', 'currency', 'club_payout_account_id', 'club_payout_cents']);
-        return Inertia::render('Auth/Dashboard/Admin/Commerce/ClubPayouts', ['accounts' => $accounts, 'items' => $items]);
+            ->select(['id', 'shop_club_id', 'title', 'currency', 'club_payout_account_id', 'club_payout_cents'])
+            ->orderBy('id');
+        $items = AdminListPages::paginate($positions, 'page', 50);
+        $accounts = ClubPayoutAccount::query()->join('clubs', 'clubs.id', '=', 'club_payout_accounts.club_id')
+            ->select(['club_payout_accounts.id', 'club_payout_accounts.club_id', 'clubs.name as club_name',
+                'club_payout_accounts.status', 'club_payout_accounts.holder', 'club_payout_accounts.iban']);
+        $pending = (clone $accounts)->where('club_payout_accounts.status', 'pending')
+            ->addSelect('club_payout_accounts.submitted_by')->orderBy('club_payout_accounts.id');
+        $reviews = AdminListPages::paginate($pending, 'review_page', 20);
+        $reviews->appends(['page' => $items->currentPage()]);
+        $items->appends(['review_page' => $reviews->currentPage()]);
+
+        $checks = $reviews->getCollection()->map(function ($account) use ($request) {
+            $canReview = (int) $account->submitted_by !== (int) $request->user()->id;
+
+            return [
+                ...$account->only('id', 'club_id', 'club_name', 'status'),
+                'can_review' => $canReview,
+                ...($canReview ? $account->only('holder', 'iban') : []),
+            ];
+        });
+
+        // Decrypt the destination only for a prepared line on this page with the same club and account.
+        $lines = $items->getCollection();
+        $unprepared = $lines->whereNull('club_payout_account_id')->pluck('shop_club_id')->flip();
+        $prepared = $lines->whereNotNull('club_payout_account_id')
+            ->mapWithKeys(fn ($line) => [$line->shop_club_id.':'.$line->club_payout_account_id => true]);
+        $destinations = $accounts->where('club_payout_accounts.status', 'verified')
+            ->whereIn('club_payout_accounts.club_id', $lines->pluck('shop_club_id')->unique())
+            ->get()->map(function ($account) use ($unprepared, $prepared) {
+                $showDetails = $prepared->has($account->club_id.':'.$account->id);
+                if (! $showDetails && ! $unprepared->has($account->club_id)) {
+                    return null;
+                }
+
+                return [
+                    ...$account->only('id', 'club_id', 'club_name', 'status'),
+                    ...($showDetails ? $account->only('holder', 'iban') : []),
+                ];
+            })->filter();
+
+        $visible = $checks->concat($destinations)->values();
+        if ($request->is('api/*')) {
+            return response()->json(['data' => [
+                'accounts' => $visible,
+                'reviewPage' => AdminListPages::metadata($reviews),
+                'items' => AdminListPages::metadata($items) + ['data' => $lines],
+            ]]);
+        }
+
+        return Inertia::render('Auth/Dashboard/Admin/Commerce/ClubPayouts', [
+            'accounts' => $visible,
+            'reviewPage' => [
+                'current_page' => $reviews->currentPage(), 'last_page' => $reviews->lastPage(),
+                'prev_page_url' => $reviews->previousPageUrl(), 'next_page_url' => $reviews->nextPageUrl(),
+            ],
+            'items' => $items,
+        ]);
     }
 
     public function review(Request $request, ClubPayoutAccount $account)
@@ -55,7 +115,8 @@ class ClubPayoutController extends Controller
             'status' => $data['status'], 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(),
         ]);
         abort_unless($updated, 409);
-        return back();
+
+        return $request->is('api/*') ? response()->json(['data' => ['ok' => true]]) : back();
     }
 
     public function transfer(Request $request, CommerceOrderItem $item)
@@ -96,6 +157,7 @@ class ClubPayoutController extends Controller
             abort_unless($gross > $commission, 422, 'Kein auszahlbarer Betrag.');
             $line->forceFill(['club_payout_account_id' => $account->id, 'club_payout_cents' => $gross - $commission])->save();
         }, 3);
-        return back();
+
+        return $request->is('api/*') ? response()->json(['data' => ['ok' => true]]) : back();
     }
 }

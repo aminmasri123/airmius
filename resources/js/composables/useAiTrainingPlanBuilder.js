@@ -1,4 +1,4 @@
-﻿import { computed, reactive, ref } from 'vue'
+﻿import { computed, reactive, ref, watch } from 'vue'
 
 import { useI18n } from 'vue-i18n'
 
@@ -57,6 +57,14 @@ export function useAiTrainingPlanBuilder({
     })
 
     const aiPlanForm = reactive(aiPlanDefaults())
+
+    // Returning to the inputs must never approve an older plan with new parameters.
+    watch(aiPlanForm, () => {
+        if (aiPlanStep.value >= 2 || aiTrainingPlanGenerating.value || !aiTrainingPlanPreview.value) return
+        aiTrainingPlanPreview.value = null
+        aiSafetyAccepted.value = false
+        aiTrainingPlanMessage.value = ''
+    })
 
     const aiPlanSportChoices = computed(() => resolvedSportChoices.value.filter((sport) => ['laufen', 'gym', 'schwimmen', 'fussball', 'cycling', 'yoga'].includes(sport.key)))
     const aiTrainingPlan = computed(() => resolvedAiCapabilities.value?.training_plan_generation || {})
@@ -220,7 +228,19 @@ export function useAiTrainingPlanBuilder({
                 let data = (await window.axios.get(route('auth.training.ai.generations.show'))).data
                 if (['queued', 'running'].includes(data.status)) data = await waitForGeneration(data)
                 if (data.status === 'completed') {
-                    aiTrainingPlanPreview.value = data.plan
+                    const plan = data.plan
+                    const settings = plan.settings || {}
+                    Object.assign(aiPlanForm, {
+                        title: plan.title || '',
+                        goal: settings.goal || '',
+                        sport_type: plan.items?.[0]?.sport_type || aiPlanForm.sport_type,
+                        level: settings.level || aiPlanForm.level,
+                        phase: settings.phase || aiPlanForm.phase,
+                        weeks: settings.weeks || aiPlanForm.weeks,
+                        sessions_per_week: settings.weekly_sessions || aiPlanForm.sessions_per_week,
+                        starts_on: settings.starts_on || '',
+                    })
+                    aiTrainingPlanPreview.value = plan
                     aiTrainingPlanMessage.value = 'Deine letzte Vorschau wurde wiederhergestellt. Prüfe sie vor dem Speichern.'
                     aiPlanStep.value = 2
                 }
@@ -238,6 +258,7 @@ export function useAiTrainingPlanBuilder({
     }
 
     const generateAiTrainingPlan = async (revise = false, allowProfileEstimate = false) => {
+        if (aiTrainingPlanGenerating.value || aiTrainingPlanSaving.value) return
         if (!aiTrainingPlanAvailable.value) {
             aiTrainingPlanError.value = aiTrainingPlan.value.access_reason || tx('training_workspace.ai.unavailable')
             return
@@ -328,6 +349,7 @@ export function useAiTrainingPlanBuilder({
     }
 
     const continueAiTrainingPlan = () => {
+        if (!aiPlanForm.goal?.trim() || aiTrainingPlanGenerating.value || aiTrainingPlanSaving.value) return
         if (aiPlanStep.value === 0) {
             aiPlanStep.value = 1
             return
@@ -346,7 +368,7 @@ export function useAiTrainingPlanBuilder({
     }
 
     const saveAiTrainingPlan = async () => {
-        if (!aiTrainingPlanPreview.value) return
+        if (!aiSafetyCanSave.value || aiTrainingPlanSaving.value || aiTrainingPlanGenerating.value) return
 
         aiTrainingPlanSaving.value = true
         aiTrainingPlanError.value = ''
@@ -360,6 +382,7 @@ export function useAiTrainingPlanBuilder({
                 accepted_ai_safety: aiSafetyAccepted.value,
             })
 
+            aiSafetyAccepted.value = false
             onPlanSaved?.()
         } catch (error) {
             aiTrainingPlanError.value = error.response?.data?.message || tx('training_workspace.ai.save_failed')

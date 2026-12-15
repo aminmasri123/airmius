@@ -21,15 +21,18 @@ class SponsorOrganizationService
         }
 
         return Sponsor::query()->where('owner_user_id', $user->id)->exists()
-            || SponsorMembership::query()
-                ->where(function (Builder $query) use ($user): void {
-                    $query->where('user_id', $user->id)
-                        ->orWhereRaw('LOWER(email) = ?', [mb_strtolower($user->email)]);
-                })
-                ->whereIn('status', $includePending
-                    ? [SponsorMembership::STATUS_ACTIVE, SponsorMembership::STATUS_PENDING]
-                    : [SponsorMembership::STATUS_ACTIVE])
-                ->exists();
+            || SponsorMembership::query()->where('user_id', $user->id)
+                ->where('status', SponsorMembership::STATUS_ACTIVE)->exists()
+            || ($includePending && $this->invitationQuery($user)->exists());
+    }
+
+    private function invitationQuery(User $user): Builder
+    {
+        // Invitations created before registration have no account yet.
+        return SponsorMembership::query()
+            ->where('status', SponsorMembership::STATUS_PENDING)
+            ->where(fn (Builder $query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
+            ->whereRaw('LOWER(email) = ?', [mb_strtolower($user->email)]);
     }
 
     public function organizations(User $user)
@@ -43,10 +46,7 @@ class SponsorOrganizationService
                 $query->where('owner_user_id', $user->id)
                     ->orWhereHas('memberships', function (Builder $membership) use ($user): void {
                         $membership->where('status', SponsorMembership::STATUS_ACTIVE)
-                            ->where(function (Builder $identity) use ($user): void {
-                                $identity->where('user_id', $user->id)
-                                    ->orWhereRaw('LOWER(email) = ?', [mb_strtolower($user->email)]);
-                            });
+                            ->where('user_id', $user->id);
                     });
             })
             ->orderBy('name')
@@ -72,14 +72,14 @@ class SponsorOrganizationService
             return SponsorMembership::ROLE_OWNER;
         }
 
-        return SponsorMembership::query()
+        $role = SponsorMembership::query()
             ->where('sponsor_id', $sponsor->id)
             ->where('status', SponsorMembership::STATUS_ACTIVE)
-            ->where(function (Builder $query) use ($user): void {
-                $query->where('user_id', $user->id)
-                    ->orWhereRaw('LOWER(email) = ?', [mb_strtolower($user->email)]);
-            })
+            ->where('user_id', $user->id)
             ->value('role');
+
+        // A historic owner row cannot override a completed transfer.
+        return $role === SponsorMembership::ROLE_OWNER ? null : $role;
     }
 
     public function can(User $user, Sponsor $sponsor, string $ability): bool
@@ -140,21 +140,34 @@ class SponsorOrganizationService
             ]);
             $sponsor->save();
 
-            SponsorMembership::query()->updateOrCreate(
-                ['sponsor_id' => $sponsor->id, 'email' => mb_strtolower($application->user->email)],
-                [
-                    'user_id' => $application->user_id,
-                    'role' => SponsorMembership::ROLE_OWNER,
-                    'status' => SponsorMembership::STATUS_ACTIVE,
-                    'accepted_at' => now(),
-                ],
-            );
+            $this->syncOwnerMembership($sponsor, $application->user);
             $this->audit($sponsor, $application->user, 'organization.created', [
                 'application_id' => $application->id,
             ]);
 
             return $sponsor;
         });
+    }
+
+    public function syncOwnerMembership(Sponsor $sponsor, User $owner): void
+    {
+        $this->saveOwnerAccess($sponsor, $owner, SponsorMembership::ROLE_OWNER);
+    }
+
+    private function saveOwnerAccess(Sponsor $sponsor, User $user, string $role): void
+    {
+        // An email can change. Keep the existing account row, including during transfers.
+        $email = mb_strtolower($user->email);
+        $access = $sponsor->memberships()->where('user_id', $user->id)->first()
+            ?? $sponsor->memberships()->firstOrNew(['email' => $email]);
+        abort_if($access->user_id && (int) $access->user_id !== (int) $user->id, 409);
+        if ($access->email !== $email && $sponsor->memberships()->where('email', $email)->exists()) {
+            abort(409);
+        }
+        $access->fill([
+            'email' => $email, 'user_id' => $user->id, 'role' => $role,
+            'status' => SponsorMembership::STATUS_ACTIVE, 'accepted_at' => $access->accepted_at ?? now(),
+        ])->save();
     }
 
     public function ensureApprovedOrganization(User $user): ?Sponsor
@@ -186,39 +199,60 @@ class SponsorOrganizationService
                 ->first();
         }
 
-        return $application ? $this->createForApprovedApplication($application) : null;
+        // Provision only missing legacy companies. A transferred company already
+        // consumed this application, even if the original owner has since left.
+        if (! $application || SponsorActivityLog::query()
+            ->where('actor_user_id', $user->id)
+            ->where('action', 'organization.created')
+            ->where('metadata->application_id', $application->id)
+            ->exists()) {
+            return null;
+        }
+
+        return $this->createForApprovedApplication($application);
     }
 
     public function invite(User $actor, Sponsor $sponsor, string $email, string $role): SponsorMembership
     {
-        abort_unless($this->can($actor, $sponsor, 'team'), 403);
-        abort_if($role === SponsorMembership::ROLE_OWNER, 422, 'Die Inhaberrolle wird nur über einen bestätigten Inhaberwechsel vergeben.');
-        if ($this->role($actor, $sponsor) !== SponsorMembership::ROLE_OWNER && $role === SponsorMembership::ROLE_ADMINISTRATOR) {
-            abort(403, 'Nur der Inhaber darf Administratoren ernennen.');
-        }
+        [$membership, $user] = DB::transaction(function () use ($actor, $sponsor, $email, $role): array {
+            $sponsor = Sponsor::query()->lockForUpdate()->findOrFail($sponsor->id);
+            abort_unless($this->can($actor, $sponsor, 'team'), 403);
+            abort_if($role === SponsorMembership::ROLE_OWNER, 422, 'Die Inhaberrolle wird nur über einen bestätigten Inhaberwechsel vergeben.');
+            if ($this->role($actor, $sponsor) !== SponsorMembership::ROLE_OWNER && $role === SponsorMembership::ROLE_ADMINISTRATOR) {
+                abort(403, 'Nur der Inhaber darf Administratoren ernennen.');
+            }
 
-        $normalizedEmail = mb_strtolower(trim($email));
-        $existing = SponsorMembership::query()
-            ->where('sponsor_id', $sponsor->id)
-            ->whereRaw('LOWER(email) = ?', [$normalizedEmail])
-            ->first();
-        abort_if(
-            $existing?->status === SponsorMembership::STATUS_ACTIVE,
-            422,
-            'Diese Person besitzt bereits einen aktiven Zugang.',
-        );
-        $user = User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->first();
-        $membership = SponsorMembership::query()->updateOrCreate(
-            ['sponsor_id' => $sponsor->id, 'email' => $normalizedEmail],
-            [
-                'user_id' => $user?->id,
-                'role' => $role,
-                'status' => SponsorMembership::STATUS_PENDING,
-                'invited_by' => $actor->id,
-                'accepted_at' => null,
-            ],
-        );
-        $this->audit($sponsor, $actor, 'member.invited', ['email' => $normalizedEmail, 'role' => $role]);
+            $normalizedEmail = mb_strtolower(trim($email));
+            $existing = SponsorMembership::query()
+                ->where('sponsor_id', $sponsor->id)
+                ->whereRaw('LOWER(email) = ?', [$normalizedEmail])
+                ->lockForUpdate()->first();
+            abort_if(
+                $existing?->status === SponsorMembership::STATUS_ACTIVE,
+                422,
+                'Diese Person besitzt bereits einen aktiven Zugang.',
+            );
+            $user = User::query()->whereRaw('LOWER(email) = ?', [$normalizedEmail])->first();
+            if ($user) {
+                abort_if((int) $sponsor->owner_user_id === (int) $user->id
+                    || $sponsor->memberships()->where('user_id', $user->id)->where('status', SponsorMembership::STATUS_ACTIVE)->exists(), 422);
+            }
+            abort_if($existing?->role === SponsorMembership::ROLE_ADMINISTRATOR
+                && $this->role($actor, $sponsor) !== SponsorMembership::ROLE_OWNER, 403);
+            $membership = SponsorMembership::query()->updateOrCreate(
+                ['sponsor_id' => $sponsor->id, 'email' => $normalizedEmail],
+                [
+                    'user_id' => $user?->id,
+                    'role' => $role,
+                    'status' => SponsorMembership::STATUS_PENDING,
+                    'invited_by' => $actor->id,
+                    'accepted_at' => null,
+                ],
+            );
+            $this->audit($sponsor, $actor, 'member.invited', ['email' => $normalizedEmail, 'role' => $role]);
+
+            return [$membership, $user];
+        });
 
         if ($user) {
             AppNotification::send($user, 'sponsor.team_invitation', [
@@ -238,13 +272,13 @@ class SponsorOrganizationService
     public function answerInvitation(User $user, SponsorMembership $membership, bool $accept): void
     {
         abort_unless($membership->status === SponsorMembership::STATUS_PENDING, 409);
-        abort_unless(mb_strtolower($membership->email) === mb_strtolower($user->email), 403);
-
-        $membership->update([
+        $changed = $this->invitationQuery($user)->whereKey($membership->id)->update([
             'user_id' => $user->id,
             'status' => $accept ? SponsorMembership::STATUS_ACTIVE : SponsorMembership::STATUS_DECLINED,
             'accepted_at' => $accept ? now() : null,
         ]);
+        abort_unless($changed, 403);
+        $membership->refresh();
         if ($accept && ! $user->hasRole('sponsor')) {
             $user->assignRole('sponsor');
         }
@@ -253,69 +287,75 @@ class SponsorOrganizationService
         ]);
     }
 
+    private function lockMembership(SponsorMembership $membership): SponsorMembership
+    {
+        // Use the same lock order as ownership transfers and re-read route-bound records.
+        $sponsor = Sponsor::query()->lockForUpdate()->findOrFail($membership->sponsor_id);
+        $current = $sponsor->memberships()->lockForUpdate()->findOrFail($membership->id);
+
+        return $current->setRelation('sponsor', $sponsor);
+    }
+
     public function updateRole(User $actor, SponsorMembership $membership, string $role): void
     {
-        abort_unless($this->can($actor, $membership->sponsor, 'team'), 403);
-        abort_if($membership->role === SponsorMembership::ROLE_OWNER || $role === SponsorMembership::ROLE_OWNER, 422);
-        if ($this->role($actor, $membership->sponsor) !== SponsorMembership::ROLE_OWNER && $role === SponsorMembership::ROLE_ADMINISTRATOR) {
-            abort(403);
-        }
-        $previous = $membership->role;
-        $membership->update(['role' => $role]);
-        $this->audit($membership->sponsor, $actor, 'member.role_changed', [
-            'membership_id' => $membership->id,
-            'from' => $previous,
-            'to' => $role,
-        ]);
+        DB::transaction(function () use ($actor, $membership, $role): void {
+            $membership = $this->lockMembership($membership);
+            abort_unless($this->can($actor, $membership->sponsor, 'team'), 403);
+            abort_if($membership->role === SponsorMembership::ROLE_OWNER || $role === SponsorMembership::ROLE_OWNER, 422);
+            if ($this->role($actor, $membership->sponsor) !== SponsorMembership::ROLE_OWNER
+                && ($membership->role === SponsorMembership::ROLE_ADMINISTRATOR || $role === SponsorMembership::ROLE_ADMINISTRATOR)) {
+                abort(403);
+            }
+            $previous = $membership->role;
+            $membership->update(['role' => $role]);
+            $this->audit($membership->sponsor, $actor, 'member.role_changed', [
+                'membership_id' => $membership->id,
+                'from' => $previous,
+                'to' => $role,
+            ]);
+        });
     }
 
     public function remove(User $actor, SponsorMembership $membership, bool $confirmed): void
     {
-        abort_unless($confirmed, 422, 'Bestätigung erforderlich.');
-        abort_unless($this->can($actor, $membership->sponsor, 'team'), 403);
-        abort_if($membership->role === SponsorMembership::ROLE_OWNER, 422, 'Der Inhaber kann nicht entfernt werden.');
-        if ($this->role($actor, $membership->sponsor) !== SponsorMembership::ROLE_OWNER
-            && $membership->role === SponsorMembership::ROLE_ADMINISTRATOR) {
-            abort(403);
-        }
-        $metadata = ['membership_id' => $membership->id, 'email' => $membership->email, 'role' => $membership->role];
-        $sponsor = $membership->sponsor;
-        $removedUser = $membership->user;
-        $membership->delete();
-        if ($removedUser
-            && ! Sponsor::query()->where('owner_user_id', $removedUser->id)->exists()
-            && ! SponsorMembership::query()->where('user_id', $removedUser->id)->where('status', SponsorMembership::STATUS_ACTIVE)->exists()
-            && ! $removedUser->roleApplications()->where('type', UserRoleApplication::TYPE_SPONSOR)->where('status', UserRoleApplication::STATUS_APPROVED)->exists()) {
-            $removedUser->removeRole('sponsor');
-        }
-        $this->audit($sponsor, $actor, 'member.removed', $metadata);
+        DB::transaction(function () use ($actor, $membership, $confirmed): void {
+            $membership = $this->lockMembership($membership);
+            abort_unless($confirmed, 422, 'Bestätigung erforderlich.');
+            abort_unless($this->can($actor, $membership->sponsor, 'team'), 403);
+            abort_if($membership->role === SponsorMembership::ROLE_OWNER, 422, 'Der Inhaber kann nicht entfernt werden.');
+            if ($this->role($actor, $membership->sponsor) !== SponsorMembership::ROLE_OWNER
+                && $membership->role === SponsorMembership::ROLE_ADMINISTRATOR) {
+                abort(403);
+            }
+            $metadata = ['membership_id' => $membership->id, 'email' => $membership->email, 'role' => $membership->role];
+            $sponsor = $membership->sponsor;
+            $removedUser = $membership->user;
+            $membership->delete();
+            if ($removedUser
+                && ! Sponsor::query()->where('owner_user_id', $removedUser->id)->exists()
+                && ! SponsorMembership::query()->where('user_id', $removedUser->id)->where('status', SponsorMembership::STATUS_ACTIVE)->exists()
+                && ! $removedUser->roleApplications()->where('type', UserRoleApplication::TYPE_SPONSOR)->where('status', UserRoleApplication::STATUS_APPROVED)->exists()) {
+                $removedUser->removeRole('sponsor');
+            }
+            $this->audit($sponsor, $actor, 'member.removed', $metadata);
+        });
     }
 
     public function transferOwnership(User $actor, SponsorMembership $membership, bool $confirmed): void
     {
         abort_unless($confirmed, 422, 'Bestätigung erforderlich.');
-        $sponsor = $membership->sponsor;
-        abort_unless($this->role($actor, $sponsor) === SponsorMembership::ROLE_OWNER, 403);
-        abort_unless(
-            $membership->status === SponsorMembership::STATUS_ACTIVE && $membership->user_id,
-            422,
-            'Der neue Inhaber muss einen aktiven Mitarbeiterzugang besitzen.',
-        );
-        abort_if((int) $membership->user_id === (int) $actor->id, 422, 'Diese Person ist bereits Inhaber.');
-
-        DB::transaction(function () use ($actor, $membership, $sponsor): void {
-            SponsorMembership::query()->updateOrCreate(
-                [
-                    'sponsor_id' => $sponsor->id,
-                    'email' => mb_strtolower($actor->email),
-                ],
-                [
-                    'user_id' => $actor->id,
-                    'role' => SponsorMembership::ROLE_ADMINISTRATOR,
-                    'status' => SponsorMembership::STATUS_ACTIVE,
-                    'accepted_at' => now(),
-                ],
+        $sponsor = DB::transaction(function () use ($actor, $membership): Sponsor {
+            $sponsor = Sponsor::query()->lockForUpdate()->findOrFail($membership->sponsor_id);
+            abort_unless((int) $sponsor->owner_user_id === (int) $actor->id, 403);
+            $membership = $sponsor->memberships()->lockForUpdate()->findOrFail($membership->id);
+            abort_unless(
+                $membership->status === SponsorMembership::STATUS_ACTIVE && $membership->user_id,
+                422,
+                'Der neue Inhaber muss einen aktiven Mitarbeiterzugang besitzen.',
             );
+            abort_if((int) $membership->user_id === (int) $actor->id, 422, 'Diese Person ist bereits Inhaber.');
+
+            $this->saveOwnerAccess($sponsor, $actor, SponsorMembership::ROLE_ADMINISTRATOR);
             $membership->update(['role' => SponsorMembership::ROLE_OWNER]);
             $sponsor->update(['owner_user_id' => $membership->user_id]);
             $this->audit($sponsor, $actor, 'organization.owner_transferred', [
@@ -323,9 +363,11 @@ class SponsorOrganizationService
                 'new_owner_user_id' => $membership->user_id,
                 'membership_id' => $membership->id,
             ]);
+
+            return $sponsor;
         });
 
-        AppNotification::send($membership->user, 'sponsor.ownership_transferred', [
+        AppNotification::send($sponsor->owner, 'sponsor.ownership_transferred', [
             'title' => 'Du bist jetzt Inhaber von '.$sponsor->name,
             'body' => 'Die Inhaberschaft des Sponsor-Arbeitsbereichs wurde auf dich übertragen.',
             'url' => route('auth.sponsor-workspace.index', ['sponsor_id' => $sponsor->id]),
@@ -337,10 +379,8 @@ class SponsorOrganizationService
 
     public function pendingInvitations(User $user)
     {
-        return SponsorMembership::query()
+        return $this->invitationQuery($user)
             ->with('sponsor:id,name')
-            ->whereRaw('LOWER(email) = ?', [mb_strtolower($user->email)])
-            ->where('status', SponsorMembership::STATUS_PENDING)
             ->latest('id')
             ->get();
     }

@@ -29,7 +29,7 @@ class RecruitingPipelineController extends Controller
                 $filters,
                 (int) ($filters['per_page'] ?? 25),
             ),
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function update(Request $request, OrganizationJobInterest $interest): JsonResponse

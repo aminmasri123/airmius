@@ -95,6 +95,38 @@ class MemberBillingInvoiceAccessTest extends TestCase
         $this->assertStringContainsString(iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', 'Rückfragen'), $pdf);
     }
 
+    public function test_web_notification_resolves_an_old_invoice_outside_the_recent_window_for_its_owner_only(): void
+    {
+        $member = User::factory()->create();
+        $old = $this->invoiceFor($member);
+        for ($i = 1; $i <= 30; $i++) {
+            $newer = $old->replicate();
+            $newer->number = 'RECENT-'.$i;
+            $newer->save();
+        }
+        $this->actingAs($member)->get('/settings?tab=billing')
+            ->assertOk()->assertInertia(fn ($page) => $page
+                ->has('billingHistory.invoices', 30)
+                ->where('billingHistory.invoices.0.number', 'RECENT-30'));
+        $url = '/settings?tab=billing&invoice=club_invoice-'.$old->id;
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('billingHistory.focus', 'club_invoice-'.$old->id)
+            ->has('billingHistory.invoices', 31)
+            ->where('billingHistory.invoices.0.id', $old->id)
+            ->where('billingHistory.summary.total_count', 30));
+        $this->get('/settings?tab=billing&invoice=club_invoice-'.$newer->id)
+            ->assertOk()->assertInertia(fn ($page) => $page
+                ->where('billingHistory.focus', 'club_invoice-'.$newer->id)
+                ->has('billingHistory.invoices', 30));
+        $other = User::factory()->create();
+        $this->actingAs($other)->get($url)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('billingHistory.focus', null)
+            ->where('billingHistory.target_unavailable', true)
+            ->has('billingHistory.invoices', 0));
+        $this->actingAs($member)->get('/settings?tab=billing&invoice[]=1')->assertOk()
+            ->assertInertia(fn ($page) => $page->where('billingHistory.focus', null));
+    }
+
     public function test_invoice_kind_keeps_subscription_and_club_ids_separate(): void
     {
         $member = User::factory()->create();
@@ -103,12 +135,29 @@ class MemberBillingInvoiceAccessTest extends TestCase
         $subscription = SubscriptionInvoice::create(['user_id' => $member->id, 'subscription_plan_id' => $plan->id, 'number' => 'SUB-1',
             'amount_cents' => 900, 'currency' => 'EUR', 'status' => 'paid', 'title' => 'Premium']);
         $this->assertSame($clubInvoice->id, $subscription->id);
+        $url = '/settings?invoice=subscription_invoice-'.$subscription->id.'&tab=billing';
+        for ($i = 1; $i <= 30; $i++) {
+            $newer = $subscription->replicate();
+            $newer->number = 'LATER-'.$i;
+            $newer->save();
+        }
+        $this->actingAs($member)->get($url)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('billingHistory.focus', 'subscription_invoice-'.$subscription->id)
+            ->has('billingHistory.invoices', 1)
+            ->has('billingHistory.subscription_invoices', 31)
+            ->where('billingHistory.subscription_invoices.0.number', 'SUB-1')
+            ->where('billingHistory.summary.total_count', 31));
         Sanctum::actingAs($member);
         $this->getJson("/api/v1/billing/invoices/{$subscription->id}?kind=subscription_invoice")
             ->assertOk()->assertJsonPath('data.number', 'SUB-1');
         $this->getJson("/api/v1/billing/invoices/subscription_invoice/{$subscription->id}/download")
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $subscription->update(['user_id' => User::factory()->create()->id]);
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('billingHistory.focus', null)
+            ->where('billingHistory.target_unavailable', true)
+            ->has('billingHistory.subscription_invoices', 30)
+            ->has('billingHistory.invoices', 1));
         $this->getJson("/api/v1/billing/invoices/subscription_invoice/{$subscription->id}/download")->assertNotFound();
         $this->getJson("/api/v1/billing/invoices/club_invoice/{$clubInvoice->id}/download")->assertOk();
     }

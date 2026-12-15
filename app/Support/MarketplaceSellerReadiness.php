@@ -109,13 +109,12 @@ class MarketplaceSellerReadiness
         }
 
         if ($user->relationLoaded('marketplaceProviderProfile')) {
-            return $user->marketplaceProviderProfile;
+            $profile = $user->marketplaceProviderProfile;
+
+            return $profile?->club_id === null ? $profile : null;
         }
 
-        return MarketplaceProviderProfile::query()
-            ->where('user_id', $user->id)
-            ->with('locations')
-            ->first();
+        return MarketplaceProviderSummary::profileFor(null, $user);
     }
 
     private static function acceptedRules(MarketplaceSellerApplication $application): array

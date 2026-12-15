@@ -92,10 +92,12 @@ class Challenge extends Model
                     $published->where('status', '!=', 'draft')
                         ->where(function (Builder $audience) use ($user) {
                             $audience->whereIn('visibility', ['public', 'official'])
-                                ->orWhereHas('participants', fn (Builder $participants) => $participants->where('user_id', $user->id))
+                                ->orWhere(fn (Builder $private) => $private->where('visibility', 'invite_only')
+                                    ->whereHas('participants', fn (Builder $participants) => $participants->where('user_id', $user->id)))
                                 ->orWhere(function (Builder $clubs) use ($user) {
                                     $clubs->where('visibility', 'club')
-                                        ->whereHas('club.users', fn (Builder $members) => $members->where('users.id', $user->id));
+                                        ->whereHas('club.users', fn (Builder $members) => $members->where('users.id', $user->id)
+                                            ->where('club_user.membership_status', 'active'));
                                 })
                                 ->orWhere(function (Builder $teams) use ($user) {
                                     $teams->where('visibility', 'team')

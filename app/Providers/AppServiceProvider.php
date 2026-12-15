@@ -93,6 +93,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(\App\Support\ClubMemberKey::authenticate(...));
         EventFacade::listen(\Illuminate\Mail\Events\MessageSending::class, [\App\Support\DailyMailQuota::class, 'reserve']);
 
         EventFacade::listen(ConnectionEstablished::class, static function (ConnectionEstablished $event): void {
@@ -148,6 +149,10 @@ class AppServiceProvider extends ServiceProvider
             }
             if ($file instanceof File && $file->posts()->where('visibility', 'friends')->get()->contains(fn ($post) => ! $user->can('view', $post))) {
                 return false;
+            }
+            if ($file instanceof File && $file->audience === File::TASK_ATTACHMENT) {
+                // A platform role cannot restore detached files or expose personal tasks.
+                return null;
             }
             $post = $arguments[0] ?? null;
             if ($post instanceof Post && $post->visibility === 'private' && $post->user_id !== $user->id) {
@@ -239,9 +244,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('public-self-service', function (Request $request) {
-            $target = $request->route('club')?->getKey()
-                ?? $request->route('course')?->getKey()
-                ?? 'global';
+            // Throttling also runs before implicit model binding.
+            $value = $request->route('club') ?? $request->route('course');
+            $id = $value instanceof \Illuminate\Database\Eloquent\Model ? $value->getKey() : $value;
+            $target = $request->route()->getName().':'.($id ?? 'global');
 
             return [
                 Limit::perMinute(6)->by('public-self-service:'.$request->ip()),

@@ -2,9 +2,13 @@
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Models\Team;
+use App\Models\User;
 use App\Services\PlanFeatureService;
 use App\Services\TeamRoleOfferService;
+use App\Support\ClubActiveMembership;
 use App\Support\ClubPermissions;
+use App\Support\Performance\ResourceReadCache;
 use App\Support\TeamRoles;
 use App\Support\UploadStorage;
 use Illuminate\Http\Request;
@@ -12,6 +16,18 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class TeamResource extends JsonResource
 {
+    public static function canCreateTrainingExercises(Team $team, ?User $viewer): bool
+    {
+        $canEditTrainingExercises = (bool) ($viewer && $team->club && (
+            ClubPermissions::allows($team->club, $viewer, ClubPermissions::TRAINING_EXERCISES_EDIT)
+            || ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::TRAINING_EXERCISES_EDIT)
+            || (! ClubPermissions::explicitlyDenies($team->club, $viewer, ClubPermissions::TRAINING_EXERCISES_EDIT)
+                && TeamRoles::hasAnyRole($team, $viewer, TeamRoles::TEAM_STAFF_ROLES))
+        ));
+
+        return $canEditTrainingExercises && app(PlanFeatureService::class)->allows($team->club, 'exercise_library_custom');
+    }
+
     public function toArray(Request $request): array
     {
         $viewer = $request->user();
@@ -33,19 +49,17 @@ class TeamResource extends JsonResource
         $viewerPendingJoinRequestId = $this->getAttribute('viewer_pending_join_request_id') ?? ($pendingJoinRequest?->status === 'pending' ? $pendingJoinRequest->id : null);
         $canRequestJoin = $this->getAttribute('can_request_join');
         if ($canRequestJoin === null) {
-            $canRequestJoin = $viewerIsClubMember && ! $viewerIsMember && ! $viewerPendingJoinRequestId;
+            $canRequestJoin = $viewerIsClubMember && ! $viewerIsMember && ! $viewerPendingJoinRequestId
+                && ! ResourceReadCache::remember(
+                    'team-removal:'.$this->club_id.':'.$viewer->id,
+                    fn () => ClubActiveMembership::hasPendingRemoval($this->club, $viewer->id),
+                );
         }
         $canManageTeam = (bool) ($request->user()?->can('update', $this->resource) ?? false);
         $canManageMembers = (bool) ($viewer?->can('manageMembers', $this->resource) ?? false);
         $canUpdateMemberRoles = (bool) ($viewer?->can('updateMemberRole', $this->resource) ?? false);
         $canRemoveMembers = $this->getAttribute('can_remove_members')
             ?? (bool) ($viewer?->can('removeMember', $this->resource) ?? false);
-        $canEditTrainingExercises = (bool) ($viewer && $this->club && (
-            ClubPermissions::allows($this->club, $viewer, ClubPermissions::TRAINING_EXERCISES_EDIT)
-            || ClubPermissions::allowsForTeam($this->resource, $viewer, ClubPermissions::TRAINING_EXERCISES_EDIT)
-            || (! ClubPermissions::explicitlyDenies($this->club, $viewer, ClubPermissions::TRAINING_EXERCISES_EDIT)
-                && $this->users()->whereKey($viewer->id)->wherePivotIn('role', TeamRoles::TEAM_STAFF_ROLES)->exists())
-        ));
         $pendingJoinRequests = collect();
         if ($canManageMembers) {
             $pendingJoinRequests = $this->relationLoaded('joinRequests')
@@ -85,11 +99,11 @@ class TeamResource extends JsonResource
             'can_manage' => $canManageTeam,
             'can_manage_members' => $canManageMembers,
             'can_update_member_roles' => $canUpdateMemberRoles,
-            'role_offers' => $viewer ? app(TeamRoleOfferService::class)->visible($this->resource, $viewer) : [],
+            'role_offers' => $this->getAttribute('viewer_role_offers')
+                ?? ($viewer ? app(TeamRoleOfferService::class)->visible($this->resource, $viewer) : []),
             'can_manage_metadata' => (bool) ($viewer && $this->club
                 && ClubPermissions::allows($this->club, $viewer, ClubPermissions::METADATA_EDIT)),
-            'can_create_training_exercises' => $canEditTrainingExercises
-                && app(PlanFeatureService::class)->allows($this->club, 'exercise_library_custom'),
+            'can_create_training_exercises' => self::canCreateTrainingExercises($this->resource, $viewer),
             'can_delete' => (bool) ($request->user()?->can('delete', $this->resource) ?? false),
             'can_remove_members' => (bool) $canRemoveMembers,
             'viewer_is_member' => $viewerIsMember,
@@ -107,8 +121,18 @@ class TeamResource extends JsonResource
             'membership' => $this->pivot ? [
                 'role' => $this->pivot->role ?? null,
             ] : null,
-            'club' => new ClubResource($this->whenLoaded('club')),
-            'users' => UserResource::collection($this->whenLoaded('users')),
+            // Teams in a page share the same eager-loaded club model. Keep the
+            // resolved fields local to this viewer and this exact model instance.
+            'club' => $this->whenLoaded('club', fn () => ResourceReadCache::remember(
+                'team-club:'.$viewer?->id.':'.spl_object_id($this->club),
+                fn () => (new ClubResource($this->club))->resolve($request),
+            )),
+            'users' => $this->whenLoaded('users', fn () => $this->users->map(fn ($member) => [
+                'id' => $member->id,
+                'name' => $member->name,
+                'team_role' => $member->pivot?->role,
+                'profile_photo_url' => $member->profile_photo_url,
+            ])->values()),
             'users_count' => $this->whenCounted('users'),
             'events_count' => $this->whenCounted('events'),
             'attendance_stats' => $this->when($this->getAttribute('attendance_stats') !== null, $this->getAttribute('attendance_stats')),

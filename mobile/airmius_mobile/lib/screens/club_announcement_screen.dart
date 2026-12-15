@@ -154,11 +154,11 @@ class _ClubAnnouncementScreenState extends State<ClubAnnouncementScreen> {
         ),
       ),
     );
-    if (!item.readByMe && mounted) await _read(item);
+    if (item.canRead && !item.readByMe && mounted) await _read(item);
   }
 
   Future<void> _read(AirmiusClubAnnouncement item) async {
-    if (item.readByMe || _readingId != null) return;
+    if (!item.canRead || item.readByMe || _readingId != null) return;
     setState(() => _readingId = item.id);
     try {
       await AirmiusServicesScope.of(
@@ -212,6 +212,7 @@ class _ClubAnnouncementScreenState extends State<ClubAnnouncementScreen> {
     final payload = await showDialog<JsonMap>(
       context: context,
       builder: (_) => _CreateAnnouncementDialog(
+        clubId: widget.club.id,
         clubName: widget.club.name,
         teams: widget.club.teamList,
         existing: existing,
@@ -400,11 +401,13 @@ class _ClubAnnouncementScreenState extends State<ClubAnnouncementScreen> {
               item: item,
               reading: _readingId == item.id,
               onRead: () => _read(item),
-              onEdit: item.canEdit && item.publicationStatus != 'published'
+              onEdit:
+                  item.canEdit &&
+                      item.canRevise &&
+                      (item.publicationStatus != 'scheduled' || item.canPublish)
                   ? () => _create(item)
                   : null,
-              onPublish:
-                  item.canPublish && item.publicationStatus != 'published'
+              onPublish: item.canPublish && item.canRevise
                   ? () => _publish(item)
                   : null,
               onDelete: item.canDelete ? () => _delete(item) : null,
@@ -448,9 +451,10 @@ class _ClubAnnouncementDeepLinkScreenState
   }
 
   Future<AirmiusClubAnnouncement> _loadAnnouncement() async {
-    final item = await AirmiusServicesScope.of(context).repositories.clubs
-        .announcement(widget.clubId, widget.announcementId!);
-    if (!item.readByMe && mounted) {
+    final item = await AirmiusServicesScope.of(
+      context,
+    ).repositories.clubs.announcement(widget.clubId, widget.announcementId!);
+    if (item.canRead && !item.readByMe && mounted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _acknowledge(item);
       });
@@ -461,8 +465,9 @@ class _ClubAnnouncementDeepLinkScreenState
   Future<void> _acknowledge(AirmiusClubAnnouncement item) async {
     if (_readAcknowledged) return;
     try {
-      await AirmiusServicesScope.of(context).repositories.clubs
-          .acknowledgeAnnouncement(widget.clubId, item.id);
+      await AirmiusServicesScope.of(
+        context,
+      ).repositories.clubs.acknowledgeAnnouncement(widget.clubId, item.id);
       if (mounted) setState(() => _readAcknowledged = true);
     } catch (_) {
       // The announcement stays readable; acknowledgment can be retried.
@@ -487,13 +492,16 @@ class _ClubAnnouncementDeepLinkScreenState
               body: snapshot.connectionState == ConnectionState.waiting
                   ? const Center(child: CircularProgressIndicator())
                   : snapshot.hasError || snapshot.data == null
-                  ? Center(child: Text(scope.t('clubs.announcements.loadError')))
+                  ? Center(
+                      child: Text(scope.t('clubs.announcements.loadError')),
+                    )
                   : SingleChildScrollView(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: _AnnouncementCard(
                           item: snapshot.data!,
-                          readByMe: _readAcknowledged || snapshot.data!.readByMe,
+                          readByMe:
+                              _readAcknowledged || snapshot.data!.readByMe,
                           reading: false,
                           onRead: () => _acknowledge(snapshot.data!),
                         ),
@@ -503,34 +511,34 @@ class _ClubAnnouncementDeepLinkScreenState
           },
         )
       : FutureBuilder<ClubSummary>(
-    future: _club,
-    builder: (context, snapshot) {
-      final scope = AirmiusScope.of(context);
-      return Scaffold(
-        appBar: AppBar(title: Text(scope.t('clubs.memberHome.news'))),
-        body: snapshot.connectionState == ConnectionState.waiting
-            ? const Center(child: CircularProgressIndicator())
-            : snapshot.hasError || snapshot.data == null
-            ? PageFrame(
-                title: scope.t('clubs.memberHome.news'),
-                subtitle: scope.t('clubs.memberHome.newsSubtitle'),
-                child: AirmiusPanel(
-                  child: Text(scope.t('clubs.announcements.loadError')),
-                ),
-              )
-            : SingleChildScrollView(
-                child: PageFrame(
-                  title: snapshot.data!.name,
-                  subtitle: scope.t('clubs.memberHome.newsSubtitle'),
-                  child: ClubAnnouncementScreen(
-                    club: snapshot.data!,
-                    initialAnnouncementId: widget.announcementId,
-                  ),
-                ),
-              ),
-      );
-    },
-  );
+          future: _club,
+          builder: (context, snapshot) {
+            final scope = AirmiusScope.of(context);
+            return Scaffold(
+              appBar: AppBar(title: Text(scope.t('clubs.memberHome.news'))),
+              body: snapshot.connectionState == ConnectionState.waiting
+                  ? const Center(child: CircularProgressIndicator())
+                  : snapshot.hasError || snapshot.data == null
+                  ? PageFrame(
+                      title: scope.t('clubs.memberHome.news'),
+                      subtitle: scope.t('clubs.memberHome.newsSubtitle'),
+                      child: AirmiusPanel(
+                        child: Text(scope.t('clubs.announcements.loadError')),
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      child: PageFrame(
+                        title: snapshot.data!.name,
+                        subtitle: scope.t('clubs.memberHome.newsSubtitle'),
+                        child: ClubAnnouncementScreen(
+                          club: snapshot.data!,
+                          initialAnnouncementId: widget.announcementId,
+                        ),
+                      ),
+                    ),
+            );
+          },
+        );
 }
 
 class _AnnouncementCard extends StatelessWidget {
@@ -578,13 +586,14 @@ class _AnnouncementCard extends StatelessWidget {
               ),
               if (item.publicationStatus != 'published')
                 Chip(
-                  label: Text(
-                    item.publicationStatus == 'draft'
-                        ? scope.t('clubs.announcements.draft')
-                        : scope.t('clubs.announcements.scheduled'),
-                  ),
+                  label: Text(switch (item.publicationStatus) {
+                    'draft' => scope.t('clubs.announcements.draft'),
+                    'withdrawn' => scope.t('clubs.announcements.withdrawn'),
+                    'in_review' => scope.t('clubs.announcements.review'),
+                    _ => scope.t('clubs.announcements.scheduled'),
+                  }),
                 )
-              else if (!isRead)
+              else if (item.canRead && !isRead)
                 Chip(label: Text(scope.t('clubs.announcements.unread'))),
             ],
           ),
@@ -633,7 +642,7 @@ class _AnnouncementCard extends StatelessWidget {
               onPressed: onDelete,
             ),
           ],
-          if (item.publicationStatus == 'published' && !isRead) ...[
+          if (item.canRead && !isRead) ...[
             const SizedBox(height: 10),
             AirmiusButton(
               label: reading
@@ -652,11 +661,13 @@ class _AnnouncementCard extends StatelessWidget {
 
 class _CreateAnnouncementDialog extends StatefulWidget {
   const _CreateAnnouncementDialog({
+    required this.clubId,
     required this.clubName,
     required this.teams,
     required this.canPublish,
     this.existing,
   });
+  final int clubId;
   final String clubName;
   final List<TeamSummary> teams;
   final bool canPublish;
@@ -675,6 +686,8 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
   String _mode = 'now';
   DateTime? _publishAt;
   bool _generatingAiDraft = false;
+  String _brief = '';
+  String _tone = 'friendly';
 
   String _audienceLabel(AirmiusScope scope) {
     if (_audience != 'team') {
@@ -688,12 +701,8 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
 
   Future<void> _generateAiDraft() async {
     final scope = AirmiusScope.of(context);
-    final purpose = TextEditingController(
-      text: _body.text.trim().isNotEmpty
-          ? _body.text.trim()
-          : _title.text.trim(),
-    );
-    var tone = 'friendly';
+    var purpose = _brief;
+    var tone = _tone;
     final request = await showDialog<JsonMap>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -706,8 +715,9 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
               children: [
                 Text(scope.t('clubs.announcements.aiExplanation')),
                 const SizedBox(height: 16),
-                TextField(
-                  controller: purpose,
+                TextFormField(
+                  initialValue: purpose,
+                  onChanged: (value) => setDialogState(() => purpose = value),
                   autofocus: true,
                   minLines: 3,
                   maxLines: 6,
@@ -719,15 +729,12 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: tone,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: scope.t('clubs.announcements.aiTone'),
                   ),
                   items: [
-                    for (final value in const [
-                      'friendly',
-                      'formal',
-                      'concise',
-                    ])
+                    for (final value in const ['friendly', 'formal', 'concise'])
                       DropdownMenuItem(
                         value: value,
                         child: Text(
@@ -747,11 +754,12 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
               child: Text(scope.t('clubs.announcements.cancel')),
             ),
             FilledButton.icon(
-              onPressed: () {
-                final text = purpose.text.trim();
-                if (text.isEmpty) return;
-                Navigator.pop(dialogContext, {'purpose': text, 'tone': tone});
-              },
+              onPressed: purpose.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(dialogContext, {
+                      'purpose': purpose.trim(),
+                      'tone': tone,
+                    }),
               icon: const Icon(Icons.auto_awesome),
               label: Text(scope.t('clubs.announcements.aiGenerate')),
             ),
@@ -759,8 +767,9 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
         ),
       ),
     );
-    purpose.dispose();
     if (request == null || !mounted) return;
+    _brief = request['purpose'] as String;
+    _tone = request['tone'] as String;
 
     setState(() => _generatingAiDraft = true);
     try {
@@ -769,6 +778,8 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
           .clientForSession(AirmiusServicesScope.of(context).authState.session)
           .generateCommunicationDraft({
             'type': 'message',
+            'club_id': widget.clubId,
+            if (_audience == 'team') 'team_id': _teamId,
             'tone': request['tone'],
             'audience': _audienceLabel(scope),
             'purpose': purposeText,
@@ -788,31 +799,81 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
               },
             ],
           });
-      final draft = response['data'] as JsonMap? ?? const {};
-      final subject = '${draft['subject'] ?? ''}'.trim();
-      final body = '${draft['body'] ?? ''}'.trim();
-      if (subject.isEmpty || body.isEmpty) {
-        throw AirmiusApiException(
-          statusCode: 422,
-          body: scope.t('clubs.announcements.aiInvalidResponse'),
-          path: '/api/v1/ai/communication-drafts',
-        );
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final data = response['data'];
+      if (data is! JsonMap) throw const FormatException();
+      String resolve(dynamic text) => text is String
+          ? resolveAnnouncementClubName(text.trim(), widget.clubName)
+          : '';
+      final subject = resolve(data['subject']);
+      final body = resolve(data['body']);
+      if (subject.isEmpty ||
+          body.isEmpty ||
+          subject.length > 160 ||
+          body.length > 10000) {
+        throw const FormatException();
       }
-      _title.text = resolveAnnouncementClubName(subject, widget.clubName);
-      _body.text = resolveAnnouncementClubName(body, widget.clubName);
+      setState(() => _generatingAiDraft = false);
+      final apply = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          scrollable: true,
+          title: Text(scope.t('clubs.announcements.aiReview')),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(subject, style: Theme.of(dialog).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Text(body),
+              for (final group in [data['warnings'], data['assumptions']])
+                if (group is List)
+                  for (final note in group.whereType<String>())
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(note),
+                    ),
+              const SizedBox(height: 12),
+              Text(scope.t('clubs.announcements.aiReplace')),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(scope.t('clubs.announcements.aiDismiss')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(scope.t('clubs.announcements.aiApply')),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || apply != true) return;
+      _title.text = subject;
+      _body.text = body;
+      setState(() => _mode = 'draft');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(scope.t('clubs.announcements.aiReady'))),
+      );
+    } on FormatException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(scope.t('clubs.announcements.aiReady'))),
+          SnackBar(
+            content: Text(scope.t('clubs.announcements.aiInvalidResponse')),
+          ),
         );
       }
-    } on AirmiusApiException catch (error) {
+    } on AirmiusApiException {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(scope.t('clubs.announcements.aiError'))),
+        );
       }
     } finally {
-      if (mounted) setState(() => _generatingAiDraft = false);
+      if (mounted && _generatingAiDraft) {
+        setState(() => _generatingAiDraft = false);
+      }
     }
   }
 
@@ -922,10 +983,12 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
                       child: Text(scope.t('clubs.announcements.teamOnly')),
                     ),
                 ],
-                onChanged: (value) => setState(() {
-                  _audience = value ?? 'all_members';
-                  if (_audience != 'team') _teamId = null;
-                }),
+                onChanged: _generatingAiDraft
+                    ? null
+                    : (value) => setState(() {
+                        _audience = value ?? 'all_members';
+                        if (_audience != 'team') _teamId = null;
+                      }),
               ),
               if (_audience == 'team')
                 DropdownButtonFormField<int>(
@@ -944,12 +1007,18 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
                   validator: (value) => value == null
                       ? scope.t('clubs.announcements.required')
                       : null,
-                  onChanged: (value) => setState(() => _teamId = value),
+                  onChanged: _generatingAiDraft
+                      ? null
+                      : (value) => setState(() => _teamId = value),
                 ),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: OutlinedButton.icon(
-                  onPressed: _generatingAiDraft ? null : _generateAiDraft,
+                  onPressed:
+                      _generatingAiDraft ||
+                          (_audience == 'team' && _teamId == null)
+                      ? null
+                      : _generateAiDraft,
                   icon: _generatingAiDraft
                       ? const SizedBox.square(
                           dimension: 18,
@@ -966,6 +1035,7 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 isExpanded: true,
+                key: ValueKey(_mode),
                 initialValue: _mode,
                 decoration: InputDecoration(
                   labelText: scope.t('clubs.announcements.publication'),
@@ -1022,9 +1092,19 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
                     showDialog<void>(
                       context: context,
                       builder: (_) => AlertDialog(
-                        title: Text(resolveAnnouncementClubName(_title.text.trim(), widget.clubName)),
+                        title: Text(
+                          resolveAnnouncementClubName(
+                            _title.text.trim(),
+                            widget.clubName,
+                          ),
+                        ),
                         content: SingleChildScrollView(
-                          child: Text(resolveAnnouncementClubName(_body.text.trim(), widget.clubName)),
+                          child: Text(
+                            resolveAnnouncementClubName(
+                              _body.text.trim(),
+                              widget.clubName,
+                            ),
+                          ),
                         ),
                         actions: [
                           TextButton(
@@ -1049,53 +1129,69 @@ class _CreateAnnouncementDialogState extends State<_CreateAnnouncementDialog> {
           child: Text(scope.t('clubs.announcements.cancel')),
         ),
         FilledButton(
-          onPressed: () async {
-            if (!(_formKey.currentState?.validate() ?? false)) return;
-            if (_mode == 'schedule' &&
-                (_publishAt == null || !_publishAt!.isAfter(DateTime.now()))) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(scope.t('clubs.announcements.invalidTime')),
-                ),
-              );
-              return;
-            }
-            if (_mode == 'now') {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  title: Text(
-                    scope.t('clubs.announcements.confirmPublishTitle'),
-                  ),
-                  content: Text(
-                    _audience == 'team'
-                        ? scope.t('clubs.announcements.confirmTeamPublish')
-                        : scope.t('clubs.announcements.confirmAllPublish'),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext, false),
-                      child: Text(scope.t('clubs.announcements.cancel')),
+          onPressed: _generatingAiDraft
+              ? null
+              : () async {
+                  if (!(_formKey.currentState?.validate() ?? false)) return;
+                  if (_mode == 'schedule' &&
+                      (_publishAt == null ||
+                          !_publishAt!.isAfter(DateTime.now()))) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          scope.t('clubs.announcements.invalidTime'),
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  if (_mode == 'now') {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text(
+                          scope.t('clubs.announcements.confirmPublishTitle'),
+                        ),
+                        content: Text(
+                          _audience == 'team'
+                              ? scope.t(
+                                  'clubs.announcements.confirmTeamPublish',
+                                )
+                              : scope.t(
+                                  'clubs.announcements.confirmAllPublish',
+                                ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: Text(scope.t('clubs.announcements.cancel')),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: Text(scope.t('clubs.announcements.publish')),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+                  }
+                  Navigator.pop(context, {
+                    'title': resolveAnnouncementClubName(
+                      _title.text.trim(),
+                      widget.clubName,
                     ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialogContext, true),
-                      child: Text(scope.t('clubs.announcements.publish')),
+                    'body': resolveAnnouncementClubName(
+                      _body.text.trim(),
+                      widget.clubName,
                     ),
-                  ],
-                ),
-              );
-              if (confirmed != true || !context.mounted) return;
-            }
-            Navigator.pop(context, {
-              'title': resolveAnnouncementClubName(_title.text.trim(), widget.clubName),
-              'body': resolveAnnouncementClubName(_body.text.trim(), widget.clubName),
-              'audience_type': _audience,
-              if (_teamId != null) 'team_id': _teamId,
-              'publication_mode': _mode,
-              if (_mode == 'schedule')
-                'publish_at': _publishAt!.toUtc().toIso8601String(),
-            });
-          },
+                    'audience_type': _audience,
+                    if (_teamId != null) 'team_id': _teamId,
+                    'publication_mode': _mode,
+                    if (_mode == 'schedule')
+                      'publish_at': _publishAt!.toUtc().toIso8601String(),
+                  });
+                },
           child: Text(
             _mode == 'draft'
                 ? scope.t('clubs.announcements.saveDraft')

@@ -114,6 +114,7 @@ const text = (key, values = {}) => Object.entries(values).reduce(
 
 const tab = ref('individual')
 const loading = ref(false)
+const loaded = ref(false)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -149,12 +150,14 @@ const targetName = (item) => item.scope_type === 'club'
     : (targetOptions(item.scope_type).find((target) => Number(target.id) === Number(item.scope_id))?.name || text(item.scope_type))
 const statusLabel = (status) => text(status === 'active' ? 'current' : status)
 
+let initialStart = ''
 const resetDelegation = () => {
     const starts = new Date()
     const ends = new Date(starts.getTime() + 7 * 86400000)
+    initialStart = localDateTime(starts)
     delegationForm.value = {
         permissions: [], scope_type: 'club', scope_id: '',
-        starts_at: localDateTime(starts), ends_at: localDateTime(ends),
+        starts_at: initialStart, ends_at: localDateTime(ends),
     }
 }
 const resetRole = () => { roleForm.value = { id: null, name: '', key: '', permissions: [], is_active: true } }
@@ -162,6 +165,7 @@ const requestConfig = { headers: { Accept: 'application/json' } }
 
 const load = async () => {
     if (!props.club?.id || !props.member?.id) return
+    loaded.value = false
     loading.value = true
     error.value = ''
     notice.value = ''
@@ -198,6 +202,7 @@ const load = async () => {
         }
         resetRole()
         resetDelegation()
+        loaded.value = true
     } catch (requestError) {
         error.value = requestError.response?.data?.message || text('load_failed')
     } finally {
@@ -207,10 +212,10 @@ const load = async () => {
 
 watch(() => [props.show, props.club?.id, props.member?.id], ([show]) => {
     if (show) void load()
-})
+}, { immediate: true })
 
 const action = async (callback) => {
-    if (busy.value) return
+    if (busy.value || !loaded.value) return
     busy.value = true
     error.value = ''
     notice.value = ''
@@ -218,6 +223,7 @@ const action = async (callback) => {
         await callback()
         notice.value = text('saved')
     } catch (requestError) {
+        if ([401, 403, 404].includes(requestError.response?.status)) loaded.value = false
         const errors = requestError.response?.data?.errors
         error.value = errors
             ? Object.values(errors).flat()[0]
@@ -281,6 +287,9 @@ const grantDelegation = () => action(async () => {
     await window.axios.post(route('api.v1.clubs.permission-delegations.store', props.club.id), {
         grantee_user_id: props.member.id,
         ...delegationForm.value,
+        starts_at: !delegationForm.value.starts_at || delegationForm.value.starts_at === initialStart
+            ? null : new Date(delegationForm.value.starts_at).toISOString(),
+        ends_at: new Date(delegationForm.value.ends_at).toISOString(),
         scope_id: delegationForm.value.scope_type === 'club' ? null : Number(delegationForm.value.scope_id),
     }, requestConfig)
     const response = await window.axios.get(route('api.v1.clubs.permission-delegations.index', props.club.id), requestConfig)
@@ -333,7 +342,8 @@ const approveHandover = () => action(async () => {
             <div v-if="error" class="mt-4 flex items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/10 p-3 text-sm font-semibold text-readable-red" role="alert"><span>{{ error }}</span><button v-if="!loading" type="button" class="underline" @click="load">{{ text('retry') }}</button></div>
             <div v-if="loading" class="flex min-h-48 items-center justify-center text-sm text-secondary" aria-busy="true"><i class="las la-circle-notch me-2 animate-spin" aria-hidden="true"></i>{{ text('loading') }}</div>
 
-            <form v-else-if="tab === 'individual'" class="mt-4" @submit.prevent="saveOverrides">
+            <template v-else-if="loaded">
+            <form v-if="tab === 'individual'" class="mt-4" @submit.prevent="saveOverrides">
                 <p class="rounded-lg bg-inputBg p-3 text-xs leading-5 text-secondary">{{ text('individual_hint') }}</p>
                 <div class="mt-3 max-h-[50dvh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
                     <label v-for="permission in permissions.catalog" :key="permission.key" class="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-center">
@@ -398,6 +408,7 @@ const approveHandover = () => action(async () => {
                 </div>
             </section>
 
+            </template>
             <button type="button" class="mt-5 w-full rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-primary" @click="emit('close')">{{ text('close') }}</button>
         </div>
     </Modal>

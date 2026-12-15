@@ -12,6 +12,7 @@ import '../core/airmius_theme.dart';
 import '../models/club_summary.dart';
 import '../widgets/airmius_widgets.dart';
 import 'chat_detail_screen.dart';
+import 'guest_jobs_careers_screen.dart';
 import 'billing_detail_screen.dart';
 import 'club_asset_inventory_checkout_suite_screen.dart';
 import 'club_cockpit_screen.dart';
@@ -124,7 +125,11 @@ class _ClubsScreenState extends State<ClubsScreen> {
         builder: (_) => TeamInvitationResponseScreen(token: invitationToken),
       ),
     );
-    if (mounted) setState(() => _clubsFuture = _loadClubs());
+    if (mounted) {
+      setState(() {
+        _clubsFuture = _loadClubs();
+      });
+    }
   }
 
   @override
@@ -328,7 +333,9 @@ class _ClubsScreenState extends State<ClubsScreen> {
                             ),
                           );
                           if (mounted) {
-                            setState(() => _clubsFuture = _loadClubs());
+                            setState(() {
+                              _clubsFuture = _loadClubs();
+                            });
                           }
                         },
                       ),
@@ -1568,8 +1575,6 @@ class _ClubCardState extends State<_ClubCard> {
                   children: [
                     Text(
                       club.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: airmiusTextColor(context),
                         fontSize: 17,
@@ -1579,8 +1584,6 @@ class _ClubCardState extends State<_ClubCard> {
                     const SizedBox(height: 3),
                     Text(
                       _clubMeta(club),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: airmiusMutedColor(context),
                         fontSize: 12,
@@ -2976,19 +2979,27 @@ class _InlineMetricLine extends StatelessWidget {
         Icon(icon, color: airmiusAccentColor(context), size: 19),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            title,
-            style: TextStyle(
-              color: airmiusMutedColor(context),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            color: airmiusTextColor(context),
-            fontWeight: FontWeight.w900,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 4,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: airmiusMutedColor(context),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                value,
+                style: TextStyle(
+                  color: airmiusTextColor(context),
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -3221,7 +3232,9 @@ class _ClubProfileScreenState extends State<ClubProfileScreen>
     if (sent == true) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AirmiusScope.of(context).t('guestClubs.newsletterSent')),
+          content: Text(
+            AirmiusScope.of(context).t('guestClubs.newsletterSent'),
+          ),
         ),
       );
     }
@@ -3244,192 +3257,201 @@ class _ClubProfileScreenState extends State<ClubProfileScreen>
         child: Material(
           type: MaterialType.transparency,
           child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FutureBuilder<ClubSummary>(
-              future: _clubDetailFuture,
-              builder: (context, snapshot) {
-                final profileClub = snapshot.data ?? club;
-                final requested = _isRequested(profileClub);
-                final currentUserId = AirmiusServicesScope.of(
-                  context,
-                ).authState.user?.id;
-                final isOwner =
-                    profileClub.ownerId != null &&
-                    profileClub.ownerId == currentUserId;
-                final following = _following(profileClub);
-                final blocked = _blocked(profileClub);
-                final canMessage =
-                    profileClub.social['can_send_message'] == true;
-                final canFollow = profileClub.social['can_follow'] == true;
-                return _ClubProfileHero(
-                  club: profileClub,
-                  requested: requested,
-                  onJoin:
-                      profileClub.acceptsMemberships &&
-                          !profileClub.isMember &&
-                          !requested
-                      ? () => _openApplication(context, profileClub)
-                      : null,
-                  onWithdraw: requested
-                      ? () => _withdraw(context, profileClub)
-                      : null,
-                  onRequestTermination:
-                      profileClub.isMember &&
-                          !profileClub.canManage &&
-                          !isOwner &&
-                          !profileClub.membershipTerminationRequested
-                      ? () => _requestTermination(context, profileClub)
-                      : null,
-                  onWithdrawTermination:
-                      profileClub.isMember &&
-                          !profileClub.canManage &&
-                          !isOwner &&
-                          profileClub.membershipTerminationRequested
-                      ? () => _withdrawTermination(context, profileClub)
-                      : null,
-                  onUpdateCover:
-                      profileClub.canEditClubBranding && !_uploadingCover
-                      ? () => _pickAndUploadImage(profileClub, 'cover_image')
-                      : null,
-                  uploadingCover: _uploadingCover,
-                  onUpdateLogo:
-                      profileClub.canEditClubBranding && !_uploadingLogo
-                      ? () => _pickAndUploadImage(profileClub, 'logo')
-                      : null,
-                  uploadingLogo: _uploadingLogo,
-                  onMessage:
-                      !_busyProfileAction &&
-                          !blocked &&
-                          canMessage &&
-                          profileClub.ownerId != null &&
-                          !isOwner
-                      ? () => _startOwnerConversation(profileClub)
-                      : null,
-                  onFollow:
-                      !_busyProfileAction && !blocked && canFollow && !isOwner
-                      ? (following
-                            ? () => _setFollowing(profileClub, false)
-                            : () => _setFollowing(profileClub, true))
-                      : null,
-                  isFollowing: following,
-                  isBlocked: blocked,
-                  onBlock: !_busyProfileAction && !isOwner
-                      ? () => _setBlocked(profileClub, true)
-                      : null,
-                  onUnblock: !_busyProfileAction && !isOwner
-                      ? () => _setBlocked(profileClub, false)
-                      : null,
-                  onReport: !_busyProfileAction && !isOwner
-                      ? () => _reportClub(profileClub)
-                      : null,
-                  onVolunteerProfile: profileClub.isMember
-                      ? () => _openVolunteerProfile(profileClub)
-                      : null,
-                  newsletterAction: FutureBuilder<bool>(
-                    future: _newsletterStatusFuture,
-                    builder: (context, status) {
-                      final subscribed = status.data == true;
-                      final loading =
-                          !status.hasData &&
-                          status.connectionState == ConnectionState.waiting;
-                      return AirmiusButton(
-                        label: t(
-                          loading
-                              ? 'clubs.memberHome.loading'
-                              : subscribed
-                              ? 'guestClubs.newsletterUnsubscribe'
-                              : status.hasError
-                              ? 'guestClubs.newsletterTitle'
-                              : 'guestClubs.newsletterAction',
-                        ),
-                        icon: subscribed
-                            ? Icons.unsubscribe_outlined
-                            : Icons.mark_email_unread_outlined,
-                        secondary: true,
-                        onPressed: loading
-                            ? null
-                            : () => _openNewsletter(profileClub),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 14),
-            FutureBuilder<ClubSummary>(
-              future: _clubDetailFuture,
-              builder: (context, snapshot) =>
-                  _ClubStats(club: snapshot.data ?? club),
-            ),
-            FutureBuilder<ClubSummary>(
-              future: _clubDetailFuture,
-              builder: (context, snapshot) {
-                final profileClub = snapshot.data ?? club;
-                if (!profileClub.canManageAdvertising) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: AirmiusButton(
-                    label: t('clubHub.advertising'),
-                    icon: Icons.campaign_outlined,
-                    secondary: true,
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(
-                      builder: (_) => CommerceCenterScreen(advertisingClubId: profileClub.id),
-                    )),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 14),
-            FutureBuilder<ClubSummary>(
-              future: _clubDetailFuture,
-              builder: (context, snapshot) {
-                final profileClub = snapshot.data ?? club;
-                if (!profileClub.isMember) return const SizedBox.shrink();
-                return Column(
-                  children: [
-                    _ClubMemberHome(
-                      club: profileClub,
-                      onSelectTab: (tab) => setState(() => _activeTab = tab),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FutureBuilder<ClubSummary>(
+                future: _clubDetailFuture,
+                builder: (context, snapshot) {
+                  final profileClub = snapshot.data ?? club;
+                  final requested = _isRequested(profileClub);
+                  final currentUserId = AirmiusServicesScope.of(
+                    context,
+                  ).authState.user?.id;
+                  final isOwner =
+                      profileClub.ownerId != null &&
+                      profileClub.ownerId == currentUserId;
+                  final following = _following(profileClub);
+                  final blocked = _blocked(profileClub);
+                  final canMessage =
+                      profileClub.social['can_send_message'] == true;
+                  final canFollow = profileClub.social['can_follow'] == true;
+                  return _ClubProfileHero(
+                    club: profileClub,
+                    requested: requested,
+                    onJoin:
+                        profileClub.acceptsMemberships &&
+                            !profileClub.isMember &&
+                            !requested
+                        ? () => _openApplication(context, profileClub)
+                        : null,
+                    onWithdraw: requested
+                        ? () => _withdraw(context, profileClub)
+                        : null,
+                    onRequestTermination:
+                        profileClub.isMember &&
+                            !profileClub.canManage &&
+                            !isOwner &&
+                            !profileClub.membershipTerminationRequested
+                        ? () => _requestTermination(context, profileClub)
+                        : null,
+                    onWithdrawTermination:
+                        profileClub.isMember &&
+                            !profileClub.canManage &&
+                            !isOwner &&
+                            profileClub.membershipTerminationRequested
+                        ? () => _withdrawTermination(context, profileClub)
+                        : null,
+                    onUpdateCover:
+                        profileClub.canEditClubBranding && !_uploadingCover
+                        ? () => _pickAndUploadImage(profileClub, 'cover_image')
+                        : null,
+                    uploadingCover: _uploadingCover,
+                    onUpdateLogo:
+                        profileClub.canEditClubBranding && !_uploadingLogo
+                        ? () => _pickAndUploadImage(profileClub, 'logo')
+                        : null,
+                    uploadingLogo: _uploadingLogo,
+                    onMessage:
+                        !_busyProfileAction &&
+                            !blocked &&
+                            canMessage &&
+                            profileClub.ownerId != null &&
+                            !isOwner
+                        ? () => _startOwnerConversation(profileClub)
+                        : null,
+                    onFollow:
+                        !_busyProfileAction && !blocked && canFollow && !isOwner
+                        ? (following
+                              ? () => _setFollowing(profileClub, false)
+                              : () => _setFollowing(profileClub, true))
+                        : null,
+                    isFollowing: following,
+                    isBlocked: blocked,
+                    onBlock: !_busyProfileAction && !isOwner
+                        ? () => _setBlocked(profileClub, true)
+                        : null,
+                    onUnblock: !_busyProfileAction && !isOwner
+                        ? () => _setBlocked(profileClub, false)
+                        : null,
+                    onReport: !_busyProfileAction && !isOwner
+                        ? () => _reportClub(profileClub)
+                        : null,
+                    onVolunteerProfile: profileClub.isMember
+                        ? () => _openVolunteerProfile(profileClub)
+                        : null,
+                    newsletterAction: FutureBuilder<bool>(
+                      future: _newsletterStatusFuture,
+                      builder: (context, status) {
+                        final subscribed = status.data == true;
+                        final loading =
+                            !status.hasData &&
+                            status.connectionState == ConnectionState.waiting;
+                        return AirmiusButton(
+                          label: t(
+                            loading
+                                ? 'clubs.memberHome.loading'
+                                : subscribed
+                                ? 'guestClubs.newsletterUnsubscribe'
+                                : status.hasError
+                                ? 'guestClubs.newsletterTitle'
+                                : 'guestClubs.newsletterAction',
+                          ),
+                          icon: subscribed
+                              ? Icons.unsubscribe_outlined
+                              : Icons.mark_email_unread_outlined,
+                          secondary: true,
+                          onPressed: loading
+                              ? null
+                              : () => _openNewsletter(profileClub),
+                        );
+                      },
                     ),
-                    const SizedBox(height: 14),
-                  ],
-                );
-              },
-            ),
-            _ClubWorkspaceTabs(
-              active: _activeTab,
-              includeSurveys: club.isMember || club.canManage,
-              onSelect: (value) => setState(() => _activeTab = value),
-            ),
-            const SizedBox(height: 14),
-            FutureBuilder<ClubSummary>(
-              future: _clubDetailFuture,
-              builder: (context, snapshot) {
-                final profileClub = snapshot.data ?? club;
-                final requested = _isRequested(profileClub);
-                return _ClubTabBody(
-                  tab: _activeTab,
-                  club: profileClub,
-                  requested: requested,
-                  onMembershipChanged: () {
-                    if (!mounted) return;
-                    setState(() => _clubDetailFuture = _loadClubDetail());
-                  },
-                  onJoin:
-                      profileClub.acceptsMemberships &&
-                          !profileClub.isMember &&
-                          !requested
-                      ? () => _openApplication(context, profileClub)
-                      : null,
-                  onWithdraw: requested
-                      ? () => _withdraw(context, profileClub)
-                      : null,
-                );
-              },
-            ),
-          ],
-        ),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+              FutureBuilder<ClubSummary>(
+                future: _clubDetailFuture,
+                builder: (context, snapshot) =>
+                    _ClubStats(club: snapshot.data ?? club),
+              ),
+              FutureBuilder<ClubSummary>(
+                future: _clubDetailFuture,
+                builder: (context, snapshot) {
+                  final profileClub = snapshot.data ?? club;
+                  if (!profileClub.canManageAdvertising) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: AirmiusButton(
+                      label: t('clubHub.advertising'),
+                      icon: Icons.campaign_outlined,
+                      secondary: true,
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CommerceCenterScreen(
+                            advertisingClubId: profileClub.id,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+              FutureBuilder<ClubSummary>(
+                future: _clubDetailFuture,
+                builder: (context, snapshot) {
+                  final profileClub = snapshot.data ?? club;
+                  if (!profileClub.isMember) return const SizedBox.shrink();
+                  return Column(
+                    children: [
+                      _ClubMemberHome(
+                        club: profileClub,
+                        onSelectTab: (tab) => setState(() => _activeTab = tab),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  );
+                },
+              ),
+              _ClubWorkspaceTabs(
+                active: _activeTab,
+                includeSurveys: club.isMember || club.canManage,
+                onSelect: (value) => setState(() => _activeTab = value),
+              ),
+              const SizedBox(height: 14),
+              FutureBuilder<ClubSummary>(
+                future: _clubDetailFuture,
+                builder: (context, snapshot) {
+                  final profileClub = snapshot.data ?? club;
+                  final requested = _isRequested(profileClub);
+                  return _ClubTabBody(
+                    tab: _activeTab,
+                    club: profileClub,
+                    requested: requested,
+                    onMembershipChanged: () {
+                      if (!mounted) return;
+                      setState(() {
+                        _clubDetailFuture = _loadClubDetail();
+                      });
+                    },
+                    onJoin:
+                        profileClub.acceptsMemberships &&
+                            !profileClub.isMember &&
+                            !requested
+                        ? () => _openApplication(context, profileClub)
+                        : null,
+                    onWithdraw: requested
+                        ? () => _withdraw(context, profileClub)
+                        : null,
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -3648,7 +3670,9 @@ class _ClubProfileScreenState extends State<ClubProfileScreen>
       }
 
       if (!mounted) return;
-      setState(() => _clubDetailFuture = _loadClubDetail());
+      setState(() {
+        _clubDetailFuture = _loadClubDetail();
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -4972,407 +4996,40 @@ class _ClubMemberHomeState extends State<_ClubMemberHome> {
               ),
             ),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.work_outline),
-            title: Text(t('clubs.memberHome.openJobs')),
-            subtitle: Text(
-              club.openJobs.isEmpty
-                  ? t('clubs.memberHome.noOpenJobs')
-                  : t(
-                      'clubs.memberHome.openJobsCount',
-                    ).replaceFirst('{count}', '${club.openJobs.length}'),
-            ),
-            trailing: club.openJobs.isEmpty
-                ? null
-                : const Icon(Icons.chevron_right),
-            onTap: club.openJobs.isEmpty
-                ? null
-                : () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => _ClubOpenJobsScreen(club: club),
-                    ),
-                  ),
-          ),
+          ClubOpenJobsTile(clubId: club.id, clubName: club.name),
         ],
       ),
     );
   }
 }
 
-class _ClubOpenJobsScreen extends StatefulWidget {
-  const _ClubOpenJobsScreen({required this.club});
+class ClubOpenJobsTile extends StatelessWidget {
+  const ClubOpenJobsTile({
+    super.key,
+    required this.clubId,
+    required this.clubName,
+  });
 
-  final ClubSummary club;
-
-  @override
-  State<_ClubOpenJobsScreen> createState() => _ClubOpenJobsScreenState();
-}
-
-class _ClubOpenJobsScreenState extends State<_ClubOpenJobsScreen> {
-  AirmiusApiClient get _client {
-    final services = AirmiusServicesScope.of(context);
-    return services.clientForSession(services.authState.session);
-  }
-
-  String t(String key) => AirmiusScope.of(context).t(key);
-
-  Future<void> _openInterest(JsonMap job) async {
-    final services = AirmiusServicesScope.of(context);
-    final user = services.authState.session?.user;
-    final isAuthenticated = user != null;
-    final name = TextEditingController(text: user?.name ?? '');
-    final email = TextEditingController(text: user?.email ?? '');
-    final phone = TextEditingController();
-    final message = TextEditingController();
-    final idempotencyKey =
-        'club-profile-job-${job['id']}-${DateTime.now().microsecondsSinceEpoch}';
-    var sending = false;
-    var acceptedPrivacy = false;
-    final sharedProfileFields = <String>{};
-    var acceptedProfileSharing = false;
-    var allowInAppContact = false;
-    String? error;
-
-    final submitted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(t('recruitingMobile.interestTitle')),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '${job['title'] ?? t('clubs.memberHome.openJob')}',
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: name,
-                  enabled: !sending,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.name],
-                  decoration: InputDecoration(
-                    labelText: t('recruitingMobile.name'),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: email,
-                  enabled: !sending,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: InputDecoration(
-                    labelText: t('recruitingMobile.email'),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phone,
-                  enabled: !sending,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.telephoneNumber],
-                  decoration: InputDecoration(
-                    labelText: t('recruitingMobile.phone'),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: message,
-                  enabled: !sending,
-                  minLines: 3,
-                  maxLines: 6,
-                  maxLength: 2000,
-                  decoration: InputDecoration(
-                    labelText: t('recruitingMobile.message'),
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    error!,
-                    style: const TextStyle(
-                      color: AirmiusColors.red,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 6),
-                Text(
-                  t('recruitingMobile.privacy'),
-                  style: const TextStyle(
-                    color: AirmiusColors.muted,
-                    fontSize: 12,
-                    height: 1.35,
-                  ),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: acceptedPrivacy,
-                  onChanged: sending
-                      ? null
-                      : (value) => setDialogState(
-                          () => acceptedPrivacy = value ?? false,
-                        ),
-                  title: Text(t('recruitingMobile.privacyAccept')),
-                  controlAffinity: ListTileControlAffinity.leading,
-                ),
-                if (isAuthenticated) ...[
-                  const Divider(height: 28),
-                  Text(
-                    t('recruitingMobile.profileShareTitle'),
-                    style: const TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t('recruitingMobile.profileShareHelp'),
-                    style: const TextStyle(
-                      color: AirmiusColors.muted,
-                      fontSize: 12,
-                      height: 1.35,
-                    ),
-                  ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: sharedProfileFields.contains('sports'),
-                    onChanged: sending
-                        ? null
-                        : (value) => setDialogState(() {
-                            if (value == true) {
-                              sharedProfileFields.add('sports');
-                            } else {
-                              sharedProfileFields.remove('sports');
-                            }
-                            if (sharedProfileFields.isEmpty) {
-                              acceptedProfileSharing = false;
-                            }
-                          }),
-                    title: Text(t('recruitingMobile.profileSports')),
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: sharedProfileFields.contains('experience'),
-                    onChanged: sending
-                        ? null
-                        : (value) => setDialogState(() {
-                            if (value == true) {
-                              sharedProfileFields.add('experience');
-                            } else {
-                              sharedProfileFields.remove('experience');
-                            }
-                            if (sharedProfileFields.isEmpty) {
-                              acceptedProfileSharing = false;
-                            }
-                          }),
-                    title: Text(t('recruitingMobile.profileExperience')),
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-                  if (sharedProfileFields.isNotEmpty)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: acceptedProfileSharing,
-                      onChanged: sending
-                          ? null
-                          : (value) => setDialogState(
-                              () => acceptedProfileSharing = value ?? false,
-                            ),
-                      title: Text(t('recruitingMobile.profileConsent')),
-                      controlAffinity: ListTileControlAffinity.leading,
-                    ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: allowInAppContact,
-                    onChanged: sending
-                        ? null
-                        : (value) => setDialogState(
-                            () => allowInAppContact = value ?? false,
-                          ),
-                    title: Text(t('recruitingMobile.chatConsent')),
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-                  Text(
-                    t('recruitingMobile.profileRevoke'),
-                    style: const TextStyle(
-                      color: AirmiusColors.muted,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: sending ? null : () => Navigator.pop(dialogContext),
-              child: Text(t('recruitingMobile.cancel')),
-            ),
-            FilledButton.icon(
-              onPressed: sending
-                  ? null
-                  : () async {
-                      if (name.text.trim().isEmpty ||
-                          !email.text.contains('@') ||
-                          !acceptedPrivacy ||
-                          (sharedProfileFields.isNotEmpty &&
-                              !acceptedProfileSharing)) {
-                        setDialogState(
-                          () => error = t('recruitingMobile.required'),
-                        );
-                        return;
-                      }
-                      setDialogState(() {
-                        sending = true;
-                        error = null;
-                      });
-                      try {
-                        await _client.submitPublicRecruitingInterest(
-                          _jobId(job),
-                          {
-                            'name': name.text.trim(),
-                            'email': email.text.trim(),
-                            'phone': phone.text.trim().isEmpty
-                                ? null
-                                : phone.text.trim(),
-                            'message': message.text.trim().isEmpty
-                                ? null
-                                : message.text.trim(),
-                            'accepted_privacy': true,
-                            'shared_profile_fields': sharedProfileFields
-                                .toList(),
-                            'accepted_profile_sharing': acceptedProfileSharing,
-                            'allow_in_app_contact': allowInAppContact,
-                          },
-                          idempotencyKey: idempotencyKey,
-                        );
-                        if (dialogContext.mounted) {
-                          Navigator.pop(dialogContext, true);
-                        }
-                      } catch (_) {
-                        if (dialogContext.mounted) {
-                          setDialogState(() {
-                            sending = false;
-                            error = t('recruitingMobile.submitError');
-                          });
-                        }
-                      }
-                    },
-              icon: sending
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.send_outlined),
-              label: Text(
-                t(
-                  sending
-                      ? 'recruitingMobile.sending'
-                      : 'recruitingMobile.send',
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    name.dispose();
-    email.dispose();
-    phone.dispose();
-    message.dispose();
-
-    if (!mounted || submitted != true) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(t('recruitingMobile.sent'))));
-  }
+  final int clubId;
+  final String clubName;
 
   @override
   Widget build(BuildContext context) {
-    final club = widget.club;
-    return Scaffold(
-      appBar: AppBar(title: Text(t('clubs.memberHome.openJobs'))),
-      body: PageFrame(
-        title: club.name,
-        subtitle: t('clubs.memberHome.openJobsPageSubtitle'),
-        child: ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: club.openJobs.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final job = club.openJobs[index];
-            return AirmiusPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '${job['title'] ?? t('clubs.memberHome.openJob')}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _openJobSubtitle(context, job),
-                    style: const TextStyle(
-                      color: AirmiusColors.muted,
-                      height: 1.35,
-                    ),
-                  ),
-                  if ('${job['description'] ?? ''}'.trim().isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      '${job['description']}'.trim(),
-                      maxLines: 5,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    onPressed: () => _openInterest(job),
-                    icon: const Icon(Icons.send_outlined),
-                    label: Text(t('recruitingMobile.interested')),
-                  ),
-                ],
-              ),
-            );
-          },
+    final t = AirmiusScope.of(context).t;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.work_outline),
+      title: Text(t('clubs.memberHome.openJobs')),
+      subtitle: Text(t('clubs.memberHome.openJobsPageSubtitle')),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              GuestJobsCareersScreen(clubId: clubId, clubName: clubName),
         ),
       ),
     );
-  }
-
-  String _openJobSubtitle(BuildContext context, JsonMap job) {
-    final t = AirmiusScope.of(context).t;
-    final parts = <String>[
-      if ('${job['type'] ?? ''}'.trim().isNotEmpty) '${job['type']}'.trim(),
-      if ('${job['location'] ?? ''}'.trim().isNotEmpty)
-        '${job['location']}'.trim(),
-    ];
-    final endsAt = DateTime.tryParse('${job['ends_at'] ?? ''}');
-    if (endsAt != null) {
-      parts.add(
-        t('clubs.memberHome.openJobDeadline').replaceFirst(
-          '{date}',
-          MaterialLocalizations.of(context).formatMediumDate(endsAt),
-        ),
-      );
-    }
-    final description = '${job['description'] ?? ''}'.trim();
-    if (description.isNotEmpty) {
-      parts.add(description);
-    }
-    return parts.isEmpty ? t('clubs.memberHome.openJob') : parts.join(' · ');
-  }
-
-  int _jobId(JsonMap job) {
-    final value = job['id'];
-    return value is num ? value.toInt() : int.tryParse('$value') ?? 0;
   }
 }
 
@@ -5798,7 +5455,9 @@ class _MyClubMembershipScreenState extends State<_MyClubMembershipScreen> {
     _future ??= _load();
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Meine Mitgliedschaft')),

@@ -8,6 +8,7 @@ import Footer from '@/Components/Guest/Footer.vue'
 import SeoHead from '@/Components/Guest/SeoHead.vue'
 import WelcomeShowcase from '@/Components/Guest/WelcomeShowcase.vue'
 import { canTrackMarketingEvent } from '@/services/privacyConsent'
+import { readLocalPreference, writeLocalPreference } from '@/services/localPreferences'
 
 const props = defineProps({
     canLogin: Boolean,
@@ -26,14 +27,8 @@ const safeRoute = (name, fallback = '') => {
 }
 
 onMounted(() => {
-    const theme = localStorage.getItem('theme')
-    if (theme) {
-        document.documentElement.classList.remove('theme-air', 'theme-dark', 'theme-womanly', 'theme-champion', 'theme-sprint', 'theme-arena', 'theme-pulse', 'theme-trail', 'theme-bazaar')
-        document.documentElement.classList.add(`theme-${theme}`)
-    }
-
     const queryVariant = new URLSearchParams(window.location.search).get('hero_variant')
-    const storedVariant = localStorage.getItem('airmius_hero_variant')
+    const storedVariant = readLocalPreference('airmius_hero_variant')
     const resolvedVariant = (queryVariant === 'A' || queryVariant === 'B')
         ? queryVariant
         : (storedVariant === 'A' || storedVariant === 'B')
@@ -41,7 +36,7 @@ onMounted(() => {
             : (Math.random() < 0.5 ? 'A' : 'B')
 
     heroVariant.value = resolvedVariant
-    localStorage.setItem('airmius_hero_variant', resolvedVariant)
+    writeLocalPreference('airmius_hero_variant', resolvedVariant)
     trackLandingEvent('landing_view', { hero_variant: resolvedVariant, section: 'hero' })
 })
 // ========================
@@ -448,6 +443,7 @@ const validateContactForm = () => {
 }
 
 const clearFieldError = (field) => {
+    formSuccess.value = false
     if (!form.errors[field]) {
         return
     }
@@ -915,48 +911,40 @@ const onBannerSecondaryCtaClick = () => {
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.contact.title') }}</h2>
                     <p class="text-gray-400 mt-3">{{ t('guest.welcome.contact.subtitle') }}</p>
                 </div>
-                <h3 id="kontakt-form-title" class="font-heading font-700 text-lg sm:text-xl text-white mb-2">
+                <h3 id="kontakt-form-title" class="font-heading font-700 text-lg sm:text-xl text-primary mb-2">
                     {{ t('guest.welcome.contact.form_title') }}</h3>
                 <p id="kontakt-form-hinweis" class="text-xs text-gray-400 mb-2">
                     {{ t('guest.welcome.contact.form_hint') }}</p>
-                <form novalidate @submit.prevent="submitForm" class="grad-card rounded-2xl p-6 sm:p-8 space-y-5"
+                <form novalidate data-feedback-success="silent" @submit.prevent="submitForm" class="grad-card rounded-2xl p-6 sm:p-8 space-y-5"
                     aria-labelledby="kontakt-form-title" aria-describedby="kontakt-form-hinweis">
                     <div class="grid sm:grid-cols-2 gap-5">
                         <div>
-                            <label for="cf-name" class="block text-sm font-medium text-gray-300 mb-1.5">{{ t('guest.welcome.contact.name_label') }}</label>
-                            <input id="cf-name" v-model="form.name" name="name" autocomplete="name" required
-                                :aria-invalid="Boolean(form.errors.name)"
-                                :aria-describedby="form.errors.name ? 'cf-name-error' : 'cf-name-help'" type="text"
+                            <label for="cf-name" class="block text-sm font-medium text-primary mb-1.5">{{ t('guest.welcome.contact.name_label') }}</label>
+                            <input id="cf-name" v-model="form.name" name="name" autocomplete="name" required maxlength="100"
+                                aria-describedby="cf-name-help" type="text"
                                 ref="nameInputRef" :placeholder="t('guest.welcome.contact.name_placeholder')" @input="clearFieldError('name')"
-                                class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-air-blue/50 transition">
+                                class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition">
                             <p id="cf-name-help" class="sr-only text-gray-500 text-xs mt-1">{{ t('guest.welcome.contact.name_help') }}</p>
-                            <div v-if="form.errors.name" id="cf-name-error" role="alert" class="text-readable-red text-xs mt-1">{{ form.errors.name }}</div>
                         </div>
                         <div>
-                            <label for="cf-email" class="block text-sm font-medium text-gray-300 mb-1.5">{{ t('guest.welcome.contact.email_label') }}</label>
-                            <input id="cf-email" v-model="form.email" name="email" autocomplete="email" required
-                                :aria-invalid="Boolean(form.errors.email)"
-                                :aria-describedby="form.errors.email ? 'cf-email-error' : 'cf-email-help'" type="email"
+                            <label for="cf-email" class="block text-sm font-medium text-primary mb-1.5">{{ t('guest.welcome.contact.email_label') }}</label>
+                            <input id="cf-email" v-model="form.email" name="email" autocomplete="email" required maxlength="150"
+                                aria-describedby="cf-email-help" type="email"
                                 ref="emailInputRef"
                                 @input="clearFieldError('email')"
                                 :placeholder="t('guest.welcome.contact.email_placeholder')"
-                                class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-air-blue/50 transition">
+                                class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition">
                             <p id="cf-email-help" class="sr-only text-gray-500 text-xs mt-1">{{ t('guest.welcome.contact.email_help') }}</p>
-                            <div v-if="form.errors.email" id="cf-email-error" class="text-readable-red text-xs mt-1">{{ form.errors.email }}
-                            </div>
                         </div>
                     </div>
                     <div>
-                        <label for="cf-msg" class="block text-sm font-medium text-gray-300 mb-1.5">{{ t('guest.welcome.contact.message_label') }}</label>
-                        <textarea id="cf-msg" v-model="form.message" name="message" required rows="4"
-                            :aria-invalid="Boolean(form.errors.message)"
-                            :aria-describedby="form.errors.message ? 'cf-message-error' : 'cf-msg-help'"
+                        <label for="cf-msg" class="block text-sm font-medium text-primary mb-1.5">{{ t('guest.welcome.contact.message_label') }}</label>
+                        <textarea id="cf-msg" v-model="form.message" name="message" required rows="4" maxlength="2000"
+                            aria-describedby="cf-msg-help"
                             :placeholder="t('guest.welcome.contact.message_placeholder')"
                             ref="messageInputRef" @input="clearFieldError('message')"
-                            class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-air-blue/50 transition resize-none"></textarea>
+                            class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition resize-none"></textarea>
                             <p id="cf-msg-help" class="sr-only text-gray-500 text-xs mt-1">{{ t('guest.welcome.contact.message_help') }}</p>
-                            <div v-if="form.errors.message" id="cf-message-error" class="text-readable-red text-xs mt-1">{{ form.errors.message }}
-                            </div>
                     </div>
                     <button type="submit" :disabled="form.processing"
                         class="w-full bg-air-blue hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-on-accent font-bold py-3.5 rounded-full transition hover:text-white">

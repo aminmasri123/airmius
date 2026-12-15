@@ -6,7 +6,9 @@ use App\Models\OrganizationJob;
 use App\Models\OrganizationJobInterest;
 use App\Models\User;
 use App\Support\AppNotification;
+use App\Support\ClubPermissions;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -52,25 +54,35 @@ class OrganizationJobInterestService
             ]);
         }
 
-        $interest = $job->interests()->create([
-            ...collect($data)->except([
-                'accepted_privacy',
-                'accepted_profile_sharing',
-                'shared_profile_fields',
-                'allow_in_app_contact',
-            ])->all(),
-            'user_id' => $user?->id,
-            'shared_profile_fields' => $sharedFields ?: null,
-            'profile_consent_at' => $sharedFields !== [] ? now() : null,
-            'allow_in_app_contact' => (bool) $user && (bool) ($data['allow_in_app_contact'] ?? false),
-            'status' => 'new',
-            'consent_at' => now(),
-            'retention_expires_at' => now()->addMonths(6),
-            // A stable, keyed pseudonym is sufficient for abuse correlation;
-            // the raw address and browser fingerprint are not retained.
-            'ip_address' => $this->pseudonymizeIp($ipAddress),
-            'user_agent' => null,
-        ]);
+        $interest = DB::transaction(function () use ($job, $user, $data, $sharedFields, $ipAddress) {
+            $job = OrganizationJob::query()->lockForUpdate()->findOrFail($job->id);
+            abort_unless($job->acceptsInterestFrom($user), 404);
+            if ($user && $job->interests()->where('user_id', $user->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'application' => __('recruiting.validation.already_applied'),
+                ]);
+            }
+
+            return $job->interests()->create([
+                ...collect($data)->except([
+                    'accepted_privacy',
+                    'accepted_profile_sharing',
+                    'shared_profile_fields',
+                    'allow_in_app_contact',
+                ])->all(),
+                'user_id' => $user?->id,
+                'shared_profile_fields' => $sharedFields ?: null,
+                'profile_consent_at' => $sharedFields !== [] ? now() : null,
+                'allow_in_app_contact' => (bool) $user && (bool) ($data['allow_in_app_contact'] ?? false),
+                'status' => 'new',
+                'consent_at' => now(),
+                'retention_expires_at' => now()->addMonths(6),
+                // A stable, keyed pseudonym is sufficient for abuse correlation;
+                // the raw address and browser fingerprint are not retained.
+                'ip_address' => $this->pseudonymizeIp($ipAddress),
+                'user_agent' => null,
+            ]);
+        });
 
         $interest->load('job.club.owner', 'job.club.admins');
         $loadedJob = $interest->job;
@@ -79,6 +91,7 @@ class OrganizationJobInterestService
             ->push($club->owner)
             ->filter()
             ->unique('id')
+            ->filter(fn (User $recipient) => ClubPermissions::allows($club, $recipient, ClubPermissions::RECRUITING_VIEW))
             ->values();
         if ($recipients->isNotEmpty()) {
             $recipients->each(fn (User $recipient) => AppNotification::sendLocalized(
@@ -96,6 +109,17 @@ class OrganizationJobInterestService
         }
 
         return $interest;
+    }
+
+    public function withdraw(User $user, int $application): void
+    {
+        DB::transaction(function () use ($user, $application) {
+            $interest = OrganizationJobInterest::query()
+                ->where('user_id', $user->id)
+                ->lockForUpdate()->findOrFail($application);
+            abort_if(in_array($interest->status, ['hired', 'rejected'], true), 409);
+            $interest->delete();
+        });
     }
 
     private function pseudonymizeIp(?string $ipAddress): ?string

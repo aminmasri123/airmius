@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'link_expired' => 'This sharing link has expired.',
+    'link_unavailable' => 'This sharing link is invalid or has been revoked.',
+    'link_request' => 'Ask the person who shared the file for a new link.',
+    'blocked_type' => 'This file type is not allowed for security reasons.',
     'folder_scope_mismatch' => 'This folder does not belong to the selected area. Please choose another destination folder.',
     'folder_created' => 'Folder created.',
     'folder_renamed' => 'Folder renamed.',

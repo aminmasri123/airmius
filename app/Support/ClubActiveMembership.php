@@ -5,9 +5,53 @@ namespace App\Support;
 use App\Models\Club;
 use App\Models\ClubExternalMember;
 use App\Models\User;
+use Illuminate\Validation\ValidationException;
 
 class ClubActiveMembership
 {
+    private const REMOVAL_STATUSES = ['removal_pending', 'removal_objected'];
+
+    public static function hasPendingRemoval(Club $club, int $userId): bool
+    {
+        return $club->users()->where('users.id', $userId)->wherePivotIn('membership_status', self::REMOVAL_STATUSES)->exists()
+            || self::hasPendingExternalRemoval($club, $userId);
+    }
+
+    private static function hasPendingExternalRemoval(Club $club, int $userId): bool
+    {
+        return $club->externalMembers()->where('linked_user_id', $userId)->whereIn('membership_status', self::REMOVAL_STATUSES)->exists();
+    }
+
+    public static function assertTeamEntryAllowed(Club $club, int $userId): void
+    {
+        if (self::hasPendingRemoval($club, $userId)) {
+            throw ValidationException::withMessages(['team' => __('organization.team.membership_restricted')]);
+        }
+    }
+
+    /** Call inside the team write transaction, before changing the roster or chat. */
+    public static function prepareTeamEntry(Club $club, int $userId, bool $allowNewMembership = false): void
+    {
+        // Use the same lock as ClubMemberRemovalService, including on first enrollment.
+        $club = Club::whereKey($club->id)->lockForUpdate()->firstOrFail();
+        self::assertTeamEntryAllowed($club, $userId);
+        if ($club->users()->where('users.id', $userId)->exists()) {
+            return;
+        }
+
+        if (! $allowNewMembership) {
+            throw ValidationException::withMessages(['user_id' => __('organization.team.club_member_required')]);
+        }
+
+        abort_unless($club->canAddMembers(), 422, __('organization.team.club_member_limit_reached'));
+        $club->users()->attach($userId, [
+            'role' => 'member',
+            'roles' => ['member'],
+            'membership_status' => 'active',
+            'joined_on' => now()->toDateString(),
+        ]);
+    }
+
     public static function allows(Club $club, int|User $user, bool $allowTeamMembership = true): bool
     {
         $userId = $user instanceof User ? (int) $user->id : $user;
@@ -17,10 +61,10 @@ class ClubActiveMembership
         }
 
         $member = $club->users()->where('users.id', $userId)->first();
-        if ($member && in_array($member->pivot?->membership_status, ['removal_pending', 'removal_objected'], true)) {
+        if ($member && in_array($member->pivot?->membership_status, self::REMOVAL_STATUSES, true)) {
             return false;
         }
-        if ($club->externalMembers()->where('linked_user_id', $userId)->whereIn('membership_status', ['removal_pending', 'removal_objected'])->exists()) {
+        if (self::hasPendingExternalRemoval($club, $userId)) {
             return false;
         }
         if ($member && self::directMemberIsActive($club, $member)) {

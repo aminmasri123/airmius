@@ -30,13 +30,15 @@ final class LearningEnrollmentService
                     'started_at' => now(),
                 ],
             );
-            abort_if($source === 'self' && in_array($enrollment->status, ['cancelled', 'revoked'], true), 403, __('learning.errors.access_revoked'));
+            abort_if($source === 'self' && in_array($enrollment->status, LearningEnrollment::BLOCKED_STATUSES, true), 403, __('learning.errors.access_revoked'));
             $wasCreated = $enrollment->wasRecentlyCreated;
             $wasActive = $enrollment->status === 'active';
 
             if (! $wasActive || ! $enrollment->started_at) {
                 $enrollment->forceFill([
                     'status' => 'active',
+                    'left_at' => null,
+                    'hidden_at' => $wasActive ? $enrollment->hidden_at : null,
                     'started_at' => $enrollment->started_at ?: now(),
                 ])->save();
             }

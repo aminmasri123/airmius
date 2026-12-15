@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../core/airmius_api_client.dart';
@@ -8,7 +10,10 @@ import '../widgets/airmius_widgets.dart';
 
 /// Public recruiting directory backed by the same published club jobs as web.
 class GuestJobsCareersScreen extends StatefulWidget {
-  const GuestJobsCareersScreen({super.key});
+  const GuestJobsCareersScreen({super.key, this.clubId, this.clubName});
+
+  final int? clubId;
+  final String? clubName;
 
   @override
   State<GuestJobsCareersScreen> createState() => _GuestJobsCareersScreenState();
@@ -18,6 +23,24 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
   final TextEditingController _queryController = TextEditingController();
   Future<_RecruitingPage>? _future;
   String _type = '';
+  int _page = 1;
+  String _query = '';
+  static final _changes = ValueNotifier<int>(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _changes.addListener(_reload);
+  }
+
+  @override
+  void didUpdateWidget(GuestJobsCareersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clubId != widget.clubId) {
+      _page = 1;
+      _future = _load();
+    }
+  }
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -34,13 +57,16 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
 
   @override
   void dispose() {
+    _changes.removeListener(_reload);
     _queryController.dispose();
     super.dispose();
   }
 
   Future<_RecruitingPage> _load() async {
     final response = await _client.publicRecruitingJobs(
-      query: _queryController.text,
+      clubId: widget.clubId,
+      page: _page,
+      query: _query,
       type: _type.isEmpty ? null : _type,
     );
     final jobs = _maps(response['data'])
@@ -52,18 +78,71 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
     return _RecruitingPage(
       jobs: jobs,
       total: _integer(meta['total'], jobs.length),
+      lastPage: _integer(meta['last_page'], 1),
     );
   }
 
   Future<void> _reload() async {
     final next = _load();
-    setState(() => _future = next);
-    await next;
+    setState(() {
+      _future = next;
+    });
+    try {
+      await next;
+    } catch (_) {
+      // FutureBuilder displays the error and the retry action.
+    }
   }
 
   void _applyFilters() {
     FocusScope.of(context).unfocus();
-    setState(() => _future = _load());
+    _page = 1;
+    _query = _queryController.text;
+    _reload();
+  }
+
+  bool _withdrawing = false;
+
+  Future<void> _withdraw(_RecruitingJob job) async {
+    if (_withdrawing) return;
+    final label = t('recruitingMobile.withdraw');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(label),
+        scrollable: true,
+        content: Text('${job.title}\n\n${t("recruitingMobile.withdrawInfo")}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(t('recruitingMobile.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(label),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _withdrawing) return;
+    _withdrawing = true;
+    try {
+      await _client.withdrawRecruitingInterest(job.applicationId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('recruitingMobile.withdrawn'))),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('recruitingMobile.withdrawError'))),
+        );
+      }
+    } finally {
+      _changes.value++;
+      _withdrawing = false;
+    }
   }
 
   Future<void> _openInterest(_RecruitingJob job) async {
@@ -72,18 +151,20 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
     final isAuthenticated = user != null;
     final name = TextEditingController(text: user?.name ?? '');
     final email = TextEditingController(text: user?.email ?? '');
+    final emailFocus = FocusNode();
     final phone = TextEditingController(text: user?.phone ?? '');
     final message = TextEditingController();
     final idempotencyKey =
         'recruiting-${job.id}-${DateTime.now().microsecondsSinceEpoch}';
     var sending = false;
     var acceptedPrivacy = false;
+    var invalidEmail = false;
     final sharedProfileFields = <String>{};
     var acceptedProfileSharing = false;
     var allowInAppContact = false;
     String? error;
 
-    final submitted = await showDialog<bool>(
+    final dialog = DialogRoute<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
@@ -100,6 +181,7 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
                 const SizedBox(height: 14),
                 TextField(
                   controller: name,
+                  maxLength: 255,
                   enabled: !sending,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.name],
@@ -110,17 +192,29 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: email,
+                  maxLength: 255,
+                  focusNode: emailFocus,
                   enabled: !sending,
+                  onChanged: (_) {
+                    if (invalidEmail) {
+                      setDialogState(() => invalidEmail = false);
+                    }
+                  },
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.email],
                   decoration: InputDecoration(
                     labelText: t('recruitingMobile.email'),
+                    errorText: invalidEmail
+                        ? t('publicInterest.invalidEmail')
+                        : null,
+                    errorMaxLines: 3,
                   ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: phone,
+                  maxLength: 80,
                   enabled: !sending,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
@@ -265,8 +359,17 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
               onPressed: sending
                   ? null
                   : () async {
+                      if (!RegExp(
+                        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                      ).hasMatch(email.text.trim())) {
+                        setDialogState(() {
+                          invalidEmail = true;
+                          error = null;
+                        });
+                        emailFocus.requestFocus();
+                        return;
+                      }
                       if (name.text.trim().isEmpty ||
-                          !email.text.contains('@') ||
                           !acceptedPrivacy ||
                           (sharedProfileFields.isNotEmpty &&
                               !acceptedProfileSharing)) {
@@ -294,10 +397,30 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
                           'accepted_profile_sharing': acceptedProfileSharing,
                           'allow_in_app_contact': allowInAppContact,
                         }, idempotencyKey: idempotencyKey);
+                        _changes.value++;
                         if (dialogContext.mounted) {
                           Navigator.pop(dialogContext, true);
                         }
-                      } catch (_) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(t('recruitingMobile.sent'))),
+                          );
+                        }
+                      } catch (failure) {
+                        if (_duplicateApplication(failure)) {
+                          _changes.value++;
+                          if (dialogContext.mounted) {
+                            Navigator.pop(dialogContext);
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(t('recruitingMobile.duplicate')),
+                              ),
+                            );
+                          }
+                          return;
+                        }
                         if (dialogContext.mounted) {
                           setDialogState(() {
                             sending = false;
@@ -325,15 +448,24 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
       ),
     );
 
+    await Navigator.of(context, rootNavigator: true).push(dialog);
+    await dialog.completed;
+    emailFocus.dispose();
     name.dispose();
     email.dispose();
     phone.dispose();
     message.dispose();
+  }
 
-    if (submitted == true && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t('recruitingMobile.sent'))));
+  bool _duplicateApplication(Object failure) {
+    if (failure is! AirmiusApiException || failure.statusCode != 422) {
+      return false;
+    }
+    try {
+      final errors = _map(jsonDecode(failure.body))['errors'];
+      return errors is Map && errors.containsKey('application');
+    } on FormatException {
+      return false;
     }
   }
 
@@ -342,7 +474,11 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          t('recruitingMobile.title'),
+          t(
+            widget.clubId == null
+                ? 'recruitingMobile.title'
+                : 'clubs.memberHome.openJobs',
+          ),
           style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
@@ -388,35 +524,40 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
 
           final page = snapshot.data ?? const _RecruitingPage();
           return PageFrame(
-            title: t('recruitingMobile.title'),
-            subtitle: t('recruitingMobile.subtitle'),
+            title: widget.clubName ?? t('recruitingMobile.title'),
+            subtitle: t(
+              widget.clubId == null
+                  ? 'recruitingMobile.subtitle'
+                  : 'clubs.memberHome.openJobsPageSubtitle',
+            ),
             onRefresh: _reload,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AirmiusPanel(
-                  gradient: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Eyebrow(t('recruitingMobile.eyebrow')),
-                      const SizedBox(height: 8),
-                      Text(
-                        t('recruitingMobile.hero'),
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w900),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${page.total} ${t('recruitingMobile.results')}',
-                        style: const TextStyle(
-                          color: AirmiusColors.muted,
-                          fontWeight: FontWeight.w700,
+                if (widget.clubId == null)
+                  AirmiusPanel(
+                    gradient: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Eyebrow(t('recruitingMobile.eyebrow')),
+                        const SizedBox(height: 8),
+                        Text(
+                          t('recruitingMobile.hero'),
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w900),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          '${page.total} ${t('recruitingMobile.results')}',
+                          style: const TextStyle(
+                            color: AirmiusColors.muted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
                 const SizedBox(height: 14),
                 AirmiusPanel(
                   child: Column(
@@ -474,9 +615,42 @@ class _GuestJobsCareersScreenState extends State<GuestJobsCareersScreen> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _JobCard(
                         job: job,
-                        onInterest: () => _openInterest(job),
+                        onInterest: () => job.applicationId > 0
+                            ? _withdraw(job)
+                            : _openInterest(job),
                       ),
                     ),
+                  ),
+                if (_page > 1 || page.lastPage > 1)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).previousPageTooltip,
+                        onPressed: _page > 1
+                            ? () {
+                                _page--;
+                                _reload();
+                              }
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Text('$_page / ${page.lastPage}'),
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).nextPageTooltip,
+                        onPressed: _page < page.lastPage
+                            ? () {
+                                _page++;
+                                _reload();
+                              }
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -525,6 +699,11 @@ class _JobCard extends StatelessWidget {
       job.location,
       job.workload,
       job.employmentType,
+      if (job.endsAt != null)
+        t('clubs.memberHome.openJobDeadline').replaceFirst(
+          '{date}',
+          MaterialLocalizations.of(context).formatMediumDate(job.endsAt!),
+        ),
     ].where((value) => value.isNotEmpty).join(' • ');
 
     return AirmiusPanel(
@@ -622,11 +801,20 @@ class _JobCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          AirmiusButton(
-            label: t('recruitingMobile.interested'),
-            icon: Icons.send_outlined,
-            onPressed: onInterest,
-          ),
+          if (job.applicationId > 0) ...[
+            Text(t('recruitingPipeline.status.${job.applicationStatus}')),
+            if (!const ['hired', 'rejected'].contains(job.applicationStatus))
+              AirmiusButton(
+                label: t('recruitingMobile.withdraw'),
+                icon: Icons.undo,
+                onPressed: onInterest,
+              ),
+          ] else
+            AirmiusButton(
+              label: t('recruitingMobile.interested'),
+              icon: Icons.send_outlined,
+              onPressed: onInterest,
+            ),
         ],
       ),
     );
@@ -634,15 +822,23 @@ class _JobCard extends StatelessWidget {
 }
 
 class _RecruitingPage {
-  const _RecruitingPage({this.jobs = const [], this.total = 0});
+  const _RecruitingPage({
+    this.jobs = const [],
+    this.total = 0,
+    this.lastPage = 1,
+  });
 
   final List<_RecruitingJob> jobs;
   final int total;
+  final int lastPage;
 }
 
 class _RecruitingJob {
   const _RecruitingJob({
     required this.id,
+    required this.endsAt,
+    required this.applicationId,
+    required this.applicationStatus,
     required this.title,
     required this.type,
     required this.membersOnly,
@@ -657,6 +853,9 @@ class _RecruitingJob {
   });
 
   final int id;
+  final DateTime? endsAt;
+  final int applicationId;
+  final String applicationStatus;
   final String title;
   final String type;
   final bool membersOnly;
@@ -674,6 +873,9 @@ class _RecruitingJob {
     final sport = _map(json['sport']);
     return _RecruitingJob(
       id: _integer(json['id']),
+      endsAt: DateTime.tryParse(_text(json['ends_at'])),
+      applicationId: _integer(json['application_id']),
+      applicationStatus: _text(json['application_status']),
       title: _text(json['title']),
       type: _text(json['type']),
       membersOnly: json['audience'] == 'members',

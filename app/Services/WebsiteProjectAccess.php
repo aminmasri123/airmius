@@ -47,6 +47,11 @@ class WebsiteProjectAccess
             && in_array($project->status, ['draft', 'new', 'contacted', 'quoted'], true);
     }
 
+    public function manageDraftFiles(User $user, WebsiteRequest $project): bool
+    {
+        return $project->status === 'draft' && $this->edit($user, $project);
+    }
+
     public function withdraw(User $user, WebsiteRequest $project): bool
     {
         return $this->participant($user, $project) && ! $project->withdrawn_at && ! in_array($project->status, ['done', 'cancelled'], true);

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Sponsor;
 use App\Models\SponsorActivityLog;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class SponsorProfileReviewService
@@ -64,14 +65,36 @@ class SponsorProfileReviewService
             })->values()->all();
     }
 
+    public function ensureIndependentReviewer(Sponsor $sponsor, User $reviewer): void
+    {
+        if ((int) $sponsor->owner_user_id === (int) $reviewer->id) {
+            throw ValidationException::withMessages(['decision' => 'Das eigene Sponsorprofil kann nicht selbst freigegeben werden.']);
+        }
+    }
+
     public function decide(Sponsor $sponsor, User $reviewer, string $decision, ?string $note): Sponsor
+    {
+        // Reject self-review before lookup and re-check the current owner under lock.
+        $this->ensureIndependentReviewer($sponsor, $reviewer);
+        $result = DB::transaction(function () use ($sponsor, $reviewer, $decision, $note) {
+            $locked = Sponsor::query()->lockForUpdate()->findOrFail($sponsor->id);
+            if ($this->snapshot($locked) !== $this->snapshot($sponsor)) {
+                abort(409);
+            }
+
+            return $this->recordDecision($locked, $reviewer, $decision, $note);
+        });
+        $this->notifier->reviewDecided($result);
+
+        return $result;
+    }
+
+    private function recordDecision(Sponsor $sponsor, User $reviewer, string $decision, ?string $note): Sponsor
     {
         if ($sponsor->verification_status !== 'pending_review') {
             throw ValidationException::withMessages(['decision' => 'Dieses Profil wartet nicht auf eine Prüfung.']);
         }
-        if ((int) $sponsor->owner_user_id === (int) $reviewer->id) {
-            throw ValidationException::withMessages(['decision' => 'Das eigene Sponsorprofil kann nicht selbst freigegeben werden.']);
-        }
+        $this->ensureIndependentReviewer($sponsor, $reviewer);
         if ($decision === 'rejected' && blank($note)) {
             throw ValidationException::withMessages(['note' => 'Bitte begründe die Ablehnung.']);
         }
@@ -89,7 +112,6 @@ class SponsorProfileReviewService
             'decision' => $decision,
             'note' => $note,
         ]);
-        $this->notifier->reviewDecided($sponsor);
 
         return $sponsor->fresh();
     }

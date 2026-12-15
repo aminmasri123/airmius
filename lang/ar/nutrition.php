@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'water_source' => [
+        'automatic' => 'حسب الوزن والتدريب',
+        'manual' => 'محدد يدويًا',
+    ],
     'notifications' => [
         'water_title' => 'وقت استراحة للشرب',
         'water_body' => 'هل ترغب في شرب شيء أو تسجيل مشروب؟',

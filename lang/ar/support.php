@@ -38,6 +38,7 @@ return [
         'reply_created' => 'تم إرسال الرد.',
         'closed' => 'هذه التذكرة مغلقة ولا يمكن الرد عليها.',
         'safety_club_required' => 'يرجى اختيار النادي المعني لإرسال بلاغ أمان سري.',
+        'safety_no_reply' => 'لا يمكن الرد على هذا البلاغ داخل التطبيق.',
     ],
     'notifications' => [
         'updated_title' => 'تم تحديث تذكرة الدعم',
@@ -162,6 +163,7 @@ return [
         'sla_met' => 'تم الالتزام بـ SLA',
         'error_generic' => 'تعذر إكمال الإجراء.',
         'error_validation' => 'يرجى مراجعة الحقول المحددة.',
+        'character_range' => 'أدخل ما بين :min و:max حرفًا.',
     ],
     'tenant' => ['unknown' => 'نادٍ بلا اسم'],
 ];

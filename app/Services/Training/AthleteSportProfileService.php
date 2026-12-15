@@ -96,7 +96,11 @@ class AthleteSportProfileService
             [
                 'status' => $data['status'] ?? 'active',
                 'experience_level' => $data['experience_level'] ?? 'beginner',
-                'visibility' => $data['visibility'] ?? 'private',
+                // Older clients always submit an explicit visibility. New forms distinguish
+                // a deliberate change from a stale value loaded before a web privacy edit.
+                ...(($data['change_visibility'] ?? true)
+                    ? ['visibility' => $data['visibility'] ?? 'private']
+                    : ($existing ? [] : ['visibility' => 'private'])),
                 'performance_metrics' => $metrics,
                 'performance_visibility' => $visibility,
                 'sport_participation' => array_key_exists('participation', $data)

@@ -10,6 +10,7 @@ use App\Models\TeamJoinRequest;
 use App\Models\User;
 use App\Services\ClubOnboardingService;
 use App\Services\PlanFeatureService;
+use App\Support\BillingOverview;
 use App\Support\ClubPermissions;
 use App\Support\ClubRoles;
 use App\Support\Roles;
@@ -133,7 +134,7 @@ class ClubCockpitController extends Controller
             ->pluck('id');
         $openInvoices = Invoice::query()
             ->where('club_id', $club->id)
-            ->whereNotIn('status', ['paid', 'cancelled', 'void'])
+            ->whereIn('status', BillingOverview::OPEN_STATUSES)
             ->get(['id', 'amount', 'status', 'due_date']);
         $openInvoices->loadSum('settledPayments', 'amount');
         $overdueInvoices = $openInvoices
@@ -147,14 +148,15 @@ class ClubCockpitController extends Controller
         $pendingMembershipRequests = $club->membershipRequests()
             ->where('status', 'pending')
             ->count();
-        $upcomingEvents = Event::query()
+        $eventQuery = Event::query()
             ->where('status', 'scheduled')
             ->where('start_time', '>=', now())
             ->where(function ($query) use ($club, $teamIds) {
                 $query->where('club_id', $club->id)
                     ->when($teamIds->isNotEmpty(), fn ($query) => $query->orWhereIn('team_id', $teamIds));
-            })
-            ->orderBy('start_time')
+            });
+        $upcomingCount = $eventQuery->count();
+        $upcomingEvents = $eventQuery->orderBy('start_time')
             ->limit(3)
             ->get(['id', 'title', 'type', 'start_time', 'location_name', 'location_city']);
         $storageBytes = (int) $club->files()->sum('size');
@@ -186,6 +188,9 @@ class ClubCockpitController extends Controller
         return [
             'id' => $club->id,
             'can_delete' => (int) $club->owner_id === (int) request()->user()->id,
+            'can_manage_members' => ClubPermissions::allows($club, request()->user(), ClubPermissions::MEMBERS_MANAGE),
+            'can_add_member' => ClubPermissions::allows($club, request()->user(), ClubPermissions::MEMBERS_EDIT)
+                && ($capabilities['external_members'] || $capabilities['member_invitations']),
             'can_view_finance' => ClubPermissions::allowsAnyScope($club, request()->user(), ClubPermissions::FINANCE_VIEW),
             'can_manage_candidates' => ClubPermissions::editableBy($club, request()->user())
                 || ClubPermissions::allows($club, request()->user(), ClubPermissions::MEMBERS_MANAGE),
@@ -220,7 +225,7 @@ class ClubCockpitController extends Controller
                 'overdue_invoice_count' => $overdueInvoices->count(),
                 'pending_requests' => $pendingMembershipRequests + $pendingTeamRequests,
                 'sepa_missing' => $sepaMissing,
-                'upcoming_events' => $upcomingEvents->count(),
+                'upcoming_events' => $upcomingCount,
             ],
             'upcoming_events' => $upcomingEvents->map(fn (Event $event) => [
                 'id' => $event->id,
@@ -229,7 +234,7 @@ class ClubCockpitController extends Controller
                 'start_time' => $event->start_time,
                 'location' => trim(collect([$event->location_name, $event->location_city])->filter()->implode(', ')),
             ])->values(),
-            'actions' => $this->actions($club, $pendingMembershipRequests, $pendingTeamRequests, $openInvoices->count(), $sepaMissing, $upcomingEvents->count()),
+            'actions' => $this->actions($club, $pendingMembershipRequests, $pendingTeamRequests, $openInvoices->count(), $sepaMissing, $upcomingCount),
         ];
     }
 
@@ -331,31 +336,31 @@ class ClubCockpitController extends Controller
             [
                 'key' => 'requests',
                 'count' => $membershipRequests + $teamRequests,
-                'href' => route('auth.club-memberships.index'),
+                'href' => route('auth.club-memberships.index', ['club_id' => $club->id, 'tab' => 'requests']),
                 'icon' => 'las la-user-check',
             ],
             [
                 'key' => 'billing',
                 'count' => $openInvoices,
-                'href' => route('auth.club-memberships.index'),
+                'href' => route('auth.club-memberships.index', ['club_id' => $club->id, 'tab' => 'invoices']),
                 'icon' => 'las la-file-invoice-dollar',
             ],
             [
                 'key' => 'sepa',
                 'count' => $sepaMissing,
-                'href' => route('auth.club-memberships.index'),
+                'href' => route('auth.club-memberships.index', ['club_id' => $club->id, 'tab' => 'members']),
                 'icon' => 'las la-university',
             ],
             [
                 'key' => 'structure',
                 'count' => (int) $club->teams_count,
-                'href' => route('auth.teams.index'),
+                'href' => route('auth.teams.index', ['club_id' => $club->id]),
                 'icon' => 'las la-sitemap',
             ],
             [
                 'key' => 'events',
                 'count' => $upcomingEvents,
-                'href' => route('auth.events.index'),
+                'href' => route('auth.club-cockpit.index', ['club_id' => $club->id, 'panel' => 'calendar']),
                 'icon' => 'las la-calendar-check',
             ],
         ];

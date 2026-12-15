@@ -50,7 +50,9 @@ class _ClubJobsScreenState extends State<ClubJobsScreen> {
 
   Future<void> _reload() async {
     final next = _load();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     await next;
   }
 
@@ -402,7 +404,8 @@ class _ClubJobFormScreenState extends State<ClubJobFormScreen> {
                     ],
                     onChanged: _saving
                         ? null
-                        : (value) => setState(() => _audience = value ?? 'public'),
+                        : (value) =>
+                              setState(() => _audience = value ?? 'public'),
                   ),
                   const SizedBox(height: 12),
                   TextField(

@@ -1,10 +1,14 @@
 # AIRMIUS DSGVO-Prozess MVP
 
-Stand: 2026-09-26
+Stand 15.12.2026
 
 Diese Datei beschreibt die technische Umsetzung der Betroffenenrechte im MVP. Sie ersetzt keine anwaltliche Pruefung.
 
 ## Export / Auskunft
+
+Der Export enthält das Ernährungstagebuch nur bei einmaliger Auswahl „Ernährungstagebuch einbeziehen“ und genau `?include_nutrition=1`. Web liefert `nutrition.entries`, die API `data.nutrition.entries`. Ohne Auswahl fehlt dieser Abschnitt. Nur aktive Einträge des angemeldeten Kontos werden nach Tag und Eintragsreihenfolge ausgegeben. Enthalten sind Datum, Titel, Art, Kalorien, Makronährstoffe, Ballaststoffe, Zucker, Wassermenge, Trainingsbezug, Notizen sowie Name und Menge der Zutaten. Interne Schlüssel, Übermittlungsdaten und zusätzliche Zutatenmetadaten bleiben außen vor.
+
+Die Antworten haben `Cache-Control: private, no-store`. Die Datei kann persönliche Angaben enthalten. Beim Abmelden schließt die App eine offene Vorschau. Schon gespeicherte Dateien und Kopien bleiben auf dem Gerät. [Prüfung vom 15.12.2026](qa/nutrition-server-r37.md).
 
 - Web: `GET /settings/privacy/export` (`auth.settings.privacy.export`)
 - API: `GET /api/v1/privacy/export` (`api.v1.privacy.export`)

@@ -10,6 +10,7 @@ import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import 'line-awesome/dist/line-awesome/css/line-awesome.min.css';
 
 import { useTheme } from './services/useTheme';
+import { readLocalPreference, writeLocalPreference } from './services/localPreferences';
 import { activateApplicationLocale, registerLocaleActivator } from './services/localeRuntime';
 import { createI18n } from 'vue-i18n';
 
@@ -442,11 +443,9 @@ const installAutoTranslation = (root, i18n) => {
     return run;
 };
 
-window.addEventListener('storage', (event) => {
-    if (event.key === 'logout') {
-        window.location.href = route('welcome');
-    }
-});
+// Inertia reads remembered state before setup. A full document load must
+// always start from the newly authorized Laravel response.
+if (window.history.state?.page) window.history.replaceState(null, '');
 
 createInertiaApp({
     title: (title) => {
@@ -463,15 +462,14 @@ createInertiaApp({
     resolve: (name) => resolvePageComponent(`./Pages/${name}.vue`, import.meta.glob('./Pages/**/*.vue')),
     async setup({ el, App, props, plugin }) {
         // Theme früh laden
-        const theme = localStorage.getItem('theme')
-        || props.initialPage.props.auth?.user?.theme
-        || 'air';
+        const initialUser = props.initialPage.props.auth?.user
+        const theme = initialUser ? initialUser.theme || 'air' : readLocalPreference('theme') || 'air'
 
         const { initTheme } = useTheme()
         initTheme(theme)
 
         // i18n erst HIER erstellen, damit 'props' verfügbar ist
-        const initialLocale = normalizeLocale(props.initialPage.props.locale || localStorage.getItem('lang') || 'de');
+        const initialLocale = normalizeLocale(props.initialPage.props.locale || readLocalPreference('lang') || 'de');
 
         const i18n = createI18n({
             legacy: false,
@@ -484,7 +482,7 @@ createInertiaApp({
         const activeInitialLocale = await loadLocaleMessages(i18n, initialLocale);
 
         i18n.global.locale.value = activeInitialLocale;
-        localStorage.setItem('lang', activeInitialLocale);
+        writeLocalPreference('lang', activeInitialLocale);
         applyDocumentLocale(activeInitialLocale);
         const runAutoTranslation = installAutoTranslation(el, i18n);
         let localeActivationSequence = 0;
@@ -532,7 +530,7 @@ createInertiaApp({
                 }
 
                 i18n.global.locale.value = loadedLocale;
-                localStorage.setItem('lang', loadedLocale);
+                writeLocalPreference('lang', loadedLocale);
                 applyDocumentLocale(loadedLocale);
                 runAutoTranslation();
                 scheduleAutoLocale(loadedLocale, sequence);
@@ -553,6 +551,10 @@ createInertiaApp({
 
         router.on('success', (event) => {
             const locale = event.detail.page.props.locale;
+            const account = event.detail.page.props.auth?.user
+            if (account && document.documentElement.dataset.theme !== (account.theme || 'air')) {
+                initTheme(account.theme || 'air')
+            }
 
             if (typeof locale === 'string' && locale.trim() !== '') {
                 void activateApplicationLocale(locale);

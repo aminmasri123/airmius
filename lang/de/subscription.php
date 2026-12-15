@@ -17,6 +17,7 @@ return [
         'portal_unavailable' => 'Provider-Portal ist für dieses Abo nicht verfügbar.',
         'portal_request_failed' => 'Das Provider-Portal konnte aktuell nicht gestartet werden.',
         'portal_start_failed' => 'Das Provider-Portal konnte nicht gestartet werden.',
+        'confirmation_failed' => 'Die Bestätigung von :provider fehlt noch. Prüfe deinen Abo-Status später erneut, bevor du noch einmal bezahlst.',
         'paypal_confirmation_failed' => 'PayPal konnte das Abo gerade nicht final bestätigen. Bitte versuche es erneut oder prüfe später deine Abos.',
     ],
     'validation' => [
@@ -36,6 +37,8 @@ return [
         'paypal_product_failed' => 'Das PayPal-Produkt konnte nicht erstellt werden.',
         'paypal_token_failed' => 'Das PayPal-Token konnte nicht erzeugt werden.',
         'coupon_invalid' => 'Der Rabattcode ist ungültig oder abgelaufen.',
+        'coupon_unavailable' => 'Dieser Rabattcode ist derzeit nicht verfügbar.',
+        'payment_not_open' => 'Diese Zahlung ist nicht mehr offen.',
         'security_origin' => 'Checkout konnte aus Sicherheitsgründen nicht gestartet werden.',
         'resume_unavailable' => 'Nur eine vorgemerkte, noch nicht wirksame Kündigung kann zurückgenommen werden. Bitte wähle andernfalls einen neuen Plan.',
     ],

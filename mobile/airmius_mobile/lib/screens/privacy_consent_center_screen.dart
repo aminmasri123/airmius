@@ -13,18 +13,44 @@ import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
 import 'privacy_data_erasure_sheet.dart';
+import 'privacy_withdraw_dialog.dart';
 import 'sport_integrations_screen.dart';
 
-class PrivacyConsentCenterScreen extends StatefulWidget {
+class PrivacyConsentCenterScreen extends StatelessWidget {
   const PrivacyConsentCenterScreen({super.key});
 
   @override
-  State<PrivacyConsentCenterScreen> createState() =>
-      _PrivacyConsentCenterScreenState();
+  Widget build(BuildContext context) {
+    final services = AirmiusServicesScope.of(context);
+    return ListenableBuilder(
+      listenable: services.authState,
+      builder: (context, _) {
+        final session = services.authState.session;
+        return _SessionPrivacyCenter(
+          key: ObjectKey(session ?? services.authState),
+          client: services.clientForSession(session),
+          isCurrent: () => identical(services.authState.session, session),
+        );
+      },
+    );
+  }
 }
 
-class _PrivacyConsentCenterScreenState
-    extends State<PrivacyConsentCenterScreen> {
+class _SessionPrivacyCenter extends StatefulWidget {
+  const _SessionPrivacyCenter({
+    required super.key,
+    required this.client,
+    required this.isCurrent,
+  });
+
+  final AirmiusApiClient client;
+  final bool Function() isCurrent;
+
+  @override
+  State<_SessionPrivacyCenter> createState() => _SessionPrivacyCenterState();
+}
+
+class _SessionPrivacyCenterState extends State<_SessionPrivacyCenter> {
   Future<_PrivacyBundle>? _future;
   bool _busy = false;
   String _defaultPostVisibility = 'public';
@@ -34,11 +60,9 @@ class _PrivacyConsentCenterScreenState
   bool _adsPersonalization = false;
   bool _adsMeasurement = false;
   bool _productAnalytics = false;
+  bool _includeNutrition = false;
 
-  AirmiusApiClient get _client {
-    final services = AirmiusServicesScope.of(context);
-    return services.clientForSession(services.authState.session);
-  }
+  AirmiusApiClient get _client => widget.client;
 
   @override
   void didChangeDependencies() {
@@ -60,6 +84,7 @@ class _PrivacyConsentCenterScreenState
 
   void _reload() {
     setState(() {
+      _includeNutrition = false;
       _future = _load();
     });
   }
@@ -163,9 +188,17 @@ class _PrivacyConsentCenterScreenState
               _PrivacyDropdown(
                 label: t('feed.defaultVisibility'),
                 value: _defaultPostVisibility,
-                values: const ['public', 'friends', 'private', 'organization', 'team'],
-                labelFor: (value) => t(value == 'organization' ? 'feed.club' : 'feed.$value'),
-                onChanged: (value) => setState(() => _defaultPostVisibility = value),
+                values: const [
+                  'public',
+                  'friends',
+                  'private',
+                  'organization',
+                  'team',
+                ],
+                labelFor: (value) =>
+                    t(value == 'organization' ? 'feed.club' : 'feed.$value'),
+                onChanged: (value) =>
+                    setState(() => _defaultPostVisibility = value),
               ),
               const SizedBox(height: 12),
               ProfileVisibilityField(
@@ -276,13 +309,8 @@ class _PrivacyConsentCenterScreenState
                     label: t('privacy.withdrawAll'),
                     icon: Icons.do_not_disturb_alt_outlined,
                     danger: true,
-                    onPressed:
-                        _busy ||
-                            (!_adsPersonalization &&
-                                !_adsMeasurement &&
-                                !_productAnalytics)
-                        ? null
-                        : _withdrawAll,
+                    // Recruiting shares can remain active with all three switches off.
+                    onPressed: _busy ? null : _withdrawAll,
                   ),
                 ],
               ),
@@ -383,6 +411,18 @@ class _PrivacyConsentCenterScreenState
                 ),
               ),
               const SizedBox(height: 14),
+              CheckboxListTile(
+                title: Text(t('privacy.includeNutrition')),
+                subtitle: Text(t('privacy.includeNutritionHint')),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                value: _includeNutrition,
+                onChanged: _busy
+                    ? null
+                    : (value) =>
+                          setState(() => _includeNutrition = value == true),
+              ),
+              const SizedBox(height: 8),
               _PrivacyAction(
                 icon: Icons.download_outlined,
                 title: t('privacy.export'),
@@ -438,49 +478,35 @@ class _PrivacyConsentCenterScreenState
 
   Future<void> _save(_PrivacyBundle bundle) async {
     final t = AirmiusScope.of(context).t;
-    final withdrawn = <String>[
-      if (bundle.adsPersonalization && !_adsPersonalization)
-        'ads_personalization',
-      if (bundle.adsMeasurement && !_adsMeasurement) 'ads_measurement',
-      if (bundle.productAnalytics && !_productAnalytics) 'product_analytics',
-    ];
     await _run(() async {
-      await _client.updateSettings({
-        'country': bundle.country,
-        'default_post_visibility': _defaultPostVisibility,
-        'profile_visibility': _profileVisibility,
-        'direct_message_privacy': _directMessagePrivacy,
-        'friend_request_privacy': _friendRequestPrivacy,
-        'ads_personalization_consent': _adsPersonalization,
-        'ads_measurement_consent': _adsMeasurement,
-        'product_analytics_consent': _productAnalytics,
-      });
-      if (withdrawn.isNotEmpty) {
-        await _client.withdrawPrivacyConsents(withdrawn);
-      }
+      final changes = <String, dynamic>{
+        if (_defaultPostVisibility != bundle.defaultPostVisibility)
+          'default_post_visibility': _defaultPostVisibility,
+        if (_profileVisibility != bundle.profileVisibility)
+          'profile_visibility': _profileVisibility,
+        if (_directMessagePrivacy != bundle.directMessagePrivacy)
+          'direct_message_privacy': _directMessagePrivacy,
+        if (_friendRequestPrivacy != bundle.friendRequestPrivacy)
+          'friend_request_privacy': _friendRequestPrivacy,
+        if (_adsPersonalization != bundle.adsPersonalization)
+          'ads_personalization_consent': _adsPersonalization,
+        if (_adsMeasurement != bundle.adsMeasurement)
+          'ads_measurement_consent': _adsMeasurement,
+        if (_productAnalytics != bundle.productAnalytics)
+          'product_analytics_consent': _productAnalytics,
+      };
+      // The settings transaction records the selected withdrawals as it saves.
+      if (changes.isNotEmpty) await _client.updateSettings(changes);
     }, success: t('privacy.saved'));
   }
 
   Future<void> _withdrawAll() async {
     final t = AirmiusScope.of(context).t;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t('privacy.withdrawTitle')),
-        content: Text(t('privacy.withdrawConfirm')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(t('privacy.withdraw')),
-          ),
-        ],
-      ),
+    final confirmed = await showPrivacyWithdrawDialog(
+      context,
+      auth: AirmiusServicesScope.of(context).authState,
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || !widget.isCurrent()) return;
     await _run(() async {
       await _client.withdrawPrivacyConsents(const ['all']);
       _adsPersonalization = false;
@@ -490,11 +516,20 @@ class _PrivacyConsentCenterScreenState
   }
 
   Future<void> _exportData() async {
+    if (_busy || !widget.isCurrent()) return;
     final t = AirmiusScope.of(context).t;
-    setState(() => _busy = true);
+    final includeNutrition = _includeNutrition;
+    setState(() {
+      _busy = true;
+      _includeNutrition = false;
+    });
     try {
-      final response = await _client.privacyExport();
-      final export = response['data'] ?? response;
+      final response = await _client.privacyExport(
+        includeNutrition: includeNutrition,
+      );
+      if (!mounted || !widget.isCurrent()) return;
+      final export = {..._privacyMap(response['data'] ?? response)};
+      if (!includeNutrition) export.remove('nutrition');
       final formatted = const JsonEncoder.withIndent('  ').convert(export);
       try {
         final date = DateTime.now().toIso8601String().split('T').first;
@@ -505,23 +540,30 @@ class _PrivacyConsentCenterScreenState
           allowedExtensions: const ['json'],
           bytes: Uint8List.fromList(utf8.encode(formatted)),
         );
-        if (!mounted || path == null) return;
+        if (!mounted || !widget.isCurrent() || path == null) return;
         _toast(t('privacy.exportSaved'));
       } catch (_) {
-        if (!mounted) return;
+        if (!mounted || !widget.isCurrent()) return;
         await _showExportFallback(formatted);
       }
     } catch (error) {
-      if (mounted) _toast(_errorMessage(error));
+      if (mounted && widget.isCurrent()) _toast(_errorMessage(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _showExportFallback(String formatted) {
+  Future<void> _showExportFallback(String formatted) async {
     final t = AirmiusScope.of(context).t;
-    return showModalBottomSheet<void>(
-      context: context,
+    final auth = AirmiusServicesScope.of(context).authState;
+    final navigator = Navigator.of(context);
+    final isCurrent = widget.isCurrent;
+    final route = ModalBottomSheetRoute<void>(
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      ),
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -547,8 +589,14 @@ class _PrivacyConsentCenterScreenState
                 label: t('privacy.copyExport'),
                 icon: Icons.copy_all_outlined,
                 onPressed: () async {
+                  if (!mounted || !isCurrent()) return;
                   await Clipboard.setData(ClipboardData(text: formatted));
-                  if (!context.mounted) return;
+                  if (!mounted ||
+                      !context.mounted ||
+                      !isCurrent() ||
+                      ModalRoute.of(context)?.isCurrent != true) {
+                    return;
+                  }
                   Navigator.pop(context);
                   _toast(t('privacy.copied'));
                 },
@@ -558,6 +606,16 @@ class _PrivacyConsentCenterScreenState
         ),
       ),
     );
+    void closeOnSessionChange() {
+      if (!isCurrent() && route.isActive) navigator.removeRoute(route);
+    }
+
+    auth.addListener(closeOnSessionChange);
+    try {
+      await navigator.push(route);
+    } finally {
+      auth.removeListener(closeOnSessionChange);
+    }
   }
 
   Future<void> _correctData(_PrivacyBundle bundle) async {
@@ -567,7 +625,7 @@ class _PrivacyConsentCenterScreenState
     final authState = AirmiusServicesScope.of(context).authState;
     await _run(() async {
       await _client.correctPrivacy(payload);
-      await authState.refreshUser();
+      if (mounted && widget.isCurrent()) await authState.refreshUser();
     }, success: t('privacy.corrected'));
   }
 
@@ -717,14 +775,15 @@ class _PrivacyConsentCenterScreenState
     Future<void> Function() action, {
     required String success,
   }) async {
+    if (_busy || !widget.isCurrent()) return;
     setState(() => _busy = true);
     try {
       await action();
-      if (!mounted) return;
+      if (!mounted || !widget.isCurrent()) return;
       _toast(success);
       _reload();
     } catch (error) {
-      if (mounted) _toast(_errorMessage(error));
+      if (mounted && widget.isCurrent()) _toast(_errorMessage(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -804,8 +863,13 @@ class _PrivacyBundle {
       city: _privacyText(address['city'] ?? user['city']),
       postalCode: _privacyText(address['postal_code'] ?? user['postal_code']),
       street: _privacyText(address['street'] ?? user['street']),
-      houseNumber: _privacyText(address['house_number'] ?? user['house_number']),
-      defaultPostVisibility: _privacyText(privacy['default_post_visibility'], fallback: 'public'),
+      houseNumber: _privacyText(
+        address['house_number'] ?? user['house_number'],
+      ),
+      defaultPostVisibility: _privacyText(
+        privacy['default_post_visibility'],
+        fallback: 'public',
+      ),
       profileVisibility: _privacyText(
         privacy['profile_visibility'],
         fallback: 'public',

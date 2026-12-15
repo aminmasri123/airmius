@@ -6,6 +6,7 @@ import 'package:airmius/core/airmius_services_scope.dart';
 import 'package:airmius/screens/carpool_center_screen.dart';
 import 'package:airmius/screens/carpool_ride_screen.dart';
 import 'package:airmius/widgets/ride_pricing.dart';
+import 'package:airmius/widgets/airmius_widgets.dart';
 import 'package:airmius/core/ride_currency_catalog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +20,9 @@ class PricingTransport implements AirmiusApiTransport {
       'is_driver': false,
       'is_joined': changed,
       'can_join': !changed,
-      'departure_time': '2027-02-01T10:00:00Z',
+      'departure_time': DateTime.now()
+          .add(const Duration(days: 1))
+          .toIso8601String(),
       'driver': {'id': 1, 'name': 'Fahrer'},
       'available_seats': 2,
       'participants_count': 1,
@@ -112,6 +115,42 @@ Future<void> mount(
 }
 
 void main() {
+  testWidgets('full ride in the list allows rejection but no approval', (
+    tester,
+  ) async {
+    final transport = PricingTransport();
+    transport.ride.addAll({
+      'is_driver': true,
+      'is_joined': true,
+      'can_join': false,
+      'available_seats': 0,
+      'participants_count': 3,
+      'pending_requests': [
+        {'id': 9, 'name': 'Sportlerin'},
+      ],
+    });
+    await mount(tester, const CarpoolCenterScreen(), transport);
+    final card = find.text('Kenitra → Saragossa');
+    await tester.scrollUntilVisible(
+      card,
+      350,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Annehmen'));
+    await tester.pumpAndSettle();
+    AirmiusButton button(String label) =>
+        tester.widget<AirmiusButton>(find.widgetWithText(AirmiusButton, label));
+    expect(button('Annehmen').onPressed, isNull);
+    expect(button('Ablehnen').onPressed, isNotNull);
+    expect(find.text('Diese Fahrt ist bereits voll.'), findsOneWidget);
+    expect(transport.calls.where((r) => r.method == 'POST'), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final mode in ['free', 'contribution']) {
     testWidgets(
       'request shows $mode terms and requires explicit acknowledgement',
@@ -163,45 +202,68 @@ void main() {
     );
   }
 
-  testWidgets(
-    'accepted passenger reviews old and new costs and confirms the current version',
-    (tester) async {
-      final transport = PricingTransport(changed: true);
-      await mount(tester, const CarpoolRideScreen(rideId: 12), transport);
-      expect(find.textContaining('EUR'), findsOneWidget);
-      expect(find.textContaining('MAD'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Neue Konditionen bestätigen'),
-        350,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Neue Konditionen bestätigen'));
-      await tester.pumpAndSettle();
-      final dialog = find.byType(AlertDialog);
-      final confirm = find.descendant(
-        of: dialog,
-        matching: find.byType(FilledButton),
-      );
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
-      final checkbox = find.descendant(
-        of: dialog,
-        matching: find.byType(Checkbox),
-      );
-      await tester.ensureVisible(checkbox);
-      await tester.pumpAndSettle();
-      await tester.tap(checkbox);
-      await tester.pumpAndSettle();
-      await tester.tap(confirm);
-      await tester.pumpAndSettle();
-      final request = transport.calls.firstWhere(
-        (r) => r.path.endsWith('/price/confirm'),
-      );
-      expect(request.body, {'price_version': 2, 'price_acknowledged': true});
-      expect(find.textContaining('EUR'), findsNothing);
-      expect(find.text('Neue Konditionen bestätigen'), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  for (final sameCurrency in [false, true]) {
+    testWidgets(
+      sameCurrency
+          ? 'T43-01 a reserved seat changes from EUR 5 to EUR 7 without triggering a payment'
+          : 'accepted passenger reviews old and new costs and confirms the current version',
+      (tester) async {
+        final transport = PricingTransport(changed: true);
+        if (sameCurrency) {
+          transport.ride['pricing'].addAll({
+            'amount': '7.00',
+            'amount_minor': 700,
+            'currency': 'EUR',
+          });
+          transport.ride['pricing']['agreed'].addAll({
+            'amount': '5.00',
+            'amount_minor': 500,
+          });
+        }
+        await mount(tester, const CarpoolRideScreen(rideId: 12), transport);
+        final previous = find.textContaining(sameCurrency ? '5,00' : 'EUR');
+        final next = find.textContaining(sameCurrency ? '7,00' : 'MAD');
+        expect(previous, findsOneWidget);
+        expect(next, findsOneWidget);
+        expect(
+          find.textContaining('Keine Zahlung über Airmius.'),
+          findsOneWidget,
+        );
+        await tester.scrollUntilVisible(
+          find.text('Neue Konditionen bestätigen'),
+          350,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Neue Konditionen bestätigen'));
+        await tester.pumpAndSettle();
+        final dialog = find.byType(AlertDialog);
+        final confirm = find.descendant(
+          of: dialog,
+          matching: find.byType(FilledButton),
+        );
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+        final checkbox = find.descendant(
+          of: dialog,
+          matching: find.byType(Checkbox),
+        );
+        await tester.ensureVisible(checkbox);
+        await tester.pumpAndSettle();
+        await tester.tap(checkbox);
+        await tester.pumpAndSettle();
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
+        final request = transport.calls.firstWhere(
+          (r) => r.path.endsWith('/price/confirm'),
+        );
+        expect(request.body, {'price_version': 2, 'price_acknowledged': true});
+        expect(transport.calls.where((r) => r.method == 'POST'), [request]);
+        expect(previous, findsNothing);
+        expect(next, findsOneWidget);
+        expect(find.text('Neue Konditionen bestätigen'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('declining changed costs withdraws participation', (
     tester,

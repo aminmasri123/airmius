@@ -31,6 +31,20 @@ const locationError = ref(false)
 const filterSport = ref(props.filters?.sport_id || '')
 const filterRadius = ref(props.filters?.radius_km || 25)
 const filterSkill = ref(props.filters?.skill_level || '')
+const localDate = (value, dayOffset = 0) => {
+    if (!value) return ''
+    const date = new Date(value)
+    date.setDate(date.getDate() + dayOffset)
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+}
+const filterStart = ref(localDate(props.filters?.starts_from))
+const filterEnd = ref(localDate(props.filters?.starts_before, -1))
+const midnight = (value, nextDay = false) => {
+    if (!value) return undefined
+    const date = new Date(value + 'T00:00:00')
+    if (nextDay) date.setDate(date.getDate() + 1)
+    return date.toISOString()
+}
 const form = useForm({
     mode: tab.value,
     sport_id: '',
@@ -103,31 +117,26 @@ const formatLocation = (matching) => {
     return [locationName, address, cityAndCountry].filter(Boolean).join(' · ')
         || t('sport_matching.common.location_open')
 }
-const switchTab = (mode) => {
-    tab.value = mode
-    form.mode = mode
-    router.get(route('auth.sport-matching.index'), { mode, location: filterLocation.value, postal_code: filterPostalCode.value, sport_id: filterSport.value, ...searchCoordinates(), skill_level: filterSkill.value, view: view.value }, { preserveState: true })
-}
-const search = () => router.get(route('auth.sport-matching.index'), {
+const searchFilters = () => ({
     mode: tab.value,
     location: filterLocation.value || undefined,
     postal_code: filterPostalCode.value || undefined,
     sport_id: filterSport.value || undefined,
     ...searchCoordinates(),
     skill_level: filterSkill.value || undefined,
+    starts_from: midnight(filterStart.value),
+    starts_before: midnight(filterEnd.value, true),
     view: view.value,
-}, { preserveState: true })
+})
+const search = () => router.get(route('auth.sport-matching.index'), searchFilters(), { preserveState: true })
+const switchTab = (mode) => {
+    tab.value = mode
+    form.mode = mode
+    search()
+}
 const switchView = (nextView) => {
     view.value = nextView
-    router.get(route('auth.sport-matching.index'), {
-        mode: tab.value,
-        location: filterLocation.value || undefined,
-        postal_code: filterPostalCode.value || undefined,
-        sport_id: filterSport.value || undefined,
-        ...searchCoordinates(),
-        skill_level: filterSkill.value || undefined,
-        view: nextView,
-    }, { preserveState: true, preserveScroll: true })
+    router.get(route('auth.sport-matching.index'), searchFilters(), { preserveState: true, preserveScroll: true })
 }
 const steps = [
     { key: 'search', fields: ['mode', 'sport_id', 'title', 'skill_level', 'description', 'participants_needed', 'team_id', 'own_team_size', 'team_size', 'opponent_size_type'] },
@@ -184,8 +193,8 @@ const editMatching = (matching) => {
         title: matching.title || '', description: matching.description || '', city: matching.city || '',
         postal_code: matching.postal_code || '', location_name: matching.location_name || '', address: matching.address || '',
         country_code: matching.country_code || 'DE', radius_km: matching.radius_km || 25,
-        start_date: start.toISOString().slice(0, 10), start_time: start.toTimeString().slice(0, 5),
-        end_date: end ? end.toISOString().slice(0, 10) : '', end_time: end ? end.toTimeString().slice(0, 5) : '',
+        start_date: localDate(start), start_time: start.toTimeString().slice(0, 5),
+        end_date: localDate(end), end_time: end ? end.toTimeString().slice(0, 5) : '',
         participants_needed: matching.participants_needed || 1, team_size: matching.team_size || '', own_team_size: matching.own_team_size || '',
         opponent_size_type: matching.opponent_size_type || 'exact', latitude: matching.latitude, longitude: matching.longitude, skill_level: matching.skill_level || 'all',
     })
@@ -219,6 +228,7 @@ const formatDateTime = (value) => new Intl.DateTimeFormat(dateLocale.value, {
     hour12: false,
 }).format(new Date(value))
 const applicationStatusLabel = (status) => t(`sport_matching.application_status.${status}`, status)
+const hasStarted = (matching) => new Date(matching.starts_at).getTime() <= Date.now()
 const attendanceStatusLabel = (status) => t(
     `sport_matching.attendance_status.${status || 'pending'}`,
     status || t('sport_matching.attendance_status.pending'),
@@ -244,12 +254,7 @@ const reportNoShow = (matching, targetUserId) => {
     )
 }
 const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), {
-    mode: tab.value,
-    location: filterLocation.value || undefined,
-    sport_id: filterSport.value || undefined,
-    ...searchCoordinates(),
-    skill_level: filterSkill.value || undefined,
-    view: view.value,
+    ...searchFilters(),
     page: pageNumber,
 }, { preserveState: true, preserveScroll: true })
 </script>
@@ -308,16 +313,24 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                     <button type="button" role="tab" :aria-selected="view === 'list'" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black transition" :class="view === 'list' ? 'bg-card text-primary shadow-sm' : 'text-secondary hover:text-primary'" @click="switchView('list')"><i class="las la-list"></i> {{ t('sport_matching.views.list') }}</button>
                 </div>
             </div>
-            <div class="mt-4 grid gap-2 lg:grid-cols-[minmax(180px,1fr)_minmax(140px,.7fr)_minmax(220px,1fr)_170px_170px_auto]">
-                <label class="group relative"><span class="sr-only">{{ t('sport_matching.filters.location_label') }}</span><i class="las la-map-marker absolute start-3 top-1/2 -translate-y-1/2 text-lg text-readable-accent"></i><input v-model="filterLocation" @input="filterLatitude = null; filterLongitude = null" class="h-12 w-full rounded-2xl border-border bg-inputBg ps-10 text-sm text-primary placeholder-secondary transition focus:border-air-blue focus:ring-4 focus:ring-air-blue/10" :placeholder="t('sport_matching.filters.location_placeholder')" /></label>
+            <div class="mt-4 grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <label class="group relative"><span class="sr-only">{{ t('sport_matching.filters.location_label') }}</span><i aria-hidden="true" class="las la-map-marker absolute start-3 top-1/2 -translate-y-1/2 text-lg text-readable-accent"></i><input v-model="filterLocation" @input="filterLatitude = null; filterLongitude = null" class="h-12 w-full rounded-2xl border-border bg-inputBg ps-10 text-sm text-primary placeholder-secondary transition focus:border-air-blue focus:ring-4 focus:ring-air-blue/10" :placeholder="t('sport_matching.filters.location_placeholder')" /></label>
                 <input v-model="filterPostalCode" class="h-12 w-full rounded-2xl border-border bg-inputBg px-3 text-sm text-primary placeholder-secondary" :placeholder="t('sport_matching.form.postal_code_placeholder')" :aria-label="t('sport_matching.form.postal_code')" />
                 <SearchableSelect v-model="filterSport" input-id="sport-matching-filter-sport" :aria-label="t('sport_matching.form.sport')" :options="sports" value-key="id" :allow-custom="false" :placeholder="t('sport_matching.filters.sport_placeholder')" :empty-text="t('sport_matching.filters.sport_empty')" />
                 <button type="button" class="h-12 rounded-2xl border border-border px-3 text-sm font-bold text-primary" @click="useSearchLocation">{{ filterLatitude == null ? t('sport_matching.use_location') : t('sport_matching.location_selected') }}</button>
                 <label v-if="filterLatitude != null" for="sport-matching-filter-radius" class="sr-only">{{ t('sport_matching.form.radius') }}</label>
                 <select v-if="filterLatitude != null" id="sport-matching-filter-radius" v-model="filterRadius" :aria-label="t('sport_matching.form.radius')" class="h-12 rounded-2xl border-border bg-inputBg px-3 text-sm text-primary"><option v-for="radius in [5, 10, 25, 50, 100, 250, 500]" :key="radius" :value="radius">{{ t('sport_matching.filters.radius_option', { radius }) }}</option></select>
                 <label for="sport-matching-filter-skill" class="sr-only">{{ t('sport_matching.form.level') }}</label>
+                <label class="min-w-0 text-xs font-bold text-secondary">
+                    {{ t('sport_matching.form.start') }} · {{ t('sport_matching.form.wizard.date') }}
+                    <input type="date" v-model="filterStart" :max="filterEnd || undefined" class="mt-1 h-12 w-full min-w-0 rounded-2xl border-border bg-inputBg px-3 text-sm text-primary" />
+                </label>
+                <label class="min-w-0 text-xs font-bold text-secondary">
+                    {{ t('sport_matching.form.end') }} · {{ t('sport_matching.form.wizard.date') }}
+                    <input type="date" v-model="filterEnd" :min="filterStart || undefined" class="mt-1 h-12 w-full min-w-0 rounded-2xl border-border bg-inputBg px-3 text-sm text-primary" />
+                </label>
                 <select id="sport-matching-filter-skill" v-model="filterSkill" class="h-12 rounded-2xl border-border bg-inputBg px-3 text-sm text-primary focus:border-air-blue focus:ring-4 focus:ring-air-blue/10"><option value="">{{ t('sport_matching.filters.skill_all') }}</option><option v-for="level in skillLevels" :key="level" :value="level">{{ skillLabel(level) }}</option></select>
-                <button type="button" class="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-air-blue px-5 text-sm font-black text-on-accent shadow-lg shadow-air-blue/15 transition hover:-translate-y-0.5 hover:bg-air-blue/90" @click="search"><i class="las la-search"></i> {{ t('sport_matching.filters.search') }}</button>
+                <button type="button" class="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-air-blue px-5 text-sm font-black text-on-accent shadow-lg shadow-air-blue/15 transition hover:-translate-y-0.5 hover:bg-air-blue/90" @click="search"><i aria-hidden="true" class="las la-search"></i> {{ t('sport_matching.filters.search') }}</button>
             </div>
             <p v-if="locationError" class="mt-2 text-sm text-readable-red">{{ t('sport_matching.location_unavailable') }}</p>
         </section>
@@ -426,7 +439,7 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                     <div class="mt-4 grid gap-3 lg:grid-cols-2">
                         <div v-for="matching in ownMatchings" :key="`attendance-${matching.id}`" class="rounded-2xl border border-border bg-inputBg/60 p-4">
                             <div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="truncate text-sm font-black text-primary">{{ matching.title }}</p><p class="mt-1 text-xs text-secondary">{{ formatDateTime(matching.starts_at) }} · {{ formatLocation(matching) }}</p></div><span class="shrink-0 rounded-full px-3 py-1 text-[11px] font-black" :class="attendanceStatusClass(matching.attendance?.status)">{{ attendanceStatusLabel(matching.attendance?.status) }}</span></div>
-                            <div v-if="matching.attendance" class="mt-3 flex flex-wrap gap-2"><button v-if="['pending', 'cancelled'].includes(matching.attendance.status)" type="button" class="rounded-xl bg-air-blue px-3 py-2 text-xs font-black text-on-accent" @click="updateAttendance(matching, 'confirm')">{{ t('sport_matching.attendance.confirm') }}</button><button v-if="matching.attendance.status === 'confirmed'" type="button" class="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-black text-black" @click="updateAttendance(matching, 'check_in')">{{ t('sport_matching.attendance.check_in') }}</button><button v-if="['pending', 'confirmed'].includes(matching.attendance.status)" type="button" class="rounded-xl border border-border px-3 py-2 text-xs font-black text-secondary" @click="updateAttendance(matching, 'cancel')">{{ t('sport_matching.attendance.cancel') }}</button></div>
+                            <div v-if="matching.attendance" class="mt-3 flex flex-wrap gap-2"><button v-if="['pending', 'cancelled', 'no_show'].includes(matching.attendance.status)" type="button" class="rounded-xl bg-air-blue px-3 py-2 text-xs font-black text-on-accent" @click="updateAttendance(matching, 'confirm')">{{ t('sport_matching.attendance.confirm') }}</button><button v-if="matching.attendance.status === 'confirmed'" type="button" class="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-black text-black" @click="updateAttendance(matching, 'check_in')">{{ t('sport_matching.attendance.check_in') }}</button><button v-if="['pending', 'confirmed'].includes(matching.attendance.status)" type="button" class="rounded-xl border border-border px-3 py-2 text-xs font-black text-secondary" @click="updateAttendance(matching, 'cancel')">{{ t('sport_matching.attendance.cancel') }}</button></div>
                         </div>
                     </div>
                 </section>
@@ -435,14 +448,23 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                     <article v-for="matching in matchings.data" :key="matching.id" class="group overflow-hidden rounded-[26px] border border-border bg-card shadow-[0_12px_35px_rgba(15,23,42,0.05)] transition hover:-translate-y-1 hover:border-air-blue/40 hover:shadow-[0_18px_45px_rgba(0,0,0,0.08)]">
                         <div class="h-1.5 bg-gradient-to-r from-air-blue via-air-blue/75 to-air-green"></div>
                         <div class="p-5 sm:p-6">
-                            <div class="flex items-start justify-between gap-4"><div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><span class="rounded-full bg-air-blue/10 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-readable-accent">{{ matching.sport?.name }}</span><span class="rounded-full bg-inputBg px-3 py-1 text-[11px] font-bold text-secondary">{{ t(matching.mode === 'team' ? 'sport_matching.modes.team_match' : 'sport_matching.modes.partner') }}</span></div><h2 class="mt-4 truncate text-xl font-black text-primary">{{ matching.title }}</h2></div><span class="shrink-0 text-end text-xs font-black text-secondary">{{ matching.mode === 'team' ? teamSizeLabel(matching) : t('sport_matching.cards.wanted', { count: matching.participants_needed }) }}</span></div>
+                            <div class="flex items-start justify-between gap-4"><div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><span class="rounded-full bg-air-blue/10 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-readable-accent">{{ matching.sport?.name }}</span><span class="rounded-full bg-inputBg px-3 py-1 text-[11px] font-bold text-secondary">{{ t(matching.mode === 'team' ? 'sport_matching.modes.team_match' : 'sport_matching.modes.partner') }}</span></div></div><span class="shrink-0 text-end text-xs font-black text-secondary">{{ matching.mode === 'team' ? teamSizeLabel(matching) : t('sport_matching.cards.wanted', { count: Math.max(0, matching.participants_needed - matching.accepted_count) }) }}</span></div>
+                            <h2 class="mt-4 break-words text-xl font-black text-primary">{{ matching.title }}</h2>
                             <p v-if="matching.description" class="mt-3 line-clamp-2 text-sm leading-6 text-secondary">{{ matching.description }}</p>
                             <div class="mt-5 grid gap-3 rounded-2xl bg-inputBg/60 p-4 text-sm text-secondary"><span class="flex items-start gap-3"><i class="las la-map-marker mt-0.5 text-lg text-readable-accent"></i><span class="min-w-0 break-words">{{ formatLocation(matching) }}</span></span><span class="flex items-center gap-3"><i class="las la-calendar text-lg text-readable-accent"></i>{{ formatDateTime(matching.starts_at) }}</span><span class="flex items-center gap-3"><i class="las la-signal text-lg text-readable-accent"></i>{{ skillLabel(matching.skill_level) }}<span v-if="matching.distance_km != null"> · {{ matching.distance_km }} km</span></span></div>
                             <div class="mt-5 flex items-center gap-3 border-t border-border pt-4"><div class="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-2xl bg-air-blue/10 text-sm font-black text-readable-accent"><img v-if="matching.owner?.profile_photo_url" :src="matching.owner.profile_photo_url" :alt="matching.owner.name" class="h-full w-full object-cover"><span v-else>{{ (matching.owner?.name || '?').slice(0, 1).toUpperCase() }}</span></div><div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-wide text-secondary">{{ t('sport_matching.cards.offered_by') }}</p><p class="truncate text-sm font-black text-primary">{{ matching.owner?.name || t('sport_matching.cards.community') }}<span v-if="matching.team" class="font-normal text-secondary"> · {{ matching.team.name }}</span></p></div></div>
-                            <div v-if="matching.mine" class="mt-4 flex flex-wrap gap-3"><button type="button" class="text-xs font-black text-readable-accent hover:underline" @click="editMatching(matching)">{{ t('sport_matching.cards.edit') }}</button><button type="button" class="text-xs font-black text-readable-red hover:underline" @click="deleteMatching(matching)">{{ t('sport_matching.cards.delete') }}</button></div>
-                            <div v-if="matching.mine" class="mt-5 space-y-3 border-t border-border pt-5"><div v-for="application in matching.applications" :key="application.id" class="rounded-2xl border border-border bg-inputBg/60 p-3"><div class="flex flex-wrap items-center justify-between gap-3"><div><strong class="text-sm text-primary">{{ application.team?.name || application.user?.name }}</strong><p v-if="application.message" class="mt-1 text-xs text-secondary">{{ application.message }}</p></div><div v-if="application.status === 'pending'" class="flex gap-2"><button type="button" class="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-black text-readable-emerald" @click="decide(matching, application, 'accepted')">{{ t('sport_matching.cards.accept') }}</button><button type="button" class="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-black text-readable-red" @click="decide(matching, application, 'declined')">{{ t('sport_matching.cards.decline') }}</button></div><span v-else class="text-xs font-black" :class="application.status === 'accepted' ? 'text-readable-emerald' : 'text-secondary'">{{ applicationStatusLabel(application.status) }}</span></div><div v-if="application.status === 'accepted' && application.attendance" class="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"><span class="rounded-full px-3 py-1 text-[11px] font-black" :class="attendanceStatusClass(application.attendance.status)">{{ attendanceStatusLabel(application.attendance.status) }}</span><button v-if="application.attendance.status === 'confirmed'" type="button" class="rounded-xl border border-red-400/40 px-3 py-2 text-xs font-black text-readable-red" @click="reportNoShow(matching, application.user.id)">{{ t('sport_matching.attendance.report_no_show') }}</button></div></div><button type="button" class="text-xs font-black text-readable-red hover:underline" @click="router.post(route('auth.sport-matching.cancel', matching.id), {}, { preserveScroll: true })">{{ t('sport_matching.cards.close_search') }}</button></div>
-                            <div v-else-if="!matching.my_application" class="mt-5 space-y-3 border-t border-border pt-5"><select v-if="matching.mode === 'team'" v-model="selectedTeams[matching.id]" class="h-11 w-full rounded-xl border-border bg-inputBg text-sm text-primary"><option value="">{{ t('sport_matching.cards.choose_team') }}</option><option v-for="team in availableTeams" :key="team.id" :value="team.id">{{ team.name }}</option></select><input v-if="matching.mode === 'team'" v-model.number="applicationTeamSizes[matching.id]" type="number" min="1" max="500" class="h-11 w-full rounded-xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.your_player_count')" /><textarea v-model="applicationMessages[matching.id]" rows="2" class="w-full rounded-xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.cards.message_placeholder')" /><button type="button" class="w-full rounded-2xl bg-air-blue px-4 py-3 text-sm font-black text-on-accent transition hover:bg-air-blue/90" @click="apply(matching)"><i class="las la-paper-plane me-1"></i> {{ t('sport_matching.cards.send_interest') }}</button></div>
-                            <div v-else class="mt-5 rounded-2xl border border-border bg-inputBg/60 p-4"><div class="flex flex-wrap items-center justify-between gap-3"><span class="text-sm font-black" :class="matching.my_application === 'accepted' ? 'text-readable-emerald' : matching.my_application === 'declined' ? 'text-readable-red' : 'text-readable-accent'">{{ applicationStatusLabel(matching.my_application) }}</span><span v-if="matching.attendance" class="rounded-full px-3 py-1 text-[11px] font-black" :class="attendanceStatusClass(matching.attendance.status)">{{ attendanceStatusLabel(matching.attendance.status) }}</span></div><button v-if="matching.my_application === 'pending'" type="button" class="mt-3 text-xs font-black text-readable-accent" @click="router.post(route('auth.sport-matching.withdraw', matching.id), {}, { preserveScroll: true })">{{ t('sport_matching.withdraw') }}</button><p v-if="matching.my_application === 'accepted'" class="mt-2 text-xs text-secondary">{{ t('sport_matching.attendance.accepted_help') }}</p><div v-if="matching.my_application === 'accepted' && matching.attendance" class="mt-3 flex flex-wrap gap-2"><button v-if="['pending', 'cancelled'].includes(matching.attendance.status)" type="button" class="rounded-xl bg-air-blue px-3 py-2 text-xs font-black text-on-accent" @click="updateAttendance(matching, 'confirm')">{{ t('sport_matching.attendance.confirm') }}</button><button v-if="matching.attendance.status === 'confirmed'" type="button" class="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-black text-black" @click="updateAttendance(matching, 'check_in')">{{ t('sport_matching.attendance.check_in') }}</button><button v-if="['pending', 'confirmed'].includes(matching.attendance.status)" type="button" class="rounded-xl border border-border px-3 py-2 text-xs font-black text-secondary" @click="updateAttendance(matching, 'cancel')">{{ t('sport_matching.attendance.cancel') }}</button></div></div>
+                            <div v-if="matching.mine && !hasStarted(matching)" class="mt-4 flex flex-wrap gap-3"><button type="button" class="text-xs font-black text-readable-accent hover:underline" @click="editMatching(matching)">{{ t('sport_matching.cards.edit') }}</button><button type="button" class="text-xs font-black text-readable-red hover:underline" @click="deleteMatching(matching)">{{ t('sport_matching.cards.delete') }}</button></div>
+                            <div v-if="matching.mine" class="mt-5 space-y-3 border-t border-border pt-5"><div v-for="application in matching.applications" :key="application.id" class="rounded-2xl border border-border bg-inputBg/60 p-3"><div class="flex flex-wrap items-center justify-between gap-3"><div class="min-w-0 break-words"><strong class="text-sm text-primary">{{ application.team?.name || application.user?.name }}</strong><p v-if="application.message" class="mt-1 text-xs text-secondary">{{ application.message }}</p></div><div v-if="application.status === 'pending' && !hasStarted(matching)" class="flex flex-wrap gap-2"><button type="button" class="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-black text-readable-emerald" v-if="matching.accepted_count < matching.participants_needed" @click="decide(matching, application, 'accepted')">{{ t('sport_matching.cards.accept') }}</button><button type="button" class="rounded-xl bg-red-500/10 px-3 py-2 text-xs font-black text-readable-red" @click="decide(matching, application, 'declined')">{{ t('sport_matching.cards.decline') }}</button></div><span v-else class="text-xs font-black" :class="application.status === 'accepted' ? 'text-readable-emerald' : 'text-secondary'">{{ applicationStatusLabel(application.status) }}</span></div><div v-if="application.status === 'accepted' && application.attendance" class="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"><span class="rounded-full px-3 py-1 text-[11px] font-black" :class="attendanceStatusClass(application.attendance.status)">{{ attendanceStatusLabel(application.attendance.status) }}</span><button v-if="application.attendance.status === 'confirmed' && hasStarted(matching) && ['confirmed', 'checked_in'].includes(matching.attendance?.status)" type="button" class="rounded-xl border border-red-400/40 px-3 py-2 text-xs font-black text-readable-red" @click="reportNoShow(matching, application.user.id)">{{ t('sport_matching.attendance.report_no_show') }}</button></div></div><button type="button" class="text-xs font-black text-readable-red hover:underline" @click="router.post(route('auth.sport-matching.cancel', matching.id), {}, { preserveScroll: true })">{{ t('sport_matching.cards.close_search') }}</button></div>
+                            <div v-else-if="!matching.my_application" class="mt-5 space-y-3 border-t border-border pt-5"><select v-if="matching.mode === 'team'" v-model="selectedTeams[matching.id]" class="h-11 w-full rounded-xl border-border bg-inputBg text-sm text-primary"><option value="">{{ t('sport_matching.cards.choose_team') }}</option><option v-for="team in availableTeams" :key="team.id" :value="team.id">{{ team.name }}</option></select><input v-if="matching.mode === 'team'" v-model.number="applicationTeamSizes[matching.id]" type="number" min="1" max="500" class="h-11 w-full rounded-xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.your_player_count')" /><textarea v-model="applicationMessages[matching.id]" rows="2" class="w-full rounded-xl border-border bg-inputBg text-sm text-primary" :placeholder="t('sport_matching.cards.message_placeholder')" /><button type="button" class="w-full rounded-2xl bg-air-blue px-4 py-3 text-sm font-black text-on-accent transition hover:bg-air-blue/90" @click="apply(matching)"><i aria-hidden="true" class="las la-paper-plane me-1"></i> {{ t('sport_matching.cards.send_interest') }}</button></div>
+                            <div v-else class="mt-5 rounded-2xl border border-border bg-inputBg/60 p-4"><div class="flex flex-wrap items-center justify-between gap-3"><span class="text-sm font-black" :class="matching.my_application === 'accepted' ? 'text-readable-emerald' : matching.my_application === 'declined' ? 'text-readable-red' : 'text-readable-accent'">{{ applicationStatusLabel(matching.my_application) }}</span><span v-if="matching.attendance" class="rounded-full px-3 py-1 text-[11px] font-black" :class="attendanceStatusClass(matching.attendance.status)">{{ attendanceStatusLabel(matching.attendance.status) }}</span></div><button v-if="matching.my_application === 'pending'" type="button" class="mt-3 text-xs font-black text-readable-accent" @click="router.post(route('auth.sport-matching.withdraw', matching.id), {}, { preserveScroll: true })">{{ t('sport_matching.withdraw') }}</button><p v-if="matching.my_application === 'accepted'" class="mt-2 text-xs text-secondary">{{ t('sport_matching.attendance.accepted_help') }}</p></div>
+                            <div v-if="matching.attendance && (matching.mine || matching.my_application === 'accepted')" class="mt-3 flex flex-wrap items-center gap-2">
+                                <span v-if="matching.mine" class="rounded-full px-3 py-1 text-[11px] font-black" :class="attendanceStatusClass(matching.attendance.status)">
+                                    {{ attendanceStatusLabel(matching.attendance.status) }}
+                                </span>
+                                <button v-if="['pending', 'cancelled', 'no_show'].includes(matching.attendance.status)" type="button" class="rounded-xl bg-air-blue px-3 py-2 text-xs font-black text-on-accent" @click="updateAttendance(matching, 'confirm')">{{ t('sport_matching.attendance.confirm') }}</button>
+                                <button v-if="matching.attendance.status === 'confirmed'" type="button" class="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-black text-black" @click="updateAttendance(matching, 'check_in')">{{ t('sport_matching.attendance.check_in') }}</button>
+                                <button v-if="['pending', 'confirmed'].includes(matching.attendance.status)" type="button" class="rounded-xl border border-border px-3 py-2 text-xs font-black text-secondary" @click="updateAttendance(matching, 'cancel')">{{ t('sport_matching.attendance.cancel') }}</button>
+                            </div>
                         </div>
                     </article>
                 </section>

@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Actions\Fortify\RequestEmailChange;
 use App\Models\Activity;
 use App\Models\OrganizationJobInterest;
 use App\Models\User;
+use App\Support\GuardianProfileInput;
 use App\Support\MinorSafety;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -31,7 +33,14 @@ class UserPrivacyRightsService
             return $user->refresh();
         }
 
-        return DB::transaction(function () use ($user, $fields) {
+        GuardianProfileInput::checkProfile($user, $fields, correction: true);
+
+        $nextEmail = $fields['email'] ?? null;
+        unset($fields['email']);
+        $updated = DB::transaction(function () use ($user, $fields) {
+            if ($fields === []) {
+                return $user->refresh();
+            }
             $currentFirstName = $user->first_name;
             $currentLastName = $user->last_name;
 
@@ -45,10 +54,6 @@ class UserPrivacyRightsService
 
             if (array_key_exists('first_name', $fields) || array_key_exists('last_name', $fields)) {
                 $fields['name'] = trim($currentFirstName.' '.$currentLastName);
-            }
-
-            if (array_key_exists('email', $fields) && ! hash_equals((string) $user->email, (string) $fields['email'])) {
-                $fields['email_verified_at'] = null;
             }
 
             if (array_key_exists('country', $fields)) {
@@ -72,9 +77,29 @@ class UserPrivacyRightsService
 
             return $user->refresh();
         });
+        if ($nextEmail && $nextEmail !== $updated->email) {
+            app(RequestEmailChange::class)->send($updated, $nextEmail);
+        }
+
+        return $updated;
     }
 
-    public function withdrawConsents(User $user, array $consents = []): array
+    /** Called after the locked settings update, within the same transaction. */
+    public function auditSettingsWithdrawals(User $user, array $submittedFields): void
+    {
+        $previous = $user->getPrevious();
+        $withdrawn = [];
+        foreach (self::CONSENT_FIELDS as $consent => $field) {
+            if (in_array($field, $submittedFields, true) && ($previous[$field] ?? false) && ! $user->{$field}) {
+                $withdrawn[] = $consent;
+            }
+        }
+        if ($withdrawn !== []) {
+            $this->recordWithdrawal($user, $withdrawn);
+        }
+    }
+
+    public function withdrawConsents(User $user, array $consents): array
     {
         $normalized = collect($consents)
             ->map(fn ($consent) => Str::lower((string) $consent))
@@ -82,7 +107,7 @@ class UserPrivacyRightsService
             ->unique()
             ->values();
 
-        $selected = $normalized->isEmpty() || $normalized->contains('all')
+        $selected = $normalized->contains('all')
             ? [...array_keys(self::CONSENT_FIELDS), self::RECRUITING_PROFILE_SHARING]
             : $normalized->filter(fn (string $consent) => array_key_exists($consent, self::CONSENT_FIELDS)
                 || $consent === self::RECRUITING_PROFILE_SHARING)->values()->all();
@@ -92,14 +117,20 @@ class UserPrivacyRightsService
         }
 
         DB::transaction(function () use ($user, $selected) {
+            $user = User::query()->lockForUpdate()->findOrFail($user->getKey());
             $updates = [];
 
             foreach ($selected as $consent) {
-                if (isset(self::CONSENT_FIELDS[$consent])) {
+                if (isset(self::CONSENT_FIELDS[$consent]) && $user->{self::CONSENT_FIELDS[$consent]}) {
                     $updates[self::CONSENT_FIELDS[$consent]] = false;
                 }
             }
 
+            // Older mobile clients POST a second time after PATCH /settings.
+            // Keep explicit recruiting and full withdrawals even with all switches off.
+            if ($updates === [] && ! in_array(self::RECRUITING_PROFILE_SHARING, $selected, true)) {
+                return;
+            }
             if ($updates !== []) {
                 $user->forceFill($updates)->save();
             }
@@ -113,17 +144,22 @@ class UserPrivacyRightsService
                     ]);
             }
 
-            Activity::create([
-                'user_id' => $user->id,
-                'type' => 'privacy.consent_withdrawn',
-                'data' => [
-                    'consents' => array_values($selected),
-                    'withdrawn_at' => now()->toJSON(),
-                ],
-            ]);
+            $this->recordWithdrawal($user, $selected);
         });
 
         return array_values($selected);
+    }
+
+    private function recordWithdrawal(User $user, array $selected): void
+    {
+        Activity::create([
+            'user_id' => $user->id,
+            'type' => 'privacy.consent_withdrawn',
+            'data' => [
+                'consents' => array_values($selected),
+                'withdrawn_at' => now()->toJSON(),
+            ],
+        ]);
     }
 
     public static function supportedConsents(): array

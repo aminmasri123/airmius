@@ -51,7 +51,31 @@ class CommerceOrderItem extends Model
     protected static function booted(): void
     {
         static::creating(function (self $item) {
+            if ($item->commerce_warehouse_id && ! $item->marketplace_product_inventory_id
+                && $item->orderable_type === MarketplaceProduct::class) {
+                // Older checkout callers identify the inventory by warehouse and variant.
+                $item->marketplace_product_inventory_id = MarketplaceProductInventory::query()
+                    ->where('marketplace_product_id', $item->orderable_id)
+                    ->where('commerce_warehouse_id', $item->commerce_warehouse_id)
+                    ->where('variant_key', $item->variant_key ?? '')
+                    ->value('id');
+                abort_unless($item->marketplace_product_inventory_id, 422, __('commerce.validation.stock_unavailable'));
+            }
             if (! $item->marketplace_product_inventory_id) {
+                if ($item->orderable_type !== MarketplaceProduct::class || ! $item->orderable_id
+                    || ! $item->order()->whereIn('type', ['marketplace_product', 'marketplace_cart'])
+                        ->whereIn('status', ['pending', 'awaiting_transfer'])->exists()) {
+                    return;
+                }
+                // Products without warehouse rows keep their physical stock until payment.
+                // Serialize competing checkouts before accounting for other held lines.
+                $product = MarketplaceProduct::query()->lockForUpdate()->findOrFail($item->orderable_id);
+                if (! $product->manages_stock || $product->isDigitalDelivery() || $product->offer_type === 'service') {
+                    return;
+                }
+                $available = $product->forVariant($item->variant_key)->availableDirectStock(forUpdate: true);
+                abort_if($product->inventories()->exists() || $available < $item->quantity, 422, __('commerce.validation.stock_unavailable'));
+                $item->stock_reserved = true;
                 return;
             }
             $inventory = MarketplaceProductInventory::query()->lockForUpdate()->findOrFail($item->marketplace_product_inventory_id);

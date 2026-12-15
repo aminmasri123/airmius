@@ -1,11 +1,83 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart' show NumberFormat;
 import '../core/airmius_api_models.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
+
+String invoiceMoney(BuildContext context, Object? amount, String currency) {
+  final value = num.tryParse('$amount');
+  if (value == null || !value.isFinite) return '–';
+  final language = AirmiusScope.of(context).language;
+  final format = NumberFormat.decimalPatternDigits(
+    // intl's generic "ar" uses Latin digits. Match the web's Arabic
+    // separators and digits for the numeric part without inferring currency.
+    locale: language == AirmiusLanguage.ar
+        ? 'ar_EG'
+        : language.locale.languageCode,
+    decimalDigits: 2,
+  );
+  return '${format.format(value)} $currency';
+}
+
+String invoiceStatusLabel(
+  BuildContext context,
+  String status,
+  JsonMap details,
+) {
+  final scope = AirmiusScope.of(context);
+  final key = status == 'open' && details['is_partially_paid'] == true
+      ? 'partially_paid'
+      : status;
+  return switch (key) {
+    'open' ||
+    'paid' ||
+    'pending' ||
+    'failed' ||
+    'overdue' ||
+    'awaiting_transfer' => scope.t('backoffice.status.$key'),
+    'cancelled' ||
+    'refunded' ||
+    'expired' ||
+    'completed' ||
+    'past_due' ||
+    'payment_failed' => scope.t('subscriptions.status.$key'),
+    _ =>
+      _claimLabels[scope.language]?[key] ??
+          details['status_label']?.toString() ??
+          status,
+  };
+}
+
+const _claimLabels = {
+  AirmiusLanguage.de: {
+    'partially_paid': 'Teilweise bezahlt',
+    'waived': 'Erlassen',
+    'awaiting_direct_debit': 'Wartet auf Lastschrift',
+    'processing_online': 'Onlinezahlung wird verarbeitet',
+  },
+  AirmiusLanguage.en: {
+    'partially_paid': 'Partially paid',
+    'waived': 'Waived',
+    'awaiting_direct_debit': 'Awaiting direct debit',
+    'processing_online': 'Processing online payment',
+  },
+  AirmiusLanguage.fr: {
+    'partially_paid': 'Partiellement payée',
+    'waived': 'Remise de dette',
+    'awaiting_direct_debit': 'En attente de prélèvement',
+    'processing_online': 'Paiement en ligne en cours',
+  },
+  AirmiusLanguage.ar: {
+    'partially_paid': 'مدفوعة جزئيًا',
+    'waived': 'تم الإعفاء',
+    'awaiting_direct_debit': 'بانتظار الخصم المباشر',
+    'processing_online': 'جارٍ معالجة الدفع الإلكتروني',
+  },
+};
 
 class BillingDetailScreen extends StatefulWidget {
   const BillingDetailScreen({
@@ -16,6 +88,7 @@ class BillingDetailScreen extends StatefulWidget {
     required this.amount,
     required this.icon,
     this.invoice,
+    this.onRefreshed,
   });
   final String title;
   final String body;
@@ -23,6 +96,7 @@ class BillingDetailScreen extends StatefulWidget {
   final String amount;
   final IconData icon;
   final AirmiusInvoice? invoice;
+  final ValueChanged<AirmiusInvoice>? onRefreshed;
   @override
   State<BillingDetailScreen> createState() => _BillingDetailScreenState();
 }
@@ -30,11 +104,61 @@ class BillingDetailScreen extends StatefulWidget {
 class _BillingDetailScreenState extends State<BillingDetailScreen> {
   bool _busy = false;
   bool _sending = false;
+  bool _refreshing = false;
+  bool _refreshFailed = false;
+  AirmiusInvoice? _updated;
+  AirmiusInvoice? get _invoice => _updated ?? widget.invoice;
+
+  @override
+  void didUpdateWidget(covariant BillingDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.invoice != widget.invoice) {
+      _updated = null;
+      _refreshFailed = false;
+      if (oldWidget.invoice?.id != widget.invoice?.id ||
+          oldWidget.invoice?.kind != widget.invoice?.kind) {
+        _message.clear();
+        _feedback = null;
+      }
+    }
+  }
+
+  Future<void> _refresh() async {
+    final current = _invoice;
+    if (current == null || _refreshing) return;
+    final services = AirmiusServicesScope.of(context);
+    final session = services.authState.session;
+    setState(() {
+      _refreshing = true;
+      _refreshFailed = false;
+    });
+    try {
+      final result = await services
+          .clientForSession(session)
+          .invoice(current.id, kind: current.kind);
+      if (!mounted ||
+          current != _invoice ||
+          services.authState.session != session) {
+        return;
+      }
+      final data = result['data'] as JsonMap;
+      final fresh = AirmiusInvoice.fromJson(data);
+      if (fresh.id != current.id || data['kind'] != current.kind) {
+        throw const FormatException('Unexpected invoice');
+      }
+      setState(() => _updated = fresh);
+      widget.onRefreshed?.call(fresh);
+    } catch (_) {
+      if (mounted && current == _invoice) setState(() => _refreshFailed = true);
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
   String? _feedback;
   bool _error = false;
   final _message = TextEditingController();
-  String _text(String de, String en) =>
-      AirmiusScope.of(context).language == AirmiusLanguage.de ? de : en;
+  String _text(String key) => AirmiusScope.of(context).t('memberBill.$key');
   @override
   void dispose() {
     _message.dispose();
@@ -48,7 +172,7 @@ class _BillingDetailScreenState extends State<BillingDetailScreen> {
   }
 
   Future<void> _download() async {
-    final invoice = widget.invoice;
+    final invoice = _invoice;
     if (invoice == null || _busy) return;
     setState(() {
       _busy = true;
@@ -75,8 +199,13 @@ class _BillingDetailScreenState extends State<BillingDetailScreen> {
           )) {
         throw Exception('PDF download failed');
       }
+      if (!mounted ||
+          _invoice?.id != invoice.id ||
+          _invoice?.kind != invoice.kind) {
+        return;
+      }
       final saved = await FilePicker.platform.saveFile(
-        dialogTitle: _text('Rechnung speichern', 'Save invoice'),
+        dialogTitle: _text('save'),
         fileName: 'invoice-${invoice.kind}-${invoice.id}.pdf',
         type: FileType.custom,
         allowedExtensions: ['pdf'],
@@ -85,17 +214,14 @@ class _BillingDetailScreenState extends State<BillingDetailScreen> {
       if (mounted && saved != null) {
         setState(() {
           _error = false;
-          _feedback = _text('Rechnung gespeichert.', 'Invoice saved.');
+          _feedback = _text('saved');
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _error = true;
-          _feedback = _text(
-            'Die Rechnung konnte nicht geladen werden. Bitte erneut versuchen.',
-            'The invoice could not be downloaded. Please try again.',
-          );
+          _feedback = _text('downloadFailed');
         });
       }
     } finally {
@@ -104,14 +230,12 @@ class _BillingDetailScreenState extends State<BillingDetailScreen> {
   }
 
   Future<void> _send() async {
-    if (_sending || widget.invoice == null) return;
+    final invoice = _invoice;
+    if (_sending || invoice == null) return;
     if (_message.text.trim().length < 5) {
       setState(() {
         _error = true;
-        _feedback = _text(
-          'Bitte deine Rückfrage beschreiben.',
-          'Please describe your question.',
-        );
+        _feedback = _text('explain');
       });
       return;
     }
@@ -120,25 +244,21 @@ class _BillingDetailScreenState extends State<BillingDetailScreen> {
       final services = AirmiusServicesScope.of(context);
       await services
           .clientForSession(services.authState.session)
-          .invoiceQuestion(widget.invoice!.id, _message.text.trim());
-      _message.clear();
-      if (mounted) {
+          .invoiceQuestion(invoice.id, _message.text.trim());
+      if (mounted &&
+          invoice.id == _invoice?.id &&
+          invoice.kind == _invoice?.kind) {
+        _message.clear();
         setState(() {
           _error = false;
-          _feedback = _text(
-            'Nachricht an den Verein gesendet.',
-            'Message sent to the club.',
-          );
+          _feedback = _text('sent');
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _error = true;
-          _feedback = _text(
-            'Nachricht konnte nicht gesendet werden. Bitte erneut versuchen.',
-            'The message could not be sent. Please try again.',
-          );
+          _feedback = _text('sendFailed');
         });
       }
     } finally {
@@ -148,70 +268,103 @@ class _BillingDetailScreenState extends State<BillingDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final invoice = widget.invoice;
+    final invoice = _invoice;
     final details = invoice?.details ?? const <String, dynamic>{};
     final club = details['club'];
-    final isPaid = widget.status.toLowerCase() == 'paid';
+    final status = invoice?.status ?? widget.status;
+    final isPaid = status.toLowerCase() == 'paid';
+    final number = invoice != null && invoice.number.isNotEmpty
+        ? invoice.number
+        : widget.title;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        title: Text(number),
+        actions: [
+          if (invoice != null)
+            IconButton(
+              tooltip: _text('refresh'),
+              onPressed: _refreshing ? null : _refresh,
+              icon: _refreshing
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh),
+            ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_refreshFailed)
+              Semantics(liveRegion: true, child: Text(_text('refreshFailed'))),
             Text(
-              widget.amount,
+              invoice == null
+                  ? widget.amount
+                  : invoiceMoney(
+                      context,
+                      invoice.amountCents / 100,
+                      invoice.currency,
+                    ),
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 8),
             Text(
-              '${details['status_label'] ?? widget.status}',
+              invoiceStatusLabel(context, status, details),
               style: TextStyle(
-                color: isPaid ? AirmiusColors.green : AirmiusColors.amber,
+                color: Theme.of(context).brightness == Brightness.light
+                    ? (isPaid
+                          ? const Color(0xFF07633D)
+                          : const Color(0xFF774400))
+                    : (isPaid ? AirmiusColors.green : AirmiusColors.amber),
               ),
             ),
             const SizedBox(height: 20),
-            if (club is JsonMap)
-              _row(_text('Verein', 'Club'), '${club['name'] ?? '-'}'),
-            _row(_text('Rechnungsnummer', 'Invoice number'), widget.title),
+            if (club is JsonMap) _row(_text('club'), '${club['name'] ?? '-'}'),
+            _row(_text('number'), number),
             if (details['title'] != null)
-              _row(_text('Bezeichnung', 'Title'), '${details['title']}'),
+              _row(_text('title'), '${details['title']}'),
             _row(
-              _text('Ausgestellt am', 'Issued on'),
+              _text('issued'),
               _date(details['issued_at'] ?? details['created_at']),
             ),
-            _row(_text('Fällig am', 'Due on'), _date(details['due_at'])),
+            _row(_text('due'), _date(details['due_at'])),
             if (details['billing_period_start'] != null ||
                 details['billing_period_end'] != null)
               _row(
-                _text('Beitragszeitraum', 'Contribution period'),
+                _text('period'),
                 '${_date(details['billing_period_start'])} - ${_date(details['billing_period_end'])}',
               ),
             if (details['received_amount'] != null)
               _row(
-                _text('Erhalten', 'Received'),
-                '${details['received_amount']} ${invoice?.currency}',
+                _text('received'),
+                invoiceMoney(
+                  context,
+                  details['received_amount'],
+                  invoice?.currency ?? 'EUR',
+                ),
               ),
             if (details['outstanding_amount'] != null)
               _row(
-                _text('Restbetrag', 'Outstanding'),
-                '${details['outstanding_amount']} ${invoice?.currency}',
+                _text('outstanding'),
+                invoiceMoney(
+                  context,
+                  details['outstanding_amount'],
+                  invoice?.currency ?? 'EUR',
+                ),
               ),
             const SizedBox(height: 20),
             AirmiusButton(
-              label: _busy
-                  ? _text('Wird geladen…', 'Downloading…')
-                  : _text('Rechnung herunterladen', 'Download invoice'),
+              label: _busy ? _text('downloading') : _text('download'),
               icon: Icons.download_outlined,
               onPressed: invoice == null || _busy ? null : _download,
             ),
             if (invoice?.kind == 'club_invoice') ...[
               const SizedBox(height: 24),
               Text(
-                _text(
-                  'Verein schreiben / Fehler melden',
-                  'Contact club / report an error',
-                ),
+                _text('contact'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -220,13 +373,11 @@ class _BillingDetailScreenState extends State<BillingDetailScreen> {
                 minLines: 3,
                 maxLines: 6,
                 maxLength: 2000,
-                decoration: InputDecoration(
-                  labelText: _text('Nachricht', 'Message'),
-                ),
+                decoration: InputDecoration(labelText: _text('message')),
               ),
               const SizedBox(height: 10),
               AirmiusButton(
-                label: _text('Nachricht senden', 'Send message'),
+                label: _text('send'),
                 icon: Icons.send_outlined,
                 secondary: true,
                 onPressed: _sending ? null : _send,

@@ -23,7 +23,7 @@ const emit = defineEmits(['update:activeTab'])
             @change="emit('update:activeTab', $event.target.value)"
         >
             <option v-for="tab in tabs" :key="`mobile-${tab.key}`" :value="tab.key">
-                {{ tab.label }} ({{ tab.count }})
+                {{ tab.label }}{{ tab.count == null ? '' : ' (' + tab.count + ')' }}
             </option>
         </select>
 
@@ -41,6 +41,7 @@ const emit = defineEmits(['update:activeTab'])
                     <span class="min-w-0 text-start leading-5">{{ tab.label }}</span>
                 </span>
                 <span
+                    v-if="tab.count != null"
                     class="shrink-0 rounded-full px-2 py-0.5 text-xs"
                     :class="activeTab === tab.key ? 'bg-white/20 text-buttonTextPrimary' : 'bg-muted text-secondary'"
                 >

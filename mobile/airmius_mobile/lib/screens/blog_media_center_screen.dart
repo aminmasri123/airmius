@@ -20,6 +20,8 @@ class _BlogMediaCenterScreenState extends State<BlogMediaCenterScreen> {
   final _search = TextEditingController();
   Future<JsonMap>? _future;
   String _category = '';
+  String _query = '';
+  int _page = 1;
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -53,10 +55,18 @@ class _BlogMediaCenterScreenState extends State<BlogMediaCenterScreen> {
     super.dispose();
   }
 
-  void _load() => setState(
-    () =>
-        _future = _client.publicBlog(query: _search.text, category: _category),
-  );
+  void _load({int? page}) {
+    if (!mounted) return;
+    setState(() {
+      if (page == null) _query = _search.text.trim();
+      _page = page ?? 1;
+      _future = _client.publicBlog(
+        query: _query,
+        category: _category,
+        page: _page,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,11 +106,19 @@ class _BlogMediaCenterScreenState extends State<BlogMediaCenterScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return _ContentError(onRetry: _load);
+            return _ContentError(onRetry: () => _load(page: _page));
           }
           final posts = _contentList(snapshot.data?['data']);
           final categories = _contentList(snapshot.data?['categories']);
           final meta = _contentMap(snapshot.data?['meta']);
+          final current = _contentInt(meta['current_page'], fallback: _page);
+          final last = _contentInt(meta['last_page'], fallback: 1);
+          final pager = switch (AirmiusScope.of(context).language) {
+            AirmiusLanguage.de => ('Zurück', 'Weiter'),
+            AirmiusLanguage.fr => ('Précédent', 'Suivant'),
+            AirmiusLanguage.ar => ('السابق', 'التالي'),
+            AirmiusLanguage.en => ('Previous', 'Next'),
+          };
 
           return PageFrame(
             title: t('content.blogTitle'),
@@ -220,6 +238,27 @@ class _BlogMediaCenterScreenState extends State<BlogMediaCenterScreen> {
                         ),
                       ),
                     ),
+                  ),
+                if (last > 1 || current > 1)
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    children: [
+                      TextButton(
+                        onPressed: current > 1
+                            ? () => _load(page: current - 1)
+                            : null,
+                        child: Text(pager.$1),
+                      ),
+                      Text('$current / $last'),
+                      TextButton(
+                        onPressed: current < last
+                            ? () => _load(page: current + 1)
+                            : null,
+                        child: Text(pager.$2),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -347,6 +386,12 @@ class _PublicBlogPostScreenState extends State<_PublicBlogPostScreen> {
     _future ??= _client.publicBlogPost(widget.slug);
   }
 
+  void _reload() {
+    setState(() {
+      _future = _client.publicBlogPost(widget.slug);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
@@ -375,12 +420,10 @@ class _PublicBlogPostScreenState extends State<_PublicBlogPostScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return _ContentError(
-              onRetry: () =>
-                  setState(() => _future = _client.publicBlogPost(widget.slug)),
-            );
+            return _ContentError(onRetry: _reload);
           }
           final post = _contentMap(snapshot.data?['data']);
+          if (post.isEmpty) return _ContentError(onRetry: _reload);
           final imageUrl = _contentText(post['cover_image_url']);
           final category = _contentText(_contentMap(post['category'])['name']);
           return PageFrame(

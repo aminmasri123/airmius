@@ -8,13 +8,13 @@ const CLUB_ROLES = ['club_owner', 'club_admin', 'club_manager', 'academy_manager
 const SPONSOR_ROLES = ['sponsor', 'sponsor_manager']
 const OPERATION_PERMISSIONS = [
     'users.view', 'roles.manage', 'blog.view', 'blog.manage', 'payments.view',
-    'invoices.view', 'subscriptions.view', 'outfit-subscriptions.manage',
+    'invoices.view', 'subscriptions.manage', 'outfit-subscriptions.manage',
     'sponsors.view', 'admin.moderation.view', 'admin.settings.view', 'system.manage',
     'analytics.view', 'support.tickets', 'admin.operations.view',
 ]
 const DEFAULT_FOOTER_NAVIGATION = ['training', 'teams', 'feed', 'nutrition', 'profile']
 
-export const useAirmiusShellNavigation = () => {
+export const useAirmiusShellNavigation = (notificationsAvailable = null) => {
     const page = usePage()
     const { can, hasAny, hasAnyRole } = usePermissions()
 
@@ -39,7 +39,7 @@ export const useAirmiusShellNavigation = () => {
         activePaths,
         activeQuery,
         badge,
-        active: matchesNavigation(page.url, activePaths, activeQuery),
+        active: matchesNavigation(page.url, [href, ...activePaths], activeQuery),
     })
 
     const roleHome = computed(() => {
@@ -71,7 +71,8 @@ export const useAirmiusShellNavigation = () => {
         if (can('users.view')) return route('members.index')
         if (can('roles.manage')) return route('roles-permissions.index')
         if (can('admin.moderation.view')) return route('admin.moderation.index')
-        if (can('subscriptions.view')) return route('admin.commerce.index')
+        if (can('subscriptions.manage')) return route('admin.commerce.index')
+        if (can('outfit-subscriptions.manage')) return route('admin.outfit-subscriptions.index')
         if (can('blog.view')) return route('blogs.index')
         if (can('sponsors.view')) return route('sponsors.index')
         if (can('analytics.view')) return route('admin.product-analytics.index')
@@ -131,7 +132,7 @@ export const useAirmiusShellNavigation = () => {
                 ? item('club_cockpit', 'shell.items.club_cockpit', 'las la-building', route('auth.club-cockpit.index'), ['/club-cockpit'], null, { panel: null })
                 : null,
             club_todos: () => isClub.value || hasClubMembership.value
-                ? item('club_todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks&task_scope=all`, ['/club-cockpit'], null, { panel: 'tasks' })
+                ? item('club_todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks${page.props.workspaceContext?.current?.id ? '' : '&task_scope=all'}`, ['/club-cockpit'], null, { panel: 'tasks' })
                 : null,
             club_calendar: () => isClub.value && can('club-cockpit.view')
                 ? item('club_calendar', 'shell.items.club_calendar', 'las la-calendar-alt', `${route('auth.club-cockpit.index')}?panel=calendar`, ['/club-cockpit'], null, { panel: 'calendar' })
@@ -164,7 +165,12 @@ export const useAirmiusShellNavigation = () => {
         return resolved
     })
 
-    const unreadNotifications = computed(() => page.props.notificationCenter?.unread_count || 0)
+    const unreadNotifications = computed(() => {
+        const actor = page.props.auth?.user?.id
+        const center = page.props.notificationCenter
+        if (!actor || center?.actor_id !== actor || notificationsAvailable?.value === false) return 0
+        return center.unread_count || 0
+    })
     const unreadChats = computed(() => page.props.unreadChatsCount || 0)
     const pendingFriends = computed(() => page.props.friendCenter?.pending_received_count || 0)
 
@@ -201,10 +207,9 @@ export const useAirmiusShellNavigation = () => {
                 icon: 'las la-users',
                 items: [
                     isClub.value && can('club-cockpit.view') ? item('club-cockpit', 'shell.items.club_cockpit', 'las la-tachometer-alt', route('auth.club-cockpit.index'), ['/club-cockpit'], null, { panel: null }) : null,
-                    (isClub.value || hasClubMembership.value) ? item('club-todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks&task_scope=all`, ['/club-cockpit'], null, { panel: 'tasks' }) : null,
+                    (isClub.value || hasClubMembership.value) ? item('club-todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks${page.props.workspaceContext?.current?.id ? '' : '&task_scope=all'}`, ['/club-cockpit'], null, { panel: 'tasks' }) : null,
                     isClub.value && can('club-cockpit.view') ? item('club-calendar', 'shell.items.club_calendar', 'las la-calendar-alt', `${route('auth.club-cockpit.index')}?panel=calendar`, ['/club-cockpit'], null, { panel: 'calendar' }) : null,
                     (isCoach.value || isClub.value || hasClubMembership.value) && can('team.index') ? item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams', '/clubs']) : null,
-                    isPlatform.value && can('system.manage') ? item('platform-clubs', 'guest.sports.clubs', 'las la-building', route('admin.clubs.index'), ['/admin/clubs']) : null,
                     isClub.value && can('club-memberships.view') ? item('members', 'shell.items.members', 'las la-id-card', route('auth.club-memberships.index'), ['/club-memberships']) : null,
                     item('family-calendar', 'shell.items.family_calendar', 'las la-calendar-alt', route('auth.family-calendar.index'), ['/family-calendar']),
                     page.props.workAutomationAvailable ? item('work-automation', 'shell.items.work_automation', 'las la-cogs', route('auth.work-automation.index'), ['/club-work-automation']) : null,
@@ -257,8 +262,9 @@ export const useAirmiusShellNavigation = () => {
                     can('users.view') ? item('users', 'shell.items.users', 'las la-users-cog', route('members.index'), ['/admin/users', '/admin/members']) : null,
                     can('roles.manage') ? item('roles', 'shell.items.roles', 'las la-user-shield', route('roles-permissions.index'), ['/admin/roles']) : null,
                     can('admin.moderation.view') ? item('moderation', 'shell.items.moderation', 'las la-user-check', route('admin.moderation.index'), ['/admin/moderation']) : null,
-                    can('subscriptions.view') ? item('commerce', 'shell.items.commerce', 'las la-chart-line', route('admin.commerce.index'), ['/admin/commerce', '/admin/payments', '/admin/invoices']) : null,
-                    can('subscriptions.view') ? item('subscription-management', 'shell.items.subscription_management', 'las la-credit-card', route('admin.subscriptions.index'), ['/admin/subscriptions', '/admin/subscription-invoices']) : null,
+                    can('subscriptions.manage') ? item('commerce', 'shell.items.commerce', 'las la-chart-line', route('admin.commerce.index'), ['/admin/commerce', '/admin/payments', '/admin/invoices']) : null,
+                    can('subscriptions.manage') ? item('subscription-management', 'shell.items.subscription_management', 'las la-credit-card', route('admin.subscriptions.index'), ['/admin/subscriptions', '/admin/subscription-invoices']) : null,
+                    can('outfit-subscriptions.manage') ? item('outfit-management', 'Admin Outfit-Abos', 'las la-tshirt', route('admin.outfit-subscriptions.index'), ['/admin/outfit-subscriptions', '/admin/outfit-deliveries']) : null,
                     can('blog.view') ? item('content', 'shell.items.content', 'las la-pen-nib', route('blogs.index'), ['/admin/blogs']) : null,
                     showStudio.value ? item('tutor-studio', 'Tutor-Studio öffnen', 'las la-chalkboard-teacher', route('auth.learning.studio.index'), ['/learning/studio']) : null,
                     can('sponsors.view') ? item('sponsors', 'shell.items.sponsors', 'las la-handshake', route('sponsors.index'), ['/admin/sponsors']) : null,
@@ -271,10 +277,17 @@ export const useAirmiusShellNavigation = () => {
         return result.filter((group) => group.items.length)
     })
 
+    // The logo always points home. Only add an overview row for a separate landing page.
+    const showOverview = computed(() => !groups.value.some(group =>
+        group.items.some(entry => entry.href === roleHome.value),
+    ))
+
     return {
         groups,
+        showOverview,
         primarySpaces,
         footerNavigationItems,
+        footerDestination,
         roleHome,
         workspace,
         isPlatform,

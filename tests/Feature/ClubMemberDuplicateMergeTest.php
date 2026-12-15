@@ -49,6 +49,14 @@ class ClubMemberDuplicateMergeTest extends TestCase
             'contribution_interval' => 'yearly',
             'membership_notes' => 'Externe Notiz',
         ]);
+        $qualification = \App\Models\ClubMemberQualification::create([
+            'club_id' => $club->id, 'club_external_member_id' => $external->id, 'created_by' => $owner->id,
+            'type' => 'license', 'title' => 'Vereinslizenz', 'visibility' => 'membership_admins',
+        ]);
+        $entry = \App\Models\ClubMemberTimelineEntry::create([
+            'club_id' => $club->id, 'subject_type' => 'external_member', 'subject_id' => $external->id,
+            'created_by' => $owner->id, 'type' => 'note', 'title' => 'Aufnahme', 'occurred_on' => today(),
+        ]);
         $definition = ClubCustomFieldDefinition::query()->create([
             'club_id' => $club->id,
             'entity_type' => 'member',
@@ -96,6 +104,13 @@ class ClubMemberDuplicateMergeTest extends TestCase
         $this->assertSame('active', $membership->membership_status);
         $this->assertSame('REG-100', $membership->member_number);
         $this->assertSame('family-one', $membership->family_group_key);
+        $this->assertDatabaseHas('club_member_qualifications', [
+            'id' => $qualification->id, 'club_id' => $club->id, 'club_external_member_id' => null,
+            'user_id' => $member->id, 'visibility' => 'membership_admins',
+        ]);
+        $this->assertDatabaseHas('club_member_timeline_entries', [
+            'id' => $entry->id, 'subject_type' => 'member', 'subject_id' => $member->id, 'created_by' => $owner->id,
+        ]);
         $this->assertEquals(15.0, $membership->contribution_amount);
         $this->assertSame('Bestehende Notiz', $membership->membership_notes);
         $this->assertSame('LIC-200', $member->fresh()->athlete_license_number);

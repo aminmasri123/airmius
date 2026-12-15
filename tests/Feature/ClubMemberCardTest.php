@@ -79,6 +79,34 @@ class ClubMemberCardTest extends TestCase
             ->assertJsonPath('data.member.id', $member->id);
     }
 
+    public function test_manual_rotation_revokes_all_live_codes_of_this_member_only_in_this_club(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $friend = User::factory()->create();
+        $a = Club::factory()->create(['owner_id' => $owner->id]);
+        $b = Club::factory()->create(['owner_id' => $owner->id]);
+        foreach ([$a, $b] as $club) {
+            $club->users()->attach([$member->id, $friend->id], ['role' => 'member', 'membership_status' => 'active']);
+        }
+        $url = '/api/v1/clubs/'.$a->id.'/member-card';
+        $other = '/api/v1/clubs/'.$b->id.'/member-card';
+        Sanctum::actingAs($friend);
+        $friendCode = $this->getJson($url)->assertOk()->json('data.token.value');
+        Sanctum::actingAs($member);
+        $otherCode = $this->getJson($other)->assertOk()->json('data.token.value');
+        $initial = $this->getJson($url)->assertOk()->json('data.token.value');
+        $auto = $this->postJson($url.'/rotate')->assertOk()->json('data.token.value');
+        $manual = $this->postJson($url.'/rotate', ['revoke_previous' => true])->assertOk()->json('data.token.value');
+        Sanctum::actingAs($owner);
+        foreach ([$initial, $auto] as $code) {
+            $this->postJson($url.'/verify', ['token' => $code])->assertUnprocessable();
+        }
+        $this->postJson($url.'/verify', ['token' => $manual])->assertOk()->assertJsonPath('data.member.id', $member->id);
+        $this->postJson($url.'/verify', ['token' => $friendCode])->assertOk()->assertJsonPath('data.member.id', $friend->id);
+        $this->postJson($other.'/verify', ['token' => $otherCode])->assertOk()->assertJsonPath('data.member.id', $member->id);
+    }
+
     public function test_team_member_with_legacy_non_member_status_receives_card(): void
     {
         $owner = User::factory()->create();

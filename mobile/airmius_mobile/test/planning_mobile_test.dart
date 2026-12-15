@@ -207,6 +207,18 @@ void main() {
     },
   );
 
+  testWidgets('cancelled event overrides child RSVP after reload', (tester) async {
+    final transport = _PlanningTransport()..childResponse = 'yes';
+    await _pump(tester, transport, const FamilyCalendarScreen());
+    expect(find.byTooltip('Response'), findsOneWidget);
+    transport.cancelled = true;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Cancelled'), findsOneWidget);
+    expect(find.byTooltip('Response'), findsNothing);
+    expect(find.textContaining('13:15'), findsOneWidget);
+  });
+
   testWidgets(
     'private family appointment saves reloads edits and scopes child RSVP',
     (tester) async {
@@ -300,10 +312,12 @@ void main() {
         await tester.tap(find.byTooltip('Save'));
         await tester.pumpAndSettle();
         expect(find.text('Preserved draft'), findsOneWidget);
-        final editorScroll = find.descendant(
-          of: find.byType(ListView),
-          matching: find.byType(Scrollable),
-        ).first;
+        final editorScroll = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         if (code == 422) {
           await tester.scrollUntilVisible(
             find.text('name: Invalid name'),
@@ -339,11 +353,50 @@ void main() {
             isNull,
           );
           final reload = find.widgetWithText(TextButton, 'Reload');
-          await tester.scrollUntilVisible(reload, 150, scrollable: editorScroll);
+          await tester.scrollUntilVisible(
+            reload,
+            150,
+            scrollable: editorScroll,
+          );
           expect(reload, findsOneWidget);
         }
         expect(transport.requests.where((r) => r.method == 'POST').length, 1);
       }
+    },
+  );
+
+  testWidgets(
+    'Only pending fees can be paid and unpaid entries cannot be confirmed',
+    (tester) async {
+      final transport = _PlanningTransport()..finance = true;
+      transport.competitions.add({'id': 4, 'name': 'Cup', 'status': 'open'});
+      transport.registrations = [
+        {
+          'id': 1,
+          'status': 'pending_confirmation',
+          'start_fee_cents': 500,
+          'license_status': 'valid',
+        },
+        {'id': 2, 'status': 'pending_confirmation', 'start_fee_cents': 0},
+        {'id': 3, 'status': 'rejected', 'start_fee_cents': 100},
+        {
+          'id': 4,
+          'status': 'pending_confirmation',
+          'start_fee_cents': 100,
+          'start_fee_paid_at': '2026-01-01',
+        },
+      ];
+      await _pump(
+        tester,
+        transport,
+        CompetitionPlanningDetailScreen(competitionId: 4, club: transport.club),
+      );
+      tester.view.physicalSize = const Size(768, 1600);
+      await tester.pumpAndSettle();
+      expect(find.text('Mark fee paid'), findsOneWidget);
+      expect(find.text('Confirm'), findsNWidgets(2));
+      expect(find.textContaining('License valid'), findsOneWidget);
+      expect(find.textContaining('before confirmation'), findsOneWidget);
     },
   );
 
@@ -505,6 +558,8 @@ class _FailingTransport implements AirmiusApiTransport {
 }
 
 class _PlanningTransport implements AirmiusApiTransport {
+  bool cancelled = false;
+  String childResponse = 'maybe';
   final requests = <AirmiusApiRequest>[];
   final competitions = <AirmiusJson>[],
       plans = <AirmiusJson>[],
@@ -512,6 +567,8 @@ class _PlanningTransport implements AirmiusApiTransport {
       venues = <AirmiusJson>[];
   int? failure;
   bool readOnly = false;
+  bool finance = false;
+  List<AirmiusJson> registrations = [];
   final match = <String, dynamic>{
     'id': 8,
     'match_number': 1,
@@ -582,12 +639,12 @@ class _PlanningTransport implements AirmiusApiTransport {
         ...(competitions.firstOrNull ?? {}),
         'id': 4,
         'can_edit': !readOnly,
-        'can_pay_fees': false,
-        'can_confirm': false,
+        'can_pay_fees': finance,
+        'can_confirm': finance,
         'classes': [],
         'venues': venues,
         'roster_entries': [],
-        'registrations': [],
+        'registrations': registrations,
         'tournament_matches': [match],
         'standings': [],
         'lineups': [],
@@ -646,9 +703,10 @@ class _PlanningTransport implements AirmiusApiTransport {
             'person_name': 'Child',
             'title': 'Training',
             'starts_at': '${r.query['month']}-14T12:00:00Z',
+            'ends_at': '${r.query['month']}-15T13:15:00',
             'can_respond': true,
-            'status': 'planned',
-            'response_status': 'maybe',
+            'status': cancelled ? 'cancelled' : 'planned',
+            'response_status': childResponse,
             'participation_requirements': 'Sports shoes',
             'participation_consent_required': true,
             'participation_consent_version': 'v2',

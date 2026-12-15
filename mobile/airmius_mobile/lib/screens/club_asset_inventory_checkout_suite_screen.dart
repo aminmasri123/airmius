@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
@@ -13,6 +14,7 @@ import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
 import '../widgets/inventory_checkout_dialog.dart';
+import '../widgets/media_picker_error.dart';
 import 'club_inventory_qr_scanner_screen.dart';
 import 'club_metadata_subject_screen.dart';
 
@@ -82,6 +84,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
   bool _loading = true;
   bool _busy = false;
   bool _canManage = false;
+  bool _canCreate = false;
   bool _canManageMetadata = false;
 
   bool _isResource(Map<String, dynamic> item) =>
@@ -158,6 +161,16 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
     }
   }
 
+  void _clearInventory() {
+    _items = const [];
+    _loans = const [];
+    _maintenance = const [];
+    _borrowerOptions = const {};
+    _canManage = false;
+    _canCreate = false;
+    _canManageMetadata = false;
+  }
+
   Future<void> _loadInventory() async {
     final clubId = _int(_club?['id']);
     if (clubId == null || _busy) return;
@@ -174,12 +187,14 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
         _maintenance = _maps(data['maintenance']);
         _borrowerOptions = _map(data['borrower_options']);
         _canManage = data['can_manage'] == true;
+        _canCreate = data['can_create'] == true;
         _canManageMetadata = data['can_manage_metadata'] == true;
         _busy = false;
       });
     } on AirmiusApiException catch (error) {
       if (mounted) {
         setState(() {
+          _clearInventory();
           _error = error.userMessage;
           _busy = false;
         });
@@ -187,6 +202,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
     } catch (_) {
       if (mounted) {
         setState(() {
+          _clearInventory();
           _error = t('inventory.loadFailed');
           _busy = false;
         });
@@ -347,8 +363,10 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
       () => switch (action) {
         'approve' => _client.approveClubInventoryLoan(clubId, loanId),
         'reject' => _client.rejectClubInventoryLoan(clubId, loanId),
-        'return_collateral' =>
-          _client.returnClubInventoryCollateral(clubId, loanId),
+        'return_collateral' => _client.returnClubInventoryCollateral(
+          clubId,
+          loanId,
+        ),
         _ => _client.returnClubInventoryLoan(
           clubId,
           loanId,
@@ -988,7 +1006,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
               onPressed: _club == null || _busy ? null : _scan,
               icon: const Icon(Icons.qr_code_scanner),
             ),
-          if (_canManage)
+          if (_canCreate)
             IconButton(
               tooltip: widget.scheduledCheckout
                   ? t('inventory.createResource')
@@ -1021,11 +1039,13 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
                 onChanged: _busy
                     ? null
                     : (id) async {
-                        setState(
-                          () => _club = _clubs.firstWhere(
+                        setState(() {
+                          _clearInventory();
+                          _club = _clubs.firstWhere(
                             (row) => _int(row['id']) == id,
-                          ),
-                        );
+                          );
+                          _tab = 'items';
+                        });
                         await _loadInventory();
                       },
               ),
@@ -1165,7 +1185,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
                     : 'inventory.emptyItems',
               ),
             ),
-            if (widget.scheduledCheckout && _canManage) ...[
+            if (widget.scheduledCheckout && _canCreate) ...[
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: _busy ? null : _createItem,
@@ -1363,25 +1383,25 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
                           ),
                         ),
                       ),
-                    if (_canManage && !widget.scheduledCheckout)
+                    if (item['can_edit'] == true && !widget.scheduledCheckout)
                       OutlinedButton.icon(
                         onPressed: _busy ? null : () => _showQrCode(item),
                         icon: const Icon(Icons.qr_code_2_outlined),
                         label: Text(t('inventory.qrShow')),
                       ),
-                    if (_canManage && !widget.scheduledCheckout)
+                    if (item['can_edit'] == true && !widget.scheduledCheckout)
                       OutlinedButton.icon(
                         onPressed: _busy ? null : () => _recordMovement(item),
                         icon: const Icon(Icons.swap_vert_outlined),
                         label: Text(t('inventory.recordMovement')),
                       ),
-                    if (_canManage && !widget.scheduledCheckout)
+                    if (item['can_edit'] == true && !widget.scheduledCheckout)
                       OutlinedButton.icon(
                         onPressed: _busy ? null : () => _reportDamage(item),
                         icon: const Icon(Icons.report_problem_outlined),
                         label: Text(t('inventory.reportDamage')),
                       ),
-                    if (_canManage)
+                    if (item['can_edit'] == true)
                       OutlinedButton.icon(
                         onPressed: _busy
                             ? null
@@ -1389,7 +1409,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
                         icon: const Icon(Icons.build_outlined),
                         label: Text(t('inventory.maintenance')),
                       ),
-                    if (_canManage && !widget.scheduledCheckout)
+                    if (item['can_edit'] == true && !widget.scheduledCheckout)
                       OutlinedButton.icon(
                         onPressed: _busy
                             ? null
@@ -1397,7 +1417,7 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
                         icon: const Icon(Icons.qr_code_2_outlined),
                         label: Text(t('inventory.qrReissue')),
                       ),
-                    if (_canManage &&
+                    if (item['can_edit'] == true &&
                         !widget.scheduledCheckout &&
                         item['qr_revoked_at'] == null)
                       OutlinedButton.icon(
@@ -1498,7 +1518,10 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
                     'guest' => 'inventory.borrowerGuest',
                     _ => 'inventory.borrowerRegistered',
                   }),
-                  style: TextStyle(color: airmiusMutedColor(context), fontSize: 12),
+                  style: TextStyle(
+                    color: airmiusMutedColor(context),
+                    fontSize: 12,
+                  ),
                 ),
                 if (loan['collateral_status'] != 'none') ...[
                   const SizedBox(height: 6),
@@ -1523,15 +1546,23 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
                             '${loan['collateral_type'] == 'cash' ? '${((_int(loan['collateral_amount_cents']) ?? 0) / 100).toStringAsFixed(2)} €' : loan['collateral_description'] ?? t('inventory.collateralOther')}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          if (_map(loan['collateral_received_by'])['name'] != null)
+                          if (_map(loan['collateral_received_by'])['name'] !=
+                              null)
                             Text(
                               '${t('inventory.collateralReceivedBy')}: ${_map(loan['collateral_received_by'])['name']}',
-                              style: TextStyle(color: airmiusMutedColor(context), fontSize: 12),
+                              style: TextStyle(
+                                color: airmiusMutedColor(context),
+                                fontSize: 12,
+                              ),
                             ),
-                          if (_map(loan['collateral_returned_by'])['name'] != null)
+                          if (_map(loan['collateral_returned_by'])['name'] !=
+                              null)
                             Text(
                               '${t('inventory.collateralReturnedBy')}: ${_map(loan['collateral_returned_by'])['name']}',
-                              style: TextStyle(color: airmiusMutedColor(context), fontSize: 12),
+                              style: TextStyle(
+                                color: airmiusMutedColor(context),
+                                fontSize: 12,
+                              ),
                             ),
                         ],
                       ),
@@ -1546,7 +1577,8 @@ class _ClubAssetInventoryCheckoutSuiteScreenState
                 if (DateTime.tryParse('${loan['due_at']}')
                     case final DateTime end)
                   Text('${t('membership.access.endsAt')}: ${dateLabel(end)}'),
-                if (loan['status'] == 'pending' && _canManage) ...[
+                if (loan['status'] == 'pending' &&
+                    loan['can_approve'] == true) ...[
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -1800,16 +1832,40 @@ class _InventoryItemEditorScreenState
         ),
       ),
     );
-    if (source == null) return;
-    final picked = await ImagePicker().pickImage(
-      source: source,
-      imageQuality: 85,
-      maxWidth: 1600,
-      maxHeight: 1600,
-    );
-    if (picked == null) return;
-    final bytes = await picked.readAsBytes();
-    if (!mounted) return;
+    if (source != null && mounted) await _readImage(source);
+  }
+
+  Future<void> _readImage(ImageSource source) async {
+    final XFile? picked;
+    final Uint8List bytes;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 85,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+      if (picked == null || !mounted) return;
+      bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) throw const FormatException();
+    } on Exception catch (error) {
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      final camera = source == ImageSource.camera;
+      final failure = !camera
+          ? MediaPickerFailure.image
+          : error is PlatformException &&
+                error.code.startsWith('camera_access_denied')
+          ? MediaPickerFailure.cameraDenied
+          : MediaPickerFailure.cameraUnavailable;
+      final gallery = await showMediaPickerError(
+        context,
+        failure,
+        alternative: camera ? t('inventory.image.gallery') : null,
+      );
+      if (gallery && mounted) await _readImage(ImageSource.gallery);
+      return;
+    }
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
     setState(() {
       _selectedImage = picked;
       _selectedImageBytes = bytes;
@@ -1901,7 +1957,10 @@ class _InventoryItemEditorScreenState
           payload,
         );
       } else {
-        response = await _client.createClubInventoryItem(widget.clubId, payload);
+        response = await _client.createClubInventoryItem(
+          widget.clubId,
+          payload,
+        );
       }
       final itemId = _itemId ?? _int(_map(response['data'])['id']);
       if (itemId == null) throw StateError(t('inventory.image.itemMissing'));
@@ -2113,19 +2172,13 @@ class _InventoryItemEditorScreenState
                 items: [
                   if (_category.isNotEmpty &&
                       !categoryOptions.contains(_category))
-                    DropdownMenuItem(
-                      value: _category,
-                      child: Text(_category),
-                    ),
+                    DropdownMenuItem(value: _category, child: Text(_category)),
                   ...categoryOptions.map(
-                    (label) => DropdownMenuItem(
-                      value: label,
-                      child: Text(label),
-                    ),
+                    (label) =>
+                        DropdownMenuItem(value: label, child: Text(label)),
                   ),
                 ],
-                onChanged: (value) =>
-                    setState(() => _category = value ?? ''),
+                onChanged: (value) => setState(() => _category = value ?? ''),
               ),
               const SizedBox(height: 12),
               _field(_size, 'inventory.size', Icons.straighten_outlined),

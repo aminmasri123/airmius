@@ -130,6 +130,14 @@ class ClubMemberInvitationFlowTest extends TestCase
             'phone' => '+49 221 12345',
             'city' => 'Köln',
         ]);
+        $qualification = \App\Models\ClubMemberQualification::create([
+            'club_id' => $club->id, 'club_external_member_id' => $externalMember->id, 'created_by' => $owner->id,
+            'type' => 'license', 'title' => 'Vereinslizenz', 'visibility' => 'membership_admins',
+        ]);
+        $entry = \App\Models\ClubMemberTimelineEntry::create([
+            'club_id' => $club->id, 'subject_type' => 'external_member', 'subject_id' => $externalMember->id,
+            'created_by' => $owner->id, 'type' => 'note', 'title' => 'Aufnahme', 'occurred_on' => today(),
+        ]);
 
         $externalMember->issueInvitation(now()->addDay());
 
@@ -148,7 +156,30 @@ class ClubMemberInvitationFlowTest extends TestCase
         $this->assertSame($membershipType->id, $membership->club_membership_type_id);
         $this->assertSame('+49 221 12345', $invitee->fresh()->phone);
         $this->assertSame('Köln', $invitee->fresh()->city);
+        $this->assertDatabaseHas('club_member_qualifications', [
+            'id' => $qualification->id, 'club_id' => $club->id, 'club_external_member_id' => null,
+            'user_id' => $invitee->id, 'visibility' => 'membership_admins',
+        ]);
+        $this->assertDatabaseHas('club_member_timeline_entries', [
+            'id' => $entry->id, 'subject_type' => 'member', 'subject_id' => $invitee->id, 'created_by' => $owner->id,
+        ]);
         $this->assertDatabaseMissing('club_external_members', ['id' => $externalMember->id]);
+    }
+
+    public function test_an_old_invitation_cannot_replace_a_membership_created_in_the_meantime(): void
+    {
+        $owner = User::factory()->create();
+        $user = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $external = ClubExternalMember::create([
+            'club_id' => $club->id, 'created_by' => $owner->id, 'email' => $user->email,
+            'role' => 'manager', 'membership_status' => 'active',
+        ])->issueInvitation(now()->addDay());
+        $club->users()->attach($user->id, ['role' => 'member', 'membership_status' => 'active']);
+        Sanctum::actingAs($user);
+        $this->postJson('/api/v1/club-external-invitations/'.$external->invitation_token.'/accept')->assertUnprocessable();
+        $this->assertDatabaseHas('club_user', ['club_id' => $club->id, 'user_id' => $user->id, 'role' => 'member']);
+        $this->assertDatabaseHas('club_external_members', ['id' => $external->id]);
     }
 
     public function test_existing_account_must_accept_email_and_in_app_invitation_before_linking(): void

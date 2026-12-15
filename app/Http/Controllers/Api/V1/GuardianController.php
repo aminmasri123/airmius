@@ -240,9 +240,10 @@ class GuardianController extends Controller
     {
         $user = $request->user();
 
-        abort_unless(MinorSafety::isUnderConsentAge($user), 422, 'guardian_consent_not_required');
+        abort_unless(MinorSafety::requiresGuardianConsent($user), 422, 'guardian_consent_not_required');
         abort_if(MinorSafety::hasResolvedGuardianConsent($user), 422, 'guardian_consent_already_approved');
         abort_if(blank($user->guardian_email), 422, 'guardian_email_missing');
+        abort_if(! $user->birth_date, 422, __('account_security.errors.pending_consent_birth_date'));
         abort_if($user->guardian_consent_rejected_at || $user->guardian_consent_revoked_at, 422, __('guardian.validation.parent_decision_required'));
 
         $this->assertResendAvailable($user);
@@ -360,22 +361,8 @@ class GuardianController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $managedChild->forceFill([
-                'guardian_consent_at' => null,
-                'guardian_consent_rejected_at' => null,
-                'guardian_consent_revoked_at' => now(),
-                'guardian_consent_revoked_by_email' => $guardianEmail,
-                'guardian_consent_requested_at' => now(),
-                ...MinorSafety::privacyDefaults(),
-            ])->save();
-
-            if ($managedChild->hasRole('minor_player')) {
-                $managedChild->removeRole('minor_player');
-            }
-
-            if (! $managedChild->hasRole('minor_pending_consent')) {
-                $managedChild->assignRole('minor_pending_consent');
-            }
+            $managedChild->guardian_consent_requested_at = now();
+            GuardianConsentState::revoke($managedChild, $guardianEmail);
 
             return $managedChild->refresh();
         });
@@ -531,7 +518,7 @@ class GuardianController extends Controller
 
     private function consentData(User $user): array
     {
-        $required = MinorSafety::isUnderConsentAge($user);
+        $required = MinorSafety::requiresGuardianConsent($user);
 
         return [
             'required' => $required,

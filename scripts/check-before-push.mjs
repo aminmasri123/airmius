@@ -7,12 +7,22 @@ import { execFileSync, spawnSync } from 'node:child_process'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const tools = path.resolve(root, '..', 'airmius-tools')
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
-const php = process.env.AIRMIUS_PHP || (fs.existsSync(path.join(tools, 'php', 'php.exe'))
-    ? path.join(tools, 'php', 'php.exe') : 'php')
+const phpCandidates = [
+    process.env.AIRMIUS_PHP,
+    path.join(tools, 'php', 'php.exe'),
+    path.join(tools, 'php84', 'php.exe'),
+    path.resolve(root, '..', '..', '..', '..', 'Documents', 'Codex', 'airmius-tools', 'php84', 'php.exe'),
+    'php',
+].filter(Boolean)
+const php = phpCandidates.find(candidate => candidate === 'php' || fs.existsSync(candidate)) || 'php'
+const phpNeedsMbstring = !/php84[\\/]/i.test(php)
 const temporaryRoot = path.resolve(os.tmpdir())
 const environment = { ...process.env, APP_ENV: 'testing', DB_CONNECTION: 'sqlite', CACHE_STORE: 'array', SESSION_DRIVER: 'array', QUEUE_CONNECTION: 'sync', MAIL_MAILER: 'array', BROADCAST_CONNECTION: 'log' }
 
 function run(command, args, cwd = root, env = environment) {
+    // Some local PHP distributions ship mbstring but leave it disabled in the
+    // CLI configuration. Laravel's Str helpers require mb_split during boot.
+    if (command === php) args = ['-d', 'memory_limit=1024M', ...(phpNeedsMbstring ? ['-d', 'extension=mbstring'] : []), ...args]
     const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' })
     if (result.error) throw new Error(`Cannot run ${command}: ${result.error.message}`)
     if (result.status !== 0) throw new Error(`${path.basename(command)} ${args.join(' ')} failed (${result.status ?? result.signal}).`)
@@ -70,14 +80,14 @@ try {
         const env = { ...environment, DB_DATABASE: database }
         run(php, ['artisan', 'key:generate', '--force'], snapshot, env)
         console.log('\nChecking translations, API paths and accessibility…')
-        run(php, ['artisan', 'test', '--filter=LocalizationIntegrityTest|MobileApiPathSourceTest|Wcag22AccessibilityContractTest'], snapshot, env)
+        run(php, ['vendor/phpunit/phpunit/phpunit', '--do-not-cache-result', '--filter=LocalizationIntegrityTest|MobileApiPathSourceTest|Wcag22AccessibilityContractTest'], snapshot, env)
         console.log('\nBuilding web assets and checking the manifest…')
         run(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], snapshot, env)
         run(php, ['scripts/deploy/verify-build.php', 'public/build/manifest.json'], snapshot, env)
         const nodeEnv = { ...env, PATH: `${path.dirname(php)}${path.delimiter}${env.PATH || env.Path || ''}` }
         run(process.execPath, ['--test', 'tests/Deployment/buildManifest.test.mjs'], snapshot, nodeEnv)
         console.log('\nRunning the complete backend test suite…')
-        run(php, ['artisan', 'test'], snapshot, env)
+        run(php, ['vendor/phpunit/phpunit/phpunit', '--do-not-cache-result'], snapshot, env)
         removeSnapshot()
     }
     console.log('\nLocal checks passed. Push may continue.')

@@ -1,5 +1,9 @@
 ﻿<script setup>
 import { Link } from '@inertiajs/vue3'
+import { useI18n } from 'vue-i18n'
+import { postCount } from '@/Components/Auth/Feed/postCount.mjs'
+
+const { locale } = useI18n()
 
 defineProps({
     posts: { type: Array, default: () => [] },
@@ -26,8 +30,8 @@ defineProps({
                 </div>
                 <p class="mt-3 whitespace-pre-line text-sm leading-6 text-primary">{{ post.content }}</p>
                 <div class="mt-3 flex gap-4 text-xs text-secondary">
-                    <span>{{ post.likes_count }} Likes</span>
-                    <span>{{ post.comments_count }} Kommentare</span>
+                    <span>{{ postCount(locale, 'likes', post.likes_count) }}</span>
+                    <span>{{ postCount(locale, 'comments', post.comments_count) }}</span>
                 </div>
             </article>
             <p v-if="!posts.length" class="rounded-xl border border-dashed border-border bg-bg p-4 text-sm text-secondary">

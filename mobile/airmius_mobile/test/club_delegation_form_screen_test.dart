@@ -77,6 +77,8 @@ void main() {
         expect(sent.single['grantee_user_id'], 42);
         expect(sent.single['permissions'], ['permission.17']);
         expect(sent.single['scope_id'], isNull);
+        expect(DateTime.parse(sent.single['starts_at']).isUtc, isTrue);
+        expect(DateTime.parse(sent.single['ends_at']).isUtc, isTrue);
         expect(
           DateTime.parse(
             sent.single['ends_at'],

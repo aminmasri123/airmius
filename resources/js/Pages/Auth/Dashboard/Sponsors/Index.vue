@@ -1,5 +1,6 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import SponsorListPager from './SponsorListPager.vue'
 import { Head, router } from '@inertiajs/vue3'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTheme } from '@/services/useTheme'
@@ -12,7 +13,7 @@ const props = defineProps({
     sponsors: Object,
     canReview: { type: Boolean, default: false },
     partnershipRequests: { type: Array, default: () => [] },
-    clubs: { type: Array, default: () => [] },
+    partnershipPagination: Object,
     stats: {
         type: Object,
         default: () => ({
@@ -44,6 +45,8 @@ const scopes = computed(() => [
 
 const activeScope = ref(props.filters.scope || 'all')
 const search = ref(props.filters.q || '')
+const partnershipSearch = ref(props.filters.partnership_query || '')
+const searching = ref(false)
 const reviewTarget = ref(null)
 const reviewNote = ref('')
 const reviewBusy = ref(false)
@@ -88,6 +91,8 @@ onMounted(() => {
 const partnershipDecisionTarget = ref(null)
 const partnershipDecisionApprove = ref(true)
 const partnershipDecisionNote = ref('')
+const decisionBusy = ref(false)
+const decisionError = ref('')
 const partnershipHelpOpen = ref(false)
 const deleteTarget = ref(null)
 const deleteConfirmation = ref('')
@@ -95,12 +100,7 @@ const { isDark } = useTheme()
 let searchTimer = null
 
 
-const allSponsors = computed(() => props.sponsors?.data || [])
-const filteredSponsors = computed(() => {
-    if (activeScope.value === 'all') return allSponsors.value
-
-    return allSponsors.value.filter((sponsor) => sponsorScope(sponsor) === activeScope.value)
-})
+const filteredSponsors = computed(() => props.sponsors?.data || [])
 
 const sponsorStats = computed(() => ({
     total: props.stats.total || 0,
@@ -116,7 +116,7 @@ function sponsorScope(sponsor) {
 const scopeLabel = (sponsor) => ({
     platform: t('sponsors_admin.scope_platform'),
     outfit_subscription: t('sponsors_admin.scope_outfit'),
-    club: sponsor.club?.name || t('sponsors_admin.scope_club'),
+    club: sponsor.club ? `${sponsor.club.name} · #${sponsor.club.id}` : t('sponsors_admin.scope_club'),
 }[sponsorScope(sponsor)] || t('sponsors_admin.scope_platform'))
 
 const scopeBadgeClass = (sponsor) => ({
@@ -125,35 +125,48 @@ const scopeBadgeClass = (sponsor) => ({
     club: 'bg-success/10 text-readable-emerald',
 }[sponsorScope(sponsor)] || 'bg-air-blue/10 text-readable-accent')
 
-const openCreate = (scope = activeScope.value) => router.get(route('sponsors.create'), { scope: scope === 'all' ? 'platform' : scope })
+const listQuery = () => ({
+    scope: props.filters.scope !== 'all' ? props.filters.scope : undefined,
+    q: props.filters.q || undefined,
+    page: props.sponsors.current_page > 1 ? props.sponsors.current_page : undefined,
+    partnerships_page: props.partnershipPagination?.current_page > 1 ? props.partnershipPagination.current_page : undefined,
+    partnership_query: props.filters.partnership_query || undefined,
+    partnership_id: props.filters.partnership_id || undefined,
+    sponsor_id: props.filters.sponsor_id || undefined,
+})
 
-const changeScope = (scope) => {
-    activeScope.value = scope
+const openCreate = () => router.get(route('sponsors.create'), listQuery())
 
+const visitLists = (partnershipPage, sponsorPage) => {
+    clearTimeout(searchTimer)
+    searching.value = true
     router.get(route('sponsors.index'), {
-        scope: scope === 'all' ? undefined : scope,
-        q: search.value || undefined,
+        scope: activeScope.value === 'all' ? undefined : activeScope.value,
+        q: search.value.trim() || undefined,
+        page: sponsorPage > 1 ? sponsorPage : undefined,
+        partnerships_page: partnershipPage > 1 ? partnershipPage : undefined,
+        partnership_query: partnershipSearch.value.trim() || undefined,
+        partnership_id: props.filters.partnership_id || undefined,
     }, {
         preserveScroll: true,
         preserveState: true,
         replace: true,
-        only: ['sponsors', 'filters'],
+        only: ['sponsors', 'filters', 'partnershipPagination', 'partnershipRequests', 'canReview'],
+        onFinish: () => { searching.value = false },
     })
 }
 
-watch(search, () => {
+const changeScope = scope => {
+    activeScope.value = scope
+    visitLists(props.partnershipPagination?.current_page, 1)
+}
+
+watch([search, partnershipSearch], () => {
     clearTimeout(searchTimer)
-    searchTimer = setTimeout(() => {
-        router.get(route('sponsors.index'), {
-            scope: activeScope.value === 'all' ? undefined : activeScope.value,
-            q: search.value || undefined,
-        }, {
-            preserveScroll: true,
-            preserveState: true,
-            replace: true,
-            only: ['sponsors', 'filters'],
-        })
-    }, 350)
+    searchTimer = setTimeout(() => visitLists(
+        partnershipSearch.value.trim() === props.filters.partnership_query ? props.partnershipPagination?.current_page : 1,
+        search.value.trim() === props.filters.q ? props.sponsors.current_page : 1,
+    ), 350)
 })
 
 
@@ -167,11 +180,11 @@ const visitPage = (url) => {
     router.visit(url, {
         preserveScroll: true,
         preserveState: true,
-        only: ['sponsors', 'filters'],
+        only: ['sponsors', 'filters', 'partnershipPagination', 'partnershipRequests', 'canReview'],
     })
 }
 
-const edit = sponsor => router.get(route('sponsors.edit', sponsor.id))
+const edit = sponsor => router.get(route('sponsors.edit', sponsor.id), listQuery())
 
 const openDeleteModal = (sponsor) => {
     deleteTarget.value = sponsor
@@ -231,16 +244,21 @@ const openPartnershipDecision = (request, approve) => {
     partnershipDecisionTarget.value = request
     partnershipDecisionApprove.value = approve
     partnershipDecisionNote.value = ''
+    decisionError.value = ''
 }
 
 const decidePartnership = () => {
-    if (!partnershipDecisionTarget.value) return
+    if (!partnershipDecisionTarget.value || decisionBusy.value) return
+    decisionBusy.value = true
+    decisionError.value = ''
     router.post(route('sponsors.partnerships.decision', partnershipDecisionTarget.value.id), {
         decision: partnershipDecisionApprove.value ? 'approve' : 'reject',
         note: partnershipDecisionNote.value,
     }, {
         preserveScroll: true,
         onSuccess: () => { partnershipDecisionTarget.value = null },
+        onError: errors => { decisionError.value = Object.values(errors)[0] || t('sponsors_admin.save_failed') },
+        onFinish: () => { decisionBusy.value = false },
     })
 }
 
@@ -295,37 +313,47 @@ const paginationLabel = (label) => String(label || '')
             </div>
         </section>
 
-        <section v-if="partnershipRequests.length" class="rounded-lg border border-warning/40 bg-card p-5">
-            <p class="text-xs font-bold uppercase tracking-wide text-readable-amber">Partnerschaften</p>
+        <section v-if="partnershipRequests.length || partnershipSearch || filters.partnership_query" class="rounded-lg border border-warning/40 bg-card p-5">
+            <p class="text-xs font-bold uppercase tracking-wide text-readable-amber">{{ t('sponsors_admin.partnerships') }}</p>
             <div class="mt-1 flex items-center gap-2">
-                <h2 class="text-xl font-bold text-primary">Offene Partnerschaftsanfragen</h2>
+                <h2 class="text-xl font-bold text-primary">{{ t('sponsors_admin.requests') }}</h2>
                 <button
                     type="button"
                     class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-readable-accent hover:bg-inputBg"
-                    aria-label="Wie funktionieren Partnerschaftsanfragen?"
+                    :aria-label="t('sponsors_admin.request_help')"
                     :aria-expanded="partnershipHelpOpen"
                     aria-controls="club-partnership-help"
                     @click="partnershipHelpOpen = !partnershipHelpOpen"
                 ><i class="las la-question-circle text-lg"></i></button>
             </div>
             <div v-if="partnershipHelpOpen" id="club-partnership-help" class="mt-3 rounded-lg border border-warning/35 bg-warning/10 p-4 text-sm leading-6 text-secondary">
-                <p class="font-bold text-primary">Was passiert mit einer Anfrage?</p>
-                <p class="mt-1">Nur berechtigte Vereinsverantwortliche können das Angebot prüfen. Kontrolliere Laufzeit, Rechte, Leistungen und Nachricht. Mit „Annehmen“ wird die Partnerschaft aktiv; mit „Ablehnen“ wird sie beendet. Deine optionale Rückmeldung wird dem Sponsor angezeigt.</p>
+                <p class="font-bold text-primary">{{ t('sponsors_admin.request_help') }}</p>
+                <p class="mt-1">{{ t('sponsors_admin.request_info') }}</p>
             </div>
+            <input v-model="partnershipSearch" type="search" maxlength="120" class="mt-3 w-full rounded-lg border-border bg-inputBg text-primary lg:max-w-md"
+                :placeholder="t('sponsors_admin.partnership_search')" :aria-label="t('sponsors_admin.partnership_search')">
+            <SponsorListPager :page="partnershipPagination" :busy="searching" :label="t('sponsors_admin.requests')"
+                @change="visitLists($event, sponsors.current_page)" />
             <div class="mt-4 grid gap-3 lg:grid-cols-2">
-                <article v-for="request in partnershipRequests" :key="request.id" class="rounded-lg border border-border bg-inputBg p-4">
+                <article v-for="request in partnershipRequests" :key="request.id" class="min-w-0 rounded-lg border border-border bg-inputBg p-4 [overflow-wrap:anywhere]">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="font-bold text-primary">{{ request.sponsor?.name }} → {{ request.club?.name }}</p>
-                            <p class="mt-1 text-xs text-secondary">{{ formatDate(request.starts_at) }} – {{ formatDate(request.ends_at) }} · {{ request.package_code || 'Individuell' }}</p>
+                            <p class="font-bold text-primary">{{ request.sponsor?.name }} → {{ request.club?.name }} · #{{ request.club?.id }}</p>
+                            <p class="mt-1 text-xs text-secondary">{{ formatDate(request.starts_at) }} – {{ formatDate(request.ends_at) }} · {{ request.package_code || t('sponsors_admin.individual') }}</p>
                         </div>
-                        <span class="rounded-full bg-warning/10 px-2 py-1 text-xs font-bold text-readable-amber">Offen</span>
+                        <span class="rounded-full bg-warning/10 px-2 py-1 text-xs font-bold text-readable-amber">{{ t('sponsors_admin.pending') }}</span>
                     </div>
                     <div v-if="request.rights_package?.length" class="mt-3 flex flex-wrap gap-1.5"><span v-for="right in request.rights_package" :key="right" class="rounded-full border border-border bg-card px-2 py-1 text-xs text-secondary">{{ right }}</span></div>
                     <p v-if="request.individual_offer_terms" class="mt-3 text-sm leading-6 text-secondary">{{ request.individual_offer_terms }}</p>
-                    <div class="mt-4 flex gap-2">
-                        <button type="button" class="min-h-10 flex-1 rounded-lg border border-error/40 px-3 text-sm font-bold text-readable-red" @click="openPartnershipDecision(request, false)">Ablehnen</button>
-                        <button type="button" class="min-h-10 flex-1 rounded-lg bg-buttonPrimary px-3 text-sm font-bold text-buttonTextPrimary" @click="openPartnershipDecision(request, true)">Annehmen</button>
+                    <dl class="mt-2 text-sm text-secondary">
+                        <div v-if="request.contract_version"><dt class="font-semibold">{{ t('sponsors_admin.contract_version') }}</dt><dd>{{ request.contract_version }}</dd></div>
+                        <div v-if="request.budget_cents != null"><dt class="font-semibold">{{ t('sponsors_admin.budget') }}</dt><dd>{{ formatAmount(request.budget_cents / 100) }}</dd></div>
+                        <div v-if="request.renewal_deadline"><dt class="font-semibold">{{ t('sponsors_admin.renewal_deadline') }}</dt><dd>{{ formatDate(request.renewal_deadline) }}</dd></div>
+                        <div v-if="request.renewal_notice_days != null"><dt class="font-semibold">{{ t('sponsors_admin.notice_days') }}</dt><dd>{{ request.renewal_notice_days }}</dd></div>
+                    </dl>
+                    <div v-if="request.can_respond !== false" class="mt-4 flex flex-wrap gap-2">
+                        <button type="button" class="min-h-10 flex-1 rounded-lg border border-error/40 px-3 text-sm font-bold text-readable-red" @click="openPartnershipDecision(request, false)">{{ t('sponsors_admin.decline') }}</button>
+                        <button type="button" class="min-h-10 flex-1 rounded-lg bg-buttonPrimary px-3 text-sm font-bold text-buttonTextPrimary" @click="openPartnershipDecision(request, true)">{{ t('sponsors_admin.accept') }}</button>
                     </div>
                 </article>
             </div>
@@ -351,6 +379,7 @@ const paginationLabel = (label) => String(label || '')
                 <input
                     v-model="search"
                     type="search"
+                    maxlength="120"
                     class="w-full rounded-lg border-border bg-inputBg text-primary lg:max-w-xs"
                     :placeholder="t('sponsors_admin.search_placeholder')"
                     :aria-label="t('sponsors_admin.search_placeholder')"
@@ -362,10 +391,10 @@ const paginationLabel = (label) => String(label || '')
             <article
                 v-for="sponsor in filteredSponsors"
                 :key="sponsor.id"
-                class="flex min-h-56 flex-col justify-between rounded-lg border border-border bg-card p-4"
+                class="flex min-h-56 min-w-0 flex-col justify-between rounded-lg border border-border bg-card p-4 [overflow-wrap:anywhere]"
             >
-                <div class="flex items-start justify-between gap-3">
-                    <div class="flex min-w-0 items-center gap-3">
+                <div class="flex flex-col items-start justify-between gap-3 sm:flex-row">
+                    <div class="flex min-w-0 max-w-full items-center gap-3">
                         <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-inputBg p-2">
                             <img
                                 v-if="sponsorLogoUrl(sponsor)"
@@ -381,7 +410,7 @@ const paginationLabel = (label) => String(label || '')
                         </div>
                     </div>
 
-                    <div class="flex shrink-0 flex-col items-end gap-1">
+                    <div class="flex max-w-full flex-col items-start gap-1 sm:max-w-[50%] sm:items-end">
                         <span :class="['rounded-full px-2 py-1 text-xs font-semibold', scopeBadgeClass(sponsor)]">{{ scopeLabel(sponsor) }}</span>
                         <span :class="['rounded-full px-2 py-1 text-xs font-semibold', verificationTone(sponsor.verification_status)]">{{ verificationLabel(sponsor.verification_status) }}</span>
                     </div>
@@ -425,7 +454,7 @@ const paginationLabel = (label) => String(label || '')
                 <button
                     type="button"
                     class="mt-4 rounded-lg bg-buttonPrimary px-4 py-2 font-semibold text-buttonTextPrimary"
-                    @click="openCreate(activeScope)"
+                    @click="openCreate()"
                 >
                     {{ t('sponsors_admin.create') }}
                 </button>
@@ -480,7 +509,7 @@ const paginationLabel = (label) => String(label || '')
                         autocomplete="off"
                     >
 
-                    <div class="mt-5 flex justify-end gap-2">
+                    <div class="mt-5 flex flex-wrap justify-end gap-2">
                         <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" @click="closeDeleteModal">
                             {{ t('Abbrechen') }}
                         </button>
@@ -497,20 +526,21 @@ const paginationLabel = (label) => String(label || '')
             </div>
         </Teleport>
         <Teleport to="body">
-            <div v-if="partnershipDecisionTarget" class="fixed inset-0 z-[95] flex items-center justify-center bg-black/60 px-4" @click.self="partnershipDecisionTarget = null">
-                <form class="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl" @submit.prevent="decidePartnership">
+            <div v-if="partnershipDecisionTarget" class="fixed inset-0 z-[95] flex items-center justify-center bg-black/60 px-4" @click.self="!decisionBusy && (partnershipDecisionTarget = null)">
+                <form class="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-xl [overflow-wrap:anywhere]" @submit.prevent="decidePartnership">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <p class="text-xs font-bold uppercase tracking-wide" :class="partnershipDecisionApprove ? 'text-readable-emerald' : 'text-readable-red'">Partnerschaft</p>
-                            <h2 class="mt-1 text-lg font-bold text-primary">{{ partnershipDecisionApprove ? 'Partnerschaft annehmen?' : 'Partnerschaft ablehnen?' }}</h2>
-                            <p class="mt-2 text-sm text-secondary">{{ partnershipDecisionTarget.sponsor?.name }} → {{ partnershipDecisionTarget.club?.name }}</p>
+                            <p class="text-xs font-bold uppercase tracking-wide" :class="partnershipDecisionApprove ? 'text-readable-emerald' : 'text-readable-red'">{{ t('sponsors_admin.partnerships') }}</p>
+                            <h2 class="mt-1 text-lg font-bold text-primary">{{ t(partnershipDecisionApprove ? 'sponsors_admin.accept_title' : 'sponsors_admin.decline_title') }}</h2>
+                            <p class="mt-2 text-sm text-secondary">{{ partnershipDecisionTarget.sponsor?.name }} → {{ partnershipDecisionTarget.club?.name }} · #{{ partnershipDecisionTarget.club?.id }}</p>
                         </div>
-                        <button type="button" class="flex h-10 w-10 items-center justify-center rounded-lg border border-border text-primary" aria-label="Schließen" @click="partnershipDecisionTarget = null"><i class="las la-times"></i></button>
+                        <button :disabled="decisionBusy" type="button" class="flex h-10 w-10 items-center justify-center rounded-lg border border-border text-primary" :aria-label="t('sponsors_admin.close')" @click="partnershipDecisionTarget = null"><i class="las la-times"></i></button>
                     </div>
-                    <label class="mt-4 block"><span class="mb-1.5 block text-sm font-bold text-primary">Rückmeldung (optional)</span><textarea v-model="partnershipDecisionNote" maxlength="2000" rows="4" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
-                    <div class="mt-5 flex justify-end gap-2">
-                        <button type="button" class="min-h-11 rounded-lg border border-border px-4 text-sm font-bold text-primary" @click="partnershipDecisionTarget = null">Abbrechen</button>
-                        <button type="submit" class="min-h-11 rounded-lg px-5 text-sm font-bold" :class="partnershipDecisionApprove ? 'bg-buttonPrimary text-buttonTextPrimary' : 'bg-error text-white'">{{ partnershipDecisionApprove ? 'Annehmen' : 'Ablehnen' }}</button>
+                    <label class="mt-4 block"><span class="mb-1.5 block text-sm font-bold text-primary">{{ t('sponsors_admin.response_note') }}</span><textarea v-model="partnershipDecisionNote" :aria-describedby="decisionError ? 'partnership-note-error' : undefined" :aria-invalid="!!decisionError" :disabled="decisionBusy" rows="4" class="w-full rounded-lg border-border bg-inputBg text-primary" /></label>
+                    <p v-if="decisionError" id="partnership-note-error" class="mt-2 text-readable-red">{{ decisionError }}</p>
+                    <div class="mt-5 flex flex-wrap justify-end gap-2">
+                        <button :disabled="decisionBusy" type="button" class="min-h-11 rounded-lg border border-border px-4 text-sm font-bold text-primary" @click="partnershipDecisionTarget = null">{{ t('sponsors_admin.cancel') }}</button>
+                        <button :disabled="decisionBusy" type="submit" class="min-h-11 rounded-lg px-5 text-sm font-bold" :class="partnershipDecisionApprove ? 'bg-buttonPrimary text-buttonTextPrimary' : 'bg-error text-white'">{{ t(partnershipDecisionApprove ? 'sponsors_admin.accept' : 'sponsors_admin.decline') }}</button>
                     </div>
                 </form>
             </div>

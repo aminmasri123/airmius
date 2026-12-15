@@ -10,13 +10,14 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class OrganizationJobDirectoryService
 {
-    /** @return array{type: ?string, sport_type: string, address: string, q: string, sort: string} */
+    /** @return array{club_id: ?int, type: ?string, sport_type: string, address: string, q: string, sort: string} */
     public function filters(array $input): array
     {
         $type = $input['type'] ?? $input['role'] ?? null;
         $sort = $input['sort'] ?? 'newest';
 
         return [
+            'club_id' => isset($input['club_id']) ? (int) $input['club_id'] : null,
             'type' => in_array($type, ['professional', 'volunteer'], true) ? $type : null,
             'sport_type' => trim((string) ($input['sport_type'] ?? '')),
             'address' => trim((string) ($input['address'] ?? '')),
@@ -32,10 +33,23 @@ class OrganizationJobDirectoryService
             ->filter(fn (Club $club) => ClubActiveMembership::allows($club, $viewer, allowTeamMembership: false))
             ->modelKeys() : [];
         $jobs = OrganizationJob::query()
+            ->when($viewer, function ($query) use ($viewer) {
+                $own = \App\Models\OrganizationJobInterest::query()
+                    ->whereColumn('organization_job_id', 'organization_jobs.id')
+                    ->where('user_id', $viewer->id)->latest('id')->limit(1);
+                $query->addSelect([
+                    'application_id' => (clone $own)->select('id'),
+                    'application_status' => (clone $own)->select('status'),
+                ]);
+            })
             ->published()
             ->forAudience($memberClubIds)
+            ->when($filters['club_id'] ?? null, fn ($query, $clubId) => $query
+                ->where('club_id', $clubId)
+                ->where(fn ($dates) => $dates->whereNull('ends_at')
+                    ->orWhere('ends_at', '>=', now()->startOfDay())))
             ->with([
-                'club:id,name,logo,sport_type,country,street,house_number,postal_code,city,state',
+                'club:id,name,sport_type,country,postal_code,city',
                 'sport:id,name,slug',
             ])
             ->when($filters['type'], fn ($query, $type) => $query->where('type', $type))
@@ -46,7 +60,6 @@ class OrganizationJobDirectoryService
                     ->orWhereHas('club', fn ($clubQuery) => $clubQuery
                         ->where('city', 'like', "%{$address}%")
                         ->orWhere('postal_code', 'like', "%{$address}%")
-                        ->orWhere('street', 'like', "%{$address}%")
                         ->orWhere('state', 'like', "%{$address}%")
                         ->orWhere('country', 'like', "%{$address}%"));
             }))
@@ -67,7 +80,18 @@ class OrganizationJobDirectoryService
     public function publicCard(OrganizationJob $job): array
     {
         return [
+            ...$this->publicListing($job),
+            'matching_volunteer_profile_count' => $job->matchingVolunteerProfiles()->count(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function publicListing(OrganizationJob $job): array
+    {
+        return [
             'id' => $job->id,
+            'application_id' => $job->application_id,
+            'application_status' => $job->application_status,
             'title' => $job->title,
             'type' => $job->type,
             'audience' => $job->audience,
@@ -81,7 +105,6 @@ class OrganizationJobDirectoryService
             'ends_at' => $job->ends_at?->toIso8601String(),
             'shift_slots_required' => $job->shift_slots_required,
             'commitment_type' => $job->commitment_type,
-            'matching_volunteer_profile_count' => $job->matchingVolunteerProfiles()->count(),
             'description' => $job->description,
             'application_url' => $this->safeUrl($job->application_url),
             'contact_available' => filled($job->contact_email),

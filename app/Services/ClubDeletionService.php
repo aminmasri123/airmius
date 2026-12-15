@@ -51,6 +51,16 @@ class ClubDeletionService
         ];
     }
 
+    public function requestResult(Club $club, User $actor): array
+    {
+        $status = $this->status($club, $actor);
+
+        return [
+            'message' => $status['scheduled_at'] ? __('club_deletion.requested_title') : __('club_deletion.requested_pending_title'),
+            'data' => $status,
+        ];
+    }
+
     public function recordFinancialExport(Club $club, User $actor, string $fingerprint): void
     {
         DB::transaction(function () use ($club, $actor, $fingerprint): void {
@@ -143,6 +153,7 @@ class ClubDeletionService
             if (! $club->deletion_scheduled_at) {
                 return $club;
             }
+            app(ClubDeletionIdentityService::class)->invalidateCode($club, $actor);
             $this->latestFinancialReview($club)?->forceFill(['revoked_at' => now()])->save();
             $club->forceFill(array_fill_keys([
                 'deletion_requested_at', 'deletion_scheduled_at', 'deletion_requested_by',
@@ -251,13 +262,20 @@ class ClubDeletionService
 
     private function notificationSender(Club $club, string $event): Closure
     {
-        $members = $club->users();
+        $members = $club->users()->wherePivot('membership_status', 'active');
         ClubRoles::whereAny($members, ['owner']);
         $board = ClubGovernanceAssignment::query()->where('club_id', $club->id)
-            ->whereHas('body', fn ($query) => $query->where('type', 'board'))
+            ->whereHas('body', fn ($body) => $body->where('club_id', $club->id)->where('type', 'board')
+                ->where(fn ($query) => $query->whereNull('starts_on')->orWhereDate('starts_on', '<=', today()))
+                ->where(fn ($query) => $query->whereNull('ends_on')->orWhereDate('ends_on', '>=', today())))
             ->where(fn ($query) => $query->whereNull('starts_on')->orWhereDate('starts_on', '<=', today()))
             ->where(fn ($query) => $query->whereNull('ends_on')->orWhereDate('ends_on', '>=', today()))
-            ->with(['user', 'externalMember'])->get();
+            ->with([
+                'user' => fn ($users) => $users->whereHas('clubs', fn ($clubs) => $clubs
+                    ->where('clubs.id', $club->id)->where('club_user.membership_status', 'active')),
+                'externalMember' => fn ($members) => $members->where('club_id', $club->id)
+                    ->where('membership_status', 'active'),
+            ])->get();
         $recipients = $members->get()->concat([$club->owner])->concat($board->pluck('user'))->filter()->unique('id');
         $url = $event === 'completed' ? url('/dashboard') : route('auth.clubs.show', $club->id);
         $replace = ['club' => $club->name, 'date' => $club->deletion_scheduled_at?->utc()->format('Y-m-d H:i').' UTC'];

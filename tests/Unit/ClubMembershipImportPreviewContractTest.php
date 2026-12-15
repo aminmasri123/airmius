@@ -17,6 +17,6 @@ class ClubMembershipImportPreviewContractTest extends TestCase
         $this->assertStringContainsString('Import-Vorschau', $source);
         $this->assertStringContainsString('aria-live="polite"', $source);
         $this->assertStringContainsString('for="club-member-import-file"', $source);
-        $this->assertStringContainsString('@submit.prevent="importPreview ? importEmailMembers() : previewEmailMembers()"', $source);
+        $this->assertStringContainsString('@submit.prevent="importPreview && !importMappingChanged ? importEmailMembers() : previewEmailMembers()"', $source);
     }
 }

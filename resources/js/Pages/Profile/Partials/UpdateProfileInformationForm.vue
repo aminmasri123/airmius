@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import ActionMessage from '@/Components/ActionMessage.vue';
 import FormSection from '@/Components/FormSection.vue';
@@ -9,17 +9,25 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { useI18n } from 'vue-i18n';
+import { trimFormText } from '@/utils/formTextLimits';
+import { useDraftLeave } from '@/composables/useDraftLeave';
 
 const props = defineProps({
     user: Object,
 });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+
+const pendingEmailMessage = () => ({
+    de: 'Bitte bestätige die neue E-Mail-Adresse innerhalb von 30 Minuten. Bis dahin gilt die bisherige Adresse.',
+    fr: 'Confirmez votre nouvelle adresse e-mail sous 30 minutes. D’ici là, votre adresse actuelle reste valable.',
+    ar: 'يرجى تأكيد عنوان البريد الإلكتروني الجديد خلال 30 دقيقة. سيظل العنوان الحالي ساريًا حتى ذلك الحين.',
+}[locale.value.split('-')[0]] ?? 'Confirm your new email address within 30 minutes. Your current address remains active until then.');
 
 const initials = (name) => (name || '?')
     .split(' ')
     .slice(0, 2)
-    .map((part) => part.charAt(0))
+    .map((part) => Array.from(part)[0] || '')
     .join('')
     .toUpperCase()
 const form = useForm({
@@ -37,7 +45,21 @@ const form = useForm({
 const verificationLinkSent = ref(null);
 const photoPreview = ref(null);
 const photoInput = ref(null);
+const confirmLeave = useDraftLeave(() => form.isDirty, locale);
+defineExpose({ confirmLeave });
 const notice = ref(null);
+const textLimits = { first_name: 120, last_name: 120, bio: 1000 };
+for (const field of Object.keys(textLimits)) {
+    watch(() => form[field], () => {
+        if (form.errors[field]) form.clearErrors(field);
+    });
+}
+
+const lengthMessage = limit => ({
+    de: `Bitte gib höchstens ${limit} Zeichen ein.`,
+    fr: `Saisissez au maximum ${limit} caractères.`,
+    ar: `أدخل ${limit} حرفًا كحد أقصى.`,
+}[locale.value.split('-')[0]] ?? `Enter no more than ${limit} characters.`);
 
 const updateProfileInformation = () => {
     if (photoInput.value) {
@@ -46,21 +68,25 @@ const updateProfileInformation = () => {
 
     notice.value = null;
 
+    // Count Unicode code points like Laravel. Native maxlength counts UTF-16 units.
+    const invalid = Object.entries(textLimits).filter(([field, limit]) =>
+        Array.from(trimFormText(form[field])).length > limit);
+    if (invalid.length) {
+        form.clearErrors(...Object.keys(textLimits));
+        for (const [field, limit] of invalid) form.setError(field, lengthMessage(limit));
+        nextTick(() => document.getElementById(invalid[0][0])?.focus());
+        return;
+    }
+
     form.post(route('user-profile-information.update'), {
         errorBag: 'updateProfileInformation',
         preserveScroll: true,
         onSuccess: () => {
+            photoPreview.value = null;
             clearPhotoFileInput();
-            notice.value = {
-                type: 'success',
-                message: t('settings.profile.saved'),
-            };
-        },
-        onError: () => {
-            notice.value = {
-                type: 'error',
-                message: t('settings.profile.save_failed'),
-            };
+            const pending = form.email.trim().toLowerCase() !== props.user.email;
+            form.email = props.user.email;
+            notice.value = pending ? pendingEmailMessage() : t('settings.profile.saved');
         },
     });
 };
@@ -77,11 +103,12 @@ const updatePhotoPreview = () => {
     const photo = photoInput.value.files[0];
 
     if (!photo) return;
+    form.photo = photo;
 
     const reader = new FileReader();
 
     reader.onload = (e) => {
-        photoPreview.value = e.target.result;
+        if (photoInput.value?.files[0] === photo) photoPreview.value = e.target.result;
     };
 
     reader.readAsDataURL(photo);
@@ -98,6 +125,7 @@ const deletePhoto = () => {
 };
 
 const clearPhotoFileInput = () => {
+    form.photo = null;
     if (photoInput.value?.value) {
         photoInput.value.value = null;
     }
@@ -117,12 +145,10 @@ const clearPhotoFileInput = () => {
         <template #form>
             <div
                 v-if="notice"
-                class="col-span-6 rounded-lg border px-4 py-3 text-sm"
-                :class="notice.type === 'success'
-                    ? 'border-success/30 bg-success/10 text-readable-emerald'
-                    : 'border-error/30 bg-error/10 text-readable-red'"
+                role="status"
+                class="col-span-6 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-readable-emerald"
             >
-                {{ notice.message }}
+                {{ notice }}
             </div>
 
             <!-- Profile Photo -->
@@ -156,6 +182,7 @@ const clearPhotoFileInput = () => {
                     {{ t('settings.profile.remove_photo') }}
                 </SecondaryButton>
 
+                <!-- The hidden upload is the only field without v-model and automatic field feedback. -->
                 <InputError :message="form.errors.photo" class="mt-2" />
             </div>
 
@@ -164,14 +191,12 @@ const clearPhotoFileInput = () => {
                 <InputLabel for="first_name" :value="t('settings.profile.first_name')" />
                 <TextInput id="first_name" v-model="form.first_name" type="text" class="mt-1 block w-full" required
                     autocomplete="given-name" />
-                <InputError :message="form.errors.first_name" class="mt-2" />
             </div>
 
             <div class="col-span-6 sm:col-span-3">
                 <InputLabel for="last_name" :value="t('settings.profile.last_name')" />
                 <TextInput id="last_name" v-model="form.last_name" type="text" class="mt-1 block w-full" required
                     autocomplete="family-name" />
-                <InputError :message="form.errors.last_name" class="mt-2" />
             </div>
 
             <!-- Email -->
@@ -179,7 +204,6 @@ const clearPhotoFileInput = () => {
                 <InputLabel for="email" :value="t('settings.profile.email')" />
                 <TextInput id="email" v-model="form.email" type="email" class="mt-1 block w-full" required
                     autocomplete="username" />
-                <InputError :message="form.errors.email" class="mt-2" />
 
                 <div v-if="$page.props.jetstream.hasEmailVerification && user.email_verified_at === null">
                     <p class="text-sm mt-2">
@@ -206,7 +230,6 @@ const clearPhotoFileInput = () => {
                     <option value="private">{{ t('settings.profile.visibility_private') }}</option>
                     <option value="friends">{{ t('settings.privacy.options.friends') }}</option>
                 </select>
-                <InputError :message="form.errors.profile_visibility" class="mt-2" />
             </div>
 
             <div class="col-span-6">
@@ -222,7 +245,6 @@ const clearPhotoFileInput = () => {
                 <p class="mt-2 text-sm text-secondary">
                     {{ t('settings.profile.license_help') }}
                 </p>
-                <InputError :message="form.errors.athlete_license_number" class="mt-2" />
             </div>
 
             <div class="col-span-6">
@@ -236,14 +258,12 @@ const clearPhotoFileInput = () => {
                 <p class="mt-2 text-sm text-secondary">
                     {{ t('settings.profile.license_valid_until_help') }}
                 </p>
-                <InputError :message="form.errors.athlete_license_valid_until" class="mt-2" />
             </div>
 
             <div class="col-span-6">
                 <InputLabel for="bio" :value="t('settings.profile.bio')" />
                 <textarea id="bio" v-model="form.bio" rows="4"
                     class="mt-1 block w-full rounded-md border-border bg-inputBg text-primary shadow-sm focus:border-borderHover focus:ring-borderHover" />
-                <InputError :message="form.errors.bio" class="mt-2" />
             </div>
         </template>
 

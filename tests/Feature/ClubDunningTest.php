@@ -110,6 +110,10 @@ class ClubDunningTest extends TestCase
         $this->activatePlan($club);
         $invoice = $this->invoice($club);
         $invoice->update(['due_date' => '2026-10-01']);
+        $paid = $invoice->replicate();
+        $paid->fill(['number' => 'DUN-PAID', 'status' => 'paid', 'claim_status' => 'paid', 'paid_at' => '2026-10-02'])->save();
+        $future = $invoice->replicate();
+        $future->fill(['number' => 'DUN-FUTURE', 'due_date' => '2026-10-15'])->save();
 
         Sanctum::actingAs($owner);
         $ruleId = $this->postJson("/api/v1/clubs/{$club->id}/dunning-rules", [
@@ -127,6 +131,7 @@ class ClubDunningTest extends TestCase
         $this->artisan('airmius:process-club-dunning', ['--date' => '2026-10-08'])->assertSuccessful();
 
         $this->assertSame(1, ClubDunningEvent::query()->where('invoice_id', $invoice->id)->count());
+        $this->assertDatabaseCount('club_dunning_events', 1);
         $this->travelBack();
     }
 

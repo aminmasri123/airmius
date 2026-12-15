@@ -16,6 +16,47 @@ class SportMapFeatureTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_interrupted_track_replays_only_unconfirmed_fixes_and_keeps_real_segments_in_gpx(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $fix = fn (float $latitude, int $seconds, int $height) => [
+            'latitude' => $latitude, 'longitude' => 7, 'elevation_m' => $height,
+            'recorded_at' => now()->startOfDay()->addSeconds($seconds)->toIso8601String(),
+        ];
+        $id = $this->postJson('/api/v1/sport-tracks', [
+            'title' => 'Interrupted run',
+            'sport_type' => 'running',
+            'status' => 'recording',
+            'track_points' => [$fix(49, 0, 100)],
+        ])->assertCreated()->json('data.id');
+        $url = "/api/v1/sport-tracks/{$id}";
+        $a = $fix(49.0001, 5, 102);
+        $b = $fix(49.1, 75, 500) + ['segment_start' => true];
+        $c = $fix(49.1001, 80, 499);
+        $this->postJson("$url/points", ['track_points' => [$a, $b]])->assertOk()
+            ->assertJsonPath('data.distance_meters', 11);
+        $this->postJson("$url/points", ['track_points' => [$a, $b, $c]])->assertOk()
+            ->assertJsonCount(4, 'data.track_points')
+            ->assertJsonPath('data.track_points.2.segment_start', true);
+        $this->postJson("$url/points", ['track_points' => [$c + ['segment_start' => 'invalid']]])
+            ->assertUnprocessable();
+        $result = $this->postJson("$url/complete", ['active_duration_seconds' => 80])
+            ->assertOk()->assertJsonCount(4, 'data.track_points')
+            ->assertJsonPath('data.distance_meters', 22)
+            ->assertJsonPath('data.track_geometry.type', 'MultiLineString')
+            ->assertJsonCount(2, 'data.track_geometry.coordinates')
+            ->assertJsonPath('data.elevation_gain_meters', 2)
+            ->assertJsonPath('data.elevation_loss_meters', 1);
+        $this->assertLessThan(3, $result->json('data.max_speed_mps'));
+        $gpx = app(\App\Services\SportMapGpxService::class);
+        $export = $gpx->trackGpx(SportRouteTrack::findOrFail($id));
+        $this->assertSame(2, substr_count($export, '<trkseg>'));
+        $points = $gpx->trackPayloadFromGpx($export)['track_points'];
+        $this->assertCount(4, $points);
+        $this->assertTrue($points[2]['segment_start']);
+        $this->assertSame(22, app(\App\Services\SportRouteMetricService::class)->distanceMeters($points));
+    }
+
     public function test_sport_places_require_a_complete_address_in_web_and_api(): void
     {
         $user = User::factory()->create();

@@ -29,7 +29,12 @@ class GuardianChildRelationshipService
     ): GuardianChildRelationship {
         return DB::transaction(function () use ($club, $child, $guardian, $guardianEmail, $actor, $relationshipType, $primary, $backfilledFromLegacy) {
             $this->assertLinkAllowed($club, $child, $guardian, $guardianEmail);
-            $email = $this->normalizedEmail($guardianEmail ?? $guardian?->email);
+            $email = $this->normalizedEmail($guardianEmail) ?? $this->normalizedEmail($guardian?->email);
+            if ($guardian && ! $backfilledFromLegacy && $email !== $this->normalizedEmail($guardian->email)) {
+                throw ValidationException::withMessages([
+                    'guardian_email' => __('validation.same', ['attribute' => 'guardian_email', 'other' => 'email']),
+                ]);
+            }
             $status = $guardian ? GuardianChildRelationship::STATUS_ACCEPTED : GuardianChildRelationship::STATUS_INVITED;
 
             $relationship = GuardianChildRelationship::query()->updateOrCreate(
@@ -188,6 +193,7 @@ class GuardianChildRelationshipService
     {
         return DB::transaction(function () use ($relationship, $status, $actor, $fields, $auditType) {
             $relationship = GuardianChildRelationship::query()->lockForUpdate()->findOrFail($relationship->id);
+            $wasPrimary = $relationship->is_primary && $relationship->status === GuardianChildRelationship::STATUS_ACCEPTED;
             $relationship->forceFill(array_merge($fields, [
                 'status' => $status,
                 'updated_by_user_id' => $actor?->id,
@@ -197,6 +203,9 @@ class GuardianChildRelationshipService
                 $this->setPrimary($relationship, $actor, false);
             }
 
+            if ($wasPrimary && $status !== GuardianChildRelationship::STATUS_ACCEPTED) {
+                $this->unlinkFormerPrimary($relationship);
+            }
             $this->syncLegacyFields($relationship->child, $relationship);
             $this->memberRelationships->mirrorGuardianRelationship($relationship, $actor);
             $this->audit($relationship, $actor, $auditType);
@@ -239,6 +248,35 @@ class GuardianChildRelationshipService
         throw_if(! $guardian && ! $this->normalizedEmail($guardianEmail), ValidationException::withMessages([
             'guardian_email' => 'A guardian account or email is required.',
         ]));
+    }
+
+    private function unlinkFormerPrimary(GuardianChildRelationship $relationship): void
+    {
+        $child = User::query()->lockForUpdate()->findOrFail($relationship->child_user_id);
+        $email = $this->normalizedEmail($relationship->guardian_email ?? $relationship->guardian?->email);
+        if ($child->guardian_user_id !== $relationship->guardian_user_id
+            || $this->normalizedEmail($child->guardian_email) !== $email) {
+            return;
+        }
+
+        // The same primary contact may still be valid for another club.
+        $today = today()->toDateString();
+        $stillPrimary = GuardianChildRelationship::query()
+            ->where('child_user_id', $child->id)
+            ->where('guardian_user_id', $relationship->guardian_user_id)
+            ->when(! $relationship->guardian_user_id, fn ($query) => $query->whereRaw('LOWER(TRIM(guardian_email)) = ?', [$email]))
+            ->where('status', GuardianChildRelationship::STATUS_ACCEPTED)
+            ->where('is_primary', true)
+            ->where(fn ($query) => $query->whereNull('valid_from')->orWhereDate('valid_from', '<=', $today))
+            ->where(fn ($query) => $query->whereNull('valid_until')->orWhereDate('valid_until', '>=', $today))
+            ->exists();
+        if (! $stillPrimary) {
+            $child->forceFill([
+                'guardian_user_id' => null,
+                'guardian_email' => null,
+                'guardian_consent_token' => null,
+            ])->save();
+        }
     }
 
     private function syncLegacyFields(User $child, GuardianChildRelationship $relationship): void

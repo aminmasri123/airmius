@@ -67,7 +67,9 @@ class MandatoryRegressionPhase37ContractTest extends TestCase
         self::assertSame('billing_invoice', $target['key']);
         self::assertSame(['invoice' => '35', 'kind' => 'subscription_invoice'], $target['params']);
         self::assertSame('/api/v1/billing/invoices/35?kind=subscription_invoice', $target['api_endpoint']);
-        self::assertSame('/settings?tab=billing#billing', $target['web_fallback_url']);
+        self::assertSame('/settings?invoice=subscription_invoice-35&tab=billing#billing-subscription_invoice-35', $target['web_fallback_url']);
+        $legacy = $method->invoke($controller, 'airmius://billing/invoices/35');
+        self::assertSame('/settings?tab=billing#billing', $legacy['web_fallback_url']);
 
         $invalid = $method->invoke($controller, 'airmius://billing/invoices/not-a-number');
         self::assertFalse($invalid['recognized']);

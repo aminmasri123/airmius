@@ -6,6 +6,7 @@ use App\Models\GamificationRule;
 use App\Models\GamificationXpEvent;
 use App\Services\GamificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -35,7 +36,7 @@ class GamificationRuleController extends Controller
     {
         $data = $request->validate([
             'rules' => ['required', 'array'],
-            'rules.*.id' => ['required', 'exists:gamification_rules,id'],
+            'rules.*.id' => ['required', 'distinct', 'exists:gamification_rules,id'],
             'rules.*.label' => ['required', 'string', 'max:120'],
             'rules.*.description' => ['nullable', 'string', 'max:1000'],
             'rules.*.xp_amount' => ['required', 'integer', 'min:-500', 'max:500'],
@@ -45,26 +46,28 @@ class GamificationRuleController extends Controller
             'rules.*.actor_type' => ['required', Rule::in(GamificationService::ACTOR_TYPES)],
         ]);
 
-        foreach ($data['rules'] as $ruleData) {
-            $rule = GamificationRule::query()->findOrFail($ruleData['id']);
+        DB::transaction(function () use ($data) {
+            foreach ($data['rules'] as $ruleData) {
+                $rule = GamificationRule::query()->lockForUpdate()->findOrFail($ruleData['id']);
 
-            if ($rule->actor_type !== $ruleData['actor_type']) {
-                throw ValidationException::withMessages([
-                    'rules' => 'Actor-Type und Regel passen nicht zusammen.',
+                if ($rule->actor_type !== $ruleData['actor_type']) {
+                    throw ValidationException::withMessages([
+                        'rules' => 'Actor-Type und Regel passen nicht zusammen.',
+                    ]);
+                }
+
+                $this->validateRuleBalance($rule, $ruleData);
+
+                $rule->update([
+                    'label' => $ruleData['label'],
+                    'description' => $ruleData['description'] ?? null,
+                    'xp_amount' => $ruleData['xp_amount'],
+                    'daily_limit' => $ruleData['daily_limit'] ?? null,
+                    'trust_delta' => $ruleData['trust_delta'],
+                    'is_active' => $ruleData['is_active'] ?? false,
                 ]);
             }
-
-            $this->validateRuleBalance($rule, $ruleData);
-
-            $rule->update([
-                'label' => $ruleData['label'],
-                'description' => $ruleData['description'] ?? null,
-                'xp_amount' => $ruleData['xp_amount'],
-                'daily_limit' => $ruleData['daily_limit'] ?? null,
-                'trust_delta' => $ruleData['trust_delta'],
-                'is_active' => $ruleData['is_active'] ?? false,
-            ]);
-        }
+        });
 
         return back()->with('message', 'Gamification-Regeln wurden aktualisiert.');
     }

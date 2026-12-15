@@ -19,6 +19,7 @@ class PricingController extends Controller
         $country = $resolvedCountry['country'];
         $checkoutClubs = collect();
         $activePlanIds = collect();
+        $activeClubsByPlan = collect();
 
         if ($user = $request->user()) {
             $checkoutClubs = Club::query()
@@ -37,17 +38,13 @@ class PricingController extends Controller
                 ->take(50)
                 ->values();
 
-            $activePlanIds = $user->subscriptions()
+            $activePlanIds = $user->subscriptions()->grantingAccess()->pluck('subscription_plan_id');
+            $activeClubsByPlan = ClubSubscription::query()
                 ->grantingAccess()
-                ->pluck('subscription_plan_id')
-                ->merge(
-                    ClubSubscription::query()
-                        ->grantingAccess()
-                        ->whereIn('club_id', $checkoutClubs->pluck('id'))
-                        ->pluck('subscription_plan_id')
-                )
-                ->unique()
-                ->values();
+                ->whereIn('club_id', $checkoutClubs->pluck('id'))
+                ->get(['club_id', 'subscription_plan_id'])
+                ->groupBy('subscription_plan_id')
+                ->map(fn ($rows) => $rows->pluck('club_id')->unique()->values());
         }
 
         $plans = SubscriptionPlan::query()
@@ -56,8 +53,9 @@ class PricingController extends Controller
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(function (SubscriptionPlan $plan) use ($country, $activePlanIds) {
+            ->map(function (SubscriptionPlan $plan) use ($country, $activePlanIds, $activeClubsByPlan, $checkoutClubs) {
                 $price = $plan->priceForCountry($country);
+                $activeClubs = $activeClubsByPlan->get($plan->id, collect());
 
                 if (! $price['available']) {
                     return null;
@@ -87,7 +85,10 @@ class PricingController extends Controller
                     'included_feature_count' => $includedFeatureCount,
                     'cta_label' => $plan->cta_label,
                     'badge' => $plan->badge,
-                    'is_owned' => $activePlanIds->contains($plan->id),
+                    'active_club_ids' => $activeClubs,
+                    'is_owned' => ($plan->target_actor ?? 'verein') === 'verein'
+                        ? $activeClubs->isNotEmpty() && $activeClubs->count() === $checkoutClubs->count()
+                        : $activePlanIds->contains($plan->id),
                 ];
             })
             ->filter()

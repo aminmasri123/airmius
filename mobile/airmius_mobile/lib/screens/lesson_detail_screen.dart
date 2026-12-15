@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/airmius_api_client.dart';
 import '../core/learning_assessment.dart';
+import '../core/learning_video.dart';
 import '../widgets/learning_assessment_fields.dart';
 import '../core/airmius_api_models.dart';
 import '../core/airmius_l10n.dart';
@@ -38,6 +39,8 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
   Future<JsonMap>? _future;
   JsonMap _courseResponse = <String, dynamic>{};
   bool _busy = false;
+  int? _lastEditedLessonId;
+  int? get _targetLessonId => _lastEditedLessonId ?? widget.initialLessonId;
   final _targetKey = GlobalKey();
   final _assignmentTargetKey = GlobalKey();
 
@@ -54,11 +57,13 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
 
   Future<JsonMap> _load() async {
     final response = await _client.learningCourse(widget.courseId);
-    _courseResponse = response;
-    if (widget.initialLessonId != null || widget.initialAssignmentId != null) {
+    if (!mounted) return response;
+    setState(() => _courseResponse = response);
+    if (_targetLessonId != null || widget.initialAssignmentId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final target =
-            _assignmentTargetKey.currentContext ?? _targetKey.currentContext;
+        final target = _lastEditedLessonId != null
+            ? _targetKey.currentContext
+            : _assignmentTargetKey.currentContext ?? _targetKey.currentContext;
         if (mounted && target != null) {
           Scrollable.ensureVisible(target, alignment: .1);
         }
@@ -113,8 +118,12 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
     final openBadges = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
         icon: const Icon(Icons.emoji_events_outlined, size: 42),
-        title: Text(t('learning.courseCompletedTitle')),
+        title: Text(
+          t('learning.courseCompletedTitle'),
+          style: Theme.of(dialogContext).textTheme.titleLarge,
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -207,68 +216,96 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
   }
 
   Future<void> _addText(JsonMap lesson, {required bool comment}) async {
+    if (_busy) return;
     final t = AirmiusScope.of(context).t;
-    final controller = TextEditingController();
-    final value = await showDialog<String>(
+    final lessonId = _lessonInt(lesson['id']);
+    final client = _client;
+    var text = '';
+    var saving = false;
+    String? errorText;
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t(comment ? 'learning.askQuestion' : 'learning.addNote')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          minLines: 3,
-          maxLines: 8,
-          maxLength: comment ? 3000 : 5000,
-          decoration: InputDecoration(
-            hintText: t(
-              comment ? 'learning.questionHint' : 'learning.noteHint',
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) {
+          Future<void> submit() async {
+            final value = text.trim();
+            if (value.isEmpty || saving) return;
+            update(() {
+              saving = true;
+              errorText = null;
+            });
+            try {
+              if (comment) {
+                await client.addLearningComment(
+                  widget.courseId,
+                  lessonId,
+                  value,
+                );
+              } else {
+                await client.addLearningNote(widget.courseId, lessonId, value);
+              }
+              if (context.mounted) Navigator.pop(context, true);
+            } catch (error) {
+              if (!context.mounted) return;
+              update(() {
+                saving = false;
+                errorText = error is AirmiusApiException
+                    ? error.userMessage
+                    : t('learning.actionError');
+              });
+            }
+          }
+
+          return PopScope(
+            canPop: !saving,
+            child: AlertDialog(
+              scrollable: true,
+              title: Text(
+                t(comment ? 'learning.askQuestion' : 'learning.addNote'),
+              ),
+              content: TextField(
+                readOnly: saving,
+                autofocus: true,
+                minLines: 3,
+                maxLines: 8,
+                maxLength: comment ? 3000 : 5000,
+                onChanged: (value) => update(() {
+                  text = value;
+                  errorText = null;
+                }),
+                decoration: InputDecoration(
+                  errorText: errorText,
+                  errorMaxLines: 5,
+                  hintText: t(
+                    comment ? 'learning.questionHint' : 'learning.noteHint',
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving ? null : () => Navigator.pop(context),
+                  child: Text(t('cancel')),
+                ),
+                FilledButton(
+                  onPressed: saving || text.trim().isEmpty ? null : submit,
+                  child: saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(t('save')),
+                ),
+              ],
             ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () {
-              final text = controller.text.trim();
-              if (text.isNotEmpty) Navigator.pop(context, text);
-            },
-            child: Text(t('save')),
-          ),
-        ],
+          );
+        },
       ),
     );
-    controller.dispose();
-    if (value == null || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      if (comment) {
-        await _client.addLearningComment(
-          widget.courseId,
-          _lessonInt(lesson['id']),
-          value,
-        );
-      } else {
-        await _client.addLearningNote(
-          widget.courseId,
-          _lessonInt(lesson['id']),
-          value,
-        );
-      }
-      if (!mounted) return;
-      _toast(t(comment ? 'learning.questionSaved' : 'learning.noteSaved'));
-      _reload();
-    } catch (error) {
-      if (mounted) {
-        _toast(
-          '${t('learning.actionError')} ${error is AirmiusApiException ? error.userMessage : t('common.errorDetails')}',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    if (!mounted || saved != true) return;
+    _lastEditedLessonId = lessonId;
+    _toast(t(comment ? 'learning.questionSaved' : 'learning.noteSaved'));
+    _reload();
   }
 
   Future<void> _submitQuiz(JsonMap quiz) async {
@@ -310,7 +347,7 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
   Future<void> _submitAssignment(JsonMap assignment) async {
     final payload = await Navigator.of(context).push<JsonMap>(
       MaterialPageRoute(
-        builder: (_) => _AssignmentScreen(assignment: assignment),
+        builder: (_) => LearningAssignmentScreen(assignment: assignment),
       ),
     );
     if (payload == null || !mounted) return;
@@ -435,6 +472,13 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
+    final course = _lessonMap(_lessonMap(_courseResponse['data'])['course']);
+    final title = _lessonText(
+      course['title'],
+      fallback: widget.initialTitle.isNotEmpty
+          ? widget.initialTitle
+          : t('learning.learningRoom'),
+    );
     return Scaffold(
       appBar: AppBar(
         backgroundColor:
@@ -442,9 +486,9 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
             airmiusSurfaceColor(context),
         surfaceTintColor: Colors.transparent,
         title: Text(
-          widget.initialTitle.isNotEmpty
-              ? widget.initialTitle
-              : t('learning.assignments'),
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
@@ -456,9 +500,7 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
         ],
       ),
       body: PageFrame(
-        title: widget.initialTitle.isNotEmpty
-            ? widget.initialTitle
-            : t('learning.assignments'),
+        title: title,
         subtitle: t('learning.roomSubtitle'),
         child: FutureBuilder<JsonMap>(
           future: _future,
@@ -588,7 +630,7 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
           ) ...[
             _SectionCard(
               section: sections[sectionIndex],
-              targetLessonId: widget.initialLessonId,
+              targetLessonId: _targetLessonId,
               targetKey: _targetKey,
               busy: _busy,
               onComplete: _complete,
@@ -783,6 +825,7 @@ class _LessonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
     final locked = _lessonBool(lesson['locked']);
+    final videoUrl = _lessonText(lesson['video_url']);
     final completed = _lessonBool(lesson['completed']);
     final notes = _lessonMaps(lesson['notes']);
     final comments = _lessonMaps(lesson['comments']);
@@ -800,7 +843,7 @@ class _LessonCard extends StatelessWidget {
         color: Colors.transparent,
         child: ExpansionTile(
           enabled: !locked,
-          initiallyExpanded: initiallyExpanded,
+          initiallyExpanded: !locked && initiallyExpanded,
           leading: Icon(
             locked
                 ? Icons.lock_outline
@@ -822,7 +865,7 @@ class _LessonCard extends StatelessWidget {
           ),
           subtitle: Text(
             locked
-                ? t('learning.locked')
+                ? learningLessonLockLabel(context, lesson)
                 : t('learning.minutes').replaceFirst(
                     '{count}',
                     '${_lessonInt(lesson['duration_minutes'])}',
@@ -830,83 +873,92 @@ class _LessonCard extends StatelessWidget {
             style: TextStyle(color: airmiusMutedColor(context)),
           ),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          children: [
-            if (_lessonText(lesson['video_url']).isNotEmpty)
-              AirmiusInlineVideo(
-                url: _lessonText(lesson['video_url']),
-                title: _lessonText(lesson['title']),
-              ),
-            if (_lessonText(lesson['summary']).isNotEmpty)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  _lessonText(lesson['summary']),
-                  style: TextStyle(
-                    color: airmiusMutedColor(context),
-                    height: 1.4,
+          children: locked
+              ? const []
+              : [
+                  if (videoUrl.isNotEmpty)
+                    AirmiusInlineVideo(
+                      key: ValueKey(videoUrl),
+                      url: videoUrl,
+                      httpHeaders: learningVideoHeaders(
+                        videoUrl,
+                        AirmiusServicesScope.of(context).clientForSession(
+                          AirmiusServicesScope.of(context).authState.session,
+                        ),
+                      ),
+                      title: _lessonText(lesson['title']),
+                    ),
+                  if (_lessonText(lesson['summary']).isNotEmpty)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        _lessonText(lesson['summary']),
+                        style: TextStyle(
+                          color: airmiusMutedColor(context),
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  if (_lessonText(lesson['content']).isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        _plainLearningText(_lessonText(lesson['content'])),
+                        style: TextStyle(
+                          color: airmiusTextColor(context),
+                          height: 1.55,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (notes.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _SmallLearningList(
+                      title: t('learning.myNotes'),
+                      items: notes,
+                      icon: Icons.note_outlined,
+                    ),
+                  ],
+                  if (comments.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _SmallLearningList(
+                      title: t('learning.questions'),
+                      items: comments,
+                      icon: Icons.forum_outlined,
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (lesson['can_participate'] == true && !completed)
+                        FilledButton.icon(
+                          onPressed: busy ? null : onComplete,
+                          icon: Icon(Icons.check_circle_outline),
+                          label: Text(t('learning.markComplete')),
+                        )
+                      else if (completed)
+                        StatusPill(
+                          t('learning.completed'),
+                          color: AirmiusColors.green,
+                        ),
+                      if (lesson['can_participate'] == true)
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : onNote,
+                          icon: Icon(Icons.note_add_outlined),
+                          label: Text(t('learning.addNote')),
+                        ),
+                      if (lesson['can_participate'] == true)
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : onComment,
+                          icon: Icon(Icons.question_answer_outlined),
+                          label: Text(t('learning.askQuestion')),
+                        ),
+                    ],
                   ),
-                ),
-              ),
-            if (_lessonText(lesson['content']).isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  _plainLearningText(_lessonText(lesson['content'])),
-                  style: TextStyle(
-                    color: airmiusTextColor(context),
-                    height: 1.55,
-                  ),
-                ),
-              ),
-            ],
-            if (notes.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              _SmallLearningList(
-                title: t('learning.myNotes'),
-                items: notes,
-                icon: Icons.note_outlined,
-              ),
-            ],
-            if (comments.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              _SmallLearningList(
-                title: t('learning.questions'),
-                items: comments,
-                icon: Icons.forum_outlined,
-              ),
-            ],
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (lesson['can_participate'] == true && !completed)
-                  FilledButton.icon(
-                    onPressed: busy ? null : onComplete,
-                    icon: Icon(Icons.check_circle_outline),
-                    label: Text(t('learning.markComplete')),
-                  )
-                else if (completed)
-                  StatusPill(
-                    t('learning.completed'),
-                    color: AirmiusColors.green,
-                  ),
-                if (lesson['can_participate'] == true)
-                  OutlinedButton.icon(
-                    onPressed: busy ? null : onNote,
-                    icon: Icon(Icons.note_add_outlined),
-                    label: Text(t('learning.addNote')),
-                  ),
-                if (lesson['can_participate'] == true)
-                  OutlinedButton.icon(
-                    onPressed: busy ? null : onComment,
-                    icon: Icon(Icons.question_answer_outlined),
-                    label: Text(t('learning.askQuestion')),
-                  ),
-              ],
-            ),
-          ],
+                ],
         ),
       ),
     );
@@ -946,12 +998,19 @@ class _SmallLearningList extends StatelessWidget {
                 Icon(icon, size: 18, color: airmiusAccentColor(context)),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    _lessonText(item['body']),
-                    style: TextStyle(
-                      color: airmiusMutedColor(context),
-                      height: 1.35,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _LearningMessage(item: item),
+                      for (final reply in _lessonMaps(item['replies']))
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: 10,
+                            top: 8,
+                          ),
+                          child: _LearningMessage(item: reply),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -960,6 +1019,28 @@ class _SmallLearningList extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _LearningMessage extends StatelessWidget {
+  const _LearningMessage({required this.item});
+
+  final JsonMap item;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _lessonText(_lessonMap(item['user'])['name']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (name.isNotEmpty)
+          Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(
+          _lessonText(item['body']),
+          style: TextStyle(color: airmiusTextColor(context), height: 1.35),
+        ),
+      ],
+    );
+  }
 }
 
 class _QuizCard extends StatelessWidget {
@@ -1030,6 +1111,47 @@ class _QuizCard extends StatelessWidget {
   }
 }
 
+String learningLessonLockLabel(BuildContext context, JsonMap lesson) {
+  final locked = AirmiusScope.of(context).t('learning.locked');
+  final date = DateTime.tryParse(
+    _lessonText(lesson['available_at']),
+  )?.toLocal();
+  if (date == null) return locked;
+  final material = MaterialLocalizations.of(context);
+  final time = material.formatTimeOfDay(
+    TimeOfDay.fromDateTime(date),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+  return '$locked · ${material.formatShortDate(date)} $time';
+}
+
+class _AssignmentDueDate extends StatelessWidget {
+  const _AssignmentDueDate(this.value);
+
+  final Object? value;
+
+  @override
+  Widget build(BuildContext context) {
+    final due = DateTime.tryParse(_lessonText(value))?.toLocal();
+    if (due == null) return const SizedBox.shrink();
+    final material = MaterialLocalizations.of(context);
+    final time = material.formatTimeOfDay(
+      TimeOfDay.fromDateTime(due),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        AirmiusScope.of(context)
+            .t('learning.assignmentDue')
+            .replaceFirst('{date}', material.formatShortDate(due))
+            .replaceFirst('{time}', time),
+        style: TextStyle(color: airmiusMutedColor(context)),
+      ),
+    );
+  }
+}
+
 class _AssignmentCard extends StatelessWidget {
   const _AssignmentCard({
     super.key,
@@ -1070,6 +1192,7 @@ class _AssignmentCard extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
+                _AssignmentDueDate(assignment['due_at']),
                 if (submission.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   StatusPill(
@@ -1163,20 +1286,38 @@ class _QuizDialogState extends State<_QuizDialog> {
   }
 }
 
-class _AssignmentScreen extends StatefulWidget {
-  const _AssignmentScreen({required this.assignment});
+class LearningAssignmentScreen extends StatefulWidget {
+  const LearningAssignmentScreen({super.key, required this.assignment});
 
   final JsonMap assignment;
 
   @override
-  State<_AssignmentScreen> createState() => _AssignmentScreenState();
+  State<LearningAssignmentScreen> createState() => _AssignmentScreenState();
 }
 
-class _AssignmentScreenState extends State<_AssignmentScreen> {
+class _AssignmentScreenState extends State<LearningAssignmentScreen> {
   final JsonMap _answers = {};
   String? _error;
   final _body = TextEditingController();
   final _url = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final task = widget.assignment;
+    final submission = _lessonMap(task['submission']);
+    if (task['locked'] == true || submission.isEmpty) return;
+    if (task['grading_mode'] != 'automatic') {
+      _body.text = submission['body'] as String? ?? '';
+      _url.text = submission['attachment_url'] as String? ?? '';
+    }
+    final revision = _lessonMap(submission['grading_snapshot'])['revision'];
+    if (revision == null ||
+        task['revision'] == null ||
+        '$revision' == "${task['revision']}") {
+      _answers.addAll(_lessonMap(submission['answers']));
+    }
+  }
 
   @override
   void dispose() {
@@ -1217,6 +1358,7 @@ class _AssignmentScreenState extends State<_AssignmentScreen> {
                       height: 1.4,
                     ),
                   ),
+                  _AssignmentDueDate(widget.assignment['due_at']),
                   const SizedBox(height: 14),
                   LearningAssessmentAnswerFields(
                     questions: assessmentMaps(widget.assignment['questions']),
@@ -1271,7 +1413,13 @@ class _AssignmentScreenState extends State<_AssignmentScreen> {
                       }
                       if (questions.isEmpty &&
                           _body.text.trim().isEmpty &&
-                          _url.text.trim().isEmpty) { showFormFeedback(context, formMessage(context, 'required')); return; }
+                          _url.text.trim().isEmpty) {
+                        showFormFeedback(
+                          context,
+                          formMessage(context, 'required'),
+                        );
+                        return;
+                      }
                       Navigator.pop(context, {
                         'body': _body.text.trim(),
                         'attachment_url': _url.text.trim(),

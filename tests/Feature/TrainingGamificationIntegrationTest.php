@@ -280,6 +280,55 @@ class TrainingGamificationIntegrationTest extends TestCase
         );
     }
 
+    public function test_worker_interruption_after_training_reward_recovers_without_duplicate_notification(): void
+    {
+        $this->freezeSecond();
+        $athlete = User::factory()->create(['trust_score' => 100]);
+        Sanctum::actingAs($athlete);
+        $rule = GamificationRule::where('key', 'training_completed')->where('actor_type', 'sportler')->firstOrFail();
+        $rule->update(['xp_amount' => 7, 'is_active' => true]);
+        $log = $this->gpsTrainingLog($athlete, 'Lauf mit Unterbrechung');
+        $outbox = DomainOutboxEvent::where('event_name', 'training.log.completed.v1')
+            ->where('aggregate_id', (string) $log->id)->sole();
+
+        // Simulate process loss after the listener committed but before the worker acknowledged.
+        $outbox->update(['attempts' => 1, 'processing_at' => now(), 'queued_at' => null]);
+        event(new DomainEventPublished($outbox->envelope()));
+        $this->assertSame(7, GamificationXpEvent::where('reason', 'training_completed')->sole()->amount);
+        $this->assertSame(7, Notification::where('type', 'training.gamification.completed')->sole()->data['i18n']['replace']['xp']);
+
+        Queue::fake();
+        $count = fn () => Queue::pushed(PublishDomainOutboxEvent::class,
+            fn ($job) => $job->outboxEventId === $outbox->id)->count();
+        $this->travel(4)->minutes();
+        $this->artisan('airmius:dispatch-domain-outbox')->assertSuccessful();
+        $this->assertSame(0, $count());
+        $this->travel(2)->minutes();
+        $this->artisan('airmius:dispatch-domain-outbox')->assertSuccessful();
+        $this->artisan('airmius:dispatch-domain-outbox')->assertSuccessful();
+        $this->assertSame(1, $count());
+        $job = Queue::pushed(PublishDomainOutboxEvent::class, fn ($job) => $job->outboxEventId === $outbox->id)->sole();
+        $job->handle();
+        $job->handle();
+        $this->assertNotNull($outbox->refresh()->published_at);
+        $this->assertNull($outbox->processing_at);
+        $this->assertNull($outbox->queued_at);
+        $this->assertSame(2, $outbox->attempts);
+        $this->assertSame(1, GamificationXpEvent::where('reason', 'training_completed')->count());
+        $this->assertSame(1, Notification::where('type', 'training.gamification.completed')->count());
+
+        $rule->update(['is_active' => false]);
+        $other = User::factory()->create(['trust_score' => 100]);
+        Sanctum::actingAs($other);
+        $another = $this->gpsTrainingLog($other, 'Lauf nach Deaktivierung');
+        $inactive = DomainOutboxEvent::where('event_name', 'training.log.completed.v1')
+            ->where('aggregate_id', (string) $another->id)->sole();
+        (new PublishDomainOutboxEvent($inactive->id))->handle();
+        $this->assertNotNull($inactive->refresh()->published_at);
+        $this->assertSame(0, GamificationXpEvent::where('user_id', $other->id)->count());
+        $this->assertSame(0, Notification::where('user_id', $other->id)->where('type', 'training.gamification.completed')->count());
+    }
+
     private function gpsTrainingLog(User $athlete, string $title): TrainingLog
     {
         $track = $this->completedTrack($athlete, $title.' GPS');

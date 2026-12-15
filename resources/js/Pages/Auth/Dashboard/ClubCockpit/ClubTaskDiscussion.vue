@@ -1,0 +1,51 @@
+<script setup>
+import { useI18n } from 'vue-i18n'
+
+defineProps({
+    task: { type: Object, required: true },
+    saving: Boolean,
+    formatDateTime: { type: Function, required: true },
+})
+
+const { t } = useI18n()
+const draft = defineModel({ type: String })
+const emit = defineEmits(['detach', 'attach', 'submit'])
+</script>
+
+<template>
+    <div class="mt-3 flex flex-wrap gap-2">
+        <span v-for="file in task.attachments || []" :key="file.id" class="inline-flex max-w-full items-center gap-1">
+            <a :href="route('auth.files.preview', file.id)" target="_blank" rel="noopener noreferrer" class="inline-flex min-w-0 items-center gap-1 rounded-lg border border-border px-2 py-2 text-xs font-bold text-primary">
+                <i aria-hidden="true" class="las la-paperclip"></i>
+                <span class="break-all">{{ file.display_name || file.path }}</span>
+            </a>
+            <button v-if="task.can_update" type="button" class="h-10 w-10 shrink-0 rounded-lg border border-border text-primary disabled:opacity-50" :disabled="saving" :aria-label="t('clubTaskEditor.detach') + ' – ' + file.display_name" :title="t('clubTaskEditor.detach')" @click="emit('detach', file)">
+                <i aria-hidden="true" class="las la-unlink"></i>
+            </button>
+        </span>
+        <a v-for="link in task.attachment_links || []" :key="link.url" :href="link.url" target="_blank" rel="noopener noreferrer" class="inline-flex max-w-full items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-bold text-primary">
+            <i aria-hidden="true" class="las la-link"></i>
+            <span class="break-all">{{ link.title || link.url }}</span>
+        </a>
+        <label class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-bold text-primary focus-within:ring-2 focus-within:ring-focus">
+            <i aria-hidden="true" class="las la-paperclip"></i>
+            {{ t('Anhang') }}
+            <input type="file" class="sr-only" multiple :disabled="saving" @change="emit('attach', $event)" />
+        </label>
+    </div>
+    <div class="mt-3 space-y-2">
+        <div v-for="comment in task.comments || []" :key="comment.id" class="rounded-lg bg-card px-3 py-2 text-sm">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-2">
+                <strong class="break-words text-primary">{{ comment.user?.name || t('Unbekannt') }}</strong>
+                <time v-if="comment.created_at" :datetime="comment.created_at" class="text-xs text-secondary">{{ formatDateTime(comment.created_at) }}</time>
+            </div>
+            <p class="mt-1 whitespace-pre-wrap break-words text-secondary">{{ comment.body }}</p>
+        </div>
+        <form class="flex gap-2" @submit.prevent="emit('submit')">
+            <input v-model="draft" maxlength="5000" :disabled="saving" :aria-label="t('Kommentar schreiben')" class="min-w-0 flex-1 rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('Kommentar schreiben')" />
+            <button class="min-h-10 rounded-lg bg-buttonPrimary px-3 text-sm font-bold text-buttonTextPrimary" :disabled="saving || !draft?.trim()" :aria-label="t('clubTaskEditor.comment')">
+                <i aria-hidden="true" class="las la-paper-plane"></i>
+            </button>
+        </form>
+    </div>
+</template>

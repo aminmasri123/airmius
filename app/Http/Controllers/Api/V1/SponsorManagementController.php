@@ -13,7 +13,9 @@ use App\Services\SponsorContractFileService;
 use App\Services\SponsorPartnershipService;
 use App\Services\SponsorProfileReviewNotifier;
 use App\Services\SponsorProfileReviewService;
+use App\Support\AdminListPages;
 use App\Support\ClubPermissions;
+use App\Support\SponsorManagementLists;
 use App\Support\UploadStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,35 +50,37 @@ class SponsorManagementController extends Controller
                 'can' => ['review' => $request->user()->can('system.manage') || $request->user()->hasRole('super_admin')],
             ]);
         }
-        $editableClubIds = $this->clubIdsFor($request, ClubPermissions::SPONSORS_EDIT);
-        $deletableClubIds = $this->clubIdsFor($request, ClubPermissions::SPONSORS_DELETE);
+        // Plain legacy requests retain their initial batch. Focused links use the regular page size.
+        $legacy = ! $request->hasAny([
+            'page', 'clubs_page', 'partnerships_page', 'club_picker', 'partnership_id',
+            'q', 'club_query', 'partnership_query', 'scope',
+        ]);
+        $lists = new SponsorManagementLists($request, $legacy);
+        $picker = $request->boolean('club_picker');
+        $editableClubIds = $global ? collect() : $this->clubIdsFor($request, ClubPermissions::SPONSORS_EDIT);
+        $deletableClubIds = $global ? collect() : $this->clubIdsFor($request, ClubPermissions::SPONSORS_DELETE);
         $visibleClubIds = $editableClubIds->concat($deletableClubIds)->unique()->values();
-        $clubs = Club::query()
-            ->when(! $global, fn ($query) => $query->whereIn('id', $visibleClubIds))
-            ->select(['id', 'name'])
-            ->orderBy('name')
-            ->limit(100)
-            ->get()
-            ->map(fn (Club $club) => [
-                'id' => $club->id,
-                'name' => $club->name,
-                'can_edit_sponsors' => $global || $editableClubIds->contains($club->id),
-                'can_delete_sponsors' => $global || $deletableClubIds->contains($club->id),
-            ]);
+        $clubs = $lists->clubs(Club::query()
+            ->when(! $global, fn ($query) => $query->whereIn('id', $picker ? $editableClubIds : $visibleClubIds))
+            ->select(['id', 'name']));
+        $options = $clubs->getCollection()->map(fn (Club $club) => [
+            'id' => $club->id,
+            'name' => $club->name,
+            'can_edit_sponsors' => $global || $editableClubIds->contains($club->id),
+            'can_delete_sponsors' => $global || $deletableClubIds->contains($club->id),
+        ]);
+        if ($picker) {
+            return response()->json(['clubs' => $options, 'pagination' => ['clubs' => AdminListPages::metadata($clubs)]]);
+        }
+
         $sponsorQuery = Sponsor::query()
             ->with(['club:id,name', 'deliverables.responsible:id,name,email'])
-            ->when($request->integer('sponsor_id') > 0, fn ($query) => $query->whereKey($request->integer('sponsor_id')))
             ->when(! $global, fn ($query) => $query->whereIn('club_id', $visibleClubIds));
-        $stats = [
-            'total' => (clone $sponsorQuery)->count(),
-            'platform' => (clone $sponsorQuery)->where('scope', 'platform')->count(),
-            'outfit_subscription' => (clone $sponsorQuery)->where('scope', 'outfit_subscription')->count(),
-            'club' => (clone $sponsorQuery)->where('scope', 'club')->count(),
-        ];
-        $sponsors = (clone $sponsorQuery)
-            ->latest('id')
-            ->limit(500)
-            ->get()
+        $stats = $lists->stats($sponsorQuery);
+        $sponsorPage = $lists->sponsors($sponsorQuery);
+        $requests = $lists->partnerships(SponsorPartnership::query()
+            ->when(! $global, fn ($query) => $query->whereIn('club_id', $editableClubIds)));
+        $sponsors = $sponsorPage->getCollection()
             ->map(fn (Sponsor $sponsor) => $this->sponsorData(
                 $sponsor,
                 $global || $editableClubIds->contains($sponsor->club_id),
@@ -86,18 +90,17 @@ class SponsorManagementController extends Controller
 
         return response()->json([
             'data' => $sponsors,
-            'clubs' => $clubs,
-            'partnership_requests' => SponsorPartnership::query()
-                ->with(['sponsor:id,name', 'club:id,name'])
-                ->where('status', SponsorPartnership::STATUS_PENDING)
-                ->when(! $global, fn ($query) => $query->whereIn('club_id', $editableClubIds))
-                ->when($request->integer('partnership_id') > 0, fn ($query) => $query
-                    ->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$request->integer('partnership_id')]))
-                ->latest('id')
-                ->limit(100)
-                ->get()
+            'clubs' => $options,
+            // Legacy batches have different sizes and cannot serve as page one of the new lists.
+            ...($legacy ? [] : ['pagination' => [
+                'sponsors' => AdminListPages::metadata($sponsorPage),
+                'clubs' => AdminListPages::metadata($clubs),
+                'partnership_requests' => AdminListPages::metadata($requests),
+            ]]),
+            'partnership_requests' => $requests->getCollection()
                 ->map(fn (SponsorPartnership $partnership) => [
                     'id' => $partnership->id,
+                    'can_respond' => $this->partnerships->canRespond($request->user(), $partnership),
                     'sponsor' => $partnership->sponsor?->only(['id', 'name']),
                     'club' => $partnership->club?->only(['id', 'name']),
                     'starts_at' => $partnership->starts_at?->toDateString(),
@@ -179,6 +182,7 @@ class SponsorManagementController extends Controller
         $data = $this->normalize($data);
         $this->guardContractApproval($request, $sponsor, $data);
         if (($data['verification_status'] ?? null) === 'verified') {
+            $this->profileReviews->ensureIndependentReviewer($sponsor, $request->user());
             $candidate = clone $sponsor;
             $candidate->forceFill($data);
             $this->revenueTrust->ensureSponsorApprovable($candidate);

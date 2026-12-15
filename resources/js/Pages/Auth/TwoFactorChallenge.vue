@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { normalizeSecurityCode } from '@/services/securityCode.js'
 import { nextTick, ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticationCard from '@/Components/AuthenticationCard.vue';
@@ -31,6 +32,7 @@ const codeInput = ref(null);
 const emailCodeInput = ref(null);
 
 const selectMethod = async (selectedMethod) => {
+    if (form.processing || emailSending.value || method.value === selectedMethod) return;
     method.value = selectedMethod;
     form.clearErrors();
     form.code = '';
@@ -49,24 +51,33 @@ const selectMethod = async (selectedMethod) => {
 };
 
 const sendEmailCode = async () => {
+    if (form.processing || emailSending.value || method.value !== 'email') return;
     emailSending.value = true;
     emailError.value = '';
+    emailSent.value = false;
 
     try {
         await window.axios.post(route('two-factor.email.send'));
+        form.email_code = '';
+        form.clearErrors('email_code');
         emailSent.value = true;
-        await nextTick();
-        emailCodeInput.value?.focus();
     } catch (error) {
         emailError.value = error.response?.data?.errors?.email?.[0]
             || error.response?.data?.message
             || 'Der E-Mail-Code konnte nicht gesendet werden.';
     } finally {
         emailSending.value = false;
+        if (emailSent.value) {
+            await nextTick();
+            emailCodeInput.value?.focus();
+        }
     }
 };
 
 const submit = () => {
+    if (form.processing || emailSending.value) return;
+    form.code = normalizeSecurityCode(form.code);
+    form.email_code = normalizeSecurityCode(form.email_code);
     form.post(method.value === 'email'
         ? route('two-factor.email.login')
         : route('two-factor.login'));
@@ -94,13 +105,13 @@ const submit = () => {
         </div>
 
         <div class="mb-4 flex flex-wrap gap-2">
-            <button type="button" class="rounded-md border px-3 py-2 text-sm" :class="{ 'border-indigo-500 bg-indigo-50': method === 'authenticator' }" @click="selectMethod('authenticator')">
+            <button type="button" :disabled="form.processing || emailSending" class="rounded-md border px-3 py-2 text-sm" :class="{ 'border-indigo-500 bg-indigo-50': method === 'authenticator' }" @click="selectMethod('authenticator')">
                 {{ $t('Authenticator-Code') }}
             </button>
-            <button v-if="emailOtpAvailable" type="button" class="rounded-md border px-3 py-2 text-sm" :class="{ 'border-indigo-500 bg-indigo-50': method === 'email' }" @click="selectMethod('email')">
+            <button v-if="emailOtpAvailable" type="button" :disabled="form.processing || emailSending" class="rounded-md border px-3 py-2 text-sm" :class="{ 'border-indigo-500 bg-indigo-50': method === 'email' }" @click="selectMethod('email')">
                 {{ $t('E-Mail-Code') }}
             </button>
-            <button type="button" class="rounded-md border px-3 py-2 text-sm" :class="{ 'border-indigo-500 bg-indigo-50': method === 'recovery' }" @click="selectMethod('recovery')">
+            <button type="button" :disabled="form.processing || emailSending" class="rounded-md border px-3 py-2 text-sm" :class="{ 'border-indigo-500 bg-indigo-50': method === 'recovery' }" @click="selectMethod('recovery')">
                 {{ $t('Recovery Code') }}
             </button>
         </div>
@@ -113,7 +124,7 @@ const submit = () => {
                     ref="codeInput"
                     v-model="form.code"
                     type="text"
-                    inputmode="numeric"
+                    dir="ltr" inputmode="numeric"
                     class="mt-1 block w-full"
                     autofocus
                     autocomplete="one-time-code"
@@ -125,22 +136,23 @@ const submit = () => {
                 <button
                     type="button"
                     class="mb-4 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
-                    :disabled="emailSending"
+                    :disabled="emailSending || form.processing"
                     @click="sendEmailCode"
                 >
                     {{ $t(emailSent ? 'Neuen E-Mail-Code senden' : 'Code per E-Mail senden') }}
                 </button>
-                <p v-if="emailSent" class="mb-3 text-sm text-readable-green">
+                <p v-if="emailSent" role="status" class="mb-3 text-sm text-readable-green">
                     {{ $t('Der Code wurde gesendet und ist 10 Minuten gültig.') }}
                 </p>
-                <p v-if="emailError" class="mb-3 text-sm text-readable-red">{{ emailError }}</p>
+                <p v-if="emailError" role="alert" class="mb-3 text-sm text-readable-red">{{ emailError }}</p>
                 <InputLabel for="email_code" :value="$t('E-Mail-Code')" />
                 <TextInput
                     id="email_code"
                     ref="emailCodeInput"
+                    :disabled="emailSending || form.processing"
                     v-model="form.email_code"
                     type="text"
-                    inputmode="numeric"
+                    dir="ltr" inputmode="numeric"
                     class="mt-1 block w-full"
                     autocomplete="one-time-code"
                 />
@@ -161,7 +173,7 @@ const submit = () => {
             </div>
 
             <div class="flex items-center justify-end mt-4">
-                <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
+                <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing || emailSending">
                     {{ $t('Log in') }}
                 </PrimaryButton>
             </div>

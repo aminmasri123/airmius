@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -15,6 +16,134 @@ import 'package:airmius/screens/lesson_detail_screen.dart';
 import 'package:airmius/screens/marketplace_screen.dart';
 
 void main() {
+  testWidgets(
+    'A learner can revise an existing answer without retyping the link',
+    (tester) async {
+      await _pump(
+        tester,
+        _Transport()
+          ..enrolled = true
+          ..hasAssignment = true,
+        const LessonDetailScreen(
+          courseId: 4,
+          initialTitle: 'Course',
+          initialAssignmentId: 3,
+        ),
+      );
+      final submit = find.byIcon(Icons.upload_file_outlined);
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('0 / 10'), findsOneWidget);
+      expect(find.text('Please revise'), findsOneWidget);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Previous answer'), findsOneWidget);
+      expect(find.text('https://example.test/answer'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'A failed note retains its text and can be retried on the same lesson',
+    (tester) async {
+      final transport = _Transport()..enrolled = true;
+      await _pump(
+        tester,
+        transport,
+        const LessonDetailScreen(courseId: 4, initialTitle: 'Course'),
+      );
+      Future<void> tapText(String label) async {
+        final target = find.text(label);
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tapText('Next lesson');
+      await tapText('Private note');
+      final button = find.widgetWithText(FilledButton, 'Save');
+      await tester.enterText(find.byType(TextField), '    ');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), '  Retry this note  ');
+      await tester.pumpAndSettle();
+      await tapText('Save');
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('  Retry this note  '), findsOneWidget);
+      await tapText('Save');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Retry this note'), findsOneWidget);
+      expect(transport.noteAttempts, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final language in [AirmiusLanguage.en, AirmiusLanguage.ar]) {
+    testWidgets(
+      'A learner can read their notes and the tutor reply in $language',
+      (tester) async {
+        await _pump(
+          tester,
+          _Transport()..enrolled = true,
+          const LessonDetailScreen(
+            courseId: 4,
+            initialTitle: 'Course',
+            initialLessonId: 2,
+          ),
+          language: language,
+          large: true,
+        );
+        expect(find.text('Personal note'), findsOneWidget);
+        expect(find.text('Question about training'), findsOneWidget);
+        expect(find.text('Reply from tutor'), findsOneWidget);
+        expect(find.text('QA trainer'), findsOneWidget);
+        await tester.ensureVisible(find.text('Reply from tutor'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+  for (final enrolled in [false, true]) {
+    testWidgets('Curriculum respects lesson access enrolled=$enrolled', (
+      tester,
+    ) async {
+      final transport = _Transport()..enrolled = enrolled;
+      await _pump(
+        tester,
+        transport,
+        const LearningCourseDetailScreen(courseId: 4),
+        large: true,
+      );
+      await tester.scrollUntilVisible(
+        find.text('Chapter'),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Chapter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chapter'));
+      await tester.pumpAndSettle();
+      final lesson = find.text('Next lesson');
+      await tester.ensureVisible(lesson);
+      await tester.pumpAndSettle();
+      await tester.tap(lesson);
+      await tester.pumpAndSettle();
+      if (enrolled) {
+        expect(
+          tester
+              .widget<LessonDetailScreen>(find.byType(LessonDetailScreen))
+              .initialLessonId,
+          2,
+        );
+      } else {
+        expect(find.byType(LessonDetailScreen), findsNothing);
+        expect(find.text('Private content'), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets(
     'my learning confirms hide, leave and rejoin without buying again',
     (tester) async {
@@ -286,9 +415,12 @@ class _Store implements AirmiusPreferencesStore {
 }
 
 class _Transport implements AirmiusApiTransport {
+  bool hasAssignment = false;
   bool hidden = false;
   String participationStatus = 'active';
   bool paid = false, enrolled = false;
+  int noteAttempts = 0;
+  String? addedNote;
   int? product = 8;
   final requests = <AirmiusApiRequest>[];
   Map<String, dynamic> get user => {
@@ -321,6 +453,15 @@ class _Transport implements AirmiusApiTransport {
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
     requests.add(request);
+    if (request.path == '/api/v1/learning/courses/4/lessons/2/notes') {
+      if (++noteAttempts == 1) {
+        return AirmiusApiResponse(
+          statusCode: 422,
+          body: jsonEncode({'message': 'Test rejection'}),
+        );
+      }
+      addedNote = request.body?['body'] as String?;
+    }
     Object data = {};
     if (request.path == '/api/v1/me') {
       data = user;
@@ -348,6 +489,24 @@ class _Transport implements AirmiusApiTransport {
       data = {
         'course': course,
         'can_use_learning_room': enrolled,
+        if (hasAssignment && enrolled)
+          'assignments': [
+            {
+              'id': 3,
+              'title': 'First exercise',
+              'grading_mode': 'manual',
+              'points': 12,
+              'locked': false,
+              'submission': {
+                'status': 'needs_revision',
+                'feedback': 'Please revise',
+                'score': 0,
+                'grading_snapshot': {'points': 10},
+                'body': 'Previous answer',
+                'attachment_url': 'https://example.test/answer',
+              },
+            },
+          ],
         'enrollment': enrolled ? {'id': 1, 'progress_percent': 50} : null,
         'sections': [
           {
@@ -368,6 +527,24 @@ class _Transport implements AirmiusApiTransport {
                 'locked': !enrolled,
                 'completed': false,
                 'content': enrolled ? 'Private content' : null,
+                if (enrolled)
+                  'notes': [
+                    if (addedNote != null) {'body': addedNote},
+                    {'body': 'Personal note'},
+                  ],
+                if (enrolled)
+                  'comments': [
+                    {
+                      'body': 'Question about training',
+                      'user': {'name': 'QA participant'},
+                      'replies': [
+                        {
+                          'user': {'name': 'QA trainer'},
+                          'body': 'Reply from tutor',
+                        },
+                      ],
+                    },
+                  ],
               },
             ],
           },

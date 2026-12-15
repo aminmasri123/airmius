@@ -33,6 +33,7 @@ class _ClubDeletionScreenState extends State<ClubDeletionScreen> {
   String? _error;
   bool _busy = false;
   bool _loading = true;
+  bool _fetching = false;
   bool _codeSent = false;
   bool _archiveConfirmed = false;
 
@@ -47,12 +48,37 @@ class _ClubDeletionScreenState extends State<ClubDeletionScreen> {
     if (_loading && _status == null && _error == null) _load();
   }
 
+  void _clearChallenge() {
+    _identity.clear();
+    _confirmation.clear();
+    _code.clear();
+    _codeSent = false;
+  }
+
+  Future<void> _refresh() async {
+    if (_busy || _fetching) return;
+    setState(() => _busy = true);
+    try {
+      await _load();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _load() async {
+    if (_fetching) return;
+    _fetching = true;
     try {
       final result = await _client.clubDeletionStatus(widget.clubId);
       if (!mounted) return;
       setState(() {
         _status = Map<String, dynamic>.from(result['data'] as Map);
+        if (_status?['requested_at'] != null ||
+            _status?['scheduled_at'] != null ||
+            _status?['can_request'] != true) {
+          _clearChallenge();
+        }
+        _archiveConfirmed = false;
         _loading = false;
         _error = null;
       });
@@ -64,6 +90,8 @@ class _ClubDeletionScreenState extends State<ClubDeletionScreen> {
             ? error.userMessage
             : AirmiusScope.of(context).t('clubHub.loadFailed');
       });
+    } finally {
+      _fetching = false;
     }
   }
 
@@ -86,9 +114,7 @@ class _ClubDeletionScreenState extends State<ClubDeletionScreen> {
       if (_scroll.hasClients) _scroll.jumpTo(0);
       setState(() {
         _status = Map<String, dynamic>.from(result['data'] as Map);
-        _confirmation.clear();
-        _code.clear();
-        _codeSent = false;
+        _clearChallenge();
         _archiveConfirmed = false;
       });
       if (cancel) {
@@ -303,7 +329,7 @@ class _ClubDeletionScreenState extends State<ClubDeletionScreen> {
                             label: Text(t('clubDeletion.cancel')),
                           ),
                         TextButton.icon(
-                          onPressed: _busy ? null : _load,
+                          onPressed: _busy ? null : _refresh,
                           icon: const Icon(Icons.refresh),
                           label: Text(t('common.refresh')),
                         ),
@@ -365,7 +391,7 @@ class _ClubDeletionScreenState extends State<ClubDeletionScreen> {
                         const SizedBox(height: 12),
                         if (_status == null)
                           TextButton.icon(
-                            onPressed: _load,
+                            onPressed: _busy ? null : _refresh,
                             icon: const Icon(Icons.refresh),
                             label: Text(t('common.refresh')),
                           ),

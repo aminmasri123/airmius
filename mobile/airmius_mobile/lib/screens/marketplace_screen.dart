@@ -1,6 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' show Random;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import '../widgets/airmius_form.dart';
+import '../widgets/draft_leave_guard.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -851,23 +856,43 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   Future<void> _openCheckout(_MarketplaceBundle bundle) async {
-    if (_marketMaps(bundle.cart['items']).isEmpty) return;
+    if (_busy || _marketMaps(bundle.cart['items']).isEmpty) return;
+    setState(() => _busy = true);
     JsonMap checkout;
     try {
       final response = await _client.commerceCart();
       if (!mounted) return;
       checkout = _marketMap(response['data']);
+      if (_section != 'cart' || ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
       final current = _bundle;
-      if (current != null) _commitBundle(current.copyWith(checkout: checkout));
+      final latest = _marketMap(checkout['cart']);
+      if (current != null) {
+        _commitBundle(
+          current.copyWith(
+            checkout: checkout,
+            cart: latest.isEmpty ? current.cart : latest,
+          ),
+        );
+      }
+      if (latest['quote_token'] != null &&
+          latest['quote_token'] != bundle.cart['quote_token']) {
+        _toast(AirmiusScope.of(context).t('market.quoteChanged'));
+        return;
+      }
     } on AirmiusApiException catch (error) {
       if (mounted) _toast(error.userMessage);
       return;
     } catch (_) {
       if (mounted) _toast(AirmiusScope.of(context).t('common.errorDetails'));
       return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
     final order = await showModalBottomSheet<JsonMap>(
       context: context,
+      enableDrag: false,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: airmiusSurfaceColor(context),
@@ -2643,7 +2668,10 @@ class _CartSection extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               FilledButton.icon(
-                onPressed: busy ? null : onCheckout,
+                onPressed:
+                    busy || items.any((item) => item['available'] == false)
+                    ? null
+                    : onCheckout,
                 icon: Icon(Icons.lock_outline),
                 label: Text(t('market.secureCheckout')),
               ),
@@ -2674,6 +2702,9 @@ class _CartItemCard extends StatelessWidget {
     final product = _marketMap(item['product']);
     final itemId = _marketInt(item['id']);
     final quantity = _marketInt(item['quantity']).clamp(1, 999);
+    final available = item['available'] != false;
+    final stock = _marketInt(product['stock_quantity']);
+    final atLimit = stock > 0 && quantity >= stock;
     return AirmiusPanel(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2698,47 +2729,52 @@ class _CartItemCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 5),
-                Text(
-                  _price(
-                    context,
-                    _marketInt(item['line_total_cents']),
-                    _marketText(product['currency'], fallback: 'EUR'),
-                  ),
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.secondary,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Row(
-                  children: [
-                    IconButton.filledTonal(
-                      tooltip: t('market.decreaseQuantity'),
-                      onPressed: busy || quantity <= 1
-                          ? null
-                          : () => onQuantityChanged(itemId, quantity - 1),
-                      icon: Icon(Icons.remove, size: 19),
+                if (!available)
+                  Text('${t('market.unavailable')} × $quantity')
+                else
+                  Text(
+                    _price(
+                      context,
+                      _marketInt(item['line_total_cents']),
+                      _marketText(product['currency'], fallback: 'EUR'),
                     ),
-                    SizedBox(
-                      width: 44,
-                      child: Text(
-                        '$quantity',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: airmiusTextColor(context),
-                          fontWeight: FontWeight.w900,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.secondary,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                const SizedBox(height: 9),
+                if (available)
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      IconButton.filledTonal(
+                        tooltip: t('market.decreaseQuantity'),
+                        onPressed: busy || quantity <= 1
+                            ? null
+                            : () => onQuantityChanged(itemId, quantity - 1),
+                        icon: Icon(Icons.remove, size: 19),
+                      ),
+                      SizedBox(
+                        width: 44,
+                        child: Text(
+                          '$quantity',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: airmiusTextColor(context),
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton.filledTonal(
-                      tooltip: t('market.increaseQuantity'),
-                      onPressed: busy
-                          ? null
-                          : () => onQuantityChanged(itemId, quantity + 1),
-                      icon: Icon(Icons.add, size: 19),
-                    ),
-                  ],
-                ),
+                      IconButton.filledTonal(
+                        tooltip: t('market.increaseQuantity'),
+                        onPressed: busy || atLimit
+                            ? null
+                            : () => onQuantityChanged(itemId, quantity + 1),
+                        icon: Icon(Icons.add, size: 19),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -2907,7 +2943,13 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   bool get _guest => widget.guest;
   String? _appliedCoupon;
   String? _couponError;
-  String _provider = 'bank_transfer';
+  static const _methods = [
+    ('bank_transfer', Icons.account_balance_outlined),
+    ('stripe', Icons.credit_card_outlined),
+    ('paypal', Icons.account_balance_wallet_outlined),
+  ];
+  late final List<String> _providers;
+  late String _provider;
   String _customerType = 'consumer';
   bool _acceptedTerms = false;
   bool _saveAddress = false;
@@ -2917,15 +2959,32 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   bool _feedbackIsError = false;
   String? _feedbackMessage;
   late JsonMap _previewCart;
+  String? _checkoutKey;
+
+  String _newCheckoutKey() {
+    final random = Random.secure();
+    return List.generate(
+      24,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+  }
 
   @override
   void initState() {
     super.initState();
-    _previewCart = widget.cart;
+    _previewCart = widget.checkout['cart'] is Map
+        ? _marketMap(widget.checkout['cart'])
+        : widget.cart;
     final providers = widget.checkout['payment_providers'];
-    if (providers is List && providers.isNotEmpty) {
-      _provider = providers.first.toString();
-    }
+    _providers = providers is List
+        ? providers
+              .whereType<String>()
+              .where((id) => _methods.any((m) => m.$1 == id))
+              .toList()
+        : _guest
+        ? []
+        : ['bank_transfer'];
+    _provider = _providers.firstOrNull ?? '';
     final savedAddresses = _marketMaps(widget.checkout['shipping_addresses']);
     final address = savedAddresses.isNotEmpty
         ? savedAddresses.first
@@ -2960,8 +3019,60 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return DraftLeaveGuard(
+      busy: _busy,
+      fields: [
+        _street,
+        _houseNumber,
+        _postalCode,
+        _city,
+        _country,
+        _company,
+        _vatId,
+        _coupon,
+        _guestName,
+        _guestEmail,
+      ],
+      options: (
+        _provider,
+        _customerType,
+        _acceptedTerms,
+        _saveAddress,
+        _appliedCoupon,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: DraggableScrollableSheet(
+          expand: false,
+          shouldCloseOnMinExtent: false,
+          initialChildSize: .94,
+          minChildSize: .65,
+          maxChildSize: .98,
+          builder: (context, controller) => AirmiusForm(
+            key: _formKey,
+            child: SingleChildScrollView(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 30),
+              child: AbsorbPointer(
+                absorbing: _busy,
+                // Keep the entire form registered even when the address scrolls out of view.
+                child: _checkoutFields(context),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _checkoutFields(BuildContext context) {
     final t = AirmiusScope.of(context).t;
     final summary = _marketMap(_previewCart['summary']);
+    final lines = _marketMaps(_previewCart['items']);
+    final unavailable =
+        lines.isEmpty || lines.any((line) => line['available'] == false);
     final pricingCountries = _marketMaps(widget.checkout['pricing_countries']);
     final countryCodes = pricingCountries
         .map((country) => _marketText(country['country']))
@@ -2970,432 +3081,413 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     final feedbackColor = _feedbackIsError
         ? Theme.of(context).colorScheme.error
         : AirmiusColors.green;
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: .94,
-      minChildSize: .65,
-      maxChildSize: .98,
-      builder: (context, controller) => AirmiusForm(
-        key: _formKey,
-        child: ListView(
-          controller: controller,
-          padding: const EdgeInsets.fromLTRB(18, 6, 18, 30),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.lock_outline,
-                  color: Theme.of(context).colorScheme.secondary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    t('market.secureCheckout'),
-                    style: TextStyle(
-                      color: airmiusTextColor(context),
-                      fontSize: 23,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: t('close'),
-                  onPressed: _busy ? null : () => Navigator.pop(context),
-                  icon: Icon(Icons.close),
-                ),
-              ],
+            Icon(
+              Icons.lock_outline,
+              color: Theme.of(context).colorScheme.secondary,
             ),
-            const SizedBox(height: 12),
-            Text(
-              t('market.shippingAddress'),
-              style: TextStyle(
-                color: airmiusTextColor(context),
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: TextFormField(
-                    controller: _street,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.streetAddressLine1],
-                    decoration: InputDecoration(
-                      labelText: t('market.street'),
-                      prefixIcon: Icon(Icons.home_outlined),
-                    ),
-                    validator: (value) => _required(t, value),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _houseNumber,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: t('market.houseNumber'),
-                    ),
-                    validator: (value) => _required(t, value),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _postalCode,
-                    keyboardType: TextInputType.text,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.postalCode],
-                    decoration: InputDecoration(
-                      labelText: t('market.postalCode'),
-                    ),
-                    validator: (value) => _required(t, value),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: TextFormField(
-                    controller: _city,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.addressCity],
-                    decoration: InputDecoration(labelText: t('market.city')),
-                    validator: (value) => _required(t, value),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 116,
-                  child: countryCodes.contains(_country.text.toUpperCase())
-                      ? DropdownButtonFormField<String>(
-                          initialValue: _country.text.toUpperCase(),
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            hintText: t('market.country'),
-                            prefixIcon: const Icon(Icons.public, size: 20),
-                            prefixIconConstraints: const BoxConstraints(
-                              minWidth: 38,
-                            ),
-                          ),
-                          items: [
-                            for (final code in countryCodes)
-                              DropdownMenuItem(value: code, child: Text(code)),
-                          ],
-                          onChanged: _quoteBusy
-                              ? null
-                              : (value) {
-                                  if (value == null) return;
-                                  _country.text = value;
-                                  _refreshQuote();
-                                },
-                        )
-                      : TextFormField(
-                          controller: _country,
-                          textCapitalization: TextCapitalization.characters,
-                          maxLength: 2,
-                          decoration: InputDecoration(
-                            hintText: t('market.country'),
-                            prefixIcon: const Icon(Icons.public, size: 20),
-                            prefixIconConstraints: const BoxConstraints(
-                              minWidth: 38,
-                            ),
-                            counterText: '',
-                          ),
-                          validator: (value) => value?.trim().length == 2
-                              ? null
-                              : t('market.required'),
-                        ),
-                ),
-              ],
-            ),
-            if (_guest) ...[
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _guestName,
-                autofillHints: const [AutofillHints.name],
-                decoration: InputDecoration(labelText: t('application.name')),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? t('market.required')
-                    : null,
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _guestEmail,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                decoration: InputDecoration(labelText: t('application.email')),
-                validator: (value) =>
-                    value != null &&
-                        RegExp(
-                          r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                        ).hasMatch(value.trim())
-                    ? null
-                    : t('market.required'),
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (!_guest)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _saveAddress,
-                onChanged: (value) =>
-                    setState(() => _saveAddress = value ?? false),
-                title: Text(t('market.saveAddress')),
-                controlAffinity: ListTileControlAffinity.leading,
-              ),
-            const SizedBox(height: 12),
-            Text(
-              t('market.customerType'),
-              style: TextStyle(
-                color: airmiusTextColor(context),
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 9),
-            SegmentedButton<String>(
-              segments: [
-                ButtonSegment(
-                  value: 'consumer',
-                  icon: Icon(Icons.person_outline),
-                  label: Text(t('market.consumer')),
-                ),
-                ButtonSegment(
-                  value: 'business',
-                  icon: Icon(Icons.business_outlined),
-                  label: Text(t('market.business')),
-                ),
-              ],
-              selected: {_customerType},
-              onSelectionChanged: _quoteBusy
-                  ? null
-                  : (value) {
-                      setState(() => _customerType = value.first);
-                      _refreshQuote();
-                    },
-            ),
-            if (_customerType == 'business') ...[
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _company,
-                decoration: InputDecoration(labelText: t('market.company')),
-                validator: (value) => _required(t, value),
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _vatId,
-                textCapitalization: TextCapitalization.characters,
-                decoration: InputDecoration(labelText: t('market.vatId')),
-              ),
-            ],
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _quoteBusy ? null : _refreshQuote,
-              icon: _quoteBusy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.calculate_outlined),
-              label: Text('${t('market.total')} · ${t('common.refresh')}'),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              t('market.paymentMethod'),
-              style: TextStyle(
-                color: airmiusTextColor(context),
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 9),
-            RadioGroup<String>(
-              groupValue: _provider,
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _provider = value);
-                }
-              },
-              child: Column(
-                children: [
-                  for (final option
-                      in const [
-                        ('bank_transfer', Icons.account_balance_outlined),
-                        ('stripe', Icons.credit_card_outlined),
-                        ('paypal', Icons.account_balance_wallet_outlined),
-                      ].where(
-                        (option) =>
-                            !_guest ||
-                            (widget.checkout['payment_providers'] as List? ??
-                                    [])
-                                .contains(option.$1),
-                      ))
-                    RadioListTile<String>(
-                      contentPadding: EdgeInsets.zero,
-                      value: option.$1,
-                      title: Text(t('market.payment.${option.$1}')),
-                      secondary: Icon(option.$2),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _coupon,
-              enabled: !_busy && !_quoteBusy,
-              textCapitalization: TextCapitalization.characters,
-              textInputAction: TextInputAction.done,
-              maxLength: 80,
-              onSubmitted: (_) => _applyCoupon(),
-              decoration: InputDecoration(
-                labelText: t('market.couponCode'),
-                errorText: _couponError,
-              ),
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton(
-                  onPressed: _busy || _quoteBusy ? null : _applyCoupon,
-                  child: Text(t('market.applyCoupon')),
-                ),
-                if (_appliedCoupon != null)
-                  TextButton(
-                    onPressed: _busy || _quoteBusy
-                        ? null
-                        : () => _refreshQuote(couponChange: ''),
-                    child: Text(t('market.removeCoupon')),
-                  ),
-              ],
-            ),
-            if (_quoteBusy) const LinearProgressIndicator(),
-            if (_appliedCoupon case final code?)
-              Semantics(
-                liveRegion: true,
-                child: Text('${t('market.couponApplied')} $code'),
-              ),
-            const SizedBox(height: 8),
-            AirmiusPanel(
-              borderColor: _termsError
-                  ? Theme.of(context).colorScheme.error
-                  : null,
-              child: Column(
-                children: [
-                  _AmountRow(
-                    label: t('market.itemsSubtotal'),
-                    cents:
-                        _marketInt(summary['item_gross_cents']) +
-                        _marketInt(summary['discount_cents']),
-                    currency: _marketText(summary['currency'], fallback: 'EUR'),
-                  ),
-                  if (_marketInt(summary['discount_cents']) > 0)
-                    _AmountRow(
-                      label: t('market.couponDiscount'),
-                      cents: -_marketInt(summary['discount_cents']),
-                      currency: _marketText(
-                        summary['currency'],
-                        fallback: 'EUR',
-                      ),
-                    ),
-                  _AmountRow(
-                    label: t('market.shipping'),
-                    cents: _marketInt(summary['shipping_cents']),
-                    currency: _marketText(summary['currency'], fallback: 'EUR'),
-                  ),
-                  _AmountRow(
-                    label: t('market.includingTax'),
-                    cents: _marketInt(summary['tax_cents']),
-                    currency: _marketText(summary['currency'], fallback: 'EUR'),
-                    muted: true,
-                  ),
-                  const Divider(),
-                  _AmountRow(
-                    label: t('market.total'),
-                    cents: _marketInt(summary['amount_cents']),
-                    currency: _marketText(summary['currency'], fallback: 'EUR'),
-                    strong: true,
-                  ),
-                  const SizedBox(height: 8),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _acceptedTerms,
-                    onChanged: (value) => setState(() {
-                      _acceptedTerms = value ?? false;
-                      if (_acceptedTerms && _termsError) {
-                        _termsError = false;
-                        _feedbackMessage = null;
-                      }
-                    }),
-                    title: Text(t('market.acceptTerms')),
-                    subtitle: Text(t('market.acceptTermsHint')),
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (_feedbackMessage != null) ...[
-              Semantics(
-                liveRegion: true,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 11,
-                  ),
-                  decoration: BoxDecoration(
-                    color: feedbackColor.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: feedbackColor.withValues(alpha: .55),
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        _feedbackIsError
-                            ? Icons.error_outline
-                            : Icons.check_circle_outline,
-                        color: feedbackColor,
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Text(
-                          _feedbackMessage!,
-                          style: TextStyle(
-                            color: airmiusTextColor(context),
-                            fontWeight: FontWeight.w800,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                t('market.secureCheckout'),
+                style: TextStyle(
+                  color: airmiusTextColor(context),
+                  fontSize: 23,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
-              const SizedBox(height: 10),
-            ],
-            FilledButton.icon(
-              onPressed: _busy || _quoteBusy ? null : _submit,
-              icon: _busy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(Icons.lock_outline),
-              label: Text(t('market.placeOrder')),
+            ),
+            IconButton(
+              tooltip: t('close'),
+              onPressed: _busy ? null : () => Navigator.maybePop(context),
+              icon: Icon(Icons.close),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 12),
+        Text(
+          t('market.shippingAddress'),
+          style: TextStyle(
+            color: airmiusTextColor(context),
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 3,
+              child: TextFormField(
+                controller: _street,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.streetAddressLine1],
+                decoration: InputDecoration(
+                  labelText: t('market.street'),
+                  prefixIcon: Icon(Icons.home_outlined),
+                ),
+                validator: (value) => _required(t, value),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextFormField(
+                controller: _houseNumber,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(labelText: t('market.houseNumber')),
+                validator: (value) => _required(t, value),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _postalCode,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.postalCode],
+                decoration: InputDecoration(labelText: t('market.postalCode')),
+                validator: (value) => _required(t, value),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: TextFormField(
+                controller: _city,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.addressCity],
+                decoration: InputDecoration(labelText: t('market.city')),
+                validator: (value) => _required(t, value),
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 116,
+              child: countryCodes.contains(_country.text.toUpperCase())
+                  ? DropdownButtonFormField<String>(
+                      initialValue: _country.text.toUpperCase(),
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        hintText: t('market.country'),
+                        prefixIcon: const Icon(Icons.public, size: 20),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 38,
+                        ),
+                      ),
+                      items: [
+                        for (final code in countryCodes)
+                          DropdownMenuItem(value: code, child: Text(code)),
+                      ],
+                      onChanged: _quoteBusy
+                          ? null
+                          : (value) {
+                              if (value == null) return;
+                              _country.text = value;
+                              _refreshQuote();
+                            },
+                    )
+                  : TextFormField(
+                      controller: _country,
+                      textCapitalization: TextCapitalization.characters,
+                      maxLength: 2,
+                      decoration: InputDecoration(
+                        hintText: t('market.country'),
+                        prefixIcon: const Icon(Icons.public, size: 20),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 38,
+                        ),
+                        counterText: '',
+                      ),
+                      validator: (value) => value?.trim().length == 2
+                          ? null
+                          : t('market.required'),
+                    ),
+            ),
+          ],
+        ),
+        if (_guest) ...[
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _guestName,
+            autofillHints: const [AutofillHints.name],
+            decoration: InputDecoration(labelText: t('application.name')),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? t('market.required')
+                : null,
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _guestEmail,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            decoration: InputDecoration(labelText: t('application.email')),
+            validator: (value) =>
+                value != null &&
+                    RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value.trim())
+                ? null
+                : t('market.required'),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (!_guest)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _saveAddress,
+            onChanged: (value) => setState(() => _saveAddress = value ?? false),
+            title: Text(t('market.saveAddress')),
+            controlAffinity: ListTileControlAffinity.leading,
+          ),
+        const SizedBox(height: 12),
+        Text(
+          t('market.customerType'),
+          style: TextStyle(
+            color: airmiusTextColor(context),
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 9),
+        SegmentedButton<String>(
+          segments: [
+            ButtonSegment(
+              value: 'consumer',
+              icon: Icon(Icons.person_outline),
+              label: Text(t('market.consumer')),
+            ),
+            ButtonSegment(
+              value: 'business',
+              icon: Icon(Icons.business_outlined),
+              label: Text(t('market.business')),
+            ),
+          ],
+          selected: {_customerType},
+          onSelectionChanged: _quoteBusy
+              ? null
+              : (value) {
+                  setState(() => _customerType = value.first);
+                  _refreshQuote();
+                },
+        ),
+        if (_customerType == 'business') ...[
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _company,
+            decoration: InputDecoration(labelText: t('market.company')),
+            validator: (value) => _required(t, value),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _vatId,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(labelText: t('market.vatId')),
+          ),
+        ],
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _quoteBusy ? null : _refreshQuote,
+          icon: _quoteBusy
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.calculate_outlined),
+          label: Text('${t('market.total')} · ${t('common.refresh')}'),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          t('market.paymentMethod'),
+          style: TextStyle(
+            color: airmiusTextColor(context),
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 9),
+        if (_providers.isEmpty)
+          Text(
+            t('market.noPaymentMethod'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        RadioGroup<String>(
+          groupValue: _provider,
+          onChanged: (value) {
+            if (value != null) {
+              setState(() => _provider = value);
+            }
+          },
+          child: Column(
+            children: [
+              for (final option in _methods.where(
+                (m) => _providers.contains(m.$1),
+              ))
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: option.$1,
+                  title: Text(t('market.payment.${option.$1}')),
+                  secondary: Icon(option.$2),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _coupon,
+          enabled: !_busy && !_quoteBusy,
+          textCapitalization: TextCapitalization.characters,
+          textInputAction: TextInputAction.done,
+          maxLength: 80,
+          onSubmitted: (_) => _applyCoupon(),
+          decoration: InputDecoration(
+            labelText: t('market.couponCode'),
+            errorText: _couponError,
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: _busy || _quoteBusy ? null : _applyCoupon,
+              child: Text(t('market.applyCoupon')),
+            ),
+            if (_appliedCoupon != null)
+              TextButton(
+                onPressed: _busy || _quoteBusy
+                    ? null
+                    : () => _refreshQuote(couponChange: ''),
+                child: Text(t('market.removeCoupon')),
+              ),
+          ],
+        ),
+        if (_quoteBusy) const LinearProgressIndicator(),
+        if (_appliedCoupon case final code?)
+          Semantics(
+            liveRegion: true,
+            child: Text('${t('market.couponApplied')} $code'),
+          ),
+        const SizedBox(height: 8),
+        AirmiusPanel(
+          borderColor: _termsError ? Theme.of(context).colorScheme.error : null,
+          child: Column(
+            children: [
+              if (unavailable)
+                Text(t('market.unavailable'))
+              else
+                for (final line in lines)
+                  _AmountRow(
+                    label:
+                        "${line['quantity']} × ${_marketText(_marketMap(line['product'])['title'])}",
+                    cents: _marketInt(line['line_total_cents']),
+                    currency: _marketText(summary['currency'], fallback: 'EUR'),
+                  ),
+              _AmountRow(
+                label: t('market.itemsSubtotal'),
+                cents:
+                    _marketInt(summary['item_gross_cents']) +
+                    _marketInt(summary['discount_cents']),
+                currency: _marketText(summary['currency'], fallback: 'EUR'),
+              ),
+              if (_marketInt(summary['discount_cents']) > 0)
+                _AmountRow(
+                  label: t('market.couponDiscount'),
+                  cents: -_marketInt(summary['discount_cents']),
+                  currency: _marketText(summary['currency'], fallback: 'EUR'),
+                ),
+              _AmountRow(
+                label: t('market.shipping'),
+                cents: _marketInt(summary['shipping_cents']),
+                currency: _marketText(summary['currency'], fallback: 'EUR'),
+              ),
+              _AmountRow(
+                label: t('market.includingTax'),
+                cents: _marketInt(summary['tax_cents']),
+                currency: _marketText(summary['currency'], fallback: 'EUR'),
+                muted: true,
+              ),
+              const Divider(),
+              _AmountRow(
+                label: t('market.total'),
+                cents: _marketInt(summary['amount_cents']),
+                currency: _marketText(summary['currency'], fallback: 'EUR'),
+                strong: true,
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _acceptedTerms,
+                onChanged: (value) => setState(() {
+                  _acceptedTerms = value ?? false;
+                  if (_acceptedTerms && _termsError) {
+                    _termsError = false;
+                    _feedbackMessage = null;
+                  }
+                }),
+                title: Text(t('market.acceptTerms')),
+                subtitle: Text(t('market.acceptTermsHint')),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (_feedbackMessage != null) ...[
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
+                color: feedbackColor.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: feedbackColor.withValues(alpha: .55)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    _feedbackIsError
+                        ? Icons.error_outline
+                        : Icons.check_circle_outline,
+                    color: feedbackColor,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      _feedbackMessage!,
+                      style: TextStyle(
+                        color: airmiusTextColor(context),
+                        fontWeight: FontWeight.w800,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        FilledButton.icon(
+          onPressed: _busy || _quoteBusy || unavailable || _providers.isEmpty
+              ? null
+              : _submit,
+          icon: _busy
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(Icons.lock_outline),
+          label: Text(t('market.placeOrder')),
+        ),
+      ],
     );
   }
 
@@ -3441,6 +3533,9 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         return;
       }
       setState(() {
+        if (cart['quote_token'] != _previewCart['quote_token']) {
+          _acceptedTerms = false;
+        }
         _previewCart = cart;
         _appliedCoupon = applied.isEmpty ? null : applied;
         if (couponChange != null) _coupon.text = applied;
@@ -3472,6 +3567,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   }
 
   Future<void> _submit() async {
+    if (_busy || _quoteBusy || !_providers.contains(_provider)) return;
     final t = AirmiusScope.of(context).t;
     final enteredCoupon = _coupon.text.trim();
     if (enteredCoupon.isNotEmpty &&
@@ -3496,13 +3592,17 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
       });
       return;
     }
+    FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _termsError = false;
       _feedbackMessage = null;
     });
     try {
+      _checkoutKey ??= _newCheckoutKey();
       final response = await widget.client.checkoutCommerceCart({
+        if (_previewCart['quote_token'] != null)
+          'quote_token': _previewCart['quote_token'],
         if (_guest) 'guest_name': _guestName.text.trim(),
         if (_guest) 'guest_email': _guestEmail.text.trim(),
         if (_appliedCoupon != null) 'coupon_code': _appliedCoupon,
@@ -3519,7 +3619,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         if (_customerType == 'business') 'customer_vat_id': _vatId.text.trim(),
         'save_shipping_address': _saveAddress,
         if (_saveAddress) 'shipping_address_label': t('market.savedAddress'),
-      });
+      }, idempotencyKey: _checkoutKey);
       if (!mounted) return;
       setState(() {
         _feedbackIsError = false;
@@ -3530,6 +3630,20 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
       Navigator.pop(context, _marketMap(response['data']));
     } on AirmiusApiException catch (error) {
       if (!mounted) return;
+      if (error.statusCode == 422) {
+        _checkoutKey = null;
+        try {
+          final payload = _marketMap(jsonDecode(error.body));
+          final updated = _marketMap(payload['cart']);
+          if (updated['quote_token'] != null &&
+              _marketMap(payload['errors'])['quote_token'] != null) {
+            _previewCart = updated;
+            _acceptedTerms = false;
+          }
+        } on FormatException {
+          // Keep the current preview for non-JSON validation failures.
+        }
+      }
       setState(() {
         _feedbackIsError = true;
         _feedbackMessage = error.userMessage;
@@ -3691,6 +3805,11 @@ class _OrderDetailSheetState extends State<_OrderDetailSheet> {
     final creditNote = _marketMap(documents['credit_note']);
     final bank = _marketMap(order['bank_transfer']);
     final returns = _marketMaps(order['return_requests']);
+    final itemTitles = {
+      for (final item in items)
+        if (item['id'] != null)
+          _marketInt(item['id']): _marketText(item['title']),
+    };
     final paymentAction = _marketMap(order['payment_action']);
     final checkoutUrl = _marketNullableText(paymentAction['url']);
     final trackingUrl = _marketNullableText(order['tracking_url']);
@@ -3760,14 +3879,22 @@ class _OrderDetailSheetState extends State<_OrderDetailSheet> {
                   trailing: _marketNullableText(item['tracking_url']) == null
                       ? null
                       : IconButton(
-                          tooltip: 'Sendung verfolgen',
+                          tooltip: t('market.trackShipment'),
                           icon: const Icon(Icons.local_shipping_outlined),
                           onPressed: () =>
                               _openUrl(_marketText(item['tracking_url'])),
                         ),
                   subtitle: Text(
-                    "${t('market.quantity')}: ${_marketInt(item['quantity'])}\n"
-                    "${t('market.unitPrice')}: ${_price(context, _marketInt(item['unit_gross_cents']), _marketText(item['currency'], fallback: currency))}",
+                    [
+                      "${t('market.quantity')}: ${_marketInt(item['quantity'])}",
+                      "${t('market.unitPrice')}: ${_price(context, _marketInt(item['unit_gross_cents']), _marketText(item['currency'], fallback: currency))}",
+                      if ((_marketBool(item['is_shippable']) ||
+                              item['is_shippable'] == null) &&
+                          _marketText(item['shipping_status']).isNotEmpty)
+                        _statusLabel(t, _marketText(item['shipping_status'])),
+                      ?_marketNullableText(item['shipping_carrier']),
+                      ?_marketNullableText(item['tracking_number']),
+                    ].join('\n'),
                   ),
                 ),
               const Divider(),
@@ -3857,7 +3984,19 @@ class _OrderDetailSheetState extends State<_OrderDetailSheet> {
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.assignment_return_outlined),
                     title: Text(_statusLabel(t, _marketText(item['status']))),
-                    subtitle: Text(_marketText(item['reason'])),
+                    subtitle: Text(
+                      [
+                        if (itemTitles[_marketInt(
+                              item['commerce_order_item_id'],
+                            )]
+                            case final String product)
+                          '${_marketInt(item['quantity'])} × $product',
+                        _marketText(item['reason']),
+                        if (_marketNullableText(item['resolution_note'])
+                            case final String response)
+                          "${t('market.response')}: $response",
+                      ].join('\n'),
+                    ),
                   ),
               ],
             ),
@@ -3900,14 +4039,18 @@ class _OrderDetailSheetState extends State<_OrderDetailSheet> {
                 label: t('market.invoice'),
                 icon: Icons.picture_as_pdf_outlined,
                 secondary: true,
-                onPressed: () => _openUrl(_marketText(invoice['url'])),
+                onPressed: _busy
+                    ? null
+                    : () => _saveDocument(invoice, credit: false),
               ),
             if (_marketBool(creditNote['available']))
               AirmiusButton(
                 label: t('market.creditNote'),
                 icon: Icons.picture_as_pdf_outlined,
                 secondary: true,
-                onPressed: () => _openUrl(_marketText(creditNote['url'])),
+                onPressed: _busy
+                    ? null
+                    : () => _saveDocument(creditNote, credit: true),
               ),
             if (_marketBool(support['can_cancel']))
               AirmiusButton(
@@ -3934,6 +4077,69 @@ class _OrderDetailSheetState extends State<_OrderDetailSheet> {
         ),
       ],
     );
+  }
+
+  Future<void> _saveDocument(JsonMap document, {required bool credit}) async {
+    if (_busy) return;
+    final services = AirmiusServicesScope.of(context);
+    final client = widget.client;
+    final token = client.token;
+    final kind = credit ? 'credit-note' : 'invoice';
+    final t = AirmiusScope.of(context).t;
+    setState(() => _busy = true);
+    final httpClient = http.Client();
+    try {
+      if (token == null ||
+          token.isEmpty ||
+          services.authState.session?.token != token) {
+        throw StateError('Inactive session');
+      }
+      final url = Uri.parse(
+        client.baseUrl,
+      ).resolve('/api/v1/commerce/orders/${widget.orderId}/$kind');
+      final request = http.Request('GET', url)
+        ..followRedirects = false
+        ..headers['Authorization'] = 'Bearer $token'
+        ..headers['Accept'] = 'application/pdf';
+      final response = await httpClient
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200 ||
+          response.headers['content-type']
+                  ?.split(';')
+                  .first
+                  .trim()
+                  .toLowerCase() !=
+              'application/pdf') {
+        throw StateError('Unavailable document');
+      }
+      final bytes = await response.stream.toBytes().timeout(
+        const Duration(seconds: 60),
+      );
+      if (bytes.length < 5 || ascii.decode(bytes.sublist(0, 5)) != '%PDF-') {
+        throw const FormatException('Invalid document');
+      }
+      if (!mounted || services.authState.session?.token != token) return;
+      final number = _marketText(
+        document['number'],
+      ).replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      await FilePicker.platform.saveFile(
+        dialogTitle: t(credit ? 'market.creditNote' : 'market.invoice'),
+        fileName: '${number.isEmpty ? '$kind-${widget.orderId}' : number}.pdf',
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+        bytes: bytes,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(t('market.openFailed'))));
+      }
+    } finally {
+      httpClient.close();
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _openUrl(String value) async {
@@ -4089,12 +4295,17 @@ class _ReturnDialogState extends State<_ReturnDialog> {
             if (widget.items.isNotEmpty)
               DropdownButtonFormField<int>(
                 initialValue: _itemId,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: t('market.product')),
                 items: [
                   for (final item in widget.items)
                     DropdownMenuItem(
                       value: _marketInt(item['id']),
-                      child: Text(_marketText(item['title'])),
+                      child: Text(
+                        _marketText(item['title']),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
                 onChanged: (value) => setState(() {
@@ -4104,6 +4315,7 @@ class _ReturnDialogState extends State<_ReturnDialog> {
               ),
             const SizedBox(height: 10),
             DropdownButtonFormField<int>(
+              key: ValueKey(_itemId),
               initialValue: _quantity,
               decoration: InputDecoration(labelText: t('market.quantity')),
               items: [

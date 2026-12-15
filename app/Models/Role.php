@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Spatie\Permission\Models\Permission as SpatiePermission;
 use Spatie\Permission\Models\Role as SpatieRole;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -13,6 +14,14 @@ class Role extends SpatieRole
         'description',
         'guard_name',
     ];
+
+    /** Both the package and the application's subclass can back this relation. */
+    public function permissionSummaries(): array
+    {
+        return $this->permissions->sortBy('name')->values()
+            ->map(fn (SpatiePermission $permission) => $permission->only(['id', 'name', 'description']))
+            ->all();
+    }
 
     public function users(): BelongsToMany
     {

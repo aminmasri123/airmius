@@ -6,6 +6,7 @@ use App\Services\BackupEncryptionService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PDO;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -22,7 +23,7 @@ class CreateDatabaseBackup extends Command
         $connection = (string) config('database.default');
         $driver = (string) config("database.connections.{$connection}.driver");
 
-        if (! in_array($driver, ['sqlite', 'mysql'], true)) {
+        if (! in_array($driver, ['sqlite', 'mysql', 'mariadb'], true)) {
             $this->components->error("Database backup does not support driver {$driver}.");
 
             return self::FAILURE;
@@ -62,7 +63,9 @@ class CreateDatabaseBackup extends Command
                 throw new RuntimeException('Temporary backup could not be opened.');
             }
             try {
-                Storage::disk($disk)->put($path, $stream);
+                if (! Storage::disk($disk)->put($path, $stream)) {
+                    throw new RuntimeException('The database backup could not be stored.');
+                }
             } finally {
                 fclose($stream);
             }
@@ -89,7 +92,10 @@ class CreateDatabaseBackup extends Command
                     'restore_drill_required' => (bool) config('airmius_backup.restore_drill_required', true),
                 ],
             ];
-            Storage::disk($disk)->put($path.'.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL);
+            $json = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            if (! Storage::disk($disk)->put($path.'.json', $json.PHP_EOL)) {
+                throw new RuntimeException('The database backup manifest could not be stored.');
+            }
         } catch (\Throwable $error) {
             $this->components->error($error->getMessage());
 
@@ -141,8 +147,17 @@ class CreateDatabaseBackup extends Command
     protected function copySqlite(string $connection, string $target): string
     {
         $database = (string) config("database.connections.{$connection}.database");
-        if ($database === '' || $database === ':memory:' || ! is_file($database) || ! copy($database, $target)) {
-            throw new RuntimeException('SQLite database file was not found or could not be copied.');
+        if ($database === '' || $database === ':memory:' || ! is_file($database)) {
+            throw new RuntimeException('SQLite database file was not found.');
+        }
+
+        // A filesystem copy can miss committed changes that are still in the WAL.
+        // Take an independent read snapshot, excluding any uncommitted changes.
+        $reader = new PDO('sqlite:'.$database);
+        $reader->exec('VACUUM INTO '.$reader->quote($target));
+        clearstatcache(true, $target);
+        if (! filesize($target)) {
+            throw new RuntimeException('The SQLite snapshot is empty.');
         }
 
         return basename($database);
@@ -155,7 +170,7 @@ class CreateDatabaseBackup extends Command
         foreach (['host', 'port', 'username', 'password', 'unix_socket'] as $key) {
             $value = $config[$key] ?? null;
             if ($value !== null && $value !== '') {
-                $name = $key === 'username' ? 'user' : $key;
+                $name = ['username' => 'user', 'unix_socket' => 'socket'][$key] ?? $key;
                 $lines[] = $name.'="'.addcslashes((string) $value, '\\"').'"';
             }
         }
@@ -168,7 +183,7 @@ class CreateDatabaseBackup extends Command
     private function defaultPath(string $connection, string $driver): string
     {
         $base = trim((string) config('airmius_backup.path', 'backups/database'), '/');
-        $extension = $driver === 'mysql' ? 'sql' : 'sqlite';
+        $extension = $driver === 'sqlite' ? 'sqlite' : 'sql';
 
         return "{$base}/airmius-{$connection}-".now()->format('Ymd-His').".{$extension}";
     }

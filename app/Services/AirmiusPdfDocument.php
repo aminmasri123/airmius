@@ -31,7 +31,17 @@ class AirmiusPdfDocument
 
     private string $content = '';
 
+    private array $completedPages = [];
+
     private array $images = [];
+
+    public function nextPage(): self
+    {
+        $this->completedPages[] = $this->content;
+        $this->content = '';
+
+        return $this;
+    }
 
     public function image(string $bytes, float $x, float $y, float $width, float $height): self
     {
@@ -259,14 +269,14 @@ class AirmiusPdfDocument
         return $this;
     }
 
-    public function legalFooter(array $profile, string $message = 'Danke, dass du Airmius nutzt.'): self
+    public function legalFooter(array $profile, string $message = 'Danke, dass du Airmius nutzt.', string $document = 'Rechnung'): self
     {
         $this->fillColor(...self::SURFACE_MUTED)->rect(0, 0, self::PAGE_WIDTH, 96, true);
         $this->fillColor(...self::NAVY)->rect(0, 84, self::PAGE_WIDTH, 12, true);
         $this->fillColor(...self::BLUE)->rect(48, 82, 120, 3, true);
         $this->fillColor(...self::MUTED)->rect(0, 0, self::PAGE_WIDTH, 1, true);
         $this->text($message, 48, 64, 9, true, self::NAVY, 80);
-        $this->text('Diese Rechnung wurde automatisch erstellt und ist ohne Unterschrift gültig.', 48, 50, 7, false, self::MUTED, 100);
+        $this->text('Diese '.$document.' wurde automatisch erstellt und ist ohne Unterschrift gültig.', 48, 50, 7, false, self::MUTED, 100);
 
         $issuer = $this->issuerLine($profile);
         $tax = $this->taxLine($profile);
@@ -394,17 +404,31 @@ class AirmiusPdfDocument
         foreach ($this->images as $index => $image) {
             $imageResources .= '/'.$image['name'].' '.($index + 7).' 0 R ';
         }
+        $pages = [...$this->completedPages, $this->content];
+        $pageObjects = [3];
+        for ($i = 1; $i < count($pages); $i++) {
+            $pageObjects[] = 7 + count($this->images) + ($i - 1) * 2;
+        }
+        $kids = implode(' ', array_map(fn ($id) => $id.' 0 R', $pageObjects));
+        $page = fn ($id, $stream) => $id." 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ".self::PAGE_WIDTH.' '.self::PAGE_HEIGHT.'] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> /XObject << '.$imageResources.">> >> /Contents ".$stream." 0 R >>\nendobj\n";
+        $stream = fn ($id, $content) => $id." 0 obj\n<< /Length ".strlen($content)." >>\nstream\n".$content."\nendstream\nendobj\n";
         $objects = [
             "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-            "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
-            "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ".self::PAGE_WIDTH.' '.self::PAGE_HEIGHT.'] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> /XObject << '.$imageResources.">> >> /Contents 6 0 R >>\nendobj\n",
+            "2 0 obj\n<< /Type /Pages /Kids [".$kids."] /Count ".count($pages)." >>\nendobj\n",
+            $page(3, 6),
             "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n",
             "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n",
-            "6 0 obj\n<< /Length ".strlen($this->content)." >>\nstream\n".$this->content."\nendstream\nendobj\n",
+            $stream(6, $pages[0]),
         ];
 
         foreach ($this->images as $index => $image) {
             $objects[] = ($index + 7)." 0 obj\n<< /Type /XObject /Subtype /Image /Width ".$image['width'].' /Height '.$image['height'].' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '.strlen($image['bytes'])." >>\nstream\n".$image['bytes']."\nendstream\nendobj\n";
+        }
+
+        for ($i = 1; $i < count($pages); $i++) {
+            $id = $pageObjects[$i];
+            $objects[] = $page($id, $id + 1);
+            $objects[] = $stream($id + 1, $pages[$i]);
         }
 
         $pdf = "%PDF-1.4\n";

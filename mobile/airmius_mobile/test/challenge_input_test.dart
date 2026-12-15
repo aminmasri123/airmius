@@ -6,6 +6,8 @@ void main() {
     expect(parseChallengeValue(' 20 '), 20);
     expect(parseChallengeValue('2,5'), 2.5);
     expect(parseChallengeValue('2.5'), 2.5);
+    expect(parseChallengeValue('١٤٫٠٦'), 14.06);
+    expect(parseChallengeValue('0,01'), 0.01);
     expect(parseChallengeValue('0'), 0);
     expect(parseChallengeValue('999999999'), 999999999);
   });
@@ -20,6 +22,9 @@ void main() {
       'Infinity',
       '1000000000',
       '1,2,3',
+      '0.001',
+      '1,234',
+      '1e5',
     ]) {
       expect(parseChallengeValue(input), isNull, reason: input);
     }

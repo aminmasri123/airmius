@@ -1,4 +1,5 @@
 ﻿<script setup>
+import AdminListControls from '@/Components/Admin/AdminListControls.vue'
 import { computed, ref } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
 
@@ -49,6 +50,7 @@ const emit = defineEmits([
 </script>
 
 <template>
+    <AdminListControls list="warehouses" tab="marketplace" />
     <div class="mt-5 grid gap-3 md:grid-cols-3">
         <div v-for="warehouse in warehouses" :key="warehouse.id" class="rounded-lg border border-border bg-bg p-3">
             <div class="flex items-start justify-between gap-3">
@@ -64,6 +66,7 @@ const emit = defineEmits([
         </div>
     </div>
 
+    <AdminListControls list="products" tab="marketplace" />
     <div class="mt-5 space-y-3">
         <div v-if="products.length" class="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
             <label class="flex items-center gap-2">

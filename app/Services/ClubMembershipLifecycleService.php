@@ -14,6 +14,7 @@ use App\Support\ClubAuditLog;
 use App\Support\ClubMembershipApplication;
 use App\Support\ClubMembershipInput;
 use App\Support\ClubPermissions;
+use App\Support\MinorSafety;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -80,6 +81,12 @@ final class ClubMembershipLifecycleService
             $ipAddress,
             $userAgent,
         ): ClubMembershipRequest {
+            if (! $this->hasMembershipConsent($applicant->id, $applicationData)) {
+                throw ValidationException::withMessages([
+                    'application_data.birth_date' => __('guardian.validation.membership_requires_consent'),
+                ]);
+            }
+
             $membershipRequest = ClubMembershipRequest::query()->updateOrCreate(
                 [
                     'club_id' => $club->id,
@@ -785,6 +792,11 @@ final class ClubMembershipLifecycleService
 
         abort_unless($membershipRequest->type === 'membership', 422, __('organization.club.request_closed'));
         $applicationData = $membershipRequest->application_data ?? [];
+        abort_unless(
+            $this->hasMembershipConsent($membershipRequest->user_id, $applicationData),
+            422,
+            __('guardian.validation.consent_required'),
+        );
         $club->users()->syncWithoutDetaching([
             $membershipRequest->user_id => [
                 'role' => 'member',
@@ -800,6 +812,18 @@ final class ClubMembershipLifecycleService
                 'joined_on' => now()->toDateString(),
             ],
         ]);
+    }
+
+    private function hasMembershipConsent(int $applicantId, array $applicationData): bool
+    {
+        // Check at both writes under the same row lock as parental withdrawal.
+        $applicant = User::query()->lockForUpdate()->findOrFail($applicantId);
+        if (MinorSafety::isUnderConsentAge($applicant)) {
+            return MinorSafety::hasResolvedGuardianConsent($applicant);
+        }
+
+        // A new guest account can lack the date already given on the application.
+        return ! MinorSafety::birthDateRequiresGuardianConsent($applicationData['birth_date'] ?? null);
     }
 
     private function transitionIsDue(ClubMembershipRequest $request, Carbon|string|null $asOf = null): bool

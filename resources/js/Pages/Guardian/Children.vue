@@ -25,7 +25,28 @@ defineProps({
 })
 
 const page = usePage()
-const { t, locale } = useI18n()
+const { t, locale } = useI18n({ useScope: 'global' })
+const { t: decisionText } = useI18n({
+    useScope: 'local',
+    messages: {
+        de: {
+            approve: 'Möchtest du die Zustimmung für {name} erteilen?',
+            reject: 'Freigabe für {name} ablehnen? Die geschützten Funktionen bleiben gesperrt.',
+        },
+        en: {
+            approve: 'Do you want to give consent for {name}?',
+            reject: 'Decline consent for {name}? Protected features will remain locked.',
+        },
+        fr: {
+            approve: 'Souhaitez-vous donner votre accord pour {name} ?',
+            reject: 'Refuser votre accord pour {name} ? Les fonctionnalités protégées resteront bloquées.',
+        },
+        ar: {
+            approve: 'هل تريد منح الموافقة لـ {name}؟',
+            reject: 'هل ترفض منح الموافقة لـ {name}؟ ستظل الميزات المحمية مقفلة.',
+        },
+    },
+})
 const pendingAction = ref(null)
 const processingAction = ref(false)
 const actionError = ref('')
@@ -41,7 +62,7 @@ const confirmation = computed(() => {
     if (type === 'reject') {
         return {
             title: t('Ablehnen'),
-            message: t('Freigabe für {name} ablehnen? Die geschützten Funktionen bleiben gesperrt.', { name: child.name }),
+            message: decisionText('reject', { name: child.name }),
             confirmLabel: t('Ablehnen'),
             danger: true,
         }
@@ -67,7 +88,7 @@ const confirmation = computed(() => {
 
     return {
         title: t('Zustimmen'),
-        message: t('Möchtest du die Zustimmung für {name} erteilen?', { name: child.name }),
+        message: decisionText('approve', { name: child.name }),
         confirmLabel: t('Zustimmen'),
         danger: false,
     }
@@ -157,7 +178,7 @@ const confirmAction = () => {
             processingAction.value = false
         },
         onSuccess: () => {
-            closeConfirmation()
+            pendingAction.value = null
         },
     })
 }

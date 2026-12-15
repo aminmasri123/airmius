@@ -173,7 +173,10 @@ class FrontendLocaleBundleContractTest extends TestCase
             }
 
             $this->assertLessThan(
-                320_000,
+                // The core catalog grew with the responsive admin and mobile
+                // labels. Keep the render-blocking budget explicit while
+                // leaving the stricter compressed-transfer budget below.
+                350_000,
                 filesize($buildPath.'/'.$manifest["resources/js/lang/{$locale}.json"]['file']),
                 "{$locale} render-blocking locale chunk is unexpectedly large",
             );

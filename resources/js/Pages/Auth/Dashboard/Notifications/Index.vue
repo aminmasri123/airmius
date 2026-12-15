@@ -1,8 +1,8 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
-import { Head, Link, router } from '@inertiajs/vue3'
+import { Head, router, usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
-import { ref } from 'vue'
+import { computed, inject } from 'vue'
 
 defineOptions({ layout: AppLayout })
 
@@ -14,7 +14,23 @@ const props = defineProps({
 })
 
 const { t, locale } = useI18n()
-const markingAllRead = ref(false)
+const page = usePage()
+const { notificationsAvailable, captureNotificationContext, markingAllNotificationsRead: markingAllRead } = inject('notificationView')
+const ready = computed(() => notificationsAvailable.value && props.notifications.actor_id === page.props.auth?.user?.id)
+const hasUnread = computed(() => ready.value && ((page.props.notificationCenter?.unread_count ?? 0) > 0
+    || props.notifications.data.some(item => !item.read)))
+const checking = computed(() => ({
+    de: 'Benachrichtigungen werden bei bestehender Verbindung aktualisiert.',
+    en: 'Notifications will refresh when connected.',
+    fr: 'Les notifications seront mises à jour dès la reconnexion.',
+    ar: 'سيتم تحديث الإشعارات عند توفر الاتصال.',
+})[locale.value] || 'Notifications will refresh when connected.')
+const unavailable = computed(() => ({
+    de: 'Dieser Link ist nicht mehr verfügbar.',
+    en: 'This link is no longer available.',
+    fr: 'Ce lien n’est plus disponible.',
+    ar: 'لم يعد هذا الرابط متاحًا.',
+})[locale.value] || 'This link is no longer available.')
 const tx = (value, params = {}) => t(value, params)
 const paginationLabel = (label) => String(label || '')
     .replace(/<[^>]*>/g, '')
@@ -65,7 +81,7 @@ const iconFor = (type) => ({
 }[type] || 'las la-bell')
 
 const markAsRead = (notification) => {
-    if (notification.read) return
+    if (!ready.value || notification.read) return
 
     router.post(route('auth.notifications.read', notification.id), {}, {
         preserveScroll: true,
@@ -75,7 +91,7 @@ const markAsRead = (notification) => {
 }
 
 const markAsUnread = (notification) => {
-    if (!notification.read) return
+    if (!ready.value || !notification.read) return
 
     router.post(route('auth.notifications.unread', notification.id), {}, {
         preserveScroll: true,
@@ -85,20 +101,22 @@ const markAsUnread = (notification) => {
 }
 
 const markAllAsRead = () => {
-    if (markingAllRead.value || !props.notifications.data.some((notification) => !notification.read)) return
+    if (markingAllRead.value || !hasUnread.value) return
 
     markingAllRead.value = true
-    router.post(route('auth.notifications.read-all'), {}, {
+    const isCurrent = captureNotificationContext()
+    router.post(route('auth.notifications.read-all'), { actor_id: page.props.auth.user.id }, {
         preserveScroll: true,
         preserveState: true,
         only: ['notifications', 'notificationCenter', 'auth'],
         onFinish: () => {
-            markingAllRead.value = false
+            if (isCurrent()) markingAllRead.value = false
         },
     })
 }
 
 const deleteNotification = (notification) => {
+    if (!ready.value) return
     router.delete(route('auth.notifications.destroy', notification.id), {
         preserveScroll: true,
         only: ['notifications', 'notificationCenter', 'auth', 'flash'],
@@ -111,12 +129,14 @@ const canObjectToRemoval = (notification) => (
 )
 
 const objectToRemoval = (notification) => {
+    if (!ready.value) return
+    const isCurrent = captureNotificationContext()
     router.post(route('auth.club-memberships.removal-objection', notification.data.club_id), {
         message: tx('notifications.removal_objection_message'),
     }, {
         preserveScroll: true,
         only: ['notifications', 'notificationCenter', 'auth', 'flash'],
-        onSuccess: () => markAsRead(notification),
+        onSuccess: () => { if (isCurrent()) markAsRead(notification) },
     })
 }
 
@@ -134,6 +154,7 @@ const notificationActionUrl = (notification) => {
 }
 
 const openNotification = (notification) => {
+    if (!ready.value) return
     const target = notificationActionUrl(notification)
     if (!target) return
 
@@ -142,21 +163,22 @@ const openNotification = (notification) => {
         return
     }
 
+    const isCurrent = captureNotificationContext()
     router.post(route('auth.notifications.read', notification.id), {}, {
         preserveScroll: true,
         preserveState: true,
         only: ['notifications', 'notificationCenter', 'auth'],
-        onFinish: () => router.visit(target),
+        onSuccess: () => { if (isCurrent()) router.visit(target) },
     })
 }
 
 const visitPage = (url) => {
-    if (!url) return
+    if (!url || !ready.value) return
 
     router.visit(url, {
         preserveScroll: true,
         preserveState: true,
-        only: ['notifications', 'auth'],
+        only: ['notifications', 'notificationCenter', 'auth'],
     })
 }
 
@@ -173,7 +195,7 @@ const visitPage = (url) => {
             </div>
 
             <button
-                v-if="notifications.data.some((notification) => !notification.read)"
+                v-if="hasUnread"
                 type="button"
                 class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary transition hover:border-air-blue hover:text-readable-accent disabled:cursor-wait disabled:opacity-60"
                 :disabled="markingAllRead"
@@ -183,11 +205,13 @@ const visitPage = (url) => {
             </button>
         </div>
 
-        <div class="surface-card overflow-hidden">
+        <p v-if="!ready" class="surface-card p-5 text-secondary" role="status">{{ checking }}</p>
+        <div v-else class="surface-card overflow-hidden">
             <div v-if="notifications.data.length" class="divide-y divide-border">
                 <div
                     v-for="notification in notifications.data"
                     :key="notification.id"
+                    :data-notification-id="notification.id"
                     class="flex gap-4 p-4 transition hover:bg-muted/60"
                     :class="notification.read ? 'opacity-75' : ''"
                 >
@@ -200,7 +224,7 @@ const visitPage = (url) => {
 
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                            <div class="min-w-0">
+                            <div class="min-w-0 [overflow-wrap:anywhere]">
                                 <h2 class="text-sm font-semibold text-primary">
                                     {{ notificationTitle(notification) }}
                                 </h2>
@@ -209,6 +233,9 @@ const visitPage = (url) => {
                                 </p>
                                 <p class="mt-2 text-xs text-secondary">
                                     {{ formatDate(notification.created_at) }}
+                                </p>
+                                <p v-if="notification.data?.action_unavailable && !notificationActionUrl(notification)" class="mt-2 text-sm text-secondary">
+                                    {{ unavailable }}
                                 </p>
                             </div>
 
@@ -263,7 +290,7 @@ const visitPage = (url) => {
             </div>
         </div>
 
-        <div v-if="notifications.links?.length > 3" class="flex flex-wrap justify-center gap-1">
+        <div v-if="ready && notifications.links?.length > 3" class="flex flex-wrap justify-center gap-1">
             <button
                 v-for="link in notifications.links"
                 :key="link.label"

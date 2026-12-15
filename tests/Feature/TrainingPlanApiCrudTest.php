@@ -161,6 +161,7 @@ class TrainingPlanApiCrudTest extends TestCase
         ])->save();
 
         MobileDeviceToken::query()->create([
+            'personal_access_token_id' => $athlete->createToken('test-device')->accessToken->id,
             'user_id' => $athlete->id,
             'device_id' => 'athlete-android',
             'platform' => 'android',
@@ -694,6 +695,104 @@ class TrainingPlanApiCrudTest extends TestCase
         $this->getJson("/api/v1/training/plans/{$copyId}")
             ->assertOk()
             ->assertJsonPath('data.title', 'Individuelle Grundlagenwoche');
+    }
+
+    public function test_foreign_sessions_cannot_be_linked_to_plans_or_exposed_through_an_existing_reference(): void
+    {
+        [$coach, $athlete, $team] = $this->trainingFixture();
+        [$other, , $foreign] = $this->trainingFixture();
+        $session = TrainingSession::create([
+            'created_by' => $other->id, 'club_id' => $foreign->club_id, 'team_id' => $foreign->id,
+            'title' => 'Fremder Trainingsinhalt', 'duration_minutes' => 28, 'status' => 'ready', 'is_active' => true,
+        ]);
+        $plan = $this->createPlan($coach, $team, 'read');
+        $item = $plan->items()->create(['title' => 'Alte Referenz', 'training_session_id' => $session->id, 'sort_order' => 1]);
+        $path = '/api/v1/training/plans/'.$plan->id;
+        Sanctum::actingAs($athlete);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.items.0.training_session_id', null)
+            ->assertJsonPath('data.items.0.training_session', null);
+        Sanctum::actingAs($coach);
+        $this->getJson('/api/v1/training/sessions/'.$session->id)->assertNotFound();
+        $input = ['title' => 'Neuer Versuch', 'training_session_id' => $session->id];
+        $this->postJson($path.'/items', $input)->assertUnprocessable()->assertJsonValidationErrors('training_session_id');
+        $this->putJson($path.'/items/'.$item->id, $input)->assertUnprocessable()->assertJsonValidationErrors('training_session_id');
+        $this->postJson('/api/v1/training/plans', [
+            'title' => 'Neuer Plan', 'cadence' => 'weekly', 'status' => 'draft', 'share_permission' => 'read',
+            'item_title' => 'Einheit', 'item_training_session_id' => $session->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('item_training_session_id');
+        $this->assertSame(1, $plan->items()->count());
+    }
+
+    public function test_handover_requires_a_trainer_of_the_target_team_and_keeps_staff_notes_private(): void
+    {
+        [$coach, $athlete, $team] = $this->trainingFixture();
+        [$outsider] = $this->trainingFixture();
+        $backup = User::factory()->create();
+        $team->users()->attach($backup->id, ['role' => TeamRoles::COACH]);
+        $plan = $this->createPlan($coach, $team, 'read');
+        $url = "/api/v1/training/plans/{$plan->id}";
+        Sanctum::actingAs($coach);
+        foreach ([$outsider, $athlete, $coach] as $invalid) {
+            $this->postJson($url.'/handover', ['to_user_id' => $invalid->id])->assertUnprocessable();
+        }
+        $this->postJson($url.'/handover', [
+            'to_user_id' => $backup->id, 'from_user_id' => $outsider->id,
+        ])->assertUnprocessable();
+        $this->assertSame(0, $plan->handovers()->count());
+        $this->assertSame(0, $plan->assignments()->whereNotNull('user_id')->count());
+        $this->postJson($url.'/handover', [
+            'to_user_id' => $backup->id, 'handover_note' => 'Interne Absprache',
+        ])->assertCreated();
+        Sanctum::actingAs($athlete);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_write', false)
+            ->assertJsonMissingPath('data.handovers')->assertJsonMissingPath('data.history');
+        Sanctum::actingAs($backup);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_write', true)
+            ->assertJsonPath('data.handovers.0.handover_note', 'Interne Absprache');
+        Sanctum::actingAs($outsider);
+        $this->getJson($url)->assertNotFound();
+    }
+
+    public function test_web_template_copy_requires_a_visible_plan_and_current_team_management(): void
+    {
+        [$coach, , $team] = $this->trainingFixture();
+        [$foreign] = $this->trainingFixture();
+        $template = $this->createPlan($coach, $team, 'read');
+        $template->update(['settings' => ['is_template' => true]]);
+        $path = "/training/plans/{$template->id}/duplicate";
+
+        $this->actingAs($foreign)->postJson($path)->assertForbidden();
+        $team->users()->attach($foreign->id, ['role' => TeamRoles::PLAYER]);
+        $this->actingAs($foreign)->postJson($path)->assertForbidden();
+        $this->assertDatabaseCount('training_plans', 1);
+        $this->actingAs($coach)->postJson($path)->assertRedirect();
+        $this->assertDatabaseCount('training_plans', 2);
+    }
+
+    public function test_former_trainer_keeps_player_read_access_but_not_plan_management_for_that_team(): void
+    {
+        [$coach, , $team] = $this->trainingFixture();
+        $former = User::factory()->create();
+        $second = Team::factory()->create(['club_id' => $team->club_id]);
+        $team->users()->attach($former->id, ['role' => TeamRoles::COACH]);
+        $second->users()->attach($former->id, ['role' => TeamRoles::COACH]);
+        $plan = $this->createPlan($former, $team, 'write');
+        $other = $this->createPlan($former, $second, 'write');
+        $url = "/api/v1/training/plans/{$plan->id}";
+        Sanctum::actingAs($former);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_write', true);
+        $team->users()->updateExistingPivot($former->id, ['role' => TeamRoles::PLAYER]);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_write', false)->assertJsonPath('data.can_delete', false);
+        $this->postJson($url.'/items', ['title' => 'Nicht erlaubt'])->assertForbidden();
+        $this->postJson($url.'/publish')->assertForbidden();
+        $this->postJson($url.'/duplicate')->assertForbidden();
+        $this->postJson($url.'/handover', ['to_user_id' => $coach->id])->assertForbidden();
+        $this->deleteJson($url)->assertForbidden();
+        $this->postJson('/api/v1/training/plans', [
+            'title' => 'Neuer Plan', 'team_id' => $team->id, 'target_type' => 'team',
+            'cadence' => 'weekly', 'share_permission' => 'read', 'status' => 'draft',
+        ])->assertUnprocessable()->assertJsonValidationErrors('team_id');
+        $this->getJson("/api/v1/training/plans/{$other->id}")->assertOk()->assertJsonPath('data.can_write', true);
     }
 
     public function test_api_supports_week_month_and_season_plans_from_sessions_with_handover_and_history(): void

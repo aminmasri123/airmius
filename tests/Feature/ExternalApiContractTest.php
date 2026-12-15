@@ -14,6 +14,48 @@ class ExternalApiContractTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_scoped_bearers_sync_one_member_and_revoking_the_writer_preserves_read_access(): void
+    {
+        $owner = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $foreign = Club::factory()->create(['owner_id' => User::factory()->create()->id]);
+        $reader = $owner->createToken('QA read', ['external.members:read']);
+        $writer = $owner->createToken('QA write', ['external.members:write']);
+        $members = "/api/v1/external/clubs/{$club->id}/members";
+        $elsewhere = "/api/v1/external/clubs/{$foreign->id}/members";
+        $payload = ['name' => 'QA Sync', 'email' => 'SYNC@example.test'];
+
+        $this->withToken($writer->plainTextToken)->getJson($members)->assertForbidden();
+        $id = $this->postJson($members, $payload)->assertCreated()
+            ->assertJsonPath('data.email', 'sync@example.test')->json('data.id');
+        $this->postJson($members, $payload)->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->postJson($elsewhere, $payload)->assertForbidden();
+        $update = $payload + ['role' => 'trainer'];
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $this->putJson("{$members}/{$id}", $update)->assertOk()
+                ->assertJsonPath('data.id', $id)->assertJsonPath('data.role', 'trainer');
+        }
+
+        app('auth')->forgetGuards();
+        $list = $this->withToken($reader->plainTextToken)->getJson($members)
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
+        $this->assertFalse(str_contains($list->getContent(), $reader->plainTextToken));
+        $this->getJson($elsewhere)->assertForbidden();
+        $this->putJson("{$members}/{$id}", $payload + ['role' => 'manager'])->assertForbidden();
+
+        $writer->accessToken->delete();
+        app('auth')->forgetGuards();
+        $this->withToken($writer->plainTextToken)->putJson("{$members}/{$id}", $payload + ['role' => 'owner'])
+            ->assertUnauthorized()->assertJsonPath('code', 'unauthenticated');
+        app('auth')->forgetGuards();
+        $this->withToken($reader->plainTextToken)->getJson("{$members}/{$id}")->assertOk()
+            ->assertJsonPath('data.role', 'trainer')->assertJsonPath('meta.tenant.id', $club->id);
+        $this->assertDatabaseCount('club_external_members', 1);
+        $this->assertSame(['created', 'updated'], Activity::query()
+            ->where('subject_type', ClubExternalMember::class)->where('subject_id', $id)
+            ->where('type', 'club.member.external_updated')->orderBy('id')->get()->pluck('data.operation')->all());
+    }
+
     public function test_external_member_api_requires_authentication_and_token_ability(): void
     {
         $owner = User::factory()->create();
@@ -245,6 +287,15 @@ class ExternalApiContractTest extends TestCase
             ->count());
         $this->assertDatabaseMissing('club_external_members', [
             'name' => 'Missing Email',
+        ]);
+
+        $members = "/api/v1/external/clubs/{$club->id}/members";
+        $id = $this->postJson($members, ['name' => 'Separate', 'email' => 'separate@example.test'])
+            ->assertCreated()->json('data.id');
+        $this->putJson("{$members}/{$id}", ['name' => 'Duplicate', 'email' => 'RETRY-SAFE@example.test'])
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->assertDatabaseHas('club_external_members', [
+            'id' => $id, 'name' => 'Separate', 'email' => 'separate@example.test',
         ]);
     }
 }

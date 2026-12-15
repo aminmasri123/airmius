@@ -62,6 +62,10 @@ const load = async () => {
 onMounted(load)
 onBeforeUnmount(() => requestController?.abort())
 watch(locale, load)
+watch(() => props.teamId, () => {
+    flow.value = null
+    load()
+})
 </script>
 
 <template>

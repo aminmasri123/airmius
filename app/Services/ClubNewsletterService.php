@@ -276,6 +276,16 @@ class ClubNewsletterService
         );
     }
 
+    /** The preview and dispatch must use the same suppression rules. */
+    public function deliverableSubscriptions(Club $club): Builder
+    {
+        return ClubNewsletterSubscription::query()
+            ->where('club_id', $club->id)
+            ->where('status', 'confirmed')
+            ->whereNotIn('email', ClubNewsletterSuppression::query()
+                ->where('club_id', $club->id)->select('email'));
+    }
+
     public function sendCampaign(Club $club, User $sender, array $data): ClubNewsletterCampaign
     {
         return DB::transaction(function () use ($club, $sender, $data) {
@@ -301,15 +311,7 @@ class ClubNewsletterService
                 'status' => 'sending',
             ]);
 
-            $suppressed = ClubNewsletterSuppression::query()
-                ->where('club_id', $club->id)
-                ->pluck('email')
-                ->all();
-
-            ClubNewsletterSubscription::query()
-                ->where('club_id', $club->id)
-                ->where('status', 'confirmed')
-                ->whereNotIn('email', $suppressed)
+            $this->deliverableSubscriptions($club)
                 ->orderBy('id')
                 ->each(function (ClubNewsletterSubscription $subscription) use ($campaign): void {
                     $delivery = ClubNewsletterDelivery::query()->create([

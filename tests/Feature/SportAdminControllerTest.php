@@ -141,6 +141,29 @@ class SportAdminControllerTest extends TestCase
         $this->assertSame('soccer', $club->fresh()->sport_type);
     }
 
+    public function test_manager_removes_only_the_unused_sport_after_renaming_and_disabling_it(): void
+    {
+        $admin = User::factory()->create();
+        $this->grantPermissions($admin, ['system.manage']);
+        $this->actingAs($admin);
+        $data = ['name' => 'Padel Training', 'slug' => 'padel-training', 'category' => 'Racketsport', 'sort_order' => 12, 'is_active' => true];
+        $this->post(route('admin.sports.store'), $data)->assertRedirect()->assertSessionHasNoErrors();
+        $sport = Sport::where('slug', 'padel-training')->sole();
+        $this->assertTrue((bool) $sport->is_active);
+
+        $data['slug'] = 'padel-training-alt';
+        $data['is_active'] = false;
+        $this->put(route('admin.sports.update', $sport), $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($data['slug'], $sport->refresh()->slug);
+        $this->assertFalse((bool) $sport->is_active);
+
+        $this->delete(route('admin.sports.destroy', $sport))->assertSessionHasErrors('confirmation');
+        $this->assertModelExists($sport);
+        $this->delete(route('admin.sports.destroy', $sport), ['confirmation' => 'delete'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertModelMissing($sport);
+    }
+
     public function test_used_sport_cannot_be_deleted(): void
     {
         $admin = User::factory()->create();

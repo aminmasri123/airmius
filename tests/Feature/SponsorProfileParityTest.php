@@ -9,6 +9,8 @@ use App\Models\SponsorPartnership;
 use App\Models\User;
 use Database\Seeders\RolesPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -62,6 +64,32 @@ class SponsorProfileParityTest extends TestCase
             ->assertJsonPath('data.own_profile.verification_status', 'pending_review')
             ->assertJsonPath('data.own_profile.readiness.can_approve', true);
         $this->getJson('/api/v1/public/sponsors')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_profile_edit_preserves_uploaded_logo_paths_for_echoed_and_omitted_variants(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $user->assignRole('sponsor');
+        Sanctum::actingAs($user);
+        $endpoint = '/api/v1/sponsor-workspace/profile';
+        $fields = $this->profileInput();
+        $this->putJson($endpoint, $fields)->assertOk();
+        foreach (['light', 'dark'] as $variant) {
+            $fields['logo_'.$variant] = $this->postJson($endpoint.'/logo', [
+                'variant' => $variant,
+                'logo' => UploadedFile::fake()->image($variant.'.png', 128, 64),
+            ])->assertOk()->json('data.url');
+        }
+        $profile = Sponsor::query()->where('owner_user_id', $user->id)->sole();
+        $paths = $profile->only(['logo_light', 'logo_dark']);
+        $this->assertNotSame($paths['logo_light'], $paths['logo_dark']);
+        Storage::disk('public')->assertExists(array_values($paths));
+        $this->putJson($endpoint, $fields)->assertOk();
+        $this->assertSame($paths, $profile->refresh()->only(array_keys($paths)));
+        unset($fields['logo_light'], $fields['logo_dark']);
+        $this->putJson($endpoint, $fields)->assertOk();
+        $this->assertSame($paths, $profile->refresh()->only(array_keys($paths)));
     }
 
     public function test_owned_profiles_in_every_review_state_can_be_corrected_without_sponsor_role(): void

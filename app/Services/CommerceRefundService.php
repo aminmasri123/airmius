@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Support\AppNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -123,7 +122,7 @@ final class CommerceRefundService
                 ->where('status', 'processing')
                 ->update([
                     'status' => 'failed',
-                    'failure_message' => Str::limit($exception->getMessage(), 500, ''),
+                    'failure_message' => __('commerce.validation.refund_provider_failed'),
                     'updated_at' => now(),
                 ]);
 
@@ -182,7 +181,7 @@ final class CommerceRefundService
             $finalizedNow = true;
 
             if ($fullyRefunded) {
-                $this->learningOrders->revokeAccessForOrder($lockedOrder, 'refunded');
+                $this->learningOrders->revokeAccessForOrder($lockedOrder, $before['status'], 'refunded');
             }
 
             $this->audit->log(

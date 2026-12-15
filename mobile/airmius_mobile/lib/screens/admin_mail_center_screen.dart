@@ -16,6 +16,19 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
   Future<AirmiusJson>? _future;
   String _section = 'deliveries';
   bool _busy = false;
+  bool _choosingSender = false;
+  static const _statuses = [
+    'sent',
+    'failed',
+    'skipped',
+    'resolved',
+    'queued',
+    'scheduled',
+    'cancelled',
+  ];
+  String _status = '';
+  String _type = '';
+  int _page = 1;
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -24,36 +37,208 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
 
   String t(String key) => AirmiusScope.of(context).t(key);
 
+  String _deliveryTime(Object? value) {
+    final time = DateTime.tryParse('$value')?.toLocal();
+    if (time == null) return '—';
+    final labels = MaterialLocalizations.of(context);
+    final clock = labels.formatTimeOfDay(
+      TimeOfDay.fromDateTime(time),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    return '${labels.formatShortDate(time)} · $clock';
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _future ??= _client.adminMailDashboard();
+    _future ??= _load();
+  }
+
+  final _queueSearch = TextEditingController();
+  String _queueName = '';
+  String _auditCategory = '';
+  final _pages = <String, int>{};
+  int _loadVersion = 0;
+
+  @override
+  void dispose() {
+    _queueSearch.dispose();
+    super.dispose();
+  }
+
+  Future<AirmiusJson> _load() async {
+    final version = ++_loadVersion;
+    final result = await _client.adminMailDashboard(
+      status: _status,
+      type: _type,
+      page: _page,
+      auditCategory: _auditCategory,
+      queueName: _queueName,
+      auditPage: _pages['audit'],
+      jobsPage: _pages['jobs'],
+      groupsPage: _pages['groups'],
+      failuresPage: _pages['failures'],
+    );
+    if (!mounted || version != _loadVersion) return result;
+    final data = _mailMap(result['data']);
+    final queue = _mailMap(data['queue']);
+    int current(dynamic pagination) {
+      final value = _mailInt(_mailMap(pagination)['current_page']);
+      return value > 0 ? value : 1;
+    }
+
+    _page = current(data['pagination']);
+    for (final section in ['groups', 'jobs', 'failures']) {
+      _pages[section] = current(queue['${section}_pagination']);
+    }
+    if (_mailMap(data['abilities'])['manage_secrets'] == true) {
+      _pages['audit'] = current(data['audit_pagination']);
+    } else {
+      _pages.remove('audit');
+      _auditCategory = '';
+      if (_section == 'audit') _section = 'senders';
+    }
+    return result;
+  }
+
+  String get _auditLabel => switch (AirmiusScope.of(context).language) {
+    AirmiusLanguage.de => 'Mailbox-Audit',
+    AirmiusLanguage.fr => 'Journal des expéditeurs',
+    AirmiusLanguage.ar => 'سجل المرسلين',
+    _ => 'Sender audit',
+  };
+
+  Widget _historyPages(String name, dynamic raw) {
+    final meta = _mailMap(raw);
+    final current = _mailInt(meta['current_page']);
+    final last = _mailInt(meta['last_page']);
+    if (last <= 1) return const SizedBox.shrink();
+    final labels = MaterialLocalizations.of(context);
+    void go(int page) {
+      _pages[name] = page;
+      _reload();
+    }
+
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        IconButton(
+          key: ValueKey('mail-$name-prev'),
+          tooltip: labels.previousPageTooltip,
+          icon: const Icon(Icons.chevron_left),
+          onPressed: _busy || current <= 1 ? null : () => go(current - 1),
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            '$current / $last · ${meta['total']}',
+            textDirection: TextDirection.ltr,
+          ),
+        ),
+        IconButton(
+          key: ValueKey('mail-$name-next'),
+          tooltip: labels.nextPageTooltip,
+          icon: const Icon(Icons.chevron_right),
+          onPressed: _busy || current >= last ? null : () => go(current + 1),
+        ),
+      ],
+    );
+  }
+
+  Widget _audits(AirmiusJson data) {
+    if (_mailMap(data['abilities'])['manage_secrets'] != true) {
+      return const SizedBox.shrink();
+    }
+    final audits = _mailList(data['audits']);
+    final categories = <String>{
+      ..._mailList(
+        data['audit_categories'],
+      ).whereType<String>().where((s) => s.isNotEmpty),
+      if (_auditCategory.isNotEmpty) _auditCategory,
+    };
+    final passwordChanged = switch (AirmiusScope.of(context).language) {
+      AirmiusLanguage.de => 'Passwort wurde neu gesetzt.',
+      AirmiusLanguage.fr => 'Mot de passe modifié.',
+      AirmiusLanguage.ar => 'تم تغيير كلمة المرور.',
+      _ => 'Password changed.',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<String>(
+          key: const ValueKey('mail-audit-category'),
+          initialValue: _auditCategory,
+          isExpanded: true,
+          itemHeight: null,
+          decoration: InputDecoration(labelText: t('platformAdmin.category')),
+          items: [
+            DropdownMenuItem(value: '', child: Text(t('adminNative.all'))),
+            for (final category in categories)
+              DropdownMenuItem(value: category, child: Text(category)),
+          ],
+          onChanged: _busy
+              ? null
+              : (value) {
+                  _auditCategory = value ?? '';
+                  _pages['audit'] = 1;
+                  _reload();
+                },
+        ),
+        _historyPages('audit', data['audit_pagination']),
+        if (audits.isEmpty) EmptyPanel(t('mailAdmin.noResults')),
+        for (final entry in audits.map(_mailMap))
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: AirmiusPanel(
+              title: '${entry['category']} · ${entry['action']}',
+              child: Text(
+                [
+                  _deliveryTime(entry['created_at']),
+                  if (entry['actor_id'] != null) '#${entry['actor_id']}',
+                  if (_mailMap(entry['after'])['password_changed'] == true)
+                    passwordChanged,
+                  if (_mailMap(entry['after'])['from_address'] != null)
+                    '${_mailMap(entry['after'])['from_address']}',
+                  if (_mailMap(entry['after'])['error'] != null)
+                    '${_mailMap(entry['after'])['error']}',
+                ].join('\n'),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   void _reload() {
     setState(() {
-      _future = _client.adminMailDashboard();
+      _future = _load();
     });
   }
 
   Future<void> _run(
     Future<AirmiusJson> Function() action,
-    String success,
-  ) async {
+    String success, {
+    bool requireReceipt = false,
+  }) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await action();
+      final result = await action();
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(success)));
+      final confirmed =
+          result['queued'] != true &&
+          (!requireReceipt || _mailMap(result['data'])['processed'] == true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(confirmed ? success : t('mailAdmin.failed'))),
+      );
       _reload();
     } on AirmiusApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+        if (error.statusCode == 403 || error.statusCode == 409) _reload();
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -83,11 +268,30 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
+            final error = snapshot.error;
+            final denied =
+                error is AirmiusApiException && error.statusCode == 403;
             return Center(
-              child: FilledButton.icon(
-                onPressed: _reload,
-                icon: const Icon(Icons.refresh_outlined),
-                label: Text(t('common.retry')),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Text(
+                      t(
+                        denied
+                            ? 'adminHub.forbiddenBody'
+                            : 'adminHub.loadFailed',
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _reload,
+                      icon: const Icon(Icons.refresh_outlined),
+                      label: Text(t('common.retry')),
+                    ),
+                  ],
+                ),
               ),
             );
           }
@@ -100,12 +304,13 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
               children: [
                 _hero(data),
                 const SizedBox(height: 14),
-                _tabs(),
+                _tabs(data),
                 if (_busy) ...[
                   const SizedBox(height: 10),
                   const LinearProgressIndicator(minHeight: 3),
                 ],
                 const SizedBox(height: 14),
+                if (_section == 'deliveries') _deliveryFilters(data),
                 _content(data),
               ],
             ),
@@ -161,12 +366,14 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
     );
   }
 
-  Widget _tabs() {
+  Widget _tabs(AirmiusJson data) {
     final tabs = {
       'deliveries': t('mailAdmin.deliveries'),
       'senders': t('mailAdmin.senders'),
       'rules': t('mailAdmin.rules'),
       'queue': t('mailAdmin.queue'),
+      if (_mailMap(data['abilities'])['manage_secrets'] == true)
+        'audit': _auditLabel,
     };
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -194,20 +401,155 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
     'senders' => _senders(data),
     'rules' => _rules(data),
     'queue' => _queue(data),
+    'audit' => _audits(data),
     _ => _deliveries(data),
   };
+
+  Widget _deliveryFilters(AirmiusJson data) {
+    final meta = _mailMap(data['pagination']);
+    final current = _mailInt(meta['current_page']);
+    final last = _mailInt(meta['last_page']);
+    final types = <String>{
+      ..._mailList(
+        data['types'],
+      ).whereType<String>().where((s) => s.isNotEmpty),
+      if (_type.isNotEmpty) _type,
+    };
+    final labels = MaterialLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<String>(
+          key: const ValueKey('mail-status-filter'),
+          initialValue: _status,
+          isExpanded: true,
+          itemHeight: null,
+          decoration: InputDecoration(labelText: t('adminNative.status')),
+          items: [
+            DropdownMenuItem(value: '', child: Text(t('adminNative.all'))),
+            for (final status in _statuses)
+              DropdownMenuItem(
+                value: status,
+                child: Text(t('mailAdmin.status.$status')),
+              ),
+          ],
+          onChanged: _busy
+              ? null
+              : (value) {
+                  _status = value ?? '';
+                  _page = 1;
+                  _reload();
+                },
+        ),
+        if (types.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            key: const ValueKey('mail-type-filter'),
+            initialValue: _type,
+            isExpanded: true,
+            itemHeight: null,
+            decoration: InputDecoration(labelText: t('commerceOps.type')),
+            items: [
+              DropdownMenuItem(value: '', child: Text(t('adminNative.all'))),
+              for (final type in types)
+                DropdownMenuItem(value: type, child: Text(type)),
+            ],
+            onChanged: _busy
+                ? null
+                : (value) {
+                    _type = value ?? '';
+                    _page = 1;
+                    _reload();
+                  },
+          ),
+        ],
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (meta['total'] != null)
+              Semantics(
+                liveRegion: true,
+                child: Text("${t('mailAdmin.count')} · ${meta['total']}"),
+              ),
+            if (_status.isNotEmpty || _type.isNotEmpty)
+              TextButton(
+                key: const ValueKey('mail-reset'),
+                onPressed: _busy
+                    ? null
+                    : () {
+                        _status = '';
+                        _type = '';
+                        _page = 1;
+                        _reload();
+                      },
+                child: Text(t('mailAdmin.resetFilters')),
+              ),
+          ],
+        ),
+        if (last > 1)
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              IconButton(
+                tooltip: labels.previousPageTooltip,
+                icon: const Icon(Icons.chevron_left),
+                onPressed: _busy || current <= 1
+                    ? null
+                    : () {
+                        _page = current - 1;
+                        _reload();
+                      },
+              ),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  '$current / $last',
+                  textDirection: TextDirection.ltr,
+                ),
+              ),
+              IconButton(
+                tooltip: labels.nextPageTooltip,
+                icon: const Icon(Icons.chevron_right),
+                onPressed: _busy || current >= last
+                    ? null
+                    : () {
+                        _page = current + 1;
+                        _reload();
+                      },
+              ),
+            ],
+          ),
+        const SizedBox(height: 14),
+      ],
+    );
+  }
 
   Widget _deliveries(AirmiusJson data) {
     final values = _mailList(data['deliveries']);
     final categories = _mailList(
       data['categories'],
     ).map((value) => '$value').toList();
-    if (values.isEmpty) return EmptyPanel(t('mailAdmin.noDeliveries'));
+    if (values.isEmpty) {
+      return EmptyPanel(
+        t(
+          _type.isNotEmpty || _status.isNotEmpty
+              ? 'mailAdmin.noResults'
+              : 'mailAdmin.noDeliveries',
+        ),
+      );
+    }
     return Column(
       children: values.map((raw) {
         final item = _mailMap(raw);
         final recipient = _mailMap(item['recipient']);
-        final status = '${item['status'] ?? 'unknown'}';
+        final status = _statuses.contains(item['status'])
+            ? item['status'] as String
+            : 'unknown';
+        final canResolve =
+            (status == 'failed' || status == 'skipped') &&
+            item['resolvable'] != false;
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: AirmiusPanel(
@@ -229,7 +571,7 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
                 Text(
                   '${recipient['name'] ?? '—'} · ${recipient['email'] ?? '—'}\n'
                   '${item['used_category'] ?? item['primary_category'] ?? '—'} · '
-                  '${item['created_at'] ?? '—'}',
+                  '${_deliveryTime(item['sent_at'] ?? item['created_at'])}',
                 ),
                 if ('${item['error_message'] ?? ''}'.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -241,27 +583,54 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                ExpansionTile(
+                  key: ValueKey("mail-details-${item['id']}"),
+                  tilePadding: EdgeInsets.zero,
+                  expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                  title: Text(t('mailAdmin.details')),
                   children: [
-                    if (item['resendable'] == true)
-                      OutlinedButton.icon(
-                        onPressed: _busy
-                            ? null
-                            : () => _resend(item, categories),
-                        icon: const Icon(Icons.replay_outlined),
-                        label: Text(t('mailAdmin.resend')),
+                    Text(
+                      "${t('mailAdmin.attempts')} · ${item['attempts'] ?? 0}",
+                    ),
+                    if (item['from_address'] != null)
+                      Text(
+                        "${t('mailAdmin.address')} · ${item['from_address']}",
                       ),
-                    if (status != 'resolved')
+                    if (item['mailer'] != null) Text("${item['mailer']}"),
+                    if (item['last_attempt_at'] != null)
+                      Text(
+                        "${t('mailAdmin.lastAttempt')} · ${_deliveryTime(item['last_attempt_at'])}",
+                      ),
+                    if (item['scheduled_at'] != null)
+                      Text(
+                        "${t('mailAdmin.status.scheduled')} · ${_deliveryTime(item['scheduled_at'])}",
+                      ),
+                    if (item['cancelled_at'] != null)
+                      Text(
+                        "${t('mailAdmin.status.cancelled')} · ${_deliveryTime(item['cancelled_at'])}",
+                      ),
+                  ],
+                ),
+                if (canResolve)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (item['resendable'] == true)
+                        OutlinedButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () => _resend(item, categories),
+                          icon: const Icon(Icons.replay_outlined),
+                          label: Text(t('mailAdmin.resend')),
+                        ),
                       OutlinedButton.icon(
                         onPressed: _busy ? null : () => _resolve(item),
                         icon: const Icon(Icons.task_alt_outlined),
                         label: Text(t('mailAdmin.resolve')),
                       ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -317,6 +686,7 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
                                   '${sender['category']}',
                                 ),
                                 t('mailAdmin.testSent'),
+                                requireReceipt: true,
                               ),
                         icon: const Icon(Icons.mark_email_read_outlined),
                         label: Text(t('mailAdmin.sendTest')),
@@ -363,9 +733,45 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
     final failures = _mailList(queue['recent_failed_jobs']);
     final groups = _mailList(queue['job_types']);
     final recent = _mailList(queue['recent_jobs']);
+    void apply({bool clear = false}) {
+      if (clear) _queueSearch.clear();
+      if (_queueSearch.text.trim().runes.length > 120) return;
+      _queueName = _queueSearch.text.trim();
+      _pages.removeWhere((name, _) => name != 'audit');
+      _reload();
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _queueSearch,
+          builder: (context, value, child) {
+            final length = value.text.trim().runes.length;
+            return TextField(
+              controller: _queueSearch,
+              key: const ValueKey('mail-queue-search'),
+              enabled: !_busy,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => apply(),
+              decoration: InputDecoration(
+                labelText: t('mailAdmin.queueName'),
+                errorText: length > 120 ? '$length / 120' : null,
+                suffixIcon: IconButton(
+                  tooltip: t('adminNative.search'),
+                  onPressed: _busy || length > 120 ? null : () => apply(),
+                  icon: const Icon(Icons.search),
+                ),
+              ),
+            );
+          },
+        ),
+        if (_queueName.isNotEmpty)
+          TextButton(
+            onPressed: _busy ? null : () => apply(clear: true),
+            child: Text(t('mailAdmin.resetFilters')),
+          ),
+        const SizedBox(height: 12),
         AirmiusPanel(
           title: t('mailAdmin.queue'),
           child: Text(
@@ -375,6 +781,7 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
         ),
         const SizedBox(height: 12),
         if (groups.isNotEmpty) ...[
+          _historyPages('groups', queue['groups_pagination']),
           ...groups.map((raw) {
             final item = _mailMap(raw);
             return Padding(
@@ -384,29 +791,38 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
                 child: Text(
                   '${t('mailAdmin.queueName')}: ${item['queue'] ?? '—'}\n'
                   '${t('mailAdmin.count')}: ${_mailInt(item['total'])}\n'
-                  '${t('mailAdmin.oldest')}: ${item['oldest_at'] ?? '—'}\n'
+                  '${t('mailAdmin.oldest')}: ${_deliveryTime(item['oldest_at'])}\n'
                   '${t('mailAdmin.attempts')}: ${_mailInt(item['max_attempts'])}',
                 ),
               ),
             );
           }),
-          if (recent.isNotEmpty)
-            ExpansionTile(
-              title: Text(t('mailAdmin.recentJobs')),
-              children: recent.map((raw) {
-                final item = _mailMap(raw);
-                return ListTile(
-                  dense: true,
-                  title: Text('#${item['id']} · ${item['type'] ?? '—'}'),
-                  subtitle: Text(
-                    '${item['queue'] ?? '—'} · ${item['created_at'] ?? '—'} · '
-                    '${t('mailAdmin.attempts')}: ${_mailInt(item['attempts'])}',
-                  ),
-                );
-              }).toList(),
-            ),
-          const SizedBox(height: 12),
         ],
+        if (recent.isNotEmpty)
+          Material(
+            type: MaterialType.transparency,
+            child: ExpansionTile(
+              initiallyExpanded: _pages['jobs'] != null && _pages['jobs']! > 1,
+              title: Text(t('mailAdmin.recentJobs')),
+              children: [
+                _historyPages('jobs', queue['jobs_pagination']),
+                ...recent.map((raw) {
+                  final item = _mailMap(raw);
+                  return ListTile(
+                    dense: true,
+                    title: Text('#${item['id']} · ${item['type'] ?? '—'}'),
+                    subtitle: Text(
+                      '${item['queue'] ?? '—'} · ${_deliveryTime(item['created_at'])} · '
+                      '${t('mailAdmin.attempts')}: ${_mailInt(item['attempts'])}',
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        const SizedBox(height: 12),
+        Text(t('mailAdmin.failedJobs')),
+        _historyPages('failures', queue['failures_pagination']),
         if (failures.isEmpty)
           EmptyPanel(t('mailAdmin.noQueueErrors'))
         else
@@ -415,8 +831,11 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: AirmiusPanel(
-                title: '${item['queue'] ?? t('mailAdmin.queue')}',
-                child: Text('${item['error'] ?? '—'}'),
+                title:
+                    '#${item['id']} · ${item['queue'] ?? t('mailAdmin.queue')}',
+                child: Text(
+                  '${_deliveryTime(item['failed_at'])}\n${item['error'] ?? '—'}',
+                ),
               ),
             );
           }),
@@ -437,9 +856,8 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
   }
 
   Future<void> _resend(AirmiusJson item, List<String> categories) async {
-    if (categories.isEmpty) return;
-    var category = '${item['primary_category'] ?? categories.first}';
-    if (!categories.contains(category)) category = categories.first;
+    if (_busy || _choosingSender || categories.isEmpty) return;
+    _choosingSender = true;
     final selected = await showDialog<String>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
@@ -457,10 +875,12 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
             .toList(),
       ),
     );
-    if (selected == null) return;
+    _choosingSender = false;
+    if (selected == null || !mounted) return;
     await _run(
       () => _client.adminResendMailDelivery(_mailInt(item['id']), selected),
       t('mailAdmin.resent'),
+      requireReceipt: true,
     );
   }
 
@@ -566,6 +986,8 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
                   TextField(
                     controller: pair.$1,
                     obscureText: pair.$1 == password,
+                    autocorrect: false,
+                    enableSuggestions: pair.$1 != password,
                     decoration: InputDecoration(labelText: pair.$2),
                   ),
                   const SizedBox(height: 10),
@@ -581,9 +1003,10 @@ class _AdminMailCenterScreenState extends State<AdminMailCenterScreen> {
                     'from_address': address.text.trim(),
                     'from_name': name.text.trim(),
                     'host': host.text.trim(),
-                    'port': int.tryParse(port.text.trim()),
+                    'port': port.text.trim().isEmpty ? null : port.text.trim(),
                     'username': username.text.trim(),
-                    'new_password': password.text.trim(),
+                    if (password.text.trim().isNotEmpty)
+                      'new_password': password.text,
                     'scheme': sender['scheme'] ?? '',
                     'active': active,
                   }),

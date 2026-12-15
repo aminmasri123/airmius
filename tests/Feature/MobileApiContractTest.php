@@ -463,7 +463,7 @@ class MobileApiContractTest extends TestCase
 
         $story = Story::query()->firstOrFail();
 
-        Storage::disk(UploadStorage::disk())->assertExists($story->media_path);
+        Storage::disk(UploadStorage::privateDisk())->assertExists($story->media_path);
 
         $this->getJson('/api/v1/stories')
             ->assertOk()

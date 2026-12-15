@@ -4,18 +4,35 @@ namespace App\Policies;
 
 use App\Models\Event;
 use App\Models\File;
-use App\Models\Message;
 use App\Models\User;
 use App\Support\ClubPermissions;
 use App\Support\ClubFileAudience;
 use App\Support\ClubActiveMembership;
-use Illuminate\Support\Facades\DB;
 
 class FilePolicy extends BasePolicy
 {
-    public function before($user, $ability)
+    public function before($user, $ability, $resource = null)
     {
-        return null;
+        if (! $resource instanceof File || $resource->audience !== File::TASK_ATTACHMENT) {
+            return null;
+        }
+
+        // Task attachments are managed via the task, never independently shared.
+        if (! in_array($ability, ['view', 'download'], true)) {
+            return false;
+        }
+        $club = $resource->club;
+        if (! $club || ! ClubActiveMembership::allows($club, $user)
+            || $this->explicitlyDeniesScopedAction($user, $resource, ClubPermissions::FILES_VIEW)
+            || ($ability === 'download' && $this->explicitlyDeniesScopedAction($user, $resource, ClubPermissions::FILES_EXPORT))) {
+            return false;
+        }
+
+        $tasks = $resource->clubTasks()->where('club_tasks.club_id', $club->id)->get();
+
+        return $tasks->isNotEmpty() && $tasks->every(
+            fn ($task) => $task->visibleToMember($user, $user->can('update', $club))
+        );
     }
 
     public function viewAny(User $user)
@@ -175,8 +192,9 @@ class FilePolicy extends BasePolicy
                 ->exists();
         }
 
-        if ($file->team) {
-            return ClubActiveMembership::allows($file->team->club, $user)
+        if ($file->team_id) {
+            return $file->team?->club !== null
+                && ClubActiveMembership::allows($file->team->club, $user)
                 && ($file->team->users()->where('users.id', $user->id)->exists()
                     || $this->managesTeam($user, $file->team));
         }
@@ -190,10 +208,7 @@ class FilePolicy extends BasePolicy
 
     private function canViewViaVisibleChatMessage(User $user, File $file): bool
     {
-        return $file->messages()
-            ->with('conversation:id,type')
-            ->get()
-            ->contains(fn (Message $message) => $this->canViewChatMessage($user, $message));
+        return $file->messages()->visibleInChat($user->id)->exists();
     }
 
     private function allowsScopedAction(User $user, File $file, string $permission): bool
@@ -216,29 +231,5 @@ class FilePolicy extends BasePolicy
             $file->team_id ? (int) $file->team_id : null,
             $file->event_id ? (int) $file->event_id : null,
         );
-    }
-
-    private function canViewChatMessage(User $user, Message $message): bool
-    {
-        $conversation = $message->conversation;
-
-        if (! $conversation || ! $conversation->users()->where('users.id', $user->id)->exists()) {
-            return false;
-        }
-
-        $membership = DB::table('conversation_users')
-            ->where('conversation_id', $conversation->id)
-            ->where('user_id', $user->id)
-            ->first(['joined_at', 'cleared_message_id']);
-
-        if ($membership?->cleared_message_id !== null && $message->id <= $membership->cleared_message_id) {
-            return false;
-        }
-
-        if ($conversation->type !== 'group') {
-            return true;
-        }
-
-        return ! $membership?->joined_at || $message->created_at->greaterThanOrEqualTo($membership->joined_at);
     }
 }

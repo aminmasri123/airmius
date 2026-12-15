@@ -49,5 +49,9 @@ export const useSavedViews = (workspace, fallbackMessage = 'Saved views could no
         }
     }
 
-    return { views, loading, error, load, save, remove }
+    const replace = (updated) => {
+        views.value = views.value.map(view => view.id === updated.id ? updated : view)
+    }
+
+    return { views, loading, error, load, save, remove, replace }
 }

@@ -6,7 +6,9 @@ namespace App\Policies;
 use App\Models\User;
 use App\Support\ClubRoles;
 use App\Support\ClubActiveMembership;
+use App\Support\Performance\ResourceReadCache;
 use App\Support\Roles;
+use App\Support\TeamRoles;
 
 class BasePolicy
 {
@@ -87,15 +89,16 @@ class BasePolicy
             return false;
         }
 
-        if (! ClubActiveMembership::allows($club, $user)) {
-            return false;
-        }
+        return ResourceReadCache::remember('club-elevated:'.$club->id.':'.$user->id, function () use ($club, $user) {
+            if (! ClubActiveMembership::allows($club, $user)) {
+                return false;
+            }
 
-        $query = $club->users()->where('users.id', $user->id);
+            $query = $club->users()->where('users.id', $user->id);
+            ClubRoles::whereAny($query, ['owner', 'admin', 'manager', 'academy_manager']);
 
-        ClubRoles::whereAny($query, ['owner', 'admin', 'manager', 'academy_manager']);
-
-        return $query->exists();
+            return $query->exists();
+        });
     }
 
     protected function hasElevatedTeamRole(User $user, $team): bool
@@ -104,10 +107,7 @@ class BasePolicy
             return false;
         }
 
-        return $team->users()
-            ->where('users.id', $user->id)
-            ->wherePivotIn('role', ['Coach', 'Captain'])
-            ->exists();
+        return TeamRoles::hasAnyRole($team, $user, [TeamRoles::COACH, TeamRoles::CAPTAIN]);
     }
 
     protected function managesTeam(User $user, $team): bool

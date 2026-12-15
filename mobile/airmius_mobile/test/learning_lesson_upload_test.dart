@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:airmius/core/airmius_api_client.dart';
 import 'package:airmius/core/airmius_l10n.dart';
 import 'package:airmius/core/learning_lesson_asset_upload.dart';
+import 'package:airmius/core/learning_video.dart';
 import 'package:airmius/widgets/learning_lesson_upload_field.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,33 @@ class _UnusedTransport implements AirmiusApiTransport {
 }
 
 void main() {
+  test(
+    'only protected course videos on the exact HTTPS origin receive credentials',
+    () {
+      final api = AirmiusApiClient(
+        transport: _UnusedTransport(),
+        baseUrl: 'https://example.test/api/v1',
+        token: 'test-token',
+      );
+      const path = '/api/v1/learning/courses/4/videos/test-17.webm';
+      expect(learningVideoHeaders('https://example.test$path', api), {
+        'Authorization': 'Bearer test-token',
+      });
+      for (final url in [
+        'https://external.test$path',
+        'https://example.test.external.test$path',
+        'https://example.test:9443$path',
+        'http://example.test$path',
+        'https://external.test@example.test$path',
+        'https://example.test/other/video.mp4',
+        'https://example.test$path?redirect=https://external.test/',
+        'https://example.test$path#fragment',
+      ]) {
+        expect(learningVideoHeaders(url, api), isEmpty, reason: url);
+      }
+    },
+  );
+
   test(
     'video uploads stream bytes with progress, correct purpose and authentication',
     () async {

@@ -29,6 +29,7 @@ return [
         'quiz_failed' => 'Quiz non réussi. Tu peux réessayer.',
     ],
     'errors' => [
+        'coupon_invalid' => 'Ce coupon est invalide, a expiré ou a atteint sa limite d’utilisation.',
         'access_revoked' => 'Votre accès à ce cours a été retiré. Veuillez contacter le responsable du cours.',
         'paid_course' => 'Ce cours est payant et ne peut pas être rejoint gratuitement.',
         'tutor_self_enroll' => 'Les responsables du cours n’ont pas besoin de s’inscrire.',

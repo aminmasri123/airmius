@@ -115,10 +115,7 @@ class ClubDeletionController extends Controller
         ]);
         $club = $service->request($club, $request->user(), $data['confirmation'], $data['code']);
 
-        return response()->json([
-            'message' => __('club_deletion.requested_pending_title'),
-            'data' => $service->status($club, $request->user()),
-        ], 202);
+        return response()->json($service->requestResult($club, $request->user()), 202);
     }
 
     public function destroy(Request $request, Club $club, ClubDeletionService $service)

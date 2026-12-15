@@ -2,12 +2,28 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class SubscriptionInvoice extends Model
 {
     use HasFactory;
+
+    public function scopeAdminSearch(Builder $query, string $search, string $status): Builder
+    {
+        $pattern = '%'.strtr(trim($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+
+        return $query->when($status !== '', fn ($q) => $q->where('status', $status))
+            ->when(trim($search) !== '', fn ($q) => $q->where(fn ($match) => $match
+                ->whereRaw("number LIKE ? ESCAPE '!'", [$pattern])
+                ->orWhereRaw("payment_reference LIKE ? ESCAPE '!'", [$pattern])
+                ->orWhereHas('user', fn ($user) => $user
+                    ->whereRaw("name LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("email LIKE ? ESCAPE '!'", [$pattern]))
+                ->orWhereHas('club', fn ($club) => $club->whereRaw("name LIKE ? ESCAPE '!'", [$pattern]))
+            ));
+    }
 
     protected static function booted(): void
     {

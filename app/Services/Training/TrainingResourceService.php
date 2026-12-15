@@ -17,9 +17,6 @@ use Illuminate\Validation\ValidationException;
 
 class TrainingResourceService
 {
-    /** @var array<int, bool> */
-    private array $planManagerCache = [];
-
     public function __construct(private readonly TrainingRouteLinkService $routeLinks) {}
 
     public function plan(TrainingPlan $plan, User $viewer): array
@@ -77,6 +74,18 @@ class TrainingResourceService
         ];
     }
 
+    public function logTeams(User $user): array
+    {
+        return $user->teams()->with('club:id,name')->orderBy('name')
+            ->get(['teams.id', 'teams.name', 'teams.club_id'])
+            ->map(fn (Team $team) => [
+                'id' => $team->id,
+                'name' => $team->name,
+                'club_id' => $team->club_id,
+                'club_name' => $team->club?->name,
+            ])->all();
+    }
+
     public function log(TrainingLog $log): array
     {
         $viewer = request()->user();
@@ -96,15 +105,16 @@ class TrainingResourceService
             'distance_meters' => $log->distance_meters,
             'calories' => $log->calories,
             'intensity' => $log->intensity,
-            'notes' => $log->notes,
+            'can_feedback' => $canViewProtectedCaseFile && $log->status !== 'draft',
+            'notes' => $canViewProtectedCaseFile ? $log->notes : null,
             'trainer_feedback' => $canViewProtectedCaseFile ? $log->trainer_feedback : null,
-            'metrics' => $log->metrics ?? [],
-            'athlete' => $log->athlete ? $this->user($log->athlete) : null,
-            'creator' => $log->creator ? $this->user($log->creator) : null,
-            'trainer' => $log->trainer ? $this->user($log->trainer) : null,
+            'metrics' => $canViewProtectedCaseFile ? ($log->metrics ?? []) : ['privacy_scope' => 'team'],
+            'athlete' => $this->reportAuthor($log->athlete),
+            'creator' => $this->reportAuthor($log->creator),
+            'trainer' => $this->reportAuthor($log->trainer),
             'team' => $log->team ? ['id' => $log->team->id, 'name' => $log->team->name] : null,
-            'plan' => $log->plan ? ['id' => $log->plan->id, 'title' => $log->plan->title] : null,
-            'plan_item' => $log->planItem ? [
+            'plan' => $canViewProtectedCaseFile && $log->plan ? ['id' => $log->plan->id, 'title' => $log->plan->title] : null,
+            'plan_item' => $canViewProtectedCaseFile && $log->planItem ? [
                 'id' => $log->planItem->id,
                 'title' => $log->planItem->title,
                 'sport_type' => $log->planItem->sport_type,
@@ -120,13 +130,13 @@ class TrainingResourceService
                     ? $this->routeLinks->routeSummary($log->planItem->sportRoute)
                     : null,
             ] : null,
-            'sport_route' => $log->relationLoaded('sportRoute') && $log->sportRoute
+            'sport_route' => $canViewProtectedCaseFile && $log->relationLoaded('sportRoute') && $log->sportRoute
                 ? $this->routeLinks->routeSummary($log->sportRoute)
                 : null,
-            'sport_route_track' => $log->relationLoaded('sportRouteTrack') && $log->sportRouteTrack
+            'sport_route_track' => $canViewProtectedCaseFile && $log->relationLoaded('sportRouteTrack') && $log->sportRouteTrack
                 ? $this->routeLinks->trackSummary($log->sportRouteTrack)
                 : null,
-            'plan_comparison' => $this->trainingPlanComparison($log),
+            'plan_comparison' => $canViewProtectedCaseFile ? $this->trainingPlanComparison($log) : null,
             'entries' => $log->entries->map(fn ($entry) => [
                 'id' => $entry->id,
                 'title' => $entry->title,
@@ -136,8 +146,8 @@ class TrainingResourceService
                 'duration_seconds' => $entry->duration_seconds,
                 'distance_meters' => $entry->distance_meters,
                 'intensity' => $entry->intensity,
-                'notes' => $entry->notes,
-                'metrics' => $entry->metrics ?? [],
+                'notes' => $canViewProtectedCaseFile ? $entry->notes : null,
+                'metrics' => $canViewProtectedCaseFile ? ($entry->metrics ?? []) : [],
             ]),
             'feedbacks' => $canViewProtectedCaseFile && $log->relationLoaded('feedbacks')
                 ? $log->feedbacks->map(fn (TrainingLogFeedback $feedback) => [
@@ -147,10 +157,15 @@ class TrainingResourceService
                     'classification' => $feedback->classification,
                     'retention_until' => $feedback->retention_until?->toIso8601String(),
                     'created_at' => $feedback->created_at?->toIso8601String(),
-                    'author' => $feedback->author ? $this->user($feedback->author) : null,
+                    'author' => $this->reportAuthor($feedback->author),
                 ])
                 : [],
         ];
+    }
+
+    private function reportAuthor(?User $user): ?array
+    {
+        return $user ? ['id' => $user->id, 'name' => $this->user($user)['name']] : null;
     }
 
     public function planItemDetail(TrainingPlanItem $item): array
@@ -202,12 +217,13 @@ class TrainingResourceService
 
         if (
             (int) $plan->created_by === (int) $user->id
+            && ! $plan->team_id && ! $plan->club_training_group_id
             && $this->planTargetType($plan) === 'self'
         ) {
             return true;
         }
 
-        if (! $this->canManageTrainingPlans($user)) {
+        if (! $this->canManageTrainingPlans($user) || ! $this->canManagePlanScope($user, $plan)) {
             return false;
         }
 
@@ -233,10 +249,11 @@ class TrainingResourceService
      */
     public function canManageTrainingPlans(User $user): bool
     {
-        $userId = (int) $user->id;
-
-        if (array_key_exists($userId, $this->planManagerCache)) {
-            return $this->planManagerCache[$userId];
+        // A controller instance can survive a role change between requests.
+        $cache = request()->attributes;
+        $key = 'training.manage_plans.'.$user->getKey();
+        if ($cache->has($key)) {
+            return $cache->get($key);
         }
 
         $allowed = false;
@@ -277,7 +294,9 @@ class TrainingResourceService
                     ));
         }
 
-        return $this->planManagerCache[$userId] = $allowed;
+        $cache->set($key, $allowed);
+
+        return $allowed;
     }
 
     /** Every authenticated athlete may create plans for their own training. */
@@ -288,11 +307,7 @@ class TrainingResourceService
 
     public function canDeletePlan(User $user, TrainingPlan $plan): bool
     {
-        return (int) $plan->created_by === (int) $user->id
-            && (
-                $this->planTargetType($plan) === 'self'
-                || $this->canManageTrainingPlans($user)
-            );
+        return (int) $plan->created_by === (int) $user->id && $this->canWritePlan($user, $plan);
     }
 
     /**
@@ -300,37 +315,86 @@ class TrainingResourceService
      * Club-Owner verwalten dabei auch Teams ihres Clubs, ohne selbst in jedem
      * einzelnen Team Mitglied sein zu müssen.
      */
-    public function trainingPlanTeamIds(User $user)
+    public function trainingPlanTeamIds(User $user, bool $forEditing = false)
     {
-        $teamIds = $user->teams()
-            ->with('club')
-            ->get()
-            ->filter(fn (Team $team) => ! $team->club
-                || ! ClubPermissions::explicitlyDenies(
-                    $team->club,
-                    $user,
-                    ClubPermissions::TRAINING_PLANS_EDIT,
-                ))
-            ->pluck('id');
+        $scope = $this->planTeams($user);
 
-        $clubIds = $user->clubs()->pluck('clubs.id');
+        return $scope[$forEditing ? 'edit' : 'read'];
+    }
 
-        if ($clubIds->isNotEmpty()) {
-            $teamIds = $teamIds->merge(
-                Team::query()
-                    ->with('club')
-                    ->whereIn('club_id', $clubIds)
-                    ->get()
-                    ->filter(fn (Team $team) => ClubPermissions::allowsForTeam(
-                        $team,
-                        $user,
-                        ClubPermissions::TRAINING_PLANS_EDIT,
-                    ))
-                    ->pluck('id')
-            );
+    /** The athlete's day follows direct team memberships only, not club-wide grants. */
+    public function planMemberTeamIds(User $user)
+    {
+        return $this->planTeams($user)['member'];
+    }
+
+    private function planTeams(User $user): array
+    {
+        $cache = request()->attributes;
+        $key = 'training.plan_teams.'.$user->getKey();
+        if ($cache->has($key)) {
+            return $cache->get($key);
         }
 
-        return $teamIds->unique()->values();
+        // Resolve direct and club-derived rights together. A user's team role is
+        // independent from a club grant and does not override an explicit denial.
+        $teams = Team::query()->with('club')
+            ->leftJoin('team_user', fn ($join) => $join->on('team_user.team_id', 'teams.id')
+                ->where('team_user.user_id', $user->id))
+            ->leftJoin('club_user', fn ($join) => $join->on('club_user.club_id', 'teams.club_id')
+                ->where('club_user.user_id', $user->id))
+            ->where(fn ($query) => $query->whereNotNull('team_user.user_id')->orWhereNotNull('club_user.user_id'))
+            ->get(['teams.*', 'team_user.user_id as direct_member', 'team_user.role as direct_role', 'club_user.user_id as club_member']);
+
+        $scope = ['member' => collect(), 'read' => collect(), 'edit' => collect()];
+        foreach ($teams as $team) {
+            $direct = $team->direct_member && (! $team->club
+                || ! ClubPermissions::explicitlyDenies($team->club, $user, ClubPermissions::TRAINING_PLANS_EDIT));
+            $grant = $team->club_member && ClubPermissions::allowsForTeam($team, $user, ClubPermissions::TRAINING_PLANS_EDIT);
+            if ($direct) {
+                $scope['member']->push($team->id);
+            }
+            if ($direct || $grant) {
+                $scope['read']->push($team->id);
+            }
+            if ($grant || ($direct && in_array($team->direct_role, [
+                TeamRoles::COACH, TeamRoles::CLUB_PRESIDENT, 'coach', 'club_president',
+            ], true))) {
+                $scope['edit']->push($team->id);
+            }
+        }
+        $cache->set($key, $scope);
+
+        return $scope;
+    }
+
+    public function canManagePlanScope(User $user, TrainingPlan $plan): bool
+    {
+        if (! $plan->team_id && ! $plan->club_training_group_id) {
+            return true;
+        }
+
+        $teams = $this->trainingPlanTeamIds($user, forEditing: true);
+        if ($plan->team_id) {
+            return $teams->contains($plan->team_id);
+        }
+
+        return Team::query()->whereIn('id', $teams)
+            ->where('club_training_group_id', $plan->club_training_group_id)->exists();
+    }
+
+    public function canReceiveHandover(User $candidate, TrainingPlan $plan): bool
+    {
+        if (! $this->canManageTrainingPlans($candidate)) {
+            return false;
+        }
+        if ($plan->team_id || $plan->club_training_group_id) {
+            return $this->canManagePlanScope($candidate, $plan);
+        }
+
+        // Private plans follow the same contact restriction as their original assignment.
+        return $this->planTargetType($plan) === 'private'
+            && $plan->creator?->friendships()->where('friend_id', $candidate->id)->exists();
     }
 
     /**
@@ -428,7 +492,7 @@ class TrainingResourceService
             ]);
         }
 
-        if (! $this->trainingPlanTeamIds($user)->contains($teamId)) {
+        if (! $this->trainingPlanTeamIds($user, forEditing: true)->contains($teamId)) {
             throw ValidationException::withMessages([
                 'team_id' => 'Du darfst dieses Vereinsteam nicht für Trainingspläne auswählen.',
             ]);

@@ -6,7 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class SupportTicketMessage extends Model
 {
+    protected $hidden = ['submission_id'];
+
     protected $fillable = [
+        'submission_id',
         'support_ticket_id',
         'user_id',
         'body',

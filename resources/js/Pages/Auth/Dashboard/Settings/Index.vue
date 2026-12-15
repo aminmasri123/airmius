@@ -2,7 +2,9 @@
 import CountrySelect from "@/Components/CountrySelect.vue"
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useAirmiusShellNavigation } from '@/composables/useAirmiusShellNavigation'
+import { settingsPatch, reconcileSettings } from '@/support/settingsPatch'
 import { useTheme } from '@/services/useTheme'
 import LanguageDropdown from '@/Components/LanguageDropdown.vue'
 import DeleteConfirmModal from '@/Components/Auth/DeleteConfirmModal.vue'
@@ -10,6 +12,7 @@ import settingsPrivacyLocalization from '@/i18n/settingsPrivacyLocalization.json
 import { useI18n } from 'vue-i18n'
 
 // Jetstream Components
+import ClubMemberKeys from '@/Components/Settings/ClubMemberKeys.vue'
 import DeleteUserForm from '@/Pages/Profile/Partials/DeleteUserForm.vue'
 import LogoutOtherBrowserSessionsForm from '@/Pages/Profile/Partials/LogoutOtherBrowserSessionsForm.vue'
 import SectionBorder from '@/Components/SectionBorder.vue'
@@ -26,24 +29,24 @@ const page = usePage()
 const invoiceQuestionFeedback = ref('')
 const invoiceQuestionError = ref(false)
 const invoiceQuestionBusy = ref(false)
-const invoiceCopy = (de, en) => locale.value.startsWith('de') ? de : en
+const invoiceCopy = (key) => translatePrivacy('invoiceLink.' + key)
 const contactInvoiceClub = async (invoice) => {
     if (invoiceQuestionBusy.value) return
     const message = await promptDialog({
-        title: invoiceCopy('Verein schreiben / Fehler melden', 'Contact club / report an error'),
-        message: `${invoiceCopy('Rechnung', 'Invoice')}: ${invoice.number}`,
-        inputLabel: invoiceCopy('Nachricht', 'Message'), multiline: true, required: true, minLength: 5,
-        confirmLabel: invoiceCopy('Nachricht senden', 'Send message'),
+        title: invoiceCopy('prompt'),
+        message: `${invoiceCopy('invoice')}: ${invoice.number}`,
+        inputLabel: invoiceCopy('message'), multiline: true, required: true, minLength: 5,
+        confirmLabel: invoiceCopy('send'),
     })
     if (message === null) return
     invoiceQuestionBusy.value = true
     try {
         await window.axios.post(route('auth.billing.invoices.question', { kind: 'club_invoice', invoice: invoice.id }), { message })
         invoiceQuestionError.value = false
-        invoiceQuestionFeedback.value = invoiceCopy('Nachricht an den Verein gesendet.', 'Message sent to the club.')
+        invoiceQuestionFeedback.value = invoiceCopy('sent')
     } catch (error) {
         invoiceQuestionError.value = true
-        invoiceQuestionFeedback.value = error.response?.data?.errors?.message?.[0] || invoiceCopy('Nachricht konnte nicht gesendet werden.', 'The message could not be sent.')
+        invoiceQuestionFeedback.value = error.response?.data?.errors?.message?.[0] || invoiceCopy('failed')
     } finally { invoiceQuestionBusy.value = false }
 }
 
@@ -174,6 +177,26 @@ const settingsTabProps = Object.freeze({
 })
 const initialTab = settingsTabs.includes(props.activeSettingsTab) ? props.activeSettingsTab : 'profile'
 const activeTab = ref(initialTab)
+// Sensitive export options belong only to this download, never to the settings form.
+const includeNutrition = ref(false)
+const exportHref = computed(() => includeNutrition.value
+    ? route('auth.settings.privacy.export', { include_nutrition: 1 })
+    : route('auth.settings.privacy.export'))
+const clearExportChoice = () => { includeNutrition.value = false }
+const consumeExportChoice = () => {
+    // Let the browser resolve the original href for keyboard and mouse activation.
+    if (includeNutrition.value) window.setTimeout(clearExportChoice, 0)
+}
+watch([activeTab, () => page.props.auth?.user?.id], clearExportChoice, { flush: 'sync' })
+onMounted(() => {
+    window.addEventListener('pagehide', clearExportChoice)
+    document.addEventListener('visibilitychange', clearExportChoice)
+})
+onBeforeUnmount(() => {
+    window.removeEventListener('pagehide', clearExportChoice)
+    document.removeEventListener('visibilitychange', clearExportChoice)
+})
+const profileEditor = ref(null)
 const pendingTab = ref(null)
 const failedTab = ref(null)
 const loadedTabs = ref(new Set([initialTab]))
@@ -181,6 +204,10 @@ const loadedTabProps = ref(new Set(settingsTabProps[initialTab] || []))
 const settingsTabUrl = (tab) => {
     const url = new URL(window.location.href)
 
+    if (tab !== 'billing' && url.searchParams.has('invoice')) {
+        url.searchParams.delete('invoice')
+        if (url.hash.startsWith('#billing-')) url.hash = ''
+    }
     if (tab === 'profile') {
         url.searchParams.delete('tab')
     } else {
@@ -191,6 +218,7 @@ const settingsTabUrl = (tab) => {
 }
 const setActiveTab = (tab) => {
     if (!settingsTabs.includes(tab) || pendingTab.value) return
+    if (activeTab.value === 'profile' && tab !== 'profile' && profileEditor.value?.confirmLeave() === false) return
 
     failedTab.value = null
 
@@ -200,7 +228,7 @@ const setActiveTab = (tab) => {
     if (loadedTabs.value.has(tab) || missingProps.length === 0) {
         activeTab.value = tab
         loadedTabs.value = new Set([...loadedTabs.value, tab])
-        window.history.replaceState({}, '', settingsTabUrl(tab))
+        window.history.replaceState(window.history.state, '', settingsTabUrl(tab))
         return
     }
 
@@ -455,7 +483,8 @@ const { setTheme } = useTheme()
 const addressNotice = ref(null)
 const privacyNotice = ref(null)
 const notificationNotice = ref(null)
-const currentTheme = ref(page.props.auth?.user?.theme || localStorage.getItem('theme') || 'air')
+const currentTheme = ref(page.props.auth?.user?.theme || 'air')
+const themeError = ref(false)
 const navigationNotice = ref(null)
 const footerNavigationNotice = ref(null)
 const navigationModuleOptions = computed(() => props.navigationModules.definitions || [])
@@ -470,19 +499,26 @@ const toggleNavigationModule = (key) => {
 }
 const navigationModuleLabel = (key, fallback) => settingsText(`modules.labels.${key}`, fallback)
 const navigationModuleDescription = (key, fallback) => settingsText(`modules.descriptions.${key}`, fallback)
-const footerNavigationOptions = computed(() => props.appFooterNavigation.options || [])
+const { footerDestination, footerNavigationItems, isSponsor } = useAirmiusShellNavigation()
+const pinnedFooter = key => isSponsor.value && key === 'sponsors'
+const footerNavigationOptions = computed(() => (props.appFooterNavigation.options || []).flatMap(item => {
+    const destination = footerDestination(item.key)
+    if (!destination) return []
+    const label = te(destination.label) ? t(destination.label) : item.label
+    return [{ ...item, label }]
+}))
 const footerNavigationSelected = (key) => (form.app_footer_navigation || []).includes(key)
 const addFooterNavigationItem = (key) => {
     if (footerNavigationSelected(key) || form.app_footer_navigation.length >= 5) return
     form.app_footer_navigation = [...form.app_footer_navigation, key]
 }
 const removeFooterNavigationItem = (key) => {
-    if (form.app_footer_navigation.length <= 3) return
+    if (form.app_footer_navigation.length <= 3 || pinnedFooter(key)) return
     form.app_footer_navigation = form.app_footer_navigation.filter((item) => item !== key)
 }
 const moveFooterNavigationItem = (index, offset) => {
     const target = index + offset
-    if (target < 0 || target >= form.app_footer_navigation.length) return
+    if (target < 0 || target >= form.app_footer_navigation.length || (isSponsor.value && (target === 0 || index === 0))) return
     const items = [...form.app_footer_navigation]
     ;[items[index], items[target]] = [items[target], items[index]]
     form.app_footer_navigation = items
@@ -491,6 +527,7 @@ const footerNavigationLabel = (key) => footerNavigationOptions.value.find((item)
 const themeOptions = [
     { key: 'air', label: 'Air', descriptionKey: 'air', description: 'Klar, leicht und fokussiert.', colors: ['#0ea5e9', '#10b981', '#f7fbff'] },
     { key: 'dark', label: 'Dark', descriptionKey: 'dark', description: 'Konzentriert für späte Sessions.', colors: ['#0c1016', '#60a5fa', '#34d399'] },
+    { key: 'system', label: 'System', descriptionKey: 'system', description: 'Folgt der hellen oder dunklen Darstellung deines Geräts.', colors: ['#f7fbff', '#0c1016', '#60a5fa'] },
     { key: 'womanly', label: 'Womanly', descriptionKey: 'womanly', description: 'Warm, stark und elegant.', colors: ['#be185d', '#fde8f2', '#0f9f6e'] },
     { key: 'champion', label: 'Champion', descriptionKey: 'champion', description: 'Goldene Energie für Gewinner.', colors: ['#b45309', '#f59e0b', '#fffaf0'] },
     { key: 'sprint', label: 'Sprint', descriptionKey: 'sprint', description: 'Frisch, schnell und aktiv.', colors: ['#059669', '#10b981', '#f5fff9'] },
@@ -501,8 +538,8 @@ const themeOptions = [
 ]
 
 // Form
-const form = useForm({
-    theme: currentTheme.value,
+const settingsValues = () => ({
+    theme: page.props.auth?.user?.theme || 'air',
     country: props.profileAddress.country || 'DE',
     street: props.profileAddress.street || '',
     house_number: props.profileAddress.house_number || '',
@@ -529,8 +566,26 @@ const form = useForm({
     ads_measurement_consent: Boolean(props.privacySettings.ads_measurement_consent),
     product_analytics_consent: Boolean(props.privacySettings.product_analytics_consent),
     enabled_navigation_modules: props.navigationModules.enabled || [],
-    app_footer_navigation: props.appFooterNavigation.selected || ['training', 'teams', 'feed', 'nutrition', 'profile'],
+    app_footer_navigation: footerNavigationItems.value.map(item => item.key),
 })
+const form = useForm(settingsValues())
+const snapshot = values => JSON.parse(JSON.stringify(values))
+let savedSettings = snapshot(form.data())
+
+function savePanel(section, options) {
+    if (form.processing || withdrawingConsents.value) return
+    const sent = snapshot(settingsPatch(section, savedSettings, form.data()))
+    form.transform(() => sent).put(route('auth.settings.update'), {
+        ...options,
+        onSuccess: () => {
+            const fresh = settingsValues()
+            reconcileSettings(form, savedSettings, sent, fresh)
+            savedSettings = snapshot(fresh)
+            currentTheme.value = form.theme
+            options.onSuccess?.()
+        },
+    })
+}
 
 // Actions
 const saveAddress = (showFeedback = true) => {
@@ -538,7 +593,7 @@ const saveAddress = (showFeedback = true) => {
         addressNotice.value = null
     }
 
-    form.put(route('auth.settings.update'), {
+    savePanel('address', {
         preserveScroll: true,
         onSuccess: () => {
             if (showFeedback) {
@@ -561,7 +616,7 @@ const saveAddress = (showFeedback = true) => {
 
 const savePrivacy = () => {
     privacyNotice.value = null
-    form.put(route('auth.settings.update'), {
+    savePanel('privacy', {
         preserveScroll: true,
         onSuccess: () => {
             privacyNotice.value = {
@@ -581,7 +636,7 @@ const savePrivacy = () => {
 const saveNavigationModules = () => {
     navigationNotice.value = null
 
-    form.put(route('auth.settings.update'), {
+    savePanel('modules', {
         preserveScroll: true,
         onSuccess: () => {
             navigationNotice.value = {
@@ -600,7 +655,7 @@ const saveNavigationModules = () => {
 
 const saveFooterNavigation = () => {
     footerNavigationNotice.value = null
-    form.put(route('auth.settings.update'), {
+    savePanel('footer', {
         preserveScroll: true,
         onSuccess: () => {
             footerNavigationNotice.value = { type: 'success', message: settingsText('footer_navigation.saved', 'App-Footer-Menü wurde gespeichert.') }
@@ -614,7 +669,7 @@ const saveFooterNavigation = () => {
 const saveNotificationPreferences = () => {
     notificationNotice.value = null
 
-    form.put(route('auth.settings.update'), {
+    savePanel('notifications', {
         preserveScroll: true,
         onSuccess: () => {
             notificationNotice.value = {
@@ -631,17 +686,25 @@ const saveNotificationPreferences = () => {
     })
 }
 
+const withdrawingConsents = ref(false)
 const withdrawPrivacyConsents = () => {
+    if (form.processing || withdrawingConsents.value || !window.confirm(translatePrivacy('privacy.withdraw_confirm'))) return
+
+    withdrawingConsents.value = true
     privacyNotice.value = null
 
     router.post(route('auth.settings.privacy.withdraw-consents'), {
         consents: ['all'],
     }, {
+        onFinish: () => { withdrawingConsents.value = false },
         preserveScroll: true,
         onSuccess: () => {
             form.ads_personalization_consent = false
             form.ads_measurement_consent = false
             form.product_analytics_consent = false
+            savedSettings.ads_personalization_consent = false
+            savedSettings.ads_measurement_consent = false
+            savedSettings.product_analytics_consent = false
             privacyNotice.value = {
                 type: 'success',
                 message: settingsText('privacy.withdraw_success', 'Einwilligungen wurden widerrufen.'),
@@ -657,10 +720,16 @@ const withdrawPrivacyConsents = () => {
 }
 
 const updateTheme = (theme) => {
+    if (form.processing || withdrawingConsents.value) return
+    themeError.value = false
+    currentTheme.value = form.theme = theme
     setTheme(theme)
-    currentTheme.value = theme
-    form.theme = theme
-    saveAddress(false)
+    const restore = () => {
+        currentTheme.value = form.theme = savedSettings.theme
+        setTheme(form.theme)
+        themeError.value = true
+    }
+    savePanel('theme', { preserveScroll: true, onError: restore, onCancel: restore })
 }
 
 const toggleDefaultSport = (sportId) => {
@@ -1120,6 +1189,17 @@ const invoiceStatusLabel = (status) => settingsText(`billing.statuses.${status}`
     cancels_at_period_end: 'Gekündigt zum Periodenende',
 }[status] || status))
 const billingSummary = computed(() => props.billingHistory.summary || {})
+const focusedInvoice = computed(() => activeTab.value === 'billing' ? props.billingHistory?.focus : null)
+watch(focusedInvoice, async (key) => {
+    if (!key || typeof window === 'undefined') return
+    await nextTick()
+    window.requestAnimationFrame(() => {
+        if (key !== focusedInvoice.value) return
+        const row = document.getElementById('billing-' + key)
+        row?.focus({ preventScroll: true })
+        row?.scrollIntoView({ block: 'center', inline: 'nearest' })
+    })
+}, { immediate: true })
 
 const isPayableClubInvoice = (invoice) => ['open', 'overdue', 'awaiting_transfer'].includes(invoice.status)
 const isOpenSubscriptionPayment = (invoice) => Boolean(invoice.payment_checkout_id)
@@ -1390,6 +1470,9 @@ const syncIntegration = async (account) => {
     try {
         const response = await window.axios.post(route('api.v1.sport-integrations.sync', account.id))
         replaceIntegrationAccount(response.data?.data?.account)
+        if (response.data?.data?.imported > 0 && activeTab.value === 'integrations') {
+            router.reload({ only: ['sportIntegrations'] })
+        }
         showIntegrationNotice('success', response.data?.data?.message || settingsText('integrations.sync_completed', 'Synchronisation wurde geprüft.'))
     } catch (error) {
         const accountData = error?.response?.data?.data?.account
@@ -1699,7 +1782,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 
         <!-- PROFIL -->
         <div v-if="activeTab === 'profile'" class="surface-card p-5 space-y-6">
-            <UpdateProfileInformationForm :user="$page.props.auth.user" />
+            <UpdateProfileInformationForm ref="profileEditor" :user="$page.props.auth.user" />
         </div>
 
         <!-- SPORTPROFIL -->
@@ -2183,52 +2266,43 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 
             <div class="my-7 border-t border-border"></div>
 
-            <div>
-                <h2 class="text-lg font-semibold text-primary">{{ settingsText('footer_navigation.title', 'Mobiles Footer-Menü') }}</h2>
-                <p class="mt-1 max-w-3xl text-sm text-secondary">
-                    {{ settingsText('footer_navigation.description', 'Lege fest, welche drei bis fünf Ziele unten in der mobilen App und auf der mobilen Webseite erscheinen. Reihenfolge und verfügbare Bereiche werden auf beiden Oberflächen übernommen.') }}
-                </p>
-            </div>
+            <section aria-labelledby="mobile-footer-title">
+                <h2 id="mobile-footer-title" class="text-lg font-semibold text-primary">{{ translatePrivacy('footer_navigation.title') }}</h2>
+                <p class="mt-1 max-w-3xl text-sm text-secondary">{{ translatePrivacy('footer_navigation.description') }}</p>
 
-            <div
-                v-if="footerNavigationNotice"
-                class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
-                :class="footerNavigationNotice.type === 'success' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-error/30 bg-error/10 text-readable-red'"
-            >
-                {{ footerNavigationNotice.message }}
-            </div>
-
-            <div class="mt-5 space-y-2">
-                <div
-                    v-for="(key, index) in form.app_footer_navigation"
-                    :key="key"
-                    class="flex items-center gap-3 rounded-xl border border-border bg-bg p-3"
-                >
-                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-air-blue/10 font-bold text-readable-accent">{{ index + 1 }}</span>
-                    <span class="min-w-0 flex-1 font-semibold text-primary">{{ footerNavigationLabel(key) }}</span>
-                    <button type="button" class="btn-secondary px-3 py-2" :disabled="index === 0" :aria-label="settingsText('footer_navigation.move_up', 'Nach oben')" @click="moveFooterNavigationItem(index, -1)">↑</button>
-                    <button type="button" class="btn-secondary px-3 py-2" :disabled="index === form.app_footer_navigation.length - 1" :aria-label="settingsText('footer_navigation.move_down', 'Nach unten')" @click="moveFooterNavigationItem(index, 1)">↓</button>
-                    <button type="button" class="btn-secondary px-3 py-2 text-readable-red" :disabled="form.app_footer_navigation.length <= 3" @click="removeFooterNavigationItem(key)">{{ settingsText('footer_navigation.remove', 'Entfernen') }}</button>
+                <div v-if="footerNavigationNotice" role="status" class="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
+                    :class="footerNavigationNotice.type === 'success' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-error/30 bg-error/10 text-readable-red'">
+                    {{ footerNavigationNotice.message }}
                 </div>
-            </div>
 
-            <div class="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <button
-                    v-for="item in footerNavigationOptions.filter((item) => !footerNavigationSelected(item.key))"
-                    :key="item.key"
-                    type="button"
-                    class="btn-secondary justify-start"
-                    :disabled="form.app_footer_navigation.length >= 5"
-                    @click="addFooterNavigationItem(item.key)"
-                >
-                    <i class="las la-plus"></i> {{ item.label }}
+                <ol class="mt-5 space-y-2">
+                    <li v-for="(key, index) in form.app_footer_navigation" :key="key" :data-footer-key="key"
+                        class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-border bg-bg p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-air-blue/10 font-bold text-readable-accent">{{ index + 1 }}</span>
+                        <span class="font-semibold text-primary [overflow-wrap:anywhere]">{{ footerNavigationLabel(key) }}</span>
+                        <div v-if="!pinnedFooter(key)" class="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1">
+                            <button type="button" class="btn-secondary min-h-11 min-w-11" :disabled="form.processing || index === 0 || (isSponsor && index === 1)"
+                                :aria-label="footerNavigationLabel(key) + ' · ' + translatePrivacy('footer_navigation.move_up')" @click="moveFooterNavigationItem(index, -1)">↑</button>
+                            <button type="button" class="btn-secondary min-h-11 min-w-11" :disabled="form.processing || index === form.app_footer_navigation.length - 1"
+                                :aria-label="footerNavigationLabel(key) + ' · ' + translatePrivacy('footer_navigation.move_down')" @click="moveFooterNavigationItem(index, 1)">↓</button>
+                            <button type="button" class="btn-secondary min-h-11 px-2 text-readable-red" :disabled="form.processing || form.app_footer_navigation.length <= 3"
+                                :aria-label="footerNavigationLabel(key) + ' · ' + translatePrivacy('footer_navigation.remove')" @click="removeFooterNavigationItem(key)">{{ translatePrivacy('footer_navigation.remove') }}</button>
+                        </div>
+                    </li>
+                </ol>
+
+                <div class="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    <button v-for="item in footerNavigationOptions.filter(item => !footerNavigationSelected(item.key))" :key="item.key" type="button"
+                        class="btn-secondary min-h-11 min-w-0 justify-start whitespace-normal" :disabled="form.processing || form.app_footer_navigation.length >= 5"
+                        @click="addFooterNavigationItem(item.key)">
+                        <i class="las la-plus" aria-hidden="true"></i> {{ item.label }}
+                    </button>
+                </div>
+                <p v-if="form.errors.app_footer_navigation" class="mt-3 text-sm text-readable-red">{{ form.errors.app_footer_navigation }}</p>
+                <button type="button" class="btn-primary mt-5 disabled:opacity-60" :disabled="form.processing" @click="saveFooterNavigation">
+                    {{ translatePrivacy(form.processing ? 'footer_navigation.saving' : 'footer_navigation.save') }}
                 </button>
-            </div>
-
-            <p v-if="form.errors.app_footer_navigation" class="mt-3 text-sm text-readable-red">{{ form.errors.app_footer_navigation }}</p>
-            <button type="button" class="btn-primary mt-5 disabled:opacity-60" :disabled="form.processing" @click="saveFooterNavigation">
-                {{ form.processing ? settingsText('footer_navigation.saving', 'Speichert...') : settingsText('footer_navigation.save', 'Footer-Menü speichern') }}
-            </button>
+            </section>
         </div>
 
         <!-- AKTIVITÄTEN -->
@@ -2285,6 +2359,8 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 
             <LogoutOtherBrowserSessionsForm :sessions="sessions || []" />
 
+            <ClubMemberKeys :key="page.props.auth?.user?.id" />
+
             <SectionBorder />
 
             <DeleteUserForm />
@@ -2295,12 +2371,15 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
         <div v-if="activeTab === 'design'" class="surface-card p-5">
             <h2 class="text-sm font-semibold text-secondary mb-3">{{ settingsText('design.title', 'Design') }}</h2>
 
+            <p v-if="themeError" role="alert" class="mb-3 text-sm text-readable-red">{{ settingsText('design.save_failed', 'Design konnte nicht gespeichert werden. Bitte erneut versuchen.') }}</p>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <button
                     v-for="themeOption in themeOptions"
+                    :disabled="form.processing"
+                    :aria-pressed="currentTheme === themeOption.key"
                     :key="themeOption.key"
                     type="button"
-                    class="rounded-lg border bg-bg p-4 text-left transition hover:border-borderHover hover:bg-muted"
+                    class="rounded-lg border bg-bg p-4 text-start transition hover:border-borderHover hover:bg-muted"
                     :class="currentTheme === themeOption.key ? 'border-buttonPrimary ring-2 ring-buttonPrimary/20' : 'border-border'"
                     @click="updateTheme(themeOption.key)"
                 >
@@ -2312,7 +2391,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             :style="{ backgroundColor: color }"
                         ></span>
                     </span>
-                    <span class="mt-3 block font-semibold text-primary">{{ themeOption.label }}</span>
+                    <span class="mt-3 block font-semibold text-primary">{{ themeOption.key === 'system' ? settingsText('design.system', themeOption.label) : themeOption.label }}</span>
                     <span class="mt-1 block text-xs text-secondary">{{ themeDescription(themeOption) }}</span>
                     <span v-if="currentTheme === themeOption.key" class="mt-3 inline-flex text-xs font-semibold text-readable-accent">
                         {{ settingsText('design.active', 'Aktiv') }}
@@ -2456,33 +2535,33 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 </div>
 
                 <div>
-                    <label class="text-sm font-semibold text-primary">{{ settingsText('address.city', 'Stadt') }}</label>
-                    <input v-model="form.city" class="input" />
-                    <p v-if="form.errors.city" class="mt-1 text-sm text-readable-red">{{ form.errors.city }}</p>
+                    <label for="settings-address-city" class="text-sm font-semibold text-primary">{{ settingsText('address.city', 'Stadt') }}</label>
+                    <input id="settings-address-city" v-model="form.city" class="input" autocomplete="address-level2" :aria-invalid="Boolean(form.errors.city)" :aria-describedby="form.errors.city ? 'settings-error-city' : undefined" />
+                    <p v-if="form.errors.city" id="settings-error-city" class="mt-1 text-sm text-readable-red">{{ form.errors.city }}</p>
                 </div>
 
                 <div>
-                    <label class="text-sm font-semibold text-primary">{{ settingsText('address.postal_code', 'PLZ') }}</label>
-                    <input v-model="form.postal_code" class="input" />
-                    <p v-if="form.errors.postal_code" class="mt-1 text-sm text-readable-red">{{ form.errors.postal_code }}</p>
+                    <label for="settings-address-postal_code" class="text-sm font-semibold text-primary">{{ settingsText('address.postal_code', 'PLZ') }}</label>
+                    <input id="settings-address-postal_code" v-model="form.postal_code" class="input" autocomplete="postal-code" :aria-invalid="Boolean(form.errors.postal_code)" :aria-describedby="form.errors.postal_code ? 'settings-error-postal_code' : undefined" />
+                    <p v-if="form.errors.postal_code" id="settings-error-postal_code" class="mt-1 text-sm text-readable-red">{{ form.errors.postal_code }}</p>
                 </div>
 
                 <div>
-                    <label class="text-sm font-semibold text-primary">{{ settingsText('address.state', 'Bundesland') }}</label>
-                    <input v-model="form.state" class="input" />
-                    <p v-if="form.errors.state" class="mt-1 text-sm text-readable-red">{{ form.errors.state }}</p>
+                    <label for="settings-address-state" class="text-sm font-semibold text-primary">{{ settingsText('address.state', 'Bundesland') }}</label>
+                    <input id="settings-address-state" v-model="form.state" class="input" autocomplete="address-level1" :aria-invalid="Boolean(form.errors.state)" :aria-describedby="form.errors.state ? 'settings-error-state' : undefined" />
+                    <p v-if="form.errors.state" id="settings-error-state" class="mt-1 text-sm text-readable-red">{{ form.errors.state }}</p>
                 </div>
 
                 <div>
-                    <label class="text-sm font-semibold text-primary">{{ settingsText('address.street', 'Straße') }}</label>
-                    <input v-model="form.street" class="input" />
-                    <p v-if="form.errors.street" class="mt-1 text-sm text-readable-red">{{ form.errors.street }}</p>
+                    <label for="settings-address-street" class="text-sm font-semibold text-primary">{{ settingsText('address.street', 'Straße') }}</label>
+                    <input id="settings-address-street" v-model="form.street" class="input" autocomplete="address-line1" :aria-invalid="Boolean(form.errors.street)" :aria-describedby="form.errors.street ? 'settings-error-street' : undefined" />
+                    <p v-if="form.errors.street" id="settings-error-street" class="mt-1 text-sm text-readable-red">{{ form.errors.street }}</p>
                 </div>
 
                 <div>
-                    <label class="text-sm font-semibold text-primary">{{ settingsText('address.house_number', 'Hausnummer') }}</label>
-                    <input v-model="form.house_number" class="input" />
-                    <p v-if="form.errors.house_number" class="mt-1 text-sm text-readable-red">{{ form.errors.house_number }}</p>
+                    <label for="settings-address-house_number" class="text-sm font-semibold text-primary">{{ settingsText('address.house_number', 'Hausnummer') }}</label>
+                    <input id="settings-address-house_number" v-model="form.house_number" class="input" autocomplete="address-line2" :aria-invalid="Boolean(form.errors.house_number)" :aria-describedby="form.errors.house_number ? 'settings-error-house_number' : undefined" />
+                    <p v-if="form.errors.house_number" id="settings-error-house_number" class="mt-1 text-sm text-readable-red">{{ form.errors.house_number }}</p>
                 </div>
 
                 <div class="md:col-span-2 mt-4 border-t border-border pt-5">
@@ -2553,6 +2632,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 
                 <div
                     v-if="privacyNotice"
+                    role="status"
                     class="rounded-lg border px-4 py-3 text-sm"
                     :class="privacyNotice.type === 'success'
                         ? 'border-success/30 bg-success/10 text-readable-emerald'
@@ -2669,9 +2749,26 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                     <p class="mt-1 text-sm text-secondary">
                         {{ settingsText('privacy.rights_description', 'Export, Berichtigung, Löschung und Widerruf sind über Konto und Einstellungen erreichbar.') }}
                     </p>
+                    <div class="mt-4 rounded-lg border border-border bg-surface p-3">
+                        <label class="flex cursor-pointer items-start gap-3 text-sm font-semibold text-primary">
+                            <input
+                                v-model="includeNutrition"
+                                type="checkbox"
+                                autocomplete="off"
+                                aria-describedby="nutrition-export-hint"
+                                class="mt-0.5 shrink-0 rounded border-border bg-inputBg"
+                            >
+                            <span class="min-w-0 break-words">{{ translatePrivacy('privacy.include_nutrition') }}</span>
+                        </label>
+                        <p id="nutrition-export-hint" class="mt-1 ps-7 text-sm text-secondary">
+                            {{ translatePrivacy('privacy.include_nutrition_hint') }}
+                        </p>
+                    </div>
                     <div class="mt-4 flex flex-wrap gap-3">
                         <a
-                            :href="route('auth.settings.privacy.export')"
+                            :href="exportHref"
+                            @click="consumeExportChoice"
+                            @auxclick="consumeExportChoice"
                             class="btn-secondary"
                         >
                             {{ settingsText('privacy.export_button', 'Datenauskunft herunterladen') }}
@@ -2679,6 +2776,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                         <button
                             type="button"
                             class="btn-secondary"
+                            :disabled="withdrawingConsents"
                             @click="withdrawPrivacyConsents"
                         >
                             {{ settingsText('privacy.withdraw_button', 'Einwilligungen widerrufen') }}
@@ -2701,6 +2799,9 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
         </div>
 
         <div v-if="activeTab === 'billing'" class="space-y-5">
+            <p v-if="billingHistory.target_unavailable" role="status" class="surface-card p-4 text-primary">
+                {{ invoiceCopy('unavailable') }}
+            </p>
             <section class="surface-card p-5">
                 <h2 class="text-lg font-semibold text-primary">{{ settingsText('billing.subscriptions_title', 'Meine Airmius Abos') }}</h2>
                 <p class="mt-1 text-sm text-secondary">
@@ -2777,6 +2878,9 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 </p>
             </section>
 
+            <p v-if="billingHistory.invoices.length >= 30 || billingHistory.subscription_invoices.length >= 30" class="text-sm text-secondary">
+                {{ invoiceCopy('recent') }}
+            </p>
             <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div class="surface-card p-5">
                     <p class="text-xs font-semibold uppercase text-secondary">{{ settingsText('billing.summary.open', 'Offen') }}</p>
@@ -2824,7 +2928,12 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border">
-                            <tr v-for="invoice in billingHistory.subscription_invoices" :key="invoice.id">
+                            <tr v-for="invoice in billingHistory.subscription_invoices" :key="invoice.id"
+                                :id="'billing-subscription_invoice-' + invoice.id"
+                                :class="{ 'bg-muted outline outline-2 -outline-offset-2 outline-primary': focusedInvoice === 'subscription_invoice-' + invoice.id }"
+                                :tabindex="focusedInvoice === 'subscription_invoice-' + invoice.id ? -1 : null"
+                                :aria-current="focusedInvoice === 'subscription_invoice-' + invoice.id ? 'true' : null"
+                            >
                                 <td class="py-3 pr-4 text-primary">{{ invoice.number }}</td>
                                 <td class="py-3 pr-4 text-primary">{{ invoice.plan?.name || invoice.title || '-' }}</td>
                                 <td class="py-3 pr-4 text-secondary">{{ invoice.club?.name || '-' }}</td>
@@ -2879,15 +2988,15 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                 </div>
             </section>
 
-            <section class="surface-card p-5">
+            <section class="member-invoices surface-card p-5">
                 <h2 class="text-lg font-semibold text-primary">{{ settingsText('billing.my_invoices_title', 'Meine Rechnungen') }}</h2>
                 <p class="mt-1 text-sm text-secondary">
                     {{ settingsText('billing.my_invoices_description', 'Hier siehst du offene und bezahlte Vereinsbeiträge.') }}
                 </p>
 
                 <div class="mt-4 overflow-x-auto">
-                    <table class="min-w-full text-left text-sm">
-                        <thead class="text-xs uppercase text-secondary">
+                    <table role="table" class="min-w-full text-start text-sm">
+                        <thead role="rowgroup" class="text-xs uppercase text-secondary">
                             <tr>
                                 <th class="py-2 pr-4">{{ settingsText('billing.table.number', 'Nr.') }}</th>
                                 <th class="py-2 pr-4">{{ settingsText('billing.table.club', 'Verein') }}</th>
@@ -2898,15 +3007,42 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                 <th class="py-2 pr-4">{{ settingsText('billing.table.pay', 'Zahlen') }}</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-border">
-                            <tr v-for="invoice in billingHistory.invoices" :key="invoice.id">
-                                <td class="py-3 pr-4 text-primary">{{ invoice.number }}</td>
-                                <td class="py-3 pr-4 text-secondary">{{ invoice.club?.name || '-' }}</td>
-                                <td class="py-3 pr-4 text-primary">{{ invoice.title || '-' }}</td>
-                                <td class="py-3 pr-4 text-primary">{{ formatMoney(invoice.amount) }}</td>
-                                <td class="py-3 pr-4 text-secondary">{{ formatDate(invoice.due_date) }}</td>
-                                <td class="py-3 pr-4 text-secondary">{{ invoiceStatusLabel(invoice.status) }}</td>
-                                <td class="py-3 pr-4">
+                        <tbody role="rowgroup" class="divide-y divide-border">
+                            <tr v-for="invoice in billingHistory.invoices" :key="invoice.id" role="row"
+                                :id="'billing-club_invoice-' + invoice.id"
+                                :class="{ 'bg-muted outline outline-2 -outline-offset-2 outline-primary': focusedInvoice === 'club_invoice-' + invoice.id }"
+                                :tabindex="focusedInvoice === 'club_invoice-' + invoice.id ? -1 : null"
+                                :aria-current="focusedInvoice === 'club_invoice-' + invoice.id ? 'true' : null"
+                            >
+                                <td role="cell" class="py-3 pr-4 text-primary">
+                                    <span class="invoice-label" aria-hidden="true">{{ settingsText('billing.table.number', 'Nr.') }}</span>
+                                    {{ invoice.number }}
+                                </td>
+                                <td role="cell" class="py-3 pr-4 text-secondary">
+                                    <span class="invoice-label" aria-hidden="true">{{ settingsText('billing.table.club', 'Verein') }}</span>
+                                    {{ invoice.club?.name || '-' }}
+                                </td>
+                                <td role="cell" class="py-3 pr-4 text-primary">
+                                    <span class="invoice-label" aria-hidden="true">{{ settingsText('billing.table.title', 'Titel') }}</span>
+                                    {{ invoice.title || '-' }}
+                                </td>
+                                <td role="cell" class="py-3 pr-4 text-primary">
+                                    <span class="invoice-label" aria-hidden="true">{{ settingsText('billing.table.amount', 'Betrag') }}</span>
+                                    {{ formatMoney(invoice.amount) }}
+                                    <span v-if="invoice.is_partially_paid" class="block text-xs font-semibold text-secondary">
+                                        {{ t('club_memberships.workspace.outstanding_balance') }}: {{ formatMoney(invoice.outstanding_amount) }}
+                                    </span>
+                                </td>
+                                <td role="cell" class="py-3 pr-4 text-secondary">
+                                    <span class="invoice-label" aria-hidden="true">{{ settingsText('billing.table.due', 'Fällig') }}</span>
+                                    {{ formatDate(invoice.due_date) }}
+                                </td>
+                                <td role="cell" class="py-3 pr-4 text-secondary">
+                                    <span class="invoice-label" aria-hidden="true">{{ settingsText('billing.table.status', 'Status') }}</span>
+                                    {{ invoiceStatusLabel(invoice.status) }}
+                                </td>
+                                <td role="cell" class="py-3 pr-4">
+                                    <span class="invoice-label" aria-hidden="true">{{ settingsText('billing.table.pay', 'Zahlen') }}</span>
                                     <button
                                         v-if="isPayableClubInvoice(invoice) && hasClubBank(invoice)"
                                         type="button"
@@ -2921,7 +3057,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                                         <i class="las la-download" aria-hidden="true"></i> PDF
                                     </a>
                                     <button type="button" :disabled="invoiceQuestionBusy" class="ml-2 inline-flex items-center gap-1 px-2 py-1 text-xs text-primary" @click="contactInvoiceClub(invoice)">
-                                        <i class="las la-envelope" aria-hidden="true"></i>{{ invoiceCopy('Verein schreiben', 'Contact club') }}
+                                        <i class="las la-envelope" aria-hidden="true"></i>{{ invoiceCopy('contact') }}
                                     </button>
                                 </td>
                             </tr>
@@ -3003,7 +3139,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             >
                                 {{ settingsText('integrations.connected', 'Verbunden') }}
                             </span>
-                            <a v-else :href="route('social-auth.redirect', 'google')" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">
+                            <a v-else :href="route('social-auth.redirect', { provider: 'google', link: 1 })" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">
                                 {{ settingsText('integrations.connect', 'Verbinden') }}
                             </a>
                         </div>
@@ -3026,7 +3162,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                             >
                                 {{ settingsText('integrations.connected', 'Verbunden') }}
                             </span>
-                            <a v-else :href="route('social-auth.redirect', 'microsoft')" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">
+                            <a v-else :href="route('social-auth.redirect', { provider: 'microsoft', link: 1 })" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">
                                 {{ settingsText('integrations.connect', 'Verbinden') }}
                             </a>
                         </div>
@@ -3064,17 +3200,14 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
                         <p v-if="connectedAccountFor(key)?.last_synced_at" class="mt-3 text-xs text-secondary">
                             {{ settingsText('integrations.last_synced', 'Zuletzt synchronisiert: {date}', { date: formatDate(connectedAccountFor(key).last_synced_at) }) }}
                         </p>
-                        <p v-if="connectedAccountFor(key)?.sync_summary?.message" class="mt-2 text-xs text-secondary">
+                        <p v-if="connectedAccountFor(key)?.sync_summary?.message" class="mt-2 text-xs" role="status"
+                            :class="connectedAccountFor(key).sync_summary.sync_error ? 'text-readable-red' : 'text-secondary'">
                             {{ connectedAccountFor(key).sync_summary.message }}
                         </p>
                         <dl v-if="connectedAccountFor(key)?.sync_summary?.google_status || connectedAccountFor(key)?.sync_summary?.bucket_count !== undefined" class="mt-2 space-y-1 text-xs text-secondary">
                             <div v-if="connectedAccountFor(key)?.sync_summary?.google_status" class="flex gap-2">
                                 <dt>{{ settingsText('integrations.google_status', 'Google Status:') }}</dt>
                                 <dd class="font-semibold text-primary">{{ connectedAccountFor(key).sync_summary.google_status }}</dd>
-                            </div>
-                            <div v-if="connectedAccountFor(key)?.sync_summary?.google_error" class="flex gap-2">
-                                <dt>{{ settingsText('integrations.google_error', 'Google Fehler:') }}</dt>
-                                <dd class="font-semibold text-primary">{{ connectedAccountFor(key).sync_summary.google_error }}</dd>
                             </div>
                             <div v-if="connectedAccountFor(key)?.sync_summary?.bucket_count !== undefined" class="flex gap-2">
                                 <dt>{{ settingsText('integrations.day_ranges', 'Tagesbereiche:') }}</dt>
@@ -3084,7 +3217,7 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 
                         <div class="mt-4 flex flex-wrap gap-2">
                             <a
-                                v-if="!connectedAccountFor(key) && provider.status === 'live_oauth'"
+                                v-if="provider.status === 'live_oauth' && connectedAccountFor(key)?.status !== 'connected'"
                                 :href="route('auth.sport-integrations.connect', provider.route_key || key)"
                                 class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary"
                             >
@@ -3465,6 +3598,40 @@ const activityDescription = (activity) => activity.data?.title || activity.data?
 </template>
 
 <style scoped>
+.member-invoices {
+    container: member-invoices / inline-size;
+    overflow-wrap: anywhere;
+}
+.invoice-label {
+    display: none;
+}
+@container member-invoices (max-width: 48rem) {
+    .member-invoices table,
+    .member-invoices tbody,
+    .member-invoices tbody tr,
+    .member-invoices td {
+        display: block;
+        width: 100%;
+        white-space: normal;
+    }
+    .member-invoices thead {
+        @apply sr-only;
+        min-width: 0;
+    }
+    .member-invoices td {
+        padding: .3rem .125rem;
+    }
+    .member-invoices td :is(a, button) {
+        min-height: 44px;
+        margin: .25rem 0 0;
+        max-width: 100%;
+        padding-inline: .5rem;
+    }
+    .invoice-label {
+        @apply block text-xs font-semibold text-secondary;
+    }
+}
+
 .input {
     @apply mt-1 w-full rounded-lg border-border bg-inputBg text-primary;
 }

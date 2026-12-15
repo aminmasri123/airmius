@@ -750,6 +750,7 @@ void main() {
       'inventory.scannerTitle',
       'inventory.scannerInvalid',
       'inventory.scannerCameraFailed',
+      'inventory.scannerPermissionDenied',
       'inventory.scannerHint',
       'inventory.scannerSearching',
       'inventory.scannerWrongCode',

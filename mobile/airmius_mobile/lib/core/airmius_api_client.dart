@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'airmius_preferences_store.dart';
+import 'security_code.dart';
 import 'airmius_club_member_invite_form_stub.dart'
     if (dart.library.html) 'airmius_club_member_invite_form_web.dart';
 import 'airmius_team_create_form_stub.dart'
@@ -180,6 +181,21 @@ class AirmiusApiClient {
   Future<AirmiusJson> saveCountry(AirmiusJson payload) =>
       _json('POST', '/api/v1/country-catalog', body: payload);
 
+  Future<AirmiusJson> exchangeSocialLogin({
+    required String code,
+    required String verifier,
+  }) async {
+    return _json(
+      'POST',
+      '/api/v1/auth/social/exchange',
+      body: {
+        'code': code,
+        'verifier': verifier,
+        'installation_id': await _installationId,
+      },
+    );
+  }
+
   Future<AirmiusJson> login({
     required String email,
     required String password,
@@ -209,9 +225,9 @@ class AirmiusApiClient {
       body: {
         'challenge_token': challengeToken,
         'installation_id': await _installationId,
-        'code': ?code,
+        if (code != null) 'code': normalizeSecurityCode(code),
         'recovery_code': ?recoveryCode,
-        'email_code': ?emailCode,
+        if (emailCode != null) 'email_code': normalizeSecurityCode(emailCode),
       },
     );
   }
@@ -296,7 +312,7 @@ class AirmiusApiClient {
   Future<AirmiusJson> confirmTwoFactor({required String code}) => _json(
     'POST',
     '/api/v1/me/two-factor-authentication/confirm',
-    body: {'code': code},
+    body: {'code': normalizeSecurityCode(code)},
   );
 
   Future<AirmiusJson> disableTwoFactor({
@@ -340,6 +356,27 @@ class AirmiusApiClient {
   }
 
   Future<AirmiusJson> accountSessions() => _json('GET', '/api/v1/me/sessions');
+
+  Future<AirmiusJson> clubKeys() => _json('GET', '/api/v1/me/club-keys');
+
+  Future<AirmiusJson> createClubKey({
+    required int clubId,
+    required String name,
+    required String access,
+    required String currentPassword,
+  }) => _json(
+    'POST',
+    '/api/v1/me/club-keys',
+    body: {
+      'club_id': clubId,
+      'name': name.trim(),
+      'access': access,
+      'current_password': currentPassword,
+    },
+  );
+
+  Future<AirmiusJson> revokeClubKey(int id) =>
+      _json('DELETE', '/api/v1/me/club-keys/$id');
 
   Future<AirmiusJson> endAccountSession(int tokenId) =>
       _json('DELETE', '/api/v1/me/sessions/$tokenId');
@@ -476,7 +513,7 @@ class AirmiusApiClient {
       _json('DELETE', '/api/v1/sport-integrations/activities/$activityId');
 
   Future<AirmiusJson> search(String query) =>
-      _json('GET', '/api/v1/search', query: {'q': query});
+      _json('GET', '/api/v1/search', query: {'q': query, 'module_links': '2'});
 
   Future<AirmiusJson> savedViews(String workspace) =>
       _json('GET', '/api/v1/saved-views', query: {'workspace': workspace});
@@ -496,6 +533,9 @@ class AirmiusApiClient {
       'is_favorite': isFavorite,
     },
   );
+
+  Future<AirmiusJson> renameSavedView(int savedViewId, String name) =>
+      _json('PUT', '/api/v1/saved-views/$savedViewId', body: {'name': name});
 
   Future<void> deleteSavedView(int savedViewId) async {
     await _json('DELETE', '/api/v1/saved-views/$savedViewId');
@@ -562,6 +602,9 @@ class AirmiusApiClient {
       _json('GET', '/api/v1/clubs/$clubId/deletion');
   Future<AirmiusJson> cancelClubDeletion(int clubId) =>
       _json('DELETE', '/api/v1/clubs/$clubId/deletion');
+  Future<AirmiusJson> clubInvoice(int clubId, int invoiceId) =>
+      _json('GET', '/api/v1/clubs/$clubId/billing/invoices/$invoiceId');
+
   Future<AirmiusJson> clubDetail(int clubId) =>
       _json('GET', '/api/v1/clubs/$clubId');
 
@@ -796,6 +839,12 @@ class AirmiusApiClient {
     'GET',
     '/api/v1/clubs/$clubId/sepa-batches',
     query: {'page': '$page'},
+  );
+
+  Future<AirmiusJson> clubSepaInvoiceChoices(int clubId, int beforeId) => _json(
+    'GET',
+    '/api/v1/clubs/$clubId/sepa-batches',
+    query: {'invoice_before': '$beforeId'},
   );
 
   Future<AirmiusJson> createClubSepaBatch(int clubId, AirmiusJson payload) =>
@@ -1360,11 +1409,20 @@ class AirmiusApiClient {
 
   Future<AirmiusJson> myClubTasks() => _json('GET', '/api/v1/tasks');
 
-  Future<AirmiusJson> createClubTask(int clubId, Object payload) {
+  Future<AirmiusJson> createClubTask(
+    int clubId,
+    Object payload, {
+    String? idempotencyKey,
+  }) {
     final body = payload is String
         ? <String, dynamic>{'title': payload}
         : payload as AirmiusJson;
-    return _json('POST', '/api/v1/clubs/$clubId/tasks', body: body);
+    return _json(
+      'POST',
+      '/api/v1/clubs/$clubId/tasks',
+      headers: {'Idempotency-Key': ?idempotencyKey},
+      body: body,
+    );
   }
 
   Future<AirmiusJson> updateClubTask(
@@ -1376,11 +1434,12 @@ class AirmiusApiClient {
   Future<AirmiusJson> updateClubTaskProgress(
     int clubId,
     int taskId,
-    String status,
-  ) => _json(
+    String status, {
+    String? expectedStatus,
+  }) => _json(
     'PUT',
     '/api/v1/clubs/$clubId/tasks/$taskId/progress',
-    body: {'status': status},
+    body: {'status': status, 'expected_status': ?expectedStatus},
   );
 
   Future<AirmiusJson> acceptClubTaskAssignment(int clubId, int taskId) =>
@@ -1392,12 +1451,17 @@ class AirmiusApiClient {
   Future<AirmiusJson> leaveClubTask(int clubId, int taskId) =>
       _json('POST', '/api/v1/clubs/$clubId/tasks/$taskId/leave');
 
-  Future<AirmiusJson> commentClubTask(int clubId, int taskId, String body) =>
-      _json(
-        'POST',
-        '/api/v1/clubs/$clubId/tasks/$taskId/comments',
-        body: {'body': body},
-      );
+  Future<AirmiusJson> commentClubTask(
+    int clubId,
+    int taskId,
+    String body, {
+    String? idempotencyKey,
+  }) => _json(
+    'POST',
+    '/api/v1/clubs/$clubId/tasks/$taskId/comments',
+    headers: {'Idempotency-Key': ?idempotencyKey},
+    body: {'body': body},
+  );
 
   Future<AirmiusJson> deleteClubTaskAttachment(
     int clubId,
@@ -1408,8 +1472,15 @@ class AirmiusApiClient {
     '/api/v1/clubs/$clubId/tasks/$taskId/attachments/$fileId',
   );
 
-  Future<AirmiusJson> deleteClubTask(int clubId, int taskId) =>
-      _json('DELETE', '/api/v1/clubs/$clubId/tasks/$taskId');
+  Future<AirmiusJson> deleteClubTask(
+    int clubId,
+    int taskId, {
+    String? revision,
+  }) => _json(
+    'DELETE',
+    '/api/v1/clubs/$clubId/tasks/$taskId',
+    body: revision == null ? null : {'revision': revision},
+  );
 
   Future<AirmiusJson> clubStaffScheduling(
     int clubId, {
@@ -1634,6 +1705,36 @@ class AirmiusApiClient {
           : detail;
     }
   }
+
+  Future<AirmiusJson> memberQualifications(
+    int clubId,
+    String field,
+    int id,
+  ) => _json(
+    'GET',
+    '/api/v1/clubs/$clubId/member-qualifications',
+    query: {field: '$id'},
+  );
+
+  Future<AirmiusJson> saveMemberQualification(
+    int clubId,
+    int? recordId,
+    AirmiusJson payload,
+  ) => _json(
+    recordId == null ? 'POST' : 'PUT',
+    '/api/v1/clubs/$clubId/member-qualifications${recordId == null ? '' : '/$recordId'}',
+    body: payload,
+  );
+
+  Future<AirmiusJson> updateClubMemberStatuses(
+    int clubId,
+    String status,
+    List<AirmiusJson> members,
+  ) => _json(
+    'PUT',
+    '/api/v1/clubs/$clubId/membership/statuses',
+    body: {'membership_status': status, 'members': members},
+  );
 
   Future<AirmiusJson> updateClubMember(
     int clubId,
@@ -1865,8 +1966,14 @@ class AirmiusApiClient {
   Future<AirmiusJson> clubMemberCard(int clubId) =>
       _json('GET', '/api/v1/clubs/$clubId/member-card');
 
-  Future<AirmiusJson> rotateClubMemberCard(int clubId) =>
-      _json('POST', '/api/v1/clubs/$clubId/member-card/rotate');
+  Future<AirmiusJson> rotateClubMemberCard(
+    int clubId, {
+    bool revokePrevious = false,
+  }) => _json(
+    'POST',
+    '/api/v1/clubs/$clubId/member-card/rotate',
+    body: {'revoke_previous': revokePrevious},
+  );
 
   Future<AirmiusJson> updateClubMemberCardDesign(
     int clubId,
@@ -2023,16 +2130,21 @@ class AirmiusApiClient {
     '/api/v1/club-external-invitations/${Uri.encodeComponent(invitationToken)}/decline',
   );
 
-  Future<AirmiusJson> teams({int page = 1, int perPage = 50, int? clubId}) =>
-      _json(
-        'GET',
-        '/api/v1/teams',
-        query: {
-          'page': '$page',
-          'per_page': '$perPage',
-          if (clubId != null) 'club_id': '$clubId',
-        },
-      );
+  Future<AirmiusJson> teams({
+    int page = 1,
+    int perPage = 50,
+    int? clubId,
+    String? choices,
+  }) => _json(
+    'GET',
+    '/api/v1/teams',
+    query: {
+      'page': '$page',
+      'per_page': '$perPage',
+      if (clubId != null) 'club_id': '$clubId',
+      'choices': ?choices,
+    },
+  );
 
   Future<AirmiusJson> teamDetail(int teamId) =>
       _json('GET', '/api/v1/teams/$teamId');
@@ -2516,6 +2628,17 @@ class AirmiusApiClient {
         query: {'page': page.toString(), if (unreadOnly) 'unread_only': '1'},
       );
 
+  Future<AirmiusJson> deliveredNotificationStatus(int actorId, List<int> ids) =>
+      _json(
+        'GET',
+        '/api/v1/notifications',
+        query: {
+          'actor_id': actorId.toString(),
+          for (final (index, id) in ids.indexed)
+            'delivered_ids[$index]': id.toString(),
+        },
+      );
+
   Future<AirmiusJson> notification(int notificationId) =>
       _json('GET', '/api/v1/notifications/$notificationId');
 
@@ -2535,6 +2658,7 @@ class AirmiusApiClient {
     int page = 1,
     int? teamId,
     bool? requests,
+    String? inboxFilter,
   }) => _json(
     'GET',
     '/api/v1/chat/conversations',
@@ -2542,6 +2666,7 @@ class AirmiusApiClient {
       'page': '$page',
       if (teamId != null) 'team_id': '$teamId',
       if (requests != null) 'requests': requests ? '1' : '0',
+      'inbox_filter': ?inboxFilter,
     },
   );
 
@@ -2646,17 +2771,32 @@ class AirmiusApiClient {
   Future<AirmiusJson> cancelSportMatching(int matchingId) =>
       _json('POST', '/api/v1/sport-matching/$matchingId/cancel');
 
-  Future<AirmiusJson> challenges({String? status}) => _json(
+  Future<AirmiusJson> challenges({
+    String? status,
+    String? section,
+    int page = 1,
+  }) => _json(
     'GET',
     '/api/v1/challenges',
-    query: {if (status != null && status.isNotEmpty) 'status': status},
+    query: {
+      if (status != null && status.isNotEmpty) 'status': status,
+      'section': ?section,
+      if (page > 1) 'page': '$page',
+    },
   );
 
   Future<AirmiusJson> challenge(int challengeId) =>
       _json('GET', '/api/v1/challenges/$challengeId');
 
-  Future<AirmiusJson> createChallenge(AirmiusJson body) =>
-      _json('POST', '/api/v1/challenges', body: body);
+  Future<AirmiusJson> createChallenge(
+    AirmiusJson body, {
+    String? idempotencyKey,
+  }) => _json(
+    'POST',
+    '/api/v1/challenges',
+    body: body,
+    headers: {'Idempotency-Key': ?idempotencyKey},
+  );
 
   Future<AirmiusJson> updateChallenge(int challengeId, AirmiusJson body) =>
       _json('PUT', '/api/v1/challenges/$challengeId', body: body);
@@ -2695,12 +2835,16 @@ class AirmiusApiClient {
   Future<AirmiusJson> challengeComments(int challengeId) =>
       _json('GET', '/api/v1/challenges/$challengeId/comments');
 
-  Future<AirmiusJson> addChallengeComment(int challengeId, String content) =>
-      _json(
-        'POST',
-        '/api/v1/challenges/$challengeId/comments',
-        body: {'content': content.trim()},
-      );
+  Future<AirmiusJson> addChallengeComment(
+    int challengeId,
+    String content, {
+    String? idempotencyKey,
+  }) => _json(
+    'POST',
+    '/api/v1/challenges/$challengeId/comments',
+    headers: {'Idempotency-Key': ?idempotencyKey},
+    body: {'content': content.trim()},
+  );
 
   Future<AirmiusJson> cancelChallenge(int challengeId) =>
       _json('POST', '/api/v1/challenges/$challengeId/cancel');
@@ -2750,18 +2894,25 @@ class AirmiusApiClient {
 
   Future<AirmiusJson> sendConversationMessage(
     int conversationId,
-    String message,
-  ) => _json(
+    String message, {
+    String? clientId,
+  }) => _json(
     'POST',
     '/api/v1/chat/conversations/$conversationId/messages',
-    body: {'message': message},
+    body: {'message': message, 'client_id': ?clientId},
   );
 
   Future<AirmiusJson> sendScheduledMessageNow(int messageId) =>
       _json('POST', '/api/v1/chat/messages/$messageId/send-now');
 
-  Future<AirmiusJson> markConversationRead(int conversationId) =>
-      _json('POST', '/api/v1/chat/conversations/$conversationId/read');
+  Future<AirmiusJson> markConversationRead(
+    int conversationId, {
+    required int throughMessageId,
+  }) => _json(
+    'POST',
+    '/api/v1/chat/conversations/$conversationId/read',
+    body: {'through_message_id': throughMessageId},
+  );
 
   Future<AirmiusJson> sendConversationTyping(int conversationId, bool typing) =>
       _json(
@@ -2864,8 +3015,12 @@ class AirmiusApiClient {
   Future<AirmiusJson> hideMessage(int messageId) =>
       _json('DELETE', '/api/v1/chat/messages/$messageId/hide');
 
-  Future<AirmiusJson> deleteMessage(int messageId) =>
-      _json('DELETE', '/api/v1/chat/messages/$messageId');
+  Future<AirmiusJson> deleteMessage(int messageId, {bool scheduledOnly = false}) =>
+      _json(
+        'DELETE',
+        '/api/v1/chat/messages/$messageId',
+        query: scheduledOnly ? const {'scheduled_only': '1'} : const {},
+      );
 
   Future<AirmiusJson> feed({int page = 1, int perPage = 20}) => _json(
     'GET',
@@ -3143,10 +3298,14 @@ class AirmiusApiClient {
     },
   );
 
-  Future<AirmiusJson> respondToEvent(int eventId, String status) => _json(
+  Future<AirmiusJson> respondToEvent(
+    int eventId,
+    String status, {
+    String? reason,
+  }) => _json(
     'POST',
     '/api/v1/events/$eventId/participation',
-    body: {'status': status},
+    body: {'status': status, 'response_reason': ?reason},
   );
 
   Future<AirmiusJson> leaveEvent(int eventId) =>
@@ -3171,8 +3330,14 @@ class AirmiusApiClient {
   Future<AirmiusJson> closeEventDecision(int eventId, int decisionId) =>
       _json('POST', '/api/v1/events/$eventId/decisions/$decisionId/close');
 
-  Future<AirmiusJson> trainerCockpit({String period = 'week', Map<String, String> filters = const {}}) =>
-      _json('GET', '/api/v1/trainer-cockpit', query: {...filters, 'period': period});
+  Future<AirmiusJson> trainerCockpit({
+    String period = 'week',
+    Map<String, String> filters = const {},
+  }) => _json(
+    'GET',
+    '/api/v1/trainer-cockpit',
+    query: {...filters, 'period': period},
+  );
 
   Future<AirmiusJson> trainingPlanEvaluation(Map<String, String> filters) =>
       _json('GET', '/api/v1/trainer-cockpit/plan-evaluation', query: filters);
@@ -3394,8 +3559,8 @@ class AirmiusApiClient {
     body: {'training_plan_id': trainingPlanId},
   );
 
-  Future<AirmiusJson> nutrition({required String date}) =>
-      _json('GET', '/api/v1/nutrition', query: {'date': date});
+  Future<AirmiusJson> nutrition({String? date}) =>
+      _json('GET', '/api/v1/nutrition', query: {'date': ?date});
 
   Future<AirmiusJson> updateNutritionGoal(AirmiusJson body) =>
       _json('PATCH', '/api/v1/nutrition/goal', body: body);
@@ -3422,12 +3587,14 @@ class AirmiusApiClient {
     required String date,
     required int amountMl,
     String? title,
+    String? submissionId,
   }) => _json(
     'POST',
     '/api/v1/nutrition/water',
     body: {
       'eaten_on': date,
       'amount_ml': amountMl,
+      'submission_id': ?submissionId,
       if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
     },
   );
@@ -3505,6 +3672,52 @@ class AirmiusApiClient {
   Future<AirmiusJson> sportCvForUser(int userId) =>
       _json('GET', '/api/v1/users/$userId/sport-cv');
 
+  Future<AirmiusJson> profileFeedback(int userId, {int page = 1}) => _json(
+    'GET',
+    '/api/v1/users/$userId/profile-feedback',
+    query: {'page': '$page'},
+  );
+
+  Future<AirmiusJson> recommendProfile(
+    int userId, {
+    required String relationship,
+    required String body,
+    required String idempotencyKey,
+  }) => _json(
+    'POST',
+    '/api/v1/users/$userId/recommendations',
+    body: {'relationship': relationship, 'body': body.trim()},
+    headers: {'Idempotency-Key': idempotencyKey},
+  );
+
+  Future<AirmiusJson> endorseProfileSkill(
+    int userId,
+    int skillId, {
+    required String relationship,
+    required String level,
+    required String comment,
+  }) => _json(
+    'POST',
+    '/api/v1/users/$userId/skills/$skillId/endorse',
+    body: {
+      'relationship': relationship,
+      'level': level,
+      'comment': comment.trim(),
+    },
+  );
+
+  Future<AirmiusJson> decideProfileRecommendation(
+    int recommendationId, {
+    required bool approve,
+  }) {
+    return _json(
+      'PUT',
+      approve
+          ? '/api/v1/profile/recommendations/$recommendationId/approve'
+          : '/api/v1/profile/recommendations/$recommendationId/reject',
+    );
+  }
+
   Future<AirmiusJson> followUser(int userId) =>
       _json('POST', '/api/v1/users/$userId/follow');
 
@@ -3536,6 +3749,21 @@ class AirmiusApiClient {
       _json('DELETE', '/api/v1/sport-places/$placeId');
 
   Future<AirmiusJson> friends() => _json('GET', '/api/v1/friends');
+
+  Future<AirmiusJson> chatContactChoices({
+    required int page,
+    String search = '',
+    int? conversationId,
+  }) => _json(
+    'GET',
+    '/api/v1/friends',
+    query: {
+      'choices': 'chat',
+      'page': '$page',
+      if (search.isNotEmpty) 'q': search,
+      if (conversationId != null) 'conversation_id': '$conversationId',
+    },
+  );
 
   /// Returns the authenticated user's maturity and onboarding overview.
   ///
@@ -3632,7 +3860,7 @@ class AirmiusApiClient {
   }) => _json(
     'POST',
     '/api/v1/learning/courses/$courseId/quizzes/$quizId/attempts',
-    body: {'answers': answers, if (revision != null) 'quiz_revision': revision},
+    body: {'answers': answers, 'quiz_revision': ?revision},
   );
 
   Future<AirmiusJson> submitLearningAssignment(
@@ -3646,8 +3874,8 @@ class AirmiusApiClient {
     'POST',
     '/api/v1/learning/courses/$courseId/assignments/$assignmentId/submissions',
     body: {
-      if (answers != null) 'answers': answers,
-      if (revision != null) 'assignment_revision': revision,
+      'answers': ?answers,
+      'assignment_revision': ?revision,
       if (body != null && body.trim().isNotEmpty) 'body': body.trim(),
       if (attachmentUrl != null && attachmentUrl.trim().isNotEmpty)
         'attachment_url': attachmentUrl.trim(),
@@ -3921,9 +4149,9 @@ class AirmiusApiClient {
       'placement': placement,
       if (excludePosts.isNotEmpty) 'exclude_posts': excludePosts.join(','),
       if (token != null) 'defer_impression': '1',
-      if (feedSession != null) 'feed_session': feedSession,
+      'feed_session': ?feedSession,
     },
-    headers: {if (device != null) 'X-Airmius-Ad-Device': device},
+    headers: {'X-Airmius-Ad-Device': ?device},
   );
 
   Future<AirmiusJson> confirmAdImpression(String deliveryToken) =>
@@ -3933,6 +4161,7 @@ class AirmiusApiClient {
       _json('POST', '/api/v1/ads/click', body: {'token': deliveryToken});
 
   Future<AirmiusJson> publicRecruitingJobs({
+    int? clubId,
     String? query,
     String? type,
     String? sportType,
@@ -3943,6 +4172,7 @@ class AirmiusApiClient {
     'GET',
     '/api/v1/public/recruiting/jobs',
     query: {
+      if (clubId != null) 'club_id': '$clubId',
       'page': '$page',
       if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
       if (type != null && type.trim().isNotEmpty) 'type': type.trim(),
@@ -3952,6 +4182,11 @@ class AirmiusApiClient {
         'address': address.trim(),
       if (sort != null && sort.trim().isNotEmpty) 'sort': sort.trim(),
     },
+  );
+
+  Future<AirmiusJson> withdrawRecruitingInterest(int applicationId) => _json(
+    'DELETE',
+    '/api/v1/public/recruiting/jobs/applications/$applicationId',
   );
 
   Future<AirmiusJson> submitPublicRecruitingInterest(
@@ -3981,10 +4216,13 @@ class AirmiusApiClient {
     },
   );
 
-  Future<AirmiusJson> sponsorWorkspace({int? sponsorId}) => _json(
+  Future<AirmiusJson> sponsorWorkspace({int? sponsorId, int? partnershipId}) => _json(
     'GET',
     '/api/v1/sponsor-workspace',
-    query: {if (sponsorId != null) 'sponsor_id': '$sponsorId'},
+    query: {
+      if (sponsorId != null) 'sponsor_id': '$sponsorId',
+      if (partnershipId != null) 'partnership_id': '$partnershipId',
+    },
   );
 
   Future<AirmiusJson> updateSponsorWorkspaceProfile(
@@ -4287,15 +4525,35 @@ class AirmiusApiClient {
   Future<AirmiusJson> deleteEditorialCategory(int categoryId) =>
       _json('DELETE', '/api/v1/editorial/categories/$categoryId');
 
-  Future<AirmiusJson> sponsorManagement({int? sponsorId, int? partnershipId}) =>
-      _json(
-        'GET',
-        '/api/v1/sponsor-management',
-        query: {
-          if (sponsorId != null) 'sponsor_id': sponsorId.toString(),
-          if (partnershipId != null) 'partnership_id': partnershipId.toString(),
-        },
-      );
+  Future<AirmiusJson> sponsorManagement({
+    int? sponsorId,
+    int? partnershipId,
+    int? page,
+    int? partnershipsPage,
+    int? clubsPage,
+    String search = '',
+    String scope = 'all',
+    String partnershipSearch = '',
+    String clubSearch = '',
+    bool clubPicker = false,
+  }) => _json(
+    'GET',
+    '/api/v1/sponsor-management',
+    query: {
+      if (sponsorId != null) 'sponsor_id': sponsorId.toString(),
+      if (partnershipId != null) 'partnership_id': partnershipId.toString(),
+      if (page != null) 'page': page.toString(),
+      if (partnershipsPage != null)
+        'partnerships_page': partnershipsPage.toString(),
+      if (clubsPage != null) 'clubs_page': clubsPage.toString(),
+      if (search.trim().isNotEmpty) 'q': search.trim(),
+      if (scope != 'all') 'scope': scope,
+      if (partnershipSearch.trim().isNotEmpty)
+        'partnership_query': partnershipSearch.trim(),
+      if (clubSearch.trim().isNotEmpty) 'club_query': clubSearch.trim(),
+      if (clubPicker) 'club_picker': '1',
+    },
+  );
 
   Future<AirmiusJson> sponsorInquiries({int? sponsorId}) => _json(
     'GET',
@@ -4404,7 +4662,7 @@ class AirmiusApiClient {
     'POST',
     '/api/v1/rides/$rideId/join',
     body: {
-      if (priceVersion != null) 'price_version': priceVersion,
+      'price_version': ?priceVersion,
       'price_acknowledged': priceAcknowledged,
       if (message != null && message.trim().isNotEmpty)
         'message': message.trim(),
@@ -4545,7 +4803,7 @@ class AirmiusApiClient {
   }) => _json(
     'PATCH',
     '/api/v1/commerce/seller/products/$productId/shipments/$itemId',
-    body: {...body, if (clubId != null) 'club_id': clubId},
+    body: {...body, 'club_id': ?clubId},
   );
 
   Future<AirmiusJson> commerceProductLogistics(int productId, {int? clubId}) =>
@@ -4562,7 +4820,7 @@ class AirmiusApiClient {
   }) => _json(
     'PUT',
     '/api/v1/commerce/seller/products/$productId/logistics',
-    body: {...body, if (clubId != null) 'club_id': clubId},
+    body: {...body, 'club_id': ?clubId},
   );
 
   Future<AirmiusJson> commerceCart({
@@ -4619,18 +4877,27 @@ class AirmiusApiClient {
   Future<AirmiusJson> removeCommerceCartItem(int itemId) =>
       _json('DELETE', '/api/v1/commerce/cart/items/$itemId');
 
-  Future<AirmiusJson> checkoutCommerceCart(AirmiusJson body) =>
-      _json('POST', '/api/v1/commerce/cart/checkout', body: body);
+  Future<AirmiusJson> checkoutCommerceCart(
+    AirmiusJson body, {
+    String? idempotencyKey,
+  }) => _json(
+    'POST',
+    '/api/v1/commerce/cart/checkout',
+    body: body,
+    headers: {'Idempotency-Key': ?idempotencyKey},
+  );
 
   Future<AirmiusJson> commerceTeamBulkOrders({
     int page = 1,
     int perPage = 50,
     int? clubId,
     int? teamId,
+    String? choices,
   }) => _json(
     'GET',
     '/api/v1/commerce/team-bulk-orders',
     query: {
+      'choices': ?choices,
       'page': '$page',
       'per_page': '$perPage',
       if (clubId != null) 'club_id': '$clubId',
@@ -4709,14 +4976,23 @@ class AirmiusApiClient {
     },
   );
 
-  Future<AirmiusJson> commerceSellerDashboard({int? sponsorId, int? clubId}) =>
-      _json(
-        'GET',
-        clubId == null
-            ? '/api/v1/commerce/seller'
-            : '/api/v1/clubs/$clubId/shop',
-        query: {if (sponsorId != null) 'sponsor_id': '$sponsorId'},
-      );
+  Future<AirmiusJson> commerceSellerDashboard({
+    int? sponsorId,
+    int? clubId,
+    int? productsPage,
+    int? productsPerPage,
+  }) => _json(
+    'GET',
+    clubId == null
+        ? '/api/v1/commerce/seller'
+        : '/api/v1/clubs/$clubId/shop',
+    query: {
+      if (sponsorId != null) 'sponsor_id': '$sponsorId',
+      if (clubId == null && productsPage != null) 'products_page': '$productsPage',
+      if (clubId == null && productsPerPage != null)
+        'products_per_page': '$productsPerPage',
+    },
+  );
 
   Future<AirmiusJson> submitClubBankAccount(
     int clubId,
@@ -4798,7 +5074,7 @@ class AirmiusApiClient {
   }) => _json(
     'PATCH',
     '/api/v1/commerce/seller/products/$productId/status',
-    body: {'status': status, if (clubId != null) 'club_id': clubId},
+    body: {'status': status, 'club_id': ?clubId},
   );
 
   Future<AirmiusJson> deleteCommerceSellerProduct(
@@ -4859,6 +5135,12 @@ class AirmiusApiClient {
   Future<AirmiusJson> updateWebsiteProject(int id, AirmiusJson body) =>
       _json('PATCH', '/api/v1/commerce/website-requests/$id', body: body);
 
+  Future<AirmiusJson> removeWebsiteDraftAttachment(int id, int attachmentId) =>
+      _json(
+        'DELETE',
+        '/api/v1/commerce/website-requests/$id/draft-attachments/$attachmentId',
+      );
+
   Future<AirmiusJson> withdrawWebsiteProject(int id) =>
       _json('POST', '/api/v1/commerce/website-requests/$id/withdraw');
 
@@ -4892,22 +5174,38 @@ class AirmiusApiClient {
   Future<AirmiusJson> supportTicket(int ticketId) =>
       _json('GET', '/api/v1/support/tickets/$ticketId');
 
-  Future<AirmiusJson> replySupportTicket(int ticketId, String body) => _json(
+  Future<AirmiusJson> replySupportTicket(
+    int ticketId,
+    String body, {
+    String? submissionId,
+  }) => _json(
     'POST',
     '/api/v1/support/tickets/$ticketId/messages',
-    body: {'body': body},
+    body: {'body': body, 'submission_id': ?submissionId},
   );
 
   Future<AirmiusJson> adminSupportTickets({
+    String? query,
     String? status,
     String? priority,
+    String? category,
+    int? clubId,
     String inbox = 'general',
     bool overdue = false,
+    int? page,
+    int? tenantPage,
   }) => _json(
     'GET',
     '/api/v1/admin/support/tickets',
     query: {
       'inbox': inbox,
+      if (tenantPage != null) 'tenant_page': tenantPage.toString(),
+      if (tenantPage != null) 'tenant_per_page': '25',
+      if (query != null && query.trim().isNotEmpty) 'query': query.trim(),
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (clubId != null) 'club_id': '$clubId',
+      if (page != null) 'page': page.toString(),
+      if (page != null) 'per_page': '25',
       if (status != null && status.isNotEmpty) 'status': status,
       if (priority != null && priority.isNotEmpty) 'priority': priority,
       if (overdue) 'overdue': '1',
@@ -4947,10 +5245,17 @@ class AirmiusApiClient {
     String search = '',
     String status = 'all',
     String inactiveStage = 'all',
+    int? warningsPage,
+    String warningsCategory = 'all',
   }) => _json(
     'GET',
     '/api/v1/admin/members',
     query: {
+      if (warningsPage != null) ...{
+        'warnings_page': '$warningsPage',
+        'warnings_category': warningsCategory,
+        'warnings_q': search,
+      },
       'page': '$page',
       'inactive_page': '$page',
       'search': search,
@@ -5017,19 +5322,21 @@ class AirmiusApiClient {
   Future<AirmiusJson> resignTrainer({int? teamId}) => _json(
     'POST',
     '/api/v1/trainer-resignation',
-    body: {'confirmed': true, if (teamId != null) 'team_id': teamId},
+    body: {'confirmed': true, 'team_id': ?teamId},
   );
 
   Future<AirmiusJson> adminTrainerApplications({
     int? applicationId,
     int page = 1,
     String? status,
+    String? query,
   }) => _json(
     'GET',
     '/api/v1/admin/trainer-applications',
     query: {
       'page': '$page',
       'status': ?status,
+      if (query != null && query.trim().isNotEmpty) 'query': query.trim(),
       if (applicationId != null) 'application_id': '$applicationId',
     },
   );
@@ -5045,12 +5352,19 @@ class AirmiusApiClient {
   );
 
   Future<AirmiusJson> adminSponsorApplications({
+    int? applicationId,
     int page = 1,
     String? status,
+    String? query,
   }) => _json(
     'GET',
     '/api/v1/admin/sponsor-applications',
-    query: {'page': '$page', 'status': ?status},
+    query: {
+      'page': '$page',
+      'status': ?status,
+      if (query != null && query.trim().isNotEmpty) 'query': query.trim(),
+      if (applicationId != null) 'application_id': '$applicationId',
+    },
   );
 
   Future<AirmiusJson> adminReviewSponsor(
@@ -5155,6 +5469,35 @@ class AirmiusApiClient {
     '/api/v1/admin/platform/gamification-rules/$ruleId',
     body: body,
   );
+
+  Future<AirmiusJson> adminCommerceLocations({
+    Map<String, String> query = const {},
+  }) => _json('GET', '/api/v1/admin/commerce/locations', query: query);
+
+  Future<AirmiusJson> adminCommerceAdReport({
+    Map<String, String> query = const {},
+  }) => _json('GET', '/api/v1/admin/commerce/ad-report', query: query);
+
+  Future<AirmiusJson> adminCommerceOssReport() =>
+      _json('GET', '/api/v1/admin/commerce/oss-report');
+
+  Future<AirmiusJson> adminClubPayouts({
+    Map<String, String> query = const {},
+  }) => _json('GET', '/api/v1/admin/commerce/club-payouts', query: query);
+
+  Future<AirmiusJson> reviewClubPayoutAccount(int accountId, AirmiusJson data) =>
+      _json(
+        'PUT',
+        '/api/v1/admin/commerce/club-payouts/accounts/$accountId',
+        body: data,
+      );
+
+  Future<AirmiusJson> transferClubPayoutItem(int itemId, AirmiusJson data) =>
+      _json(
+        'POST',
+        '/api/v1/admin/commerce/club-payouts/items/$itemId',
+        body: data,
+      );
 
   Future<AirmiusJson> adminCommerceCatalog({
     Map<String, String> query = const {},
@@ -5411,7 +5754,11 @@ class AirmiusApiClient {
   Future<AirmiusJson> adminBackofficeDashboard({
     Map<String, int> pages = const {},
     String userSubscriptionsQuery = '',
+    String userSubscriptionsStatus = '',
+    String pendingTransfersQuery = '',
     String clubSubscriptionsQuery = '',
+    String subscriptionInvoicesQuery = '',
+    String subscriptionInvoicesStatus = '',
     int contractsPage = 1,
     String contractsStatus = 'all',
     String contractsCategory = 'all',
@@ -5420,6 +5767,7 @@ class AirmiusApiClient {
     'GET',
     '/api/v1/admin/backoffice',
     query: {
+      'include_directory': '0',
       for (final list in [
         'user_subscriptions',
         'club_subscriptions',
@@ -5432,8 +5780,16 @@ class AirmiusApiClient {
           (list == 'invoices' ? 'page' : '${list}_page'): '${pages[list]}',
       if (userSubscriptionsQuery.trim().isNotEmpty)
         'user_subscriptions_q': userSubscriptionsQuery.trim(),
+      if (userSubscriptionsStatus.isNotEmpty)
+        'user_subscriptions_status': userSubscriptionsStatus,
+      if (pendingTransfersQuery.trim().isNotEmpty)
+        'pending_transfers_q': pendingTransfersQuery.trim(),
       if (clubSubscriptionsQuery.trim().isNotEmpty)
         'club_subscriptions_q': clubSubscriptionsQuery.trim(),
+      if (subscriptionInvoicesQuery.trim().isNotEmpty)
+        'subscription_invoices_q': subscriptionInvoicesQuery.trim(),
+      if (subscriptionInvoicesStatus.isNotEmpty)
+        'subscription_invoices_status': subscriptionInvoicesStatus,
       'contracts_page': '$contractsPage',
       'contracts_status': contractsStatus,
       'contracts_category': contractsCategory,
@@ -5446,10 +5802,18 @@ class AirmiusApiClient {
     String kind, {
     String query = '',
     int page = 1,
+    int? clubId,
+    int? userId,
   }) => _json(
     'GET',
     '/api/v1/admin/backoffice',
-    query: {'lookup': kind, 'q': query.trim(), 'page': '$page'},
+    query: {
+      'lookup': kind,
+      'q': query.trim(),
+      'page': '$page',
+      if (clubId != null) 'club_id': '$clubId',
+      if (userId != null) 'user_id': '$userId',
+    },
   );
 
   Future<AirmiusJson> adminBackofficeDocument(String type, int id) => _json(
@@ -5557,8 +5921,18 @@ class AirmiusApiClient {
   Future<AirmiusJson> adminDeleteContract(int contractId) =>
       _json('DELETE', '/api/v1/admin/backoffice/contracts/$contractId');
 
-  Future<AirmiusJson> adminOutfitDashboard() =>
-      _json('GET', '/api/v1/admin/outfits');
+  Future<AirmiusJson> adminOutfitDashboard({
+    int? subscriptionsPage,
+    int? deliveriesPage,
+  }) => _json(
+    'GET',
+    '/api/v1/admin/outfits',
+    query: {
+      if (subscriptionsPage != null || deliveriesPage != null) 'per_page': '25',
+      if (subscriptionsPage != null) 'subscriptions_page': '$subscriptionsPage',
+      if (deliveriesPage != null) 'deliveries_page': '$deliveriesPage',
+    },
+  );
 
   Future<AirmiusJson> adminCreateOutfitPlan(AirmiusJson body) =>
       _json('POST', '/api/v1/admin/outfits/plans', body: body);
@@ -5657,15 +6031,34 @@ class AirmiusApiClient {
     body: {'confirmation': 'delete'},
   );
 
-  Future<AirmiusJson> adminMailDashboard({String? status, String? type}) =>
-      _json(
-        'GET',
-        '/api/v1/admin/mail',
-        query: {
-          if (status != null && status.isNotEmpty) 'status': status,
-          if (type != null && type.isNotEmpty) 'type': type,
-        },
-      );
+  Future<AirmiusJson> adminMailDashboard({
+    String? status,
+    String? type,
+    int? page,
+    String? auditCategory,
+    String? queueName,
+    int? auditPage,
+    int? jobsPage,
+    int? groupsPage,
+    int? failuresPage,
+  }) => _json(
+    'GET',
+    '/api/v1/admin/mail',
+    query: {
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (type != null && type.isNotEmpty) 'type': type,
+      if (page != null) 'page': '$page',
+      if (page != null) 'per_page': '20',
+      if (auditCategory != null && auditCategory.isNotEmpty)
+        'audit_category': auditCategory,
+      if (queueName != null && queueName.isNotEmpty) 'queue_name': queueName,
+      if (auditPage != null && auditPage > 1) 'audit_page': '$auditPage',
+      if (jobsPage != null && jobsPage > 1) 'jobs_page': '$jobsPage',
+      if (groupsPage != null && groupsPage > 1) 'groups_page': '$groupsPage',
+      if (failuresPage != null && failuresPage > 1)
+        'failures_page': '$failuresPage',
+    },
+  );
 
   Future<AirmiusJson> adminUpdateMailPreferences(AirmiusJson body) =>
       _json('PUT', '/api/v1/admin/mail/preferences', body: body);
@@ -5743,7 +6136,11 @@ class AirmiusApiClient {
   Future<AirmiusJson> updateSettings(AirmiusJson body) =>
       _json('PATCH', '/api/v1/settings', body: body);
 
-  Future<AirmiusJson> privacyExport() => _json('GET', '/api/v1/privacy/export');
+  Future<AirmiusJson> privacyExport({bool includeNutrition = false}) => _json(
+    'GET',
+    '/api/v1/privacy/export',
+    query: {if (includeNutrition) 'include_nutrition': '1'},
+  );
 
   Future<AirmiusJson> correctPrivacy(AirmiusJson body) =>
       _json('PATCH', '/api/v1/privacy/correction', body: body);
@@ -5789,6 +6186,7 @@ class AirmiusApiClient {
     required String billingInterval,
     required bool acceptedTerms,
     int? clubId,
+    String? couponCode,
   }) => _json(
     'POST',
     '/api/v1/subscription-plans/$planId/checkout',
@@ -5797,6 +6195,8 @@ class AirmiusApiClient {
       'billing_interval': billingInterval,
       'accepted_terms': acceptedTerms,
       'club_id': ?clubId,
+      if (couponCode != null && couponCode.trim().isNotEmpty)
+        'coupon_code': couponCode.trim(),
     },
   );
 
@@ -5896,8 +6296,9 @@ class AirmiusApiClient {
       }
       // Signed AI previews must be returned verbatim, including nested paths.
       if (path == '/api/v1/training/ai/plans/preview' ||
-          path.startsWith('/api/v1/training/ai/generations/'))
+          path.startsWith('/api/v1/training/ai/generations/')) {
         return response.json;
+      }
       return _normalizeMediaUrls(response.json) as AirmiusJson;
     } catch (error) {
       if (error is AirmiusApiException) rethrow;
@@ -6075,10 +6476,7 @@ class AirmiusApiException implements Exception {
       // Keep the plain text fallback below for non-JSON server responses.
     }
 
-    if (trimmed.length <= 180 && !trimmed.startsWith('<')) {
-      return _safeServerMessage(trimmed) ?? 'Serverfehler ($statusCode).';
-    }
-    return 'Serverfehler ($statusCode).';
+    return _safeServerMessage(trimmed) ?? 'Serverfehler ($statusCode).';
   }
 
   /// Do not surface framework diagnostics, SQL fragments or filesystem paths
@@ -6086,10 +6484,19 @@ class AirmiusApiException implements Exception {
   /// debug responses fall back to a generic status-only message.
   String? _safeServerMessage(String value) {
     final trimmed = value.trim();
-    if (trimmed.isEmpty || trimmed.length > 180 || trimmed.startsWith('<')) {
+    if (trimmed.isEmpty ||
+        trimmed.length > 180 ||
+        const ['<', '{', '[', '"'].any(trimmed.startsWith)) {
       return null;
     }
     final lower = trimmed.toLowerCase();
+    // Error payloads can contain signed links, authorization headers and
+    // private search terms embedded in transport diagnostics.
+    if (RegExp(
+      r'(https?://|/shared-files/|/api/v1/|\bbearer\s+|\bbasic\s+[a-z0-9+/]+=*|(?:token|secret|password|signature|session[_-]?id|api[_-]?key|authorization|cookie)\s*[:=])',
+    ).hasMatch(lower)) {
+      return null;
+    }
     final looksTechnical = RegExp(
       r'(sqlstate|stack\s*trace|traceback|fatal\s+error|\bexception\b|vendor[/\\]|\bat\s+[/\\]|select\s+.+\s+from|insert\s+into|update\s+.+\s+set|delete\s+from)',
     ).hasMatch(lower);
@@ -6097,5 +6504,5 @@ class AirmiusApiException implements Exception {
   }
 
   @override
-  String toString() => 'AirmiusApiException($statusCode, $path): $body';
+  String toString() => 'AirmiusApiException($statusCode)';
 }

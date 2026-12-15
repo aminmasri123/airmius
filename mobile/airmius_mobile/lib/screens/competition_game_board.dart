@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../core/airmius_api_client.dart';
+import '../core/airmius_l10n.dart';
 import 'planning_widgets.dart';
 
-class CompetitionGameBoardScreen extends StatefulWidget {
+class CompetitionGameBoardScreen extends StatelessWidget {
   const CompetitionGameBoardScreen({
     super.key,
     required this.client,
@@ -12,25 +14,49 @@ class CompetitionGameBoardScreen extends StatefulWidget {
   final int competitionId;
 
   @override
-  State<CompetitionGameBoardScreen> createState() =>
-      _CompetitionGameBoardScreenState();
+  Widget build(BuildContext context) => _CompetitionGameBoard(
+    // Keep in-flight requests and unsaved fields bound to the original team.
+    key: ValueKey((client, competitionId)),
+    client: client,
+    competitionId: competitionId,
+  );
 }
 
-class _CompetitionGameBoardScreenState
-    extends State<CompetitionGameBoardScreen> {
+class _CompetitionGameBoard extends StatefulWidget {
+  const _CompetitionGameBoard({
+    super.key,
+    required this.client,
+    required this.competitionId,
+  });
+  final AirmiusApiClient client;
+  final int competitionId;
+
+  @override
+  State<_CompetitionGameBoard> createState() => _CompetitionGameBoardState();
+}
+
+class _CompetitionGameBoardState extends State<_CompetitionGameBoard> {
   AirmiusJson data = {};
   int? selectedGameId, selectedPlayerId;
   List<AirmiusJson> entries = [];
-  bool busy = false;
+  bool saving = false;
+  bool get busy => saving || loading;
+  bool loading = false;
   String? error;
+  String? saveError;
 
   String t(String key) => planningText(context, key);
   List<AirmiusJson> get games => planningRows(data['games']);
   AirmiusJson? get game =>
       games.where((row) => row['id'] == selectedGameId).firstOrNull;
   List<AirmiusJson> get roster => planningRows(data['roster_entries']);
-  bool get canEdit =>
+  bool get canEditGames =>
       data['can_edit'] == true && ['planned', 'open'].contains(data['status']);
+  bool get canEdit {
+    final lineup = game?['lineup'];
+    return canEditGames && (lineup == null || lineup['status'] == 'draft');
+  }
+
   int get maxStarters => data['sport_type'] == 'basketball' ? 5 : 11;
   int get starters => entries.where((e) => e['role'] == 'starter').length;
 
@@ -40,7 +66,9 @@ class _CompetitionGameBoardScreenState
     reload();
   }
 
-  Future<void> reload() async {
+  Future<void> reload({int? preferredGameId}) async {
+    if (loading) return;
+    setState(() => loading = true);
     try {
       final loaded = planningData(
         await widget.client.planningCompetition(widget.competitionId),
@@ -48,18 +76,37 @@ class _CompetitionGameBoardScreenState
       if (!mounted) return;
       setState(() {
         data = loaded;
-        error = null;
+        selectedGameId = preferredGameId ?? selectedGameId;
         if (!games.any((row) => row['id'] == selectedGameId)) {
           selectedGameId = games.isEmpty ? null : games.last['id'] as int;
         }
         selectGame(selectedGameId);
       });
     } catch (e) {
-      if (mounted) setState(() => error = planningError(context, e));
+      if (mounted) showFailure(e);
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
   }
 
+  void showFailure(Object failure) {
+    setState(() {
+      if (failure is AirmiusApiException &&
+          [401, 403, 404].contains(failure.statusCode)) {
+        data = {};
+        selectGame(null);
+      }
+      if (saving && !loading && selectedGameId != null) {
+        saveError = planningError(context, failure);
+      } else {
+        error = planningError(context, failure);
+      }
+    });
+  }
+
   void selectGame(int? id) {
+    error = null;
+    saveError = null;
     selectedGameId = id;
     selectedPlayerId = null;
     final row = games.where((item) => item['id'] == id).firstOrNull;
@@ -79,6 +126,7 @@ class _CompetitionGameBoardScreenState
   }
 
   Future<void> editGame([AirmiusJson? current]) async {
+    int? createdId;
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -92,29 +140,39 @@ class _CompetitionGameBoardScreenState
             f.text('opponent', required: true, max: 120),
             f.date('scheduled_at', time: true, required: false),
           ],
-          save: (v) {
+          save: (v) async {
             final body = <String, dynamic>{
               'opponent': v['opponent'],
               'scheduled_at': planningDate(
                 v['scheduled_at'],
               )?.toUtc().toIso8601String(),
             };
-            return current == null
-                ? widget.client.addPlanningGame(widget.competitionId, body)
-                : widget.client.updatePlanningGame(
-                    widget.competitionId,
-                    current['id'] as int,
-                    body,
-                  );
+            if (current == null) {
+              final response = await widget.client.addPlanningGame(
+                widget.competitionId,
+                body,
+              );
+              createdId = planningId(planningData(response)["id"]);
+              return response;
+            }
+            return widget.client.updatePlanningGame(
+              widget.competitionId,
+              current['id'] as int,
+              body,
+            );
           },
         ),
       ),
     );
-    if (changed == true && mounted) await reload();
+    if (changed == true && mounted) await reload(preferredGameId: createdId);
   }
 
   void addPlayer(int id) {
-    if (entries.any((e) => e['competition_roster_entry_id'] == id)) return;
+    if (busy ||
+        !canEdit ||
+        entries.any((e) => e['competition_roster_entry_id'] == id)) {
+      return;
+    }
     setState(() {
       entries.add({
         'competition_roster_entry_id': id,
@@ -129,7 +187,9 @@ class _CompetitionGameBoardScreenState
   }
 
   void place(AirmiusJson entry, double x, double y) {
-    if (!canEdit || entry['role'] != 'starter' && starters >= maxStarters) {
+    if (busy ||
+        !canEdit ||
+        entry['role'] != 'starter' && starters >= maxStarters) {
       return;
     }
     setState(() {
@@ -145,32 +205,43 @@ class _CompetitionGameBoardScreenState
 
   Future<void> save() async {
     if (busy || !canEdit) return;
-    final numbers = entries
-        .map((e) => '${int.tryParse('${e['shirt_number']}') ?? -1}')
-        .toList();
-    if (entries.isEmpty ||
-        entries.any(
-          (e) => !RegExp(r'^[0-9]{1,3}$').hasMatch('${e['shirt_number']}'),
-        ) ||
-        numbers.toSet().length != numbers.length) {
-      setState(() => error = '${t('shirt_number')}: ${t('invalidNumber')}');
+    final numbers = entries.map((e) => '${e['shirt_number']}').toList();
+    if (numbers.isEmpty || !numbers.every(RegExp(r'^[0-9]{1,3}$').hasMatch)) {
+      setState(
+        () => saveError = '${t('shirt_number')}: ${t('invalidNumber')} (0–999)',
+      );
+      return;
+    }
+    if (numbers.map(int.parse).toSet().length != numbers.length) {
+      final message = switch (AirmiusScope.of(context).language) {
+        AirmiusLanguage.de =>
+          'Jede Trikotnummer darf pro Spiel nur einmal vorkommen.',
+        AirmiusLanguage.en => 'Shirt numbers must be unique in this game.',
+        AirmiusLanguage.fr =>
+          'Chaque numéro de maillot doit être unique pour ce match.',
+        AirmiusLanguage.ar => 'يجب عدم تكرار أرقام القمصان في هذه المباراة.',
+      };
+      setState(() => saveError = message);
       return;
     }
     setState(() {
-      busy = true;
+      saving = true;
       error = null;
+      saveError = null;
     });
     try {
-      await widget.client.savePlanningGameLineup(
+      final response = await widget.client.savePlanningGameLineup(
         widget.competitionId,
         selectedGameId!,
         {'entries': entries},
       );
+      if (!mounted) return;
+      planningData(response);
       await reload();
     } catch (e) {
-      if (mounted) setState(() => error = planningError(context, e));
+      if (mounted) showFailure(e);
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) setState(() => saving = false);
     }
   }
 
@@ -192,7 +263,7 @@ class _CompetitionGameBoardScreenState
             onPressed: busy ? null : reload,
             icon: const Icon(Icons.refresh),
           ),
-          if (canEdit)
+          if (canEditGames)
             IconButton(
               tooltip: t('new'),
               onPressed: busy ? null : editGame,
@@ -205,7 +276,7 @@ class _CompetitionGameBoardScreenState
         children: [
           if (error != null) PlanningError(error!),
           if (busy) const LinearProgressIndicator(),
-          if (games.isEmpty) Text(t('empty')),
+          if (!loading && error == null && games.isEmpty) Text(t('empty')),
           if (games.isNotEmpty)
             Row(
               children: [
@@ -230,7 +301,7 @@ class _CompetitionGameBoardScreenState
                         : (id) => setState(() => selectGame(id)),
                   ),
                 ),
-                if (canEdit && game != null)
+                if (canEditGames && game != null)
                   IconButton(
                     tooltip: t('edit'),
                     onPressed: busy ? null : () => editGame(game),
@@ -240,6 +311,7 @@ class _CompetitionGameBoardScreenState
             ),
           if (game != null) ...[
             const SizedBox(height: 16),
+            if (!canEdit) Text(t('readOnly')),
             Text(
               '${t('field')} $starters/$maxStarters',
               style: Theme.of(context).textTheme.titleMedium,
@@ -259,9 +331,11 @@ class _CompetitionGameBoardScreenState
                         child: Text('${r['display_name']}'),
                       ),
                   ],
-                  onChanged: (id) {
-                    if (id != null) addPlayer(id);
-                  },
+                  onChanged: busy
+                      ? null
+                      : (id) {
+                          if (id != null) addPlayer(id);
+                        },
                 ),
               ),
             AspectRatio(
@@ -372,65 +446,92 @@ class _CompetitionGameBoardScreenState
               ),
             for (final entry in entries)
               Padding(
+                key: ObjectKey(entry),
                 padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
+                child: Column(
                   children: [
-                    Expanded(
-                      child: Text(name(entry), overflow: TextOverflow.ellipsis),
-                    ),
-                    SizedBox(
-                      width: 64,
-                      child: Semantics(
-                        label: '${t('shirt_number')}: ${name(entry)}',
-                        child: TextFormField(
-                          key: ValueKey(
-                            'number:${entry['competition_roster_entry_id']}',
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            name(entry),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          initialValue: '${entry['shirt_number']}',
-                          enabled: canEdit && !busy,
-                          keyboardType: TextInputType.number,
-                          maxLength: 3,
-                          decoration: const InputDecoration(
-                            hintText: '#',
-                            counterText: '',
-                          ),
-                          onChanged: (v) => entry['shirt_number'] = v,
                         ),
-                      ),
+                        SizedBox(
+                          width: 64,
+                          child: Semantics(
+                            label: '${t('shirt_number')}: ${name(entry)}',
+                            child: TextFormField(
+                              key: ValueKey(
+                                'number:${entry['competition_roster_entry_id']}',
+                              ),
+                              initialValue: '${entry['shirt_number']}',
+                              enabled: canEdit && !busy,
+                              keyboardType: TextInputType.number,
+                              maxLength: 3,
+                              decoration: const InputDecoration(
+                                hintText: '#',
+                                counterText: '',
+                              ),
+                              onChanged: (v) => setState(() {
+                                entry['shirt_number'] = v;
+                                saveError = null;
+                              }),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: entry['role'] == 'starter'
+                              ? t('bench')
+                              : t('field'),
+                          onPressed: !canEdit || busy
+                              ? null
+                              : () => setState(() {
+                                  if (entry['role'] == 'starter') {
+                                    entry['role'] = 'substitute';
+                                    entry['board_x'] = null;
+                                    entry['board_y'] = null;
+                                  } else {
+                                    selectedPlayerId =
+                                        entry['competition_roster_entry_id']
+                                            as int;
+                                  }
+                                }),
+                          icon: Icon(
+                            entry['role'] == 'starter'
+                                ? Icons.move_down
+                                : Icons.touch_app_outlined,
+                          ),
+                        ),
+                        if (canEdit)
+                          IconButton(
+                            tooltip: t('delete'),
+                            onPressed: busy
+                                ? null
+                                : () => setState(() => entries.remove(entry)),
+                            icon: const Icon(Icons.close),
+                          ),
+                      ],
                     ),
-                    IconButton(
-                      tooltip: entry['role'] == 'starter'
-                          ? t('bench')
-                          : t('field'),
-                      onPressed: !canEdit || busy
-                          ? null
-                          : () => setState(() {
-                              if (entry['role'] == 'starter') {
-                                entry['role'] = 'substitute';
-                                entry['board_x'] = null;
-                                entry['board_y'] = null;
-                              } else {
-                                selectedPlayerId =
-                                    entry['competition_roster_entry_id'] as int;
-                              }
-                            }),
-                      icon: Icon(
-                        entry['role'] == 'starter'
-                            ? Icons.move_down
-                            : Icons.touch_app_outlined,
+                    TextFormField(
+                      key: ValueKey(
+                        'position:${entry['competition_roster_entry_id']}',
                       ),
+                      initialValue: entry['position']?.toString() ?? '',
+                      enabled: canEdit && !busy,
+                      maxLength: 80,
+                      decoration: InputDecoration(
+                        labelText: "${t('position')} · ${name(entry)}",
+                        counterText: '',
+                      ),
+                      onChanged: (v) => entry['position'] = v,
                     ),
-                    if (canEdit)
-                      IconButton(
-                        tooltip: t('delete'),
-                        onPressed: busy
-                            ? null
-                            : () => setState(() => entries.remove(entry)),
-                        icon: const Icon(Icons.close),
-                      ),
                   ],
                 ),
               ),
+            if (saveError != null)
+              Semantics(liveRegion: true, child: PlanningError(saveError!)),
             if (canEdit)
               Padding(
                 padding: const EdgeInsets.only(top: 16),

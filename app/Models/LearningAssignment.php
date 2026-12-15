@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class LearningAssignment extends Model
 {
@@ -29,6 +30,13 @@ class LearningAssignment extends Model
             'due_after_days' => 'integer',
             'is_required' => 'boolean',
         ];
+    }
+
+    public function dueAt(?LearningEnrollment $enrollment): ?Carbon
+    {
+        return $this->due_after_days === null
+            ? null
+            : $enrollment?->started_at?->copy()->addDays($this->due_after_days);
     }
 
     public function course()

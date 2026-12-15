@@ -3,10 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Club;
-use App\Models\Post;
 use App\Models\Sport;
 use App\Models\Team;
-use App\Models\UserSport;
+use App\Services\AdminSportCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -17,56 +16,7 @@ class SportAdminController extends Controller
 {
     public function index()
     {
-        $teamCounts = Team::query()
-            ->select('sport_type', DB::raw('count(*) as aggregate'))
-            ->whereNotNull('sport_type')
-            ->groupBy('sport_type')
-            ->pluck('aggregate', 'sport_type');
-
-        $clubCounts = Club::query()
-            ->select('sport_type', DB::raw('count(*) as aggregate'))
-            ->whereNotNull('sport_type')
-            ->groupBy('sport_type')
-            ->pluck('aggregate', 'sport_type');
-
-        $profileCounts = UserSport::query()
-            ->select('sport_id', DB::raw('count(*) as aggregate'))
-            ->groupBy('sport_id')
-            ->pluck('aggregate', 'sport_id');
-
-        $postCounts = Post::query()
-            ->select('sport_id', DB::raw('count(*) as aggregate'))
-            ->whereNotNull('sport_id')
-            ->groupBy('sport_id')
-            ->pluck('aggregate', 'sport_id');
-
-        $sports = Sport::query()
-            ->withCount('skills')
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get()
-            ->map(function (Sport $sport) use ($teamCounts, $clubCounts, $profileCounts, $postCounts) {
-                $teamsCount = (int) ($teamCounts[$sport->slug] ?? 0) + (int) ($teamCounts[$sport->name] ?? 0);
-                $clubsCount = (int) ($clubCounts[$sport->slug] ?? 0) + (int) ($clubCounts[$sport->name] ?? 0);
-                $profilesCount = (int) ($profileCounts[$sport->id] ?? 0);
-                $postsCount = (int) ($postCounts[$sport->id] ?? 0);
-
-                return [
-                    'id' => $sport->id,
-                    'name' => $sport->name,
-                    'slug' => $sport->slug,
-                    'category' => $sport->category,
-                    'is_active' => $sport->is_active,
-                    'sort_order' => $sport->sort_order,
-                    'skills_count' => $sport->skills_count,
-                    'teams_count' => $teamsCount,
-                    'clubs_count' => $clubsCount,
-                    'profiles_count' => $profilesCount,
-                    'posts_count' => $postsCount,
-                    'usage_count' => $teamsCount + $clubsCount + $profilesCount + $postsCount,
-                ];
-            })
-            ->values();
+        $sports = AdminSportCatalog::listing();
 
         return Inertia::render('Auth/Dashboard/Sports/Index', [
             'sports' => $sports,
@@ -107,7 +57,7 @@ class SportAdminController extends Controller
 
             $sport->update($data);
 
-            if ($oldSlug !== $sport->slug) {
+            if ($oldSlug !== $sport->slug || $oldName !== $sport->name) {
                 Team::query()
                     ->whereIn('sport_type', [$oldSlug, $oldName])
                     ->update(['sport_type' => $sport->slug]);
@@ -127,18 +77,7 @@ class SportAdminController extends Controller
             'confirmation' => ['required', 'in:delete'],
         ]);
 
-        $teamsCount = Team::query()->whereIn('sport_type', [$sport->slug, $sport->name])->count();
-        $clubsCount = Club::query()->whereIn('sport_type', [$sport->slug, $sport->name])->count();
-        $profilesCount = UserSport::query()->where('sport_id', $sport->id)->count();
-        $postsCount = Post::query()->where('sport_id', $sport->id)->count();
-
-        abort_if(
-            ($teamsCount + $clubsCount + $profilesCount + $postsCount) > 0,
-            422,
-            'Diese Sportart wird bereits verwendet. Bitte deaktivieren statt löschen.'
-        );
-
-        $sport->delete();
+        AdminSportCatalog::deleteUnused($sport);
 
         return back()->with('success', 'Sportart gelöscht.');
     }

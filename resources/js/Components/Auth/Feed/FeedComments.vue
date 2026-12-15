@@ -1,7 +1,7 @@
 ﻿<script setup>
 import { usePermissions } from '@/composables/usePermissions'
 import { Link, useForm } from '@inertiajs/vue3'
-import { nextTick, reactive } from 'vue'
+import { nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
@@ -20,8 +20,20 @@ const tx = (key, fallback, values = {}) => {
 const commentInputs = reactive({})
 const commentForms = reactive({})
 const commentEditForms = reactive({})
-const commentsLoading = reactive({})
-const commentsErrors = reactive({})
+const commentsLoading = ref(false)
+const commentsError = ref('')
+let revision = 0
+
+// An Inertia refresh or a local edit can replace the preview during a request.
+watch(() => [
+    props.post, props.post.id, props.post.comments_count,
+    props.post.comments?.map(({ id, content }) => [id, content]),
+], () => {
+    revision++
+    commentsLoading.value = false
+    commentsError.value = ''
+}, { flush: 'sync' })
+onBeforeUnmount(() => { revision++ })
 
 const initials = (name) => (name || '?').split(' ').slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase()
 const canEditComment = (comment) => comment.user_id === props.user?.id
@@ -53,16 +65,25 @@ const focusComment = async () => {
 }
 
 const loadAllComments = async () => {
-    commentsLoading[props.post.id] = true
-    commentsErrors[props.post.id] = ''
+    if (commentsLoading.value) return
+    const post = props.post
+    const request = revision
+    commentsLoading.value = true
+    commentsError.value = ''
 
     try {
-        const response = await window.axios.get(route('auth.comments.index', props.post.id))
-        props.post.comments = response.data.comments || []
+        const { data } = await window.axios.get(route('auth.comments.index', post.id))
+        if (request !== revision) return
+        if (!Array.isArray(data.comments)) throw new Error('Invalid comment list')
+        const comments = new Map(data.comments.map(comment => [comment.id, comment]))
+        post.comments = [...comments.values()]
+        post.comments_count = comments.size
     } catch (error) {
-        commentsErrors[props.post.id] = tx('Kommentare konnten nicht geladen werden.', 'Kommentare konnten nicht geladen werden.')
+        if (request === revision) {
+            commentsError.value = tx('Kommentare konnten nicht geladen werden.', 'Kommentare konnten nicht geladen werden.')
+        }
     } finally {
-        commentsLoading[props.post.id] = false
+        if (request === revision) commentsLoading.value = false
     }
 }
 
@@ -231,16 +252,16 @@ defineExpose({ focusComment })
             <button
                 type="button"
                 class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 font-semibold text-primary hover:bg-muted disabled:opacity-50"
-                :disabled="commentsLoading[post.id]"
+                :disabled="commentsLoading"
                 @click="loadAllComments"
             >
                 <i class="las la-comments"></i>
-                {{ commentsLoading[post.id] ? tx('Lade...', 'Lade...') : tx('Alle anzeigen', 'Alle anzeigen') }}
+                {{ commentsLoading ? tx('Lade...', 'Lade...') : tx('Alle anzeigen', 'Alle anzeigen') }}
             </button>
         </div>
 
-        <div v-if="commentsErrors[post.id]" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
-            {{ commentsErrors[post.id] }}
+        <div v-if="commentsError" role="alert" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
+            {{ commentsError }}
         </div>
 
         <form

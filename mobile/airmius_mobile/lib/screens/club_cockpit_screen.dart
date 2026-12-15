@@ -22,6 +22,7 @@ import 'club_volunteer_candidates_screen.dart';
 import 'club_request_inbox_screen.dart';
 import 'club_reports_analytics_screen.dart';
 import 'club_profile_editor_screen.dart';
+import 'club_deletion_screen.dart';
 import 'club_finance_workspace_screen.dart';
 import 'club_setup_onboarding_screen.dart';
 import 'clubs_screen.dart';
@@ -50,6 +51,7 @@ class ClubCockpitScreen extends StatefulWidget {
 
 class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
   Future<_ClubCockpitData>? _future;
+  int _loadRevision = 0;
   int? _selectedClubId;
   bool _showAllOnboardingSteps = false;
   bool _showAdvanced = false;
@@ -76,53 +78,84 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
 
   Future<_ClubCockpitData> _load() async {
     final services = AirmiusServicesScope.of(context);
-    final automationClubs = await services
-        .clientForSession(services.authState.session)
-        .workAutomationClubs();
-    _automationClubIds
-      ..clear()
-      ..addAll(
-        ((automationClubs['data'] as List?) ?? []).map(
-          (club) => club['id'] as int,
-        ),
+    final revision = ++_loadRevision;
+    final session = services.authState.session;
+    final requestedId = _selectedClubId;
+    bool current() =>
+        mounted &&
+        revision == _loadRevision &&
+        services.authState.session?.token == session?.token;
+    const empty = _ClubCockpitData(clubs: []);
+
+    // Automation is optional. Its permissions must not gate a club's calendar.
+    final automationIds = <int>{};
+    try {
+      final result = await services
+          .clientForSession(session)
+          .workAutomationClubs();
+      automationIds.addAll(
+        ((result['data'] as List?) ?? [])
+            .whereType<Map>()
+            .map((row) => row['id'])
+            .whereType<int>(),
       );
+    } on AirmiusApiException catch (error) {
+      if (error.statusCode == 401) rethrow;
+    }
+    if (!current()) return empty;
+
     final page = await services.repositories.clubs.searchClubs(mine: true);
+    if (!current()) return empty;
     final taskWorkspace = _isTaskWorkspaceInitialAction;
     final managed = page.items
         .where((club) => taskWorkspace || club.canViewCockpit)
         .map(ClubSummary.fromAirmiusClub)
         .toList();
-    if (managed.isEmpty) return const _ClubCockpitData(clubs: []);
+    if (managed.isEmpty) return empty;
 
-    var selected = managed.first;
-    for (final club in managed) {
-      if (club.id == _selectedClubId) {
-        selected = club;
-        break;
-      }
-    }
-    _selectedClubId = selected.id;
-    var detail = selected;
+    final selected = requestedId == null
+        ? managed.first
+        : managed.where((club) => club.id == requestedId).firstOrNull;
+    if (selected == null) return _ClubCockpitData(clubs: managed);
+    final ClubSummary detail;
     try {
-      final loaded = ClubSummary.fromAirmiusClub(
+      detail = ClubSummary.fromAirmiusClub(
         await services.repositories.clubs.club(selected.id),
       );
-      if (taskWorkspace || loaded.canViewCockpit) {
-        detail = loaded;
-      }
     } on AirmiusApiException catch (error) {
-      if (error.statusCode == 401) rethrow;
+      if (error.statusCode != 403 && error.statusCode != 404) rethrow;
+      return current()
+          ? _ClubCockpitData(
+              clubs: managed.where((club) => club.id != selected.id).toList(),
+            )
+          : empty;
     }
-    final userId = services.authState.user?.id;
-    if (userId != null) {
-      _startFocus =
-          await _preferences.readClubStartFocus(userId, selected.id) ??
-          'members';
-      _quickActionIds = _normalizeQuickActionIds(
-        await _preferences.readClubQuickActions(userId, selected.id) ??
-            const ['addMember', 'teams', 'events'],
+    if (!current()) return empty;
+    if (detail.id != selected.id) {
+      throw const FormatException('Unexpected club in cockpit response');
+    }
+    if (!taskWorkspace && !detail.canViewCockpit) {
+      return _ClubCockpitData(
+        clubs: managed.where((club) => club.id != selected.id).toList(),
       );
     }
+
+    final userId = services.authState.user?.id;
+    final focus = userId == null
+        ? null
+        : await _preferences.readClubStartFocus(userId, selected.id);
+    final actions = userId == null
+        ? null
+        : await _preferences.readClubQuickActions(userId, selected.id);
+    if (!current()) return empty;
+    _selectedClubId = selected.id;
+    _automationClubIds
+      ..clear()
+      ..addAll(automationIds);
+    _startFocus = focus ?? 'members';
+    _quickActionIds = _normalizeQuickActionIds(
+      actions ?? const ['addMember', 'teams', 'events'],
+    );
     return _ClubCockpitData(clubs: managed, selected: detail);
   }
 
@@ -211,6 +244,16 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
           }
           final data = snapshot.data ?? const _ClubCockpitData(clubs: []);
           if (data.selected == null) {
+            if (data.clubs.isNotEmpty) {
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(t('clubHub.unavailable')),
+                  const SizedBox(height: 12),
+                  _clubPicker(data),
+                ],
+              );
+            }
             return _NoManagedClub(onOpenClubs: _openClubs);
           }
           final club = data.selected!;
@@ -237,13 +280,31 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
                   const SizedBox(height: 12),
                 ],
                 _clubPicker(data),
-                if (club.deletionScheduledAt != null) ...[
+                if (club.hasPendingDeletion) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    t('clubDeletion.pending'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                      fontWeight: FontWeight.bold,
+                  Material(
+                    color: Colors.transparent,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.schedule,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      title: Text(t('clubDeletion.pending')),
+                      subtitle: club.deletionScheduledAt == null
+                          ? Text(t('clubDeletion.datePending'))
+                          : null,
+                      trailing: club.canDelete
+                          ? const Icon(Icons.chevron_right)
+                          : null,
+                      onTap: club.canDelete
+                          ? () => _open(
+                              ClubDeletionScreen(
+                                clubId: club.id,
+                                clubName: club.name,
+                              ),
+                            )
+                          : null,
                     ),
                   ),
                 ],
@@ -321,9 +382,15 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
         !_taskWorkspaceClubChosen) {
       return;
     }
-    _openedInitialAction = true;
+    final revision = _loadRevision;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted ||
+          _openedInitialAction ||
+          revision != _loadRevision ||
+          _selectedClubId != club.id) {
+        return;
+      }
+      _openedInitialAction = true;
       switch (widget.initialAction) {
         case 'teams':
           _openTeams(club);
@@ -535,7 +602,9 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
 
   Widget _clubPicker(_ClubCockpitData data) {
     final t = AirmiusScope.of(context).t;
-    if (data.clubs.length < 2) return const SizedBox.shrink();
+    if (data.selected != null && data.clubs.length < 2) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -688,23 +757,25 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
   Widget _quickActions(ClubSummary club) {
     final t = AirmiusScope.of(context).t;
     final actions = <String, ({IconData icon, String label, VoidCallback run})>{
-      'teams': (
-        icon: Icons.group_add_outlined,
-        label: t('clubHub.createTeam'),
-        run: () => _open(
-          TeamsCenterScreen(initialClubId: club.id, openCreateOnStart: true),
-        ),
-      ),
-      'addMember': (
-        icon: Icons.person_add_outlined,
-        label: t('membership.addMember'),
-        run: () => _open(
-          ClubMembershipManagementScreen(
-            initialClubId: club.id,
-            initialSection: 'invite',
+      if (club.canEditTeams)
+        'teams': (
+          icon: Icons.group_add_outlined,
+          label: t('clubHub.createTeam'),
+          run: () => _open(
+            TeamsCenterScreen(initialClubId: club.id, openCreateOnStart: true),
           ),
         ),
-      ),
+      if (club.canManageMembers)
+        'addMember': (
+          icon: Icons.person_add_outlined,
+          label: t('membership.addMember'),
+          run: () => _open(
+            ClubMembershipManagementScreen(
+              initialClubId: club.id,
+              initialSection: 'invite',
+            ),
+          ),
+        ),
       'calendar': (
         icon: Icons.calendar_month_outlined,
         label: t('clubHub.openCalendar'),
@@ -739,16 +810,17 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
             ClubAssetInventoryCheckoutSuiteScreen(initialClubId: club.id),
           ),
         ),
-      'finance': (
-        icon: Icons.account_balance_wallet_outlined,
-        label: t('clubHub.finance'),
-        run: () => _open(
-          ClubMembershipManagementScreen(
-            initialClubId: club.id,
-            initialSection: 'payments',
+      if (club.canViewFinance)
+        'finance': (
+          icon: Icons.account_balance_wallet_outlined,
+          label: t('clubHub.finance'),
+          run: () => _open(
+            ClubMembershipManagementScreen(
+              initialClubId: club.id,
+              initialSection: 'payments',
+            ),
           ),
         ),
-      ),
       if (club.canViewFinance)
         'procurement': (
           icon: Icons.shopping_cart_outlined,
@@ -773,14 +845,8 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
     final ordered = _normalizeQuickActionIds(
       _quickActionIds,
     ).where(actions.containsKey).toList();
-    if (club.pendingMembershipRequests > 0) {
-      ordered.remove('addMember');
-      ordered.insert(0, 'addMember');
-    } else if ((club.management?.openInvoicesCount ?? 0) > 0) {
-      ordered.remove('finance');
-      ordered.insert(0, 'finance');
-    }
-    if (ordered.length > 5) ordered.removeRange(5, ordered.length);
+    // Pending requests and invoices have their own cards under Today.
+    // Keep every selected shortcut in its saved position.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -925,14 +991,20 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
                     value: selected.contains(entry.key),
                     secondary: Icon(entry.value.icon),
                     title: Text(entry.value.label),
-                    onChanged: (checked) => setSheetState(() {
-                      if (checked == true) {
-                        if (selected.contains(entry.key)) return;
-                        if (selected.length < 5) selected.add(entry.key);
-                      } else if (checked == false && selected.length > 1) {
-                        selected.remove(entry.key);
-                      }
-                    }),
+                    onChanged:
+                        (selected.contains(entry.key)
+                            ? selected.length == 1
+                            : selected.length >= 5)
+                        ? null
+                        : (checked) => setSheetState(() {
+                            if (checked == true) {
+                              if (selected.contains(entry.key)) return;
+                              if (selected.length < 5) selected.add(entry.key);
+                            } else if (checked == false &&
+                                selected.length > 1) {
+                              selected.remove(entry.key);
+                            }
+                          }),
                   ),
                 const SizedBox(height: 8),
                 FilledButton(
@@ -947,7 +1019,7 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
         ),
       ),
     );
-    if (result == null || !mounted) return;
+    if (result == null || !mounted || club.id != _selectedClubId) return;
     final normalizedResult = _normalizeQuickActionIds(result);
     setState(() => _quickActionIds = normalizedResult);
     final userId = AirmiusServicesScope.of(context).authState.user?.id;

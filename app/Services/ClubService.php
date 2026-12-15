@@ -173,7 +173,10 @@ class ClubService
         if ($hasSubmittedClubNumber) {
             $data['requested_official_club_number'] = $submittedClubNumber !== '' ? $submittedClubNumber : null;
 
-            if ($submittedClubNumber !== '' && $submittedClubNumber !== (string) $club->official_club_number) {
+            // The profile form also sends this field when only the address or contact changed.
+            if ($submittedClubNumber !== ''
+                && $submittedClubNumber !== (string) $club->official_club_number
+                && $submittedClubNumber !== (string) $club->requested_official_club_number) {
                 $data['verification_status'] = 'pending_verification';
                 $data['verification_requested_at'] = now();
                 $data['verification_notes'] = null;

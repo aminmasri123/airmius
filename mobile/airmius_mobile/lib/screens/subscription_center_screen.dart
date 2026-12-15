@@ -488,6 +488,7 @@ class _SubscriptionCenterScreenState extends State<SubscriptionCenterScreen> {
         billingInterval: _subscriptionText(payload['billing_interval']),
         acceptedTerms: true,
         clubId: _subscriptionNullableInt(payload['club_id']),
+        couponCode: payload['coupon_code'] as String?,
       );
       final checkout = _subscriptionMap(response['data']);
       if (!mounted) return;
@@ -718,6 +719,7 @@ class _SubscriptionCheckoutScreenState
     extends State<_SubscriptionCheckoutScreen> {
   String _interval = 'monthly';
   String _provider = 'bank_transfer';
+  String _coupon = '';
   bool _accepted = false;
   int? _clubId;
 
@@ -728,7 +730,7 @@ class _SubscriptionCheckoutScreenState
   @override
   void initState() {
     super.initState();
-    if (widget.clubs.isNotEmpty) {
+    if (_needsClub && widget.clubs.isNotEmpty) {
       _clubId = _subscriptionNullableInt(widget.clubs.first['id']);
     }
   }
@@ -848,7 +850,8 @@ class _SubscriptionCheckoutScreenState
                             '${_subscriptionPrice(monthly, currency)}',
                           ),
                         ),
-                        if (widget.plan['slug'] != 'verein-komplett')
+                        if (widget.plan['slug'] != 'verein-komplett' &&
+                            yearly > 0)
                           DropdownMenuItem(
                             value: 'yearly',
                             child: Text(
@@ -857,8 +860,10 @@ class _SubscriptionCheckoutScreenState
                             ),
                           ),
                       ],
-                      onChanged: (value) =>
-                          setState(() => _interval = value ?? _interval),
+                      onChanged: (value) => setState(() {
+                        _interval = value ?? _interval;
+                        _accepted = false;
+                      }),
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
@@ -882,8 +887,10 @@ class _SubscriptionCheckoutScreenState
                           child: Text('PayPal'),
                         ),
                       ],
-                      onChanged: (value) =>
-                          setState(() => _provider = value ?? _provider),
+                      onChanged: (value) => setState(() {
+                        _provider = value ?? _provider;
+                        _accepted = false;
+                      }),
                     ),
                     if (_needsClub) ...[
                       const SizedBox(height: 16),
@@ -910,15 +917,32 @@ class _SubscriptionCheckoutScreenState
                                 ),
                               ),
                           ],
-                          onChanged: (value) => setState(() => _clubId = value),
+                          onChanged: (value) => setState(() {
+                            _clubId = value;
+                            _accepted = false;
+                          }),
                         ),
                     ],
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      key: const ValueKey('subscription-coupon'),
+                      decoration: InputDecoration(
+                        labelText: t('market.couponCode'),
+                      ),
+                      textCapitalization: TextCapitalization.characters,
+                      maxLength: 80,
+                      onChanged: (value) {
+                        _coupon = value;
+                        if (_accepted) setState(() => _accepted = false);
+                      },
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 14),
               AirmiusPanel(
                 child: CheckboxListTile(
+                  key: const ValueKey('subscription-terms'),
                   contentPadding: EdgeInsets.zero,
                   value: _accepted,
                   controlAffinity: ListTileControlAffinity.leading,
@@ -956,10 +980,13 @@ class _SubscriptionCheckoutScreenState
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    t('subscriptions.totalDue'),
-                    style: TextStyle(color: airmiusMutedColor(context)),
+                  Expanded(
+                    child: Text(
+                      t('subscriptions.totalDue'),
+                      style: TextStyle(color: airmiusMutedColor(context)),
+                    ),
                   ),
+                  const SizedBox(width: 12),
                   Text(
                     _subscriptionPrice(selectedPrice, currency),
                     style: const TextStyle(fontWeight: FontWeight.w900),
@@ -968,11 +995,13 @@ class _SubscriptionCheckoutScreenState
               ),
               const SizedBox(height: 9),
               FilledButton.icon(
+                key: const ValueKey('subscription-checkout'),
                 onPressed: canContinue
                     ? () => Navigator.pop(context, <String, dynamic>{
                         'provider': _provider,
                         'billing_interval': _interval,
                         'club_id': _clubId,
+                        'coupon_code': _coupon,
                       })
                     : null,
                 icon: const Icon(Icons.lock_outline),

@@ -55,10 +55,12 @@ const requestCode = () => {
         return
     }
 
+    form.transform(({ identity, categories }) => ({ identity, categories }))
     form.post(route('auth.settings.privacy.erasure.code'), {
         preserveScroll: true,
         onSuccess: () => {
             codeSent.value = true
+            form.reset('identity', 'code')
             form.clearErrors('code')
         },
     })
@@ -70,6 +72,7 @@ const eraseData = () => {
         return
     }
 
+    form.transform(({ code, categories }) => ({ code, categories }))
     form.post(route('auth.settings.privacy.erasure.destroy'), {
         preserveScroll: true,
         onSuccess: () => {
@@ -122,7 +125,7 @@ const eraseData = () => {
                     class="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-bg p-4 transition hover:border-buttonPrimary/60"
                     :class="form.categories.includes(category.key) ? 'border-buttonPrimary bg-buttonPrimary/5' : ''"
                 >
-                    <input v-model="form.categories" :value="category.key" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
+                    <input v-model="form.categories" :value="category.key" :disabled="form.processing" type="checkbox" class="mt-1 rounded border-border bg-inputBg">
                     <span>
                         <span class="block font-semibold text-primary">{{ category.label }}</span>
                         <span class="mt-1 block text-sm leading-6 text-secondary">{{ category.description }}</span>

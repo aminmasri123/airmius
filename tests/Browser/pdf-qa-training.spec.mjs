@@ -1,16 +1,18 @@
+import { useApp, withFlutter } from './flutter-client.mjs'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 test('T37-10 Trainerablauf vom Trainingsplan bis zu Feedback und Wochenübersicht', async ({ browser, baseURL, request }, testInfo) => {
-    test.setTimeout(120_000)
+    test.setTimeout(withFlutter ? 240_000 : 120_000)
     const health = await request.get('/up', { maxRedirects: 0 })
     expect(health.headers()['x-airmius-browser-qa']).toBe('isolated-sqlite')
 
     const origin = new URL(baseURL).origin
     const { password } = JSON.parse(await readFile(new URL('../../tmp/browser-qa/credentials.json', import.meta.url), 'utf8'))
     const contexts = []
-    const caseId = randomUUID().slice(0, 8)
+    const submission = randomUUID().replaceAll('-', '')
+    const caseId = submission.slice(0, 8)
     const planTitle = `T37-10 Trainingsplan ${caseId}`
     const logTitle = `T37-10 Training dokumentiert ${caseId}`
     const feedback = `T37-10 Rückmeldung ${caseId}: Technik bei den Sprints gut umgesetzt.`
@@ -93,20 +95,26 @@ test('T37-10 Trainerablauf vom Trainingsplan bis zu Feedback und Wochenübersich
         expect(previousSessions).toBeGreaterThanOrEqual(0)
 
         await test.step('Sportler dokumentiert 54 Minuten zur geplanten Einheit', async () => {
-            await athletePlan.getByRole('button', { name: 'Details', exact: true }).first().click()
-            await athlete.getByRole('button', { name: 'Dokumentieren', exact: true }).click()
-            if (testInfo.project.use.isMobile) {
-                await athlete.getByText(/^Weitere Angaben/).click()
+            if (withFlutter) {
+                const logId = await useApp(baseURL, submission, 'start', 'training')
+                expect(logId).toMatch(/^\d+$/)
+                await athlete.goto('/training/logs/' + logId, { waitUntil: 'domcontentloaded' })
+            } else {
+                await athletePlan.getByRole('button', { name: 'Details', exact: true }).first().click()
+                await athlete.getByRole('button', { name: 'Dokumentieren', exact: true }).click()
+                if (testInfo.project.use.isMobile) {
+                    await athlete.getByText(/^Weitere Angaben/).click()
+                }
+                const activeField = name => athlete.getByLabel(name, { exact: true }).filter({ visible: true })
+                await activeField('Titel').fill(logTitle)
+                await activeField('Dauer in Minuten').fill('54')
+                const completedAt = new Date(Date.now() - 60_000).toISOString().slice(0, 16)
+                await activeField('Zeitpunkt').fill(completedAt)
+                await athlete.getByLabel('Sichtbarkeit').selectOption({ label: 'Trainer und berechtigte Betreuer' })
+                await athlete.getByRole('button', { name: /^Weiter/ }).click()
+                await athlete.getByRole('button', { name: 'Abschließen', exact: true }).click()
+                await athlete.getByRole('button', { name: 'Training speichern', exact: true }).filter({ visible: true }).first().click()
             }
-            const activeField = name => athlete.getByLabel(name, { exact: true }).filter({ visible: true })
-            await activeField('Titel').fill(logTitle)
-            await activeField('Dauer in Minuten').fill('54')
-            const completedAt = new Date(Date.now() - 60_000).toISOString().slice(0, 16)
-            await activeField('Zeitpunkt').fill(completedAt)
-            await athlete.getByLabel('Sichtbarkeit').selectOption({ label: 'Trainer und berechtigte Betreuer' })
-            await athlete.getByRole('button', { name: /^Weiter/ }).click()
-            await athlete.getByRole('button', { name: 'Abschließen', exact: true }).click()
-            await athlete.getByRole('button', { name: 'Training speichern', exact: true }).filter({ visible: true }).first().click()
             await expect(athlete).toHaveURL(/\/training\/logs\/\d+$/, { timeout: 20_000 })
             const comparison = athlete.getByRole('row').filter({ has: athlete.getByRole('cell', { name: 'Dauer', exact: true }) })
             await expect(comparison.getByRole('cell').nth(1)).toHaveText('60 min')
@@ -130,6 +138,7 @@ test('T37-10 Trainerablauf vom Trainingsplan bis zu Feedback und Wochenübersich
 
             await athlete.reload()
             await expect(athlete.getByText(feedback, { exact: true })).toBeVisible()
+            if (withFlutter) await useApp(baseURL, submission + ':' + logPath.split('/').at(-1), 'verify', 'training')
             await trainer.goto('/trainer-cockpit?locale=de')
             await expect(teamSessions).toHaveText(String(previousSessions + 1))
             await feedbackTab.click()

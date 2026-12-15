@@ -11,7 +11,7 @@ final class PlatformModuleRegistry
     public static function definitions(): array
     {
         return [
-            'account' => self::module('identity', 'modules.account', 'auth.home', ProcessingPurpose::ProductOperation, DataClassification::Sensitive, ['auth', 'me', 'settings', 'privacy', 'account', 'role-applications', 'mobile', 'search', 'sports', 'users', 'maturity/overview', 'maturity/search', 'maturity/onboarding', 'portal', 'saved-views', 'trainer-resignation'], []),
+            'account' => self::module('identity', 'modules.account', 'auth.home', ProcessingPurpose::ProductOperation, DataClassification::Sensitive, ['auth', 'me', 'settings', 'privacy', 'account', 'role-applications', 'mobile', 'search', 'sports', 'users', 'profile/recommendations', 'maturity/overview', 'maturity/search', 'maturity/onboarding', 'portal', 'saved-views', 'trainer-resignation'], []),
             'notifications' => self::module('identity', 'modules.notifications', 'auth.notifications.index', ProcessingPurpose::ProductOperation, DataClassification::Personal, ['notifications', 'mobile/push-devices'], ['account'], ['realtime', 'partial']),
             'feed_story' => self::module('community', 'modules.feed_story', 'auth.feed.index', ProcessingPurpose::ProductOperation, DataClassification::Personal, ['posts', 'stories', 'feed', 'post-images', 'comments', 'friends', 'maturity/feed-discovery', 'maturity/feed-trending', 'maturity/viral'], ['account'], ['realtime', 'partial']),
             'chat' => self::module('community', 'modules.chat', 'auth.conversations.index', ProcessingPurpose::ProductOperation, DataClassification::Sensitive, ['conversations', 'messages', 'chat', 'ai/communication-drafts'], ['account'], ['realtime', 'offline_queue']),

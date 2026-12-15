@@ -30,12 +30,16 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
   bool _isPasswordVisible = false;
   String? _emailError;
   String? _passwordError;
 
   @override
   void dispose() {
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -56,6 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
           : null;
     });
     if (_emailError != null || _passwordError != null) {
+      (_emailError != null ? _emailFocus : _passwordFocus).requestFocus();
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -93,25 +98,18 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         const Eyebrow('Airmius Mobile'),
                         const SizedBox(height: 10),
-                        FittedBox(
-                          alignment: Alignment.centerLeft,
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            scope.t('login.title'),
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: text,
-                              fontSize: 30,
-                              fontWeight: FontWeight.w900,
-                              height: 1.04,
-                            ),
+                        Text(
+                          scope.t('login.title'),
+                          style: TextStyle(
+                            color: text,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            height: 1.15,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           scope.t('login.subtitle'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: muted, height: 1.35),
                         ),
                       ],
@@ -128,6 +126,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           hint: scope.t('login.emailHint'),
                           icon: Icons.mail_outline,
                           controller: _emailController,
+                          focusNode: _emailFocus,
+                          errorText: _emailError,
+                          autocorrect: false,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.username],
                           keyboardType: TextInputType.emailAddress,
                           onChanged: (_) {
                             if (_emailError != null) {
@@ -135,13 +138,18 @@ class _LoginScreenState extends State<LoginScreen> {
                             }
                           },
                         ),
-                        if (_emailError != null) _LoginFieldError(_emailError!),
                         const SizedBox(height: 12),
                         AirmiusTextField(
                           label: scope.t('login.password'),
                           hint: scope.t('login.passwordHint'),
                           icon: Icons.lock_outline,
                           controller: _passwordController,
+                          focusNode: _passwordFocus,
+                          errorText: _passwordError,
+                          autocorrect: false,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _onSubmit(),
+                          autofillHints: const [AutofillHints.password],
                           obscureText: !_isPasswordVisible,
                           onChanged: (_) {
                             if (_passwordError != null) {
@@ -163,41 +171,52 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
-                        if (_passwordError != null)
-                          _LoginFieldError(_passwordError!),
                         const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: AirmiusButton(
-                                label: 'Google',
-                                icon: Icons.g_mobiledata,
-                                secondary: true,
-                                onPressed: isLoading
-                                    ? null
-                                    : () => widget.onSocialLogin('google'),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: AirmiusButton(
-                                label: 'Outlook',
-                                icon: Icons.mail_outline,
-                                secondary: true,
-                                onPressed: isLoading
-                                    ? null
-                                    : () => widget.onSocialLogin('microsoft'),
-                              ),
-                            ),
-                          ],
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final textSize = MediaQuery.textScalerOf(
+                              context,
+                            ).scale(14);
+                            final half = (constraints.maxWidth - 10) / 2;
+                            // Allow for padding, icon and the longer provider label.
+                            final width = half >= 56 + 5 * textSize
+                                ? half
+                                : constraints.maxWidth;
+                            return Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                for (final (label, icon, provider) in const [
+                                  ('Google', Icons.g_mobiledata, 'google'),
+                                  ('Outlook', Icons.mail_outline, 'microsoft'),
+                                ])
+                                  SizedBox(
+                                    width: width,
+                                    child: AirmiusButton(
+                                      label: label,
+                                      icon: icon,
+                                      secondary: true,
+                                      onPressed: isLoading
+                                          ? null
+                                          : () =>
+                                                widget.onSocialLogin(provider),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: 12),
                         if (error != null) ...[
-                          Text(
-                            error,
-                            style: const TextStyle(
-                              color: AirmiusColors.red,
-                              fontWeight: FontWeight.w700,
+                          Semantics(
+                            liveRegion: true,
+                            container: true,
+                            child: Text(
+                              error,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -268,47 +287,23 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _LoginFieldError extends StatelessWidget {
-  const _LoginFieldError(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 6, left: 4),
-        child: Text(
-          message,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.error,
-            fontWeight: FontWeight.w700,
-            height: 1.25,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _LoginTopBar extends StatelessWidget {
   const _LoginTopBar();
 
   @override
   Widget build(BuildContext context) {
+    final t = AirmiusScope.of(context).t;
     return Row(
       children: [
         const Expanded(
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: AirmiusLogo(compact: true),
           ),
         ),
         const SizedBox(width: 12),
         _LoginIconMenu<AirmiusLanguage>(
-          tooltip: 'Sprache',
+          tooltip: t('settings.language'),
           icon: Icons.language_outlined,
           value: AirmiusScope.of(context).language,
           entries: [
@@ -327,7 +322,7 @@ class _LoginTopBar extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         _LoginIconMenu<ThemeMode>(
-          tooltip: 'Design',
+          tooltip: t('accessibility.design'),
           icon: Icons.contrast_outlined,
           value: AirmiusThemeModeScope.of(context).mode,
           entries: [
@@ -335,7 +330,7 @@ class _LoginTopBar extends StatelessWidget {
               value: ThemeMode.dark,
               child: _MenuLine(
                 icon: Icons.dark_mode_outlined,
-                label: 'Dunkel',
+                label: t('accessibility.dark'),
                 selected:
                     AirmiusThemeModeScope.of(context).mode == ThemeMode.dark,
               ),
@@ -344,7 +339,7 @@ class _LoginTopBar extends StatelessWidget {
               value: ThemeMode.light,
               child: _MenuLine(
                 icon: Icons.light_mode_outlined,
-                label: 'Normal',
+                label: t('accessibility.light'),
                 selected:
                     AirmiusThemeModeScope.of(context).mode == ThemeMode.light,
               ),
@@ -353,7 +348,7 @@ class _LoginTopBar extends StatelessWidget {
               value: ThemeMode.system,
               child: _MenuLine(
                 icon: Icons.phone_iphone_outlined,
-                label: 'System',
+                label: t('accessibility.system'),
                 selected:
                     AirmiusThemeModeScope.of(context).mode == ThemeMode.system,
               ),

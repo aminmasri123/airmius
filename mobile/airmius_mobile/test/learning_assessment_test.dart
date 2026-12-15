@@ -4,6 +4,7 @@ import 'package:airmius/core/airmius_l10n.dart';
 import 'package:airmius/core/learning_assessment.dart';
 import 'package:airmius/core/learning_assessment_copy.dart';
 import 'package:airmius/screens/learning_assessment_editor_screen.dart';
+import 'package:airmius/screens/lesson_detail_screen.dart';
 import 'package:airmius/widgets/learning_assessment_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -82,6 +83,56 @@ Future<void> mount(
 }
 
 void main() {
+  for (final language in AirmiusLanguage.values) {
+    testWidgets(
+      'assignment shows an optional local due date in ${language.name}',
+      (tester) async {
+        const stamp = '2024-06-07T23:45:00-03:00';
+        final local = DateTime.parse(stamp).toLocal();
+        Future<void> show(String? dueAt) => mount(
+          tester,
+          LearningAssignmentScreen(
+            assignment: {
+              'title': 'Exercise',
+              'instructions': 'Describe the movement',
+              'due_at': dueAt,
+            },
+          ),
+          language: language,
+        );
+        await show(stamp);
+        final context = tester.element(find.byType(LearningAssignmentScreen));
+        final material = MaterialLocalizations.of(context);
+        final date = material.formatShortDate(local);
+        final time = material.formatTimeOfDay(
+          TimeOfDay.fromDateTime(local),
+          alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+        );
+        final label = switch (language) {
+          AirmiusLanguage.de => 'Fällig am $date um $time',
+          AirmiusLanguage.en => 'Due on $date at $time',
+          AirmiusLanguage.fr => 'À rendre le $date à $time',
+          AirmiusLanguage.ar => 'موعد التسليم $date الساعة $time',
+        };
+        expect(find.text(label), findsOneWidget);
+        expect(
+          Directionality.of(context),
+          language.isRtl ? TextDirection.rtl : TextDirection.ltr,
+        );
+        expect(
+          tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNotNull,
+        );
+        for (final empty in [null, '', 'invalid']) {
+          await show(empty);
+          expect(find.text(label), findsNothing);
+          expect(find.text('Describe the movement'), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   test(
     'legacy editing, image-only validation, and all types retain their identity',
     () {

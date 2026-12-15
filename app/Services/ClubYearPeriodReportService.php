@@ -6,9 +6,11 @@ use App\Models\BankTransaction;
 use App\Models\Club;
 use App\Models\ClubExternalMember;
 use App\Models\ClubFinanceEntry;
+use App\Models\ClubTask;
 use App\Models\ClubYearPeriod;
 use App\Models\Event;
 use App\Models\Invoice;
+use App\Models\User;
 use App\Support\BillingOverview;
 use App\Support\ClubFinanceWorkspaceReadiness;
 use App\Support\ClubPermissions;
@@ -20,7 +22,7 @@ class ClubYearPeriodReportService
 {
     private const PRIVACY_MIN_GROUP_SIZE = 5;
 
-    public function report(Club $club, string $type, ?ClubYearPeriod $period): array
+    public function report(Club $club, string $type, ?ClubYearPeriod $period, ?User $viewer = null): array
     {
         if ($period) {
             $period = $club->yearPeriods()->whereKey($period->id)->where('type', $type)->firstOrFail();
@@ -30,6 +32,12 @@ class ClubYearPeriodReportService
         }
         $generatedAt = now();
         $summary = $this->summary($club, $type, $period?->id);
+        $unassigned = $this->summary($club, $type, null);
+        // Keep personal visibility out of shared financial snapshots and exports.
+        if ($viewer && $type === 'sport') {
+            $summary += $this->visibleOperations($club, $viewer, $period?->id);
+            $unassigned = $period ? $unassigned + $this->visibleOperations($club, $viewer, null) : $summary;
+        }
 
         return [
             'type' => $type,
@@ -40,7 +48,7 @@ class ClubYearPeriodReportService
             'summary' => $summary,
             'comparison' => $type === 'business' && $period ? $this->comparison($club, $period, $summary['finance_entries']) : null,
             'reconciliation' => $type === 'business' && $period ? $this->reconciliation($club, $period) : null,
-            'unassigned' => $this->summary($club, $type, null),
+            'unassigned' => $unassigned,
             'membership_development' => $period
                 ? $this->membershipDevelopment($club, $period)
                 : $this->suppressedMembershipDevelopment(),
@@ -206,6 +214,35 @@ class ClubYearPeriodReportService
         )->get();
 
         return ['invoices' => BillingOverview::clubInvoiceSummary($invoices)];
+    }
+
+    private function visibleOperations(Club $club, User $viewer, ?int $periodId): array
+    {
+        $summary = [];
+        $managesClub = $viewer->can('update', $club);
+        $active = $club->users()->whereKey($viewer->id)->wherePivot('membership_status', 'active')->exists();
+        if (ClubTask::supportsSportYears() && ($managesClub || $active)) {
+            $teams = $club->teams()->whereHas('users', fn ($query) => $query->where('users.id', $viewer->id))->select('teams.id');
+            $tasks = ClubTask::query()->where('club_id', $club->id)
+                ->where('sport_year_period_id', $periodId)
+                ->visibleInClub($viewer, $managesClub, $teams);
+            $summary['tasks'] = ['total_count' => $tasks->where(function ($query) use ($viewer) {
+                $status = 'assignment_status->'.$viewer->id;
+                $query->whereNull($status)->orWhere($status, '!=', 'declined');
+            })->count()];
+        }
+
+        $managesMeetings = ClubPermissions::allows($club, $viewer, ClubPermissions::GOVERNANCE_EDIT);
+        if (($managesMeetings || $active) && ClubPermissions::allows($club, $viewer, ClubPermissions::GOVERNANCE_VIEW)) {
+            $meetings = $club->governanceMeetings()->where('club_year_period_id', $periodId);
+            if (! $managesMeetings) {
+                $meetings->whereHas('recipients', fn ($query) => $query
+                    ->where('user_id', $viewer->id)->where('attendance_eligible', true));
+            }
+            $summary['meetings'] = ['total_count' => $meetings->count()];
+        }
+
+        return $summary;
     }
 
     private function sportSummary(Club $club, ?int $periodId): array

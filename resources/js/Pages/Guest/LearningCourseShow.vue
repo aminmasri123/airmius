@@ -3,6 +3,7 @@ import { Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, ref, watch, onMounted, nextTick } from 'vue'
 import { roomText } from '@/support/learningRoom'
 import Nav from '@/Components/Guest/Nav.vue'
+import PublicGuestForm from '@/Components/Guest/PublicGuestForm.vue'
 import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
 import SeoHead from '@/Components/Guest/SeoHead.vue'
@@ -11,7 +12,7 @@ import learningContentLocalization from '@/i18n/learningContentLocalization.json
 import LearningAssessmentAnswers from '@/Components/Learning/LearningAssessmentAnswers.vue'
 import LearningAssignmentResponse from '@/Components/Learning/LearningAssignmentResponse.vue'
 import {assessmentText} from '@/support/learningAssessment'
-import { learningText, nextLearningLesson } from '@/support/learningExperience'
+import { learningText, resumeLearningLesson } from '@/support/learningExperience'
 
 const props = defineProps({
     canLogin: Boolean,
@@ -45,7 +46,7 @@ const inRoom = computed(() => Boolean(props.canUseLearningRoom || props.enrollme
 const planOpen = ref(typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches)
 const pending = lesson => (lesson.assignments || []).filter(a => !a.submission || a.submission.status === 'needs_revision').length
 const available = lesson => !lesson.locked && !lesson.drip_locked
-const resume = () => nextLearningLesson(allLessons.value) || allLessons.value.find(available)
+const resume = () => resumeLearningLesson(allLessons.value)
 const firstLesson = computed(() => allLessons.value[0] || null)
 const selectedLesson = ref((inRoom.value && resume()) || firstLesson.value)
 const position = computed(() => allLessons.value.findIndex(l => l.id === selectedLesson.value?.id))
@@ -54,7 +55,7 @@ const following = computed(() => allLessons.value.slice(position.value + 1).find
 const drafts = new Map()
 const previewLessons = computed(() => allLessons.value.filter(l => l.is_preview && !l.locked && !l.drip_locked))
 const openLesson = async lesson => {
-    if (!lesson || lessonCompleting.value) return
+    if (!lesson || !available(lesson) || lessonCompleting.value) return
     if (inRoom.value && !window.matchMedia('(min-width: 1024px)').matches) planOpen.value = false
     selectedLesson.value = lesson
     await nextTick()
@@ -123,15 +124,18 @@ const reviewForm = useForm({
 
 watch(inRoom, active => {
     drafts.clear()
+    noteForm.reset().clearErrors()
+    commentForm.reset().clearErrors()
     assignmentDrafts.clear()
     if (active) openLesson(resume() || firstLesson.value)
 })
 watch(() => selectedLesson.value?.id, (id, oldId) => {
     completionNotice.value = null
-    drafts.set(oldId, [noteForm.body, commentForm.body])
-    const [note, comment] = drafts.get(id) || ['', '']
-    noteForm.body = note
-    commentForm.body = comment
+    if (oldId && inRoom.value) drafts.set(oldId, { note: noteForm.body, question: commentForm.body })
+    noteForm.clearErrors()
+    commentForm.clearErrors()
+    noteForm.body = drafts.get(id)?.note ?? ''
+    commentForm.body = drafts.get(id)?.question ?? ''
 })
 const formatMinutes = (minutes) => {
     const value = Number(minutes || 0)
@@ -139,14 +143,21 @@ const formatMinutes = (minutes) => {
     return `${Math.floor(value / 60)} Std. ${value % 60} Min.`
 }
 
-const formatDateTime = (value) => value
-    ? new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar' : (locale.value === 'fr' ? 'fr-FR' : (locale.value === 'en' ? 'en-US' : 'de-DE')), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value))
-    : ''
+const formatDateTime = (value, includeTime = true) => {
+    if (!value) return ''
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return ''
+    const language = { ar: 'ar', fr: 'fr-FR', en: 'en-US' }[locale.value] || 'de-DE'
+    return new Intl.DateTimeFormat(language, {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        ...(includeTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+    }).format(date)
+}
 
 const enroll = () => {
-    if (canUseLearningRoom.value) return openLesson(nextLearningLesson(allLessons.value) || allLessons.value.find(l=>!l.locked))
+    if (canUseLearningRoom.value) return openLesson(resume())
     if (props.leftEnrollmentId) {
-        if (window.confirm(ex('resume_hint'))) router.put(route('auth.learning.enrollments.participation',props.leftEnrollmentId),{action:'resume'},{preserveScroll:true})
+        if (window.confirm(ex('resume_hint'))) router.put(route('auth.learning.enrollments.participation',props.leftEnrollmentId),{action:'resume'},{preserveScroll:true, onStart: () => { enrolling.value = true }, onFinish: () => { enrolling.value = false }})
         return
     }
 
@@ -159,7 +170,7 @@ const enroll = () => {
     }
 
     if (!isAuthed.value) {
-        router.visit(route('login', { redirect: route('guest.learning.courses.show', props.course.id) }))
+        router.visit(route('login', { redirect: route('guest.learning.courses.show', props.course.id, false) }))
         return
     }
 
@@ -170,23 +181,26 @@ const enroll = () => {
     })
 }
 
-const submitNote = () => {
-    if (!selectedLesson.value) return
-    const id = selectedLesson.value.id
-    noteForm.post(route('auth.learning.lessons.notes.store', [props.course.id, selectedLesson.value.id]), {
-        preserveScroll: true,
-        onSuccess: () => { if (selectedLesson.value?.id === id) noteForm.reset() },
-    })
-}
+const submitLessonText = (form, action, field) => {
+    const id = selectedLesson.value?.id
+    const text = form.body
+    if (!id || !canUseLearningRoom.value || !canOpenSelectedLesson.value ||
+        noteForm.processing || commentForm.processing || !text.trim()) return
 
-const submitComment = () => {
-    if (!selectedLesson.value) return
-    const id = selectedLesson.value.id
-    commentForm.post(route('auth.learning.lessons.comments.store', [props.course.id, selectedLesson.value.id]), {
+    form.post(route(action, [props.course.id, id]), {
         preserveScroll: true,
-        onSuccess: () => { if (selectedLesson.value?.id === id) commentForm.reset() },
+        onSuccess: () => {
+            if (selectedLesson.value?.id === id && form.body === text) form.reset()
+            const draft = drafts.get(id)
+            if (draft?.[field] === text) draft[field] = ''
+        },
+        onError: () => {
+            if (selectedLesson.value?.id !== id) form.clearErrors()
+        },
     })
 }
+const submitNote = () => submitLessonText(noteForm, 'auth.learning.lessons.notes.store', 'note')
+const submitComment = () => submitLessonText(commentForm, 'auth.learning.lessons.comments.store', 'question')
 
 const completeLesson = async () => {
     if (!selectedLesson.value || !canTrackSelectedLesson.value || selectedLesson.value.completed) return
@@ -408,6 +422,12 @@ onMounted(async () => {
                                 <li v-if="!course.learning_goals?.length" class="text-sm text-secondary">{{ t('Der Tutor hat noch keine Lernziele hinterlegt.') }}</li>
                             </ul>
                         </article>
+                        <article v-if="course.requirements?.length" class="surface-card min-w-0 p-5">
+                            <h2 class="text-lg font-bold text-primary">{{ ex('requirements') }}</h2>
+                            <ul class="mt-4 list-disc space-y-3 ps-5 text-sm text-secondary">
+                                <li v-for="(requirement, index) in course.requirements" :key="index" class="[overflow-wrap:anywhere]">{{ requirement }}</li>
+                            </ul>
+                        </article>
                         <article v-if="course.sales_points?.length" class="surface-card p-5">
                             <h2 class="text-lg font-bold text-primary">{{ t('Warum dieser Kurs') }}</h2>
                             <ul class="mt-4 space-y-3">
@@ -468,7 +488,7 @@ onMounted(async () => {
                                         class="flex items-center justify-between gap-3 rounded-lg border p-3 text-start transition hover:border-air-orange"
                                         :aria-current="inRoom && selectedLesson?.id === lesson.id ? 'step' : undefined"
                                         :class="inRoom && selectedLesson?.id === lesson.id ? 'border-air-orange bg-air-orange/10' : 'border-border bg-bg'"
-                                        :disabled="inRoom && (lesson.locked || lesson.drip_locked || lessonCompleting)"
+                                        :disabled="!available(lesson) || lessonCompleting"
                                         @click="openLesson(lesson)"
                                     >
                                         <div class="min-w-0">
@@ -476,7 +496,7 @@ onMounted(async () => {
                                             <p class="text-xs text-secondary">{{ lesson.duration_minutes ? formatMinutes(lesson.duration_minutes) : '' }} <span v-if="inRoom && pending(lesson)">{{ lesson.duration_minutes ? ' · ' : '' }}{{ room('tasks') }} ({{ pending(lesson) }})</span></p>
                                         </div>
                                         <span v-if="lesson.completed" class="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-readable-emerald">{{ t('Erledigt') }}</span>
-                                        <span v-else-if="lesson.drip_locked" class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-readable-amber">{{ t('Ab') }} {{ formatDateTime(lesson.available_at) }}</span>
+                                        <time v-else-if="lesson.drip_locked" :datetime="lesson.available_at" class="rounded-full bg-warning/10 px-2 py-1 text-xs font-semibold text-readable-amber">{{ t('Ab') }} {{ formatDateTime(lesson.available_at) }}</time>
                                         <span v-else-if="!lesson.locked && (lesson.is_preview || canUseLearningRoom)" class="rounded-full bg-card px-2 py-1 text-xs font-semibold text-secondary">{{ t('Öffnen') }}</span>
                                         <i v-else class="las la-lock text-secondary"></i>
                                     </button>
@@ -530,9 +550,10 @@ onMounted(async () => {
                             :aria-busy="enrolling"
                             @click="enroll"
                         >
-                            {{ accessRevoked ? t('Zugang entzogen') : enrolling ? t('Wird eingeschrieben…') : ctaLabel }}
+                            {{ accessRevoked ? room('revoked') : enrolling ? t('Wird eingeschrieben…') : ctaLabel }}
                         </button>
                         <p v-if="accessRevoked" class="mt-3 text-sm text-readable-red">{{ t('Dein Kurszugang wurde entzogen. Bitte wende dich an die Kursleitung.') }}</p>
+                        <PublicGuestForm v-if="!isAuthed && !isPaidCourse" :key="course.id" :id="course.id" kind="course" class="mt-4" />
                         <p class="mt-3 text-xs text-secondary">
                             <span v-if="isPaidCourse && !canUseLearningRoom">
                                 {{ t('guest.learning.cta.price') }} {{ formatMoney(course.price_cents, course.currency) }}.
@@ -604,33 +625,41 @@ onMounted(async () => {
                                     <button type="button" v-if="previous" :disabled="lessonCompleting" class="rounded-lg border border-border px-4 py-3 font-semibold" @click="openLesson(previous)">{{ room('previous') }}</button>
                                     <button type="button" v-if="following" :disabled="lessonCompleting" class="ms-auto rounded-lg border border-border px-4 py-3 font-semibold" :class="selectedLesson.completed && 'bg-buttonPrimary text-buttonTextPrimary'" @click="openLesson(following)">{{ room('next') }}</button>
                                 </nav>
-                                <details v-if="canUseLearningRoom" class="border-t border-border">
-                                    <summary class="cursor-pointer py-3 font-semibold">{{ t('Private Notiz zu dieser Lektion') }}</summary>
-                                <form v-if="canUseLearningRoom" class="grid gap-2" @submit.prevent="submitNote">
-                                    <textarea v-model="noteForm.body" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="t('Private Notiz zu dieser Lektion')" :placeholder="t('Private Notiz zu dieser Lektion')"></textarea>
-                                    <button type="submit" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">{{ t('Notiz speichern') }}</button>
-                                </form>
+                                <details v-if="canUseLearningRoom" class="min-w-0 border-t border-border">
+                                    <summary class="cursor-pointer py-3 font-semibold">{{ t('Private Notiz zu dieser Lektion') }} · {{ selectedLesson.notes?.length || 0 }}</summary>
+                                    <form class="grid min-w-0 gap-2" @submit.prevent="submitNote">
+                                        <textarea v-model="noteForm.body" required maxlength="5000" rows="3" class="w-full min-w-0 rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="t('Private Notiz zu dieser Lektion')" :placeholder="t('Private Notiz zu dieser Lektion')"></textarea>
+                                        <p v-if="noteForm.errors.body" role="alert" class="text-sm text-readable-red">{{ noteForm.errors.body }}</p>
+                                        <button type="submit" :disabled="noteForm.processing || commentForm.processing || !noteForm.body.trim()" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted disabled:opacity-50">{{ t('Notiz speichern') }}</button>
+                                    </form>
+                                    <ul v-if="selectedLesson.notes?.length" class="mt-3 grid min-w-0 gap-2" aria-live="polite">
+                                        <li v-for="note in selectedLesson.notes" :key="note.id" class="min-w-0 rounded-lg border border-border bg-bg p-3">
+                                            <time v-if="note.created_at" :datetime="note.created_at" class="text-xs text-secondary">{{ formatDateTime(note.created_at, false) }}</time>
+                                            <p dir="auto" class="whitespace-pre-wrap text-sm text-primary [overflow-wrap:anywhere]">{{ note.body }}</p>
+                                        </li>
+                                    </ul>
                                 </details>
-                                <details v-if="canUseLearningRoom" class="border-t border-border">
+                                <details v-if="canUseLearningRoom" class="min-w-0 border-t border-border">
                                     <summary class="cursor-pointer py-3 font-semibold">{{ t('Fragen und Antworten') }} · {{ selectedLesson.comments?.length || 0 }}</summary>
-                                <form v-if="canUseLearningRoom" class="grid gap-2" @submit.prevent="submitComment">
-                                    <textarea v-model="commentForm.body" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="t('Frage an den Tutor oder Kurschat')" :placeholder="t('Frage an den Tutor oder Kurschat')"></textarea>
-                                    <button type="submit" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">{{ t('Frage senden') }}</button>
-                                </form>
+                                    <form class="grid min-w-0 gap-2" @submit.prevent="submitComment">
+                                        <textarea v-model="commentForm.body" required maxlength="3000" rows="3" class="w-full min-w-0 rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="t('Frage an den Tutor oder Kurschat')" :placeholder="t('Frage an den Tutor oder Kurschat')"></textarea>
+                                        <p v-if="commentForm.errors.body" role="alert" class="text-sm text-readable-red">{{ commentForm.errors.body }}</p>
+                                        <button type="submit" :disabled="noteForm.processing || commentForm.processing || !commentForm.body.trim()" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50">{{ t('Frage senden') }}</button>
+                                    </form>
                                 <div v-if="canUseLearningRoom && selectedLesson.comments?.length" class="grid gap-3">
                                     <p class="text-xs font-semibold uppercase text-secondary">{{ t('Fragen und Antworten') }}</p>
                                     <article v-for="comment in selectedLesson.comments" :key="comment.id" class="rounded-lg border border-border bg-bg p-3">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <p class="text-sm font-semibold text-primary">{{ comment.user?.name || 'Teilnehmer' }}</p>
                                             <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="comment.status === 'resolved' ? 'bg-success/10 text-readable-emerald' : comment.status === 'answered' ? 'bg-air-blue/10 text-readable-accent' : 'bg-warning/10 text-readable-amber'">
-                                                {{ comment.status }}
+                                                {{ room(['answered', 'resolved'].includes(comment.status) ? comment.status : 'questionOpen') }}
                                             </span>
                                         </div>
-                                        <p class="mt-2 text-sm leading-relaxed text-secondary">{{ comment.body }}</p>
-                                        <div v-if="comment.replies?.length" class="mt-3 grid gap-2 border-l border-border pl-3">
+                                        <p dir="auto" class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-secondary [overflow-wrap:anywhere]">{{ comment.body }}</p>
+                                        <div v-if="comment.replies?.length" class="mt-3 grid gap-2 border-s border-border ps-3">
                                             <div v-for="reply in comment.replies" :key="reply.id" class="rounded-lg bg-card p-3">
                                                 <p class="text-xs font-semibold text-readable-accent">{{ reply.user?.name || 'Tutor' }}</p>
-                                                <p class="mt-1 text-sm leading-relaxed text-secondary">{{ reply.body }}</p>
+                                                <p dir="auto" class="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-secondary [overflow-wrap:anywhere]">{{ reply.body }}</p>
                                             </div>
                                         </div>
                                     </article>

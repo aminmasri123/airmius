@@ -10,6 +10,47 @@ import 'package:http/testing.dart';
 
 void main() {
   test(
+    'private project downloads stay on the signed project and never follow redirects',
+    () async {
+      final api = AirmiusApiClient(
+        transport: _UnusedTransport(),
+        baseUrl: 'https://example.test/api/v1',
+        token: 'token',
+      );
+      const path = '/website-projects/19/attachments/5?signature=test';
+      var calls = 0;
+      final transport = MockClient((request) async {
+        calls++;
+        expect(request.url.toString(), 'https://example.test$path');
+        expect(request.headers['Authorization'], 'Bearer token');
+        if (calls == 1) return http.Response.bytes([1, 2, 3], 200);
+        return http.Response(
+          '',
+          302,
+          headers: {'location': 'https://other.test'},
+        );
+      });
+      Future<Uint8List> read(String url) =>
+          downloadWebsiteProjectFile(api, 19, 5, url, transport: transport);
+      for (final url in [
+        'https://other.test$path',
+        'http://example.test$path',
+        path.replaceFirst('/19/', '/91/'),
+        path.replaceFirst('/5?', '/9?'),
+      ]) {
+        await expectLater(read(url), throwsStateError);
+      }
+      expect(calls, 0);
+      expect(await read(path), [1, 2, 3]);
+      await expectLater(
+        read('https://example.test$path'),
+        throwsA(isA<AirmiusApiException>()),
+      );
+      expect(calls, 2);
+    },
+  );
+
+  test(
     'project notifications resolve to the specific project in app and web',
     () {
       const resolver = AirmiusDeepLinkResolver();

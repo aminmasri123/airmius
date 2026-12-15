@@ -28,6 +28,9 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
 
   Future<Map<String, dynamic>>? _future;
   String _status = '';
+  int _page = 1;
+  bool _erasing = false;
+  bool _openingChat = false;
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -45,21 +48,29 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
   Future<Map<String, dynamic>> _load() async {
     final response = await _client.recruitingPipeline(
       status: _status.isEmpty ? null : _status,
+      page: _page,
     );
     return _map(response['data']);
   }
 
-  Future<void> _reload() async {
+  Future<void> _reload({int? page}) async {
+    if (page != null) _page = page;
     final next = _load();
-    setState(() => _future = next);
-    await next;
+    setState(() {
+      _future = next;
+    });
+    try {
+      final result = await next;
+      final current = _integer(_map(result['applications'])['current_page']);
+      if (mounted && identical(next, _future) && current > 0) _page = current;
+    } catch (_) {
+      // FutureBuilder displays the error and the retry action.
+    }
   }
 
   Future<void> _edit(Map<String, dynamic> application) async {
     var status = '${application['status'] ?? 'new'}';
-    final note = TextEditingController(
-      text: '${application['internal_note'] ?? ''}',
-    );
+    var note = '${application['internal_note'] ?? ''}';
     var saving = false;
     String? error;
 
@@ -79,6 +90,7 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: status,
                   decoration: InputDecoration(
                     labelText: t('recruitingPipeline.status'),
@@ -96,8 +108,9 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
                       : (value) => status = value ?? status,
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: note,
+                TextFormField(
+                  initialValue: note,
+                  onChanged: (value) => note = value,
                   enabled: !saving,
                   minLines: 3,
                   maxLines: 6,
@@ -127,6 +140,7 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
               onPressed: saving
                   ? null
                   : () async {
+                      if (saving) return;
                       setDialogState(() {
                         saving = true;
                         error = null;
@@ -136,13 +150,16 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
                           _integer(application['id']),
                           {
                             'status': status,
-                            'internal_note': note.text.trim().isEmpty
+                            'internal_note': note.trim().isEmpty
                                 ? null
-                                : note.text.trim(),
+                                : note.trim(),
                           },
                         );
-                        if (dialogContext.mounted) {
+                        if (dialogContext.mounted &&
+                            ModalRoute.of(dialogContext)?.isCurrent == true) {
                           Navigator.pop(dialogContext, true);
+                        } else if (mounted) {
+                          await _reload();
                         }
                       } catch (_) {
                         if (dialogContext.mounted) {
@@ -159,16 +176,20 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
         ),
       ),
     );
-    note.dispose();
     if (saved == true && mounted) await _reload();
   }
 
   Future<void> _erase(Map<String, dynamic> application) async {
+    if (_erasing) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t('recruitingPipeline.eraseTitle')),
-        content: Text(t('recruitingPipeline.eraseBody')),
+        scrollable: true,
+        content: Text(
+          "${application['name']} · ${_jobLabel(application)}\n\n"
+          "${t('recruitingPipeline.eraseBody')}",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -181,12 +202,26 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
-    await _client.deleteRecruitingApplication(_integer(application['id']));
-    if (mounted) await _reload();
+    if (!mounted || confirmed != true || _erasing) return;
+    setState(() => _erasing = true);
+    try {
+      await _client.deleteRecruitingApplication(_integer(application['id']));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t('recruitingPipeline.eraseError'))),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _erasing = false);
+        await _reload();
+      }
+    }
   }
 
   Future<void> _openChat(Map<String, dynamic> application) async {
+    if (_openingChat) return;
+    setState(() => _openingChat = true);
     try {
       var conversationId = _integer(application['conversation_id']);
       var title = _jobLabel(application);
@@ -214,6 +249,9 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t('recruitingPipeline.chatError'))),
       );
+      await _reload();
+    } finally {
+      if (mounted) setState(() => _openingChat = false);
     }
   }
 
@@ -253,7 +291,10 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
           }
 
           final payload = snapshot.data ?? const <String, dynamic>{};
-          final applications = _maps(_map(payload['applications'])['data']);
+          final pagination = _map(payload['applications']);
+          final applications = _maps(pagination['data']);
+          final currentPage = _integer(pagination['current_page']);
+          final lastPage = _integer(pagination['last_page']);
           final stats = _map(payload['stats']);
 
           return RefreshIndicator(
@@ -286,6 +327,7 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: _status,
                   decoration: InputDecoration(
                     labelText: t('recruitingPipeline.filter'),
@@ -304,7 +346,7 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
                   ],
                   onChanged: (value) {
                     _status = value ?? '';
-                    _reload();
+                    _reload(page: 1);
                   },
                 ),
                 const SizedBox(height: 14),
@@ -384,7 +426,9 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
                                   if (application['can_delete'] == true)
                                     Expanded(
                                       child: OutlinedButton.icon(
-                                        onPressed: () => _erase(application),
+                                        onPressed: _erasing
+                                            ? null
+                                            : () => _erase(application),
                                         icon: const Icon(Icons.delete_outline),
                                         label: Text(
                                           t('recruitingPipeline.erase'),
@@ -397,7 +441,9 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
                                   if (application['can_edit'] == true)
                                     Expanded(
                                       child: FilledButton.icon(
-                                        onPressed: () => _edit(application),
+                                        onPressed: _erasing
+                                            ? null
+                                            : () => _edit(application),
                                         icon: const Icon(Icons.edit_outlined),
                                         label: Text(
                                           t('recruitingPipeline.edit'),
@@ -410,7 +456,9 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
                             if (application['can_open_chat'] == true) ...[
                               const SizedBox(height: 8),
                               OutlinedButton.icon(
-                                onPressed: () => _openChat(application),
+                                onPressed: _openingChat || _erasing
+                                    ? null
+                                    : () => _openChat(application),
                                 icon: const Icon(Icons.forum_outlined),
                                 label: Text(
                                   t(
@@ -425,6 +473,31 @@ class _RecruitingPipelineScreenState extends State<RecruitingPipelineScreen> {
                         ),
                       ),
                     ),
+                  ),
+                if (lastPage > 1 && currentPage > 0)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).previousPageTooltip,
+                        onPressed: currentPage > 1
+                            ? () => _reload(page: currentPage - 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Text('$currentPage / $lastPage'),
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).nextPageTooltip,
+                        onPressed: currentPage < lastPage
+                            ? () => _reload(page: currentPage + 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -510,11 +583,13 @@ class _MatchPanel extends StatelessWidget {
                           : AirmiusColors.amber,
                     ),
                     const SizedBox(width: 7),
-                    Text(
-                      t(
-                        'recruitingPipeline.dimension.${dimension['key'] ?? 'sport'}',
+                    Expanded(
+                      child: Text(
+                        t(
+                          'recruitingPipeline.dimension.${dimension['key'] ?? 'sport'}',
+                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),

@@ -21,6 +21,118 @@ class ClubAnnouncementApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_list_limit_applies_to_visible_announcements_after_filtering_drafts_and_foreign_teams(): void
+    {
+        $this->freezeSecond();
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $club = Club::query()->create(['owner_id' => $owner->id, 'name' => 'Vereinsnachrichten']);
+        $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $published = [
+            'club_id' => $club->id, 'user_id' => $owner->id, 'body' => 'Nachricht',
+            'audience_type' => 'all_members', 'workflow_status' => 'published',
+            'published_at' => now()->subMinute(), 'created_at' => now(), 'updated_at' => now(),
+        ];
+        ClubAnnouncement::query()->insert(array_map(
+            fn ($number) => [...$published, 'title' => 'Sichtbar '.$number], range(1, 51)
+        ));
+        ClubAnnouncement::query()->insert(array_fill(0, 25, [
+            ...$published, 'title' => 'Entwurf', 'workflow_status' => 'draft', 'published_at' => null,
+        ]));
+        ClubAnnouncement::query()->insert(array_fill(0, 25, [
+            ...$published, 'title' => 'Anderes Team', 'audience_type' => 'team', 'team_id' => $team->id,
+        ]));
+
+        Sanctum::actingAs($member);
+        $this->getJson("/api/v1/clubs/{$club->id}/announcements")
+            ->assertOk()->assertJsonCount(50, 'data')
+            ->assertJsonPath('data.0.title', 'Sichtbar 51')
+            ->assertJsonPath('data.49.title', 'Sichtbar 2')
+            ->assertJsonMissing(['title' => 'Entwurf'])
+            ->assertJsonMissing(['title' => 'Anderes Team']);
+    }
+
+    public function test_editor_cannot_revert_an_already_scheduled_team_message_using_a_stale_draft(): void
+    {
+        $owner = User::factory()->create();
+        $editor = User::factory()->create();
+        $club = Club::query()->create(['owner_id' => $owner->id, 'name' => 'Planung']);
+        $club->users()->attach($editor->id, ['role' => 'member', 'membership_status' => 'active']);
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $role = $this->announcementRole($club, 'editor', [ClubPermissions::ANNOUNCEMENTS_EDIT]);
+        Sanctum::actingAs($owner);
+        $this->assignAnnouncementRole($club, $editor, $role, $team);
+        $path = "/api/v1/clubs/{$club->id}/announcements";
+        $draft = [
+            'title' => 'Entwurf', 'body' => 'Ursprünglicher Text', 'publication_mode' => 'draft',
+            'audience_type' => 'team', 'team_id' => $team->id,
+        ];
+        Sanctum::actingAs($editor);
+        $id = $this->postJson($path, $draft)->assertCreated()->assertJsonPath('data.can_edit', true)->json('data.id');
+        $url = $path.'/'.$id;
+        $when = now()->addHour()->startOfMinute();
+        Sanctum::actingAs($owner);
+        $this->putJson($url, [
+            ...$draft, 'title' => 'Freigegeben', 'publication_mode' => 'schedule',
+            'publish_at' => $when->toIso8601String(),
+        ])->assertOk()->assertJsonPath('data.publication_status', 'scheduled')->assertJsonPath('data.can_edit', true);
+
+        Sanctum::actingAs($editor);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.0.can_edit', false)
+            ->assertJsonPath('data.0.can_publish', false)->assertJsonPath('data.0.can_delete', false);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_edit', false);
+        $this->putJson($url, $draft)->assertForbidden();
+        $this->putJson($url, [...$draft, 'publication_mode' => 'review'])->assertForbidden();
+        $this->deleteJson($url)->assertForbidden();
+        $this->assertDatabaseHas('club_announcements', [
+            'id' => $id, 'title' => 'Freigegeben', 'workflow_status' => 'published',
+            'published_at' => $when->toDateTimeString(),
+        ]);
+        Sanctum::actingAs($owner);
+        $this->putJson($url, $draft)->assertOk()->assertJsonPath('data.publication_status', 'draft');
+        Sanctum::actingAs($editor);
+        $this->putJson($url, $draft)->assertOk()->assertJsonPath('data.can_edit', true);
+    }
+
+    public function test_publish_permission_for_new_team_cannot_replace_the_original_teams_approval(): void
+    {
+        $owner = User::factory()->create();
+        $editor = User::factory()->create();
+        $club = Club::query()->create(['owner_id' => $owner->id, 'name' => 'Zwei Teams']);
+        $club->users()->attach($editor->id, ['role' => 'member', 'membership_status' => 'active']);
+        $source = Team::factory()->create(['club_id' => $club->id]);
+        $target = Team::factory()->create(['club_id' => $club->id]);
+        $edit = $this->announcementRole($club, 'editor', [ClubPermissions::ANNOUNCEMENTS_EDIT]);
+        $publish = $this->announcementRole($club, 'publisher', [
+            ClubPermissions::ANNOUNCEMENTS_EDIT, ClubPermissions::ANNOUNCEMENTS_PUBLISH,
+        ]);
+        Sanctum::actingAs($owner);
+        $this->putJson("/api/v1/clubs/{$club->id}/members/{$editor->id}/role-definitions", [
+            'assignments' => [
+                ['role_definition_id' => $edit->id, 'scope_type' => 'team', 'scope_id' => $source->id],
+                ['role_definition_id' => $publish->id, 'scope_type' => 'team', 'scope_id' => $target->id],
+            ],
+        ])->assertOk();
+        $message = [
+            'title' => 'Termin', 'body' => 'Test', 'publication_mode' => 'schedule',
+            'publish_at' => now()->addDay()->toIso8601String(),
+            'audience_type' => 'team', 'team_id' => $source->id,
+        ];
+        $path = "/api/v1/clubs/{$club->id}/announcements";
+        $id = $this->postJson($path, $message)->assertCreated()->json('data.id');
+        $url = $path.'/'.$id;
+        Sanctum::actingAs($editor);
+        $this->putJson($url, [...$message, 'team_id' => $target->id])->assertForbidden();
+        $this->postJson($url.'/withdraw')->assertForbidden();
+        $this->postJson($url.'/publish')->assertForbidden();
+        $this->assertDatabaseHas('club_announcements', ['id' => $id, 'team_id' => $source->id, 'notified_at' => null]);
+        Sanctum::actingAs($owner);
+        $this->postJson($url.'/withdraw')->assertOk()->assertJsonPath('data.publication_status', 'withdrawn');
+        $this->postJson($url.'/publish')->assertConflict();
+        $this->putJson($url, $message)->assertConflict();
+    }
+
     public function test_club_management_summary_exposes_real_next_event_and_unread_announcements(): void
     {
         $owner = User::factory()->create();

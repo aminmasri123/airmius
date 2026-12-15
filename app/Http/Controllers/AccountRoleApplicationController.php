@@ -8,6 +8,7 @@ use App\Models\UserRoleApplication;
 use App\Notifications\TrainerApplicationStatusUpdated;
 use App\Services\AccountRoleApplicationService;
 use App\Services\SponsorOrganizationService;
+use App\Support\AdminListPages;
 use App\Support\AppNotification;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -70,14 +71,13 @@ class AccountRoleApplicationController extends Controller
         $result = $applications->submitTrainer(
             $request->user(),
             $data['message'] ?? null,
-            null,
             $applicationData,
         );
         $application = $result['application'];
 
         return $this->response($request, [
             'message' => $result['created']
-                ? 'Dein Trainerzugang wurde aktiviert. Der Antrag wird jetzt von Airmius geprüft.'
+                ? 'Dein Trainerantrag wird geprüft. Du erhältst Zugang nach der Freigabe.'
                 : 'Dein Trainerantrag wird bereits von Airmius geprüft.',
             'application' => $this->applicationPayload($application),
         ], $result['created'] ? 201 : 200);
@@ -96,16 +96,7 @@ class AccountRoleApplicationController extends Controller
             ]);
         }
 
-        $applications = UserRoleApplication::query()
-            ->with('user:id,name,email')
-            ->where('type', UserRoleApplication::TYPE_TRAINER)
-            ->latest('requested_at')
-            ->limit(100)
-            ->get();
-
-        return Inertia::render('Auth/Dashboard/Admin/TrainerApplications/Index', [
-            'applications' => $applications->map(fn (UserRoleApplication $application) => $this->applicationPayload($application, true))->values(),
-        ]);
+        return $this->reviewQueue($request, UserRoleApplication::TYPE_TRAINER);
     }
 
     public function createSponsor(Request $request)
@@ -158,7 +149,7 @@ class AccountRoleApplicationController extends Controller
         SponsorOrganizationService $sponsorOrganizations,
     ) {
         abort_unless($request->user()->can('system.manage'), 403);
-        abort_unless(in_array($application->type, [UserRoleApplication::TYPE_TRAINER, UserRoleApplication::TYPE_SPONSOR], true), 404);
+        $this->ensureApplicationType($request, $application);
         abort_unless($application->status === UserRoleApplication::STATUS_PENDING, 409, 'Dieser Antrag wurde bereits bearbeitet.');
         abort_if((int) $application->user_id === (int) $request->user()->id, 422, __('validation.approval_second_person'));
 
@@ -187,7 +178,7 @@ class AccountRoleApplicationController extends Controller
     public function reject(Request $request, UserRoleApplication $application)
     {
         abort_unless($request->user()->can('system.manage'), 403);
-        abort_unless(in_array($application->type, [UserRoleApplication::TYPE_TRAINER, UserRoleApplication::TYPE_SPONSOR], true), 404);
+        $this->ensureApplicationType($request, $application);
         abort_unless($application->status === UserRoleApplication::STATUS_PENDING, 409, 'Dieser Antrag wurde bereits bearbeitet.');
 
         $data = $request->validate([
@@ -214,47 +205,81 @@ class AccountRoleApplicationController extends Controller
         return $this->response($request, ['message' => $application->type === UserRoleApplication::TYPE_SPONSOR ? 'Sponsor-Antrag wurde abgelehnt.' : 'Trainerantrag wurde abgelehnt.', 'application' => $this->applicationPayload($application)]);
     }
 
+    private function ensureApplicationType(Request $request, UserRoleApplication $application): void
+    {
+        $matches = match ($application->type) {
+            UserRoleApplication::TYPE_TRAINER => $request->routeIs('*admin.trainer-applications.*'),
+            UserRoleApplication::TYPE_SPONSOR => $request->routeIs('*admin.sponsor-applications.*'),
+            default => false,
+        };
+        abort_unless($matches, 404);
+    }
+
     public function adminIndex(Request $request)
     {
-        abort_unless($request->user()->can('system.manage'), 403);
-        $data = $request->validate(['application_id' => ['nullable', 'integer', 'min:1'], 'status' => ['nullable', Rule::in(['pending', 'approved', 'rejected'])]]);
-        $applications = UserRoleApplication::query()->with('user:id,name,email')
-            ->where('type', UserRoleApplication::TYPE_TRAINER)
-            ->when($data['application_id'] ?? null, fn ($query, $id) => $query->whereKey($id))
-            ->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->latest('requested_at')->paginate(30);
-        $applications->through(fn ($application) => $this->applicationPayload($application, true));
-
-        return response()->json($applications);
+        return $this->reviewQueue($request, UserRoleApplication::TYPE_TRAINER, api: true);
     }
 
     public function adminSponsorIndex(Request $request)
     {
-        abort_unless($request->user()->can('system.manage'), 403);
-        $data = $request->validate(['status' => ['nullable', Rule::in(['pending', 'approved', 'rejected', 'withdrawn'])]]);
-        $applications = UserRoleApplication::query()->with('user:id,name,email')
-            ->where('type', UserRoleApplication::TYPE_SPONSOR)
-            ->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->latest('requested_at')->paginate(30);
-        $applications->through(fn ($application) => $this->applicationPayload($application, true));
-
-        return response()->json($applications);
+        return $this->reviewQueue($request, UserRoleApplication::TYPE_SPONSOR, api: true);
     }
 
     public function sponsorAdminIndex(Request $request)
     {
-        abort_unless($request->user()->can('system.manage'), 403);
+        return $this->reviewQueue($request, UserRoleApplication::TYPE_SPONSOR);
+    }
 
-        $applications = UserRoleApplication::query()
-            ->with('user:id,name,email')
-            ->where('type', UserRoleApplication::TYPE_SPONSOR)
-            ->latest('requested_at')
-            ->limit(100)
-            ->get();
+    private function reviewQueue(Request $request, string $type, bool $api = false)
+    {
+        abort_unless($request->user()->can('system.manage'), 403);
+        $statuses = ['pending', 'approved', 'rejected'];
+        if ($type === UserRoleApplication::TYPE_SPONSOR) {
+            $statuses[] = 'withdrawn';
+        }
+        $input = $request->validate([
+            'application_id' => ['nullable', 'integer', 'min:1'],
+            'query' => ['nullable', 'string', 'max:120'],
+            'status' => ['nullable', 'string', Rule::in([...$statuses, 'reviewed', 'all'])],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:10000000'],
+        ]);
+        $search = trim((string) ($input['query'] ?? ''));
+        $base = UserRoleApplication::query()->where('type', $type)
+            ->when($input['application_id'] ?? null, fn ($q, $id) => $q->whereKey($id))
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%'.$search.'%';
+                $q->whereHas('user', fn ($user) => $user->where('name', 'like', $like)->orWhere('email', 'like', $like));
+            });
+        $counts = [];
+        if (! $api) {
+            $grouped = (clone $base)->selectRaw('status, count(*) as amount')->groupBy('status')
+                ->pluck('amount', 'status');
+            $counts = ['all' => $grouped->sum()];
+            foreach ($statuses as $status) {
+                $counts[$status] = (int) $grouped->get($status, 0);
+            }
+            $counts['reviewed'] = $counts['all'] - $counts['pending'];
+        }
+        // Keep the existing defaults for both clients and for direct notification links.
+        $filter = $input['status'] ?? (! $api && $counts['pending'] && ! isset($input['application_id']) ? 'pending' : 'all');
+        $query = $base->with('user:id,name,email')
+            ->when(in_array($filter, $statuses, true), fn ($q) => $q->where('status', $filter))
+            ->when($filter === 'reviewed', fn ($q) => $q->where('status', '!=', UserRoleApplication::STATUS_PENDING))
+            ->latest('requested_at')->latest('id');
+        $applications = AdminListPages::paginate($query, 'page', $api ? 30 : 25)
+            ->withQueryString()
+            ->through(fn ($application) => $this->applicationPayload($application, true));
+
+        if ($api) {
+            return response()->json($applications);
+        }
 
         return Inertia::render('Auth/Dashboard/Admin/TrainerApplications/Index', [
-            'applications' => $applications->map(fn (UserRoleApplication $application) => $this->applicationPayload($application, true))->values(),
-            'applicationType' => UserRoleApplication::TYPE_SPONSOR,
+            'applications' => $applications,
+            'applicationType' => $type,
+            'query' => $search,
+            'filter' => $filter,
+            'counts' => $counts,
         ]);
     }
 
@@ -264,7 +289,7 @@ class AccountRoleApplicationController extends Controller
         $isSponsor = $application->type === UserRoleApplication::TYPE_SPONSOR;
         $applicationUrl = $isSponsor
             ? ($approved ? route('auth.sponsor-workspace.index') : route('auth.sponsor-applications.create'))
-            : ($approved ? route('auth.trainer-cockpit.index') : route('auth.settings', ['tab' => 'roles']));
+            : ($approved ? route('auth.trainer-cockpit.index') : route('auth.trainer-applications.create'));
         $mobileUrl = $isSponsor
             ? ($approved ? 'airmius://sponsors' : 'airmius://sponsors/application')
             : ($approved ? 'airmius://training' : 'airmius://settings');
@@ -275,7 +300,7 @@ class AccountRoleApplicationController extends Controller
                 : ($approved ? 'Trainerantrag freigegeben' : 'Trainerantrag abgelehnt'),
             'body' => $isSponsor
                 ? ($approved ? 'Dein Sponsor-Cockpit ist jetzt freigeschaltet.' : 'Dein Sponsor-Antrag wurde abgelehnt. Öffne den Antrag für weitere Hinweise.')
-                : ($approved ? 'Airmius hat deinen Trainerantrag freigegeben.' : 'Airmius hat deinen Trainerantrag abgelehnt. Die Trainerfunktion wurde deaktiviert.'),
+                : ($approved ? 'Airmius hat deinen Trainerantrag freigegeben.' : 'Airmius hat deinen Trainerantrag abgelehnt. Öffne den Antrag für weitere Hinweise.'),
             'url' => $applicationUrl,
             'action_url' => $applicationUrl,
             'mobile_url' => $mobileUrl,

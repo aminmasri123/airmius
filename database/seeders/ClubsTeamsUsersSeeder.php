@@ -12,6 +12,10 @@ class ClubsTeamsUsersSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment('local', 'testing')) {
+            return;
+        }
+
          // 🔥 Fester User
     $admin = User::updateOrCreate(
         ['email' => 'amin.masri@outlook.com'],

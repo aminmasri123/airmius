@@ -3,6 +3,7 @@ import '../widgets/country_field.dart';
 
 import '../core/airmius_date_input.dart';
 import '../core/airmius_l10n.dart';
+import 'guardian_email_validation.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../core/airmius_theme_mode_scope.dart';
@@ -116,6 +117,18 @@ class _AuthFlowsScreenState extends State<AuthFlowsScreen> {
         () => _registerError = 'Bitte Geburtsdatum als TT.MM.JJJJ eingeben.',
       );
       return;
+    }
+
+    if (_requiresGuardianConsent) {
+      final error = guardianEmailError(
+        scope,
+        _emailController.text,
+        _guardianEmailController.text,
+      );
+      if (error != null) {
+        setState(() => _registerError = error);
+        return;
+      }
     }
 
     await services.authState.register(

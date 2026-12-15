@@ -17,8 +17,8 @@ class TrainingAiGenerationController extends Controller
             ->where(fn ($q) => $q->whereIn('status', ['queued', 'running'])
                 ->orWhere('updated_at', '>=', now()->subDay()));
         $record = $generation === 'latest' ? $query->latest()->first() : $query->whereKey($generation)->firstOrFail();
-        if (! $record) {
-            return response()->json(['status' => 'none']);
+        if (! $record || ($generation === 'latest' && isset($record->context['saved_plan_id']))) {
+            return response()->json(['status' => 'none'])->header('Cache-Control', 'no-store, private');
         }
         $checkpoint = $record->context['checkpoint'] ?? [];
         $hasCheckpoint = ! empty($checkpoint['items']);
@@ -30,7 +30,7 @@ class TrainingAiGenerationController extends Controller
                 ]);
             $record->refresh();
         }
-        $plan = $record->status === 'completed' ? app(TrainingAiPlanService::class)->attachSafetyProof($request->user(), $record->result) : null;
+        $plan = $record->status === 'completed' ? app(TrainingAiPlanService::class)->attachSafetyProof($request->user(), $record->result, generationId: $record->id) : null;
 
         return response()->json(['id' => $record->id, 'created_at' => $record->created_at->toIso8601String(), 'status' => $record->status, 'message' => $record->error, 'plan' => $plan, 'progress' => $hasCheckpoint ? ['completed' => count($checkpoint['items']), 'total' => $checkpoint['total']] : Cache::get('training-ai:progress:'.$record->id)])->header('Cache-Control', 'no-store, private');
     }

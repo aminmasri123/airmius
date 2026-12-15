@@ -358,6 +358,76 @@ class MobileRideApiTest extends TestCase
         $this->getJson('/api/v1/rides/'.$id)->assertForbidden();
     }
 
+    public function test_rejected_or_withdrawn_request_cannot_expose_an_otherwise_hidden_ride(): void
+    {
+        $driver = $this->withRole('player');
+        $waiting = $this->withRole('player');
+        $rejected = $this->withRole('player');
+        Sanctum::actingAs($driver);
+        $id = $this->postJson('/api/v1/rides', $this->payload())->assertCreated()->json('data.id');
+        $base = '/api/v1/rides/'.$id;
+        foreach ([$waiting, $rejected] as $passenger) {
+            Sanctum::actingAs($passenger);
+            $this->postJson($base.'/join')->assertOk();
+        }
+        Sanctum::actingAs($driver);
+        $this->postJson($base.'/requests/'.$rejected->id.'/reject')->assertOk();
+        $this->putJson($base, $this->payload(['visibility' => 'friends']))->assertOk();
+        Sanctum::actingAs($waiting);
+        $this->getJson($base)->assertOk()->assertJsonPath('data.contact_details', null);
+        $this->postJson($base.'/leave')->assertOk()->assertJsonPath('message', 'ride_request_withdrawn')
+            ->assertJsonPath('data', null);
+        $this->postJson($base.'/leave')->assertUnprocessable();
+        foreach ([$waiting, $rejected] as $passenger) {
+            Sanctum::actingAs($passenger);
+            $this->getJson($base)->assertForbidden();
+            $this->getJson('/api/v1/rides')->assertOk()->assertJsonCount(0, 'data.rides');
+        }
+    }
+
+    public function test_departed_ride_cannot_be_approved_through_notification(): void
+    {
+        $driver = $this->withRole('player');
+        $passenger = $this->withRole('player');
+        Sanctum::actingAs($driver);
+        $id = $this->postJson('/api/v1/rides', $this->payload())->assertCreated()->json('data.id');
+        $base = '/api/v1/rides/'.$id;
+        Sanctum::actingAs($passenger);
+        $this->postJson($base.'/join')->assertOk();
+        $this->travel(3)->hours();
+        Sanctum::actingAs($driver);
+        $this->postJson($base.'/requests/'.$passenger->id.'/approve')->assertUnprocessable();
+        Sanctum::actingAs($passenger);
+        $this->getJson($base)->assertOk()->assertJsonPath('data.pickup_private_label', null)
+            ->assertJsonPath('data.contact_details', null)->assertJsonPath('data.users', []);
+        $this->postJson($base.'/leave')->assertOk()->assertJsonPath('message', 'ride_request_withdrawn');
+    }
+
+    public function test_passenger_who_lost_access_cannot_receive_the_last_seat(): void
+    {
+        $driver = $this->withRole('player');
+        $first = $this->withRole('player', [
+            'birth_date' => now()->subYears(13)->toDateString(),
+            'guardian_consent_at' => now()->subDay(),
+        ]);
+        $second = $this->withRole('player');
+        Sanctum::actingAs($driver);
+        $id = $this->postJson('/api/v1/rides', $this->payload(['seats' => 2]))->assertCreated()->json('data.id');
+        $base = '/api/v1/rides/'.$id;
+        foreach ([$first, $second] as $passenger) {
+            Sanctum::actingAs($passenger);
+            $this->postJson($base.'/join')->assertOk();
+        }
+        $first->forceFill(['guardian_consent_revoked_at' => now()])->save();
+        Sanctum::actingAs($driver);
+        $this->postJson($base.'/requests/'.$first->id.'/approve')->assertUnprocessable();
+        $this->assertSame(0, StoredNotification::where('user_id', $first->id)->where('type', 'ride.request_approved')->count());
+        $this->postJson($base.'/requests/'.$second->id.'/approve')->assertOk()->assertJsonPath('data.available_seats', 0);
+        Sanctum::actingAs($first->fresh());
+        $this->getJson($base)->assertForbidden();
+        $this->postJson($base.'/leave')->assertOk()->assertJsonPath('data', null);
+    }
+
     public function test_deleted_ride_notification_does_not_link_to_a_deleted_resource(): void
     {
         $data = \App\Support\NotificationRouting::normalizeActionData('ride.deleted', [

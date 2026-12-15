@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Club;
 use App\Models\Sponsor;
+use App\Models\SponsorMembership;
 use App\Models\SponsorPartnership;
 use App\Models\User;
 use App\Support\AppNotification;
@@ -59,13 +60,12 @@ class SponsorPartnershipService
     public function withdraw(User $user, SponsorPartnership $partnership): SponsorPartnership
     {
         $sponsor = $this->managedSponsor($user, (int) $partnership->sponsor_id);
-        abort_unless($partnership->status === SponsorPartnership::STATUS_PENDING, 422, __('sponsor.partnership.withdraw_unavailable'));
-
-        $partnership->update([
+        $changed = $partnership->newQuery()->whereKey($partnership->id)->where('status', SponsorPartnership::STATUS_PENDING)->update([
             'status' => SponsorPartnership::STATUS_WITHDRAWN,
             'responded_by' => $user->id,
             'responded_at' => now(),
         ]);
+        abort_unless($changed === 1, 422, __('sponsor.partnership.withdraw_unavailable'));
         $this->organizations->audit($sponsor, $user, 'partnership.withdrawn', [
             'partnership_id' => $partnership->id,
             'club_id' => $partnership->club_id,
@@ -74,22 +74,23 @@ class SponsorPartnershipService
         return $partnership->fresh('club:id,name,logo,website_url');
     }
 
+    public function canRespond(User $user, SponsorPartnership $partnership): bool
+    {
+        return $user->can('system.manage')
+            || ($partnership->club && ClubPermissions::allows($partnership->club, $user, ClubPermissions::SPONSORS_EDIT));
+    }
+
     public function respond(User $user, SponsorPartnership $partnership, bool $approve, ?string $note = null): SponsorPartnership
     {
-        $partnership->loadMissing(['club', 'sponsor.memberships.user']);
-        abort_unless(
-            $user->can('system.manage')
-                || ClubPermissions::allows($partnership->club, $user, ClubPermissions::SPONSORS_EDIT),
-            403,
-        );
-        abort_unless($partnership->status === SponsorPartnership::STATUS_PENDING, 409, __('sponsor.partnership.already_decided'));
-
-        $partnership->update([
+        $partnership->loadMissing(['club', 'sponsor.owner']);
+        abort_unless($this->canRespond($user, $partnership), 403);
+        $changed = $partnership->newQuery()->whereKey($partnership->id)->where('status', SponsorPartnership::STATUS_PENDING)->update([
             'status' => $approve ? SponsorPartnership::STATUS_ACTIVE : SponsorPartnership::STATUS_REJECTED,
             'response_note' => $note,
             'responded_by' => $user->id,
             'responded_at' => now(),
         ]);
+        abort_unless($changed === 1, 409, __('sponsor.partnership.already_decided'));
         $this->organizations->audit($partnership->sponsor, $user, $approve ? 'partnership.approved' : 'partnership.rejected', [
             'partnership_id' => $partnership->id,
             'club_id' => $partnership->club_id,
@@ -97,7 +98,8 @@ class SponsorPartnershipService
         ]);
 
         $recipients = collect([$partnership->sponsor->owner])
-            ->merge($partnership->sponsor->memberships->pluck('user'))
+            ->merge($partnership->sponsor->memberships()
+                ->where('status', SponsorMembership::STATUS_ACTIVE)->with('user')->get()->pluck('user'))
             ->filter()
             ->unique('id');
         $recipients->each(fn (User $recipient) => AppNotification::sendLocalized(
@@ -107,8 +109,10 @@ class SponsorPartnershipService
             $approve ? 'sponsor.partnership.approved_body' : 'sponsor.partnership.rejected_body',
             ['club' => $partnership->club->name],
             [
-                'url' => route('auth.sponsor-workspace.index', ['sponsor_id' => $partnership->sponsor_id]),
-                'mobile_url' => 'airmius://sponsors?sponsor_id='.$partnership->sponsor_id,
+                'url' => route('auth.sponsor-workspace.index', [
+                    'sponsor_id' => $partnership->sponsor_id, 'section' => 'partnerships', 'partnership_id' => $partnership->id,
+                ]),
+                'mobile_url' => 'airmius://sponsors?sponsor_id='.$partnership->sponsor_id.'&section=partnerships&partnership_id='.$partnership->id,
                 'sponsor_id' => $partnership->sponsor_id,
                 'club_id' => $partnership->club_id,
                 'partnership_id' => $partnership->id,

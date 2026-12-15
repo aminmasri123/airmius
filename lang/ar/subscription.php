@@ -17,6 +17,7 @@ return [
         'portal_unavailable' => 'بوابة مزوّد الدفع غير متاحة لهذا الاشتراك.',
         'portal_request_failed' => 'بوابة مزوّد الدفع غير متاحة مؤقتًا.',
         'portal_start_failed' => 'تعذّر بدء بوابة مزوّد الدفع.',
+        'confirmation_failed' => 'لم يصل تأكيد من :provider بعد. تحقّق من حالة اشتراكك لاحقًا قبل الدفع مرة أخرى.',
         'paypal_confirmation_failed' => 'تعذّر على PayPal تأكيد الاشتراك الآن. يرجى المحاولة مجددًا أو التحقق من اشتراكاتك لاحقًا.',
     ],
     'validation' => [
@@ -36,6 +37,8 @@ return [
         'paypal_product_failed' => 'تعذّر إنشاء منتج PayPal.',
         'paypal_token_failed' => 'تعذّر إنشاء رمز PayPal.',
         'coupon_invalid' => 'رمز الخصم غير صالح أو منتهي الصلاحية.',
+        'coupon_unavailable' => 'رمز الخصم هذا غير متاح حاليًا.',
+        'payment_not_open' => 'لم تعد هذه الدفعة معلقة.',
         'security_origin' => 'تعذّر بدء الدفع لأسباب أمنية.',
         'resume_unavailable' => 'لا يمكن التراجع إلا عن إلغاء مجدول لم يدخل حيز التنفيذ بعد. يرجى اختيار خطة جديدة في الحالات الأخرى.',
     ],

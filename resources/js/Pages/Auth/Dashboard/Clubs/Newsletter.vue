@@ -1,4 +1,5 @@
 <script setup>
+import { communicationLabel } from './communicationLabels'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import { computed } from 'vue'
@@ -24,7 +25,7 @@ const formatDate = (value) => value ? new Intl.DateTimeFormat(localeCode.value, 
 const send = async () => {
     const confirmed = await confirmDialog({
         title: t('Newsletter jetzt versenden?'),
-        message: t('Die Nachricht wird sofort an {count} bestätigte Empfänger versendet und kann nicht zurückgerufen werden.', { count: props.counts.confirmed }),
+        message: communicationLabel(locale.value, 'sendNow').replace('{count}', String(props.counts.deliverable)),
         confirmLabel: t('Newsletter senden'),
     })
     if (!confirmed) return
@@ -77,10 +78,10 @@ const send = async () => {
                 <label class="block"><span class="text-sm font-bold text-primary">{{ $t('Betreff') }}</span><input v-model.trim="form.subject" required maxlength="180" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><span v-if="form.errors.subject" class="mt-1 block text-sm text-readable-red">{{ form.errors.subject }}</span></label>
                 <label class="block"><span class="text-sm font-bold text-primary">{{ $t('Nachricht') }}</span><textarea v-model.trim="form.body" required maxlength="10000" rows="10" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></textarea><span v-if="form.errors.body" class="mt-1 block text-sm text-readable-red">{{ form.errors.body }}</span></label>
                 <div class="rounded-xl border border-info/30 bg-info/10 p-4 text-sm leading-6 text-secondary"><strong class="text-primary">{{ $t('Datenschutz-Hinweis:') }}</strong> {{ $t('Empfängeradressen bleiben verborgen. Jede Nachricht enthält automatisch einen persönlichen Abmeldelink.') }}</div>
-                <button type="submit" class="w-full rounded-xl bg-buttonPrimary px-5 py-3 font-black text-buttonTextPrimary disabled:opacity-60 sm:w-auto" :disabled="form.processing || !counts.confirmed">
+                <button type="submit" class="w-full rounded-xl bg-buttonPrimary px-5 py-3 font-black text-buttonTextPrimary disabled:opacity-60 sm:w-auto" :disabled="form.processing || !counts.deliverable">
                     {{ form.processing ? $t('Wird versendet …') : $t('Jetzt an bestätigte Empfänger senden') }}
                 </button>
-                <p v-if="!counts.confirmed" class="text-sm text-readable-amber">{{ $t('Noch keine bestätigten Empfänger vorhanden.') }}</p>
+                <p v-if="!counts.deliverable" class="text-sm text-readable-amber">{{ communicationLabel(locale, 'noDelivery') }}</p>
             </form>
         </section>
 
@@ -101,7 +102,7 @@ const send = async () => {
                 <ul v-else class="mt-3 divide-y divide-border">
                     <li v-for="item in failures" :key="item.id" class="py-3 text-sm">
                         <p class="break-all font-bold text-primary">{{ item.email }}</p>
-                        <p class="text-secondary">{{ item.bounce_type }} · {{ formatDate(item.bounced_at) }}</p>
+                        <p class="text-secondary">{{ communicationLabel(locale, item.bounce_type) || item.bounce_type }} · {{ formatDate(item.bounced_at) }}</p>
                         <p v-if="item.failure_reason" class="text-secondary">{{ item.failure_reason }}</p>
                     </li>
                 </ul>
@@ -113,7 +114,7 @@ const send = async () => {
                 <ul v-else class="mt-3 divide-y divide-border">
                     <li v-for="item in suppressions" :key="item.email" class="py-3 text-sm">
                         <p class="break-all font-bold text-primary">{{ item.email }}</p>
-                        <p class="text-secondary">{{ item.reason }} · {{ formatDate(item.suppressed_at) }}</p>
+                        <p class="text-secondary">{{ communicationLabel(locale, item.reason) || item.reason }} · {{ formatDate(item.suppressed_at) }}</p>
                     </li>
                 </ul>
             </div>

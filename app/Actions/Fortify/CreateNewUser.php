@@ -8,6 +8,7 @@ use App\Notifications\AccountWelcomeNotification;
 use App\Support\AccountType;
 use App\Support\AppNotification;
 use App\Support\GuardianConsentNotifier;
+use App\Support\GuardianProfileInput;
 use App\Support\MinorSafety;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -28,6 +29,9 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        if (is_string($input['email'] ?? null)) {
+            $input['email'] = mb_strtolower(trim($input['email']));
+        }
         $input['gender'] = filled($input['gender'] ?? null) ? $input['gender'] : 'not_specified';
         $input['account_type'] = AccountType::normalize($input['account_type'] ?? null);
         $input['setup_mode'] = in_array($input['setup_mode'] ?? null, ['now', 'later'], true)
@@ -75,6 +79,7 @@ class CreateNewUser implements CreatesNewUsers
         $birthDate = Carbon::parse($input['birth_date']);
         $requiresGuardianConsent = $birthDate->age < 16;
         $guardianEmail = $requiresGuardianConsent ? mb_strtolower(trim($input['guardian_email'])) : null;
+        GuardianProfileInput::checkNewAddress($input['email'], $guardianEmail);
         $firstName = trim($input['first_name']);
         $lastName = trim($input['last_name']);
 
@@ -132,8 +137,7 @@ class CreateNewUser implements CreatesNewUsers
         } catch (\Throwable $exception) {
             Log::warning('Account welcome notification could not be sent.', [
                 'user_id' => $user->id,
-                'email' => $user->email,
-                'exception' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
 

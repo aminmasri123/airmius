@@ -929,8 +929,9 @@ class _ServiceHourFormState extends State<_ServiceHourForm> {
 
   int? clockMinutes(String? value) {
     if (value == null ||
-        !RegExp(r'^(?:[01]\d|2[0-3]):[0-5]\d$').hasMatch(value))
+        !RegExp(r'^(?:[01]\d|2[0-3]):[0-5]\d$').hasMatch(value)) {
       return null;
+    }
     return int.parse(value.substring(0, 2)) * 60 +
         int.parse(value.substring(3));
   }
@@ -1012,13 +1013,16 @@ class _ServiceHourFormState extends State<_ServiceHourForm> {
                                     ? 'end_time'
                                     : 'start_time'] ??
                                 '')
-                            .isEmpty)
+                            .isEmpty) {
                       return null;
-                    if (clockMinutes(value) == null)
+                    }
+                    if (clockMinutes(value) == null) {
                       return 'Bitte eine Uhrzeit von 00:00 bis 23:59 eingeben.';
+                    }
                     if (field.key == 'end_time' &&
-                        value == values['start_time'])
+                        value == values['start_time']) {
                       return 'Beginn und Ende müssen verschieden sein.';
+                    }
                     return null;
                   },
                 )

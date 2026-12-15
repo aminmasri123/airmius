@@ -11,6 +11,33 @@ class TrainingLogApiCrudTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_training_log_and_exercise_names_survive_unicode_boundaries_on_create_and_edit(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $path = '/api/v1/training/logs';
+        $name = str_repeat('Ä', 159).'🏃';
+        $notes = str_repeat('Ü', 4999).'🏋';
+        $body = [
+            'title' => $name, 'notes' => $notes, 'status' => 'completed', 'sport_type' => 'gym',
+            'entries' => [['title' => $name, 'reps' => 3, 'sets' => 1]],
+        ];
+        $invalid = [
+            'title' => $name.'Z', 'notes' => $notes.'Z', 'entries' => [['title' => $name.'Z']],
+        ];
+        $this->postJson($path, $invalid + $body)->assertUnprocessable()
+            ->assertJsonValidationErrors(['title', 'notes', 'entries.0.title']);
+        $this->assertDatabaseCount('training_logs', 0);
+        $id = $this->postJson($path, $body)->assertCreated()->assertJsonPath('data.title', $name)
+            ->assertJsonPath('data.entries.0.title', $name)->assertJsonPath('data.notes', $notes)->json('data.id');
+        $this->putJson("$path/$id", $invalid + $body)->assertUnprocessable()
+            ->assertJsonValidationErrors(['title', 'notes', 'entries.0.title']);
+        $this->putJson("$path/$id", ['title' => "\u{00a0}\u{200b}", 'entries' => [['title' => ' ']]] + $body)
+            ->assertUnprocessable()->assertJsonValidationErrors(['title', 'entries.0.title']);
+        $this->assertDatabaseHas('training_logs', ['id' => $id, 'title' => $name, 'notes' => $notes]);
+        $this->putJson("$path/$id", ['title' => ' É '] + $body)->assertOk()
+            ->assertJsonPath('data.title', 'É')->assertJsonPath('data.entries.0.title', $name);
+    }
+
     public function test_gym_retries_store_one_private_log_and_reject_a_changed_account(): void
     {
         $user = User::factory()->create();

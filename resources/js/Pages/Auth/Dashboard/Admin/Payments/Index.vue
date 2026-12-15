@@ -1,5 +1,6 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import AdminAssignmentPicker from '@/Components/Admin/AdminAssignmentPicker.vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import { confirmDialog } from '@/services/dialogService'
 import { useI18n } from 'vue-i18n'
@@ -27,21 +28,12 @@ defineProps({
         type: Object,
         default: () => ({}),
     },
-    clubs: {
-        type: Array,
-        default: () => [],
-    },
-    users: {
-        type: Array,
-        default: () => [],
-    },
-    invoices: {
-        type: Array,
-        default: () => [],
-    },
 })
 
-const today = new Date().toISOString().slice(0, 10)
+const today = () => {
+    const now = new Date()
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+}
 
 const form = useForm({
     club_id: '',
@@ -51,7 +43,7 @@ const form = useForm({
     status: 'paid',
     method: 'bank_transfer',
     reference: '',
-    paid_at: today,
+    paid_at: today(),
     notes: '',
 })
 
@@ -62,16 +54,11 @@ const submit = () => {
             form.reset()
             form.status = 'paid'
             form.method = 'bank_transfer'
-            form.paid_at = today
+            form.paid_at = today()
         },
     })
 }
 
-const userLabel = (user) => user.email
-    ? `${user.name || user.email} (${user.email})`
-    : (user.name || `Nutzer #${user.id}`)
-
-const invoiceLabel = (invoice) => `${invoice.number || `#${invoice.id}`} - ${invoice.title || 'Rechnung'} (${invoice.amount})`
 
 const deletePayment = async (payment) => {
     if (!payment.delete_url) {
@@ -146,39 +133,17 @@ const methodLabel = (method) => tx(`admin_finance.method.${method}`, method || '
                 <button
                     type="submit"
                     class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-50"
-                    :disabled="form.processing"
+                    :disabled="form.processing || !form.club_id || !form.user_id"
                 >
                     {{ tx('admin_finance.create_payment', 'Zahlung erstellen') }}
                 </button>
             </div>
 
             <div class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <label class="block">
-                    <span class="text-sm font-semibold text-primary">Verein</span>
-                    <select v-model="form.club_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required>
-                        <option value="">Verein wählen</option>
-                        <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
-                    </select>
-                    <p v-if="form.errors.club_id" class="mt-1 text-xs text-readable-red">{{ form.errors.club_id }}</p>
-                </label>
-
-                <label class="block">
-                    <span class="text-sm font-semibold text-primary">Zahler</span>
-                    <select v-model="form.user_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required>
-                        <option value="">Nutzer wählen</option>
-                        <option v-for="user in users" :key="user.id" :value="user.id">{{ userLabel(user) }}</option>
-                    </select>
-                    <p v-if="form.errors.user_id" class="mt-1 text-xs text-readable-red">{{ form.errors.user_id }}</p>
-                </label>
-
-                <label class="block md:col-span-2">
-                    <span class="text-sm font-semibold text-primary">Rechnung</span>
-                    <select v-model="form.invoice_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                        <option value="">Keine Rechnung zuordnen</option>
-                        <option v-for="invoice in invoices" :key="invoice.id" :value="invoice.id">{{ invoiceLabel(invoice) }}</option>
-                    </select>
-                    <p v-if="form.errors.invoice_id" class="mt-1 text-xs text-readable-red">{{ form.errors.invoice_id }}</p>
-                </label>
+                <AdminAssignmentPicker v-model="form.club_id" field="club_id" :endpoint="route('payments.index')" :error="form.errors.club_id" />
+                <AdminAssignmentPicker v-model="form.user_id" field="user_id" :endpoint="route('payments.index')" :error="form.errors.user_id" />
+                <AdminAssignmentPicker v-model="form.invoice_id" field="invoice_id" class="md:col-span-2"
+                    :endpoint="route('payments.index')" :club-id="form.club_id" :user-id="form.user_id" :error="form.errors.invoice_id" />
 
                 <label class="block">
                     <span class="text-sm font-semibold text-primary">Betrag EUR</span>
@@ -188,7 +153,8 @@ const methodLabel = (method) => tx(`admin_finance.method.${method}`, method || '
 
                 <label class="block">
                     <span class="text-sm font-semibold text-primary">Status</span>
-                    <select v-model="form.status" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
+                    <select v-model="form.status" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
+                        @change="form.paid_at = $event.target.value === 'paid' ? today() : ''">
                         <option value="paid">Bezahlt</option>
                         <option value="pending">Ausstehend</option>
                         <option value="open">Offen</option>
@@ -213,7 +179,7 @@ const methodLabel = (method) => tx(`admin_finance.method.${method}`, method || '
 
                 <label class="block">
                     <span class="text-sm font-semibold text-primary">Bezahlt am</span>
-                    <input v-model="form.paid_at" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" type="date">
+                    <input v-model="form.paid_at" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" type="date" :disabled="form.status !== 'paid'">
                     <p v-if="form.errors.paid_at" class="mt-1 text-xs text-readable-red">{{ form.errors.paid_at }}</p>
                 </label>
 

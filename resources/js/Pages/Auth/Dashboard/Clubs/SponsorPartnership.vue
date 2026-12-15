@@ -14,6 +14,12 @@ const copy = {
     ar: { title: 'طلب شراكة', from: 'الراعي', club: 'النادي', period: 'الفترة', package: 'الباقة', rights: 'الحقوق والخدمات', terms: 'الاتفاق والرسالة', status: 'الحالة', pending: 'بانتظار موافقة النادي', active: 'مقبول', rejected: 'مرفوض', withdrawn: 'مسحوب', ended: 'منتهي', note: 'الرد على الراعي (اختياري)', approve: 'قبول', reject: 'رفض', submit: 'تأكيد القرار', saving: 'جارٍ الحفظ …', back: 'العودة إلى الطلبات المفتوحة', empty: 'غير محدد', choose: 'اختر قراراً' },
 }
 const text = computed(() => copy[String(locale.value).split(/[-_]/)[0]] || copy.de)
+const replyLabel = computed(() => ({
+    de: 'Antwort an den Sponsor',
+    en: 'Reply to sponsor',
+    fr: 'Réponse au sponsor',
+    ar: 'الرد على الراعي',
+}[String(locale.value).split(/[-_]/)[0]] || 'Antwort an den Sponsor'))
 const extra = computed(() => ({
     de: ['Verlängerungsfrist', 'Kündigungsfrist in Tagen', 'Vertragsversion'],
     en: ['Renewal deadline', 'Notice period in days', 'Contract version'],
@@ -42,6 +48,10 @@ const submit = () => form.post(route('auth.club-sponsor-partnerships.decide', [p
                 <div><dt class="text-sm text-secondary">{{ text.package }}</dt><dd class="text-primary">{{ partnership.package_code || text.empty }}</dd></div>
                 <div><dt class="text-sm text-secondary">{{ text.rights }}</dt><dd class="text-primary">{{ partnership.rights_package?.join(', ') || text.empty }}</dd></div>
                 <div class="sm:col-span-2"><dt class="text-sm text-secondary">{{ text.terms }}</dt><dd class="whitespace-pre-wrap break-words text-primary">{{ partnership.individual_offer_terms || text.empty }}</dd></div>
+                <div v-if="partnership.response_note" class="min-w-0 sm:col-span-2">
+                    <dt class="text-sm text-secondary">{{ replyLabel }}</dt>
+                    <dd class="whitespace-pre-wrap break-words text-primary" dir="auto">{{ partnership.response_note }}</dd>
+                </div>
             </dl>
             <form v-if="partnership.status === 'pending_club_review'" class="mt-8 space-y-4 border-t border-border pt-6" @submit.prevent="submit">
                 <fieldset><legend class="mb-2 font-semibold text-primary">{{ text.choose }}</legend>

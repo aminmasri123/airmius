@@ -29,11 +29,11 @@ final class GlobalSearchService
     public function __construct(private readonly SearchModuleCatalog $modules) {}
 
     /** @return Collection<int, array<string, mixed>> */
-    public function search(User $user, string $term): Collection
+    public function search(User $user, string $term, bool $extendedLinks = true): Collection
     {
         $like = '%'.strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
         $groups = [
-            $this->modules->search($user, $term, self::PER_TYPE_LIMIT),
+            $this->modules->search($user, $term, self::PER_TYPE_LIMIT, $extendedLinks),
             $this->users($user, $like),
             $this->clubs($user, $like),
             $this->teams($user, $like),
@@ -207,6 +207,7 @@ final class GlobalSearchService
     private function files(User $user, string $like): Collection
     {
         $query = File::query()
+            ->outsideClubTasks()
             ->with(['club:id,name', 'team:id,name', 'event:id,title'])
             ->tap(fn (Builder $query) => $this->whereTextMatches($query, $like, 'display_name'))
             ->whereDoesntHave('messages');
@@ -275,6 +276,11 @@ final class GlobalSearchService
                 'subtitle' => trim(($invoice->club?->name ?? '').' · '.number_format((float) $invoice->amount, 2, ',', '.').' €'),
                 'club_id' => $invoice->club_id,
                 'status' => $invoice->status,
+                'url' => route('auth.club-memberships.index', [
+                    'club_id' => $invoice->club_id,
+                    'tab' => 'invoices',
+                    'invoice_id' => $invoice->id,
+                ]),
             ]);
     }
 

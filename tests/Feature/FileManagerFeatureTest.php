@@ -1114,12 +1114,44 @@ class FileManagerFeatureTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.files.0.id', $fileId);
 
+        $this->actingAs($teamMember)
+            ->get(route('auth.files.index', ['scope' => 'team', 'team_id' => $team->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('files.data.0.id', $fileId)
+                ->where('files.data.0.access_rights.rights.read.allowed', true));
+
         foreach ([$clubOnlyMember, $outsider] as $hiddenViewer) {
             Sanctum::actingAs($hiddenViewer);
             $this->getJson("/api/v1/files?scope=team&team_id={$team->id}")
                 ->assertNotFound();
             $this->getJson("/api/v1/files/{$fileId}/preview")
                 ->assertForbidden();
+        }
+    }
+
+    public function test_personal_workspace_offers_folders_reports_storage_and_expires_public_links(): void
+    {
+        Storage::fake(UploadStorage::disk());
+        $user = User::factory()->create();
+        $this->actingAs($user)->get(route('auth.files.index'))
+            ->assertOk()->assertInertia(fn (Assert $page) => $page->where('capabilities.create_folder', true));
+
+        Sanctum::actingAs($user);
+        $upload = $this->postJson('/api/v1/uploads', [
+            'scope' => 'user',
+            'file' => UploadedFile::fake()->createWithContent('probe.txt', 'Test document for a private workspace.'),
+        ])->assertCreated();
+        $this->assertSame((int) $upload->json('data.size'), $upload->json('meta.storage_usage.used_bytes'));
+        $this->assertGreaterThan(0, $upload->json('meta.storage_usage.used_bytes'));
+
+        $id = $upload->json('data.id');
+        $link = $this->postJson("/api/v1/uploads/{$id}/public-share", ['expires_in_days' => 1])
+            ->assertCreated()->json('data');
+        $this->get($link['download_url'])->assertOk();
+        $this->travel(25)->hours();
+        foreach ([$link['url'], $link['url'].'/content', $link['download_url']] as $url) {
+            $this->get($url)->assertStatus(410);
         }
     }
 

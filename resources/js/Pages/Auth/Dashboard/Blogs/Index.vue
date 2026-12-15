@@ -49,12 +49,16 @@ const editingPost = ref(null)
 const filterStatus = ref(props.filters?.status || 'all')
 const filterContentLocale = ref(props.filters?.content_locale || 'all')
 const search = ref(props.filters?.search || '')
+const filtered = computed(() => Boolean(props.filters?.search)
+    || props.filters?.status !== 'all' || props.filters?.content_locale !== 'all')
 const translationSource = ref(null)
 const coverUploadInput = ref(null)
 const contentImageInput = ref(null)
 const editorRef = ref(null)
 const editorDirection = ref('ltr')
 const contentImageUploading = ref(false)
+const contentImageError = ref('')
+let editorVersion = 0
 
 const form = useForm({
     title: '',
@@ -72,7 +76,6 @@ const form = useForm({
     meta_description: '',
     status: 'draft',
     published_at: '',
-    _method: '',
 })
 
 const statusOptions = computed(() => {
@@ -156,7 +159,8 @@ const resetForm = () => {
     form.status = 'draft'
     form.content_locale = uiLocale.value
     form.translation_of_id = ''
-    form._method = ''
+    contentImageError.value = ''
+    editorVersion++
     editorDirection.value = form.content_locale === 'ar' ? 'rtl' : 'ltr'
     nextTick(() => {
         if (editorRef.value) editorRef.value.innerHTML = ''
@@ -180,9 +184,11 @@ const edit = (post) => {
     form.tags = (post.tags || []).join(', ')
     form.meta_title = post.meta_title || ''
     form.meta_description = post.meta_description || ''
-    form.status = props.can.publish ? post.status : (post.status === 'published' ? 'review' : post.status)
+    form.status = post.status
     form.published_at = post.published_at ? post.published_at.slice(0, 16) : ''
-    form._method = ''
+    form.clearErrors()
+    contentImageError.value = ''
+    editorVersion++
     editorDirection.value = form.content_locale === 'ar' ? 'rtl' : 'ltr'
     if (coverUploadInput.value) coverUploadInput.value.value = null
 
@@ -308,6 +314,8 @@ const uploadContentImage = async (event) => {
 
     if (!file) return
 
+    const version = editorVersion
+    contentImageError.value = ''
     const alt = await promptDialog({
         title: t('blogs_editor.prompts.image_title'),
         message: t('blogs_editor.prompts.image_message'),
@@ -316,7 +324,7 @@ const uploadContentImage = async (event) => {
         confirmLabel: t('blogs_editor.prompts.upload_image'),
     })
 
-    if (alt === null) {
+    if (alt === null || version !== editorVersion) {
         if (contentImageInput.value) contentImageInput.value.value = null
         return
     }
@@ -326,21 +334,28 @@ const uploadContentImage = async (event) => {
     payload.append('alt', alt)
     contentImageUploading.value = true
 
-    window.axios.post(route('blogs.content-images.store'), payload, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-    }).then((response) => {
+    try {
+        const response = await window.axios.post(route('blogs.content-images.store'), payload)
+        if (version !== editorVersion) return
         const url = response.data?.url
-
-        if (!url) return
+        if (!url) {
+            contentImageError.value = t('blogs_editor.prompts.image_failed')
+            return
+        }
 
         editorRef.value?.focus()
         const safeAlt = escapeHtml(response.data?.alt || alt)
         document.execCommand('insertHTML', false, `<figure class="blog-image"><img src="${url}" alt="${safeAlt}"><figcaption>${safeAlt}</figcaption></figure><p><br></p>`)
         syncEditor()
-    }).finally(() => {
+    } catch (error) {
+        if (version === editorVersion) {
+            contentImageError.value = error.response?.data?.errors?.image?.[0]
+                || error.response?.data?.errors?.alt?.[0] || t('blogs_editor.prompts.image_failed')
+        }
+    } finally {
         contentImageUploading.value = false
         if (contentImageInput.value) contentImageInput.value.value = null
-    })
+    }
 }
 
 const stripHtml = (value = '') => value
@@ -419,20 +434,17 @@ const selectCoverUpload = (event) => {
 }
 
 const submit = () => {
+    if (form.processing || contentImageUploading.value) return
     syncEditor()
 
     const options = {
         preserveScroll: true,
         forceFormData: true,
         onSuccess: resetForm,
-        onFinish: () => {
-            form._method = ''
-            if (coverUploadInput.value) coverUploadInput.value.value = null
-        },
     }
 
+    form.transform(data => editingPost.value ? { ...data, _method: 'put' } : data)
     if (editingPost.value) {
-        form._method = 'put'
         form.post(route('blogs.update', editingPost.value.id), options)
 
         return
@@ -457,6 +469,7 @@ const destroyPost = async (post) => {
 }
 
 const applyFilters = () => {
+    search.value = search.value.trim()
     router.get(route('blogs.index'), {
         status: filterStatus.value === 'all' ? undefined : filterStatus.value,
         content_locale: filterContentLocale.value === 'all' ? undefined : filterContentLocale.value,
@@ -465,6 +478,12 @@ const applyFilters = () => {
         preserveState: true,
         replace: true,
     })
+}
+const clearFilters = () => {
+    search.value = ''
+    filterStatus.value = 'all'
+    filterContentLocale.value = 'all'
+    applyFilters()
 }
 </script>
 
@@ -482,7 +501,7 @@ const applyFilters = () => {
                     </p>
                 </div>
 
-                <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-[auto_180px_150px_170px_auto]">
+                <div class="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-[auto_180px_150px_170px_auto]" data-editorial-filters>
                     <Link
                         v-if="can.manageCategories"
                         :href="route('blog-categories.index')"
@@ -492,11 +511,13 @@ const applyFilters = () => {
                     </Link>
                     <input
                         v-model="search"
-                        class="rounded-lg border-border bg-inputBg text-sm text-primary"
+                        type="search"
+                        class="min-w-0 rounded-lg border-border bg-inputBg text-sm text-primary"
                         :placeholder="t('blogs_editor.search')"
+                        :aria-label="t('blogs_editor.search')"
                         @keydown.enter.prevent="applyFilters"
                     />
-                    <select v-model="filterStatus" class="rounded-lg border-border bg-inputBg text-sm text-primary" @change="applyFilters">
+                    <select v-model="filterStatus" class="min-w-0 rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="t('Status')" @change="applyFilters">
                         <option value="all">{{ t('blogs_editor.filters.all') }}</option>
                         <option value="draft">{{ t('Entwurf') }}</option>
                         <option value="review">{{ t('Review') }}</option>
@@ -513,6 +534,12 @@ const applyFilters = () => {
                         {{ t('blogs_editor.filter') }}
                     </button>
                 </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 px-5 pb-4 text-sm">
+                <span aria-live="polite">{{ t('Gesamt') }} · {{ formatNumber(posts.total) }}</span>
+                <button v-if="filtered" type="button" class="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted" @click="clearFilters">
+                    {{ t('Filter zurücksetzen') }}
+                </button>
             </div>
         </div>
 
@@ -532,7 +559,7 @@ const applyFilters = () => {
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span :class="[statusClasses[post.status], 'rounded-full px-3 py-1 text-xs font-semibold']">
-                                    {{ statusOptions.find(([value]) => value === post.status)?.[1] || post.status }}
+                                    {{ statusOptions.find(([value]) => value === post.status)?.[1] || (post.status === 'published' ? t('Veröffentlicht') : post.status) }}
                                 </span>
                                 <span class="rounded-full border border-air-blue/35 bg-air-blue/10 px-3 py-1 text-xs font-bold uppercase text-readable-accent">
                                     {{ post.content_locale }} · {{ languageName(post.content_locale) }}
@@ -571,7 +598,7 @@ const applyFilters = () => {
 
                             <div class="mt-4 flex flex-wrap gap-2">
                                 <button
-                                    v-if="can.update"
+                                    v-if="can.update && (post.status !== 'published' || can.publish)"
                                     class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted"
                                     @click="edit(post)"
                                 >
@@ -616,20 +643,22 @@ const applyFilters = () => {
                 </article>
 
                 <div v-if="!posts.data.length" class="surface-card p-8 text-center text-secondary">
-                    {{ t('blogs_editor.empty') }}
+                    {{ filtered ? t('search.no_results') : t('blogs_editor.empty') }}
                 </div>
 
-                <div v-if="posts.links?.length > 3" class="flex flex-wrap gap-2">
-                    <Link
-                        v-for="link in posts.links"
-                        :key="link.label"
-                        :href="link.url || '#'"
+                <nav v-if="posts.links?.length > 3" class="flex flex-wrap gap-2" :aria-label="t('blogs_editor.title')">
+                    <component
+                        :is="link.url && !link.active ? Link : 'span'"
+                        v-for="(link, index) in posts.links"
+                        :key="index"
+                        :href="link.url && !link.active ? link.url : undefined"
+                        :aria-current="link.active ? 'page' : undefined"
                         class="rounded-lg border border-border px-3 py-2 text-sm"
-                        :class="link.active ? 'bg-buttonPrimary text-buttonTextPrimary' : 'text-primary hover:bg-muted'"
+                        :class="link.active ? 'bg-buttonPrimary text-buttonTextPrimary' : link.url ? 'text-primary hover:bg-muted' : 'text-secondary'"
                     >
                         {{ paginationLabel(link.label) }}
-                    </Link>
-                </div>
+                    </component>
+                </nav>
             </section>
 
             <aside class="surface-card h-fit overflow-hidden">
@@ -646,7 +675,7 @@ const applyFilters = () => {
                                 {{ lx('translation_source', { title: translationSource.title }) }}
                             </p>
                         </div>
-                        <button v-if="editingPost" class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted" @click="resetForm">
+                        <button v-if="editingPost || translationSource" class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted" @click="resetForm">
                             {{ t('blogs_editor.form.new_button') }}
                         </button>
                     </div>
@@ -796,6 +825,7 @@ const applyFilters = () => {
                                 @blur="syncEditor"
                             ></div>
                         </div>
+                        <p v-if="contentImageError" class="mt-1 text-sm text-readable-red" role="alert">{{ contentImageError }}</p>
                         <p v-if="form.errors.content" class="mt-1 text-sm text-readable-red">{{ form.errors.content }}</p>
                     </div>
 
@@ -847,7 +877,7 @@ const applyFilters = () => {
 
                     <button
                         class="w-full rounded-lg bg-buttonPrimary px-4 py-3 font-semibold text-buttonTextPrimary disabled:opacity-60"
-                        :disabled="form.processing || (!editingPost && !can.create) || publishBlocked"
+                        :disabled="form.processing || contentImageUploading || (!editingPost && !can.create) || publishBlocked"
                     >
                         {{ editingPost ? t('Aktualisieren') : t('Erstellen') }}
                     </button>

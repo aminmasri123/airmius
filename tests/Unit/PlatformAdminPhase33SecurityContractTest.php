@@ -56,8 +56,13 @@ class PlatformAdminPhase33SecurityContractTest extends TestCase
         foreach (['adminMember(', 'adminUpdateMember(', 'adminDeleteMember('] as $method) {
             self::assertStringContainsString($method, $client);
         }
-        self::assertStringContainsString('await _client.adminUpdateMember', $screen);
-        self::assertStringContainsString('await _client.adminDeleteMember', $screen);
+        self::assertStringContainsString('await client.adminUpdateMember(widget.id!, payload);', $screen);
+        self::assertStringContainsString('if (!mounted || client.token != _client.token) return;', $screen);
+        // Deletion uses the client captured before confirmation. A session
+        // change must cancel the action instead of using the new account.
+        self::assertStringContainsString('final client = _client;', $screen);
+        self::assertStringContainsString('_client.token != client.token', $screen);
+        self::assertStringContainsString('await client.adminDeleteMember(userId)', $screen);
     }
 
     public function test_all_phase_33_platform_admin_scenarios_have_real_web_and_native_contracts(): void

@@ -12,7 +12,12 @@ const props = defineProps({
     application: { type: Object, default: null },
 })
 
-const text = (de, en) => locale.value.startsWith('de') ? de : en
+const text = (de, en, fr = en, ar = en) => ({ de, fr, ar })[locale.value.split('-')[0]] || en
+const reviewed = computed(() => ['approved', 'rejected'].includes(props.application?.status))
+const canApply = computed(() => !['pending', 'approved'].includes(props.application?.status))
+const title = computed(() => canApply.value
+    ? text('Trainerrolle beantragen', 'Apply for trainer role', 'Demander le rôle d’entraîneur', 'طلب دور المدرب')
+    : text('Trainerantrag', 'Trainer application', 'Candidature d’entraîneur', 'طلب المدرب'))
 const form = useForm({
     type: 'trainer',
     message: props.application?.message || '',
@@ -51,19 +56,25 @@ const submit = () => {
 </script>
 
 <template>
-    <Head :title="text('Trainerrolle beantragen', 'Apply for trainer role')" />
+    <Head :title="title" />
     <div class="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
         <div class="surface-card p-6">
             <Link :href="route('auth.settings', { tab: 'roles' })" class="text-sm font-semibold text-readable-accent">← {{ text('Zurück zu Rollen', 'Back to roles') }}</Link>
             <p class="mt-6 text-xs font-bold uppercase tracking-wide text-readable-accent">{{ text('Rollenantrag', 'Role application') }}</p>
-            <h1 class="mt-2 text-2xl font-bold text-primary">{{ text('Trainerrolle beantragen', 'Apply for trainer role') }}</h1>
-            <p class="mt-2 text-sm leading-6 text-secondary">{{ text('Fülle die Felder aus. Dein Antrag wird anschließend geprüft.', 'Complete the fields below. Your application will then be reviewed.') }}</p>
+            <h1 class="mt-2 text-2xl font-bold text-primary">{{ title }}</h1>
+            <p v-if="canApply" class="mt-2 text-sm leading-6 text-secondary">{{ text('Der Trainerzugang wird erst nach Freigabe aktiviert.', 'Trainer access starts only after approval.', 'L’accès entraîneur est activé après approbation.', 'يُفعّل وصول المدرب بعد الموافقة فقط.') }}</p>
         </div>
 
-        <div v-if="application?.status === 'pending'" class="surface-card border border-warning/30 bg-warning/10 p-6 text-sm font-semibold text-readable-amber">
-            {{ text('Dein Trainerantrag wird bereits geprüft.', 'Your trainer application is already being reviewed.') }}
+        <div v-if="application?.status === 'pending'" role="status" class="surface-card border border-warning/30 bg-warning/10 p-6 text-sm font-semibold text-readable-amber">
+            <p>{{ text('Dein Trainerantrag wird bereits geprüft.', 'Your trainer application is already being reviewed.', 'Votre candidature est en cours d’examen.', 'طلبك قيد المراجعة.') }}</p>
+            <p>{{ text('Der Trainerzugang wird erst nach Freigabe aktiviert.', 'Trainer access starts only after approval.', 'L’accès entraîneur est activé après approbation.', 'يُفعّل وصول المدرب بعد الموافقة فقط.') }}</p>
         </div>
-        <form v-else class="surface-card grid gap-5 p-6" @submit.prevent="submit">
+        <div v-else-if="reviewed" role="status" class="surface-card space-y-2 p-6 text-sm [overflow-wrap:anywhere]">
+            <p v-if="application.status === 'approved'" class="font-semibold text-readable-emerald">{{ text('Dein Trainerantrag wurde freigegeben.', 'Your trainer application was approved.', 'Votre candidature a été approuvée.', 'تمت الموافقة على طلبك كمدرب.') }}</p>
+            <p v-else class="font-semibold text-readable-red">{{ text('Dein Trainerantrag wurde abgelehnt.', 'Your trainer application was rejected.', 'Votre candidature a été refusée.', 'تم رفض طلبك كمدرب.') }}</p>
+            <p v-if="application.review_notes" dir="auto" class="whitespace-pre-wrap break-words text-primary">{{ application.review_notes }}</p>
+        </div>
+        <form v-if="canApply" class="surface-card grid gap-5 p-6" @submit.prevent="submit">
             <div class="grid gap-5 md:grid-cols-2">
                 <div class="text-sm font-semibold text-primary">
                     <span>{{ text('Sportarten', 'Sports') }}</span>
@@ -82,6 +93,7 @@ const submit = () => {
             </label>
             <label class="text-sm font-semibold text-primary">{{ text('Zertifikate', 'Certificates') }}
                 <input v-model="form.application_data.certification" type="text" class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="text('Optional: Lizenzen oder Zertifikate', 'Optional: licenses or certificates')">
+                <span v-if="form.errors['application_data.certification']" role="alert" class="mt-1 block text-sm text-readable-red">{{ form.errors['application_data.certification'] }}</span>
             </label>
             <label class="text-sm font-semibold text-primary">{{ text('Nachricht', 'Message') }}
                 <textarea v-model="form.message" rows="4" class="mt-1 block w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="text('Optional: zusätzliche Informationen', 'Optional: additional information')"></textarea>

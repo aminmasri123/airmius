@@ -81,6 +81,13 @@ class EventRouteWorkflowTest extends TestCase
                 ->component('Auth/Dashboard/Events/Show')
                 ->where('event.sport_route_reference.id', $route->id)
                 ->missing('event.sport_route_reference.route_geometry')
+                ->missing('sportRoutes'));
+
+        $this->actingAs($owner)
+            ->get(route('auth.events.edit', $event))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Dashboard/Events/Edit')
                 ->where('sportRoutes.0.id', $route->id));
 
         $this->actingAs($member)

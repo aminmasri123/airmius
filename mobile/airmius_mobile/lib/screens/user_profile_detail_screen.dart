@@ -9,6 +9,7 @@ import '../widgets/airmius_widgets.dart';
 import '../widgets/content_report_dialog.dart';
 import 'feed_post_detail_screen.dart';
 import 'new_conversation_screen.dart';
+import 'profile_skill_recommendation_screen.dart';
 
 class UserProfileDetailScreen extends StatefulWidget {
   const UserProfileDetailScreen({
@@ -57,7 +58,7 @@ class _UserProfileDetailScreenState extends State<UserProfileDetailScreen> {
     _dataFuture ??= _loadData();
   }
 
-  Future<_ProfileData> _loadData() async {
+  Future<_ProfileData> _loadData({bool refresh = false}) async {
     final userId = widget.userId;
     if (userId == null || userId <= 0) {
       return const _ProfileData();
@@ -65,7 +66,7 @@ class _UserProfileDetailScreenState extends State<UserProfileDetailScreen> {
 
     final services = AirmiusServicesScope.of(context);
     final client = services.clientForSession(services.authState.session);
-    JsonMap? sportCv = widget.initialSportCv;
+    JsonMap? sportCv = refresh ? null : widget.initialSportCv;
     var profileError = false;
     JsonMap social = const {};
     if (sportCv?['social'] is JsonMap) {
@@ -420,6 +421,22 @@ class _UserProfileDetailScreenState extends State<UserProfileDetailScreen> {
                   const SizedBox(height: 14),
                   _sportsPanel(data.sportCv!, t),
                   const SizedBox(height: 14),
+                  if (widget.userId != null &&
+                      widget.userId! > 0 &&
+                      !_hasBlocked &&
+                      !_isBlocked &&
+                      data.sportCv!['visibility'] != 'private') ...[
+                    ProfileFeedbackButton(
+                      userId: widget.userId!,
+                      onReturn: () {
+                        if (!mounted) return;
+                        setState(() {
+                          _dataFuture = _loadData(refresh: true);
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                 ],
                 if (widget.userId != null && widget.userId! > 0) ...[
                   _ProfilePostsSection(userId: widget.userId!),

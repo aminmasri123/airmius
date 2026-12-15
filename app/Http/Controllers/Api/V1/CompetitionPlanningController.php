@@ -59,6 +59,17 @@ class CompetitionPlanningController extends Controller
         $data = $this->competitionView($competition);
         $teamUserIds = $competition->team?->users()->pluck('users.id')->all() ?? [];
         $gamesEnabled = Schema::hasTable('competition_games');
+        $ownNominations = $competition->rosterEntries->whereNotNull('competition_registration_id')
+            ->where('user_id', $request->user()->id)->keyBy('competition_registration_id');
+        $canReply = $ownNominations->isNotEmpty()
+            && CompetitionRegistrationWorkflowService::canReplyForSelf($competition->club, $request->user());
+        $accepted = $competition->rosterEntries->filter(fn ($row) => $row->metadata['nomination_accepted'] ?? false)
+            ->groupBy('competition_registration_id');
+        // Both views of a lineup must respect the same user ID restriction as the roster.
+        $lineupEntries = $edit
+            ? 'entries'
+            : 'entries:id,competition_lineup_id,competition_roster_entry_id,display_name,role,position,sort_order'
+                .($gamesEnabled ? ',shirt_number,board_x,board_y' : '');
 
         return response()->json(['data' => $data + [
             'can_edit' => $edit,
@@ -71,11 +82,22 @@ class CompetitionPlanningController extends Controller
             'roster_entries' => $competition->rosterEntries->map(fn ($row) => $row->only($edit
                 ? ['id', 'display_name', 'bib_number', 'competition_class_id', 'competition_registration_id', 'user_id', 'role', 'status']
                 : ['id', 'display_name', 'bib_number', 'competition_class_id', 'role', 'status'])),
-            'registrations' => $competition->registrations->map(fn ($row) => $row->only(array_merge(
-                ['id', 'competition_class_id', 'team_id', 'status'],
-                $edit ? ['license_status', 'eligibility_checked_at'] : [],
-                $finance ? ['start_fee_cents', 'start_fee_paid_at', 'confirmed_at'] : [],
-            ))),
+            'registrations' => $competition->registrations->map(function ($row) use ($edit, $finance, $ownNominations, $canReply, $accepted) {
+                $fields = $row->only(array_merge(
+                    ['id', 'competition_class_id', 'team_id', 'status'],
+                    $edit ? ['license_status', 'eligibility_checked_at'] : [],
+                    $finance ? ['start_fee_cents', 'start_fee_paid_at', 'confirmed_at'] : [],
+                ));
+                if ($edit) {
+                    $fields['accepted_count'] = $accepted->get($row->id)?->unique('user_id')->count() ?? 0;
+                }
+                $entry = $ownNominations->get($row->id);
+                if ($canReply && $entry) {
+                    $fields['my_nomination_accepted'] = (bool) ($entry->metadata['nomination_accepted'] ?? false);
+                }
+
+                return $fields;
+            }),
             'tournament_groups' => $competition->tournamentGroups,
             'tournament_matches' => $competition->tournamentMatches->map(fn ($row) => $row->only(['id', 'phase', 'round_number', 'match_number', 'home_label', 'away_label', 'home_score', 'away_score', 'status', 'scheduled_at'])),
             'sport_type' => $competition->team?->sport_type,
@@ -83,13 +105,13 @@ class CompetitionPlanningController extends Controller
             'eligible_roster_ids' => $competition->rosterEntries->filter(function ($row) use ($competition, $teamUserIds) {
                 $registration = $competition->registrations->firstWhere('id', $row->competition_registration_id);
                 return $registration
-                    ? (int) $registration->team_id === (int) $competition->team_id
+                    ? $competition->team_id && $registration->allowsGameLineup($competition->team_id)
                     : $row->user_id && in_array($row->user_id, $teamUserIds);
             })->pluck('id')->values(),
             'games' => $gamesEnabled
-                ? CompetitionGame::query()->where('competition_id', $competition->id)->with('lineup.entries')->orderBy('scheduled_at')->get()
+                ? CompetitionGame::query()->where('competition_id', $competition->id)->with('lineup.'.$lineupEntries)->orderBy('scheduled_at')->get()
                 : [],
-            'lineups' => CompetitionLineup::query()->where('competition_id', $competition->id)->with('entries')->get(),
+            'lineups' => CompetitionLineup::query()->where('competition_id', $competition->id)->with($lineupEntries)->get(),
             'standings' => CompetitionTournamentStanding::query()->where('competition_id', $competition->id)->orderBy('rank')->get(),
         ]]);
     }
@@ -234,21 +256,26 @@ class CompetitionPlanningController extends Controller
     {
         app(PlanningWorkspaceService::class)->authorizeClub($competition->club, $request->user());
         abort_unless($registration->competition_id === $competition->id, 404);
-        abort_unless(in_array($action, ['eligibility', 'paid', 'confirm'], true), 404);
+        abort_unless(in_array($action, ['accept', 'eligibility', 'paid', 'confirm'], true), 404);
         $registration = DB::transaction(function () use ($request, $competition, $registration, $action, $workflow) {
             $competition = Competition::query()->lockForUpdate()->findOrFail($competition->id);
             abort_unless(in_array($competition->status, ['planned', 'open'], true), 422, 'This competition is closed.');
-            $current = CompetitionRegistration::query()->lockForUpdate()->findOrFail($registration->id);
+            $current = $competition->registrations()->where('club_id', $competition->club_id)->lockForUpdate()->findOrFail($registration->id);
             if ($action === 'eligibility') {
                 abort_if($current->status === 'confirmed' || ! $current->rosterEntries()->exists(), 422, 'This registration cannot be rechecked.');
             }
 
             return match ($action) {
+                'accept' => $workflow->acceptNomination($current, $request->user()),
                 'eligibility' => $workflow->checkEligibility($current, $request->user()),
                 'paid' => $workflow->markStartFeePaid($current, $request->user()),
                 'confirm' => $workflow->confirm($current, $request->user()),
             };
         });
+
+        if ($action === 'accept') {
+            return response()->json(['data' => $registration->only(['id', 'status']) + ['my_nomination_accepted' => true]]);
+        }
 
         return response()->json(['data' => $registration]);
     }

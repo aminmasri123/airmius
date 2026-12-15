@@ -68,6 +68,7 @@ return [
     'organization_assignment_mismatch' => 'The assignment does not match the selected training group.',
     'governance_body_in_use' => 'Responsibilities are still assigned to this body.',
     'year_period_overlap' => 'The period overlaps an existing year of the same type.',
+    'year_period_type_in_use' => 'The year type cannot be changed while records are linked to this period.',
     'year_period_in_use' => 'The period is already linked to records and cannot be deleted.',
     'policy_document_period_overlap' => 'The validity period overlaps an existing version of the same document.',
     'policy_document_in_use' => 'This version is still linked to at least one contribution rule and cannot be deleted.',

@@ -1,6 +1,6 @@
 ﻿<script setup>
 import { router, useForm } from '@inertiajs/vue3'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
@@ -35,6 +35,7 @@ const storyPaused = ref(false)
 const storyUploadNotice = ref(null)
 const storyUploading = ref(false)
 let storyUploadNoticeTimer = null
+let expiryTimer = null
 const localStories = ref([])
 
 watch(() => props.stories, (value) => {
@@ -183,6 +184,8 @@ watch(publisherOptions, (options) => {
 
 onBeforeUnmount(() => {
     stopProgress()
+    window.clearTimeout(expiryTimer)
+    document.removeEventListener('visibilitychange', refreshStoryExpiry)
 
     if (mediaPreview.value) {
         URL.revokeObjectURL(mediaPreview.value)
@@ -347,6 +350,41 @@ const closeStory = () => {
     stopProgress()
 }
 
+const refreshStoryExpiry = () => {
+    window.clearTimeout(expiryTimer)
+    const now = Date.now()
+    let nextExpiry = Infinity
+    const remaining = localStories.value.filter(story => {
+        const expires = Date.parse(story.expires_at)
+        if (!Number.isFinite(expires)) return true
+        if (expires <= now) return false
+        nextExpiry = Math.min(nextExpiry, expires)
+        return true
+    })
+    if (remaining.length !== localStories.value.length) {
+        const currentId = activeStory.value?.id
+        localStories.value = remaining
+        if (currentId) {
+            const group = storyGroups.value.findIndex(item => item.stories.some(story => story.id === currentId))
+            if (group < 0) {
+                closeStory()
+            } else {
+                activeGroupIndex.value = group
+                activeStoryIndex.value = storyGroups.value[group].stories.findIndex(story => story.id === currentId)
+            }
+        }
+    }
+    if (Number.isFinite(nextExpiry)) {
+        expiryTimer = window.setTimeout(refreshStoryExpiry, Math.min(nextExpiry - now, 86400000))
+    }
+}
+
+watch(localStories, refreshStoryExpiry)
+onMounted(() => {
+    refreshStoryExpiry()
+    document.addEventListener('visibilitychange', refreshStoryExpiry)
+})
+
 const markStoryViewed = (story) => {
     if (story.viewed_by_me || story.user_id === props.user?.id) return
 
@@ -455,20 +493,21 @@ const reportStory = () => {
 }
 
 const reactToStory = (reaction) => {
-    if (!activeStory.value || activeStory.value.user_id === props.user?.id) return
+    const story = activeStory.value
+    if (!story || story.user_id === props.user?.id) return
 
-    const previousReaction = activeStory.value.my_reaction
-    const previousCount = activeStory.value.reactions_count || 0
+    const previousReaction = story.my_reaction
+    const previousCount = story.reactions_count || 0
 
-    activeStory.value.my_reaction = reaction
-    activeStory.value.reactions_count = previousReaction ? previousCount : previousCount + 1
-    router.post(route('auth.stories.react', activeStory.value.id), { reaction }, {
+    story.my_reaction = reaction
+    story.reactions_count = previousReaction ? previousCount : previousCount + 1
+    router.post(route('auth.stories.react', story.id), { reaction }, {
         preserveScroll: true,
         preserveState: true,
         only: ['stories', 'notificationCenter', 'auth'],
         onError: () => {
-            activeStory.value.my_reaction = previousReaction
-            activeStory.value.reactions_count = previousCount
+            story.my_reaction = previousReaction
+            story.reactions_count = previousCount
         },
     })
 }

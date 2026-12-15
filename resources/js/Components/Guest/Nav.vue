@@ -4,6 +4,7 @@ import { Link, router, usePage } from '@inertiajs/vue3'
 import LanguageDropdown from '@/Components/LanguageDropdown.vue'
 import ApplicationLogo from '@/Components/ApplicationLogo.vue'
 import UserCard from '@/Components/Auth/UserCard.vue'
+import { matchesNavigation } from '@/support/navigationMatch'
 import SkipLink from '@/Components/Guest/SkipLink.vue'
 
 const props = defineProps({
@@ -17,15 +18,20 @@ const menuPanel = ref(null)
 const menuButton = ref(null)
 const closeButton = ref(null)
 const page = usePage()
+const currentPage = href => matchesNavigation(page.url, [href]) ? 'page' : undefined
 const isRtl = computed(() => page.props.direction === 'rtl')
 let lockedScrollY = 0
 let previousBodyStyle = null
 
-const scrollTo = (id) => {
+const scrollTo = async (id) => {
+    if (mobileOpen.value) {
+        mobileOpen.value = false
+        // Wait for the menu watcher to unlock the body and restore the old position.
+        await nextTick()
+    }
     const el = document.getElementById(id)
 
     if (!el) {
-        mobileOpen.value = false
         router.visit(`${route('welcome')}#${id}`)
         return
     }
@@ -35,10 +41,8 @@ const scrollTo = (id) => {
 
     window.scrollTo({
         top: elementPosition - offset,
-        behavior: 'smooth',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     })
-
-    mobileOpen.value = false
 }
 
 const toggleMobile = () => {
@@ -118,7 +122,7 @@ const navItems = [
     { id: 'funktionen', label: 'guest.nav.features' },
     { id: 'sportarten', label: 'guest.nav.sports' },
     { id: 'shop', label: 'guest.nav.shop', href: route('guest.marketplace') },
-    { id: 'über', label: 'guest.nav.about' },
+    { id: 'ueber', label: 'guest.nav.about' },
     { id: 'kontakt', label: 'guest.nav.contact' },
 ]
 </script>
@@ -130,6 +134,7 @@ const navItems = [
         <div class="relative mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
             <button
                 type="button"
+                :aria-current="currentPage(route('welcome'))"
                 @click="scrollTo('hero')"
                 class="flex shrink-0 items-center font-heading font-900 text-xl tracking-tight"
                 :aria-label="$t('guest.nav.home_aria')"
@@ -141,7 +146,7 @@ const navItems = [
                 <template v-for="item in navItems" :key="item.id">
                     <Link
                         v-if="item.href"
-                        :href="item.href"
+                        :href="item.href" :aria-current="currentPage(item.href)"
                         class="whitespace-nowrap hover:text-primary transition"
                     >
                         {{ $t(item.label) }}
@@ -155,7 +160,7 @@ const navItems = [
                         {{ $t(item.label) }}
                     </button>
                 </template>
-                <Link :href="route('guest.blog.index')" class="whitespace-nowrap hover:text-primary transition">
+                <Link :href="route('guest.blog.index')" :aria-current="currentPage(route('guest.blog.index'))" class="whitespace-nowrap hover:text-primary transition">
                     {{ $t('guest.nav.blog') }}
                 </Link>
             </div>
@@ -255,7 +260,7 @@ const navItems = [
                             <template v-for="item in navItems" :key="item.id">
                                 <Link
                                     v-if="item.href"
-                                    :href="item.href"
+                                    :href="item.href" :aria-current="currentPage(item.href)"
                                     @click="mobileOpen = false"
                                     class="py-3 text-start text-lg text-secondary hover:text-primary transition"
                                 >
@@ -272,7 +277,7 @@ const navItems = [
                             </template>
 
                             <Link
-                                :href="route('guest.blog.index')"
+                                :href="route('guest.blog.index')" :aria-current="currentPage(route('guest.blog.index'))"
                                 @click="mobileOpen = false"
                                 class="py-3 text-start text-lg text-secondary hover:text-primary transition"
                             >
@@ -280,7 +285,7 @@ const navItems = [
                             </Link>
 
                             <Link
-                                :href="route('guest.werbeagentur')"
+                                :href="route('guest.werbeagentur')" :aria-current="currentPage(route('guest.werbeagentur'))"
                                 @click="mobileOpen = false"
                                 class="py-3 text-start text-lg text-secondary hover:text-primary transition"
                             >
@@ -340,3 +345,11 @@ const navItems = [
         </Transition>
     </Teleport>
 </template>
+
+<style scoped>
+a[aria-current="page"] {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+}
+</style>

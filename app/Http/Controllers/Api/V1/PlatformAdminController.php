@@ -8,18 +8,18 @@ use App\Models\Badge;
 use App\Models\Club;
 use App\Models\ContentReport;
 use App\Models\GamificationRule;
-use App\Models\Message;
 use App\Models\ModerationFlag;
 use App\Models\Permission;
-use App\Models\Post;
 use App\Models\Role;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\User;
-use App\Models\UserSport;
 use App\Notifications\AccountSuspendedNotification;
 use App\Notifications\ClubVerificationStatusUpdated;
 use App\Services\AdminCreatedUserProvisioner;
+use App\Services\AdminSportCatalog;
+use App\Services\ModerationReportService;
+use App\Support\AdminRoleCatalog;
 use App\Support\AppNotification;
 use App\Support\ModerationAuditLog;
 use App\Support\Roles;
@@ -153,6 +153,7 @@ class PlatformAdminController extends Controller
                 $query->where(fn (Builder $search) => $search->where('name', 'like', $term)
                     ->orWhere('city', 'like', $term)->orWhere('official_club_number', 'like', $term)
                     ->orWhere('requested_official_club_number', 'like', $term)
+                    ->orWhere('registry_number', 'like', $term)
                     ->orWhereHas('owner', fn (Builder $owner) => $owner->where('name', 'like', $term)->orWhere('email', 'like', $term)));
             })
             ->when($request->filled('clubs_status') && $request->input('clubs_status') !== 'all',
@@ -170,6 +171,8 @@ class PlatformAdminController extends Controller
                 'is_official',
                 'official_club_number',
                 'requested_official_club_number',
+                'registry_number',
+                'registry_authority',
                 'verification_status',
                 'verification_notes',
                 'verification_requested_at',
@@ -184,6 +187,8 @@ class PlatformAdminController extends Controller
                 'is_official' => (bool) $club->is_official,
                 'official_club_number' => $club->official_club_number,
                 'requested_official_club_number' => $club->requested_official_club_number,
+                'registry_number' => $club->registry_number,
+                'registry_authority' => $club->registry_authority,
                 'verification_status' => $club->verification_status,
                 'verification_notes' => $club->verification_notes,
                 'verification_requested_at' => $club->verification_requested_at?->toJSON(),
@@ -197,12 +202,13 @@ class PlatformAdminController extends Controller
             ]) : null;
         $clubs = $clubsPage?->getCollection() ?? collect();
 
-        $sports = $systemManager ? $this->sportPayloads() : collect();
+        $sports = $systemManager ? AdminSportCatalog::listing() : collect();
         $badges = $systemManager ? Badge::query()
             ->withCount('users')
             ->orderBy('actor_type')
             ->orderBy('trigger')
             ->orderBy('threshold')
+            ->orderBy('id')
             ->get()
             ->map(fn (Badge $badge) => [
                 'id' => $badge->id,
@@ -216,6 +222,7 @@ class PlatformAdminController extends Controller
                 'meta' => $badge->meta,
                 'users_count' => $badge->users_count,
             ]) : collect();
+        $catalog = $canManageRoles ? new AdminRoleCatalog($request->user()) : null;
         $roleUserCounts = $canManageRoles
             ? DB::table('model_has_roles')
                 ->where('model_type', User::class)
@@ -228,23 +235,9 @@ class PlatformAdminController extends Controller
                 ->with('permissions:id,name,description')
                 ->orderBy('name')
                 ->get()
-                ->map(fn (Role $role) => $this->rolePayload(
-                    $role,
-                    $request,
-                    (int) ($roleUserCounts[$role->id] ?? 0)
-                ))
+                ->map(fn (Role $role) => $catalog->role($role, (int) ($roleUserCounts[$role->id] ?? 0)))
             : collect();
-        $permissionGroups = $canManageRoles
-            ? Permission::query()
-                ->orderBy('name')
-                ->get(['id', 'name', 'description'])
-                ->groupBy(fn (Permission $permission) => str($permission->name)->before('.')->toString())
-                ->map(fn ($items, string $group) => [
-                    'group' => $group,
-                    'items' => $items->values(),
-                ])
-                ->values()
-            : collect();
+        $permissionGroups = $catalog?->permissionGroups() ?? collect();
         $flagsPage = $canModerate ? $this->platformPage(ModerationFlag::query()
             ->with(['user:id,name', 'flaggable'])
             ->when($request->filled('flags_status') && $request->input('flags_status') !== 'all',
@@ -344,8 +337,8 @@ class PlatformAdminController extends Controller
                     'flags_meta' => $this->pageMeta($flagsPage),
                     'reports_meta' => $this->pageMeta($reportsPage),
                     'warnings_meta' => $this->pageMeta($warningsPage),
-                    'flag_categories' => $canModerate ? $this->moderationCategories(false) : [],
-                    'warning_categories' => $canModerate ? $this->moderationCategories(true) : [],
+                    'flag_categories' => $canModerate ? ModerationFlag::availableCategories(false) : [],
+                    'warning_categories' => $canModerate ? ModerationFlag::availableCategories(true) : [],
                 ],
                 'gamification_rules' => $gamificationRules,
                 'abilities' => [
@@ -499,7 +492,7 @@ class PlatformAdminController extends Controller
             $oldSlug = $sport->slug;
             $oldName = $sport->name;
             $sport->update($data);
-            if ($oldSlug !== $sport->slug) {
+            if ($oldSlug !== $sport->slug || $oldName !== $sport->name) {
                 Team::query()->whereIn('sport_type', [$oldSlug, $oldName])->update(['sport_type' => $sport->slug]);
                 Club::query()->whereIn('sport_type', [$oldSlug, $oldName])->update(['sport_type' => $sport->slug]);
             }
@@ -513,12 +506,7 @@ class PlatformAdminController extends Controller
         $this->ensureSystemManager($request);
         $request->validate(['confirmation' => ['required', 'in:delete']]);
 
-        $usage = Team::query()->whereIn('sport_type', [$sport->slug, $sport->name])->count()
-            + Club::query()->whereIn('sport_type', [$sport->slug, $sport->name])->count()
-            + UserSport::query()->where('sport_id', $sport->id)->count()
-            + Post::query()->where('sport_id', $sport->id)->count();
-        abort_if($usage > 0, 422, 'Diese Sportart wird bereits verwendet. Bitte deaktivieren statt löschen.');
-        $sport->delete();
+        AdminSportCatalog::deleteUnused($sport);
 
         return response()->json(['data' => ['deleted' => true]]);
     }
@@ -557,7 +545,7 @@ class PlatformAdminController extends Controller
             'permissions' => ['array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
         ]);
-        $this->assertAllowedPermissionSelection($request, $data['permissions'] ?? []);
+        app(\App\Services\UserRoleAssignmentService::class)->authorizePermissionSelection($request->user(), $data['permissions'] ?? []);
 
         $role = DB::transaction(function () use ($data) {
             $role = Role::query()->create([
@@ -589,11 +577,11 @@ class PlatformAdminController extends Controller
             'permissions' => ['array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
         ]);
-        $this->assertAllowedPermissionSelection($request, $data['permissions'] ?? []);
+        app(\App\Services\UserRoleAssignmentService::class)->authorizePermissionSelection($request->user(), $data['permissions'] ?? []);
 
-        DB::transaction(function () use ($role, $data) {
+        DB::transaction(function () use ($request, $role, $data) {
             $role->update(['description' => $data['description'] ?? null]);
-            app(\App\Services\UserRoleAssignmentService::class)->changePermissions($role, $data['permissions'] ?? []);
+            app(\App\Services\UserRoleAssignmentService::class)->changePermissions($role, $data['permissions'] ?? [], $request->user());
         });
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -656,7 +644,7 @@ class PlatformAdminController extends Controller
         $actionTaken = $data['status'];
 
         if ($data['remove_content'] ?? false) {
-            $this->removeModeratedContent($flag->flaggable);
+            ModerationReportService::removeContent($flag->flaggable);
             $data['status'] = 'actioned';
             $actionTaken = 'content_removed';
         }
@@ -689,37 +677,12 @@ class PlatformAdminController extends Controller
 
     public function updateModerationReport(
         Request $request,
-        ContentReport $report
+        ContentReport $report,
+        ModerationReportService $service
     ) {
         $this->ensureModerator($request);
         $data = $this->validatedModerationDecision($request);
-        $previousStatus = $report->status;
-        $actionTaken = $data['status'];
-
-        if ($data['remove_content'] ?? false) {
-            $this->removeModeratedContent($report->reportable);
-            $data['status'] = 'actioned';
-            $actionTaken = 'content_removed';
-        }
-        $report->update([
-            'status' => $data['status'],
-            'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(),
-            'decision_reason' => $data['decision_reason'] ?? null,
-            'action_taken' => $actionTaken,
-        ]);
-        ModerationAuditLog::record(
-            $report,
-            'decision',
-            $request->user(),
-            $previousStatus,
-            $report->status,
-            $data['decision_reason'] ?? null,
-            [
-                ...ModerationAuditLog::contentMetadata($report->reportable),
-                'action_taken' => $actionTaken,
-            ]
-        );
+        $report = $service->decide($report, $request->user(), $data);
 
         return response()->json([
             'data' => $this->moderationReportPayload(
@@ -730,7 +693,8 @@ class PlatformAdminController extends Controller
 
     public function decideModerationAppeal(
         Request $request,
-        ContentReport $report
+        ContentReport $report,
+        ModerationReportService $service
     ) {
         $this->ensureModerator($request);
         abort_unless(
@@ -742,32 +706,7 @@ class PlatformAdminController extends Controller
             'appeal_status' => ['required', Rule::in(['accepted', 'rejected'])],
             'appeal_decision' => ['required', 'string', 'min:10', 'max:2000'],
         ]);
-        $previousStatus = $report->appeal_status;
-        $updates = [
-            'appeal_status' => $data['appeal_status'],
-            'appeal_decision' => $data['appeal_decision'],
-            'appeal_decided_by' => $request->user()->id,
-            'appeal_decided_at' => now(),
-        ];
-        if (
-            $data['appeal_status'] === 'accepted'
-            && $report->status === 'dismissed'
-        ) {
-            $updates['status'] = 'open';
-        }
-        $report->forceFill($updates)->save();
-        ModerationAuditLog::record(
-            $report,
-            'appeal_decided',
-            $request->user(),
-            $previousStatus,
-            $report->appeal_status,
-            $data['appeal_decision'],
-            [
-                ...ModerationAuditLog::contentMetadata($report->reportable),
-                'report_status' => $report->status,
-            ]
-        );
+        $report = $service->decideAppeal($report, $request->user(), $data);
 
         return response()->json([
             'data' => $this->moderationReportPayload(
@@ -846,24 +785,6 @@ class PlatformAdminController extends Controller
         ] : null;
     }
 
-    private function moderationCategories(bool $warningsOnly): array
-    {
-        $categories = [];
-        foreach (ModerationFlag::query()
-            ->when($warningsOnly, fn (Builder $query) => $query->whereIn('id', AccountWarning::query()->select('moderation_flag_id')))
-            ->select(['id', 'categories'])->lazyById() as $flag) {
-            foreach ($flag->categories ?? [] as $category) {
-                if (is_string($category) && $category !== '') {
-                    $categories[$category] = true;
-                }
-            }
-        }
-        $values = array_keys($categories);
-        sort($values);
-
-        return $values;
-    }
-
     private function ensureSystemManager(Request $request): void
     {
         abort_unless($request->user()?->can('system.manage'), 403);
@@ -899,62 +820,13 @@ class PlatformAdminController extends Controller
         );
     }
 
-    private function assertAllowedPermissionSelection(
-        Request $request,
-        array $permissions
-    ): void {
-        if ($request->user()->hasRole('super_admin')) {
-            return;
-        }
-        $restricted = [
-            'user.manage',
-            'users.assign_roles',
-            'system.manage',
-            'security.manage',
-            'logs.view',
-            'api.manage',
-            'billing.manage',
-            'subscriptions.manage',
-            'finance.edit',
-            'outfit-subscriptions.manage',
-        ];
-        $selected = array_values(array_intersect($permissions, $restricted));
-        abort_if(
-            $selected !== [],
-            403,
-            'Diese Hochrisiko-Berechtigungen dürfen nur Super-Admins vergeben: '
-                .implode(', ', $selected)
-        );
-    }
 
     private function rolePayload(
         Role $role,
         Request $request,
         int $usersCount
     ): array {
-        $isSystem = in_array(
-            $role->name,
-            Roles::PROTECTED_PLATFORM,
-            true
-        );
-
-        return [
-            'id' => $role->id,
-            'name' => $role->name,
-            'description' => $role->description,
-            'permissions' => $role->permissions
-                ->sortBy('name')
-                ->values()
-                ->map(fn (Permission $permission) => [
-                    'id' => $permission->id,
-                    'name' => $permission->name,
-                    'description' => $permission->description,
-                ]),
-            'users_count' => $usersCount,
-            'is_system' => $isSystem,
-            'can_edit' => ! $isSystem || $request->user()->hasRole('super_admin'),
-            'can_delete' => ! $isSystem && $usersCount === 0,
-        ];
+        return (new AdminRoleCatalog($request->user()))->role($role, $usersCount);
     }
 
     private function validatedModerationDecision(Request $request): array
@@ -964,19 +836,6 @@ class PlatformAdminController extends Controller
             'remove_content' => ['nullable', 'boolean'],
             'decision_reason' => ['nullable', 'string', 'max:2000'],
         ]);
-    }
-
-    private function removeModeratedContent(?Model $model): void
-    {
-        if (! $model) {
-            return;
-        }
-        if ($model->isFillable('moderation_status')) {
-            $model->forceFill(['moderation_status' => 'removed'])->save();
-        }
-        if ($model instanceof Message) {
-            $model->delete();
-        }
     }
 
     private function moderationFlagPayload(ModerationFlag $flag): array
@@ -1077,54 +936,4 @@ class PlatformAdminController extends Controller
         return $data;
     }
 
-    private function sportPayloads()
-    {
-        $teamCounts = Team::query()
-            ->select('sport_type', DB::raw('count(*) as aggregate'))
-            ->whereNotNull('sport_type')
-            ->groupBy('sport_type')
-            ->pluck('aggregate', 'sport_type');
-        $clubCounts = Club::query()
-            ->select('sport_type', DB::raw('count(*) as aggregate'))
-            ->whereNotNull('sport_type')
-            ->groupBy('sport_type')
-            ->pluck('aggregate', 'sport_type');
-        $profileCounts = UserSport::query()
-            ->select('sport_id', DB::raw('count(*) as aggregate'))
-            ->groupBy('sport_id')
-            ->pluck('aggregate', 'sport_id');
-        $postCounts = Post::query()
-            ->select('sport_id', DB::raw('count(*) as aggregate'))
-            ->whereNotNull('sport_id')
-            ->groupBy('sport_id')
-            ->pluck('aggregate', 'sport_id');
-
-        return Sport::query()
-            ->withCount('skills')
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get()
-            ->map(function (Sport $sport) use ($teamCounts, $clubCounts, $profileCounts, $postCounts) {
-                $teams = (int) ($teamCounts[$sport->slug] ?? 0) + (int) ($teamCounts[$sport->name] ?? 0);
-                $clubs = (int) ($clubCounts[$sport->slug] ?? 0) + (int) ($clubCounts[$sport->name] ?? 0);
-                $profiles = (int) ($profileCounts[$sport->id] ?? 0);
-                $posts = (int) ($postCounts[$sport->id] ?? 0);
-
-                return [
-                    'id' => $sport->id,
-                    'name' => $sport->name,
-                    'slug' => $sport->slug,
-                    'category' => $sport->category,
-                    'is_active' => (bool) $sport->is_active,
-                    'sort_order' => $sport->sort_order,
-                    'skills_count' => $sport->skills_count,
-                    'teams_count' => $teams,
-                    'clubs_count' => $clubs,
-                    'profiles_count' => $profiles,
-                    'posts_count' => $posts,
-                    'usage_count' => $teams + $clubs + $profiles + $posts,
-                ];
-            })
-            ->values();
-    }
 }

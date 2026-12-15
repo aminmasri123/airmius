@@ -55,8 +55,11 @@ class MobileClubAccessManagementSourceTest extends TestCase
         $this->assertStringContainsString("'assignments': assignments", $screen);
         $this->assertStringContainsString("'scope_type': scopeType", $screen);
         $this->assertStringContainsString('ClubDelegationFormScreen(', $screen);
-        $this->assertStringContainsString("'starts_at': _startsAt.toIso8601String()", $delegationForm);
-        $this->assertStringContainsString("'ends_at': _endsAt.toIso8601String()", $delegationForm);
+        $this->assertMatchesRegularExpression(
+            "/'starts_at':\\s*\\(_startImmediately \\? DateTime\\.now\\(\\) : _startsAt\\)\\s*\\.toUtc\\(\\)\\s*\\.toIso8601String\\(\\)/",
+            $delegationForm,
+        );
+        $this->assertStringContainsString("'ends_at': _endsAt.toUtc().toIso8601String()", $delegationForm);
         $this->assertStringContainsString('_delegablePermissionKeys.contains', $screen);
         $this->assertStringNotContainsString('http://', $screen);
         $this->assertStringNotContainsString('https://', $screen);

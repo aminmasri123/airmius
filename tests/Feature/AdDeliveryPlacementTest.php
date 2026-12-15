@@ -30,6 +30,33 @@ class AdDeliveryPlacementTest extends TestCase
         ], $attributes));
     }
 
+    public function test_click_ignores_stale_consent_below_consent_age_and_revoked_consent(): void
+    {
+        $campaign = $this->campaign();
+        foreach ([14, 25] as $age) {
+            $this->app['auth']->forgetGuards();
+            $user = User::factory()->create([
+                'birth_date' => now()->subYears($age),
+                'ads_measurement_consent' => true,
+                'ads_personalization_consent' => true,
+            ]);
+            $this->assertTrue($user->fresh()->ads_measurement_consent);
+            $headers = ['Authorization' => 'Bearer '.$user->createToken('click')->plainTextToken];
+            $token = $this->getJson('/api/v1/ads/active?placement=feed&defer_impression=1', $headers)
+                ->assertOk()->json('impression_token');
+            if ($age === 25) {
+                $user->update(['ads_measurement_consent' => false, 'ads_personalization_consent' => false]);
+            }
+            $this->app['auth']->forgetGuards();
+            $this->postJson('/api/v1/ads/click', ['token' => $token], $headers)
+                ->assertOk()->assertJsonPath('target_url', $campaign->target_url);
+            $this->assertDatabaseMissing('ad_events', ['ad_campaign_id' => $campaign->id, 'user_id' => $user->id]);
+        }
+        $this->assertSame(2, DB::table('ad_events')->where('ad_campaign_id', $campaign->id)
+            ->where('event_type', 'click')->whereNull('user_id')->whereNull('session_hash')
+            ->whereNull('ip_hash')->whereNull('user_agent_hash')->count());
+    }
+
     public function test_native_click_uses_bearer_consent_without_browser_redirect_and_deduplicates(): void
     {
         $this->freezeTime();
@@ -202,6 +229,41 @@ class AdDeliveryPlacementTest extends TestCase
         $this->travel(1)->minutes();
         $this->getJson('/ads/active?placement=feed')->assertJsonMissingPath('id');
         $this->getJson('/api/v1/public/ads/active?placement=feed')->assertJsonMissingPath('id');
+    }
+
+    public function test_sponsor_banner_lifetime_and_measurement_at_impression_time(): void
+    {
+        $this->freezeTime();
+        $viewer = User::factory()->create([
+            'birth_date' => now()->subYears(25), 'ads_measurement_consent' => false,
+        ]);
+        $campaign = $this->campaign([
+            'placement' => 'sponsor_section', 'creative_format' => 'banner_wide',
+            'starts_at' => now()->addMinute(), 'ends_at' => now()->addMinutes(3),
+        ]);
+        $url = '/ads/active?placement=sponsor_section&defer_impression=1';
+        $this->actingAs($viewer)->getJson($url)->assertOk()->assertJsonMissingPath('id');
+        $this->travel(1)->minutes();
+        $this->getJson('/ads/active?placement=feed')->assertJsonMissingPath('id');
+        foreach ([false, true, false] as $measurement) {
+            $token = $this->getJson($url)->assertOk()->assertJsonPath('id', $campaign->id)
+                ->json('impression_token');
+            $viewer->update(['ads_measurement_consent' => $measurement]);
+            $this->postJson('/ads/impression', ['token' => $token])->assertNoContent();
+            $this->travel(30)->seconds();
+        }
+        $events = DB::table('ad_events')->where('ad_campaign_id', $campaign->id)
+            ->where('event_type', 'impression')->orderBy('id')->get();
+        $this->assertSame([null, $viewer->id, null], $events->pluck('user_id')->all());
+        foreach ([$events->first(), $events->last()] as $anonymous) {
+            $this->assertNull($anonymous->ip_hash);
+            $this->assertNull($anonymous->user_agent_hash);
+            $this->assertNull($anonymous->session_hash);
+        }
+        $this->travel(30)->seconds();
+        $this->getJson($url)->assertOk()->assertJsonMissingPath('id');
+        $this->travel(1)->seconds();
+        $this->getJson($url)->assertOk()->assertJsonMissingPath('id');
     }
 
     public function test_native_device_and_app_language_targeting_work_for_each_objective(): void

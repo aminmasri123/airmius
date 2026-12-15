@@ -9,7 +9,7 @@ import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
 import 'team_detail_screen.dart';
 
-class TeamsCenterScreen extends StatefulWidget {
+class TeamsCenterScreen extends StatelessWidget {
   const TeamsCenterScreen({
     super.key,
     this.initialClubId,
@@ -20,21 +20,43 @@ class TeamsCenterScreen extends StatefulWidget {
   final bool openCreateOnStart;
 
   @override
-  State<TeamsCenterScreen> createState() => _TeamsCenterScreenState();
+  Widget build(BuildContext context) {
+    final services = AirmiusServicesScope.of(context);
+    return ListenableBuilder(
+      listenable: services.authState,
+      builder: (context, _) => _TeamsWorkspace(
+        key: ValueKey((
+          services,
+          services.authState.user?.id,
+          initialClubId,
+          openCreateOnStart,
+        )),
+        screen: this,
+      ),
+    );
+  }
 }
 
-class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
+class _TeamsWorkspace extends StatefulWidget {
+  const _TeamsWorkspace({required super.key, required this.screen});
+
+  final TeamsCenterScreen screen;
+
+  @override
+  State<_TeamsWorkspace> createState() => _TeamsCenterScreenState();
+}
+
+class _TeamsCenterScreenState extends State<_TeamsWorkspace> {
   Future<AirmiusPage<AirmiusTeam>>? _teamsFuture;
+  int _page = 1;
   final List<AirmiusTeam> _createdTeams = <AirmiusTeam>[];
   bool _initialCreateOpened = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _teamsFuture ??= AirmiusServicesScope.of(
-      context,
-    ).repositories.clubs.teams(clubId: widget.initialClubId);
-    if (widget.openCreateOnStart && !_initialCreateOpened) {
+    _teamsFuture ??= _fetchTeams();
+    if (widget.screen.openCreateOnStart && !_initialCreateOpened) {
       _initialCreateOpened = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _createTeam();
@@ -42,18 +64,62 @@ class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
     }
   }
 
-  void _reloadTeams() {
+  Future<AirmiusPage<AirmiusTeam>> _fetchTeams() async {
+    final clubs = AirmiusServicesScope.of(context).repositories.clubs;
+    final clubId = widget.screen.initialClubId;
+    final requested = _page;
+    final result = await clubs.teams(clubId: clubId, page: requested);
+    // The last team may have disappeared while its details were open.
+    if (mounted &&
+        requested == _page &&
+        result.items.isEmpty &&
+        result.lastPage > 0 &&
+        result.currentPage > result.lastPage) {
+      _page = result.lastPage;
+      return clubs.teams(clubId: clubId, page: _page);
+    }
+    return result;
+  }
+
+  void _reloadTeams([int? page]) {
     setState(() {
-      _teamsFuture = AirmiusServicesScope.of(
-        context,
-      ).repositories.clubs.teams(clubId: widget.initialClubId);
+      _page = page ?? _page;
+      _createdTeams.clear();
+      _teamsFuture = _fetchTeams();
     });
+  }
+
+  Widget _pagination(AirmiusPage<AirmiusTeam> page) {
+    final labels = MaterialLocalizations.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          tooltip: labels.previousPageTooltip,
+          onPressed: page.currentPage > 1
+              ? () => _reloadTeams(page.currentPage - 1)
+              : null,
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Text(
+          '${labels.formatDecimal(page.currentPage)} / ${labels.formatDecimal(page.lastPage)}',
+        ),
+        IconButton(
+          tooltip: labels.nextPageTooltip,
+          onPressed: page.currentPage < page.lastPage
+              ? () => _reloadTeams(page.currentPage + 1)
+              : null,
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
+    );
   }
 
   Future<void> _createTeam() async {
     final team = await showDialog<AirmiusTeam>(
       context: context,
-      builder: (_) => _CreateTeamDialog(initialClubId: widget.initialClubId),
+      builder: (_) =>
+          _CreateTeamDialog(initialClubId: widget.screen.initialClubId),
     );
     if (team == null || !mounted) return;
     setState(() {
@@ -61,24 +127,36 @@ class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
         ..removeWhere((item) => item.id == team.id)
         ..insert(0, team);
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AirmiusScope.of(context).t('clubs.teamCreated')),
-        action: SnackBarAction(
-          label: AirmiusScope.of(context).t('clubs.openTeam'),
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => TeamDetailScreen(
-                title: team.name,
-                mode: 'Kader',
-                teamId: team.id,
-                team: team,
-              ),
-            ),
+    final title = Text(AirmiusScope.of(context).t('clubs.teamCreated'));
+    final compact =
+        MediaQuery.sizeOf(context).width <
+        MediaQuery.textScalerOf(context).scale(320);
+    final open = SnackBarAction(
+      label: AirmiusScope.of(context).t('clubs.openTeam'),
+      textColor: compact ? Theme.of(context).colorScheme.inversePrimary : null,
+      onPressed: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TeamDetailScreen(
+            title: team.name,
+            mode: 'Kader',
+            teamId: team.id,
+            team: team,
           ),
         ),
       ),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      compact
+          ? SnackBar(
+              persist: true,
+              content: Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [title, open],
+              ),
+            )
+          : SnackBar(content: title, action: open),
     );
   }
 
@@ -162,7 +240,9 @@ class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
       _reloadTeams();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AirmiusScope.of(context).t('clubs.terminationRequested')),
+          content: Text(
+            AirmiusScope.of(context).t('clubs.terminationRequested'),
+          ),
         ),
       );
     } on AirmiusApiException catch (error) {
@@ -220,20 +300,21 @@ class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
         ],
       ),
       body: FutureBuilder<AirmiusPage<AirmiusTeam>>(
+        key: ValueKey(_teamsFuture),
         future: _teamsFuture,
         builder: (context, snapshot) {
+          final page = snapshot.data;
           final serverTeams = snapshot.data?.items ?? const <AirmiusTeam>[];
           final serverIds = serverTeams.map((team) => team.id).toSet();
           final allTeams = [
             ..._createdTeams.where((team) => !serverIds.contains(team.id)),
             ...serverTeams,
           ];
-          final teams = widget.initialClubId == null
+          final teams = widget.screen.initialClubId == null
               ? allTeams
               : allTeams
-                    .where((team) => team.clubId == widget.initialClubId)
+                    .where((team) => team.clubId == widget.screen.initialClubId)
                     .toList();
-          final filteredTeams = _filterTeams(teams);
           final currentUserId = AirmiusServicesScope.of(
             context,
           ).authState.user?.id;
@@ -246,19 +327,18 @@ class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
               children: [
                 AirmiusPanel(
                   gradient: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(child: Eyebrow(t('teamsCenter.management'))),
-                          FilledButton.icon(
-                            key: const ValueKey('teams-center-create'),
-                            onPressed: _createTeam,
-                            icon: const Icon(Icons.add, size: 18),
-                            label: Text(t('clubs.createTeam')),
-                          ),
-                        ],
+                      Eyebrow(t('teamsCenter.management')),
+                      FilledButton.icon(
+                        key: const ValueKey('teams-center-create'),
+                        onPressed: _createTeam,
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(t('clubs.createTeam')),
                       ),
                     ],
                   ),
@@ -304,7 +384,7 @@ class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
                   ),
                 if (!snapshot.hasError &&
                     snapshot.connectionState != ConnectionState.waiting &&
-                    filteredTeams.isEmpty)
+                    teams.isEmpty)
                   AirmiusPanel(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -327,7 +407,8 @@ class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
                       ],
                     ),
                   ),
-                for (final team in filteredTeams) ...[
+                if (page != null && page.lastPage > 1) _pagination(page),
+                for (final team in teams) ...[
                   _TeamLine(
                     team: team,
                     icon: _teamIcon(team),
@@ -353,6 +434,8 @@ class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
+                if (page != null && page.lastPage > 1 && teams.length > 4)
+                  _pagination(page),
               ],
             ),
           );
@@ -361,14 +444,11 @@ class _TeamsCenterScreenState extends State<TeamsCenterScreen> {
     );
   }
 
-  List<AirmiusTeam> _filterTeams(List<AirmiusTeam> teams) => teams;
-
   Widget? _membershipAction(AirmiusTeam team, int? currentUserId) {
     final t = AirmiusScope.of(context).t;
     final isOwner =
         team.clubOwnerId != null && team.clubOwnerId == currentUserId;
-    final canSelfServe =
-        team.clubIsMember && !team.clubCanManage && !isOwner;
+    final canSelfServe = team.clubIsMember && !team.clubCanManage && !isOwner;
     if (!canSelfServe) return null;
     if (team.clubMembershipTerminationRequested) {
       return Wrap(
@@ -545,199 +625,211 @@ class _CreateTeamDialogState extends State<_CreateTeamDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.all(12),
       title: Text(t('clubs.createTeam')),
       content: SizedBox(
         width: 480,
-        child: FutureBuilder<_TeamCreateOptions>(
-          future: _optionsFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return Text(t('common.errorDetails'));
-            }
-            final options = snapshot.data!;
-            if (options.clubs.isEmpty) {
-              return Text(t('membership.noManagedClub'));
-            }
-            if (widget.initialClubId != null &&
-                !options.clubs.any((club) => club.id == widget.initialClubId)) {
-              return Text(t('membership.noManagedClub'));
-            }
-            if (!options.clubs.any((club) => club.id == _clubId)) {
-              _clubId = options.clubs.first.id;
-            }
-            final selectedClub = options.clubs.firstWhere(
-              (club) => club.id == _clubId,
-            );
-            _sport ??= selectedClub.sportType;
-            final departmentIds = selectedClub.teamCreationDepartments
-                .map((department) => _departmentIdFrom(department['id']))
-                .toSet();
-            if (!selectedClub.canCreateTeamsGlobally &&
-                !departmentIds.contains(_departmentId)) {
-              _departmentId = departmentIds.firstOrNull;
-            }
-            return AirmiusForm(
-              key: _formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DropdownButtonFormField<int>(
-                      key: const ValueKey('team-create-club'),
-                      initialValue: _clubId,
-                      isExpanded: true,
-                      decoration: InputDecoration(labelText: t('clubs.club')),
-                      items: options.clubs
-                          .map(
-                            (club) => DropdownMenuItem<int>(
-                              value: club.id,
-                              child: Text(club.name),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FutureBuilder<_TeamCreateOptions>(
+              future: _optionsFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Text(t('common.errorDetails'));
+                }
+                final options = snapshot.data!;
+                if (options.clubs.isEmpty) {
+                  return Text(t('membership.noManagedClub'));
+                }
+                if (widget.initialClubId != null &&
+                    !options.clubs.any(
+                      (club) => club.id == widget.initialClubId,
+                    )) {
+                  return Text(t('membership.noManagedClub'));
+                }
+                if (!options.clubs.any((club) => club.id == _clubId)) {
+                  _clubId = options.clubs.first.id;
+                }
+                final selectedClub = options.clubs.firstWhere(
+                  (club) => club.id == _clubId,
+                );
+                _sport ??= selectedClub.sportType;
+                final departmentIds = selectedClub.teamCreationDepartments
+                    .map((department) => _departmentIdFrom(department['id']))
+                    .toSet();
+                if (!selectedClub.canCreateTeamsGlobally &&
+                    !departmentIds.contains(_departmentId)) {
+                  _departmentId = departmentIds.firstOrNull;
+                }
+                return AirmiusForm(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<int>(
+                        key: const ValueKey('team-create-club'),
+                        itemHeight: null,
+                        isDense: false,
+                        initialValue: _clubId,
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: t('clubs.club')),
+                        items: options.clubs
+                            .map(
+                              (club) => DropdownMenuItem<int>(
+                                value: club.id,
+                                child: Text(club.name),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() {
+                                _clubId = value;
+                                final club = options.clubs
+                                    .where((item) => item.id == value)
+                                    .firstOrNull;
+                                if ((_sport ?? '').isEmpty) {
+                                  _sport = club?.sportType;
+                                }
+                                _departmentId =
+                                    club?.canCreateTeamsGlobally == true
+                                    ? null
+                                    : club?.teamCreationDepartments
+                                          .map(
+                                            (department) => _departmentIdFrom(
+                                              department['id'],
+                                            ),
+                                          )
+                                          .firstOrNull;
+                              }),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<int?>(
+                        key: ValueKey(
+                          'team-create-department-${selectedClub.id}',
+                        ),
+                        initialValue: _departmentId,
+                        itemHeight: null,
+                        isDense: false,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: t('clubOrganization.department'),
+                        ),
+                        items: [
+                          if (selectedClub.canCreateTeamsGlobally)
+                            DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text(t('clubOrganization.unassigned')),
                             ),
-                          )
-                          .toList(),
-                      onChanged: _saving
-                          ? null
-                          : (value) => setState(() {
-                              _clubId = value;
-                              final club = options.clubs
-                                  .where((item) => item.id == value)
-                                  .firstOrNull;
-                              if ((_sport ?? '').isEmpty) {
-                                _sport = club?.sportType;
-                              }
-                              _departmentId =
-                                  club?.canCreateTeamsGlobally == true
-                                  ? null
-                                  : club?.teamCreationDepartments
-                                        .map(
-                                          (department) => _departmentIdFrom(
-                                            department['id'],
-                                          ),
-                                        )
-                                        .firstOrNull;
-                            }),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<int?>(
-                      key: ValueKey(
-                        'team-create-department-${selectedClub.id}',
-                      ),
-                      initialValue: _departmentId,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: t('clubOrganization.department'),
-                      ),
-                      items: [
-                        if (selectedClub.canCreateTeamsGlobally)
-                          DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text(t('clubOrganization.unassigned')),
+                          ...selectedClub.teamCreationDepartments.map(
+                            (department) => DropdownMenuItem<int?>(
+                              value: _departmentIdFrom(department['id']),
+                              child: Text(department['name']?.toString() ?? ''),
+                            ),
                           ),
-                        ...selectedClub.teamCreationDepartments.map(
-                          (department) => DropdownMenuItem<int?>(
-                            value: _departmentIdFrom(department['id']),
-                            child: Text(department['name']?.toString() ?? ''),
+                        ],
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() => _departmentId = value),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const ValueKey('team-create-name'),
+                        controller: _nameController,
+                        enabled: !_saving,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: t('clubs.teamName'),
+                          hintText: t('clubs.teamNameHint'),
+                        ),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? t('publicInterest.required')
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        key: const ValueKey('team-create-sport'),
+                        itemHeight: null,
+                        isDense: false,
+                        initialValue:
+                            options.sports.any((sport) => sport.slug == _sport)
+                            ? _sport
+                            : null,
+                        decoration: InputDecoration(
+                          labelText: t('clubs.sport'),
+                        ),
+                        isExpanded: true,
+                        items: options.sports
+                            .map(
+                              (sport) => DropdownMenuItem<String>(
+                                value: sport.slug,
+                                child: Text(sport.name),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() => _sport = value),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        t('clubs.teamCreateNextHint'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
-                      onChanged: _saving
-                          ? null
-                          : (value) => setState(() => _departmentId = value),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      key: const ValueKey('team-create-name'),
-                      controller: _nameController,
-                      enabled: !_saving,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: t('clubs.teamName'),
-                        hintText: t('clubs.teamNameHint'),
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? t('publicInterest.required')
-                          : null,
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      key: const ValueKey('team-create-sport'),
-                      initialValue:
-                          options.sports.any((sport) => sport.slug == _sport)
-                          ? _sport
-                          : null,
-                      decoration: InputDecoration(labelText: t('clubs.sport')),
-                      isExpanded: true,
-                      items: options.sports
-                          .map(
-                            (sport) => DropdownMenuItem<String>(
-                              value: sport.slug,
-                              child: Text(sport.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: _saving
-                          ? null
-                          : (value) => setState(() => _sport = value),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      t('clubs.teamCreateNextHint'),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
                     ],
-                  ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                  child: Text(t('common.cancel')),
                 ),
-              ),
-            );
-          },
+                FilledButton.icon(
+                  key: const ValueKey('team-create-submit'),
+                  onPressed: _saving || _nameController.text.trim().isEmpty
+                      ? null
+                      : _submit,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined),
+                  label: Text(
+                    _saving ? t('clubs.saving') : t('clubs.createTeam'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
-      actions: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              TextButton(
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                child: Text(t('common.cancel')),
-              ),
-              FilledButton.icon(
-                key: const ValueKey('team-create-submit'),
-                onPressed: _saving || _nameController.text.trim().isEmpty
-                    ? null
-                    : _submit,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save_outlined),
-                label: Text(
-                  _saving ? t('clubs.saving') : t('clubs.createTeam'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
@@ -794,10 +886,7 @@ class _TeamLine extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 StatusPill(status, color: color),
-                if (action != null) ...[
-                  const SizedBox(height: 10),
-                  action!,
-                ],
+                if (action != null) ...[const SizedBox(height: 10), action!],
               ],
             ),
           ),

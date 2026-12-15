@@ -1,4 +1,5 @@
 <script setup>
+import AdminListControls from '@/Components/Admin/AdminListControls.vue'
 import { useWebsiteProjectCopy } from '@/composables/useWebsiteProjectCopy'
 const w = useWebsiteProjectCopy()
 import { useI18n } from 'vue-i18n'
@@ -22,6 +23,7 @@ const emit = defineEmits(['update-website-request'])
             <h2 class="text-lg font-semibold text-primary">{{ w('Website-Anfragen') }}</h2>
             <p class="mt-1 text-sm text-secondary">{{ w('Vereine, die eine Website von Airmius erstellen lassen möchten.') }}</p>
         </div>
+        <AdminListControls list="website_requests" tab="websites" />
         <div class="overflow-x-auto">
             <table class="min-w-full text-start text-sm">
                 <tbody class="divide-y divide-border">

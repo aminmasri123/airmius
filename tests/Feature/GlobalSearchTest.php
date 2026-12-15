@@ -24,6 +24,37 @@ class GlobalSearchTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_search_opens_a_specific_older_invoice_inside_the_permitted_club(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $second = Club::factory()->create(['owner_id' => $owner->id]);
+        $club->users()->attach($other, ['role' => 'member', 'membership_status' => 'active']);
+        $invoice = Invoice::create([
+            'club_id' => $club->id, 'user_id' => $owner->id,
+            'number' => 'AIRM-OLDEST', 'title' => 'Jahresbeitrag',
+            'amount' => 100, 'status' => 'open', 'source' => 'membership',
+            'due_date' => now()->addWeek(), 'issued_at' => now(),
+        ]);
+        foreach (range(1, 61) as $index) {
+            $invoice->replicate()->fill(['number' => 'AIRM-NEW-'.$index])->save();
+        }
+        $this->actingAs($owner)->getJson('/search?q=AIRM-OLDEST')
+            ->assertOk()->assertJsonPath('results.0.url', route('auth.club-memberships.index', [
+                'club_id' => $club->id, 'tab' => 'invoices', 'invoice_id' => $invoice->id,
+            ]));
+        $path = "/api/v1/clubs/{$club->id}/billing/invoices/{$invoice->id}";
+        $this->getJson($path)->assertOk()
+            ->assertJsonPath('data.id', $invoice->id)
+            ->assertJsonPath('data.club_id', $club->id)
+            ->assertJsonPath('data.number', 'AIRM-OLDEST')
+            ->assertJsonCount(0, 'data.payments');
+        $this->getJson("/api/v1/clubs/{$second->id}/billing/invoices/{$invoice->id}")
+            ->assertNotFound();
+        $this->actingAs($other)->getJson($path)->assertForbidden();
+    }
+
     public function test_club_finance_managers_can_find_their_invoices(): void
     {
         $owner = User::factory()->create();
@@ -253,6 +284,47 @@ class GlobalSearchTest extends TestCase
         $this->assertSame(trans('search.types.module', [], 'ar'), $arabicTraining['type_label']);
     }
 
+    public function test_web_and_mobile_search_link_to_the_same_sections_and_keep_old_clients_compatible(): void
+    {
+        $viewer = User::factory()->create();
+        $this->actingAs($viewer);
+        foreach ([
+            'Familienkalender' => ['family_calendar', 'auth.family-calendar.index'],
+            'Glocke' => ['notifications', 'auth.notifications.index'],
+            'Übungen' => ['exercises', 'auth.training.exercises.index'],
+            'Abwesenheit' => ['availability', 'auth.training.availability'],
+            'Tarife' => ['subscriptions', 'guest.pricing'],
+            'Marktplatz' => ['marketplace', 'guest.marketplace'],
+            'Gym Mode' => ['training', 'auth.training.index'],
+        ] as $query => [$key, $route]) {
+            $web = $this->getJson(route('auth.search', ['q' => $query]))->assertOk();
+            $mobile = $this->getJson('/api/v1/search?module_links=2&q='.rawurlencode($query))->assertOk();
+            $result = collect($web->json('results'))->firstWhere('module_key', $key);
+            $this->assertSame(route($route), $result['url'] ?? null, $query);
+            $this->assertSame($result, collect($mobile->json('results'))->firstWhere('module_key', $key));
+        }
+
+        $this->getJson('/api/v1/search?q=Familienkalender')->assertOk()->assertJsonMissing(['module_key' => 'family_calendar']);
+        $this->getJson('/api/v1/search?q=Training')->assertOk()->assertJsonFragment(['module_key' => 'training', 'id' => 100001]);
+    }
+
+    public function test_ride_search_respects_the_same_policy_as_the_destination(): void
+    {
+        $parent = User::factory()->create(['birth_date' => '1985-01-01']);
+        $outsider = User::factory()->create(['birth_date' => '1985-01-01']);
+        $pending = User::factory()->create(['birth_date' => now()->subYears(12)->toDateString()]);
+        $parent->assignRole(Role::findOrCreate('parent', 'web'));
+        $pending->assignRole(Role::findOrCreate('minor_pending_consent', 'web'));
+        foreach ([route('auth.search', ['q' => 'Mitfahrten']), '/api/v1/search?module_links=2&q=Mitfahrten'] as $url) {
+            $this->actingAs($parent)->getJson($url)->assertOk()
+                ->assertJsonFragment(['module_key' => 'rides', 'url' => route('auth.rides.index')]);
+            $this->actingAs($outsider)->getJson($url)->assertOk()->assertJsonMissing(['module_key' => 'rides']);
+        }
+        $this->assertFalse(
+            app(SearchModuleCatalog::class)->search($pending, 'Mitfahrten', 4)->contains('module_key', 'rides')
+        );
+    }
+
     public function test_module_search_keeps_a_bounded_query_budget(): void
     {
         $viewer = User::factory()->create();
@@ -279,7 +351,7 @@ class GlobalSearchTest extends TestCase
         $this->assertContains('modules', $expectedKeys);
 
         $moduleKeys = array_keys((require lang_path('de/search.php'))['modules']);
-        $this->assertCount(28, $moduleKeys);
+        $this->assertCount(34, $moduleKeys);
 
         foreach (['de', 'en', 'fr', 'ar'] as $locale) {
             app()->setLocale($locale);

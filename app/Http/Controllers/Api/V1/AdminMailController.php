@@ -5,17 +5,15 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\MailCenterController;
 use App\Models\MailDelivery;
-use App\Models\MailSenderAudit;
 use App\Models\MailSenderSetting;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\ScheduledCommunicationService;
+use App\Support\AdminListPages;
+use App\Support\AdminMailDeliveryList;
 use App\Support\QueueInspection;
 use App\Support\TransactionalMail;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class AdminMailController extends Controller
@@ -23,40 +21,9 @@ class AdminMailController extends Controller
     public function dashboard(Request $request)
     {
         $this->authorizeManager($request);
-        $filters = $request->validate([
-            'status' => ['nullable', Rule::in(['sent', 'failed', 'skipped', 'resolved'])],
-            'type' => ['nullable', 'string', 'max:120'],
-        ]);
-        $deliveries = MailDelivery::query()
-            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
-            ->when($filters['type'] ?? null, fn ($query, string $type) => $query->where('mail_type', $type))
-            ->latest()->limit(100)->get()
-            ->map(fn (MailDelivery $delivery) => [
-                'id' => $delivery->id,
-                'mail_type' => $delivery->mail_type,
-                'status' => $delivery->status,
-                'attempts' => $delivery->attempts,
-                'recipient' => ['name' => $delivery->recipient_name, 'email' => $delivery->recipient_email],
-                'from_address' => $delivery->from_address,
-                'mailer' => $delivery->mailer,
-                'adapter' => $delivery->adapter,
-                'provider_status' => $delivery->provider_status,
-                'provider_message_id' => $delivery->provider_message_id,
-                'used_category' => $delivery->used_category,
-                'primary_category' => $delivery->primary_category,
-                'fallback_category' => $delivery->fallback_category,
-                'error_message' => $delivery->error_message,
-                'context' => collect($delivery->context ?: [])->except([
-                    'token', 'password', 'secret', 'authorization', 'provider_payload',
-                ])->all(),
-                'resendable' => $this->resendable($delivery),
-                'queued_at' => optional($delivery->queued_at)->toIso8601String(),
-                'last_attempt_at' => optional($delivery->last_attempt_at)->toIso8601String(),
-                'next_attempt_at' => optional($delivery->next_attempt_at)->toIso8601String(),
-                'failed_at' => optional($delivery->failed_at)->toIso8601String(),
-                'sent_at' => optional($delivery->sent_at)->toIso8601String(),
-                'created_at' => optional($delivery->created_at)->toIso8601String(),
-            ]);
+        $page = AdminMailDeliveryList::page($request, api: true);
+        $deliveries = $page->getCollection();
+        $filters = $request->only(['status', 'type']);
 
         return response()->json(['data' => [
             'summary' => [
@@ -67,26 +34,18 @@ class AdminMailController extends Controller
                 'resolved' => MailDelivery::query()->where('status', 'resolved')->count(),
                 'last_24h' => MailDelivery::query()->where('created_at', '>=', now()->subDay())->count(),
             ],
-            'queue' => app(QueueInspection::class)->summary() + [
-                'failed_jobs' => Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0,
+            'queue' => app(QueueInspection::class)->summary($request) + [
                 'queued_mail_deliveries' => MailDelivery::query()->where('status', 'queued')->count(),
                 'retrying_mail_deliveries' => MailDelivery::query()
                     ->where('status', 'queued')
                     ->whereNotNull('next_attempt_at')
                     ->count(),
-                'recent_failed_jobs' => $this->recentFailedJobs(),
             ],
             'deliveries' => $deliveries,
+            'pagination' => AdminListPages::metadata($page),
             'senders' => $this->senders(),
             'preferences' => $this->preferences(),
-            'audits' => MailSenderAudit::query()->latest()->limit(20)->get()
-                ->map(fn (MailSenderAudit $audit) => [
-                    'id' => $audit->id,
-                    'category' => $audit->category,
-                    'action' => $audit->action,
-                    'actor_id' => $audit->actor_id,
-                    'created_at' => optional($audit->created_at)->toIso8601String(),
-                ]),
+            ...AdminMailDeliveryList::audits($request),
             'categories' => array_keys(config('airmius_mail.senders', [])),
             'types' => MailDelivery::query()->select('mail_type')->distinct()
                 ->orderBy('mail_type')->pluck('mail_type')->values(),
@@ -119,7 +78,7 @@ class AdminMailController extends Controller
     public function testSender(Request $request, string $category)
     {
         $this->authorizeManager($request);
-        app(MailCenterController::class)->testSender($request, $category);
+        app(MailCenterController::class)->sendTest($request, $category);
 
         return response()->json(['data' => ['processed' => true]]);
     }
@@ -127,7 +86,7 @@ class AdminMailController extends Controller
     public function resend(Request $request, MailDelivery $mailDelivery)
     {
         $this->authorizeManager($request);
-        app(MailCenterController::class)->resend($request, $mailDelivery);
+        app(MailCenterController::class)->retryDelivery($request, $mailDelivery);
 
         return response()->json(['data' => ['processed' => true]]);
     }
@@ -271,40 +230,5 @@ class AdminMailController extends Controller
             'invoice_fallback_category' => $stored['invoice_fallback_category'] ?? $mail->invoiceFallbackCategory(),
             'disabled_categories' => $mail->disabledCategories(),
         ];
-    }
-
-    private function recentFailedJobs(): array
-    {
-        if (! Schema::hasTable('failed_jobs')) {
-            return [];
-        }
-
-        return DB::table('failed_jobs')->latest('failed_at')->limit(5)
-            ->get(['id', 'queue', 'exception', 'failed_at'])
-            ->map(fn ($job) => [
-                'id' => $job->id,
-                'queue' => $job->queue,
-                'failed_at' => $job->failed_at
-                    ? Carbon::parse($job->failed_at)->toIso8601String()
-                    : null,
-                'error' => str($job->exception)->before("\n")->limit(180)->toString(),
-            ])->all();
-    }
-
-    private function resendable(MailDelivery $delivery): bool
-    {
-        if (! $delivery->recipient_id) {
-            return false;
-        }
-        if (str_starts_with((string) $delivery->mail_type, 'inactive_account.')) {
-            return true;
-        }
-
-        return in_array($delivery->mail_type, [
-            'invoice.created',
-            'invoice.status_updated',
-            'club.invoice.created',
-            'recurring_contribution.invoice.created',
-        ], true) && filled($delivery->context['invoice_id'] ?? null);
     }
 }

@@ -177,11 +177,16 @@ class ClubAuditLog
         ]);
     }
 
-    public static function forClub(Club $club, ?int $limit = null): array
+    public static function forClub(Club $club, ?int $limit = null, bool $includeFinance = true): array
     {
         return Activity::query()
             ->where('club_id', $club->id)
             ->where('created_at', '>=', now()->subDays(self::RETENTION_DAYS))
+            ->when(! $includeFinance, function ($query) {
+                foreach (['invoice', 'payment', 'donation', 'sepa', 'funding_program', 'procurement', 'finance', 'bank_transaction'] as $group) {
+                    $query->where('type', 'not like', "club.{$group}.%");
+                }
+            })
             ->with('user:id,name,email')
             ->latest('id')
             ->when($limit !== null, fn ($query) => $query->limit($limit))

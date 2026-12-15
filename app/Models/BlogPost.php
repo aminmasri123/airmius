@@ -9,11 +9,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class BlogPost extends Model
 {
     use HasFactory;
+
+    private const PUBLIC_CACHE_VERSION = 'public:blog:version:v1';
 
     protected $fillable = [
         'author_id',
@@ -50,6 +53,22 @@ class BlogPost extends Model
                 ?? SupportedLocale::DEFAULT;
             $post->translation_group = $post->translation_group ?: (string) Str::uuid();
         });
+
+        $refreshListings = static function (BlogPost $post): void {
+            if ($post->status !== 'published' && $post->getOriginal('status') !== 'published') {
+                return;
+            }
+
+            // A withdrawal can change the fallback in every language and on every host.
+            $post->getConnection()->afterCommit(static fn () => Cache::forever(self::PUBLIC_CACHE_VERSION, (string) Str::uuid()));
+        };
+        static::saved($refreshListings);
+        static::deleted($refreshListings);
+    }
+
+    public static function publicCacheVersion(): string
+    {
+        return Cache::rememberForever(self::PUBLIC_CACHE_VERSION, static fn () => (string) Str::uuid());
     }
 
     protected function casts(): array

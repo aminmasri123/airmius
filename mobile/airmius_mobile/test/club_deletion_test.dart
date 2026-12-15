@@ -1,10 +1,13 @@
 import 'dart:convert';
 
 import 'package:airmius/core/airmius_api_client.dart';
+import 'package:airmius/core/airmius_api_models.dart';
 import 'package:airmius/core/airmius_l10n.dart';
 import 'package:airmius/core/airmius_service_container.dart';
 import 'package:airmius/core/airmius_services_scope.dart';
 import 'package:airmius/screens/account_management_screen.dart';
+import 'package:airmius/models/club_summary.dart';
+import 'package:airmius/screens/club_cockpit_screen.dart';
 import 'package:airmius/screens/club_deletion_screen.dart';
 import 'package:airmius/screens/deletion_guide_screen.dart';
 import 'package:airmius/screens/guest_portal_screen.dart';
@@ -79,6 +82,74 @@ Future<void> _settleBundledGuide(WidgetTester tester) async {
 
 void main() {
   setUpAll(() => initializeDateFormatting('de'));
+
+  test('old and new club responses retain pending deletion in the cockpit', () {
+    ClubSummary summary(Map<String, dynamic> fields) =>
+        ClubSummary.fromAirmiusClub(
+          AirmiusClub.fromJson({'id': 7, 'name': 'Nord', ...fields}),
+        ).copyWith();
+    const date = '2026-09-27T12:00:00Z';
+    expect(summary({}).hasPendingDeletion, isFalse);
+    expect(summary({'deletion_scheduled_at': date}).hasPendingDeletion, isTrue);
+    final blocked = summary({
+      'deletion_requested_at': date,
+      'deletion_scheduled_at': null,
+    });
+    expect(blocked.deletionRequestedAt, DateTime.parse(date));
+    expect(blocked.hasPendingDeletion, isTrue);
+    expect(blocked.deletionScheduledAt, isNull);
+  });
+
+  for (final isOwner in [true, false]) {
+    testWidgets(
+      'cockpit shows pending request without a date, owner access $isOwner',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final transport = _DeletionTransport()
+          ..requested = true
+          ..blocker = 'Buchhaltungsunterlagen'
+          ..owner = isOwner;
+        final container = AirmiusServiceContainer(
+          environment: const AirmiusAppEnvironment(
+            apiBaseUrl: 'https://example.test',
+            enableOfflineQueue: false,
+          ),
+          transport: transport,
+        );
+        await tester.pumpWidget(
+          AirmiusScope(
+            language: AirmiusLanguage.de,
+            setLanguage: (_) {},
+            child: AirmiusServicesScope(
+              container: container,
+              child: const MaterialApp(
+                home: ClubCockpitScreen(initialClubId: 7),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final tile = find.widgetWithText(ListTile, 'Löschung beantragt');
+        expect(find.text('Löschtermin steht noch aus.'), findsOneWidget);
+        expect(tester.widget<ListTile>(tile).onTap != null, isOwner);
+        if (isOwner) {
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+          expect(find.byType(ClubDeletionScreen), findsOneWidget);
+          await tester.tap(find.text('Antrag zurücknehmen'));
+          await tester.pumpAndSettle();
+          expect(transport.requests.last.path, '/api/v1/clubs/7/deletion');
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+          expect(tile, findsNothing);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets(
     'confirmation gates scheduling; owner can then cancel on a small screen',
@@ -753,10 +824,34 @@ class _DeletionTransport implements AirmiusApiTransport {
   String? date;
   String? blocker;
   bool requested = false;
+  bool owner = true;
 
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
     requests.add(request);
+    if (request.path == '/api/v1/work-automation-clubs') {
+      return const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}');
+    }
+    if (request.method == 'GET' &&
+        (request.path == '/api/v1/clubs' || request.path == '/api/v1/clubs/7')) {
+      final club = {
+        'id': 7,
+        'name': 'Nord',
+        'owner_id': 9,
+        'members_count': 3,
+        'can_manage': true,
+        'can_view_cockpit': true,
+        'can_delete': owner,
+        'deletion_requested_at': requested ? '2026-09-27T12:00:00Z' : null,
+        'deletion_scheduled_at': date,
+      };
+      return AirmiusApiResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'data': request.path == '/api/v1/clubs' ? [club] : club,
+        }),
+      );
+    }
     if (request.method == 'DELETE') {
       requested = !request.path.endsWith('/deletion');
       date = requested ? '2026-10-27T12:00:00Z' : null;

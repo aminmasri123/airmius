@@ -11,11 +11,13 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\FileService;
 use App\Services\PlanFeatureService;
+use App\Support\AccountAccess;
 use App\Support\AppNotification;
 use App\Support\ClubActiveMembership;
 use App\Support\ClubFileAudience;
 use App\Support\ClubPermissions;
 use App\Support\FileAccessSummary;
+use App\Support\FileWorkspaceQuery;
 use App\Support\UploadStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -45,8 +47,6 @@ class FileController extends Controller
     private const MAX_FILE_SIZE_KB = 51200;
 
     private const FILE_NAME_MAX_LENGTH = 180;
-
-    private const SEARCH_QUERY_MAX_LENGTH = 200;
 
     private const VALID_ITEM_SORT_OPTIONS = ['name-asc', 'name-desc', 'newest', 'oldest'];
 
@@ -109,7 +109,7 @@ class FileController extends Controller
 
         $scope = $this->scopeData($request);
         $currentFolder = null;
-        $search = $this->normalizeSearchQuery((string) $request->input('search', ''));
+        $search = FileWorkspaceQuery::normalize((string) $request->input('search', ''));
         $itemSort = $this->sanitizeItemSort((string) $request->input(
             'sort',
             $request->input('file_sort', $request->input('folder_sort', 'name-asc'))
@@ -143,10 +143,12 @@ class FileController extends Controller
         }
 
         $fileQuery = File::query()
-            ->with(['user:id,name', 'club:id,name', 'team:id,name', 'event:id,title', 'folder:id,name'])
+            ->outsideClubTasks()
+            ->with(['user:id,name', 'club:id,name', 'team:id,name,club_id', 'team.club:id,owner_id', 'event:id,title', 'folder:id,name'])
             ->withExists([
                 'externalShares as has_public_shares' => fn (Builder $query) => $query
                     ->where('email', 'public-link')
+                    ->where('shared_by_user_id', $request->user()->id)
                     ->where(fn (Builder $query) => $query
                         ->whereNull('expires_at')
                         ->orWhere('expires_at', '>', now())),
@@ -213,8 +215,9 @@ class FileController extends Controller
                     || ($request->user()->can('upload', File::class)
                         && ! $this->explicitlyDeniesScopedFileAction($request->user(), $scope, ClubPermissions::FILES_EDIT))
                     || $this->allowsScopedFileAction($request->user(), $scope, ClubPermissions::FILES_EDIT),
-                'create_folder' => ($request->user()->can('create', Folder::class)
-                    && ! $this->explicitlyDeniesScopedFileAction($request->user(), $scope, ClubPermissions::FILES_EDIT))
+                'create_folder' => ($scope['user_id'] ?? null) === $request->user()->id
+                    || ($request->user()->can('create', Folder::class)
+                        && ! $this->explicitlyDeniesScopedFileAction($request->user(), $scope, ClubPermissions::FILES_EDIT))
                     || $this->allowsScopedFileAction($request->user(), $scope, ClubPermissions::FILES_EDIT),
             ],
             'file_sort' => $fileSort,
@@ -223,12 +226,10 @@ class FileController extends Controller
             'search' => $search,
             'per_page' => $filesPerPage,
             'folders_per_page' => $foldersPerPage,
-            'clubs' => Club::query()
-                ->whereHas('users', fn ($query) => $query->where('users.id', $request->user()->id))
-                ->select(['id', 'name'])
-                ->orderBy('name')
-                ->get(),
-            'teams' => $this->availableFileTeams($request->user()),
+            'clubs' => $this->availableFileClubs($request->user())
+                ->map(fn (Club $club) => $club->only(['id', 'name'])),
+            'teams' => $this->availableFileTeams($request->user())
+                ->map(fn (Team $team) => $team->only(['id', 'name', 'club_id']) + ['club_name' => $team->club->name]),
             'users' => $request->user()
                 ->friendships()
                 ->with('friend:id,name')
@@ -423,12 +424,15 @@ class FileController extends Controller
         $share = $this->publicShareForToken($token);
         $file = $share->file;
 
-        return view('files.shared-preview', [
+        return response()->view('files.shared-preview', [
             'file' => $file,
             'previewKind' => $this->publicPreviewKind($file->type),
             'contentUrl' => route('files.shared-content', ['token' => $token]),
             'downloadUrl' => route('files.shared-download', ['token' => $token]),
             'expiresAt' => $share->expires_at,
+        ], 200, [
+            'Cache-Control' => 'private, no-store, no-cache, max-age=0',
+            'Referrer-Policy' => 'no-referrer',
         ]);
     }
 
@@ -437,7 +441,8 @@ class FileController extends Controller
         $share = $this->publicShareForToken($token);
         $file = $share->file;
 
-        abort_if($this->publicPreviewKind($file->type) === null, 415, 'Für diesen Dateityp ist keine Vorschau verfügbar.');
+        $kind = $this->publicPreviewKind($file->type);
+        abort_if($kind === null, 415, 'Für diesen Dateityp ist keine Vorschau verfügbar.');
 
         $downloadName = $this->downloadName($file);
 
@@ -445,7 +450,11 @@ class FileController extends Controller
             'Content-Disposition' => $this->downloadDisposition($downloadName, true),
             'Cache-Control' => 'private, no-store, no-cache, max-age=0',
             'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            // Only the document viewer uses an iframe. Keep its contents sandboxed.
+            'Content-Security-Policy' => $kind === 'document'
+                ? "default-src 'none'; sandbox; frame-ancestors 'self'"
+                : "default-src 'none'; sandbox",
+            ...($kind === 'document' ? ['X-Frame-Options' => 'SAMEORIGIN'] : []),
         ]);
     }
 
@@ -468,16 +477,38 @@ class FileController extends Controller
     private function publicShareForToken(string $token): FileShare
     {
         $share = FileShare::query()
-            ->with('file')
+            ->with(['file', 'sharedBy'])
+            ->where('email', 'public-link')
             ->where('token_hash', hash('sha256', $token))
-            ->firstOrFail();
+            ->first();
 
-        abort_if($share->expires_at && $share->expires_at->isPast(), 410, 'Dieser Freigabe-Link ist abgelaufen.');
-        abort_unless($share->file, 404);
+        // Check the issuer on every request, independently of any visitor session.
+        if (! $share?->file || ! $share->sharedBy
+            || $share->file->audience === File::TASK_ATTACHMENT
+            || $share->sharedBy->privacy_status === 'anonymized'
+            || AccountAccess::isSuspended($share->sharedBy)
+            || ! Gate::forUser($share->sharedBy)->allows('share', $share->file)) {
+            $this->unavailableShare();
+        }
+        if ($share->expires_at?->lessThanOrEqualTo(now())) {
+            $this->unavailableShare(expired: true);
+        }
         $disk = Storage::disk(UploadStorage::disk($share->file->path));
-        abort_unless($disk->exists($share->file->path), 404);
+        if (! $disk->exists($share->file->path)) {
+            $this->unavailableShare();
+        }
 
         return $share;
+    }
+
+    private function unavailableShare(bool $expired = false): never
+    {
+        $status = $expired ? 410 : 404;
+        $message = __($expired ? 'file_manager.link_expired' : 'file_manager.link_unavailable');
+        $headers = ['Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer'];
+        abort(request()->expectsJson()
+            ? response()->json(['message' => $message], $status, $headers)
+            : response()->view('files.shared-unavailable', compact('message'), $status, $headers));
     }
 
     private function publicPreviewKind(?string $mimeType): ?string
@@ -505,19 +536,31 @@ class FileController extends Controller
 
     private function authorizeScope(array $data): array
     {
-        return match ($data['scope'] ?? 'user') {
-            'club' => $this->clubScope($data['club_id']),
-            'team' => $this->teamScope($data['team_id']),
-            'event' => $this->eventScope($data['event_id']),
+        $scope = match ($data['scope'] ?? 'user') {
+            'club' => $this->clubScope($data['club_id'] ?? null),
+            'team' => $this->teamScope($data['team_id'] ?? null),
+            'event' => $this->eventScope($data['event_id'] ?? null),
             default => ['user_id' => auth()->id(), 'club_id' => null, 'team_id' => null, 'event_id' => null],
         };
+
+        return FileWorkspaceQuery::checkParents($data, $scope);
+    }
+
+    private function availableFileClubs(User $user)
+    {
+        return Club::query()->linkedToUser($user)->select(['id', 'name', 'owner_id'])
+            ->orderBy('name')->orderBy('id')->get()
+            ->filter(fn (Club $club) => ClubActiveMembership::allows($club, $user)
+                && ! ClubPermissions::explicitlyDeniesForFileScope($user, ClubPermissions::FILES_VIEW, (int) $club->id))
+            ->values();
     }
 
     private function clubScope($clubId = null): array
     {
         $club = $clubId
             ? Club::findOrFail($clubId)
-            : Club::query()->linkedToUser(auth()->user())->orderBy('name')->firstOrFail();
+            : $this->availableFileClubs(auth()->user())->first();
+        abort_unless($club, 404);
         abort_unless(ClubActiveMembership::allows($club, auth()->user()), 404);
         abort_if(ClubPermissions::explicitlyDeniesForFileScope(
             auth()->user(), ClubPermissions::FILES_VIEW, (int) $club->id,
@@ -528,8 +571,10 @@ class FileController extends Controller
 
     private function teamScope($teamId = null): array
     {
-        $query = Team::query()->with('club');
-        $team = $teamId ? $query->findOrFail($teamId) : $query->orderBy('name')->firstOrFail();
+        $team = $teamId
+            ? Team::query()->with('club')->findOrFail($teamId)
+            : $this->availableFileTeams(auth()->user())->first();
+        abort_unless($team, 404);
 
         abort_unless($this->canAccessTeamScope(auth()->user(), $team), 404);
 
@@ -556,7 +601,7 @@ class FileController extends Controller
             ->with('club')
             ->visibleTo($user)
             ->select(['id', 'club_id', 'name'])
-            ->orderBy('name')
+            ->orderBy('name')->orderBy('id')
             ->get()
             ->filter(fn (Team $team) => $this->canAccessTeamScope($user, $team))
             ->values();
@@ -670,32 +715,12 @@ class FileController extends Controller
 
     private function applyDisplayNameSearch(Builder $query, string $search): void
     {
-        $needle = '%'.$this->escapeLike($search).'%';
-
-        $query->whereRaw("LOWER(display_name) LIKE ? ESCAPE '!'", [Str::lower($needle)]);
+        $query->whereRaw("LOWER(display_name) LIKE ? ESCAPE '!'", [FileWorkspaceQuery::literalPattern($search)]);
     }
 
     private function applyFolderNameSearch(Builder $query, string $search): void
     {
-        $needle = '%'.$this->escapeLike($search).'%';
-
-        $query->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [Str::lower($needle)]);
-    }
-
-    private function normalizeSearchQuery(string $search): string
-    {
-        $trimmed = trim((string) preg_replace('/[\\x00-\\x1F\\x7F]/', '', $search));
-
-        return trim((string) Str::limit($trimmed, self::SEARCH_QUERY_MAX_LENGTH, ''));
-    }
-
-    private function escapeLike(string $value): string
-    {
-        return str_replace(
-            ['!', '%', '_'],
-            ['!!', '!%', '!_'],
-            $value,
-        );
+        $query->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [FileWorkspaceQuery::literalPattern($search)]);
     }
 
     private function targetScope(string $targetType, int $targetId): array

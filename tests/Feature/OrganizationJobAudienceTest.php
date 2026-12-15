@@ -15,6 +15,42 @@ class OrganizationJobAudienceTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_inertia_withdrawal_refreshes_the_filtered_jobs_when_the_club_has_closed_the_application(): void
+    {
+        $club = Club::factory()->create();
+        $job = $club->jobs()->create([
+            'title' => 'QA Coach', 'type' => 'volunteer', 'description' => 'QA', 'is_published' => true,
+        ]);
+        $candidate = User::factory()->create(['language' => 'de']);
+        $other = User::factory()->create();
+        $this->actingAs($candidate)->post(route('guest.jobs.interest', $job), [
+            'name' => 'QA', 'email' => 'qa@example.test', 'accepted_privacy' => true,
+        ])->assertRedirect();
+        $application = $job->interests()->sole();
+        $directory = route('guest.jobs', ['type' => 'volunteer', 'sort' => 'oldest']);
+        $withdraw = route('guest.jobs.withdraw', $application->id);
+        $this->get($directory)->assertInertia(fn (Assert $page) => $page
+            ->where('jobs.data.0.application_status', 'new'));
+
+        foreach (['hired', 'rejected'] as $status) {
+            $application->update(['status' => $status, 'internal_note' => 'Club QA note']);
+            $this->actingAs($other)->from($directory)->delete($withdraw, [], ['X-Inertia' => 'true'])
+                ->assertNotFound();
+            $this->actingAs($candidate)->delete($withdraw)->assertStatus(409);
+            $this->from($directory)->delete($withdraw, [], ['X-Inertia' => 'true'])
+                ->assertStatus(303)->assertRedirect($directory)->assertSessionHasNoErrors();
+            $message = __('recruiting.validation.withdrawal_closed');
+            $this->assertNotSame('recruiting.validation.withdrawal_closed', $message);
+            $this->get($directory)->assertOk()->assertDontSee('Club QA note')
+                ->assertInertia(fn (Assert $page) => $page
+                    ->hasFlash('withdrawal', $message)
+                    ->where('jobs.data.0.application_status', $status)
+                    ->where('jobs.data.0.application_id', $application->id));
+            $this->deleteJson('/api/v1/public/recruiting/jobs/applications/'.$application->id)->assertStatus(409);
+            $this->assertSame($status, $application->fresh()->status);
+        }
+    }
+
     public function test_only_active_club_members_can_find_and_apply_to_members_offers(): void
     {
         Notification::fake();
@@ -63,6 +99,19 @@ class OrganizationJobAudienceTest extends TestCase
             'user_id' => $member->id,
         ]);
         $this->assertSame(1, $members->interests()->count());
+        $application = $members->interests()->sole();
+        $this->get(route('guest.jobs'))->assertInertia(fn (Assert $page) => $page
+            ->where('jobs.data', fn ($jobs) => collect($jobs)->contains('application_id', $application->id)));
+        $this->postJson(route('guest.jobs.interest', $members), $form)
+            ->assertUnprocessable()->assertJsonValidationErrors('application');
+        $this->actingAs($external)->delete(route('guest.jobs.withdraw', $application->id))->assertNotFound();
+        $this->actingAs($member)->delete(route('guest.jobs.withdraw', $application->id))->assertRedirect();
+        $this->assertDatabaseMissing('organization_job_interests', ['id' => $application->id]);
+        $this->post(route('guest.jobs.interest', $members), $form)->assertRedirect();
+        $replacement = $members->interests()->sole();
+        $this->assertNotSame($application->id, $replacement->id);
+        $this->delete(route('guest.jobs.withdraw', $application->id))->assertNotFound();
+        $this->assertTrue($replacement->fresh()->is($replacement));
     }
 
     public function test_older_edit_clients_preserve_audience_and_invalid_values_are_rejected(): void

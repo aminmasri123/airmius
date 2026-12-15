@@ -32,20 +32,20 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
     return services.clientForSession(services.authState.session);
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _future ??= _load();
-  }
-
   Future<Map<String, dynamic>> _load() async => _coachMap(
     (await _client.trainerCockpit(period: _period, filters: _filters))['data'],
   );
 
   void _reload() {
     setState(() {
-      _future = _load();
+      _future = null;
     });
+  }
+
+  void _resetFilters() {
+    _filters.clear();
+    _period = 'week';
+    _reload();
   }
 
   void _openClubs() {
@@ -92,13 +92,17 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
         ],
       ),
       body: FutureBuilder<Map<String, dynamic>>(
-        future: _future,
+        future: _future ??= _load(),
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return _CoachFailure(error: snapshot.error, onRetry: _reload);
+            return _CoachFailure(
+              error: snapshot.error,
+              onRetry: _reload,
+              onReset: _filters.isEmpty ? null : _resetFilters,
+            );
           }
           final data = snapshot.data ?? const <String, dynamic>{};
           final hasTeams = _coachMaps(data['teams']).isNotEmpty;
@@ -268,17 +272,13 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
               IconButton(
                 tooltip: labels[4],
                 icon: const Icon(Icons.filter_alt_off),
-                onPressed: () {
-                  _filters.clear();
-                  _period = 'week';
-                  _reload();
-                },
+                onPressed: _resetFilters,
               ),
             ],
           ),
           if (sessions.isNotEmpty)
             ExpansionTile(
-              title: Text(labels[2] + ' · ' + sessions.length.toString()),
+              title: Text('${labels[2]} · ${sessions.length}'),
               children: [
                 for (final log in sessions)
                   ListTile(
@@ -512,7 +512,7 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
                 onSelected: (_) => setState(() {
                   _filters.remove('week');
                   _period = value;
-                  _future = _load();
+                  _future = null;
                 }),
               ),
           ],
@@ -1160,11 +1160,10 @@ class _TeamCard extends StatelessWidget {
                   ],
                 ),
               ),
-              StatusPill(
-                '${_coachInt(stats['athletes'])} ${t('coach.athletes')}',
-              ),
             ],
           ),
+          const SizedBox(height: 8),
+          Text('${_coachInt(stats['athletes'])} ${t('coach.athletes')}'),
           const SizedBox(height: 13),
           Wrap(
             spacing: 8,
@@ -1480,7 +1479,13 @@ class _CoachEmpty extends StatelessWidget {
 }
 
 class _CoachFailure extends StatelessWidget {
-  const _CoachFailure({required this.error, required this.onRetry});
+  const _CoachFailure({
+    required this.error,
+    required this.onRetry,
+    this.onReset,
+  });
+
+  final VoidCallback? onReset;
 
   final Object? error;
   final VoidCallback onRetry;
@@ -1492,16 +1497,33 @@ class _CoachFailure extends StatelessWidget {
         ? (error as AirmiusApiException).userMessage
         : t('coach.loadFailed');
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: _CoachEmpty(
           icon: Icons.lock_person_outlined,
           title: t('coach.loadFailed'),
           body: message,
-          action: AirmiusButton(
-            label: t('common.retry'),
-            icon: Icons.refresh_outlined,
-            onPressed: onRetry,
+          action: Column(
+            children: [
+              AirmiusButton(
+                label: t('common.retry'),
+                icon: Icons.refresh_outlined,
+                onPressed: onRetry,
+              ),
+              if (onReset != null)
+                TextButton.icon(
+                  onPressed: onReset,
+                  icon: const Icon(Icons.filter_alt_off),
+                  label: Text(switch (Localizations.localeOf(
+                    context,
+                  ).languageCode) {
+                    'de' => 'Filter zurücksetzen',
+                    'fr' => 'Réinitialiser',
+                    'ar' => 'إعادة ضبط',
+                    _ => 'Reset filters',
+                  }),
+                ),
+            ],
           ),
         ),
       ),

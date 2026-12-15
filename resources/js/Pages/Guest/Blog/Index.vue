@@ -1,6 +1,7 @@
 ﻿<script setup>
 import { Link, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import BlogArticleLink from '@/Components/Blogs/BlogArticleLink.vue'
 import Nav from '@/Components/Guest/Nav.vue'
 import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
@@ -50,10 +51,6 @@ const lx = (key, params = {}) => {
 const languageName = (value) => blogLocalizationCopy[uiLocale.value]?.language_names?.[value]
     || blogLocalizationCopy.de.language_names[value]
     || String(value || '').toUpperCase()
-const postHref = (post) => route('guest.blog.show', {
-    blogPost: post.slug,
-    locale: uiLocale.value === 'de' ? undefined : uiLocale.value,
-})
 
 const selectedCategory = ref(props.filters?.category || '')
 const search = ref(props.filters?.search || '')
@@ -221,9 +218,7 @@ const applyFilters = () => {
                         </p>
                         <h2 class="mt-3 text-xl font-bold text-primary">{{ post.title }}</h2>
                         <p class="mt-3 line-clamp-3 text-sm leading-relaxed text-secondary">{{ teaserText(post) }}</p>
-                        <Link :href="postHref(post)" class="mt-5 inline-flex font-semibold text-readable-accent hover:underline">
-                            {{ tx('Lesen') }}
-                        </Link>
+                        <BlogArticleLink :slug="post.slug" class="mt-5 inline-flex font-semibold text-readable-accent hover:underline" />
                     </div>
                 </article>
             </section>

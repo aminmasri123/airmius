@@ -12,16 +12,14 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Sport;
 use App\Models\SubscriptionInvoice;
-use App\Services\ProductAnalyticsConsentService;
+use App\Services\UpdateUserSettings;
 use App\Services\UserDataErasureService;
 use App\Support\BillingOverview;
 use App\Support\AppFooterNavigation;
-use App\Support\MinorSafety;
 use App\Support\NotificationRouting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class SettingsController extends Controller
 {
@@ -247,10 +245,10 @@ class SettingsController extends Controller
         ];
     }
 
-    public function update(Request $request, ProductAnalyticsConsentService $analyticsConsent)
+    public function update(Request $request, UpdateUserSettings $settings)
     {
         $data = $request->validate([
-            'theme' => ['nullable', Rule::in(['air', 'dark', 'womanly', 'champion', 'sprint', 'arena', 'pulse', 'trail', 'bazaar'])],
+            'theme' => ['nullable', Rule::in(['air', 'dark', 'system', 'womanly', 'champion', 'sprint', 'arena', 'pulse', 'trail', 'bazaar'])],
             'country' => ['nullable', 'string', 'size:2'],
             'street' => ['nullable', 'string', 'max:255'],
             'house_number' => ['nullable', 'string', 'max:40'],
@@ -274,64 +272,7 @@ class SettingsController extends Controller
             'app_footer_navigation.*' => ['string', 'distinct', Rule::in(AppFooterNavigation::keys())],
         ]);
 
-        if (array_key_exists('app_footer_navigation', $data)) {
-            $data['app_footer_navigation'] = AppFooterNavigation::sanitize($data['app_footer_navigation']);
-        }
-
-        if (empty($data['theme'])) {
-            unset($data['theme']);
-        }
-
-        if (array_key_exists('notification_channels', $data)) {
-            $allowedChannels = NotificationRouting::preferenceKeys();
-            $channels = $data['notification_channels'] ?? [];
-            $unknownChannels = array_diff(array_keys($channels), $allowedChannels);
-            if ($unknownChannels !== []) {
-                throw ValidationException::withMessages([
-                    'notification_channels' => __('notification_settings.validation.unknown_channel'),
-                ]);
-            }
-            $data['notification_channels'] = array_replace(
-                $this->notificationChannels($request->user()),
-                collect($channels)->mapWithKeys(fn ($value, $key) => [(string) $key => (bool) $value])->all(),
-            );
-        }
-
-        if (MinorSafety::isUnderConsentAge($request->user())) {
-            $data = array_merge($data, MinorSafety::privacyDefaults());
-        }
-
-        $eventSportIds = collect($data['event_default_sport_ids'] ?? $request->user()->event_default_sport_ids ?? [])
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
-        $eventDefaults = array_merge($request->user()->event_default_filters ?? [], [
-            'radius_km' => $data['event_radius_km'] ?? $request->user()->event_radius_km,
-            'sport_ids' => $eventSportIds,
-        ]);
-        $previousAnalyticsConsent = (bool) $request->user()->product_analytics_consent;
-        $analyticsConsentUpdates = $analyticsConsent->updates($request->user(), $data);
-
-        $request->user()->update([
-            ...$data,
-            'country' => strtoupper((string) ($data['country'] ?? $request->user()->country ?? 'DE')),
-            'event_radius_km' => $data['event_radius_km'] ?? $request->user()->event_radius_km,
-            'event_default_sport_ids' => $eventSportIds,
-            'event_default_filters' => $eventDefaults,
-            'profile_visibility' => $data['profile_visibility'] ?? $request->user()->profile_visibility ?? 'public',
-            'direct_message_privacy' => $data['direct_message_privacy'] ?? $request->user()->direct_message_privacy ?? 'everyone',
-            'friend_request_privacy' => $data['friend_request_privacy'] ?? $request->user()->friend_request_privacy ?? 'everyone',
-            'ads_personalization_consent' => array_key_exists('ads_personalization_consent', $data)
-                ? (bool) $data['ads_personalization_consent']
-                : (bool) $request->user()->ads_personalization_consent,
-            'ads_measurement_consent' => array_key_exists('ads_measurement_consent', $data)
-                ? (bool) $data['ads_measurement_consent']
-                : (bool) $request->user()->ads_measurement_consent,
-            ...$analyticsConsentUpdates,
-        ]);
-        $analyticsConsent->auditIfChanged($request->user()->refresh(), $previousAnalyticsConsent);
+        $settings->apply($request->user(), $data);
 
         return new UserResource($request->user());
     }

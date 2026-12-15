@@ -4,8 +4,8 @@ namespace App\Events;
 
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Support\ChatBroadcastAudience;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -20,9 +20,7 @@ class MessageReceiptsUpdated implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        return [
-            new PrivateChannel('chat.conversation.'.$this->conversation->id),
-        ];
+        return ChatBroadcastAudience::channels($this->conversation->id);
     }
 
     public function broadcastAs(): string
@@ -35,6 +33,7 @@ class MessageReceiptsUpdated implements ShouldBroadcastNow
         return [
             'conversation_id' => $this->conversation->id,
             'messages' => Message::query()
+                ->where('conversation_id', $this->conversation->id)
                 ->whereIn('id', $this->messageIds)
                 ->with('receipts:id,message_id,user_id,delivered_at,read_at')
                 ->get()

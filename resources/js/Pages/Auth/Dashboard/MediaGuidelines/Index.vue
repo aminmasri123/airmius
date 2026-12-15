@@ -21,6 +21,7 @@ const page = usePage()
 const search = ref('')
 const selectedCategory = ref('all')
 const visualFeedback = ref(null)
+const uploadVersion = ref(0)
 
 const visualForm = useForm({
     login_slider_sources: props.loginSlider.length ? props.loginSlider.map((slide) => slide.source || '') : [''],
@@ -58,6 +59,9 @@ const showLoginSlider = computed(() => selectedCategory.value === 'all' || selec
 const flashMessage = computed(() => page.props.flash?.success || page.props.flash?.error || null)
 const flashType = computed(() => page.props.flash?.error ? 'error' : 'success')
 
+const sliderUploadError = computed(() => Object.entries(visualForm.errors)
+    .find(([key]) => key === 'login_slider_uploads' || key.startsWith('login_slider_uploads.'))?.[1])
+
 const sourcePreview = (source) => {
     if (!source) return ''
     if (source.startsWith('http') || source.startsWith('/')) return source
@@ -93,7 +97,10 @@ const updateVisuals = () => {
     visualForm.post(route('admin.media-guidelines.visuals.update'), {
         preserveScroll: true,
         forceFormData: true,
-        onSuccess: () => {
+        onSuccess: ({ props: saved }) => {
+            visualForm.login_slider_sources = saved.loginSlider.map(slide => slide.source || '')
+            visualForm.sources = Object.fromEntries(saved.visuals.map(visual => [visual.key, visual.source || '']))
+            uploadVersion.value++
             visualFeedback.value = { type: 'success', message: t('media_guidelines.feedback.saved') }
             visualForm.uploads = {}
             visualForm.login_slider_uploads = []
@@ -179,6 +186,7 @@ const actionLabel = (item) => item.visual_keys?.some((key) => visualKeys.value.h
 
             <div
                 v-if="visualFeedback || flashMessage"
+                role="status"
                 class="mx-5 mt-5 rounded-lg border px-4 py-3 text-sm font-semibold"
                 :class="(visualFeedback?.type || flashType) === 'success'
                     ? 'border-success/30 bg-success/10 text-readable-emerald'
@@ -208,6 +216,7 @@ const actionLabel = (item) => item.visual_keys?.some((key) => visualKeys.value.h
                             <input
                                 type="file"
                                 multiple
+                                :key="uploadVersion"
                                 accept="image/jpeg,image/png,image/webp"
                                 class="mt-2 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                                 @change="setLoginSliderUploads"
@@ -215,7 +224,7 @@ const actionLabel = (item) => item.visual_keys?.some((key) => visualKeys.value.h
                             <p class="mt-2 text-xs leading-5 text-secondary">
                                 {{ t('media_guidelines.slider.upload_hint') }}
                             </p>
-                            <p v-if="visualForm.errors.login_slider_uploads" class="mt-1 text-xs text-readable-red">{{ visualForm.errors.login_slider_uploads }}</p>
+                            <p v-if="sliderUploadError" class="mt-1 text-xs text-readable-red" role="alert">{{ sliderUploadError }}</p>
                         </div>
 
                         <button
@@ -308,6 +317,7 @@ const actionLabel = (item) => item.visual_keys?.some((key) => visualKeys.value.h
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         class="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary"
+                        :key="uploadVersion"
                         @change="setVisualUpload(visual.key, $event)"
                     >
                     <p v-if="visualForm.errors[`uploads.${visual.key}`]" class="mt-1 text-xs text-readable-red">{{ visualForm.errors[`uploads.${visual.key}`] }}</p>

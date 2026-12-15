@@ -199,6 +199,28 @@ Finder _key(String name) => find.byKey(ValueKey('commerce-$name'));
 
 void main() {
   setUp(() => FilePicker.platform = _Picker());
+  for (final list in ['coupons', 'addons', 'tax_rates', 'shipping_rates']) {
+    testWidgets(
+      'Searching expanded $list keeps scroll and expansion state separate',
+      (tester) async {
+        final transport = _Transport();
+        await _mount(tester, transport);
+        final group = find.byKey(PageStorageKey('commerce-$list'));
+        await _tap(tester, group);
+        final field = _key('$list-search');
+        await tester.ensureVisible(field);
+        await tester.enterText(field, 'late');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        final request = transport.requests.lastWhere(
+          (req) => req.path.endsWith('/catalog'),
+        );
+        expect(request.query['${list}_search'], 'late');
+        expect(field, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   test(
     'CSV uses authenticated headers only and exports all filtered rows',
     () async {

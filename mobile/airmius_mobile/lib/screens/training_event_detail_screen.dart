@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
+import '../core/airmius_event_labels.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
@@ -19,15 +20,52 @@ import 'file_manager_screen.dart';
 import 'sport_map_center_screen.dart';
 import 'training_plans_logs_screen.dart';
 
+Future<String?> askEventDeclineReason(BuildContext context) {
+  final scope = AirmiusScope.of(context);
+  var draft = '';
+  return showDialog<String>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, update) => AlertDialog(
+        scrollable: true,
+        title: Text(scope.t('events.no')),
+        content: TextField(
+          autofocus: true,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: InputDecoration(
+            labelText: scope.t('events.declineReason'),
+          ),
+          onChanged: (value) => update(() => draft = value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(scope.t('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: draft.isEmpty
+                ? null
+                : () => Navigator.pop(context, draft),
+            child: Text(scope.t('events.no')),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class TrainingEventDetailScreen extends StatefulWidget {
   const TrainingEventDetailScreen({
     super.key,
     required this.event,
     required this.fallbackBody,
+    this.summaryOnly = false,
   });
 
   final AirmiusEvent event;
   final String fallbackBody;
+  final bool summaryOnly;
 
   @override
   State<TrainingEventDetailScreen> createState() =>
@@ -40,6 +78,8 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
   bool _saving = false;
   bool _managing = false;
   bool _loaded = false;
+  bool _hasDetails = false;
+  String? _detailError;
   bool _commentsLoading = false;
   bool _commentSending = false;
   List<AirmiusEventComment> _comments = const [];
@@ -73,6 +113,7 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
   void initState() {
     super.initState();
     _event = widget.event;
+    _hasDetails = !widget.summaryOnly;
     _selectedStatus = widget.event.myParticipationStatus;
   }
 
@@ -151,27 +192,52 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
   }
 
   Future<void> _refresh() async {
+    if (_detailError != null) setState(() => _detailError = null);
+    final AirmiusEvent next;
     try {
-      final next = await AirmiusServicesScope.of(
+      next = await AirmiusServicesScope.of(
         context,
       ).repositories.events.event(_event.id);
+    } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _event = next;
-        _selectedStatus = next.myParticipationStatus;
-      });
-      await _loadComments();
-      if (next.canManageAttendance) {
-        await _loadAttendance();
-        await _loadAttendanceCorrections();
+      // Calendar summaries have no visibility or permissions. Never infer them,
+      // and never retain an older detail view after the server denied access.
+      if (!_hasDetails ||
+          error is AirmiusApiException &&
+              const [401, 403, 404].contains(error.statusCode)) {
+        setState(() {
+          _hasDetails = false;
+          _detailError = error is AirmiusApiException
+              ? error.userMessage
+              : AirmiusScope.of(context).t('common.errorDetails');
+          _comments = const [];
+          _decisions = const [];
+          _attendanceMembers = const [];
+          _attendanceCorrections = const [];
+          _attendance.clear();
+          _penaltyData = null;
+        });
       }
-      if (next.usesPenaltyCatalog && next.teamId != null) {
-        await _loadPenalties();
-      }
-      await _loadDecisions();
-    } catch (_) {
-      // The list item already contains enough event data for the user to continue reading.
+      return;
     }
+    if (!mounted) return;
+    setState(() {
+      _hasDetails = true;
+      _event = next;
+      _selectedStatus = next.myParticipationStatus;
+    });
+    await _loadComments();
+    if (!mounted) return;
+    if (next.canManageAttendance) {
+      await _loadAttendance();
+      if (!mounted) return;
+      await _loadAttendanceCorrections();
+    }
+    if (!mounted) return;
+    if (next.usesPenaltyCatalog && next.teamId != null) {
+      await _loadPenalties();
+    }
+    if (mounted) await _loadDecisions();
   }
 
   Future<void> _loadDecisions() async {
@@ -809,6 +875,11 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
 
   Future<void> _respond(String status) async {
     if (_saving || !_event.canJoin) return;
+    String? reason;
+    if (status == 'no' && _event.participantResponseRequired) {
+      reason = await askEventDeclineReason(context);
+      if (!mounted || reason == null) return;
+    }
     final previousEvent = _event;
     final previousStatus = _selectedStatus;
     setState(() {
@@ -819,16 +890,23 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
     try {
       final next = await AirmiusServicesScope.of(
         context,
-      ).repositories.events.respond(_event.id, status);
+      ).repositories.events.respond(_event.id, status, reason: reason);
       if (!mounted) return;
       setState(() {
         _event = next;
         _selectedStatus = next.myParticipationStatus;
         _saving = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AirmiusScope.of(context).t('events.saved'))),
-      );
+      final scope = AirmiusScope.of(context);
+      final saved = scope.t('events.saved');
+      final confirmed = next.myParticipationStatus;
+      final message =
+          const {'yes', 'late', 'maybe', 'no', 'waitlist'}.contains(confirmed)
+          ? "${scope.t('events.status.$confirmed')}. $saved"
+          : saved;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -917,9 +995,40 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final scope = AirmiusScope.of(context);
+    if (!_hasDetails) {
+      return Scaffold(
+        appBar: AppBar(title: Text(scope.t('events.detailTitle'))),
+        body: SafeArea(
+          child: Center(
+            child: _detailError == null
+                ? const CircularProgressIndicator()
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_detailError!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _refresh,
+                          child: Text(scope.t('common.retry')),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      );
+    }
+    final capacity = _event.maxParticipants ?? 0;
+    final full =
+        capacity > 0 && _event.yesCount >= capacity && _selectedStatus != 'yes';
+    final positiveStatus = full ? 'waitlist' : 'yes';
     final address = _event.locationAddress;
     final location = address == null
-        ? _event.location ?? scope.t('events.locationMissing')
+        ? _event.locationName ??
+              _event.location ??
+              scope.t('events.locationMissing')
         : [_event.locationName, address].whereType<String>().join('\n');
     final body = _event.notes?.isNotEmpty == true
         ? _event.notes!
@@ -1000,7 +1109,7 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          body,
+                          _event.title,
                           style: TextStyle(
                             color: airmiusTextColor(context),
                             height: 1.4,
@@ -1009,13 +1118,18 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
                         ),
                       ),
                       StatusPill(
-                        _event.status,
+                        eventStatusLabel(context, _event.status),
                         color: _event.status == 'cancelled'
                             ? AirmiusColors.red
                             : AirmiusColors.green,
                       ),
                     ],
                   ),
+                  if (body.trim().isNotEmpty &&
+                      body.trim() != _event.title.trim()) ...[
+                    const SizedBox(height: 10),
+                    Text(body),
+                  ],
                   const SizedBox(height: 14),
                   Wrap(
                     spacing: 8,
@@ -1025,8 +1139,14 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
                         _formatDateTime(_event.startsAt),
                         color: airmiusAccentColor(context),
                       ),
-                      StatusPill(_event.type, color: AirmiusColors.amber),
-                      StatusPill(_event.visibility, color: AirmiusColors.green),
+                      StatusPill(
+                        eventTypeLabel(context, _event.type),
+                        color: AirmiusColors.amber,
+                      ),
+                      StatusPill(
+                        eventVisibilityLabel(context, _event.visibility),
+                        color: AirmiusColors.green,
+                      ),
                     ],
                   ),
                 ],
@@ -1077,122 +1197,117 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
                 backgroundColor: airmiusSurfaceSoftColor(context),
               ),
             ],
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: MetricCard(
-                    value: _time(_event.startsAt),
-                    label: scope.t('events.start'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: MetricCard(
-                    value: '${_event.yesCount}',
-                    label: scope.t('events.yes'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: MetricCard(
-                    value: '${_event.maybeCount}',
-                    label: scope.t('events.maybe'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _calendarSaving ? null : _addToCalendar,
-              icon: _calendarSaving
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.calendar_month_outlined),
-              label: Text(scope.t('events.addToCalendar')),
-            ),
-            const SizedBox(height: 14),
-            AirmiusPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Eyebrow(scope.t('events.attendance')),
-                  const SizedBox(height: 10),
-                  if (!_event.canJoin)
-                    Text(
-                      scope.t('events.notJoinable'),
-                      style: TextStyle(
-                        color: airmiusMutedColor(context),
-                        height: 1.35,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    )
-                  else
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final itemWidth = (constraints.maxWidth - 8) / 2;
-                        return Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _AttendanceChip(
-                              width: itemWidth,
-                              value: 'yes',
-                              selected: _selectedStatus == 'yes',
-                              label: scope.t('events.yes'),
-                              icon: Icons.check_circle_outline_rounded,
-                              onTap: () => _respond('yes'),
-                            ),
-                            _AttendanceChip(
-                              width: itemWidth,
-                              value: 'late',
-                              selected: _selectedStatus == 'late',
-                              label: scope.t('events.late'),
-                              icon: Icons.schedule_rounded,
-                              onTap: () => _respond('late'),
-                            ),
-                            _AttendanceChip(
-                              width: itemWidth,
-                              value: 'maybe',
-                              selected: _selectedStatus == 'maybe',
-                              label: scope.t('events.maybe'),
-                              icon: Icons.help_outline_rounded,
-                              onTap: () => _respond('maybe'),
-                            ),
-                            _AttendanceChip(
-                              width: itemWidth,
-                              value: 'no',
-                              selected: _selectedStatus == 'no',
-                              label: scope.t('events.no'),
-                              icon: Icons.cancel_outlined,
-                              onTap: () => _respond('no'),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  if (_saving) ...[
-                    const SizedBox(height: 12),
-                    LinearProgressIndicator(
-                      color: airmiusAccentColor(context),
-                      backgroundColor: airmiusSurfaceSoftColor(context),
-                    ),
-                  ],
-                  if (_event.myParticipationStatus != null) ...[
-                    const SizedBox(height: 12),
-                    AirmiusButton(
-                      label: scope.t('events.withdraw'),
-                      icon: Icons.undo_outlined,
-                      secondary: true,
-                      onPressed: _leave,
-                    ),
-                  ],
-                ],
+            if (_event.status != 'cancelled') ...[
+              const SizedBox(height: 14),
+              _EventSummary(
+                start: _time(_event.startsAt),
+                yes: _event.yesCount,
+                maybe: _event.maybeCount,
               ),
-            ),
-            if (_event.canManageAttendance) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _calendarSaving ? null : _addToCalendar,
+                icon: _calendarSaving
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.calendar_month_outlined),
+                label: Text(scope.t('events.addToCalendar')),
+              ),
+              const SizedBox(height: 14),
+              AirmiusPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Eyebrow(scope.t('events.attendance')),
+                    const SizedBox(height: 10),
+                    if (!_event.canJoin)
+                      Text(
+                        scope.t('events.notJoinable'),
+                        style: TextStyle(
+                          color: airmiusMutedColor(context),
+                          height: 1.35,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    else
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final half = (constraints.maxWidth - 8) / 2;
+                          final minWidth =
+                              56 + MediaQuery.textScalerOf(context).scale(82);
+                          final itemWidth = half >= minWidth
+                              ? half
+                              : constraints.maxWidth;
+                          return Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              _AttendanceChip(
+                                width: itemWidth,
+                                value: positiveStatus,
+                                selected: _selectedStatus == positiveStatus,
+                                label: scope.t(
+                                  full
+                                      ? 'events.status.waitlist'
+                                      : 'events.yes',
+                                ),
+                                icon: full
+                                    ? Icons.schedule_outlined
+                                    : Icons.check_circle_outline_rounded,
+                                onTap: () => _respond(positiveStatus),
+                              ),
+                              _AttendanceChip(
+                                width: itemWidth,
+                                value: 'late',
+                                selected: _selectedStatus == 'late',
+                                label: scope.t('events.late'),
+                                icon: Icons.schedule_rounded,
+                                onTap: () => _respond('late'),
+                              ),
+                              _AttendanceChip(
+                                width: itemWidth,
+                                value: 'maybe',
+                                selected: _selectedStatus == 'maybe',
+                                label: scope.t('events.maybe'),
+                                icon: Icons.help_outline_rounded,
+                                onTap: () => _respond('maybe'),
+                              ),
+                              _AttendanceChip(
+                                width: itemWidth,
+                                value: 'no',
+                                selected: _selectedStatus == 'no',
+                                label: scope.t('events.no'),
+                                icon: Icons.cancel_outlined,
+                                onTap: () => _respond('no'),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    if (_saving) ...[
+                      const SizedBox(height: 12),
+                      LinearProgressIndicator(
+                        color: airmiusAccentColor(context),
+                        backgroundColor: airmiusSurfaceSoftColor(context),
+                      ),
+                    ],
+                    if (_event.canJoin &&
+                        _event.myParticipationStatus != null) ...[
+                      const SizedBox(height: 12),
+                      AirmiusButton(
+                        label: scope.t('events.withdraw'),
+                        icon: Icons.undo_outlined,
+                        secondary: true,
+                        onPressed: _leave,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            if (_event.canManageAttendance && _event.status != 'cancelled') ...[
               const SizedBox(height: 14),
               _AttendanceManager(
                 members: _attendanceMembers,
@@ -1238,7 +1353,7 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
               decisions: _decisions,
               loading: _decisionsLoading,
               error: _decisionsError,
-              canManage: _event.canUpdate,
+              canManage: _event.canUpdate && _event.status != 'cancelled',
               votingDecisionId: _votingDecisionId,
               closingDecisionId: _closingDecisionId,
               onRefresh: _loadDecisions,
@@ -1338,32 +1453,36 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            AirmiusPanel(
-              borderColor: airmiusAccentColor(context).withValues(alpha: 0.45),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  StatusPill(
-                    '${_event.participantsCount} ${scope.t('events.participants')}',
-                    color: airmiusAccentColor(context),
-                  ),
-                  StatusPill(
-                    '${_event.noCount} ${scope.t('events.no')}',
-                    color: AirmiusColors.red,
-                  ),
-                  StatusPill(
-                    _event.myParticipationStatus == null
-                        ? scope.t('events.noResponse')
-                        : scope.t(
-                            'events.status.${_event.myParticipationStatus}',
-                          ),
-                    color: AirmiusColors.green,
-                  ),
-                ],
+            if (_event.status != 'cancelled') ...[
+              const SizedBox(height: 14),
+              AirmiusPanel(
+                borderColor: airmiusAccentColor(
+                  context,
+                ).withValues(alpha: 0.45),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    StatusPill(
+                      '${_event.participantsCount} ${scope.t('events.participants')}',
+                      color: airmiusAccentColor(context),
+                    ),
+                    StatusPill(
+                      '${_event.noCount} ${scope.t('events.no')}',
+                      color: AirmiusColors.red,
+                    ),
+                    StatusPill(
+                      _event.myParticipationStatus == null
+                          ? scope.t('events.noResponse')
+                          : scope.t(
+                              'events.status.${_event.myParticipationStatus}',
+                            ),
+                      color: AirmiusColors.green,
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 14),
             _EventCommentsPanel(
               comments: _comments,
@@ -1412,7 +1531,8 @@ class _TrainingEventDetailScreenState extends State<TrainingEventDetailScreen> {
 
   String _formatDateTime(DateTime value) {
     final local = value.toLocal();
-    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year} ${_time(local)}';
+    final date = MaterialLocalizations.of(context).formatShortDate(local);
+    return '$date ${_time(local)}';
   }
 }
 
@@ -2733,6 +2853,66 @@ String _eventCommentDate(DateTime value) {
       '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 }
 
+class _EventSummary extends StatelessWidget {
+  const _EventSummary({
+    required this.start,
+    required this.yes,
+    required this.maybe,
+  });
+
+  final String start;
+  final int yes;
+  final int maybe;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AirmiusScope.of(context);
+    final items = [
+      (label: scope.t('events.start'), value: start),
+      (label: scope.t('events.yes'), value: '$yes'),
+      (label: scope.t('events.maybe'), value: '$maybe'),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth = (constraints.maxWidth - 20) / 3;
+        if (cardWidth >= 28 + MediaQuery.textScalerOf(context).scale(68)) {
+          return Row(
+            spacing: 10,
+            children: [
+              for (final item in items)
+                Expanded(
+                  child: MetricCard(value: item.value, label: item.label),
+                ),
+            ],
+          );
+        }
+        return AirmiusPanel(
+          child: Column(
+            spacing: 8,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final item in items)
+                MergeSemantics(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    children: [
+                      Text(item.label),
+                      Text(
+                        item.value,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _AttendanceChip extends StatelessWidget {
   const _AttendanceChip({
     required this.width,
@@ -2763,12 +2943,7 @@ class _AttendanceChip extends StatelessWidget {
         showCheckmark: false,
         label: SizedBox(
           width: double.infinity,
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
+          child: Text(label, textAlign: TextAlign.center),
         ),
         onSelected: (_) => onTap(),
         selectedColor: color,

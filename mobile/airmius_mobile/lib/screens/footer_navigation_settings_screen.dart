@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_preferences.dart';
 import '../core/airmius_persona.dart';
@@ -24,6 +25,7 @@ class _FooterNavigationSettingsScreenState
   List<FooterNavigationDestination> _available = const [];
   List<FooterNavigationDestination> _selected =
       FooterNavigationDestination.defaultDestinations;
+  int? _loadedFor;
   bool _loading = true;
   bool _saving = false;
 
@@ -40,8 +42,14 @@ class _FooterNavigationSettingsScreenState
       if (mounted) setState(() => _loading = false);
       return;
     }
-    final stored = await _preferences.readFooterNavigation(user.id);
-    if (!mounted) return;
+    final stored = user.appFooterNavigation.isEmpty
+        ? await _preferences.readFooterNavigation(user.id)
+        : null;
+    if (!mounted ||
+        AirmiusServicesScope.of(context).authState.user?.id != user.id) {
+      return;
+    }
+    _loadedFor = user.id;
     final available = FooterNavigationDestination.values
         .where((destination) => destination.isAvailableTo(user))
         .toList(growable: false);
@@ -60,7 +68,9 @@ class _FooterNavigationSettingsScreenState
   }
 
   void _add(FooterNavigationDestination destination) {
-    if (_selected.length >= 5 || _selected.contains(destination)) return;
+    if (_saving || _selected.length >= 5 || _selected.contains(destination)) {
+      return;
+    }
     setState(() => _selected = [..._selected, destination]);
   }
 
@@ -71,7 +81,7 @@ class _FooterNavigationSettingsScreenState
         AirmiusPersonaResolver.isSponsorAccount(user)) {
       return;
     }
-    if (_selected.length <= 3) return;
+    if (_saving || _selected.length <= 3) return;
     setState(
       () => _selected = _selected
           .where((current) => current != destination)
@@ -80,6 +90,7 @@ class _FooterNavigationSettingsScreenState
   }
 
   void _reorder(int oldIndex, int newIndex) {
+    if (_saving) return;
     setState(() {
       final reordered = [..._selected];
       final destination = reordered.removeAt(oldIndex);
@@ -103,20 +114,39 @@ class _FooterNavigationSettingsScreenState
 
   Future<void> _save() async {
     final services = AirmiusServicesScope.of(context);
-    final user = services.authState.user;
-    if (user == null || _selected.length < 3 || _selected.length > 5) return;
+    final auth = services.authState;
+    final session = auth.session;
+    final user = auth.user;
+    if (_saving ||
+        session == null ||
+        user == null ||
+        user.id != _loadedFor ||
+        _selected.length < 3 ||
+        _selected.length > 5) {
+      return;
+    }
     setState(() => _saving = true);
-    await services
-        .clientForSession(services.authState.session)
-        .updateSettings({
-          'app_footer_navigation': _selected
-              .map((destination) => destination.storageKey)
-              .toList(growable: false),
-        });
-    await services.authState.refreshUser();
-    await _preferences.writeFooterNavigation(user.id, _selected);
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
+    final items = List<FooterNavigationDestination>.of(_selected);
+    try {
+      await services.clientForSession(session).updateSettings({
+        'app_footer_navigation': items.map((item) => item.storageKey).toList(),
+      });
+      if (auth.session?.token != session.token) return;
+      await auth.refreshUser(inBackground: true);
+      if (auth.session?.token != session.token) return;
+      await _preferences.writeFooterNavigation(user.id, items);
+      if (mounted && auth.user?.id == user.id) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted || auth.session?.token != session.token) return;
+      final message = error is AirmiusApiException
+          ? error.userMessage
+          : AirmiusScope.of(context).t('common.errorDetails');
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -233,6 +263,7 @@ class _FooterNavigationSettingsScreenState
                                 destination: destination,
                                 index: index,
                                 canRemove:
+                                    !_saving &&
                                     _selected.length > 3 &&
                                     !(destination ==
                                             FooterNavigationDestination
@@ -268,7 +299,8 @@ class _FooterNavigationSettingsScreenState
                                       _DestinationTile(
                                         destination: unselected[index],
                                         selected: false,
-                                        canRemove: _selected.length < 5,
+                                        canRemove:
+                                            !_saving && _selected.length < 5,
                                         onPressed: () =>
                                             _add(unselected[index]),
                                       ),

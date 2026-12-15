@@ -1,5 +1,5 @@
 ﻿<script setup>
-import { reactive } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { confirmDialog } from '@/services/dialogService'
@@ -7,7 +7,12 @@ import { useI18n } from 'vue-i18n'
 
 defineOptions({ layout: AppLayout })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const iconExample = 'las la-medal'
+const iconLabel = computed(() => ({
+    de: 'Symbolklasse', fr: 'Classe d’icône', ar: 'فئة الأيقونة',
+}[locale.value] || 'Icon class'))
+const previewIcon = (value) => /^la[sbr] la-[a-z0-9-]+$/i.test(value.trim()) ? value.trim() : 'las la-medal'
 const tx = (value, params = {}) => t(value, params)
 
 const props = defineProps({
@@ -29,6 +34,12 @@ const createForm = useForm({
 })
 
 const editForms = reactive({})
+const search = ref('')
+const visible = ref(25)
+watch(search, () => { visible.value = 25 })
+const matches = computed(() => props.badges.filter((badge) =>
+    [badge.name, badge.key, badge.actor_type, badge.icon].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())
+))
 
 const formFor = (badge) => {
     editForms[badge.id] ??= useForm({
@@ -68,6 +79,7 @@ const updateBadge = (badge) => {
 }
 
 const deleteBadge = async (badge) => {
+    if (badge.users_count > 0 || formFor(badge).processing) return
     const confirmed = await confirmDialog({
         title: tx('guest.admin_badges.delete_title'),
         message: tx('guest.admin_badges.delete_message', { name: badge.name }),
@@ -112,11 +124,17 @@ const deleteBadge = async (badge) => {
                 {{ tx('Erstellen') }}
             </button>
             <input v-if="createForm.trigger === 'reason'" v-model="createForm.reason" class="lg:col-span-2 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="tx('reason, z.B. knowledge_marked_helpful')">
+            <label class="lg:col-span-6 flex min-w-0 items-center gap-2 text-sm text-secondary">
+                <i class="text-xl" :class="previewIcon(createForm.icon)" aria-hidden="true"></i>
+                {{ iconLabel }}
+                <input v-model="createForm.icon" dir="ltr" class="min-w-0 flex-1 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="iconExample">
+            </label>
             <textarea v-model="createForm.description" class="lg:col-span-6 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" rows="2" :placeholder="tx('Beschreibung')"></textarea>
         </form>
 
+        <input v-model="search" type="search" class="w-full min-w-0 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="t('Suchen')" :aria-label="t('Suchen')">
         <section class="surface-card divide-y divide-border">
-            <article v-for="badge in badges" :key="badge.id" class="grid gap-3 p-4 xl:grid-cols-[1fr_1fr_150px_150px_120px_auto]">
+            <article v-for="badge in matches.slice(0, visible)" :key="badge.id" class="grid gap-3 p-4 xl:grid-cols-[1fr_1fr_150px_150px_120px_auto]">
                 <input v-model="formFor(badge).key" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
                 <input v-model="formFor(badge).name" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
                 <select v-model="formFor(badge).actor_type" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
@@ -135,14 +153,25 @@ const deleteBadge = async (badge) => {
                     >
                         {{ tx('Speichern') }}
                     </button>
-                    <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-sm text-readable-red" @click="deleteBadge(badge)">{{ tx('Löschen') }}</button>
+                    <button type="button" class="rounded-lg border border-danger/40 px-3 py-2 text-sm text-readable-red" :disabled="badge.users_count > 0 || formFor(badge).processing" @click="deleteBadge(badge)">{{ tx('Löschen') }}</button>
                 </div>
                 <div v-if="firstError(formFor(badge))" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red xl:col-span-6" role="alert">
                     {{ firstError(formFor(badge)) }}
                 </div>
                 <input v-if="formFor(badge).trigger === 'reason'" v-model="formFor(badge).reason" class="xl:col-span-2 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                <label class="xl:col-span-6 flex min-w-0 items-center gap-2 text-sm text-secondary">
+                    <i class="text-xl" :class="previewIcon(formFor(badge).icon)" aria-hidden="true"></i>
+                    {{ iconLabel }}
+                    <input v-model="formFor(badge).icon" dir="ltr" class="min-w-0 flex-1 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="iconExample">
+                </label>
                 <textarea v-model="formFor(badge).description" class="xl:col-span-6 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" rows="2"></textarea>
             </article>
+            <button v-if="visible < matches.length" type="button" class="w-full p-3 text-readable-accent" @click="visible += 25">{{ tx('files.next') }} · {{ visible }} / {{ matches.length }}</button>
         </section>
     </div>
 </template>
+
+<style scoped>
+input, textarea, select { min-width: 0; }
+button:disabled { opacity: .5; }
+</style>

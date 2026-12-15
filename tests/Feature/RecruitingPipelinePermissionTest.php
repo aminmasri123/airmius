@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Club;
 use App\Models\ClubRoleAssignment;
 use App\Models\ClubRoleDefinition;
+use App\Models\Notification;
 use App\Models\OrganizationJob;
 use App\Models\OrganizationJobInterest;
 use App\Models\User;
@@ -16,6 +17,71 @@ use Tests\TestCase;
 class RecruitingPipelinePermissionTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_new_application_notifies_only_the_owner_and_admins_allowed_to_read_it(): void
+    {
+        $owner = User::factory()->create();
+        $admin = User::factory()->create();
+        $paused = User::factory()->create();
+        $denied = User::factory()->create();
+        $candidate = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $other = Club::factory()->create();
+        $other->users()->attach($denied->id, ['role' => 'admin', 'membership_status' => 'active']);
+        foreach ([$admin, $paused, $denied] as $user) {
+            $club->users()->attach($user->id, [
+                'role' => 'admin',
+                'membership_status' => $user->is($paused) ? 'paused' : 'active',
+                'permission_overrides' => $user->is($denied) ? [ClubPermissions::RECRUITING_VIEW => false] : [],
+            ]);
+        }
+        $job = $this->job($club);
+
+        Sanctum::actingAs($candidate);
+        $this->postJson("/api/v1/public/recruiting/jobs/{$job->id}/interest", [
+            'name' => $candidate->name,
+            'email' => $candidate->email,
+            'accepted_privacy' => true,
+        ])->assertCreated();
+        $interest = $job->interests()->sole();
+        $notifications = Notification::query()->where('type', 'recruiting.application_received')->get();
+        $this->assertEqualsCanonicalizing([$owner->id, $admin->id], $notifications->pluck('user_id')->all());
+        foreach ($notifications as $notification) {
+            $this->assertSame($job->id, $notification->data['job_id']);
+            $this->assertSame($interest->id, $notification->data['application_id']);
+            $this->assertSame(route('auth.recruiting-pipeline.index', ['job_id' => $job->id]), $notification->data['url']);
+        }
+
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/v1/recruiting-pipeline?job_id='.$job->id)
+            ->assertOk()->assertJsonPath('data.applications.data.0.id', $interest->id);
+        Sanctum::actingAs($paused);
+        $this->getJson('/api/v1/recruiting-pipeline')->assertForbidden();
+        Sanctum::actingAs($denied);
+        $this->getJson('/api/v1/recruiting-pipeline?job_id='.$job->id)
+            ->assertOk()->assertJsonCount(0, 'data.applications.data');
+    }
+
+    public function test_explicit_view_denial_prevents_direct_actions_on_hidden_applications(): void
+    {
+        $club = Club::factory()->create();
+        $admin = User::factory()->create();
+        $club->users()->attach($admin->id, [
+            'role' => 'admin',
+            'membership_status' => 'active',
+            'permission_overrides' => [ClubPermissions::RECRUITING_VIEW => false],
+        ]);
+        $interest = $this->interest($club, User::factory()->create());
+        $endpoint = "/api/v1/recruiting-pipeline/applications/{$interest->id}";
+
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/v1/recruiting-pipeline')->assertForbidden();
+        $this->putJson($endpoint, ['status' => 'reviewing'])->assertForbidden();
+        $this->postJson($endpoint.'/chat')->assertForbidden();
+        $this->deleteJson($endpoint)->assertForbidden();
+        $this->assertSame('new', $interest->fresh()->status);
+        $this->assertDatabaseCount('conversations', 0);
+    }
 
     public function test_recruiting_view_edit_contact_and_delete_rights_are_independent(): void
     {
@@ -113,9 +179,9 @@ class RecruitingPipelinePermissionTest extends TestCase
         $this->putJson($endpoint, ['status' => 'reviewing'])->assertOk();
     }
 
-    private function interest(Club $club, User $candidate): OrganizationJobInterest
+    private function job(Club $club): OrganizationJob
     {
-        $job = OrganizationJob::query()->create([
+        return OrganizationJob::query()->create([
             'club_id' => $club->id,
             'created_by' => $club->owner_id,
             'title' => 'Jugendtraining',
@@ -124,7 +190,11 @@ class RecruitingPipelinePermissionTest extends TestCase
             'is_published' => true,
             'published_at' => now(),
         ]);
+    }
 
+    private function interest(Club $club, User $candidate): OrganizationJobInterest
+    {
+        $job = $this->job($club);
         return OrganizationJobInterest::query()->create([
             'organization_job_id' => $job->id,
             'user_id' => $candidate->id,

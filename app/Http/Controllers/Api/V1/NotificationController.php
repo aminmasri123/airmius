@@ -12,10 +12,32 @@ class NotificationController extends Controller
 {
     public function index(Request $request)
     {
+        if ($request->has('delivered_ids')) {
+            $data = $request->validate([
+                'actor_id' => ['required', 'integer', 'min:1'],
+                'delivered_ids' => ['required', 'array', 'list', 'min:1', 'max:100'],
+                'delivered_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+            ]);
+            $actor = $request->user();
+            abort_unless((int) $data['actor_id'] === $actor->id, 403);
+            $ids = array_map('intval', $data['delivered_ids']);
+            // The tray can also contain unread chats or older pages. A foreign
+            // id has exactly the same disposition as an unknown one.
+            $unread = $actor->appNotifications()->whereKey($ids)
+                ->where('read', false)->pluck('id')->all();
+
+            return response()->json(['data' => [
+                'actor_id' => $actor->id,
+                'checked_count' => count($ids),
+                'remove_ids' => array_values(array_diff($ids, $unread)),
+            ]])->header('Cache-Control', 'private, no-store');
+        }
+
         $query = $request->user()
             ->appNotifications()
             ->where('type', '!=', 'chat.message')
-            ->latest();
+            ->latest()
+            ->latest('id');
 
         if ($request->boolean('unread_only')) {
             $query->where('read', false);

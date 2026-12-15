@@ -1,5 +1,6 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import AdminAssignmentPicker from '@/Components/Admin/AdminAssignmentPicker.vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { confirmDialog } from '@/services/dialogService'
@@ -12,7 +13,6 @@ const props = defineProps({
     summary: { type: Object, default: () => ({}) },
     filters: { type: Object, default: () => ({}) },
     options: { type: Object, default: () => ({}) },
-    owners: { type: Array, default: () => [] },
     canManage: { type: Boolean, default: false },
 })
 
@@ -96,7 +96,7 @@ const openEditModal = (contract) => {
         amount: contract.raw_amount ?? '',
         currency: contract.currency || 'EUR',
         billing_interval: contract.billing_interval || 'monthly',
-        payment_method: contract.payment_method || 'direct_debit',
+        payment_method: contract.payment_method ?? '',
         next_due_on: contract.next_due_on || '',
         starts_on: contract.starts_on || '',
         ends_on: contract.ends_on || '',
@@ -620,14 +620,9 @@ const paginationLabel = (label) => {
                                         </select>
                                         <p v-if="form.errors.status" class="mt-1 text-xs text-readable-red">{{ form.errors.status }}</p>
                                     </label>
-                                    <label class="block">
-                                        <span class="text-sm font-semibold text-primary">{{ tAuto('Verantwortlich') }}</span>
-                                        <select v-model="form.owner_user_id" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
-                                            <option value="">{{ tAuto('Nicht zugewiesen') }}</option>
-                                            <option v-for="owner in owners" :key="owner.id" :value="owner.id">{{ ownerLabel(owner) }}</option>
-                                        </select>
-                                        <p v-if="form.errors.owner_user_id" class="mt-1 text-xs text-readable-red">{{ form.errors.owner_user_id }}</p>
-                                    </label>
+                                    <AdminAssignmentPicker v-model="form.owner_user_id" field="owner_user_id"
+                                        :initial="editingContract?.owner" :error="form.errors.owner_user_id"
+                                        :endpoint="route('admin.operating-contracts.index')" />
                                 </section>
 
                                 <section class="grid gap-4 rounded-2xl border border-border bg-inputBg p-4 md:grid-cols-2 xl:grid-cols-4">

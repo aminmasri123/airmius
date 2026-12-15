@@ -6,13 +6,13 @@ use App\Models\Club;
 use App\Models\ClubSubscription;
 use App\Models\PaymentCheckout;
 use App\Models\Setting;
-use App\Models\SubscriptionCoupon;
 use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Models\UserSubscription;
 use App\Notifications\SubscriptionInvoiceAwaitingTransfer;
 use App\Notifications\SubscriptionInvoicePaid;
 use App\Services\Subscriptions\SubscriptionCheckoutActivationService;
+use App\Services\Subscriptions\SubscriptionCheckoutDiscount;
 use App\Services\ProviderWebhookEventService;
 use App\Services\UserSubscriptionActivationService;
 use App\Support\AppNotification;
@@ -73,20 +73,13 @@ class SubscriptionCheckoutController extends Controller
             $this->checkoutError(__('subscription.validation.free_without_checkout'));
         }
 
-        $coupon = $this->resolveCoupon($data['coupon_code'] ?? null);
-        $discountCents = $coupon ? $coupon->discountFor($amountCents) : 0;
-        $payableCents = max(0, $amountCents - $discountCents);
-
-        if ($payableCents <= 0) {
-            $this->checkoutError(__('subscription.validation.discount_full'));
-        }
-
         if ($data['provider'] === 'bank_transfer' && blank($this->bankTransferSettings()['iban'])) {
             $this->checkoutError(__('subscription.validation.bank_not_configured'));
         }
         $this->ensureProviderIsConfigured($data['provider']);
 
-        $checkout = DB::transaction(function () use ($request, $subscriptionPlan, $club, $coupon, $data, $amountCents, $discountCents, $payableCents, $price, $country) {
+        $checkout = DB::transaction(function () use ($request, $subscriptionPlan, $club, $data, $amountCents, $price, $country) {
+            [$coupon, $discountCents, $payableCents] = SubscriptionCheckoutDiscount::calculate($data['coupon_code'] ?? null, $amountCents);
             SubscriptionCheckoutActivationService::guardClubPlanChange($club, $subscriptionPlan);
             $checkout = PaymentCheckout::query()->create([
                 'user_id' => $request->user()->id,
@@ -124,7 +117,7 @@ class SubscriptionCheckoutController extends Controller
             'plan_id' => $subscriptionPlan->id,
             'user_id' => $request->user()->id,
             'provider' => $data['provider'],
-            'amount_cents' => $payableCents,
+            'amount_cents' => $checkout->amount_cents,
             'currency' => $price['currency'] ?: 'EUR',
         ]);
 
@@ -213,7 +206,6 @@ class SubscriptionCheckoutController extends Controller
                 'user_id' => $request->user()?->id,
                 'host' => $allowedHost,
                 'ip' => $request->ip(),
-                'user_agent' => $request->userAgent(),
             ]);
 
             abort(403, __('subscription.validation.security_origin'));
@@ -226,10 +218,8 @@ class SubscriptionCheckoutController extends Controller
                 'path' => $request->path(),
                 'user_id' => $request->user()?->id,
                 'host' => $allowedHost,
-                'source' => $source,
                 'source_host' => $sourceHost,
                 'ip' => $request->ip(),
-                'user_agent' => $request->userAgent(),
             ]);
 
             abort(403, __('subscription.validation.security_origin'));
@@ -240,15 +230,15 @@ class SubscriptionCheckoutController extends Controller
     {
         abort_unless($checkout->user_id === $request->user()->id, 403);
 
-        if ($checkout->provider === 'stripe' && $checkout->status === 'pending') {
-            $this->syncStripeCheckout($checkout);
-        }
-
-        if ($checkout->provider === 'paypal' && $checkout->status === 'pending') {
-            if (! $this->syncPayPalSubscription($checkout, $request->query('subscription_id'))) {
+        if ($checkout->status === 'pending' && in_array($checkout->provider, ['stripe', 'paypal'], true)) {
+            $stripe = $checkout->provider === 'stripe';
+            $confirmed = $stripe
+                ? $this->syncStripeCheckout($checkout, $request->query('session_id'))
+                : $this->syncPayPalSubscription($checkout, $request->query('subscription_id'));
+            if (! $confirmed) {
                 return redirect()
                     ->route('guest.pricing', ['audience' => $checkout->plan?->target_actor ?: 'sportler'])
-                    ->with('error', __('subscription.responses.paypal_confirmation_failed'));
+                    ->with('error', __('subscription.responses.confirmation_failed', ['provider' => $stripe ? 'Stripe' : 'PayPal']));
             }
         }
 
@@ -326,14 +316,7 @@ class SubscriptionCheckoutController extends Controller
         abort_unless($request->user()->can('subscriptions.manage') || $request->user()->can('system.manage'), 403);
         abort_unless($checkout->provider === 'bank_transfer', 404);
 
-        $checkout->update([
-            'payload' => array_merge($checkout->payload ?? [], [
-                'marked_paid_by' => $request->user()->id,
-                'marked_paid_at' => now()->toISOString(),
-            ]),
-        ]);
-
-        $this->checkoutActivator->activate($checkout);
+        $this->checkoutActivator->activate($checkout, $request->user()->id);
 
         return back()->with('success', __('subscription.responses.bank_transfer_paid'));
     }
@@ -352,9 +335,10 @@ class SubscriptionCheckoutController extends Controller
         $object = $event['data']['object'] ?? [];
 
         app(ProviderWebhookEventService::class)->handle('stripe', 'subscriptions', $event['id'] ?? null, $type, function () use ($type, $object, $event) {
-            if ($type === 'checkout.session.completed') {
+            if ($type === 'checkout.session.completed' && filled($object['id'] ?? null)) {
             $checkout = PaymentCheckout::query()
                 ->where('provider', 'stripe')
+                ->where('status', 'pending')
                 ->where('provider_checkout_id', $object['id'] ?? null)
                 ->first();
 
@@ -434,9 +418,10 @@ class SubscriptionCheckoutController extends Controller
             ?? null;
 
         app(ProviderWebhookEventService::class)->handle('paypal', 'subscriptions', $event['id'] ?? null, $eventType, function () use ($eventType, $event, $providerSubscriptionId) {
-            if (in_array($eventType, ['BILLING.SUBSCRIPTION.ACTIVATED', 'PAYMENT.SALE.COMPLETED'], true)) {
+            if (filled($providerSubscriptionId) && in_array($eventType, ['BILLING.SUBSCRIPTION.ACTIVATED', 'PAYMENT.SALE.COMPLETED'], true)) {
             $checkout = PaymentCheckout::query()
                 ->where('provider', 'paypal')
+                ->where('status', 'pending')
                 ->where('provider_subscription_id', $providerSubscriptionId)
                 ->first();
 
@@ -610,18 +595,28 @@ class SubscriptionCheckoutController extends Controller
         ]);
     }
 
-    private function syncStripeCheckout(PaymentCheckout $checkout): void
+    private function syncStripeCheckout(PaymentCheckout $checkout, mixed $returnedId): bool
     {
-        $sessionId = request('session_id') ?: $checkout->provider_checkout_id;
-
-        if (! $sessionId || ! config('services.stripe.secret')) {
-            return;
+        $sessionId = $checkout->provider_checkout_id;
+        if (blank($sessionId) || ($returnedId !== null && $returnedId !== $sessionId) || blank(config('services.stripe.secret'))) {
+            return false;
         }
 
-        $response = Http::withToken(config('services.stripe.secret'))
-            ->get('https://api.stripe.com/v1/checkout/sessions/'.$sessionId);
+        try {
+            $response = Http::withToken(config('services.stripe.secret'))
+                ->get('https://api.stripe.com/v1/checkout/sessions/'.rawurlencode($sessionId));
+        } catch (ConnectionException $exception) {
+            Log::warning('Stripe subscription confirmation unavailable', ['checkout_id' => $checkout->id, 'exception' => $exception::class]);
 
-        if ($response->ok() && ($response->json('payment_status') === 'paid')) {
+            return false;
+        }
+
+        if (! $response->ok() || $response->json('id') !== $sessionId) {
+            Log::warning('Stripe subscription confirmation failed', ['checkout_id' => $checkout->id, 'status' => $response->status()]);
+
+            return false;
+        }
+        if ($response->json('payment_status') === 'paid') {
             $checkout->update([
                 'provider_checkout_id' => $response->json('id'),
                 'provider_customer_id' => $response->json('customer'),
@@ -630,6 +625,8 @@ class SubscriptionCheckoutController extends Controller
             ]);
             $this->checkoutActivator->activate($checkout);
         }
+
+        return true;
     }
 
     private function createPayPalCheckout(PaymentCheckout $checkout): string
@@ -775,65 +772,26 @@ class SubscriptionCheckoutController extends Controller
         return $plan->paypal_product_id;
     }
 
-    private function capturePayPalOrder(PaymentCheckout $checkout): bool
+    private function syncPayPalSubscription(PaymentCheckout $checkout, mixed $returnedId): bool
     {
-        if (! $checkout->provider_checkout_id) {
+        $providerSubscriptionId = $checkout->provider_subscription_id ?: $checkout->provider_checkout_id;
+        if (blank($providerSubscriptionId) || ($returnedId !== null && $returnedId !== $providerSubscriptionId)) {
             return false;
         }
 
         try {
             $response = Http::withToken($this->paypalAccessToken())
-                ->retry(3, 500)
-                ->timeout(20)
-                ->connectTimeout(10)
-                ->withOptions(['version' => 1.1])
-                ->withHeaders(['PayPal-Request-Id' => (string) Str::uuid()])
-                ->withBody('{}', 'application/json')
-                ->post($this->paypalBaseUrl().'/v2/checkout/orders/'.$checkout->provider_checkout_id.'/capture');
-        } catch (ConnectionException $exception) {
-            Log::warning('PayPal capture connection failed', [
-                'checkout_id' => $checkout->id,
-                'paypal_order_id' => $checkout->provider_checkout_id,
-                'message' => $exception->getMessage(),
-            ]);
+                ->get($this->paypalBaseUrl().'/v1/billing/subscriptions/'.rawurlencode($providerSubscriptionId));
+        } catch (ConnectionException|ValidationException $exception) {
+            Log::warning('PayPal subscription confirmation unavailable', ['checkout_id' => $checkout->id, 'exception' => $exception::class]);
 
             return false;
         }
 
-        if ($response->successful() && in_array($response->json('status'), ['COMPLETED', 'APPROVED'], true)) {
-            $checkout->update(['payload' => array_merge($checkout->payload ?? [], ['paypal_capture' => $response->json()])]);
-            $this->checkoutActivator->activate($checkout);
-
-            return true;
-        }
-
-        Log::warning('PayPal capture was not completed', [
-            'checkout_id' => $checkout->id,
-            'paypal_order_id' => $checkout->provider_checkout_id,
-            'status' => $response->status(),
-            'body' => $response->json(),
-        ]);
-
-        return false;
-    }
-
-    private function syncPayPalSubscription(PaymentCheckout $checkout, ?string $subscriptionId = null): bool
-    {
-        $providerSubscriptionId = $subscriptionId ?: $checkout->provider_subscription_id ?: $checkout->provider_checkout_id;
-
-        if (! $providerSubscriptionId) {
-            return false;
-        }
-
-        $response = Http::withToken($this->paypalAccessToken())
-            ->get($this->paypalBaseUrl().'/v1/billing/subscriptions/'.$providerSubscriptionId);
-
-        if (! $response->ok()) {
+        if (! $response->ok() || $response->json('id') !== $providerSubscriptionId) {
             Log::warning('PayPal subscription sync failed', [
                 'checkout_id' => $checkout->id,
-                'paypal_subscription_id' => $providerSubscriptionId,
                 'status' => $response->status(),
-                'body' => $response->json(),
             ]);
 
             return false;
@@ -1004,7 +962,7 @@ class SubscriptionCheckoutController extends Controller
                 'grant_type' => 'client_credentials',
             ]);
 
-        if ($response->failed()) {
+        if (! $response->successful() || ! is_string($response->json('access_token')) || blank($response->json('access_token'))) {
             $this->checkoutError(__('subscription.validation.paypal_token_failed'));
         }
 
@@ -1095,24 +1053,6 @@ class SubscriptionCheckoutController extends Controller
                 ],
             ],
         );
-    }
-
-    private function resolveCoupon(?string $code): ?SubscriptionCoupon
-    {
-        if (blank($code)) {
-            return null;
-        }
-
-        $coupon = SubscriptionCoupon::query()
-            ->where('scope', 'subscription')
-            ->where('code', strtoupper(trim($code)))
-            ->first();
-
-        if (! $coupon || ! $coupon->isRedeemable()) {
-            $this->checkoutError(__('subscription.validation.coupon_invalid'));
-        }
-
-        return $coupon;
     }
 
     private function nextInvoiceNumber(): string

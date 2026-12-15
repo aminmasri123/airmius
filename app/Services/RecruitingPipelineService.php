@@ -13,6 +13,7 @@ use App\Support\ClubPermissions;
 use App\Support\Roles;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -70,6 +71,10 @@ class RecruitingPipelineService
             ->pluck('aggregate', 'status')
             ->map(fn ($count) => (int) $count);
 
+        // A withdrawal, deletion or status change can remove the last result on a page.
+        $perPage = min(max($perPage, 1), 100);
+        $total = $filters['status'] ? (int) $statusCounts->get($filters['status'], 0) : (int) $statusCounts->sum();
+        $page = min(Paginator::resolveCurrentPage(), max(1, (int) ceil($total / $perPage)));
         $applications = (clone $base)
             ->when($filters['status'], fn (Builder $query, string $status) => $query->where('status', $status))
             ->with([
@@ -84,7 +89,7 @@ class RecruitingPipelineService
                 'statusChangedBy:id,name',
             ])
             ->latest('id')
-            ->paginate(min(max($perPage, 1), 100))
+            ->paginate($perPage, page: $page, total: $total)
             ->withQueryString()
             ->through(fn (OrganizationJobInterest $interest) => $this->applicationData($interest, $user));
 
@@ -127,7 +132,7 @@ class RecruitingPipelineService
 
     public function update(User $actor, OrganizationJobInterest $interest, array $data): OrganizationJobInterest
     {
-        $result = DB::transaction(function () use ($actor, $interest, $data) {
+        [$result, $changed] = DB::transaction(function () use ($actor, $interest, $data) {
             $locked = OrganizationJobInterest::query()
                 ->with('job.club')
                 ->lockForUpdate()
@@ -136,6 +141,7 @@ class RecruitingPipelineService
 
             $previousStatus = $locked->status;
             $nextStatus = $data['status'];
+            $changed = $previousStatus !== $nextStatus;
             if (! in_array($nextStatus, $this->allowedTransitions($previousStatus), true)) {
                 throw ValidationException::withMessages([
                     'status' => __('recruiting.validation.invalid_transition'),
@@ -143,10 +149,10 @@ class RecruitingPipelineService
             }
             $locked->forceFill([
                 'status' => $nextStatus,
-                'internal_note' => $data['internal_note'] ?? null,
-                'status_changed_at' => $previousStatus !== $nextStatus ? now() : $locked->status_changed_at,
-                'status_changed_by' => $previousStatus !== $nextStatus ? $actor->id : $locked->status_changed_by,
-                'retention_expires_at' => in_array($nextStatus, ['hired', 'rejected'], true)
+                'internal_note' => array_key_exists('internal_note', $data) ? $data['internal_note'] : $locked->internal_note,
+                'status_changed_at' => $changed ? now() : $locked->status_changed_at,
+                'status_changed_by' => $changed ? $actor->id : $locked->status_changed_by,
+                'retention_expires_at' => ($changed || ! $locked->retention_expires_at) && in_array($nextStatus, ['hired', 'rejected'], true)
                     ? now()->addMonths(6)
                     : $locked->retention_expires_at,
             ])->save();
@@ -157,10 +163,10 @@ class RecruitingPipelineService
                 'to' => $nextStatus,
             ]);
 
-            return $locked->fresh(['job.club', 'job.sport', 'user', 'statusChangedBy']);
+            return [$locked->fresh(['job.club', 'job.sport', 'user', 'statusChangedBy']), $changed];
         });
 
-        if ($result->user && $interest->status !== $result->status && in_array($result->status, ['offered', 'hired'], true)) {
+        if ($result->user && $changed && in_array($result->status, ['offered', 'hired'], true)) {
             $this->notifyCandidateStatus($result);
         }
 
@@ -252,7 +258,8 @@ class RecruitingPipelineService
         }
 
         $job->loadMissing('club');
-        if (! $job->club || ! ClubPermissions::allows($job->club, $user, $permission)) {
+        $permissions = $job->club ? ClubPermissions::effectiveFor($job->club, $user) : [];
+        if (empty($permissions[ClubPermissions::RECRUITING_VIEW]) || empty($permissions[$permission])) {
             throw new AuthorizationException;
         }
     }

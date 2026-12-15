@@ -157,6 +157,50 @@ class PlatformDeliveryFoundationTest extends TestCase
         $this->assertNotNull(DomainOutboxEvent::query()->findOrFail($event->id)->published_at);
     }
 
+    public function test_interrupted_worker_cannot_overwrite_a_newer_attempt_and_late_delivery_is_safe(): void
+    {
+        Queue::fake();
+        $this->freezeSecond();
+        $row = app(DomainEventPublisher::class)->record(
+            'identity.user.profile_updated.v1', User::factory()->create(),
+        );
+        $row->update(['available_at' => now()->addMinute()]);
+        $job = new PublishDomainOutboxEvent($row->id);
+        $job->handle();
+        $this->assertSame(0, $row->refresh()->attempts);
+        $this->travel(2)->minutes();
+        $runs = 0;
+        Event::listen(DomainEventPublished::class, function ($published) use ($row, &$runs): void {
+            if ($published->envelope['event_id'] !== $row->id) {
+                return;
+            }
+            $runs++;
+            if ($runs === 1) {
+                // A second worker took over while the first one was suspended.
+                $row->refresh()->update(['attempts' => 2, 'processing_at' => now()->addMinute()]);
+                throw new \RuntimeException('lost worker');
+            }
+        });
+        try {
+            $job->handle();
+            $this->fail('The stale attempt should have failed.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('lost worker', $exception->getMessage());
+        }
+        $this->assertSame(2, $row->refresh()->attempts);
+        $this->assertNotNull($row->processing_at);
+        $this->assertNull($row->last_error);
+        $job->handle();
+        $this->assertSame(1, $runs);
+        $this->travel(6)->minutes();
+        $job->handle();
+        $job->handle();
+        $this->assertSame(2, $runs);
+        $this->assertSame(3, $row->refresh()->attempts);
+        $this->assertNotNull($row->published_at);
+        $this->assertNull($row->processing_at);
+    }
+
     public function test_domain_outbox_dispatcher_does_not_enqueue_the_same_pending_event_every_minute(): void
     {
         Queue::fake();

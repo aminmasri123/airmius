@@ -6,9 +6,17 @@ import '../core/airmius_api_client.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
+import 'family_calendar_screen.dart';
 
 class VolunteerShiftTaskPlannerSuiteScreen extends StatefulWidget {
-  const VolunteerShiftTaskPlannerSuiteScreen({super.key, this.initialClubId});
+  const VolunteerShiftTaskPlannerSuiteScreen({
+    super.key,
+    this.initialClubId,
+    this.initialShiftId,
+    this.shiftMonth,
+  });
+  final int? initialShiftId;
+  final DateTime? shiftMonth;
 
   final int? initialClubId;
 
@@ -30,7 +38,11 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
   List<Map<String, dynamic>> _changeRequests = const [];
   Map<String, dynamic>? _club;
   bool _loading = true;
-  bool _busy = false;
+  bool _saving = false;
+  bool _fetching = false;
+  int _requestId = 0;
+  int? _focusId;
+  bool get _busy => _saving || _fetching;
   bool _canManage = false;
   int? _currentUserId;
   String? _error;
@@ -43,6 +55,7 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
   @override
   void initState() {
     super.initState();
+    _focusId = widget.initialShiftId;
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadClubs());
   }
 
@@ -55,12 +68,15 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
       final rows = _maps((await _client.clubs(mine: true))['data']);
       final selected = rows.cast<Map<String, dynamic>?>().firstWhere(
         (row) => _int(row?['id']) == widget.initialClubId,
-        orElse: () => rows.isEmpty ? null : rows.first,
+        orElse: () => rows.isEmpty || _focusId != null ? null : rows.first,
       );
       if (!mounted) return;
       setState(() {
         _clubs = rows;
         _club = selected;
+        if (selected == null && _focusId != null) {
+          _error = 'Dieser Einsatz ist nicht verfügbar.';
+        }
         _loading = false;
       });
       if (selected != null) await _loadShifts();
@@ -73,22 +89,48 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
     }
   }
 
+  Future<void> _switchClub(Map<String, dynamic> club) async {
+    if (_saving || _int(_club?['id']) == _int(club['id'])) return;
+    setState(() {
+      _fetching = false;
+      _club = club;
+      _focusId = null;
+    });
+    await _loadShifts();
+  }
+
   Future<void> _loadShifts() async {
     final clubId = _int(_club?['id']);
     if (clubId == null || _busy) return;
+    final requestId = ++_requestId;
     setState(() {
-      _busy = true;
+      _assignments = const [];
+      _members = const [];
+      _managedClubs = const [];
+      _audiencePeople = const [];
+      _externalMembers = const [];
+      _teams = const [];
+      _events = const [];
+      _changeRequests = const [];
+      _canManage = false;
+      _currentUserId = null;
+      _fetching = true;
       _error = null;
     });
-    final now = DateTime.now();
+    final focus = _focusId == null ? null : widget.shiftMonth;
+    final now = focus ?? DateTime.now();
     try {
       final response = await _client.clubStaffScheduling(
         clubId,
-        from: DateTime(now.year, now.month, 1),
-        to: DateTime(now.year + 1, now.month, 1),
+        from: focus == null
+            ? DateTime(now.year, now.month, 1)
+            : DateTime.utc(now.year, now.month, 0),
+        to: focus == null
+            ? DateTime(now.year + 1, now.month, 1)
+            : DateTime.utc(now.year, now.month + 1, 2),
       );
       final data = _map(response['data']);
-      if (!mounted) return;
+      if (!mounted || requestId != _requestId) return;
       setState(() {
         _assignments = _maps(data['assignments']);
         _members = _maps(data['members']);
@@ -100,12 +142,14 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
         _changeRequests = _maps(data['change_requests']);
         _canManage = data['can_manage'] == true;
         _currentUserId = _int(data['current_user_id']);
-        _busy = false;
+        _fetching = false;
       });
     } on AirmiusApiException catch (error) {
-      if (mounted) setState(() => _setError(error.userMessage));
+      if (mounted && requestId == _requestId) {
+        setState(() => _setError(error.userMessage));
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && requestId == _requestId) {
         setState(() => _setError('Schichten konnten nicht geladen werden.'));
       }
     }
@@ -114,7 +158,8 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
   void _setError(String message) {
     _error = message;
     _loading = false;
-    _busy = false;
+    _fetching = false;
+    _saving = false;
   }
 
   List<_ShiftGroup> get _groups {
@@ -132,7 +177,14 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
       ].join('|');
       grouped.putIfAbsent(key, () => []).add(item);
     }
-    final result = grouped.values.map(_ShiftGroup.new).toList();
+    final result = grouped.values
+        .where(
+          (items) =>
+              _focusId == null ||
+              items.any((item) => _int(item['id']) == _focusId),
+        )
+        .map(_ShiftGroup.new)
+        .toList();
     result.sort((a, b) => a.startsAt.compareTo(b.startsAt));
     return result;
   }
@@ -156,6 +208,24 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
     }).toList()..sort(
       (a, b) => a.groups.first.startsAt.compareTo(b.groups.first.startsAt),
     );
+  }
+
+  Future<void> _openCalendar(Map<String, dynamic> item) async {
+    final id = _int(item['id']);
+    if (id == null || _busy) return;
+    if (id == widget.initialShiftId) {
+      Navigator.pop(context);
+      return;
+    }
+    final month =
+        DateTime.tryParse('${item['calendar_month']}-01') ??
+        DateTime.tryParse('${item['starts_at']}')?.toLocal();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FamilyCalendarScreen(shiftMonth: month, shiftId: id),
+      ),
+    );
+    if (mounted) await _loadShifts();
   }
 
   Future<void> _createShift() async {
@@ -185,8 +255,7 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
       orElse: () => null,
     );
     if (selectedClub != null) {
-      setState(() => _club = selectedClub);
-      await _loadShifts();
+      await _switchClub(selectedClub);
     }
   }
 
@@ -507,7 +576,7 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
   ) async {
     if (_busy) return false;
     setState(() {
-      _busy = true;
+      _saving = true;
       _error = null;
     });
     try {
@@ -516,7 +585,7 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(success), duration: const Duration(seconds: 4)),
       );
-      setState(() => _busy = false);
+      setState(() => _saving = false);
       await _loadShifts();
       return true;
     } on AirmiusApiException catch (error) {
@@ -564,6 +633,7 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
                 children: [
                   if (_clubs.length > 1) ...[
                     DropdownButtonFormField<int>(
+                      key: ValueKey(_club?['id']),
                       initialValue: _int(_club?['id']),
                       decoration: const InputDecoration(
                         labelText: 'Verein',
@@ -578,14 +648,13 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
                           )
                           .where((item) => item.value != null)
                           .toList(),
-                      onChanged: (id) async {
-                        setState(
-                          () => _club = _clubs.firstWhere(
-                            (club) => _int(club['id']) == id,
-                          ),
-                        );
-                        await _loadShifts();
-                      },
+                      onChanged: _saving
+                          ? null
+                          : (id) => _switchClub(
+                              _clubs.firstWhere(
+                                (club) => _int(club['id']) == id,
+                              ),
+                            ),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -680,7 +749,17 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
                     ],
                   ),
                   const SizedBox(height: 10),
-                  if (_groups.isEmpty)
+                  if (_focusId != null)
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () {
+                              setState(() => _focusId = null);
+                              _loadShifts();
+                            },
+                      child: const Text('Alle Einsätze'),
+                    ),
+                  if (_groups.isEmpty && !_busy && _error == null)
                     const _MessagePanel(
                       message: 'Noch keine kommenden Einsätze angelegt.',
                     )
@@ -695,6 +774,7 @@ class _VolunteerShiftTaskPlannerSuiteScreenState
                           canManage: _canManage,
                           busy: _busy,
                           onJoin: () => _join(group),
+                          onCalendar: _openCalendar,
                           onLeave: _leave,
                           onSwap: (assignment) =>
                               _changePerson(assignment, substitute: false),
@@ -998,6 +1078,7 @@ class _CreateShiftScreenState extends State<_CreateShiftScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<int?>(
+              key: ValueKey(_selectedClubId),
               initialValue: _eventId,
               decoration: const InputDecoration(
                 labelText: 'Veranstaltung (optional)',
@@ -1008,14 +1089,17 @@ class _CreateShiftScreenState extends State<_CreateShiftScreen> {
                   value: null,
                   child: Text('Ohne Veranstaltung'),
                 ),
-                ..._events.map(
-                  (event) => DropdownMenuItem<int?>(
-                    value: _int(event['id']),
-                    child: Text('${event['title']}'),
+                if (!_loadingClubContext)
+                  ..._events.map(
+                    (event) => DropdownMenuItem<int?>(
+                      value: _int(event['id']),
+                      child: Text('${event['title']}'),
+                    ),
                   ),
-                ),
               ],
-              onChanged: (value) => setState(() => _eventId = value),
+              onChanged: _loadingClubContext
+                  ? null
+                  : (value) => setState(() => _eventId = value),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -1169,7 +1253,7 @@ class _CreateShiftScreenState extends State<_CreateShiftScreen> {
               if (_loadingClubContext)
                 const LinearProgressIndicator(minHeight: 2),
             ],
-            if (_visibility == 'teams') ...[
+            if (!_loadingClubContext && _visibility == 'teams') ...[
               const SizedBox(height: 10),
               for (final team in _teams)
                 CheckboxListTile(
@@ -1183,7 +1267,7 @@ class _CreateShiftScreenState extends State<_CreateShiftScreen> {
                   }),
                 ),
             ],
-            if (_visibility == 'people') ...[
+            if (!_loadingClubContext && _visibility == 'people') ...[
               const SizedBox(height: 10),
               for (final member in _audiencePeople)
                 CheckboxListTile(
@@ -1396,6 +1480,7 @@ class _ShiftCard extends StatelessWidget {
     required this.canManage,
     required this.busy,
     required this.onJoin,
+    required this.onCalendar,
     required this.onLeave,
     required this.onSwap,
     required this.onSubstitute,
@@ -1411,6 +1496,7 @@ class _ShiftCard extends StatelessWidget {
   final bool canManage;
   final bool busy;
   final VoidCallback onJoin;
+  final ValueChanged<Map<String, dynamic>> onCalendar;
   final ValueChanged<Map<String, dynamic>> onLeave;
   final ValueChanged<Map<String, dynamic>> onSwap;
   final ValueChanged<Map<String, dynamic>> onSubstitute;
@@ -1425,6 +1511,7 @@ class _ShiftCard extends StatelessWidget {
     final canEdit = canManage || group.canEdit;
     final own = group.items.cast<Map<String, dynamic>?>().firstWhere(
       (item) =>
+          currentUserId != null &&
           _int(item?['user_id']) == currentUserId &&
           const {
             'confirmed',
@@ -1435,6 +1522,22 @@ class _ShiftCard extends StatelessWidget {
       orElse: () => null,
     );
     final isWaitlisted = own?['status'] == 'waitlisted';
+    final serving = group.items
+        .where(
+          (item) =>
+              currentUserId != null &&
+              _int(item['serving_user_id'] ?? item['user_id']) ==
+                  currentUserId &&
+              const {
+                'confirmed',
+                'planned',
+                'swap_requested',
+              }.contains(item['status']),
+        )
+        .firstOrNull;
+    final deadline = DateTime.tryParse(
+      '${group.items.first['signup_deadline'] ?? ''}',
+    );
     final full = group.occupiedCount >= group.capacity;
     final locale = Localizations.localeOf(context).toLanguageTag();
     final date = DateFormat('EEE, dd.MM.yyyy', locale).format(group.startsAt);
@@ -1618,13 +1721,23 @@ class _ShiftCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (own != null)
+            if (serving != null)
+              TextButton.icon(
+                icon: const Icon(Icons.calendar_month),
+                label: const Text('Familienkalender'),
+                onPressed: busy ? null : () => onCalendar(serving),
+              ),
+            if (serving != null && own == null)
+              const _MessagePanel(message: 'Du übernimmst die Vertretung.')
+            else if (own != null)
               Row(
                 children: [
                   Expanded(
                     child: _MessagePanel(
                       message: isWaitlisted
                           ? 'Du stehst auf der Warteliste.'
+                          : serving == null
+                          ? 'Vertretung bestätigt.'
                           : own['slot_type'] == 'reserve'
                           ? 'Du hast einen Ersatzplatz und rückst bei Bedarf automatisch nach.'
                           : 'Du bist für diesen Einsatz verbindlich angemeldet.',
@@ -1640,6 +1753,8 @@ class _ShiftCard extends StatelessWidget {
                   ),
                 ],
               )
+            else if (deadline != null && !deadline.isAfter(DateTime.now()))
+              const _MessagePanel(message: 'Die Anmeldefrist ist abgelaufen.')
             else
               SizedBox(
                 width: double.infinity,

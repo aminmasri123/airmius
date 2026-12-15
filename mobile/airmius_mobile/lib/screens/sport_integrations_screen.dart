@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
@@ -7,7 +10,9 @@ import '../core/airmius_services_scope.dart';
 import '../widgets/airmius_widgets.dart';
 
 class SportIntegrationsScreen extends StatefulWidget {
-  const SportIntegrationsScreen({super.key});
+  const SportIntegrationsScreen({super.key, this.openSettings});
+
+  final Future<bool> Function(Uri)? openSettings;
 
   @override
   State<SportIntegrationsScreen> createState() =>
@@ -40,7 +45,9 @@ class _SportIntegrationsScreenState extends State<SportIntegrationsScreen> {
     return bundle;
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +195,32 @@ class _SportIntegrationsScreenState extends State<SportIntegrationsScreen> {
 
   Future<void> _request(AirmiusSportIntegrationProvider provider) async {
     if (_busyProviders.contains(provider.key)) return;
+    if (provider.status == 'live_oauth' && provider.supportsDirectSync) {
+      final origin = Uri.tryParse(_client.baseUrl);
+      final error = AirmiusScope.of(context).t('fitness.openFailed');
+      if (origin == null ||
+          !origin.hasAuthority ||
+          origin.scheme != 'https' ||
+          origin.userInfo.isNotEmpty) {
+        _syncNotice(error);
+        return;
+      }
+      final target = Uri.parse(
+        origin.origin,
+      ).resolve('/settings?tab=integrations');
+      setState(() => _busyProviders.add(provider.key));
+      try {
+        final opened =
+            await (widget.openSettings?.call(target) ??
+                launchUrl(target, mode: LaunchMode.externalApplication));
+        if (!opened && mounted) _syncNotice(error);
+      } catch (_) {
+        if (mounted) _syncNotice(error);
+      } finally {
+        if (mounted) setState(() => _busyProviders.remove(provider.key));
+      }
+      return;
+    }
     setState(() => _busyProviders.add(provider.key));
     await _run(
       () => _client.requestSportIntegration(provider.key),
@@ -208,20 +241,73 @@ class _SportIntegrationsScreenState extends State<SportIntegrationsScreen> {
   Future<void> _sync(AirmiusSportIntegrationAccount account) async {
     if (_busyAccounts.contains(account.id)) return;
     setState(() => _busyAccounts.add(account.id));
-    await _run(
-      () => _client.syncSportIntegration(account.id),
-      AirmiusScope.of(context).t('fitness.syncSuccess'),
-      apply: (response) {
-        final accountData = _data(response)['account'];
-        if (accountData is JsonMap) {
-          _replaceAccount(
-            _providerForAccount(account.id),
-            AirmiusSportIntegrationAccount.fromJson(accountData),
-          );
-        }
-      },
-    );
-    if (mounted) setState(() => _busyAccounts.remove(account.id));
+    final scope = AirmiusScope.of(context);
+    try {
+      final result = _data(await _client.syncSportIntegration(account.id));
+      if (!mounted) return;
+      final data = result['account'];
+      if (result['ok'] != true ||
+          data is! JsonMap ||
+          _integer(data['id']) != account.id) {
+        throw const FormatException();
+      }
+      setState(
+        () => _replaceAccount(
+          _providerForAccount(account.id),
+          AirmiusSportIntegrationAccount.fromJson(data),
+        ),
+      );
+      if (_integer(result['imported']) > 0) _reload();
+      _syncNotice(scope.t('fitness.syncSuccess'));
+    } catch (error) {
+      if (!mounted) return;
+      // The provider may echo credentials in its response. Read only the
+      // account status, never use a provider exception as the user message.
+      final updated = _failedAccount(error, account);
+      if (updated != null) {
+        setState(
+          () => _replaceAccount(_providerForAccount(account.id), updated),
+        );
+      }
+      _syncNotice(
+        scope.t(
+          updated?.status == 'error'
+              ? 'fitness.syncReconnect'
+              : 'fitness.syncTemporary',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busyAccounts.remove(account.id));
+    }
+  }
+
+  AirmiusSportIntegrationAccount? _failedAccount(
+    Object error,
+    AirmiusSportIntegrationAccount previous,
+  ) {
+    if (error is! AirmiusApiException || error.statusCode != 422) return null;
+    try {
+      final payload = jsonDecode(error.body);
+      if (payload is! JsonMap) return null;
+      final data = _data(payload)['account'];
+      if (data is! JsonMap || _integer(data['id']) != previous.id) return null;
+      final reconnect = data['status'] == 'error';
+      return AirmiusSportIntegrationAccount(
+        id: previous.id,
+        status: reconnect ? 'error' : previous.status,
+        displayName: previous.displayName,
+        lastSyncedAt: previous.lastSyncedAt,
+        syncSummary: {'sync_error': reconnect ? 'reconnect' : 'temporary'},
+      );
+    } on FormatException {
+      return null;
+    }
+  }
+
+  void _syncNotice(String message) {
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _disconnect(AirmiusSportIntegrationAccount account) async {
@@ -655,11 +741,18 @@ class _ProviderCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      provider.label,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          provider.label,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w900),
+                        ),
+                        StatusPill(status.label, color: status.color),
+                      ],
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -674,7 +767,6 @@ class _ProviderCard extends StatelessWidget {
                   ],
                 ),
               ),
-              StatusPill(status.label, color: status.color),
             ],
           ),
           const SizedBox(height: 9),
@@ -713,7 +805,15 @@ class _ProviderCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (provider.account == null)
+              if (provider.status == 'live_oauth' &&
+                  provider.supportsDirectSync &&
+                  !provider.isConnected)
+                AirmiusButton(
+                  label: scope.t('fitness.connectWeb'),
+                  icon: Icons.open_in_new,
+                  onPressed: busy ? null : onRequest,
+                )
+              else if (provider.account == null)
                 AirmiusButton(
                   label: provider.status == 'native_bridge'
                       ? scope.t('fitness.prepareImport')
@@ -920,14 +1020,16 @@ class _InfoChip extends StatelessWidget {
 ) {
   final scope = AirmiusScope.of(context);
   final colors = Theme.of(context).colorScheme;
-  if (provider.account?.status == 'connected') {
+  if (provider.account?.status == 'connected' &&
+      provider.account?.syncSummary['sync_error'] == null) {
     return (
       color: colors.secondary,
       icon: Icons.check_circle_outline,
       label: scope.t('fitness.accountConnected'),
     );
   }
-  if (provider.account?.status == 'error') {
+  if (provider.account?.status == 'error' ||
+      provider.account?.syncSummary['sync_error'] != null) {
     return (
       color: colors.error,
       icon: Icons.error_outline,
@@ -975,6 +1077,13 @@ String _accountText(
   AirmiusScope scope,
   AirmiusSportIntegrationAccount account,
 ) {
+  if (account.syncSummary['sync_error'] == 'reconnect' ||
+      account.status == 'error') {
+    return scope.t('fitness.syncReconnect');
+  }
+  if (account.syncSummary['sync_error'] == 'temporary') {
+    return scope.t('fitness.syncTemporary');
+  }
   final messageKey = account.syncSummary['message_key']?.toString().trim();
   if (messageKey != null && messageKey.isNotEmpty) {
     return scope.t(messageKey);

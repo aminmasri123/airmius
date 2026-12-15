@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'contact_changed' => 'Die Anfrage wurde zwischenzeitlich geändert. Lade sie erneut, bevor du sie bearbeitest.',
     'flash' => [
         'payout_profile_saved' => 'Auszahlungsdaten wurden gespeichert und werden geprüft.',
         'provider_profile_saved' => 'Anbieterprofil wurde gespeichert.',
@@ -40,6 +41,7 @@ return [
         'refund_documented' => 'Die manuelle Erstattung wurde nachvollziehbar dokumentiert.',
     ],
     'validation' => [
+        'provider_account_conflict' => 'Dieses Anbieterprofil ist einem Verein zugeordnet. Bitte lass die Kontozuordnung vom Support prüfen.',
         'club_unauthorized' => 'Du kannst für diesen Verein keine Angebote, Add-ons, Website-Anfragen oder Ads erstellen.',
         'payout_method_required' => 'Bitte IBAN oder PayPal-E-Mail angeben.',
         'payout_profile_required' => 'Bitte hinterlege zuerst Auszahlungsdaten und warte auf die Freigabe.',
@@ -51,6 +53,7 @@ return [
         'payout_concurrent_change' => 'Die auszahlbaren Verkäufe wurden gerade geändert. Bitte lade die Ansicht neu und versuche es erneut.',
         'addon_club_required' => 'Dieses Add-on ist nur für Vereine buchbar. Bitte wähle einen Verein aus.',
         'addon_personal_only' => 'Dieses Add-on ist für dein persönliches Konto gedacht. Bitte wähle Privat / kein Verein aus.',
+        'quote_changed' => 'Dein Warenkorb hat sich geändert. Prüfe die Positionen und den neuen Gesamtpreis, bevor du erneut bestellst.',
         'stock_unavailable' => 'So viele Artikel sind aktuell nicht auf Lager.',
         'product_unavailable' => ':product ist nicht mehr verfügbar.',
         'cart_empty' => 'Dein Einkaufswagen ist leer.',

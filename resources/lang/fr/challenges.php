@@ -6,6 +6,7 @@ return [
         'invitation_required' => 'Une invitation est requise pour ce défi privé.',
         'participant_required' => 'Vous devez participer au défi.',
         'not_active' => 'Ce défi n’est pas actif.',
+        'changed' => 'Ce défi a été modifié. Charge la version actuelle avant de réessayer.',
         'automatic_only' => 'Ce défi est suivi uniquement automatiquement.',
         'invalid_date' => 'La date est en dehors de la période du défi.',
         'official_forbidden' => 'Seuls les administrateurs peuvent créer des défis officiels Airmius.',

@@ -25,6 +25,7 @@ class ClubOrganizationScreen extends StatefulWidget {
 class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
   Map<String, dynamic> _data = const {};
   bool _loading = true;
+  int _loadVersion = 0;
   bool _busy = false;
   String? _error;
 
@@ -41,9 +42,11 @@ class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
   }
 
   bool get _canManage => _data['can_manage'] == true;
-  bool get _canEdit => _data['can_edit'] == true ||
+  bool get _canEdit =>
+      _data['can_edit'] == true ||
       (!_data.containsKey('can_edit') && _canManage);
-  bool get _canDelete => _data['can_delete'] == true ||
+  bool get _canDelete =>
+      _data['can_delete'] == true ||
       (!_data.containsKey('can_delete') && _canManage);
   bool get _canEditTeamAssignments =>
       _data['can_edit_team_assignments'] == true ||
@@ -59,8 +62,7 @@ class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
   }
 
   bool _canEditItem(Map<String, dynamic> item) =>
-      item['can_edit'] == true ||
-      (!item.containsKey('can_edit') && _canEdit);
+      item['can_edit'] == true || (!item.containsKey('can_edit') && _canEdit);
 
   bool _canDeleteItem(Map<String, dynamic> item) =>
       item['can_delete'] == true ||
@@ -69,30 +71,32 @@ class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
   List<Map<String, dynamic>> get _editableDepartments =>
       _items('departments').where(_canEditItem).toList();
 
-  List<Map<String, dynamic>> get _assignableDepartments => _items(
-    'departments',
-  ).where(
-    (item) =>
-        item['can_assign_teams'] == true ||
-        (!item.containsKey('can_assign_teams') && _canEditTeamAssignments),
-  ).toList();
+  List<Map<String, dynamic>> get _assignableDepartments => _items('departments')
+      .where(
+        (item) =>
+            item['can_assign_teams'] == true ||
+            (!item.containsKey('can_assign_teams') && _canEditTeamAssignments),
+      )
+      .toList();
 
-  List<Map<String, dynamic>> get _assignableTrainingGroups => _items(
-    'training_groups',
-  ).where(
-    (item) =>
-        item['can_assign_teams'] == true ||
-        (!item.containsKey('can_assign_teams') && _canEditTeamAssignments),
-  ).toList();
+  List<Map<String, dynamic>> get _assignableTrainingGroups =>
+      _items('training_groups')
+          .where(
+            (item) =>
+                item['can_assign_teams'] == true ||
+                (!item.containsKey('can_assign_teams') &&
+                    _canEditTeamAssignments),
+          )
+          .toList();
 
-  List<Map<String, dynamic>> get _editableTeams => _items(
-    'team_assignments',
-  ).where(
-    (item) =>
-        item['can_edit_assignment'] == true ||
-        (!item.containsKey('can_edit_assignment') &&
-            _canEditTeamAssignments),
-  ).toList();
+  List<Map<String, dynamic>> get _editableTeams => _items('team_assignments')
+      .where(
+        (item) =>
+            item['can_edit_assignment'] == true ||
+            (!item.containsKey('can_edit_assignment') &&
+                _canEditTeamAssignments),
+      )
+      .toList();
 
   @override
   void initState() {
@@ -100,8 +104,28 @@ class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  @override
+  void didUpdateWidget(ClubOrganizationScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.club.id != oldWidget.club.id) {
+      _data = const {};
+      _load();
+    }
+  }
+
+  void _reportFailure(Object error) {
+    setState(() {
+      if (error is AirmiusApiException &&
+          const {401, 403, 404}.contains(error.statusCode)) {
+        _data = const {};
+      }
+      _error = _safeError(error);
+    });
+  }
+
   Future<void> _load() async {
     if (!mounted) return;
+    final version = ++_loadVersion;
     setState(() {
       _loading = true;
       _error = null;
@@ -109,13 +133,15 @@ class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
     try {
       final response = await _client.clubOrganization(widget.club.id);
       final data = response['data'];
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() => _data = data is Map<String, dynamic> ? data : const {});
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = _safeError(error));
+      if (!mounted || version != _loadVersion) return;
+      _reportFailure(error);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && version == _loadVersion) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -186,8 +212,7 @@ class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
         departments: _assignableDepartments,
         locations: _items('locations'),
         trainingGroups: _assignableTrainingGroups,
-        allowUnassignedDepartment:
-            _data['can_assign_teams_globally'] == true,
+        allowUnassignedDepartment: _data['can_assign_teams_globally'] == true,
       ),
     );
     if (payload == null || !mounted) return;
@@ -203,7 +228,7 @@ class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
       await action();
       await _load();
     } catch (error) {
-      if (mounted) setState(() => _error = _safeError(error));
+      if (mounted) _reportFailure(error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -286,15 +311,22 @@ class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
               ],
               if (widget.club.isMember || widget.club.canManage) ...[
                 const SizedBox(height: 14),
-                Card(child: ListTile(
-                  leading: const Icon(Icons.access_time_outlined),
-                  title: const Text('Dienststunden'),
-                  subtitle: const Text('Pflicht, Dienste und Saldo je Beitragsjahr'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => ClubServiceHoursScreen(club: widget.club),
-                  )),
-                )),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.access_time_outlined),
+                    title: const Text('Dienststunden'),
+                    subtitle: const Text(
+                      'Pflicht, Dienste und Saldo je Beitragsjahr',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ClubServiceHoursScreen(club: widget.club),
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 14),
                 Card(
                   child: ListTile(
@@ -398,14 +430,16 @@ class _ClubOrganizationScreenState extends State<ClubOrganizationScreen> {
                               ? _edit(type, item)
                               : _delete(type, item),
                           itemBuilder: (_) => [
-                            if (_canEditItem(item)) PopupMenuItem(
-                              value: 'edit',
-                              child: Text(t('common.edit')),
-                            ),
-                            if (_canDeleteItem(item)) PopupMenuItem(
-                              value: 'delete',
-                              child: Text(t('common.delete')),
-                            ),
+                            if (_canEditItem(item))
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Text(t('common.edit')),
+                              ),
+                            if (_canDeleteItem(item))
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text(t('common.delete')),
+                              ),
                           ],
                         )
                       : null,

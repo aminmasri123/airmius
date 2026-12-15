@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../core/airmius_api_models.dart';
 import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
@@ -41,6 +42,20 @@ class _LearningCourseDetailScreenState
     setState(() {
       _future = future;
     });
+  }
+
+  Future<void> _openLesson(JsonMap course, int? lessonId) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LessonDetailScreen(
+          courseId: widget.courseId,
+          initialTitle: '${course['title']}',
+          initialLessonId: lessonId,
+        ),
+      ),
+    );
+    if (mounted) _reload();
   }
 
   Future<void> _action(JsonMap data) async {
@@ -85,17 +100,7 @@ class _LearningCourseDetailScreenState
       final next = lessons
           .where((l) => l['completed'] != true && l['locked'] != true)
           .firstOrNull;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => LessonDetailScreen(
-            courseId: widget.courseId,
-            initialTitle: '${course['title']}',
-            initialLessonId: next?['id'] as int?,
-          ),
-        ),
-      );
-      if (mounted) _reload();
+      await _openLesson(course, next?['id'] as int?);
       return;
     }
     if (course['is_free'] != true) {
@@ -154,7 +159,16 @@ class _LearningCourseDetailScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(learningText(context, 'overview'))),
+    appBar: AppBar(
+      title: Text(learningText(context, 'overview')),
+      actions: [
+        IconButton(
+          tooltip: AirmiusScope.of(context).t('learning.reload'),
+          onPressed: _busy ? null : _reload,
+          icon: const Icon(Icons.refresh_outlined),
+        ),
+      ],
+    ),
     body: FutureBuilder<JsonMap>(
       future: _future,
       builder: (context, snapshot) {
@@ -172,6 +186,8 @@ class _LearningCourseDetailScreenState
         final data = _map(snapshot.data!['data']);
         final course = _map(data['course']);
         final access = data['can_use_learning_room'] == true;
+        final progress = _map(data['enrollment'])['progress_percent'];
+        final t = AirmiusScope.of(context).t;
         final free = course['is_free'] == true;
         final lessons = _maps(
           data['sections'],
@@ -305,20 +321,37 @@ class _LearningCourseDetailScreenState
                     learningText(context, 'curriculum'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  if (access && progress is num)
+                    Text('${t('learning.progress')} · $progress%'),
                   for (final section in _maps(data['sections']))
                     ExpansionTile(
                       title: Text('${section['title']}'),
                       children: [
                         for (final lesson in _maps(section['lessons']))
                           ListTile(
+                            enabled: access && lesson['locked'] != true,
+                            onTap:
+                                access &&
+                                    lesson['locked'] != true &&
+                                    lesson['id'] is int
+                                ? () => _openLesson(course, lesson['id'] as int)
+                                : null,
                             leading: Icon(
                               lesson['locked'] == true
                                   ? Icons.lock_outline
+                                  : access && lesson['completed'] == true
+                                  ? Icons.check_circle_outline
                                   : Icons.play_circle_outline,
                             ),
                             title: Text('${lesson['title']}'),
                             subtitle: Text(
-                              '${lesson['duration_minutes'] ?? 0} ${learningText(context, 'minutes')}',
+                              [
+                                '${lesson['duration_minutes'] ?? 0} ${learningText(context, 'minutes')}',
+                                if (lesson['locked'] == true)
+                                  learningLessonLockLabel(context, lesson)
+                                else if (access && lesson['completed'] == true)
+                                  t('learning.completed'),
+                              ].join(' · '),
                             ),
                             trailing: lesson['is_preview'] == true
                                 ? const Icon(Icons.visibility_outlined)

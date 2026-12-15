@@ -57,7 +57,12 @@ class StoryController extends Controller
         $publisher = $this->publisherFor($data);
         $this->authorizePublisher($user, $publisher);
 
-        $media = $this->mediaOptimizer->store($request->file('media'), $this->directoryFor($data, $user->id));
+        $media = $this->mediaOptimizer->store(
+            $request->file('media'),
+            UploadStorage::privatePath($this->directoryFor($data, $user->id)),
+            UploadStorage::privateDisk(),
+            'private'
+        );
 
         $story = Story::create([
             'user_id' => $user->id,
@@ -115,7 +120,7 @@ class StoryController extends Controller
     {
         $this->authorize('delete', $story);
 
-        Storage::disk(UploadStorage::disk())->delete(array_filter([
+        Storage::disk(UploadStorage::disk($story->media_path))->delete(array_filter([
             $story->media_path,
             $story->media_thumbnail_path,
         ]));

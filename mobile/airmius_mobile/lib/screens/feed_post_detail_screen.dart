@@ -8,6 +8,7 @@ import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_inline_video.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/feed_team_field.dart';
 import '../widgets/content_report_dialog.dart';
 
 class FeedPostDetailScreen extends StatefulWidget {
@@ -479,7 +480,6 @@ class _FeedPostDetailScreenState extends State<FeedPostDetailScreen> {
     var teamId = _post.teamId;
     final repositories = AirmiusServicesScope.of(context).repositories;
     final clubsFuture = repositories.clubs.searchClubs();
-    final teamsFuture = repositories.clubs.teams();
     var postType = _post.postType;
     var contentOrigin = _post.contentOrigin;
     PlatformFile? imageFile;
@@ -718,40 +718,11 @@ class _FeedPostDetailScreenState extends State<FeedPostDetailScreen> {
                                     ),
                               ),
                             if (visibility == 'team')
-                              FutureBuilder<AirmiusPage<AirmiusTeam>>(
-                                future: teamsFuture,
-                                builder: (context, snapshot) =>
-                                    DropdownButtonFormField<int>(
-                                      isExpanded: true,
-                                      initialValue:
-                                          snapshot.data?.items.any(
-                                                (team) => team.id == teamId,
-                                              ) ==
-                                              true
-                                          ? teamId
-                                          : null,
-                                      decoration: InputDecoration(
-                                        labelText: scope.t('feed.team'),
-                                      ),
-                                      items: [
-                                        for (final team
-                                            in snapshot.data?.items ??
-                                                <AirmiusTeam>[])
-                                          DropdownMenuItem(
-                                            value: team.id,
-                                            child: Text(
-                                              team.clubName == null
-                                                  ? team.name
-                                                  : '${team.name} - ${team.clubName}',
-                                            ),
-                                          ),
-                                      ],
-                                      onChanged: _savingEdit
-                                          ? null
-                                          : (value) => setDialogState(
-                                              () => teamId = value,
-                                            ),
-                                    ),
+                              FeedTeamField(
+                                teamId: teamId,
+                                onChanged: _savingEdit
+                                    ? null
+                                    : (value) => setDialogState(() => teamId = value),
                               ),
                             const SizedBox(height: 10),
                             DropdownButtonFormField<String>(

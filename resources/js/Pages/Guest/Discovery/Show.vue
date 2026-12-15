@@ -1,5 +1,6 @@
 <script setup>
 import Footer from '@/Components/Guest/Footer.vue'
+import PublicGuestForm from '@/Components/Guest/PublicGuestForm.vue'
 import Nav from '@/Components/Guest/Nav.vue'
 import SeoHead from '@/Components/Guest/SeoHead.vue'
 import Subnav from '@/Components/Guest/Subnav.vue'
@@ -10,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 const props = defineProps({
     canLogin: Boolean,
     canRegister: Boolean,
+    canOpenClubProfile: Boolean,
     kind: { type: String, required: true },
     entity: { type: Object, required: true },
     stats: { type: Object, default: () => ({}) },
@@ -18,6 +20,7 @@ const props = defineProps({
     events: { type: Array, default: () => [] },
     membership_types: { type: Array, default: () => [] },
     newsletterStatus: { type: String, default: null },
+    guestApplication: Boolean,
     seo: { type: Object, default: () => ({}) },
 })
 
@@ -141,6 +144,8 @@ onMounted(() => {
                 </div>
             </section>
 
+            <PublicGuestForm v-if="kind === 'club' && guestApplication" :key="entity.id" :id="entity.id" kind="club" class="mx-auto mt-8 max-w-6xl" />
+
             <section v-if="kind === 'club'" class="mx-auto mt-10 max-w-6xl rounded-3xl border border-air-blue/30 bg-card p-6 sm:p-8">
                 <div class="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,.8fr)] lg:items-start">
                     <div>
@@ -263,7 +268,10 @@ onMounted(() => {
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <Link :href="route('guest.cities')" class="rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold">{{ t('public_discovery.common.discover_cities') }}</Link>
-                    <Link :href="canRegister ? route('register') : route('login')" class="rounded-xl bg-buttonPrimary px-4 py-3 text-sm font-bold text-buttonTextPrimary">{{ t('public_discovery.common.join') }}</Link>
+                    <Link v-if="kind === 'club' && $page.props.auth?.user && canOpenClubProfile" :href="route('auth.clubs.show', entity.id)" class="min-w-0 break-words rounded-xl bg-buttonPrimary px-4 py-3 text-sm font-bold text-buttonTextPrimary">
+                        {{ t('Profil') }} · {{ entity.name }}
+                    </Link>
+                    <Link v-else-if="kind !== 'club' || !$page.props.auth?.user" :href="canRegister ? route('register') : route('login')" class="rounded-xl bg-buttonPrimary px-4 py-3 text-sm font-bold text-buttonTextPrimary">{{ t('public_discovery.common.join') }}</Link>
                 </div>
             </section>
         </main>

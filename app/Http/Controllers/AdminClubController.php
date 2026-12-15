@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Club;
 use App\Notifications\ClubVerificationStatusUpdated;
 use App\Services\ClubDataErasureService;
+use App\Support\AdminListPages;
 use App\Support\AppNotification;
 use App\Support\ClubAuditLog;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Throwable;
 
@@ -23,6 +25,7 @@ class AdminClubController extends Controller
     public function index(Request $request)
     {
         $filters = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000000'],
             'query' => ['nullable', 'string', 'max:120'],
             'verification' => ['nullable', Rule::in(['pending_verification', 'verified', 'rejected'])],
         ]);
@@ -47,8 +50,9 @@ class AdminClubController extends Controller
                 });
             })
             ->when($verification !== '', fn ($query) => $query->where('verification_status', $verification))
-            ->orderBy('name')
-            ->paginate(25)
+            ->orderBy('name')->orderBy('id');
+
+        $clubs = AdminListPages::paginate($clubs, 'page', 25)
             ->withQueryString()
             ->through(fn (Club $club) => [
                 'id' => $club->id,
@@ -97,20 +101,16 @@ class AdminClubController extends Controller
         );
         $this->authorize('delete', $club);
 
-        $request->merge([
-            'confirmation_name' => trim((string) $request->input('confirmation_name')),
-        ]);
-        $request->validate([
-            'confirmation_name' => ['required', 'string', Rule::in([$club->name])],
-        ], [
-            'confirmation_name.in' => __('organization.admin_clubs.name_mismatch'),
-        ]);
+        $data = $request->validate(['confirmation_name' => ['required', 'string']]);
 
-        $clubName = $club->name;
-        $owner = $club->owner;
-
-        DB::transaction(function () use ($request, $club): void {
+        [$clubName, $owner] = DB::transaction(function () use ($request, $club, $data): array {
             $lockedClub = Club::query()->lockForUpdate()->findOrFail($club->id);
+            if (trim($data['confirmation_name']) !== $lockedClub->name) {
+                throw ValidationException::withMessages([
+                    'confirmation_name' => __('organization.admin_clubs.name_mismatch'),
+                ]);
+            }
+            $owner = $lockedClub->owner;
             $this->erasure->eraseForAdministrator($lockedClub, $request->user());
             DB::afterCommit(function (): void {
                 try {
@@ -119,6 +119,8 @@ class AdminClubController extends Controller
                     report($exception);
                 }
             });
+
+            return [$lockedClub->name, $owner];
         });
 
         if ($owner) {

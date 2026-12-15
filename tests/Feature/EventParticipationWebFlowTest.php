@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Club;
+use App\Models\Conversation;
 use App\Models\Event;
 use App\Models\Notification;
 use App\Models\Team;
@@ -15,6 +16,31 @@ use Tests\TestCase;
 class EventParticipationWebFlowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_event_chat_requires_current_membership_even_for_public_events(): void
+    {
+        $owner = User::factory()->create();
+        $viewer = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $chat = Conversation::create(['type' => 'team', 'team_id' => $team->id]);
+        $event = Event::create([
+            'team_id' => $team->id, 'user_id' => $owner->id, 'title' => 'Open training',
+            'type' => 'training', 'visibility' => 'public', 'status' => 'scheduled', 'start_time' => now()->addDay(),
+        ]);
+        $url = route('auth.events.chat', $event);
+        $this->actingAs($viewer)->get($url)->assertNotFound();
+        $chat->users()->attach($viewer, ['role' => Conversation::ROLE_MEMBER, 'joined_at' => now()]);
+        $this->get($url)->assertRedirect(route('auth.conversations.index', ['conversation' => $chat->id]));
+        $this->getJson("/api/v1/events/{$event->id}")->assertOk()->assertJsonPath('data.conversation_id', $chat->id);
+        $event->update(['conversation_id' => $chat->id]);
+        $this->get($url)->assertRedirect(route('auth.conversations.index', ['conversation' => $chat->id]));
+        $chat->users()->detach($viewer);
+        $this->get($url)->assertNotFound();
+        $this->getJson("/api/v1/events/{$event->id}")->assertOk()->assertJsonPath('data.conversation_id', null);
+        $this->get(route('auth.events.show', $event))->assertInertia(fn (Assert $page) => $page
+            ->where('event.can_open_chat', false)->missing('event.conversation_id'));
+    }
 
     public function test_member_must_give_reason_for_decline_and_sees_saved_response_on_event_page(): void
     {

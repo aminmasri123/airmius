@@ -48,7 +48,7 @@ class SponsorWorkspaceService
             ]);
     }
 
-    public function payload(User $user, ?int $requestedSponsorId = null): array
+    public function payload(User $user, ?int $requestedSponsorId = null, ?int $requestedPartnershipId = null): array
     {
         $this->organizations->ensureApprovedOrganization($user);
 
@@ -58,7 +58,6 @@ class SponsorWorkspaceService
             ClubPermissions::SPONSORS_DELETE,
         ]);
         $campaignClubIds = $this->clubIdsFor($clubs, $user, [ClubPermissions::ADVERTISING_EDIT]);
-        $agencyClubIds = $this->clubIdsFor($clubs, $user, [ClubPermissions::WEBSITE_REQUEST_CREATE]);
         $global = $user->hasAnyRole(array_merge(Roles::FULL_ACCESS, ['sponsor_manager']))
             || $user->can('system.manage');
         $availableOrganizations = $this->organizations->organizations($user);
@@ -98,6 +97,8 @@ class SponsorWorkspaceService
             ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', today()))
             ->count();
         $partnerships = (clone $partnershipQuery)
+            ->when($requestedPartnershipId > 0, fn ($query) => $query
+                ->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$requestedPartnershipId]))
             ->with([
                 'club:id,name,logo,website_url',
                 'sponsor:id,name,owner_user_id,logo,logo_light,website',
@@ -132,15 +133,25 @@ class SponsorWorkspaceService
                 }
             });
         }
+        $campaignTime = now();
         $campaignSummary = (clone $campaignQuery)
             ->selectRaw('COUNT(*) as campaigns_count')
-            ->selectRaw("SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_campaigns_count")
+            ->selectRaw("SUM(CASE WHEN status = 'active'
+                AND (starts_at IS NULL OR starts_at <= ?)
+                AND (ends_at IS NULL OR ends_at > ?)
+                THEN 1 ELSE 0 END) as active_campaigns_count", [$campaignTime, $campaignTime])
             ->selectRaw('COALESCE(SUM(impressions), 0) as impressions_sum')
             ->selectRaw('COALESCE(SUM(clicks), 0) as clicks_sum')
             ->selectRaw('COALESCE(SUM(budget_cents), 0) as budget_sum')
             ->selectRaw('COALESCE(SUM(spent_cents), 0) as spent_sum')
             ->first();
         $campaigns = (clone $campaignQuery)->latest('id')->limit(12)->get();
+        $displayStatus = static fn (AdCampaign $campaign): string => match (true) {
+            $campaign->status !== 'active' => $campaign->status,
+            $campaign->ends_at?->lte($campaignTime) => 'ended',
+            $campaign->starts_at?->gt($campaignTime) => 'upcoming',
+            default => 'active',
+        };
         $campaignIds = $campaigns->pluck('id');
         $outcomeTo = now();
         $outcomeFrom = $outcomeTo->copy()->subDays(28);
@@ -187,14 +198,10 @@ class SponsorWorkspaceService
                 ->get();
         $ownProfile = $currentOrganization
             ?? Sponsor::query()->where('owner_user_id', $user->id)->latest('id')->first();
-        $agencyQuery = WebsiteRequest::query();
-        if (! $global) {
-            $agencyQuery->where(function ($query) use ($user, $agencyClubIds) {
-                $query->where('user_id', $user->id);
-                if ($agencyClubIds->isNotEmpty()) {
-                    $query->orWhereIn('club_id', $agencyClubIds);
-                }
-            });
+        $projectAccess = app(WebsiteProjectAccess::class);
+        $agencyQuery = $projectAccess->requesterProjects($user);
+        if ($global && $projectAccess->admin($user)) {
+            $agencyQuery->orWhere('status', '!=', 'draft');
         }
         $agencySummary = (clone $agencyQuery)
             ->selectRaw('COUNT(*) as briefs_count')
@@ -213,7 +220,7 @@ class SponsorWorkspaceService
         $campaignsBySponsor = $campaigns->whereNotNull('sponsor_id')->groupBy('sponsor_id');
         $deals = $partnerships
             ->take(12)
-            ->map(function (SponsorPartnership $partnership) use ($campaignsBySponsor, $assetsByCampaign, $metricsByCampaign): array {
+            ->map(function (SponsorPartnership $partnership) use ($campaignsBySponsor, $assetsByCampaign, $metricsByCampaign, $displayStatus): array {
                 $dealCampaigns = $campaignsBySponsor->get($partnership->sponsor_id, collect());
                 $dealEvents = $dealCampaigns
                     ->flatMap(fn (AdCampaign $campaign) => $metricsByCampaign->get($campaign->id, collect()));
@@ -235,7 +242,7 @@ class SponsorWorkspaceService
                     'renewal_deadline' => $partnership->renewal_deadline?->toDateString(),
                     'contract_approval_status' => $partnership->status,
                     'campaigns_count' => $dealCampaigns->count(),
-                    'active_campaigns_count' => $dealCampaigns->where('status', 'active')->count(),
+                    'active_campaigns_count' => $dealCampaigns->filter(fn (AdCampaign $campaign) => $displayStatus($campaign) === 'active')->count(),
                     'assets_count' => $assetCount,
                     'outcomes_28d' => $dealOutcome['leads'] + $dealOutcome['sales'],
                     'value_cents_28d' => $dealOutcome['value_cents'],
@@ -383,7 +390,7 @@ class SponsorWorkspaceService
                 'legal_accuracy_accepted' => (bool) ($ownProfile->accepted_rules['legal_accuracy'] ?? false),
                 'data_privacy_accepted' => (bool) ($ownProfile->accepted_rules['data_privacy'] ?? false),
             ] : null,
-            'campaigns' => $campaigns->map(function (AdCampaign $campaign) use ($metricsByCampaign) {
+            'campaigns' => $campaigns->map(function (AdCampaign $campaign) use ($metricsByCampaign, $displayStatus) {
                 $outcome = $this->outcomeMetrics($metricsByCampaign->get($campaign->id, collect()));
 
                 return [
@@ -392,6 +399,7 @@ class SponsorWorkspaceService
                     'name' => $campaign->name,
                     'headline' => $campaign->headline,
                     'status' => $campaign->status,
+                    'display_status' => $displayStatus($campaign),
                     'objective' => $campaign->objective,
                     'placement' => $campaign->placement,
                     'impressions' => (int) $campaign->impressions,
@@ -471,6 +479,7 @@ class SponsorWorkspaceService
                 'manage_finance' => $currentOrganization
                     ? $this->organizations->can($user, $currentOrganization, 'finance')
                     : $global,
+                'transfer_ownership' => $currentOrganization && (int) $currentOrganization->owner_user_id === (int) $user->id,
                 'manage_team' => $currentOrganization
                     ? $this->organizations->can($user, $currentOrganization, 'team')
                     : false,
@@ -502,6 +511,14 @@ class SponsorWorkspaceService
             abort_unless($this->organizations->can($user, $profile, 'profile'), 403);
         }
         $before = $this->profileReviews->snapshot($profile);
+        // The workspace exposes URLs. Keep the original storage paths when clients
+        // echo those URLs, and preserve variants omitted by older clients.
+        foreach (['logo', 'logo_light', 'logo_dark'] as $field) {
+            if (filled($profile->{$field}) && (! array_key_exists($field, $data)
+                || $data[$field] === UploadStorage::url($profile->{$field}))) {
+                $data[$field] = $profile->{$field};
+            }
+        }
         $fallbackLogo = $data['logo'] ?? $data['logo_light'] ?? $data['logo_dark'] ?? $profile->logo;
         $acceptedRules = is_array($profile->accepted_rules) ? $profile->accepted_rules : [];
         foreach (['legal_accuracy', 'data_privacy'] as $rule) {
@@ -532,15 +549,7 @@ class SponsorWorkspaceService
         ]);
         $profile->save();
         if ($creatingProfile || (int) $profile->owner_user_id === (int) $user->id) {
-            SponsorMembership::query()->updateOrCreate(
-                ['sponsor_id' => $profile->id, 'email' => mb_strtolower($user->email)],
-                [
-                    'user_id' => $user->id,
-                    'role' => SponsorMembership::ROLE_OWNER,
-                    'status' => SponsorMembership::STATUS_ACTIVE,
-                    'accepted_at' => now(),
-                ],
-            );
+            $this->organizations->syncOwnerMembership($profile, $user);
         }
         $revision = $this->organizations->audit($profile, $user, 'profile.updated', [
             'changes' => $this->profileReviews->changes($before, $profile),
@@ -570,7 +579,9 @@ class SponsorWorkspaceService
         $reviewRequestedAt = $wasPendingReview && $profile->verification_requested_at
             ? $profile->verification_requested_at
             : now();
-        $stored = $this->mediaOptimizer->store($file, 'sponsors/'.$profile->id.'/profile');
+        // Sponsor logos are public assets. Keep the disk explicit so a private
+        // upload configuration cannot make the returned logo path disappear.
+        $stored = $this->mediaOptimizer->store($file, 'sponsors/'.$profile->id.'/profile', 'public');
         $profile->update([
             $field => $stored['path'],
             'verification_status' => 'pending_review',

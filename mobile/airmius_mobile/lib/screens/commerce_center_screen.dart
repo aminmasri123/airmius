@@ -5,7 +5,7 @@ import '../core/website_project_copy.dart';
 import '../widgets/marketplace_taxonomy_fields.dart';
 import 'package:file_picker/file_picker.dart';
 import '../widgets/airmius_form.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/airmius_api_client.dart';
@@ -43,6 +43,7 @@ class CommerceCenterScreen extends StatefulWidget {
 
 class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
   late String _section;
+  int _productsPage = 1;
   Future<Map<String, dynamic>>? _future;
   bool _busy = false;
   bool _campaignComposerScheduled = false;
@@ -79,6 +80,10 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
         : await _client.commerceSellerDashboard(
             sponsorId: widget.sponsorId,
             clubId: widget.clubId,
+            productsPage: _sponsorTools || _clubWebsiteOnly
+                ? null
+                : _productsPage,
+            productsPerPage: _sponsorTools || _clubWebsiteOnly ? null : 20,
           ))['data'],
   );
 
@@ -224,7 +229,11 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
           return RefreshIndicator(
             onRefresh: () async {
               final next = await _load();
-              if (mounted) setState(() => _future = Future.value(next));
+              if (mounted) {
+                setState(() {
+                  _future = Future.value(next);
+                });
+              }
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -315,7 +324,8 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
                 SizedBox(
                   width: width,
                   child: MetricCard(
-                    value: '${products.length}',
+                    value:
+                        "${_map(data['products_meta'])['total'] ?? products.length}",
                     label: t('seller.products'),
                   ),
                 ),
@@ -436,6 +446,9 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
   Widget _products(Map<String, dynamic> data) {
     final t = AirmiusScope.of(context).t;
     final products = _maps(data['products']);
+    final meta = _map(data['products_meta']);
+    final current = _int(meta['current_page']);
+    final last = _int(meta['last_page']);
     final canSell = data['seller_can_sell'] == true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -446,6 +459,7 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
           onPressed: canSell ? () => _showProduct() : null,
         ),
         const SizedBox(height: 14),
+        if (canSell && last > 1) _productPages(current, last),
         if (!canSell)
           _ApplicationCard(
             application: _map(data['seller_application']),
@@ -487,6 +501,39 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
               ),
             ),
           ),
+        if (canSell && last > 1 && products.length > 1)
+          _productPages(current, last),
+      ],
+    );
+  }
+
+  Widget _productPages(int current, int last) {
+    final labels = MaterialLocalizations.of(context);
+    void changePage(int page) {
+      _productsPage = page;
+      _reload();
+    }
+
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        IconButton(
+          tooltip: labels.previousPageTooltip,
+          onPressed: _busy || current <= 1
+              ? null
+              : () => changePage(current - 1),
+          icon: const Icon(Icons.arrow_back),
+        ),
+        Text('$current / $last', textDirection: TextDirection.ltr),
+        IconButton(
+          tooltip: labels.nextPageTooltip,
+          onPressed: _busy || current >= last
+              ? null
+              : () => changePage(current + 1),
+          icon: const Icon(Icons.arrow_forward),
+        ),
       ],
     );
   }
@@ -938,6 +985,7 @@ class _CommerceCenterScreenState extends State<CommerceCenterScreen> {
         }
         if (product == null) {
           await _client.createCommerceSellerProduct(payload);
+          _productsPage = 1;
         } else {
           await _client.updateCommerceSellerProduct(
             _int(product['id']),
@@ -4154,6 +4202,16 @@ class _PayoutProfileSheetState extends State<_PayoutProfileSheet> {
   late final TextEditingController _bic;
   late final TextEditingController _paypal;
   late final TextEditingController _tax;
+  late final TextEditingController _country;
+  String? _taxStatus;
+  bool _ownerConfirmed = false;
+  bool _termsAccepted = false;
+  static const _statuses = [
+    'taxable',
+    'small_business',
+    'private_occasional',
+    'tax_exempt',
+  ];
 
   @override
   void initState() {
@@ -4164,6 +4222,10 @@ class _PayoutProfileSheetState extends State<_PayoutProfileSheet> {
     _bic = TextEditingController(text: _text(p['bic']));
     _paypal = TextEditingController(text: _text(p['paypal_email']));
     _tax = TextEditingController(text: _text(p['tax_number']));
+    _country = TextEditingController(text: _text(p['country_code']));
+    _taxStatus = _statuses.contains(p['tax_status'])
+        ? _text(p['tax_status'])
+        : null;
   }
 
   @override
@@ -4173,12 +4235,68 @@ class _PayoutProfileSheetState extends State<_PayoutProfileSheet> {
     _bic.dispose();
     _paypal.dispose();
     _tax.dispose();
+    _country.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
+    final copy = switch (AirmiusScope.of(context).language) {
+      AirmiusLanguage.de => (
+        country: 'Steuerland (z. B. DE)',
+        tax: 'Steuerstatus',
+        statuses: [
+          'Steuerpflichtiges Unternehmen',
+          'Kleinunternehmerregelung',
+          'Private gelegentliche Verkäufe',
+          'Steuerbefreit',
+        ],
+        owner:
+            'Ich bin wirtschaftlich berechtigt oder darf für die Organisation handeln.',
+        terms:
+            'Ich bestätige die aktuellen Auszahlungs-, Steuer- und Prüfbedingungen.',
+      ),
+      AirmiusLanguage.en => (
+        country: 'Tax country (e.g. DE)',
+        tax: 'Tax status',
+        statuses: [
+          'Taxable business',
+          'Small business scheme',
+          'Occasional private sales',
+          'Tax exempt',
+        ],
+        owner:
+            'I am the beneficial owner or authorized to act on behalf of the organization.',
+        terms: 'I confirm the current payout, tax and verification terms.',
+      ),
+      AirmiusLanguage.fr => (
+        country: 'Pays fiscal (p. ex. FR)',
+        tax: 'Régime fiscal',
+        statuses: [
+          'Entreprise imposable',
+          'Régime de la petite entreprise',
+          'Ventes privées occasionnelles',
+          'Exonération fiscale',
+        ],
+        owner:
+            'Je suis bénéficiaire effectif ou habilité à agir pour cette organisation.',
+        terms:
+            'Je confirme les conditions actuelles de versement, de fiscalité et de vérification.',
+      ),
+      AirmiusLanguage.ar => (
+        country: 'البلد الضريبي (مثل DE)',
+        tax: 'الوضع الضريبي',
+        statuses: [
+          'شركة خاضعة للضريبة',
+          'نظام الشركات الصغيرة',
+          'مبيعات شخصية عرضية',
+          'معفى من الضرائب',
+        ],
+        owner: 'أنا المستفيد الفعلي أو مخوّل بالتصرف نيابة عن المنظمة.',
+        terms: 'أؤكد الشروط الحالية للدفع والضرائب والتحقق.',
+      ),
+    };
     return _SheetFrame(
       title: t('seller.payoutDetails'),
       child: AirmiusForm(
@@ -4213,6 +4331,47 @@ class _PayoutProfileSheetState extends State<_PayoutProfileSheet> {
               controller: _tax,
               decoration: InputDecoration(labelText: t('seller.taxNumber')),
             ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const ValueKey('payout-country'),
+              controller: _country,
+              decoration: InputDecoration(labelText: copy.country),
+              textCapitalization: TextCapitalization.characters,
+              maxLength: 2,
+              validator: (value) =>
+                  RegExp(r'^[A-Za-z]{2}$').hasMatch(value?.trim() ?? '')
+                  ? null
+                  : copy.country,
+            ),
+            DropdownButtonFormField<String>(
+              key: const ValueKey('payout-tax-status'),
+              initialValue: _taxStatus,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: copy.tax),
+              items: [
+                for (final (index, status) in _statuses.indexed)
+                  DropdownMenuItem(
+                    value: status,
+                    child: Text(copy.statuses[index]),
+                  ),
+              ],
+              onChanged: (value) => _taxStatus = value,
+              validator: (value) => value == null ? copy.tax : null,
+            ),
+            CheckboxListTile(
+              key: const ValueKey('payout-owner'),
+              title: Text(copy.owner),
+              value: _ownerConfirmed,
+              onChanged: (value) =>
+                  setState(() => _ownerConfirmed = value == true),
+            ),
+            CheckboxListTile(
+              key: const ValueKey('payout-terms'),
+              title: Text(copy.terms),
+              value: _termsAccepted,
+              onChanged: (value) =>
+                  setState(() => _termsAccepted = value == true),
+            ),
             const SizedBox(height: 10),
             Text(
               t('seller.payoutSecurity'),
@@ -4220,21 +4379,30 @@ class _PayoutProfileSheetState extends State<_PayoutProfileSheet> {
             ),
             const SizedBox(height: 14),
             FilledButton.icon(
-              onPressed: () {
-                if (_iban.text.trim().isEmpty && _paypal.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(t('seller.ibanOrPaypal'))),
-                  );
-                  return;
-                }
-                Navigator.pop(context, {
-                  'account_holder': _nullable(_holder.text),
-                  'iban': _nullable(_iban.text)?.replaceAll(' ', ''),
-                  'bic': _nullable(_bic.text),
-                  'paypal_email': _nullable(_paypal.text),
-                  'tax_number': _nullable(_tax.text),
-                });
-              },
+              key: const ValueKey('payout-save'),
+              onPressed: !_ownerConfirmed || !_termsAccepted
+                  ? null
+                  : () {
+                      if (_form.currentState?.validate() != true) return;
+                      if (_iban.text.trim().isEmpty &&
+                          _paypal.text.trim().isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(t('seller.ibanOrPaypal'))),
+                        );
+                        return;
+                      }
+                      Navigator.pop(context, {
+                        'account_holder': _nullable(_holder.text),
+                        'iban': _nullable(_iban.text)?.replaceAll(' ', ''),
+                        'bic': _nullable(_bic.text),
+                        'paypal_email': _nullable(_paypal.text),
+                        'tax_number': _nullable(_tax.text),
+                        'country_code': _country.text.trim().toUpperCase(),
+                        'tax_status': _taxStatus,
+                        'beneficial_owner_confirmed': _ownerConfirmed,
+                        'payout_terms_accepted': _termsAccepted,
+                      });
+                    },
               icon: Icon(Icons.lock_outline),
               label: Text(t('common.save')),
             ),

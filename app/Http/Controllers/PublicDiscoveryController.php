@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\Sport;
 use App\Services\ClubNewsletterService;
 use App\Services\PublicDiscoveryService;
+use App\Support\ClubMembershipApplication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -101,6 +102,12 @@ class PublicDiscoveryController extends Controller
         return Inertia::render('Guest/Discovery/Show', [
             ...$this->commonProps(),
             'kind' => 'club',
+            'canOpenClubProfile' => $request->user()?->can('view', $club) ?? false,
+            'guestApplication' => ! $request->user() && $club->membership_requests_enabled
+                && $club->membershipTypes->isEmpty() && empty($club->membership_application_documents)
+                && collect(ClubMembershipApplication::fieldsForClub($club->membership_application_fields))
+                    ->where('mode', 'required')->pluck('key')
+                    ->diff(['first_name', 'last_name', 'gender', 'email'])->isEmpty(),
             'newsletterStatus' => $request->user()
                 ? $this->newsletters->statusFor($club, $request->user())['status']
                 : ((int) $request->session()->get('newsletter_club_id') === (int) $club->id

@@ -3,7 +3,7 @@ import AppButton from '@/Components/UI/AppButton.vue'
 import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
 import { useForm, usePage } from '@inertiajs/vue3'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
@@ -25,6 +25,7 @@ const user = computed(() => page.props.auth?.user)
 const imageInput = ref(null)
 const attachmentInput = ref(null)
 const imagePreview = ref(null)
+const videoPreviews = ref([])
 const showPostModal = ref(false)
 const showComposerAdvanced = ref(false)
 const composerNotice = ref('')
@@ -88,28 +89,44 @@ const handleImage = (event) => {
     imagePreview.value = file ? URL.createObjectURL(file) : null
 }
 
+const clearVideoPreviews = () => {
+    videoPreviews.value.forEach(video => URL.revokeObjectURL(video.url))
+    videoPreviews.value = []
+}
+
 const handleAttachments = (event) => {
+    clearVideoPreviews()
     postForm.attachments = Array.from(event.target.files || [])
+    videoPreviews.value = postForm.attachments
+        .filter(file => file.type.startsWith('video/'))
+        .map(file => ({ name: file.name, url: URL.createObjectURL(file) }))
 }
 
 const resetCreateForm = () => {
+    clearVideoPreviews()
     if (imagePreview.value) URL.revokeObjectURL(imagePreview.value)
     imagePreview.value = null
     if (imageInput.value) imageInput.value.value = null
     if (attachmentInput.value) attachmentInput.value.value = null
-    postForm.reset('content', 'image', 'attachments')
+    postForm.reset().clearErrors()
     postForm.visibility = user.value?.default_post_visibility || 'public'
-    postForm.content_origin = 'self'
-    postForm.sport_skill_ids = []
     composerNotice.value = ''
     showComposerAdvanced.value = false
 }
 
 const closeComposer = () => {
+    if (postForm.processing) return
+    resetCreateForm()
     showPostModal.value = false
 }
 
+onBeforeUnmount(() => {
+    clearVideoPreviews()
+    if (imagePreview.value) URL.revokeObjectURL(imagePreview.value)
+})
+
 const submitPost = () => {
+    if (postForm.processing) return
     if (postBlockReason.value) {
         composerNotice.value = postBlockReason.value
         if (postForm.visibility !== 'public') {
@@ -125,10 +142,7 @@ const submitPost = () => {
         onError: (errors) => {
             composerNotice.value = errors.content || Object.values(errors)[0] || ''
         },
-        onSuccess: () => {
-            resetCreateForm()
-            closeComposer()
-        },
+        onSuccess: closeComposer,
     })
 }
 </script>
@@ -173,6 +187,8 @@ const submitPost = () => {
 
                     <button
                         type="button"
+                        :aria-label="tx('Schließen', 'Schließen')"
+                        :disabled="postForm.processing"
                         class="shrink-0 rounded-lg p-2 text-secondary hover:bg-muted hover:text-primary"
                         @click="closeComposer"
                     >
@@ -225,6 +241,7 @@ const submitPost = () => {
                         <div class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
                             <select
                                 v-model="postForm.visibility"
+                                :aria-label="tx('Sichtbarkeit', 'Sichtbarkeit')"
                                 class="w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                             >
                                 <option
@@ -279,6 +296,7 @@ const submitPost = () => {
 
                             <select
                                 v-model="postForm.team_id"
+                                :aria-label="tx('Team', 'Team')"
                                 v-if="postForm.visibility === 'team'"
                                 :class="[
                                     'w-full rounded-lg border bg-inputBg px-3 py-3 text-sm text-primary',
@@ -369,8 +387,14 @@ const submitPost = () => {
                         v-if="imagePreview"
                         :src="imagePreview"
                         alt="Preview"
-                        class="max-h-[70vh] w-full rounded-xl border border-border object-cover"
+                        class="max-h-[70vh] w-full rounded-xl border border-border object-contain"
                     />
+
+                    <figure v-for="video in videoPreviews" :key="video.url">
+                        <video :src="video.url" :aria-label="video.name" controls playsinline preload="metadata"
+                            class="max-h-[60vh] w-full rounded-xl border border-border bg-black"></video>
+                        <figcaption class="mt-1 break-words text-xs text-secondary">{{ video.name }}</figcaption>
+                    </figure>
 
                     <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                         <button

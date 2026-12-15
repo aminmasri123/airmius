@@ -9,7 +9,6 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageHide;
 use App\Models\MessageReaction;
-use App\Models\MessageReceipt;
 use App\Services\ChatService;
 use App\Services\ModerationService;
 use App\Support\AppNotification;
@@ -31,6 +30,7 @@ class MessageController extends Controller
     {
         $data = $request->validate([
             'conversation_id' => ['required', 'exists:conversations,id'],
+            'client_id' => ['nullable', 'string', 'regex:/^[0-9a-f]{32}$/D'],
             'message' => ['nullable', 'required_without:attachments', 'string', 'max:4000'],
             'attachments' => ['nullable', 'array', 'max:5'],
             'attachments.*' => ['file', 'max:10240'],
@@ -49,12 +49,25 @@ class MessageController extends Controller
             abort_unless($recipient?->allowsDirectMessagesFrom($request->user()), 403, 'Diese Person erlaubt keine Nachrichten von dir.');
         }
 
-        $message = $this->service->sendMessage(
-            auth()->user(),
-            $data['conversation_id'],
-            $data['message'] ?? null,
-            $request->file('attachments', [])
-        );
+        $message = $this->service->sendFromRequest($request, $conversation, $data);
+        if ($message->wasRecentlyCreated) {
+            $this->notifyAndModerate($conversation, $message);
+        }
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'message' => $message->load(['sender:id,name', 'receipts', 'attachments.file', 'reactions.user:id,name']),
+                'success' => true,
+            ]);
+        }
+
+        return redirect()->route('auth.conversations.index', [
+            'conversation' => $data['conversation_id'],
+        ]);
+    }
+
+    private function notifyAndModerate(Conversation $conversation, Message $message): void
+    {
         $this->moderation->flagIfNeeded($message, $message->message, auth()->id());
 
         $conversation->users()
@@ -79,17 +92,6 @@ class MessageController extends Controller
                         'dedupe_key' => 'chat-message:'.$message->id,
                     ]);
             });
-
-        if ($request->expectsJson() || $request->ajax()) {
-            return response()->json([
-                'message' => $message->load(['sender', 'receipts', 'attachments.file', 'reactions.user']),
-                'success' => true,
-            ]);
-        }
-
-        return redirect()->route('auth.conversations.index', [
-            'conversation' => $data['conversation_id'],
-        ]);
     }
 
     public function markAsRead(Request $request)
@@ -102,25 +104,13 @@ class MessageController extends Controller
 
         abort_unless($conversation->users()->where('users.id', auth()->id())->exists(), 403);
 
-        $messageIds = MessageReceipt::query()
-            ->where('user_id', auth()->id())
-            ->whereNull('read_at')
-            ->whereHas('message', fn ($query) => $query->where('conversation_id', $data['conversation_id']))
-            ->pluck('message_id')
-            ->all();
-
-        MessageReceipt::query()
-            ->whereIn('message_id', $messageIds)
-            ->where('user_id', auth()->id())
-            ->update([
-                'delivered_at' => now(),
-                'read_at' => now(),
-            ]);
-
-        $this->markChatNotificationsAsRead($request, (int) $data['conversation_id']);
+        $validated = $request->validate(['through_message_id' => ['sometimes', 'integer', 'min:1']]);
+        $messageIds = $this->service->markRead(
+            $request->user(), $conversation, $validated['through_message_id'] ?? null
+        );
 
         if ($messageIds) {
-            broadcast(new MessageReceiptsUpdated($conversation, $messageIds))->toOthers();
+            $this->broadcastSafely(fn () => broadcast(new MessageReceiptsUpdated($conversation, $messageIds))->toOthers());
         }
 
         return response()->json(['success' => true]);
@@ -141,6 +131,11 @@ class MessageController extends Controller
     public function destroy(Message $message)
     {
         abort_unless($this->canAccessMessage($message, auth()->id()), 403);
+        if ($message->status === 'scheduled' || request()->boolean('scheduled_only')) {
+            $this->service->cancelScheduledMessage($message, auth()->id());
+
+            return response()->json(['success' => true]);
+        }
         abort_unless($message->sender_id === auth()->id() || auth()->user()->can('user.manage'), 403);
         abort_if(
             $message->receipts()->whereNotNull('read_at')->exists(),
@@ -185,6 +180,7 @@ class MessageController extends Controller
 
     public function react(Request $request, Message $message)
     {
+        abort_if($message->status === 'scheduled', 404, __('server.chat.message_unavailable'));
         abort_if($message->conversation->request_status !== 'accepted', 403);
         abort_unless($this->canAccessMessage($message, auth()->id()), 403);
 
@@ -206,7 +202,7 @@ class MessageController extends Controller
             );
         }
 
-        $message->load('reactions.user');
+        $message->load('reactions.user:id,name');
 
         $this->broadcastSafely(fn () => broadcast(new MessageReactionUpdated($message))->toOthers());
 
@@ -214,16 +210,6 @@ class MessageController extends Controller
             'success' => true,
             'reactions' => $message->reactions,
         ]);
-    }
-
-    private function markChatNotificationsAsRead(Request $request, int $conversationId): void
-    {
-        $request->user()
-            ->appNotifications()
-            ->where('type', 'chat.message')
-            ->where('read', false)
-            ->where('data->conversation_id', $conversationId)
-            ->update(['read' => true]);
     }
 
     private function broadcastSafely(callable $callback): void
@@ -246,6 +232,9 @@ class MessageController extends Controller
 
     private function canAccessMessage(Message $message, int $userId): bool
     {
+        if ($message->status === 'scheduled' && $message->sender_id !== $userId) {
+            return false;
+        }
         $conversation = $message->conversation;
 
         if (! $conversation->users()->where('users.id', $userId)->exists()) {

@@ -100,6 +100,8 @@ const openDialog = ({
         const previouslyFocused = document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
+        // A modal <dialog> makes the rest of the document inert, including body-level overlays.
+        const hostDialog = previouslyFocused?.closest('dialog[open]');
         let finished = false;
         const unlockBodyScroll = lockBodyScroll();
         const overlay = createElement(
@@ -216,6 +218,7 @@ const openDialog = ({
 
             finished = true;
             window.removeEventListener('keydown', onKeyDown);
+            hostDialog?.removeEventListener('close', cancel);
             closeActiveDialog = null;
             overlay.remove();
             unlockBodyScroll();
@@ -300,7 +303,8 @@ const openDialog = ({
         window.addEventListener('keydown', onKeyDown);
 
         closeActiveDialog = cancel;
-        document.body.appendChild(overlay);
+        hostDialog?.addEventListener('close', cancel);
+        (hostDialog || document.body).appendChild(overlay);
         updateSubmitState();
 
         window.setTimeout(() => {

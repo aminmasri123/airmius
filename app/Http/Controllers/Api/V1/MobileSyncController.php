@@ -15,6 +15,8 @@ class MobileSyncController extends Controller
 {
     public function __invoke(Request $request)
     {
+        // Sync returns a snapshot. Mutations must go to their own endpoints.
+        $request->validate(['action' => ['prohibited'], 'actions' => ['prohibited']]);
         $user = $request->user();
 
         return response()->json([
@@ -70,16 +72,21 @@ class MobileSyncController extends Controller
                 ->where('type', '!=', 'chat.message')
                 ->where('read', false)
                 ->count(),
-            'teams' => $user->teams()->count(),
-            'clubs' => $user->clubs()->count(),
-            'upcoming_events' => Event::query()
+            'teams' => $user->teams()->visibleTo($user)->count(),
+            'clubs' => $user->clubs()->where(fn ($clubs) => $clubs
+                ->where('clubs.owner_id', $user->id)
+                ->orWhereNull('club_user.membership_status')
+                ->orWhere('club_user.membership_status', 'active'))->count(),
+            'upcoming_events' => Event::query()->visibleTo($user)
                 ->where('status', 'scheduled')
                 ->where('start_time', '>=', now()->startOfDay())
                 ->where(function ($query) use ($user) {
                     $query->where('user_id', $user->id)
                         ->orWhereHas('participants', fn ($participants) => $participants->whereKey($user->id))
-                        ->orWhereHas('team.users', fn ($members) => $members->whereKey($user->id))
-                        ->orWhereHas('club.users', fn ($members) => $members->whereKey($user->id));
+                        ->orWhereHas('team', fn ($team) => $team->visibleTo($user)
+                            ->whereHas('users', fn ($members) => $members->whereKey($user->id)))
+                        ->orWhereHas('club.users', fn ($members) => $members->whereKey($user->id)
+                            ->where('club_user.membership_status', 'active'));
                 })
                 ->count(),
             'open_training_plans' => TrainingPlan::query()->releasedTo($user)

@@ -13,6 +13,7 @@ String editorialLabel(BuildContext context, String key) {
 }
 
 const _labels = <String, List<String>>{
+  'total': ['Gesamt', 'Total', 'Total', 'الإجمالي'],
   'imageWidth': [
     'Bildbreite (Pixel)',
     'Image width (pixels)',

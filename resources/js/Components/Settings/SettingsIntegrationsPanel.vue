@@ -67,7 +67,7 @@ watch(
                         >
                             {{ settingsText('integrations.connected', 'Verbunden') }}
                         </span>
-                        <a v-else :href="route('social-auth.redirect', 'google')" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">
+                        <a v-else :href="route('social-auth.redirect', { provider: 'google', link: 1 })" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">
                             {{ settingsText('integrations.connect', 'Verbinden') }}
                         </a>
                     </div>
@@ -90,7 +90,7 @@ watch(
                         >
                             {{ settingsText('integrations.connected', 'Verbunden') }}
                         </span>
-                        <a v-else :href="route('social-auth.redirect', 'microsoft')" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">
+                        <a v-else :href="route('social-auth.redirect', { provider: 'microsoft', link: 1 })" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">
                             {{ settingsText('integrations.connect', 'Verbinden') }}
                         </a>
                     </div>

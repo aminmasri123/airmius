@@ -22,6 +22,8 @@ const editingClubId = ref(null)
 const actionNotice = ref(null)
 const clubModalNotice = ref(null)
 const deleteTarget = ref(null)
+const deleting = ref(false)
+const deleteError = ref('')
 const deleteConfirmation = ref('')
 const deleteReason = ref('')
 const errors = computed(() => page.props.errors || {})
@@ -315,6 +317,8 @@ const decrementInvitationLimit = (club, amount = 1) => {
 }
 
 const openDeleteModal = (target) => {
+    if (deleting.value) return
+    deleteError.value = ''
     deleteTarget.value = target
     deleteConfirmation.value = ''
     deleteReason.value = ''
@@ -355,10 +359,12 @@ const {
 })
 
 const confirmDelete = () => {
-    if (!deleteTarget.value || deleteConfirmation.value !== (deleteTarget.value.confirmText || 'delete')) return
+    if (deleting.value || !deleteTarget.value || deleteConfirmation.value !== (deleteTarget.value.confirmText || 'delete')) return
 
     const target = deleteTarget.value
     actionNotice.value = null
+    deleting.value = true
+    deleteError.value = ''
 
     router.delete(route(target.route, target.params), {
         data: { ...(target.requiresReason ? { reason: deleteReason.value } : {}), confirmation: deleteConfirmation.value },
@@ -367,7 +373,12 @@ const confirmDelete = () => {
             setActionNotice('success', target.successMessage)
             closeDeleteModal()
         },
-        onError: (errors) => setActionNotice('error', errors.club || errors.confirmation || errors.team || errors.user || target.errorMessage),
+        onError: (errors) => {
+            const message = errors.club || errors.confirmation || errors.team || errors.user || errors.reason || target.errorMessage
+            if (deleteTarget.value === target) deleteError.value = message
+            else setActionNotice('error', message)
+        },
+        onFinish: () => { deleting.value = false },
     })
 }
 
@@ -497,8 +508,10 @@ const acceptInvitation = (invitation) => {
 
     router.post(route('auth.team-invitations.accept', invitation.id), {}, {
         preserveScroll: true,
+        headers: { 'X-Locale': locale.value },
         onSuccess: () => setActionNotice('success', tx('messages.invitation_accepted', 'Team-Einladung wurde angenommen.')),
-        onError: () => setActionNotice('error', tx('messages.invitation_accept_error', 'Team-Einladung konnte nicht angenommen werden.')),
+        onError: (errors) => setActionNotice('error', errors.team || errors.general || errors.message
+            || tx('messages.invitation_accept_error', 'Team-Einladung konnte nicht angenommen werden.')),
     })
 }
 
@@ -771,6 +784,8 @@ const deleteTeam = (team) => {
         clubModalNotice,
         deleteTarget,
         deleteConfirmation,
+        deleting,
+        deleteError,
         deleteReason,
         errors,
         clubCreateStep,

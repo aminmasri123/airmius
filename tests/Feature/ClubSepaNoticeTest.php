@@ -463,6 +463,14 @@ class ClubSepaNoticeTest extends TestCase
         $notice = $notice->fresh();
         $this->assertSame('bounced', $notice->provider_status);
         $this->assertSame('HardBounce', $notice->bounce_type);
+        $this->getJson($this->base())->assertOk()
+            ->assertJsonPath('data.data.0.notices.0.provider_status', 'bounced')
+            ->assertJsonPath('data.data.0.notices.0.status', 'sent');
+        $this->assertDatabaseCount('mail_deliveries', 1);
+        $this->assertDatabaseCount('club_sepa_batches', 1);
+        $this->assertDatabaseCount('club_sepa_batch_items', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertSame(8000, $this->invoice->fresh()->outstandingCents());
         $this->assertSame('notified', $this->batch->fresh()->status);
         $stored = DB::table('club_sepa_notice_provider_events')->where('event_type', 'bounce')->value('metadata');
         $this->assertStringNotContainsString($this->member->email, $stored);

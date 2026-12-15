@@ -224,7 +224,25 @@ class MarketplaceProduct extends Model
             return $query->get()->sum(fn ($inventory) => $inventory->availableQuantity());
         }
 
-        return max(0, (int) $this->stock_quantity);
+        return $this->availableDirectStock();
+    }
+
+    public function availableDirectStock(bool $forUpdate = false): int
+    {
+        if (! $this->manages_stock) {
+            return PHP_INT_MAX;
+        }
+
+        $variant = $this->getAttribute('selected_variant_key');
+        $held = CommerceOrderItem::query()
+            ->where('orderable_type', self::class)->where('orderable_id', $this->id)
+            ->whereNull('marketplace_product_inventory_id')->where('stock_reserved', true)
+            ->when($variant !== null, fn ($query) => $query->where('variant_key', $variant));
+        $quantity = $forUpdate
+            ? $held->lockForUpdate()->get(['quantity'])->sum('quantity')
+            : $held->sum('quantity');
+
+        return max(0, (int) $this->stock_quantity - $quantity);
     }
 
     public function isAvailableForCountry(?string $country = null): bool

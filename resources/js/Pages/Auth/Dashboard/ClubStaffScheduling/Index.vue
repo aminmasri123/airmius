@@ -1,8 +1,10 @@
 <script setup>
+import { resolveWorkspaceClubId } from '@/support/clubWorkspace'
+import { useClubSwitch } from '@/composables/useClubSwitch'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
-import { Head } from '@inertiajs/vue3'
-import { computed, ref, watch } from 'vue'
+import { Head, usePage } from '@inertiajs/vue3'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 defineOptions({ layout: AppLayout })
@@ -13,10 +15,15 @@ const props = defineProps({
 })
 const { t, locale } = useI18n()
 const query = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)
-const requestedClubId = Number(query.get('club_id') || 0)
-const selectedClubId = ref(props.clubs.some((club) => Number(club.id) === requestedClubId) ? requestedClubId : (props.clubs[0]?.id || null))
+const page = usePage()
+const { changeClub, switching, chooseClub } = useClubSwitch()
+const requestedClubId = Number(query.get('club_id'))
+const shiftMonth = query.get('shift_month')
+const focusId = ref(/^\d{4}-(0[1-9]|1[0-2])$/.test(shiftMonth) ? Number(query.get('shift_id')) : 0)
+const selectedClubId = ref(resolveWorkspaceClubId(props.clubs, query, page.props.workspaceContext))
 const selectedClub = computed(() => props.clubs.find((club) => Number(club.id) === Number(selectedClubId.value)) || null)
-const planner = ref({ assignments: [], members: [], audience_people: [], external_members: [], teams: [], events: [], change_requests: [], can_manage: false, current_user_id: null })
+const emptyPlanner = () => ({ assignments: [], members: [], audience_people: [], external_members: [], teams: [], events: [], change_requests: [], can_manage: false, current_user_id: null })
+const planner = ref(emptyPlanner())
 const loading = ref(false)
 const saving = ref('')
 const errorMessage = ref('')
@@ -69,26 +76,41 @@ const formatDate = (value) => new Intl.DateTimeFormat(locale.value, { dateStyle:
 const formatDateTime = (value) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 const formatTime = (value) => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }).format(new Date(value))
 
+let plannerRequest = 0
 const loadPlanner = async () => {
-    if (!selectedClub.value || loading.value) return
+    const request = ++plannerRequest
+    if (!selectedClub.value) {
+        loading.value = false
+        return false
+    }
     loading.value = true
     errorMessage.value = ''
     try {
         const from = new Date(); from.setHours(0, 0, 0, 0)
         const to = new Date(from); to.setFullYear(to.getFullYear() + 1)
+        if (focusId.value) {
+            from.setTime(Date.parse(shiftMonth + '-01T00:00:00Z') - 86400000)
+            to.setTime(from.getTime() + 33 * 86400000)
+        }
         const response = await window.axios.get(api(), { params: { from: from.toISOString(), to: to.toISOString() }, headers: { Accept: 'application/json' } })
+        if (request !== plannerRequest) return false
         planner.value = response.data.data
+        return true
     } catch (error) {
+        if (request !== plannerRequest) return false
+        planner.value = emptyPlanner()
         showError(error, t('Die Einsatzplanung konnte nicht geladen werden.'))
+        return false
     } finally {
-        loading.value = false
+        if (request === plannerRequest) loading.value = false
     }
 }
 
 const groups = computed(() => {
     const grouped = new Map()
     for (const item of planner.value.assignments || []) {
-        const key = item.shift_key || `${item.role}-${item.starts_at}-${item.ends_at}`
+        if (['cancelled', 'declined'].includes(item.status)) continue
+        const key = item.shift_key || JSON.stringify([item.role, item.starts_at, item.ends_at, item.team_id, item.event_id])
         if (!grouped.has(key)) grouped.set(key, [])
         grouped.get(key).push(item)
     }
@@ -117,6 +139,7 @@ const groups = computed(() => {
 const sections = computed(() => {
     const result = new Map()
     for (const group of groups.value) {
+        if (focusId.value && !group.items.some(row => row.id === focusId.value)) continue
         const date = group.first.starts_at.slice(0, 10)
         const event = group.first.event_title || t('Ohne Veranstaltung')
         const key = `${date}-${event}`
@@ -144,6 +167,7 @@ const openCreate = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 const selectCreateClub = (clubId) => {
+    if (loading.value || saving.value || switching.value) return
     const id = Number(clubId)
     if (!id || id === Number(selectedClubId.value)) return
     reopenCreateAfterClubSwitch.value = true
@@ -258,14 +282,31 @@ const respond = async (request, decision) => {
 }
 const ownAssignment = (group) => group.items.find((item) => Number(item.user_id) === Number(planner.value.current_user_id) && ['confirmed', 'planned', 'waitlisted', 'swap_requested'].includes(item.status))
 
-watch(selectedClubId, async () => {
-    planner.value = { assignments: [], members: [], audience_people: [], external_members: [], teams: [], events: [], change_requests: [], can_manage: false, current_user_id: null }
+const serving = group => group.items.find(row => planner.value.current_user_id &&
+    (row.serving_user_id ?? row.user_id) === planner.value.current_user_id &&
+    ['planned', 'confirmed', 'swap_requested'].includes(row.status))
+const showAllShifts = () => {
+    focusId.value = 0
+    loadPlanner()
+}
+const restorePlanner = event => {
+    if (event.persisted) loadPlanner()
+}
+onMounted(() => window.addEventListener('pageshow', restorePlanner))
+onUnmounted(() => window.removeEventListener('pageshow', restorePlanner))
+watch(selectedClubId, async (_, previous) => {
+    if (previous !== undefined || selectedClubId.value !== requestedClubId) focusId.value = 0
+    const reopen = reopenCreateAfterClubSwitch.value
+    reopenCreateAfterClubSwitch.value = false
+    commentDrafts.value = {}
+    externalSelections.value = {}
+    alternativeSelections.value = {}
+    successMessage.value = ''
+    errorMessage.value = ''
+    planner.value = emptyPlanner()
     resetForm()
-    await loadPlanner()
-    if (reopenCreateAfterClubSwitch.value && planner.value.can_manage) {
-        reopenCreateAfterClubSwitch.value = false
-        openCreate()
-    }
+    if (!await loadPlanner()) return
+    if (reopen && planner.value.can_manage) openCreate()
 }, { immediate: true })
 </script>
 
@@ -283,7 +324,7 @@ watch(selectedClubId, async () => {
                 </div>
                 <div class="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
                     <label class="min-w-64 text-xs font-semibold uppercase text-secondary">{{ t('Verein') }}
-                        <select v-model="selectedClubId" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-semibold text-primary"><option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option></select>
+                        <select :value="selectedClubId" @change="changeClub($event, selectedClubId)" :disabled="switching || Boolean(saving)" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-semibold text-primary"><option v-if="!selectedClub" :value="null" disabled>{{ chooseClub }}</option><option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option></select>
                     </label>
                     <button v-if="planner.can_manage" type="button" class="mt-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-buttonPrimary px-4 text-sm font-bold text-buttonTextPrimary" @click="openCreate"><i class="las la-plus"></i>{{ t('Einsatz anlegen') }}</button>
                 </div>
@@ -319,7 +360,7 @@ watch(selectedClubId, async () => {
             <div class="mt-6 border-t border-border pt-5"><h3 class="font-bold text-primary">{{ t('Sichtbarkeit und Information') }}</h3><div class="mt-3 flex flex-wrap gap-2"><button v-for="scope in [{ id: 'club', label: t('Ganzer Verein') }, { id: 'teams', label: t('Teams') }, { id: 'people', label: t('Bestimmte Personen') }]" :key="scope.id" type="button" class="rounded-lg border px-3 py-2 text-sm font-bold" :class="form.visibility_scope === scope.id ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border text-secondary'" @click="form.visibility_scope = scope.id">{{ scope.label }}</button></div>
                 <div v-if="form.visibility_scope === 'club'" class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     <label v-for="club in managedClubs" :key="club.id" class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm" :class="Number(selectedClubId) === Number(club.id) ? 'border-buttonPrimary bg-buttonPrimary/10 text-primary' : 'border-border text-primary'">
-                        <input type="radio" name="shift-club" class="mt-1" :checked="Number(selectedClubId) === Number(club.id)" @change="selectCreateClub(club.id)">
+                        <input type="radio" name="shift-club" :disabled="loading || switching || Boolean(saving)" class="mt-1" :checked="Number(selectedClubId) === Number(club.id)" @change="selectCreateClub(club.id)">
                         <span><strong class="block">{{ club.name }}</strong><span v-if="Number(selectedClubId) === Number(club.id)" class="text-xs text-secondary">{{ t('Aktuell geöffneter Verein') }}</span></span>
                     </label>
                 </div>
@@ -332,8 +373,9 @@ watch(selectedClubId, async () => {
 
         <section v-if="pendingRequests.length" class="surface-card border border-buttonPrimary/40 p-5"><h2 class="text-lg font-bold text-primary">{{ t('Offene Alternativangebote') }}</h2><div class="mt-3 divide-y divide-border"><article v-for="request in pendingRequests" :key="request.id" class="py-4 first:pt-0 last:pb-0"><p class="font-bold text-primary">{{ request.assignment_role }}</p><p class="mt-1 text-sm text-secondary">{{ formatDateTime(request.assignment_starts_at) }}<template v-if="request.note"> · {{ request.note }}</template></p><div class="mt-3 flex gap-2"><button type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary" :disabled="Boolean(saving)" @click="respond(request, 'accept')">{{ t('Annehmen') }}</button><button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-bold text-primary" :disabled="Boolean(saving)" @click="respond(request, 'decline')">{{ t('Ablehnen') }}</button></div></article></div></section>
 
+        <button v-if="focusId" class="underline" type="button" @click="showAllShifts">{{ t('Alle Einsätze') }}</button>
         <p v-if="loading" class="surface-card p-8 text-center text-sm text-secondary" role="status">{{ t('Einsatzplanung wird geladen …') }}</p>
-        <section v-else-if="!sections.length" class="surface-card p-10 text-center"><i class="las la-hands-helping text-4xl text-readable-accent"></i><h2 class="mt-3 text-lg font-bold text-primary">{{ t('Noch keine kommenden Einsätze') }}</h2><p class="mt-1 text-sm text-secondary">{{ planner.can_manage ? t('Lege den ersten Einsatz an und informiere den passenden Personenkreis.') : t('Für dich sind aktuell keine Einsätze sichtbar.') }}</p></section>
+        <section v-else-if="!sections.length && !errorMessage" class="surface-card p-10 text-center"><i class="las la-hands-helping text-4xl text-readable-accent"></i><h2 class="mt-3 text-lg font-bold text-primary">{{ t('Noch keine kommenden Einsätze') }}</h2><p class="mt-1 text-sm text-secondary">{{ planner.can_manage ? t('Lege den ersten Einsatz an und informiere den passenden Personenkreis.') : t('Für dich sind aktuell keine Einsätze sichtbar.') }}</p></section>
 
         <section v-for="section in sections" v-else :key="section.key" class="space-y-3">
             <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2"><h2 class="text-lg font-bold text-primary"><i class="las la-calendar-day mr-2 text-readable-accent"></i>{{ section.event }}</h2><p class="text-sm font-semibold text-secondary">{{ formatDate(`${section.date}T00:00:00`) }}</p></div>
@@ -341,7 +383,11 @@ watch(selectedClubId, async () => {
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><h3 class="text-lg font-bold text-primary">{{ group.first.role }}</h3><span class="rounded-full border border-border px-2.5 py-1 text-xs font-bold text-secondary">{{ group.occupied }}/{{ group.capacity }} {{ t('besetzt') }}</span><span v-if="group.waitlisted.length" class="rounded-full border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-bold text-readable-amber">{{ group.waitlisted.length }} {{ t('wartend') }}</span></div><p class="mt-1 text-sm text-secondary">{{ formatTime(group.first.starts_at) }}–{{ formatTime(group.first.ends_at) }}<template v-if="group.first.location"> · {{ group.first.location }}</template></p><p v-if="group.first.note" class="mt-3 whitespace-pre-wrap text-sm leading-6 text-primary">{{ group.first.note }}</p></div><div v-if="group.canEdit" class="flex shrink-0 gap-2"><button type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-bold text-primary" @click="editGroup(group)"><i class="las la-pen mr-1"></i>{{ t('Bearbeiten') }}</button><button type="button" class="rounded-lg border border-error/40 px-3 py-2 text-sm font-bold text-readable-red" :disabled="Boolean(saving)" @click="deleteGroup(group)"><i class="las la-trash mr-1"></i>{{ t('Löschen') }}</button></div></div>
                 <div v-if="group.first.instructions || group.first.requirements || group.first.contact_name" class="mt-4 grid gap-3 border-y border-border py-4 md:grid-cols-3"><div v-if="group.first.instructions"><p class="text-xs font-bold uppercase text-secondary">{{ t('Aufgaben') }}</p><p class="mt-1 whitespace-pre-wrap text-sm text-primary">{{ group.first.instructions }}</p></div><div v-if="group.first.requirements"><p class="text-xs font-bold uppercase text-secondary">{{ t('Zu beachten') }}</p><p class="mt-1 whitespace-pre-wrap text-sm text-primary">{{ group.first.requirements }}</p></div><div v-if="group.first.contact_name"><p class="text-xs font-bold uppercase text-secondary">{{ t('Kontakt') }}</p><p class="mt-1 text-sm text-primary">{{ group.first.contact_name }}<template v-if="group.first.contact_details"> · {{ group.first.contact_details }}</template></p></div></div>
                 <div class="mt-4 grid gap-5 xl:grid-cols-[1fr_0.9fr]"><div><h4 class="text-sm font-bold text-primary">{{ t('Besetzung') }}</h4><div class="mt-2 flex flex-wrap gap-2"><span v-for="assignment in group.confirmed" :key="assignment.id" class="rounded-lg bg-inputBg px-3 py-2 text-sm text-primary"><i class="las la-user mr-1"></i>{{ assignment.user_name }}</span><span v-for="assignment in group.external" :key="assignment.id" class="rounded-lg bg-inputBg px-3 py-2 text-sm text-primary"><i class="las la-user-tag mr-1"></i>{{ assignment.external_member_name }} · {{ t('extern') }}</span><span v-if="!group.occupied" class="text-sm text-secondary">{{ t('Noch niemand eingetragen.') }}</span></div>
-                    <div class="mt-3 flex flex-wrap gap-2"><template v-if="ownAssignment(group)"><button type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-bold text-primary" :disabled="Boolean(saving)" @click="leaveAssignment(ownAssignment(group))">{{ ownAssignment(group).status === 'waitlisted' ? t('Warteliste verlassen') : t('Abmelden') }}</button></template><button v-else type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary" :disabled="Boolean(saving)" @click="joinGroup(group)">{{ group.open.length ? t('Anmelden') : t('Auf Warteliste') }}</button></div>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <a v-if="serving(group)" class="font-semibold underline" :href="route('auth.family-calendar.index', { shift_month: serving(group).calendar_month, shift_id: serving(group).id })">{{ t('Familienkalender') }}</a>
+                        <span v-if="serving(group) && !ownAssignment(group)">{{ t('Vertretung') }}</span>
+                        <template v-else-if="ownAssignment(group)">
+                            <span v-if="!serving(group) && ownAssignment(group).status !== 'waitlisted'">{{ t('Vertretung bestätigt') }}</span><button type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-bold text-primary" :disabled="Boolean(saving)" @click="leaveAssignment(ownAssignment(group))">{{ ownAssignment(group).status === 'waitlisted' ? t('Warteliste verlassen') : t('Abmelden') }}</button></template><span v-else-if="Date.parse(group.first.signup_deadline) <= Date.now()" class="text-sm text-secondary">{{ t('Die Anmeldefrist ist abgelaufen.') }}</span><button v-else type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary" :disabled="Boolean(saving)" @click="joinGroup(group)">{{ group.open.length ? t('Anmelden') : t('Auf Warteliste') }}</button></div>
                     <div v-if="group.canEdit && group.open.length && planner.external_members.length" class="mt-4 flex flex-col gap-2 sm:flex-row"><select v-model="externalSelections[group.key]" class="min-w-0 flex-1 rounded-lg border-border bg-inputBg text-sm text-primary"><option value="">{{ t('Externes Mitglied auswählen') }}</option><option v-for="member in planner.external_members" :key="member.id" :value="member.id">{{ member.name }}</option></select><button type="button" class="rounded-lg border border-border px-3 py-2 text-sm font-bold text-primary" :disabled="!externalSelections[group.key] || Boolean(saving)" @click="assignExternal(group)">{{ t('Manuell eintragen') }}</button></div>
                     <div v-if="group.canEdit && group.waitlisted.length" class="mt-5 border-t border-border pt-4"><h4 class="text-sm font-bold text-primary">{{ t('Warteliste und Alternativen') }}</h4><div v-for="person in group.waitlisted" :key="person.id" class="mt-3 grid gap-2 rounded-lg bg-inputBg p-3 md:grid-cols-[1fr_minmax(14rem,0.9fr)_auto] md:items-center"><span class="text-sm font-semibold text-primary">{{ person.user_name }}</span><select v-model="alternativeSelections[person.id]" class="rounded-lg border-border bg-card text-sm text-primary"><option value="">{{ t('Alternative wählen') }}</option><option v-for="candidate in alternativeGroups(group)" :key="candidate.key" :value="candidate.key">{{ candidate.first.role }} · {{ candidate.open.length }} {{ t('frei') }}</option></select><button type="button" class="rounded-lg border border-buttonPrimary/50 px-3 py-2 text-sm font-bold text-readable-accent" :disabled="!alternativeSelections[person.id] || Boolean(saving)" @click="offerAlternative(group, person)">{{ t('Vorschlagen') }}</button></div></div>
                 </div><div><h4 class="text-sm font-bold text-primary">{{ t('Fragen & Antworten') }}</h4><div v-if="group.comments.length" class="mt-2 max-h-56 space-y-2 overflow-y-auto"><div v-for="comment in group.comments" :key="comment.id" class="rounded-lg bg-inputBg p-3"><div class="flex justify-between gap-3 text-xs text-secondary"><strong class="text-primary">{{ comment.user?.name }}</strong><span>{{ formatDateTime(comment.created_at) }}</span></div><p class="mt-1 whitespace-pre-wrap text-sm text-primary">{{ comment.message }}</p></div></div><p v-else class="mt-2 text-sm text-secondary">{{ t('Noch keine Fragen oder Antworten.') }}</p><form class="mt-3 flex flex-col gap-2 sm:flex-row" @submit.prevent="addComment(group)"><textarea v-model="commentDrafts[group.key]" rows="2" maxlength="2000" required class="min-w-0 flex-1 rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('Frage stellen oder Information ergänzen …')"></textarea><button class="rounded-lg border border-border px-4 py-2 text-sm font-bold text-primary" :disabled="Boolean(saving)">{{ t('Senden') }}</button></form></div></div>

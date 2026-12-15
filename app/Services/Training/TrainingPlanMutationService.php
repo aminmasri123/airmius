@@ -59,7 +59,7 @@ class TrainingPlanMutationService
                 ],
             ]);
 
-            $plan->assignments()->delete();
+            $plan->clearAssignmentsForReplacement();
             $this->syncAssignments($plan, $data, $userIds);
         });
 

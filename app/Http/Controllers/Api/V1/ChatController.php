@@ -8,6 +8,7 @@ use App\Events\MessageReactionUpdated;
 use App\Events\MessageReceiptsUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\ConversationController as WebConversationController;
+use App\Http\Resources\Api\V1\ChatUserResource;
 use App\Http\Resources\Api\V1\ConversationResource;
 use App\Http\Resources\Api\V1\MessageResource;
 use App\Models\Conversation;
@@ -18,9 +19,9 @@ use App\Models\MessageReaction;
 use App\Models\MessageReceipt;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\ApiUserPayloadLoader;
 use App\Services\ChatLatestMessageLoader;
 use App\Services\ChatService;
+use App\Services\ChatTypingPresence;
 use App\Services\ModerationService;
 use App\Support\AppNotification;
 use App\Support\GuardianConsentState;
@@ -34,6 +35,10 @@ use Illuminate\Support\Facades\Storage;
 
 class ChatController extends Controller
 {
+    private const MESSAGE_RELATIONS = [
+        'sender:'.ChatUserResource::COLUMNS, 'receipts', 'attachments.file', 'reactions.user:'.ChatUserResource::COLUMNS,
+    ];
+
     public function __construct(
         private readonly ChatService $chatService,
         private readonly ModerationService $moderation,
@@ -46,25 +51,40 @@ class ChatController extends Controller
 
         $request->validate([
             'team_id' => ['nullable', 'integer', 'exists:teams,id'],
+            'inbox_filter' => ['sometimes', 'in:all,requests,unread,direct,team,group,event'],
         ]);
 
         $userId = $request->user()->id;
+        $filter = $request->query('inbox_filter');
+        $unread = fn ($messages) => $messages->unreadInChat($userId);
+        $lastVisible = Message::query()
+            ->selectRaw('MAX(messages.created_at)')
+            ->whereColumn('messages.conversation_id', 'conversations.id')
+            ->visibleInChat($userId)
+            ->toBase();
         $conversationsQuery = $request->user()
             ->conversations()
             ->visibleToUser($userId)
-            ->with(['users', 'team', 'owner'])
+            ->with(['users:'.ChatUserResource::COLUMNS, 'team:id,name,club_id', 'owner:'.ChatUserResource::COLUMNS])
             ->withCount([
-                'messages',
-                'messages as unread_messages_count' => fn ($query) => $query
-                    ->visibleSinceGroupJoin($userId)
-                    ->whereHas('receipts', fn ($receipts) => $receipts
-                        ->where('user_id', $userId)
-                        ->whereNull('read_at')),
+                'messages' => fn ($query) => $query->visibleInChat($userId),
+                'messages as unread_messages_count' => $unread,
             ])
-            ->orderByRaw('CASE WHEN conversation_users.muted_until > ? AND conversation_users.mute_sort_at IS NOT NULL THEN conversation_users.mute_sort_at ELSE COALESCE((SELECT MAX(messages.created_at) FROM messages WHERE messages.conversation_id = conversations.id AND messages.status != ?), conversations.created_at) END DESC', [now(), 'scheduled'])
+            ->orderByRaw(
+                'CASE WHEN conversation_users.muted_until > ? AND conversation_users.mute_sort_at IS NOT NULL '
+                .'THEN conversation_users.mute_sort_at ELSE COALESCE(('.$lastVisible->toSql().'), conversations.created_at) END DESC',
+                [now(), ...$lastVisible->getBindings()]
+            )
             ->orderByDesc('conversations.id');
 
-        if ($request->has('requests')) {
+        if ($filter !== null) {
+            $conversationsQuery->where('request_status', $filter === 'requests' ? '!=' : '=', 'accepted');
+            if ($filter === 'unread') {
+                $conversationsQuery->whereHas('messages', $unread);
+            } elseif (in_array($filter, ['direct', 'team', 'group', 'event'], true)) {
+                $conversationsQuery->where('conversations.type', $filter);
+            }
+        } elseif ($request->has('requests')) {
             $conversationsQuery->where('request_status', $request->boolean('requests') ? '!=' : '=', 'accepted');
         }
         if ($request->filled('team_id')) {
@@ -78,31 +98,49 @@ class ChatController extends Controller
         $this->latestMessageLoader->attach(
             $conversations->getCollection(),
             (int) $request->user()->id,
-            ['sender', 'receipts', 'attachments.file', 'reactions.user'],
+            self::MESSAGE_RELATIONS,
         );
-
-        $users = $conversations->getCollection()->flatMap(function ($conversation) {
-            $latest = $conversation->latestVisibleMessage;
-
-            return $conversation->users
-                ->concat([$conversation->owner, $latest?->sender])
-                ->concat($latest?->reactions->pluck('user') ?? []);
-        })->filter();
-        app(ApiUserPayloadLoader::class)->load($users);
 
         return ResourceReadCache::render(
             $request,
             fn () => ConversationResource::collection($conversations)->additional([
                 'meta' => [
-                    'request_count' => $request->user()->conversations()->visibleToUser($userId)->where('request_status', 'pending')->count(),
-                    'unread_count' => MessageReceipt::where('user_id', $userId)->whereNull('read_at')
-                        ->whereHas('message', fn ($query) => $query->visibleSinceGroupJoin($userId)
-                            ->whereHas('conversation', fn ($conversations) => $conversations->visibleToUser($userId)->whereHas('users', fn ($users) => $users->where('users.id', $userId)))
-                            ->where('status', '!=', 'scheduled')->where('moderation_status', '!=', 'removed')
-                            ->whereDoesntHave('hides', fn ($hides) => $hides->where('user_id', $userId)))->count(),
+                    ...($filter !== null
+                        ? $this->inboxCounts($request, $unread)
+                        : ['request_count' => $request->user()->conversations()->visibleToUser($userId)->where('request_status', 'pending')->count()]),
+                    'unread_count' => MessageReceipt::visibleUnreadFor($userId)->count(),
                 ],
             ])->toResponse($request),
         );
+    }
+
+    private function inboxCounts(Request $request, \Closure $unread): array
+    {
+        // Count conversations for the tabs, independently of message totals and pagination.
+        $visible = Conversation::query()->visibleToUser($request->user()->id)
+            ->when($request->filled('team_id'), fn ($query) => $query->where('team_id', $request->integer('team_id')))
+            ->select(['type', 'request_status'])
+            ->withExists(['messages as has_unread' => $unread]);
+        $groups = DB::query()->fromSub($visible, 'inbox')
+            ->select(['type', 'request_status'])
+            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN has_unread THEN 1 ELSE 0 END) as unread')
+            ->groupBy('type', 'request_status')->get();
+        $counts = array_fill_keys(['all', 'requests', 'unread', 'direct', 'group', 'team', 'event'], 0);
+        $pending = 0;
+        foreach ($groups as $group) {
+            if ($group->request_status !== 'accepted') {
+                $counts['requests'] += (int) $group->total;
+                if ($group->request_status === 'pending') {
+                    $pending += (int) $group->total;
+                }
+                continue;
+            }
+            $counts['all'] += (int) $group->total;
+            $counts[$group->type] += (int) $group->total;
+            $counts['unread'] += (int) $group->unread;
+        }
+
+        return ['request_count' => $pending, 'filter_counts' => $counts];
     }
 
     public function invitations(Request $request)
@@ -112,7 +150,7 @@ class ChatController extends Controller
             ->where('status', 'pending')
             ->with([
                 'inviter:id,name',
-                'conversation' => fn ($query) => $query->with(['users:id,name', 'owner:id,name']),
+                'conversation' => fn ($query) => $query->withCount('users'),
             ])
             ->latest('id')
             ->get()
@@ -128,7 +166,7 @@ class ChatController extends Controller
                     'id' => $invitation->conversation->id,
                     'name' => $invitation->conversation->name,
                     'description' => $invitation->conversation->description,
-                    'members_count' => $invitation->conversation->users->count(),
+                    'members_count' => $invitation->conversation->users_count,
                 ] : null,
             ])
             ->values();
@@ -144,7 +182,7 @@ class ChatController extends Controller
         $this->authorizeParticipant($conversation, $request);
 
         return new ConversationResource(
-            $conversation->loadMissing(['users', 'team', 'owner'])->loadCount('messages')
+            $this->conversationPayload($conversation, $request)
         );
     }
 
@@ -239,7 +277,7 @@ class ChatController extends Controller
         });
 
         return (new ConversationResource(
-            $conversation->fresh()->loadMissing(['users', 'team', 'owner'])->loadCount('messages')
+            $this->conversationPayload($conversation->fresh(), $request)
         ))->response()->setStatusCode(201);
     }
 
@@ -251,50 +289,47 @@ class ChatController extends Controller
         if ($request->has('after_id')) {
             $data = $request->validate(['after_id' => ['required', 'integer', 'min:0']]);
             $messages = $conversation->messages()
-                ->visibleSinceGroupJoin((int) $request->user()->id)
-                ->where('moderation_status', '!=', 'removed')
-                ->where('status', '!=', 'scheduled')
-                ->whereDoesntHave('hides', fn ($query) => $query->where('user_id', $request->user()->id))
+                ->visibleInChat((int) $request->user()->id)
                 ->where('id', '>', $data['after_id'])
-                ->with(['sender', 'receipts', 'attachments.file', 'reactions.user'])
+                ->with(self::MESSAGE_RELATIONS)
                 ->orderBy('id')->limit(100)->get();
 
             // Receipt metadata keeps outgoing ticks current without resending message bodies.
             $outgoing = $conversation->messages()->where('sender_id', $request->user()->id)
-                ->where('status', '!=', 'scheduled')->where('id', '<=', $data['after_id'])
+                ->visibleInChat((int) $request->user()->id)->where('id', '<=', $data['after_id'])
                 ->latest('id')->limit(100)->with('receipts')->get();
 
-            return MessageResource::collection($messages)->additional(['chat' => [
-                'typing_users' => $this->typingUsers($conversation, $request),
+            return ResourceReadCache::render($request, fn () => MessageResource::collection($messages)->additional(['chat' => [
+                'typing_users' => ChatTypingPresence::others($conversation, (int) $request->user()->id),
                 'delivery_updates' => $outgoing->map(fn ($message) => [
                     'id' => $message->id, 'delivery_status' => $message->delivery_status,
                 ])->values(),
-            ]]);
+            ]])->toResponse($request));
         }
 
         $messages = $conversation->messages()
-            ->visibleSinceGroupJoin((int) $request->user()->id)
-            ->where('moderation_status', '!=', 'removed')
-            ->where('status', '!=', 'scheduled')
-            ->whereDoesntHave('hides', fn ($query) => $query->where('user_id', $request->user()->id))
-            ->with(['sender', 'receipts', 'attachments.file', 'reactions.user'])
+            ->visibleInChat((int) $request->user()->id)
+            ->with(self::MESSAGE_RELATIONS)
             ->latest()
+            ->latest('id')
             ->paginate($this->perPage($request));
 
         $scheduledMessages = $conversation->messages()
+            ->where('moderation_status', '!=', 'removed')
+            ->when($this->groupJoinedAt($conversation, $request), fn ($query, $joined) => $query->where('created_at', '>=', $joined))
             ->where('sender_id', $request->user()->id)
             ->where('status', 'scheduled')
             ->whereNotNull('scheduled_at')
-            ->with(['sender', 'receipts', 'attachments.file', 'reactions.user'])
+            ->with(self::MESSAGE_RELATIONS)
             ->orderBy('scheduled_at')
             ->get();
 
-        return MessageResource::collection($messages)->additional([
+        return ResourceReadCache::render($request, fn () => MessageResource::collection($messages)->additional([
             'chat' => [
-                'typing_users' => $this->typingUsers($conversation, $request),
+                'typing_users' => ChatTypingPresence::others($conversation, (int) $request->user()->id),
                 'scheduled_messages' => MessageResource::collection($scheduledMessages),
             ],
-        ]);
+        ])->toResponse($request));
     }
 
     /**
@@ -313,13 +348,7 @@ class ChatController extends Controller
         );
 
         return new MessageResource(
-            $message->loadMissing([
-                'sender',
-                'conversation',
-                'receipts',
-                'attachments.file',
-                'reactions.user',
-            ])
+            $message->loadMissing([...self::MESSAGE_RELATIONS, 'conversation'])
         );
     }
 
@@ -330,6 +359,7 @@ class ChatController extends Controller
         abort_unless($conversation->canSendMessages((int) $request->user()->id), 403, __('server.chat.posting_restricted'));
 
         $data = $request->validate([
+            'client_id' => ['nullable', 'string', 'regex:/^[0-9a-f]{32}$/D'],
             'message' => ['nullable', 'required_without:attachments', 'string', 'max:4000'],
             'attachments' => ['nullable', 'array', 'max:5'],
             'attachments.*' => ['file', 'max:10240'],
@@ -343,13 +373,18 @@ class ChatController extends Controller
             abort_unless($recipient?->allowsDirectMessagesFrom($request->user()), 403, __('server.chat.direct_messages_forbidden'));
         }
 
-        $message = $this->chatService->sendMessage(
-            $request->user(),
-            $conversation->id,
-            $data['message'] ?? null,
-            $request->file('attachments', [])
-        );
+        $message = $this->chatService->sendFromRequest($request, $conversation, $data);
+        if ($message->wasRecentlyCreated) {
+            $this->notifyAndModerate($request, $conversation, $message);
+        }
 
+        return (new MessageResource(
+            $message->loadMissing(self::MESSAGE_RELATIONS)
+        ))->response()->setStatusCode(201);
+    }
+
+    private function notifyAndModerate(Request $request, Conversation $conversation, Message $message): void
+    {
         $this->moderation->flagIfNeeded($message, $message->message, $request->user()->id);
 
         $sender = $request->user();
@@ -375,10 +410,6 @@ class ChatController extends Controller
                         'dedupe_key' => 'chat-message:'.$message->id,
                     ]);
             });
-
-        return (new MessageResource(
-            $message->loadMissing(['sender', 'receipts', 'attachments.file', 'reactions.user'])
-        ))->response()->setStatusCode(201);
     }
 
     public function typing(Request $request, Conversation $conversation)
@@ -392,7 +423,7 @@ class ChatController extends Controller
             'typing' => ['required', 'boolean'],
         ]);
 
-        $cacheKey = $this->typingCacheKey($conversation->id, $request->user()->id);
+        $cacheKey = ChatTypingPresence::key($conversation->id, $request->user()->id);
         if ((bool) $data['typing']) {
             Cache::put($cacheKey, true, now()->addSeconds(8));
         } else {
@@ -405,7 +436,7 @@ class ChatController extends Controller
             'data' => [
                 'conversation_id' => $conversation->id,
                 'typing' => (bool) $data['typing'],
-                'typing_users' => $this->typingUsers($conversation, $request),
+                'typing_users' => ChatTypingPresence::others($conversation, (int) $request->user()->id),
             ],
         ]);
     }
@@ -414,29 +445,10 @@ class ChatController extends Controller
     {
         $this->authorizeParticipant($conversation, $request);
 
-        $messageIds = MessageReceipt::query()
-            ->where('user_id', $request->user()->id)
-            ->whereNull('read_at')
-            ->whereHas('message', fn ($query) => $query
-                ->where('conversation_id', $conversation->id)
-                ->visibleSinceGroupJoin((int) $request->user()->id))
-            ->pluck('message_id')
-            ->all();
-
-        MessageReceipt::query()
-            ->whereIn('message_id', $messageIds)
-            ->where('user_id', $request->user()->id)
-            ->update([
-                'delivered_at' => now(),
-                'read_at' => now(),
-            ]);
-
-        $request->user()
-            ->appNotifications()
-            ->where('type', 'chat.message')
-            ->where('read', false)
-            ->where('data->conversation_id', $conversation->id)
-            ->update(['read' => true]);
+        $validated = $request->validate(['through_message_id' => ['sometimes', 'integer', 'min:1']]);
+        $messageIds = $this->chatService->markRead(
+            $request->user(), $conversation, $validated['through_message_id'] ?? null
+        );
 
         if ($messageIds) {
             $this->broadcastSafely(fn () => broadcast(new MessageReceiptsUpdated($conversation, $messageIds))->toOthers());
@@ -474,7 +486,7 @@ class ChatController extends Controller
             );
         }
 
-        $message->load('reactions.user');
+        $message->load('reactions.user:id,name');
         $this->broadcastSafely(fn () => broadcast(new MessageReactionUpdated($message))->toOthers());
 
         return response()->json([
@@ -497,7 +509,12 @@ class ChatController extends Controller
 
     public function deleteMessage(Request $request, Message $message)
     {
-        $this->authorizeMessageAccess($message, $request);
+        $this->authorizeMessageAccess($message, $request, allowScheduled: true);
+        if ($message->status === 'scheduled' || $request->boolean('scheduled_only')) {
+            $this->chatService->cancelScheduledMessage($message, $request->user()->id);
+
+            return response()->json(['success' => true]);
+        }
         abort_unless($message->sender_id === $request->user()->id || $request->user()->can('user.manage'), 403);
         abort_if($message->receipts()->whereNotNull('read_at')->exists(), 422, __('server.chat.message_already_read'));
 
@@ -522,7 +539,8 @@ class ChatController extends Controller
 
     public function sendScheduledNow(Request $request, Message $message)
     {
-        $this->authorizeMessageAccess($message, $request);
+        $this->authorizeGuardianConsent($request);
+        $this->authorizeMessageAccess($message, $request, allowScheduled: true);
         abort_unless($message->sender_id === $request->user()->id, 403);
         abort_unless($message->status === 'scheduled', 422);
 
@@ -536,14 +554,14 @@ class ChatController extends Controller
     {
         app(WebConversationController::class)->update($request, $conversation);
 
-        return new ConversationResource($this->conversationPayload($conversation));
+        return new ConversationResource($this->conversationPayload($conversation->fresh(), $request));
     }
 
     public function muteConversation(Request $request, Conversation $conversation)
     {
         app(WebConversationController::class)->mute($request, $conversation);
 
-        return new ConversationResource($this->conversationPayload($conversation));
+        return new ConversationResource($this->conversationPayload($conversation->fresh(), $request));
     }
 
     public function leaveConversation(Request $request, Conversation $conversation)
@@ -571,14 +589,14 @@ class ChatController extends Controller
     {
         app(WebConversationController::class)->addMembers($request, $conversation);
 
-        return new ConversationResource($this->conversationPayload($conversation));
+        return new ConversationResource($this->conversationPayload($conversation->fresh(), $request));
     }
 
     public function acceptInvitation(Request $request, ConversationInvitation $invitation)
     {
         app(WebConversationController::class)->acceptInvitation($request, $invitation);
 
-        return new ConversationResource($this->conversationPayload($invitation->conversation));
+        return new ConversationResource($this->conversationPayload($invitation->conversation->fresh(), $request));
     }
 
     public function declineInvitation(Request $request, ConversationInvitation $invitation)
@@ -592,21 +610,21 @@ class ChatController extends Controller
     {
         app(WebConversationController::class)->removeMember($request, $conversation, $user);
 
-        return new ConversationResource($this->conversationPayload($conversation));
+        return new ConversationResource($this->conversationPayload($conversation->fresh(), $request));
     }
 
     public function transferOwner(Request $request, Conversation $conversation)
     {
         app(WebConversationController::class)->transferOwner($request, $conversation);
 
-        return new ConversationResource($this->conversationPayload($conversation));
+        return new ConversationResource($this->conversationPayload($conversation->fresh(), $request));
     }
 
     public function updateMemberRole(Request $request, Conversation $conversation, User $user)
     {
         app(WebConversationController::class)->updateMemberRole($request, $conversation, $user);
 
-        return new ConversationResource($this->conversationPayload($conversation));
+        return new ConversationResource($this->conversationPayload($conversation->fresh(), $request));
     }
 
     public function destroyConversation(Request $request, Conversation $conversation)
@@ -616,11 +634,10 @@ class ChatController extends Controller
         return response()->json(['message' => __('server.chat.group_deleted')]);
     }
 
-    private function conversationPayload(Conversation $conversation): Conversation
+    private function conversationPayload(Conversation $conversation, Request $request): Conversation
     {
-        return $conversation->fresh()
-            ->loadMissing(['users', 'team', 'owner'])
-            ->loadCount('messages');
+        return $conversation->loadMissing(['users', 'team', 'owner'])
+            ->loadCount(['messages' => fn ($messages) => $messages->visibleInChat($request->user()->id)]);
     }
 
     private function authorizeParticipant(Conversation $conversation, Request $request): void
@@ -722,12 +739,13 @@ class ChatController extends Controller
         }
     }
 
-    private function authorizeMessageAccess(Message $message, Request $request): void
+    private function authorizeMessageAccess(Message $message, Request $request, bool $allowScheduled = false): void
     {
         $conversation = $message->conversation;
         $this->authorizeParticipant($conversation, $request);
 
         abort_if($message->moderation_status === 'removed', 404, __('server.chat.message_unavailable'));
+        abort_if(! $allowScheduled && $message->status === 'scheduled', 404, __('server.chat.message_unavailable'));
 
         $joinedAt = $this->groupJoinedAt($conversation, $request);
         abort_if($joinedAt && $message->created_at->lessThan($joinedAt), 403);
@@ -737,7 +755,7 @@ class ChatController extends Controller
             ->where('user_id', $request->user()->id)
             ->value('cleared_message_id');
 
-        abort_if($clearedMessageId !== null && $message->id <= $clearedMessageId, 404, __('server.chat.message_unavailable'));
+        abort_if($message->status !== 'scheduled' && $clearedMessageId !== null && $message->id <= $clearedMessageId, 404, __('server.chat.message_unavailable'));
     }
 
     private function groupJoinedAt(Conversation $conversation, Request $request): ?string
@@ -771,24 +789,5 @@ class ChatController extends Controller
     private function perPage(Request $request): int
     {
         return min(max((int) $request->integer('per_page', 25), 1), 100);
-    }
-
-    private function typingUsers(Conversation $conversation, Request $request): array
-    {
-        return $conversation->users()
-            ->where('users.id', '!=', $request->user()->id)
-            ->get(['users.id', 'users.name'])
-            ->filter(fn ($user) => Cache::has($this->typingCacheKey($conversation->id, $user->id)))
-            ->map(fn ($user) => [
-                'id' => $user->id,
-                'name' => $user->name,
-            ])
-            ->values()
-            ->all();
-    }
-
-    private function typingCacheKey(int $conversationId, int $userId): string
-    {
-        return "chat:typing:{$conversationId}:{$userId}";
     }
 }

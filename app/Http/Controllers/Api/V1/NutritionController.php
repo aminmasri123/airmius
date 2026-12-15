@@ -9,6 +9,7 @@ use App\Http\Resources\Api\V1\NutritionMealResource;
 use App\Models\NutritionGoal;
 use App\Models\NutritionMeal;
 use App\Services\Ai\AirmiusAiService;
+use App\Services\NutritionDiary;
 use App\Services\NutritionFoodLookupService;
 use App\Services\NutritionPremiumFeatureService;
 use Illuminate\Http\Request;
@@ -21,41 +22,24 @@ class NutritionController extends Controller
 
     public function index(Request $request, AirmiusAiService $ai, NutritionPremiumFeatureService $premium)
     {
-        $request->validate(['date' => ['nullable', 'date']]);
         $user = $request->user();
-        $date = $request->date('date')?->toDateString() ?? now()->toDateString();
-        $goal = NutritionGoal::query()->firstOrCreate(
-            ['user_id' => $user->id],
-            [
-                'goal_type' => 'maintain',
-                'diet_style' => 'balanced',
-                'daily_calories_target' => 2200,
-                'protein_target_g' => 120,
-                'carbs_target_g' => 260,
-                'fat_target_g' => 75,
-                'water_target_ml' => 2500,
-                'water_target_mode' => 'auto',
-            ],
-        );
-        $meals = NutritionMeal::query()
-            ->forUser($user)
-            ->whereDate('eaten_on', $date)
-            ->latest('created_at')
-            ->get();
+        $diary = $this->nutritionDayData($request, $premium);
+        $goal = $diary['goal'];
 
         return response()->json([
             'data' => [
-                'selected_date' => $date,
+                'today' => $diary['today'],
+                'selected_date' => $diary['date'],
                 'goal' => (new NutritionGoalResource($goal))->resolve(),
-                'meals' => NutritionMealResource::collection($meals)->resolve(),
-                'summary' => $this->summaryForDate($user, $date),
-                'weekly_summaries' => $this->weeklySummaries($user, $date),
-                'water_recommendation' => $this->waterRecommendation($user, $goal, $date),
+                'meals' => $diary['meals'],
+                'summary' => $diary['summary'],
+                'weekly_summaries' => $diary['week'],
+                'water_recommendation' => $diary['water'],
                 'catalog' => $this->nutritionCatalog(),
                 'recipes' => $this->nutritionRecipes($goal->goal_type, $goal->diet_style),
                 'tips' => $this->nutritionTips($goal->goal_type),
                 'ai_capabilities' => $ai->capabilities($user),
-                'nutrition_access' => $premium->capabilities($user),
+                'nutrition_access' => $diary['access'],
             ],
         ]);
     }
@@ -67,10 +51,7 @@ class NutritionController extends Controller
         ]);
 
         return response()->json([
-            'data' => collect($lookup->search($data['q']))
-                ->map(fn (array $product) => $premium->filterProduct($product, $request->user()))
-                ->values()
-                ->all(),
+            'data' => $premium->filterItems($lookup->search($data['q']), $request->user()),
         ]);
     }
 
@@ -104,11 +85,7 @@ class NutritionController extends Controller
                 'diet_style' => $data['diet_style'] ?? null,
             ]);
         } catch (RuntimeException $exception) {
-            Log::warning('Nutrition image analysis failed.', [
-                'user_id' => $request->user()->id,
-                'exception' => $exception::class,
-                'message' => $exception->getMessage(),
-            ]);
+            Log::warning('Nutrition image analysis failed.', ['exception' => $exception::class]);
 
             return response()->json([
                 'message' => __('nutrition.responses.ai_unavailable'),
@@ -142,9 +119,7 @@ class NutritionController extends Controller
 
     public function storeMeal(Request $request)
     {
-        $meal = NutritionMeal::query()->create(
-            $this->mealPayload($request->user(), $this->validateMealData($request))
-        );
+        $meal = $this->storeSubmittedMeal($request);
 
         return (new NutritionMealResource($meal))
             ->additional(['message' => __('nutrition.responses.meal_saved')])
@@ -154,13 +129,9 @@ class NutritionController extends Controller
 
     public function storeWater(Request $request)
     {
-        $entry = NutritionMeal::query()->create(
-            $this->waterPayload($request->user(), $this->validateWaterData($request))
-        );
-        $waterTotalMl = NutritionMeal::query()
-            ->forUser($request->user())
-            ->whereDate('eaten_on', $entry->eaten_on)
-            ->sum('water_ml');
+        $entry = $this->storeSubmittedWater($request);
+        $day = NutritionDiary::day($request->user(), $entry->eaten_on->toDateString());
+        $waterTotalMl = NutritionDiary::meals($request->user(), $day)->sum('water_ml');
 
         return response()->json([
             'data' => [

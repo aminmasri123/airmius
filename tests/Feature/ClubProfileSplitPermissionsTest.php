@@ -17,6 +17,27 @@ class ClubProfileSplitPermissionsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_web_and_mobile_club_names_keep_unicode_after_correction_and_reject_blank_input(): void
+    {
+        [$club, $editor] = $this->clubAndEditor(ClubPermissions::CLUB_PROFILE_EDIT);
+        $name = str_repeat('É', 254).'🏃';
+        $web = route('auth.clubs.update', $club);
+        $api = "/api/v1/clubs/{$club->id}";
+        $this->actingAs($editor)->put($web, ['name' => " $name "])->assertSessionHasNoErrors();
+        $this->assertSame($name, $club->fresh()->name);
+        foreach (["\u{200b} \u{00a0}", $name.'A'] as $invalid) {
+            $this->put($web, ['name' => $invalid])->assertSessionHasErrors('name');
+            $this->assertSame($name, $club->fresh()->name);
+        }
+        Sanctum::actingAs($editor);
+        foreach (["\u{200b} \u{00a0}", $name.'A'] as $invalid) {
+            $this->putJson($api, ['name' => $invalid])->assertUnprocessable()->assertJsonValidationErrors('name');
+        }
+        $this->assertSame($name, $club->fresh()->name);
+        $this->putJson($api, ['name' => ' Ö '])->assertOk()->assertJsonPath('data.name', 'Ö');
+        $this->putJson($api, ['name' => $name])->assertOk()->assertJsonPath('data.name', $name);
+    }
+
     public function test_profile_editor_can_only_update_general_club_fields(): void
     {
         [$club, $editor] = $this->clubAndEditor(ClubPermissions::CLUB_PROFILE_EDIT);

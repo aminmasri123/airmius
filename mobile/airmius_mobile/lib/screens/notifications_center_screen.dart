@@ -1,9 +1,9 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../core/airmius_api_models.dart';
 import '../core/airmius_l10n.dart';
+import '../core/airmius_notification_sync.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../core/airmius_theme_mode_scope.dart';
@@ -17,66 +17,117 @@ import 'friends_social_graph_screen.dart';
 import 'guardian_center_screen.dart';
 import 'team_invitation_response_screen.dart';
 
-class NotificationsCenterScreen extends StatefulWidget {
+class NotificationsCenterScreen extends StatelessWidget {
   const NotificationsCenterScreen({super.key, this.embedded = false});
 
   final bool embedded;
 
   @override
-  State<NotificationsCenterScreen> createState() =>
+  Widget build(BuildContext context) {
+    final services = AirmiusServicesScope.of(context);
+    return ListenableBuilder(
+      listenable: services.authState,
+      builder: (context, _) => _AccountNotifications(
+        key: ObjectKey(AirmiusNotificationSync.of(services)),
+        embedded: embedded,
+      ),
+    );
+  }
+}
+
+class _AccountNotifications extends StatefulWidget {
+  const _AccountNotifications({super.key, required this.embedded});
+
+  final bool embedded;
+
+  @override
+  State<_AccountNotifications> createState() =>
       _NotificationsCenterScreenState();
 }
 
-class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
-  bool _notificationsLoaded = false;
+class _NotificationsCenterScreenState extends State<_AccountNotifications> {
   AirmiusPage<AirmiusNotification>? _lastNotificationsPage;
-  final Set<int> _locallyRead = <int>{};
-  final Set<int> _locallyUnread = <int>{};
   bool _markingAllRead = false;
-  late Future<AirmiusPage<AirmiusNotification>> _notificationsFuture;
+  Future<AirmiusPage<AirmiusNotification>>? _notificationsFuture;
+  int _revision = 0;
+  int _page = 1;
+  late final AirmiusNotificationSync _sync;
+  bool _checkingPage = false;
+  int _changesInFlight = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_notificationsLoaded) return;
-    _notificationsLoaded = true;
-    _notificationsFuture = _loadNotifications();
+    if (_notificationsFuture == null) {
+      _sync = AirmiusNotificationSync.of(AirmiusServicesScope.of(context))
+        ..add(_onBadge);
+    }
+    _notificationsFuture ??= _loadNotifications();
+  }
+
+  @override
+  void dispose() {
+    _sync.remove(_onBadge);
+    super.dispose();
+  }
+
+  void _onBadge(AirmiusPage<AirmiusNotification> page) {
+    if (!mounted ||
+        _markingAllRead ||
+        _changesInFlight != 0 ||
+        _lastNotificationsPage == null ||
+        _lastNotificationsPage!.currentPage != _page) {
+      return;
+    }
+    if (_page == 1) {
+      setState(() => _lastNotificationsPage = page);
+    } else if (!_checkingPage) {
+      unawaited(_refreshOlderPage());
+    }
+  }
+
+  Future<void> _refreshOlderPage() async {
+    final revision = _revision;
+    final syncRevision = _sync.revision;
+    _checkingPage = true;
+    try {
+      final page = await AirmiusServicesScope.of(
+        context,
+      ).repositories.notifications.notifications(page: _page);
+      if (!mounted || _revision != revision || _sync.revision != syncRevision) {
+        return;
+      }
+      if (page.lastPage < _page) {
+        _reload(page: page.lastPage > 0 ? page.lastPage : 1);
+      } else {
+        setState(() => _lastNotificationsPage = page);
+      }
+    } catch (_) {
+      // The next badge request retries without interrupting an open list.
+    } finally {
+      _checkingPage = false;
+    }
   }
 
   Future<AirmiusPage<AirmiusNotification>> _loadNotifications() async {
+    final revision = ++_revision;
     final repository = AirmiusServicesScope.of(
       context,
     ).repositories.notifications;
-    final page = await repository.notifications();
-    if (page.items.any((item) => item.unread)) {
-      _locallyRead.addAll(page.items.map((item) => item.id));
-      _locallyUnread.clear();
-      unawaited(repository.markAllAsRead().catchError((_) {}));
+    var page = await repository.notifications(page: _page);
+    if (!mounted || revision != _revision) return page;
+    if (page.items.isEmpty && _page > 1 && page.lastPage < _page) {
+      _page = page.lastPage > 0 ? page.lastPage : 1;
+      page = await repository.notifications(page: _page);
     }
-    final adjustedPage = _applyLocalReadState(page);
-    _lastNotificationsPage = adjustedPage;
-    return adjustedPage;
+    if (mounted && revision == _revision) _lastNotificationsPage = page;
+    return page;
   }
 
-  AirmiusPage<AirmiusNotification> _applyLocalReadState(
-    AirmiusPage<AirmiusNotification> page,
-  ) {
-    final items = page.items.map((item) {
-      if (_locallyUnread.contains(item.id)) return item.copyWith(unread: true);
-      if (_locallyRead.contains(item.id)) return item.copyWith(unread: false);
-      return item;
-    }).toList();
-
-    return AirmiusPage<AirmiusNotification>(
-      items: items,
-      currentPage: page.currentPage,
-      lastPage: page.lastPage,
-      unreadCount: items.where((item) => item.unread).length,
-    );
-  }
-
-  void _reload() {
+  void _reload({int? page}) {
+    if (!mounted) return;
     setState(() {
+      if (page != null) _page = page;
       _notificationsFuture = _loadNotifications();
     });
   }
@@ -89,53 +140,63 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
   Future<void> _toggleNotificationReadState(
     AirmiusNotification notification,
   ) async {
-    final markUnread = !notification.unread;
-
-    setState(() {
-      if (markUnread) {
-        _locallyUnread.add(notification.id);
-        _locallyRead.remove(notification.id);
-      } else {
-        _locallyRead.add(notification.id);
-        _locallyUnread.remove(notification.id);
-      }
-
-      final currentPage = _lastNotificationsPage;
-      if (currentPage != null) {
-        final adjustedPage = _applyLocalReadState(currentPage);
-        _lastNotificationsPage = adjustedPage;
-      }
-    });
-
+    if (_markingAllRead) return;
+    final revision = _revision;
+    final repository = AirmiusServicesScope.of(
+      context,
+    ).repositories.notifications;
+    _changesInFlight++;
     try {
-      final repository = AirmiusServicesScope.of(
-        context,
-      ).repositories.notifications;
-      markUnread
-          ? await repository.markAsUnread(notification.id)
-          : await repository.markAsRead(notification.id);
-    } catch (_) {
-      // Keep the local state. A stale backend route cache or temporary transport
-      // issue must not turn a successful UI action into a list loading error.
+      if (notification.unread) {
+        await repository.markAsRead(notification.id);
+      } else {
+        await repository.markAsUnread(notification.id);
+      }
+      _sync.invalidate();
+    } finally {
+      _changesInFlight--;
     }
+    final page = _lastNotificationsPage;
+    if (!mounted || revision != _revision || page == null) return;
+    setState(() {
+      _lastNotificationsPage = AirmiusPage(
+        items: [
+          for (final item in page.items)
+            item.id == notification.id
+                ? item.copyWith(unread: !notification.unread)
+                : item,
+        ],
+        currentPage: page.currentPage,
+        lastPage: page.lastPage,
+        unreadCount: page.unreadCount == null
+            ? null
+            : page.unreadCount! + (notification.unread ? -1 : 1),
+      );
+    });
   }
 
   Future<void> _markAllNotificationsRead() async {
     if (_markingAllRead) return;
     final page = _lastNotificationsPage;
-    if (page == null || page.items.every((item) => !item.unread)) return;
-
-    setState(() {
-      _markingAllRead = true;
-      _locallyRead.addAll(page.items.map((item) => item.id));
-      _locallyUnread.clear();
-      _lastNotificationsPage = _applyLocalReadState(page);
-    });
-
+    if (page == null) return;
+    setState(() => _markingAllRead = true);
+    final revision = _revision;
     try {
       await AirmiusServicesScope.of(
         context,
       ).repositories.notifications.markAllAsRead();
+      _sync.invalidate();
+      if (!mounted || revision != _revision) return;
+      setState(() {
+        _lastNotificationsPage = AirmiusPage(
+          items: page.items
+              .map((item) => item.copyWith(unread: false))
+              .toList(),
+          currentPage: page.currentPage,
+          lastPage: page.lastPage,
+          unreadCount: 0,
+        );
+      });
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -188,9 +249,15 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
         }
 
         final page = _lastNotificationsPage ?? snapshot.data;
-        final allItems = page?.items ?? const <AirmiusNotification>[];
-        final items = allItems;
-        final unread = allItems.where((item) => item.unread).length;
+        final items = page?.items ?? const <AirmiusNotification>[];
+        final unread =
+            page?.unreadCount ?? items.where((item) => item.unread).length;
+        final pager = switch (scope.language) {
+          AirmiusLanguage.de => ('Zurück', 'Weiter'),
+          AirmiusLanguage.fr => ('Précédent', 'Suivant'),
+          AirmiusLanguage.ar => ('السابق', 'التالي'),
+          AirmiusLanguage.en => ('Previous', 'Next'),
+        };
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,6 +280,7 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
                   children: [
                     for (final item in items) ...[
                       _NotificationLine(
+                        key: ValueKey(item.id),
                         item: item,
                         onChanged: _reload,
                         onToggleReadState: _toggleNotificationReadState,
@@ -221,6 +289,29 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
                     ],
                   ],
                 ),
+              ),
+            if (page != null && page.lastPage > 1)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton(
+                    onPressed: _page > 1 && !_markingAllRead
+                        ? () => _reload(page: _page - 1)
+                        : null,
+                    child: Text(pager.$1),
+                  ),
+                  Text(
+                    '$_page / ${page.lastPage}',
+                    textDirection: TextDirection.ltr,
+                  ),
+                  TextButton(
+                    onPressed: _page < page.lastPage && !_markingAllRead
+                        ? () => _reload(page: _page + 1)
+                        : null,
+                    child: Text(pager.$2),
+                  ),
+                ],
               ),
             const SizedBox(height: 14),
             AirmiusButton(
@@ -312,6 +403,7 @@ Color _notificationBorder(BuildContext context) {
 
 class _NotificationLine extends StatefulWidget {
   const _NotificationLine({
+    super.key,
     required this.item,
     required this.onChanged,
     required this.onToggleReadState,
@@ -491,18 +583,26 @@ class _NotificationLineState extends State<_NotificationLine> {
     switch (action) {
       case 'todo':
         await _addToTodo();
-      case 'read':
-        await _toggleReadState();
+      case 'read' || 'unread':
+        // The menu might still show a command that the other device has
+        // already completed. Do not toggle back to the old state.
+        if (widget.item.unread != (action == 'unread')) {
+          await _toggleReadState();
+        }
       case 'delete':
         await _deleteNotification();
     }
   }
 
   Future<void> _openNotification() async {
-    if (_opening) return;
+    if (_opening || _busy) return;
     setState(() => _opening = true);
-    final notification = widget.item;
+    var notification = widget.item;
     try {
+      if (notification.unread && !_isFileShareNotification(notification)) {
+        await widget.onToggleReadState(notification);
+        notification = notification.copyWith(unread: false);
+      }
       if (!mounted) return;
       if (isRemovalObjectionNotification(notification.type)) {
         await Navigator.push(
@@ -581,7 +681,6 @@ class _NotificationLineState extends State<_NotificationLine> {
           notification.actionUrl != null &&
           notification.actionUrl!.isNotEmpty) {
         AirmiusDeepLinkNavigator.open(context, notification.actionUrl!);
-        widget.onChanged();
         return;
       }
 
@@ -600,7 +699,6 @@ class _NotificationLineState extends State<_NotificationLine> {
 
       if (notificationHasContextTarget(notification.actionUrl)) {
         AirmiusDeepLinkNavigator.open(context, notification.actionUrl!);
-        widget.onChanged();
         return;
       }
 
@@ -626,16 +724,6 @@ class _NotificationLineState extends State<_NotificationLine> {
         ),
       );
     } finally {
-      if (widget.item.unread && mounted) {
-        try {
-          await AirmiusServicesScope.of(
-            context,
-          ).repositories.notifications.markAsRead(widget.item.id);
-          widget.onChanged();
-        } catch (_) {
-          // Opening the notification must not depend on the read-state request.
-        }
-      }
       if (mounted) setState(() => _opening = false);
     }
   }
@@ -821,7 +909,7 @@ class _NotificationLineState extends State<_NotificationLine> {
             const SizedBox(width: 8),
             PopupMenuButton<String>(
               tooltip: scope.t('notifications.actions'),
-              enabled: !_busy,
+              enabled: !_busy && !_opening,
               onSelected: _handleAction,
               itemBuilder: (_) => [
                 PopupMenuItem(
@@ -833,7 +921,7 @@ class _NotificationLineState extends State<_NotificationLine> {
                   ),
                 ),
                 PopupMenuItem(
-                  value: 'read',
+                  value: item.unread ? 'read' : 'unread',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(

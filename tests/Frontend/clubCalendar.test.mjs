@@ -1,4 +1,6 @@
 import { test } from 'node:test'
+import { confirmationMissing, pendingSubmission, submissionRetryHint } from '../../resources/js/utils/pendingSubmission.js'
+import { resolveWorkspaceClubId } from '../../resources/js/support/clubWorkspace.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { runInNewContext } from 'node:vm'
@@ -18,17 +20,36 @@ function calendar(locale = 'de', clubs = []) {
             visibleCalendarItems, toggleCalendarBucket,
             activeCockpitView, activeWorkPanel, selectCockpitView, selectWorkPanel,
             selectedClubId, showAllClubTasks, page, visits })`, {
-        Date, Intl, URL, URLSearchParams, computed, ref, AppLayout: {}, visits,
+        Date, Intl, URL, URLSearchParams, computed, reactive, ref, AppLayout: {}, visits,
+        confirmationMissing, pendingSubmission, submissionRetryHint,
+        resolveWorkspaceClubId, useClubSwitch: () => ({}),
         watch: (source, callback) => {
             if (typeof source === 'function' && source() === page.url) watch(source, callback, { flush: 'sync' })
         },
         window: { location: { origin: 'http://localhost' } },
         router: { push: (visit) => { visits.push(visit); page.url = visit.url } },
         defineOptions: () => {}, defineProps: () => ({ clubs }),
-        usePage: () => page,
+        usePage: () => page, useRemember: value => reactive(value),
         useI18n: () => ({ t: value => value }), usePermissions: () => ({ can: () => true }),
     })
 }
+
+test('retry only reuses the pending operation in its own form and language', () => {
+    const attempt = pendingSubmission()
+    const first = attempt.forPayload({ body: 'Ready' })
+    assert.match(first, /^[a-f0-9]{32}$/)
+    assert.equal(first, attempt.forPayload({ body: 'Ready' }))
+    assert.notEqual(first, pendingSubmission().forPayload({ body: 'Ready' }))
+    assert.notEqual(first, attempt.forPayload({ body: 'Changed' }))
+    attempt.clear()
+    const confirmed = attempt.forPayload({ body: 'Ready' })
+    attempt.clear()
+    assert.notEqual(confirmed, attempt.forPayload({ body: 'Ready' }))
+    for (const status of [0, 408, 503]) assert.ok(confirmationMissing({ response: { status } }))
+    for (const status of [403, 404, 409, 422]) assert.equal(confirmationMissing({ response: { status } }), false)
+    assert.match(submissionRetryHint('de-DE'), /Bestätigung fehlt/)
+    assert.equal(new Set(['de', 'fr', 'ar', 'en'].map(submissionRetryHint)).size, 4)
+})
 
 test('work panel navigation preserves filters and follows browser history state', () => {
     const c = calendar()
@@ -73,8 +94,18 @@ test('history restores the selected club and task scope as well as the panel', (
     assert.equal(c.showAllClubTasks.value, true)
     assert.equal(c.activeWorkPanel.value, 'calendar')
     c.page.url = '/club-cockpit?club_id=999&panel=tasks'
-    assert.equal(c.selectedClubId.value, 7)
+    assert.equal(c.selectedClubId.value, null)
     assert.equal(c.showAllClubTasks.value, false)
+    c.page.url = '/club-cockpit?club_id=9&panel=calendar'
+    assert.equal(c.selectedClubId.value, 9)
+    assert.equal(c.activeWorkPanel.value, 'calendar')
+})
+
+test('history without an explicit club ID defaults to the first available club', () => {
+    const c = calendar('de', [{ id: 9 }, { id: 7 }])
+    assert.equal(c.selectedClubId.value, 7)
+    c.page.url = '/club-cockpit?panel=calendar'
+    assert.equal(c.selectedClubId.value, 9)
 })
 
 test('calendar SFC compiles and exposes day/week/month/year controls', () => {
@@ -169,4 +200,25 @@ test('busy calendar days reveal every entry on demand', () => {
     c.toggleCalendarBucket(bucket.key)
     assert.equal(c.visibleCalendarItems(bucket).length, 8)
     assert.match(descriptor.template.content, /:aria-expanded="expandedCalendarBuckets\.includes\(bucket\.key\)"/)
+})
+
+test('calendar isolates clubs and includes every local day until the exclusive end of an event', () => {
+    const c = calendar('de', [{ id: 7 }, { id: 8 }])
+    c.clubCalendarCursor.value = new Date(2028, 2, 25)
+    c.clubCalendarView.value = 'month'
+    c.clubTasks.value = [
+        { id: 1, title: 'Shown', club_id: 7, due_at: '2028-03-26' },
+        { id: 2, title: 'Other', club_id: 8, due_at: '2028-03-26' },
+    ]
+    c.clubTaskMeta.value = { calendar_events: [
+        { id: 1, title: 'Night', start_time: '2028-03-25T22:00:00', end_time: '2028-03-27T00:00:00' },
+        { id: 2, title: 'Trip', start_time: '2028-03-31T23:00:00', end_time: '2028-04-01T10:00:00' },
+    ] }
+    const ids = i => Array.from(c.calendarBuckets.value[i - 1].items, item => item.id)
+    assert.deepEqual(ids(25), ['event-1'])
+    assert.deepEqual(ids(26), ['event-1', 'task-1'])
+    assert.deepEqual(ids(27), [])
+    c.clubCalendarView.value = 'year'
+    assert.deepEqual(ids(3), ['event-1', 'task-1', 'event-2'])
+    assert.deepEqual(ids(4), ['event-2'])
 })

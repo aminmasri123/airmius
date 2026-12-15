@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Support\UploadStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,14 +35,20 @@ class Story extends Model
 
     protected $appends = ['media_url', 'media_thumbnail_url', 'media_kind'];
 
+    protected $hidden = ['media_path', 'media_thumbnail_path', 'views', 'reactions'];
+
     public function getMediaUrlAttribute(): ?string
     {
-        return UploadStorage::url($this->media_path);
+        return $this->media_path && $this->exists
+            ? route('api.v1.stories.media', ['story' => $this->getKey()])
+            : null;
     }
 
     public function getMediaThumbnailUrlAttribute(): ?string
     {
-        return UploadStorage::url($this->media_thumbnail_path);
+        return $this->media_thumbnail_path && $this->exists
+            ? route('api.v1.stories.media', ['story' => $this->getKey(), 'thumbnail' => 1])
+            : null;
     }
 
     public function getMediaKindAttribute(): string

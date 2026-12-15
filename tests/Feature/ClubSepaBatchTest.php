@@ -58,6 +58,43 @@ class ClubSepaBatchTest extends TestCase
         return "/api/v1/clubs/{$this->club->id}/sepa-batches";
     }
 
+    public function test_collectible_invoices_include_older_partial_balances_without_revealing_other_clubs_or_reservations(): void
+    {
+        app(ClubInvoicePaymentService::class)->record($this->invoice, ['amount' => 20, 'method' => 'cash'], $this->owner);
+        $copy = function (string $number, array $extra = []) {
+            $invoice = $this->invoice->replicate();
+            $invoice->fill(['number' => $number, ...$extra]);
+            $invoice->save();
+
+            return $invoice;
+        };
+        $reserved = $copy('RESERVED');
+        $this->postJson($this->base(), [
+            'invoice_ids' => [$reserved->id], 'collection_date' => '2026-10-10', 'notice_days' => 14,
+        ])->assertCreated();
+        foreach (range(1, 60) as $index) {
+            $copy('EXTRA-'.$index);
+        }
+        $copy('FREMD', ['club_id' => Club::factory()->create(['owner_id' => $this->owner->id])->id]);
+        $copy('BAR', ['user_id' => $this->reviewer->id]);
+        $copy('PAID', ['status' => 'paid']);
+        $first = $this->getJson($this->base())->assertOk()->assertJsonCount(60, 'invoice_choices.data')
+            ->assertJsonPath('invoice_choices.data.0.number', 'EXTRA-60')->json('invoice_choices');
+        $this->assertSame($first['data'][59]['id'], $first['before_id']);
+        $this->getJson($this->base().'?invoice_before='.$first['before_id'])
+            ->assertOk()->assertJsonMissingPath('data')->assertJsonCount(1, 'invoice_choices.data')
+            ->assertJsonPath('invoice_choices.data.0.id', $this->invoice->id)
+            ->assertJsonPath('invoice_choices.data.0.outstanding_amount', '80.00')
+            ->assertJsonPath('invoice_choices.data.0.due_date', '2026-10-10')
+            ->assertJsonMissingPath('invoice_choices.data.0.user.email')
+            ->assertJsonPath('invoice_choices.before_id', null);
+        $this->getJson($this->base().'?invoice_before=-1')->assertUnprocessable();
+        $this->club->users()->updateExistingPivot($this->invoice->user_id, ['permission_overrides' => ['finance.view' => true]]);
+        Sanctum::actingAs($this->invoice->user);
+        $this->getJson($this->base())->assertOk()->assertJsonMissingPath('invoice_choices');
+        $this->getJson($this->base().'?invoice_before='.$first['before_id'])->assertForbidden();
+    }
+
     public function test_only_invoices_due_by_collection_can_be_reserved(): void
     {
         $this->invoice->update(['due_date' => '2026-10-11']);

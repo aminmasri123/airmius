@@ -16,10 +16,12 @@ async function render(name, seed) {
     const { descriptor } = parse(sources[name].replace('</script>', `${seed.replaceAll('</script', '<\\/script')}\n</script>`))
     let script = compileScript(descriptor, { id: name, inlineTemplate: true }).content
     script = script.replace(/from ["']vue["']/g, `from '${vueUrl}'`)
+        .replace("from '@/support/clubWorkspace'", `from '${new URL('resources/js/support/clubWorkspace.js', root).href}'`)
+        .replace(/^import .* from '@\/composables\/useClubSwitch'$/m, 'const useClubSwitch = () => ({})')
         .replace(/^import AppLayout .*$/m, 'const AppLayout = {}')
         .replace(/^import PlanningFields .*$/m, 'const PlanningFields = { render: () => null }')
         .replace(/^import GameLineupBoard .*$/m, 'const GameLineupBoard = { render: () => null }')
-        .replace(/^import .* from '@inertiajs\/vue3'$/m, `import { h } from '${vueUrl}'; const Head = { render: () => null }; const Link = { props: ['href'], setup: (props, { slots }) => () => h('a', { href: props.href }, slots.default?.()) }`)
+        .replace(/^import .* from '@inertiajs\/vue3'$/m, `import { h } from '${vueUrl}'; const usePage = () => ({ props: {} }); const Head = { render: () => null }; const Link = { props: ['href'], setup: (props, { slots }) => () => h('a', { href: props.href }, slots.default?.()) }`)
         .replace(/^import .* from 'vue-i18n'$/m, "const useI18n = () => ({ locale: ref('en') })")
         .replace("from '@/Components/Planning/planningState.js'", `from '${new URL('resources/js/Components/Planning/planningState.js', root).href}'`)
     const Component = (await import(`data:text/javascript;base64,${Buffer.from(script).toString('base64')}`)).default
@@ -31,10 +33,11 @@ async function render(name, seed) {
 function state(name, axios, extra = '') {
     const { descriptor } = parse(sources[name])
     const exported = name === 'Index'
-        ? 'clubs, clubId, teamId, tab, competitions, detail, seasons, seasonForm, selectedRoster, nominationRoster, busy, error, editor, load, openCompetition, editSeason, saveSeason, editCompetition, submitEditor'
+        ? 'clubs, clubId, teamId, tab, competitions, detail, seasons, seasonForm, selectedRoster, nomination, nominationRoster, busy, error, editor, load, openCompetition, editSeason, saveSeason, editCompetition, submitEditor'
         : 'calendar, month, person, entryForm, responseForm, busy, error, load, moveMonth, editEntry, saveEntry, editResponse, saveResponse'
     return runInNewContext(`${descriptor.scriptSetup.content.replace(/^import .*$/gm, '')}\n${extra}\n;({${exported}})`, {
-        computed, ref, watch: () => {}, onMounted: () => {}, defineOptions: () => {}, AppLayout: {},
+        usePage: () => ({ props: {} }), useClubSwitch: () => ({}),
+        computed, ref, watch: () => {}, onMounted: () => {}, onUnmounted: () => {}, defineOptions: () => {}, AppLayout: {},
         useI18n: () => ({ locale: ref('en') }), URLSearchParams, Date, Map, ...helpers,
         window: { location: { search: '' }, axios, confirm: () => true },
     })
@@ -143,6 +146,9 @@ test('family calendar escapes private titles and respects backend RSVP controls'
     const html = await render('FamilyCalendar', `calendar.value = ${JSON.stringify({ ...family, events: [{ ...family.events[0], can_respond: false }] })}`)
     assert.match(html, /&lt;script&gt;private&lt;\/script&gt;/); assert.match(html, /Child/); assert.match(html, /Responses Closed/)
     assert.doesNotMatch(html, /<script|Respond to Event/)
+    const cancelled = await render('FamilyCalendar', `calendar.value = ${JSON.stringify({ ...family, events: [{ ...family.events[0], status: 'cancelled', response_status: 'yes' }] })}`)
+    assert.match(cancelled, /Child · Event cancelled/)
+    assert.doesNotMatch(cancelled, /Attending|Respond to Event/)
     const camp = await render('FamilyCalendar', `calendar.value = ${JSON.stringify(family)}; editResponse(${JSON.stringify({ ...family.events[0], requires_camp_details: true, participation_requirements: ['License required'], participation_consent_required: true, participation_consent_version: 'v2', camp_privacy_notice_version: 'v3', camp_travel_consent_required: true })});`)
     assert.match(camp, /License required/); assert.match(camp, /Participation Consent v2/); assert.match(camp, /Privacy Notice Accepted v3/); assert.match(camp, /Travel Consent/)
 })
@@ -155,4 +161,42 @@ test('datetime edits roundtrip server instants and month navigation crosses year
     const s = state('FamilyCalendar', async () => response(family)); s.month.value = '2026-12'; s.moveMonth(1)
     assert.equal(s.month.value, '2027-01'); s.moveMonth(-1); assert.equal(s.month.value, '2026-12')
     if (original === undefined) delete process.env.TZ; else process.env.TZ = original
+})
+
+test('competition team defaults survive reload and clear on individual competition', async () => {
+    const teamCup = { ...competition, team_id: 2 }
+    const vm = state('Index', async ({ url }) => response(url.includes('/clubs/') ? [teamCup] : url.endsWith('/7') ? teamCup : competition))
+    vm.clubId.value = 1
+    await vm.openCompetition(7)
+    assert.equal(vm.nomination.value.team_id, 2)
+    await vm.openCompetition(8)
+    assert.equal(vm.nomination.value.team_id, null)
+    await vm.load(7)
+    assert.equal(vm.nomination.value.team_id, 2)
+})
+
+test('only an unpaid positive pending fee offers payment', async () => {
+    const pending = { id: 1, status: 'pending_confirmation', start_fee_cents: 500 }
+    for (const [changes, payable] of [[{}, true], [{ start_fee_cents: 0 }, false], [{ status: 'rejected' }, false],
+        [{ status: 'confirmed' }, false], [{ start_fee_paid_at: '2026-01-01' }, false]]) {
+        const html = await render('Index', seedCompetition({ ...competition, can_pay_fees: true, can_confirm: true,
+            can_view_finance: true, registrations: [{ ...pending, ...changes }] }))
+        assert.equal(html.includes('Fee Paid'), payable)
+        assert.equal(html.includes('before confirmation'), payable)
+        assert.equal(html.includes('aria-describedby="fee-hint-1"'), payable)
+        if (payable) assert.match(html, /<button disabled[^>]*>Confirm Registration/)
+    }
+})
+
+test('registration rows render translated status, license and fee guidance in all locales', async () => {
+    const row = { id: 8, status: 'pending_confirmation', license_status: 'unchecked', start_fee_cents: 500 }
+    const detail = { ...competition, can_confirm: true, can_view_finance: true, registrations: [row] }
+    for (const language of ['de', 'en', 'fr', 'ar']) {
+        const html = await render('Index', "locale.value = '" + language + "'; " + seedCompetition(detail))
+        for (const key of ['pending_confirmation', 'license_unchecked', 'feeDue', 'confirm']) {
+            assert.ok(html.includes(helpers.competitionLabel(language, key)), language + ' ' + key)
+        }
+        assert.doesNotMatch(html, /pending_confirmation|unchecked| ·  · /)
+        assert.match(html, /aria-describedby="fee-hint-8"/)
+    }
 })

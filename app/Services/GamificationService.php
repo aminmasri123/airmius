@@ -117,7 +117,7 @@ class GamificationService
             $this->awardEligibleBadges($actor, $owner, $actorType, $reason);
 
             return $event;
-        });
+        }, attempts: 5);
     }
 
     public function grantToClub(

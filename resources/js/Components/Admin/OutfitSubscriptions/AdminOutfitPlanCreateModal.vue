@@ -1,5 +1,6 @@
 ﻿<script setup>
 import { computed } from 'vue'
+import AdminOutfitSponsorChoice from './AdminOutfitSponsorChoice.vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -121,13 +122,7 @@ const selectSport = (sport) => {
                                 ></textarea>
                             </label>
                         </div>
-                        <label class="block">
-                            <span class="text-sm font-semibold text-primary">Sponsor</span>
-                            <select v-model="newPlan.sponsor_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                                <option value="">Kein Sponsor</option>
-                                <option v-for="sponsor in sponsors" :key="sponsor.id" :value="sponsor.id">{{ sponsor.name }}</option>
-                            </select>
-                        </label>
+                        <AdminOutfitSponsorChoice v-model="newPlan.sponsor_id" :sponsors="sponsors" />
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">Branding</span>
                             <select v-model="newPlan.branding_type" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
@@ -164,7 +159,7 @@ const selectSport = (sport) => {
                                         class="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 text-xs font-semibold text-primary"
                                     >
                                         {{ sportLabel(sport) }}
-                                        <button type="button" class="text-secondary hover:text-readable-red" @click="removeSport(newPlan, sport)">
+                                        <button type="button" :aria-label="t('commerce.ui.remove') + ' ' + sportLabel(sport)" class="text-secondary hover:text-readable-red" @click="removeSport(newPlan, sport)">
                                             <i class="las la-times"></i>
                                         </button>
                                     </span>
@@ -208,6 +203,7 @@ const selectSport = (sport) => {
                             <span class="text-sm text-primary">Aktiv</span>
                         </label>
                     </div>
+                    <p v-for="error in newPlan.errors" :key="error" role="alert" class="text-sm text-readable-red">{{ error }}</p>
                     <div class="sticky bottom-0 -mx-5 mt-6 flex flex-col-reverse gap-2 border-t border-border bg-card px-5 py-4 sm:flex-row sm:justify-end">
                         <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted" @click="closeCreatePlanModal">
                             Abbrechen

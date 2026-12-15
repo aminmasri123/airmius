@@ -2,10 +2,31 @@ import 'package:flutter/material.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
+import '../core/form_text_limits.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/challenge_input.dart';
 import '../core/challenge_feedback.dart';
+import '../core/pending_submission.dart';
+import '../widgets/draft_leave_guard.dart';
+import 'badges_center_screen.dart';
 import 'challenge_people_picker.dart';
+
+String _challengeStateLabel(BuildContext context, String state) {
+  String label(String de, String en, String fr, String ar) =>
+      switch (AirmiusScope.of(context).language) {
+        AirmiusLanguage.de => de,
+        AirmiusLanguage.en => en,
+        AirmiusLanguage.fr => fr,
+        AirmiusLanguage.ar => ar,
+      };
+  return switch (state) {
+    'upcoming' => label('Demnächst', 'Upcoming', 'À venir', 'قريبًا'),
+    'finished' => label('Beendet', 'Finished', 'Terminé', 'منتهٍ'),
+    'cancelled' => label('Abgebrochen', 'Cancelled', 'Annulé', 'ملغى'),
+    'draft' => label('Entwurf', 'Draft', 'Brouillon', 'مسودة'),
+    _ => label('Aktiv', 'Active', 'Actif', 'نشط'),
+  };
+}
 
 class ChallengesScreen extends StatefulWidget {
   const ChallengesScreen({super.key});
@@ -17,6 +38,9 @@ class ChallengesScreen extends StatefulWidget {
 class _ChallengesScreenState extends State<ChallengesScreen> {
   Future<AirmiusJson>? _future;
   String _filter = '';
+  String _section = 'public';
+  final _responding = <int>{};
+  int _page = 1;
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -34,13 +58,24 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _future ??= _client.challenges(status: _filter.isEmpty ? null : _filter);
+    _future ??= _loadList();
   }
 
+  Future<AirmiusJson> _loadList() =>
+      _client.challenges(status: _filter, section: _section, page: _page);
+
   void _reload() {
+    if (!mounted) return;
     setState(() {
-      _future = _client.challenges(status: _filter.isEmpty ? null : _filter);
+      _future = _loadList();
     });
+  }
+
+  void _selectSection(String section) {
+    _section = section;
+    _filter = '';
+    _page = 1;
+    _reload();
   }
 
   @override
@@ -78,8 +113,17 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
             ? response['meta'] as AirmiusJson
             : <String, dynamic>{};
         return RefreshIndicator(
-          onRefresh: () async => _reload(),
+          onRefresh: () async {
+            _reload();
+            try {
+              await _future;
+            } catch (_) {
+              // FutureBuilder displays the error and retry action.
+            }
+          },
           child: ListView(
+            key: ValueKey((_section, _filter, _page)),
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
             children: [
               _HeroCard(
@@ -97,6 +141,34 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final section in {
+                    'public': _c('Öffentlich', 'Public', 'Publics', 'عامة'),
+                    'mine': _c('Meine', 'Mine', 'Mes challenges', 'تحدياتي'),
+                    'invited': _c(
+                      'Teilnahme & Einladungen',
+                      'Joined & invited',
+                      'Participation et invitations',
+                      'مشاركتي ودعواتي',
+                    ),
+                    'club_team': _c(
+                      'Verein & Team',
+                      'Club & team',
+                      'Club et équipe',
+                      'النادي والفريق',
+                    ),
+                  }.entries)
+                    ChoiceChip(
+                      selected: section.key == _section,
+                      label: Text(section.value),
+                      onSelected: (_) => _selectSection(section.key),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
               SegmentedButton<String>(
                 expandedInsets: EdgeInsets.zero,
                 showSelectedIcon: false,
@@ -138,6 +210,8 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                 selected: {_filter},
                 onSelectionChanged: (selected) {
                   _filter = selected.first;
+                  if (_filter == 'draft') _section = 'mine';
+                  _page = 1;
                   _reload();
                 },
               ),
@@ -159,17 +233,59 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                     frequencyLabel: _frequencyLabel(
                       '${challenge['frequency']}',
                     ),
-                    stateLabel: _stateLabel('${challenge['state']}'),
+                    stateLabel: _challengeStateLabel(
+                      context,
+                      '${challenge['state']}',
+                    ),
                     onOpen: () => _openChallenge(_int(challenge['id'])),
-                    onAccept: _status(challenge) == 'pending'
+                    onAccept:
+                        _openForParticipation(challenge) &&
+                            !_responding.contains(_int(challenge['id'])) &&
+                            _status(challenge) == 'pending'
                         ? () => _respond(_int(challenge['id']), 'accepted')
                         : null,
                   ),
                   const SizedBox(height: 12),
                 ],
-              // Keep the latest catalogs for the create sheet even when the
-              // list is empty.
-              Offstage(child: Text('${meta.length}')),
+              if (_page > 1 || meta['has_more'] == true)
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  children: [
+                    IconButton(
+                      tooltip: _c(
+                        'Vorherige Seite',
+                        'Previous page',
+                        'Page précédente',
+                        'الصفحة السابقة',
+                      ),
+                      onPressed: _page <= 1
+                          ? null
+                          : () {
+                              _page--;
+                              _reload();
+                            },
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                    Text('${_c('Seite', 'Page', 'Page', 'الصفحة')} $_page'),
+                    IconButton(
+                      tooltip: _c(
+                        'Nächste Seite',
+                        'Next page',
+                        'Page suivante',
+                        'الصفحة التالية',
+                      ),
+                      onPressed: meta['has_more'] != true
+                          ? null
+                          : () {
+                              _page++;
+                              _reload();
+                            },
+                      icon: const Icon(Icons.arrow_forward),
+                    ),
+                  ],
+                ),
             ],
           ),
         );
@@ -178,11 +294,15 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
   );
 
   Future<void> _respond(int id, String status) async {
+    if (!_responding.add(id)) return;
+    setState(() {});
     try {
       await _client.respondToChallenge(id, status);
       _reload();
     } catch (error) {
       _showError(error);
+    } finally {
+      if (mounted) setState(() => _responding.remove(id));
     }
   }
 
@@ -213,7 +333,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
         ),
       ),
     );
-    if (created == true && mounted) _reload();
+    if (created == true && mounted) _selectSection('mine');
   }
 
   String _metricLabel(String metric) => switch (metric) {
@@ -242,14 +362,6 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
     _ => _c('Täglich', 'Daily', 'Quotidien', 'يومي'),
   };
 
-  String _stateLabel(String state) => switch (state) {
-    'upcoming' => _c('Demnächst', 'Upcoming', 'À venir', 'قريبًا'),
-    'finished' => _c('Beendet', 'Finished', 'Terminé', 'منتهٍ'),
-    'cancelled' => _c('Abgebrochen', 'Cancelled', 'Annulé', 'ملغى'),
-    'draft' => _c('Entwurf', 'Draft', 'Brouillon', 'مسودة'),
-    _ => _c('Aktiv', 'Active', 'Actif', 'نشط'),
-  };
-
   void _showError(Object error) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -272,8 +384,13 @@ class ChallengeDetailScreen extends StatefulWidget {
 
 class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
   final Map<String, TextEditingController> _values = {};
+  final Set<String> _drafts = {};
   String? _selectedDay;
   final _comment = TextEditingController();
+  final _scroll = ScrollController(keepScrollOffset: false);
+  bool _revealComment = false;
+  final _commentAttempt = PendingSubmission();
+  bool _commentUnconfirmed = false;
   Future<AirmiusJson>? _future;
   bool _busy = false;
 
@@ -291,28 +408,39 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
       };
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _future ??= _client.challenge(widget.challengeId);
-  }
-
-  @override
   void dispose() {
     for (final controller in _values.values) {
       controller.dispose();
     }
     _comment.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  void _reload() =>
-      setState(() => _future = _client.challenge(widget.challengeId));
+  void _reload() {
+    final expired = _values.keys
+        .where((key) => !_drafts.contains(key))
+        .toList();
+    for (final key in expired) {
+      final controller = _values.remove(key)!;
+      WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+    }
+    setState(() => _future = null);
+  }
+
+  Future<void> _openBadges() async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const BadgesCenterScreen()));
+    if (mounted) _reload();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(_c('Challenge', 'Challenge', 'Défi', 'التحدي'))),
     body: FutureBuilder<AirmiusJson>(
-      future: _future,
+      future: _future ??= _client.challenge(widget.challengeId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -335,7 +463,13 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
         final checkins = _maps(challenge['my_checkins']);
         final last = DateTime.parse(challenge['checkin_today'] ?? _today());
         final first = DateTime.parse(challenge['starts_on']);
-        final day = _selectedDay ?? _date(last);
+        final selected = DateTime.tryParse(_selectedDay ?? '');
+        final day =
+            selected == null ||
+                selected.isBefore(first) ||
+                selected.isAfter(last)
+            ? _date(last)
+            : _date(selected);
         var period = DateTime.parse(day);
         if (challenge['frequency'] == 'weekly') {
           final offset =
@@ -358,7 +492,16 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
         final slots = _strings(challenge['checkin_slots']).isEmpty
             ? const ['anytime']
             : _strings(challenge['checkin_slots']);
+        if (_revealComment) {
+          _revealComment = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _scroll.hasClients) {
+              _scroll.jumpTo(_scroll.position.maxScrollExtent);
+            }
+          });
+        }
         return ListView(
+          controller: _scroll,
           padding: const EdgeInsets.all(16),
           children: [
             Text(
@@ -372,7 +515,13 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
               '${challenge['description'] ?? ''}',
               style: Theme.of(context).textTheme.bodyLarge,
             ),
-            if (challenge['can_edit'] == true ||
+            if (challenge['state'] != null)
+              Text(
+                _challengeStateLabel(context, challenge['state'].toString()),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+            if (challenge['can_cancel'] == true ||
+                challenge['can_edit'] == true ||
                 challenge['can_delete'] == true) ...[
               const SizedBox(height: 12),
               Wrap(
@@ -396,6 +545,13 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                       label: Text(
                         _c('Veröffentlichen', 'Publish', 'Publier', 'نشر'),
                       ),
+                    ),
+                  if (challenge['can_cancel'] == true &&
+                      _openForParticipation(challenge))
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _cancel,
+                      icon: const Icon(Icons.event_busy_outlined),
+                      label: Text(_cancelLabel),
                     ),
                   if (challenge['can_delete'] == true)
                     OutlinedButton.icon(
@@ -425,6 +581,11 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                     const SizedBox(height: 6),
                     Text(
                       '${progress['completed'] ?? 0}/${progress['total'] ?? 0} · ${progress['percentage'] ?? 0}%',
+                    ),
+                    TextButton.icon(
+                      onPressed: _busy ? null : _openBadges,
+                      icon: const Icon(Icons.workspace_premium_outlined),
+                      label: Text(AirmiusScope.of(context).t('badges.title')),
                     ),
                   ],
                 ),
@@ -467,7 +628,8 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                 ),
               ),
             ),
-            if (participation?['status'] == 'pending') ...[
+            if (_openForParticipation(challenge) &&
+                participation?['status'] == 'pending') ...[
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -528,6 +690,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                   done: entries[slot]?['completed'] == true,
                   recorded: entries[slot]?['value'] != null,
                   busy: _busy,
+                  onChanged: (_) => _drafts.add('${_date(period)}/$slot'),
                   onToggle: (undo) => _checkin(_date(period), slot, !undo),
                   doneLabel: _c('Geschafft', 'Completed', 'Terminé', 'مكتمل'),
                   confirmLabel: _c('Speichern', 'Save', 'Enregistrer', 'حفظ'),
@@ -542,7 +705,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
               ],
             ],
             if (participation?['status'] == 'accepted' &&
-                challenge['status'] == 'published')
+                _openForParticipation(challenge))
               TextButton(
                 onPressed: _busy
                     ? null
@@ -629,26 +792,40 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                 subtitle: Text('${item['content'] ?? ''}'),
               ),
             if (challenge['can_comment'] == true)
-              Row(
+              Column(
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _comment,
-                      maxLength: 1500,
-                      decoration: InputDecoration(
-                        hintText: _c(
-                          'Kommentar schreiben …',
-                          'Write a comment …',
-                          'Écrire un commentaire…',
-                          'اكتب تعليقًا…',
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _comment,
+                          readOnly: _busy || _commentUnconfirmed,
+                          maxLength: 1500,
+                          decoration: InputDecoration(
+                            hintText: _c(
+                              'Kommentar schreiben …',
+                              'Write a comment …',
+                              'Écrire un commentaire…',
+                              'اكتب تعليقًا…',
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      if (!_commentUnconfirmed)
+                        IconButton(
+                          tooltip: _c(
+                            'Kommentar senden',
+                            'Send comment',
+                            'Envoyer le commentaire',
+                            'إرسال التعليق',
+                          ),
+                          onPressed: _busy ? null : _sendComment,
+                          icon: const Icon(Icons.send),
+                        ),
+                    ],
                   ),
-                  IconButton(
-                    onPressed: _busy ? null : _sendComment,
-                    icon: const Icon(Icons.send),
-                  ),
+                  if (_commentUnconfirmed)
+                    _RetrySubmission(busy: _busy, retry: _sendComment),
                 ],
               ),
           ],
@@ -657,13 +834,28 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     ),
   );
 
-  Future<void> _run(Future<void> Function() action) async {
+  Future<void> _run(
+    Future<void> Function() action, {
+    VoidCallback? onUnconfirmed,
+  }) async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       await action();
-      if (mounted) _reload();
+      if (mounted) {
+        _reload();
+        await WidgetsBinding.instance.endOfFrame;
+      }
     } catch (error) {
       if (mounted) {
+        if (onUnconfirmed != null && submissionConfirmationMissing(error)) {
+          onUnconfirmed();
+          return;
+        }
+        if (error is AirmiusApiException &&
+            [403, 404, 422].contains(error.statusCode)) {
+          _reload();
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -723,6 +915,44 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     }),
   );
 
+  String get _cancelLabel => _c(
+    'Challenge abbrechen',
+    'Cancel challenge',
+    'Annuler le défi',
+    'إلغاء التحدي',
+  );
+
+  Future<void> _cancel() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_cancelLabel),
+        content: Text(
+          _c(
+            'Die Challenge endet für alle. Bisherige Einträge bleiben erhalten.',
+            'The challenge ends for everyone. Existing entries are kept.',
+            'Le défi prend fin pour tous. Les saisies sont conservées.',
+            'ينتهي التحدي للجميع وتبقى السجلات السابقة.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(_c('Zurück', 'Back', 'Retour', 'رجوع')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(_cancelLabel),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    await _run(() async {
+      await _client.cancelChallenge(widget.challengeId);
+    });
+  }
+
   Future<void> _delete(AirmiusJson challenge) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -763,6 +993,8 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
   }
 
   AirmiusJson _challengePayload(AirmiusJson challenge) => {
+    if (challenge['edit_version'] != null)
+      'edit_version': challenge['edit_version'],
     'title': '${challenge['title'] ?? ''}',
     'description': '${challenge['description'] ?? ''}',
     'sport_id': _nullableInt(_map(challenge['sport'])['id']),
@@ -807,41 +1039,84 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     _ => _c('Unbekannt', 'Unknown', 'Inconnu', 'غير معروف'),
   };
 
-  Future<void> _checkin(String day, String slot, bool completed) =>
-      _run(() async {
-        final parsed = parseChallengeValue(
-          _controllerForSlot('$day/$slot', '').text,
-        );
-        if (completed && parsed == null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                _c(
-                  'Bitte gib eine Zahl zwischen 0 und 999999999 ein.',
-                  'Please enter a number between 0 and 999999999.',
-                  'Saisis un nombre entre 0 et 999999999.',
-                  'أدخل رقمًا بين 0 و999999999.',
-                ),
-              ),
+  Future<void> _checkin(String day, String slot, bool completed) async {
+    final parsed = parseChallengeValue(
+      _controllerForSlot('$day/$slot', '').text,
+    );
+    if (completed && parsed == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _c(
+              'Gib eine Zahl von 0 bis 999999999 mit höchstens zwei Nachkommastellen ein.',
+              'Enter a number between 0 and 999999999 with up to two decimal places.',
+              'Saisis un nombre entre 0 et 999999999 avec deux décimales au maximum.',
+              'أدخل رقمًا بين 0 و999999999 بمنزلتين عشريتين على الأكثر.',
             ),
-          );
-          return;
-        }
-        await _client.checkInChallenge(
-          widget.challengeId,
-          day,
-          completed: completed,
-          value: completed ? parsed : null,
-          slot: slot,
-        );
-        if (!completed && mounted) _values['$day/$slot']?.clear();
-      });
-  Future<void> _sendComment() => _run(() async {
+          ),
+        ),
+      );
+      return;
+    }
+    await _run(() async {
+      await _client.checkInChallenge(
+        widget.challengeId,
+        day,
+        completed: completed,
+        value: completed ? parsed : null,
+        slot: slot,
+      );
+      _drafts.remove('$day/$slot');
+    });
+  }
+
+  Future<void> _sendComment() async {
     final content = _comment.text.trim();
-    if (content.isEmpty) return;
-    await _client.addChallengeComment(widget.challengeId, content);
-    _comment.clear();
-  });
+    if (content.isEmpty || _busy) return;
+    FocusScope.of(context).unfocus();
+    _commentUnconfirmed = false;
+    await _run(
+      () async {
+        await _client.addChallengeComment(
+          widget.challengeId,
+          content,
+          idempotencyKey: _commentAttempt.forPayload({'content': content}),
+        );
+        _commentAttempt.clear();
+        if (mounted) {
+          _comment.clear();
+          _revealComment = true;
+        }
+      },
+      onUnconfirmed: () {
+        _commentUnconfirmed = true;
+        _revealComment = true;
+      },
+    );
+  }
+}
+
+class _RetrySubmission extends StatelessWidget {
+  const _RetrySubmission({required this.busy, required this.retry});
+  final bool busy;
+  final VoidCallback retry;
+
+  @override
+  Widget build(BuildContext context) {
+    final language = AirmiusScope.of(context).language;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(liveRegion: true, child: Text(submissionRetryHint(language))),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: busy ? null : retry,
+          icon: const Icon(Icons.refresh),
+          label: Text(challengeRetryLabel(language)),
+        ),
+      ],
+    );
+  }
 }
 
 class ChallengeCreateScreen extends StatefulWidget {
@@ -860,12 +1135,21 @@ class ChallengeCreateScreen extends StatefulWidget {
 }
 
 class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
+  String _text(TextEditingController field) => trimFormText(field.text);
+
+  String? _lengthError(TextEditingController field, int limit) {
+    if (_text(field).runes.length <= limit) return null;
+    return textLimitMessage(AirmiusScope.of(context).language, limit);
+  }
+
   final _title = TextEditingController();
   final _description = TextEditingController();
   final _target = TextEditingController(text: '10000');
-  final _unit = TextEditingController(text: 'Schritte');
+  final _unit = TextEditingController();
+  bool _unitInitialized = false;
   String _visibility = 'invite_only';
-  String _status = 'published';
+  final _createAttempt = PendingSubmission();
+  String? _unconfirmedStatus;
   String _metric = 'steps';
   String _frequency = 'daily';
   final Set<String> _checkinSlots = {'anytime'};
@@ -887,6 +1171,13 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
       };
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_unitInitialized && !_editing) _unit.text = _metricLabel('steps');
+    _unitInitialized = true;
+  }
+
+  @override
   void initState() {
     super.initState();
     final challenge = widget.initialChallenge;
@@ -896,7 +1187,6 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
     _target.text = '${challenge['target_value'] ?? '1'}';
     _unit.text = '${challenge['unit'] ?? ''}';
     _visibility = '${challenge['visibility'] ?? 'invite_only'}';
-    _status = '${challenge['status'] ?? 'published'}';
     _metric = '${challenge['metric'] ?? 'steps'}';
     _frequency = '${challenge['frequency'] ?? 'daily'}';
     _sportId = _nullableInt(
@@ -950,7 +1240,380 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
       if (widget.meta['can_create_public'] == true) 'public',
       if (widget.meta['can_create_official'] == true) 'official',
     ];
-    return Scaffold(
+    final dates = [
+      _DateTile(
+        label: _c('Start', 'Start', 'Début', 'البدء'),
+        date: _start,
+        onTap: () => _pickDate(true),
+      ),
+      _DateTile(
+        label: _c('Ende', 'End', 'Fin', 'النهاية'),
+        date: _end,
+        onTap: () => _pickDate(false),
+      ),
+    ];
+    final editor = ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        TextField(
+          controller: _title,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            errorText: _lengthError(_title, 140),
+            errorMaxLines: 3,
+            counterText: '${_text(_title).runes.length}/140',
+            labelText: _c('Titel', 'Title', 'Titre', 'العنوان'),
+            hintText: _c(
+              '30 Tage – 10.000 Schritte',
+              '30 days – 10,000 steps',
+              '30 jours – 10 000 pas',
+              '30 يومًا – 10000 خطوة',
+            ),
+          ),
+        ),
+        TextField(
+          controller: _description,
+          onChanged: (_) => setState(() {}),
+          maxLines: 3,
+          decoration: InputDecoration(
+            errorText: _lengthError(_description, 3000),
+            errorMaxLines: 3,
+            counterText: '${_text(_description).runes.length}/3000',
+            labelText: _c(
+              'Beschreibung',
+              'Description',
+              'Description',
+              'الوصف',
+            ),
+          ),
+        ),
+        DropdownButtonFormField<String>(
+          initialValue: _visibility,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: _c('Sichtbarkeit', 'Visibility', 'Visibilité', 'الظهور'),
+          ),
+          items: [
+            for (final item in visibilities)
+              DropdownMenuItem(
+                value: item,
+                child: Text(_visibilityLabel(item)),
+              ),
+          ],
+          onChanged: (value) =>
+              setState(() => _visibility = value ?? _visibility),
+        ),
+        const SizedBox(height: 12),
+
+        DropdownButtonFormField<int?>(
+          initialValue: _sportId,
+          isExpanded: true,
+          itemHeight: null,
+          decoration: InputDecoration(
+            labelText: _c('Sportart', 'Sport', 'Sport', 'الرياضة'),
+          ),
+          items: [
+            DropdownMenuItem(
+              value: null,
+              child: Text(
+                _c(
+                  'Sportübergreifend',
+                  'All sports',
+                  'Tous sports',
+                  'كل الرياضات',
+                ),
+              ),
+            ),
+            for (final item in sports)
+              DropdownMenuItem(
+                value: _int(item['id']),
+                child: Text(
+                  '${item['name']}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: (value) => setState(() => _sportId = value),
+        ),
+        if (_visibility == 'club') ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            initialValue: _clubId,
+            isExpanded: true,
+            itemHeight: null,
+            decoration: InputDecoration(
+              labelText: _c('Verein', 'Club', 'Club', 'النادي'),
+            ),
+            items: [
+              for (final item in clubs)
+                DropdownMenuItem(
+                  value: _int(item['id']),
+                  child: Text(
+                    '${item['name']}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (value) => setState(() => _clubId = value),
+          ),
+        ],
+        if (_visibility == 'team') ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            initialValue: _teamId,
+            isExpanded: true,
+            itemHeight: null,
+            decoration: InputDecoration(
+              labelText: _c('Team', 'Team', 'Équipe', 'الفريق'),
+            ),
+            items: [
+              for (final item in teams)
+                DropdownMenuItem(
+                  value: _int(item['id']),
+                  child: Text(
+                    '${item['name']}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (value) => setState(() => _teamId = value),
+          ),
+        ],
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _metric,
+          isExpanded: true,
+          itemHeight: null,
+          decoration: InputDecoration(
+            labelText: _c(
+              'Zieltyp',
+              'Goal type',
+              'Type d’objectif',
+              'نوع الهدف',
+            ),
+          ),
+          items: [
+            for (final item in [
+              'steps',
+              'distance_meters',
+              'duration_minutes',
+              'sessions',
+              'repetitions',
+              'calories',
+              'custom',
+            ])
+              DropdownMenuItem(value: item, child: Text(_metricLabel(item))),
+          ],
+          onChanged: (value) {
+            if (value == null) return;
+            setState(() {
+              _metric = value;
+              final defaults = {
+                'steps': ['10000', _metricLabel('steps')],
+                'distance_meters': ['5000', 'm'],
+                'duration_minutes': [
+                  '30',
+                  _c('Minuten', 'Minutes', 'Minutes', 'دقائق'),
+                ],
+                'sessions': ['1', _metricLabel('sessions')],
+                'repetitions': ['50', _metricLabel('repetitions')],
+                'calories': ['500', 'kcal'],
+                'custom': ['1', ''],
+              };
+              _target.text = defaults[value]![0];
+              _unit.text = defaults[value]![1];
+            });
+          },
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _target,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: _c(
+                    'Zielwert',
+                    'Target',
+                    'Objectif',
+                    'القيمة المستهدفة',
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _unit,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  errorText: _lengthError(_unit, 24),
+                  errorMaxLines: 5,
+                  labelText: _c('Einheit', 'Unit', 'Unité', 'الوحدة'),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _frequency,
+          isExpanded: true,
+          itemHeight: null,
+          decoration: InputDecoration(
+            labelText: _c('Rhythmus', 'Frequency', 'Fréquence', 'التكرار'),
+          ),
+          items: [
+            DropdownMenuItem(
+              value: 'daily',
+              child: Text(_c('Täglich', 'Daily', 'Quotidien', 'يومي')),
+            ),
+            DropdownMenuItem(
+              value: 'weekly',
+              child: Text(
+                _c('Wöchentlich', 'Weekly', 'Hebdomadaire', 'أسبوعي'),
+              ),
+            ),
+            DropdownMenuItem(
+              value: 'once',
+              child: Text(_c('Einmalig', 'Once', 'Une fois', 'مرة واحدة')),
+            ),
+          ],
+          onChanged: (value) =>
+              setState(() => _frequency = value ?? _frequency),
+        ),
+        if (_frequency == 'daily') ...[
+          const SizedBox(height: 16),
+          Text(
+            _c(
+              'Bestätigungen pro Tag',
+              'Confirmations per day',
+              'Confirmations par jour',
+              'التأكيدات اليومية',
+            ),
+            style: const TextStyle(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _c(
+              'Wähle mehrere Tagesabschnitte, wenn das Ziel jedes Mal bestätigt werden soll.',
+              'Select multiple times of day when the goal must be confirmed each time.',
+              'Sélectionnez plusieurs moments si l’objectif doit être confirmé à chaque fois.',
+              'اختر عدة أوقات إذا كان يجب تأكيد الهدف في كل مرة.',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final slot in ['anytime', 'morning', 'midday', 'evening'])
+                FilterChip(
+                  label: Text(_slotLabel(slot)),
+                  selected: _checkinSlots.contains(slot),
+                  onSelected: (selected) => _toggleSlot(slot, selected),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (MediaQuery.sizeOf(context).width < 500 ||
+            MediaQuery.textScalerOf(context).scale(14) > 18) ...[
+          dates.first,
+          const SizedBox(height: 8),
+          dates.last,
+        ] else
+          Row(
+            children: [
+              Expanded(child: dates.first),
+              const SizedBox(width: 12),
+              Expanded(child: dates.last),
+            ],
+          ),
+        if (friends.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text(
+            _c(
+              'Personen einladen',
+              'Invite people',
+              'Inviter des personnes',
+              'دعوة أشخاص',
+            ),
+            style: const TextStyle(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+            label: Text(
+              '${_c('Personen auswählen', 'Choose people', 'Choisir des personnes', 'اختيار الأشخاص')} (${_invitees.length})',
+            ),
+            onPressed: _busy
+                ? null
+                : () async {
+                    final selected = await Navigator.of(context).push<Set<int>>(
+                      MaterialPageRoute(
+                        builder: (_) => ChallengePeoplePicker(
+                          people: friends,
+                          selected: _invitees,
+                          copy: _c,
+                        ),
+                      ),
+                    );
+                    if (selected == null || !mounted) return;
+                    setState(() {
+                      _invitees.clear();
+                      _invitees.addAll(selected);
+                    });
+                  },
+          ),
+          if (_invitees.isNotEmpty)
+            Text(
+              friends
+                      .where((person) => _invitees.contains(_int(person['id'])))
+                      .take(3)
+                      .map((person) => '${person['name']}')
+                      .join(', ') +
+                  (_invitees.length > 3 ? ' … (+${_invitees.length - 3})' : ''),
+            ),
+        ],
+        const SizedBox(height: 24),
+        Text(
+          _c(
+            'Entwürfe sind nur für dich sichtbar. Einladungen gehen erst beim Veröffentlichen raus.',
+            'Only you can see drafts. Invitations are sent when you publish.',
+            'Toi seul peux voir tes brouillons. Les invitations sont envoyées à la publication.',
+            'أنت وحدك ترى المسودات. تُرسل الدعوات عند النشر.',
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _submit('published'),
+          icon: const Icon(Icons.flag_outlined),
+          label: Text(_c('Veröffentlichen', 'Publish', 'Publier', 'نشر')),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _submit('draft'),
+          icon: const Icon(Icons.edit_note_outlined),
+          label: Text(
+            _c(
+              'Als Entwurf speichern',
+              'Save as draft',
+              'Enregistrer comme brouillon',
+              'حفظ كمسودة',
+            ),
+          ),
+        ),
+        if (_busy) const LinearProgressIndicator(),
+      ],
+    );
+    final page = Scaffold(
       appBar: AppBar(
         title: Text(
           _editing
@@ -968,389 +1631,57 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
                 ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            controller: _title,
-            maxLength: 140,
-            decoration: InputDecoration(
-              labelText: _c('Titel', 'Title', 'Titre', 'العنوان'),
-              hintText: _c(
-                '30 Tage – 10.000 Schritte',
-                '30 days – 10,000 steps',
-                '30 jours – 10 000 pas',
-                '30 يومًا – 10000 خطوة',
-              ),
-            ),
-          ),
-          TextField(
-            controller: _description,
-            maxLength: 3000,
-            maxLines: 3,
-            decoration: InputDecoration(
-              labelText: _c(
-                'Beschreibung',
-                'Description',
-                'Description',
-                'الوصف',
-              ),
-            ),
-          ),
-          DropdownButtonFormField<String>(
-            initialValue: _visibility,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: _c(
-                'Sichtbarkeit',
-                'Visibility',
-                'Visibilité',
-                'الظهور',
-              ),
-            ),
-            items: [
-              for (final item in visibilities)
-                DropdownMenuItem(
-                  value: item,
-                  child: Text(_visibilityLabel(item)),
-                ),
-            ],
-            onChanged: (value) =>
-                setState(() => _visibility = value ?? _visibility),
-          ),
-          const SizedBox(height: 12),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _status == 'draft',
-            onChanged: (value) =>
-                setState(() => _status = value ? 'draft' : 'published'),
-            title: Text(
-              _c(
-                'Als Entwurf speichern',
-                'Save as draft',
-                'Enregistrer comme brouillon',
-                'حفظ كمسودة',
-              ),
-            ),
-            subtitle: Text(
-              _c(
-                'Entwürfe sind nur für dich sichtbar und senden noch keine Einladungen.',
-                'Drafts are only visible to you and do not send invitations yet.',
-                'Les brouillons ne sont visibles que par vous et n’envoient pas encore d’invitations.',
-                'المسودات مرئية لك فقط ولا ترسل دعوات بعد.',
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<int?>(
-            initialValue: _sportId,
-            decoration: InputDecoration(
-              labelText: _c('Sportart', 'Sport', 'Sport', 'الرياضة'),
-            ),
-            items: [
-              DropdownMenuItem(
-                value: null,
-                child: Text(
-                  _c(
-                    'Sportübergreifend',
-                    'All sports',
-                    'Tous sports',
-                    'كل الرياضات',
-                  ),
-                ),
-              ),
-              for (final item in sports)
-                DropdownMenuItem(
-                  value: _int(item['id']),
-                  child: Text('${item['name']}'),
-                ),
-            ],
-            onChanged: (value) => setState(() => _sportId = value),
-          ),
-          if (_visibility == 'club') ...[
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              initialValue: _clubId,
-              decoration: InputDecoration(
-                labelText: _c('Verein', 'Club', 'Club', 'النادي'),
-              ),
-              items: [
-                for (final item in clubs)
-                  DropdownMenuItem(
-                    value: _int(item['id']),
-                    child: Text('${item['name']}'),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _clubId = value),
-            ),
-          ],
-          if (_visibility == 'team') ...[
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              initialValue: _teamId,
-              decoration: InputDecoration(
-                labelText: _c('Team', 'Team', 'Équipe', 'الفريق'),
-              ),
-              items: [
-                for (final item in teams)
-                  DropdownMenuItem(
-                    value: _int(item['id']),
-                    child: Text('${item['name']}'),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _teamId = value),
-            ),
-          ],
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: _metric,
-            decoration: InputDecoration(
-              labelText: _c(
-                'Zieltyp',
-                'Goal type',
-                'Type d’objectif',
-                'نوع الهدف',
-              ),
-            ),
-            items: [
-              for (final item in [
-                'steps',
-                'distance_meters',
-                'duration_minutes',
-                'sessions',
-                'repetitions',
-                'calories',
-                'custom',
-              ])
-                DropdownMenuItem(value: item, child: Text(_metricLabel(item))),
-            ],
-            onChanged: (value) {
-              if (value == null) return;
-              setState(() {
-                _metric = value;
-                final defaults = {
-                  'steps': ['10000', 'Schritte'],
-                  'distance_meters': ['5000', 'm'],
-                  'duration_minutes': ['30', 'Minuten'],
-                  'sessions': ['1', 'Einheiten'],
-                  'repetitions': ['50', 'Wiederholungen'],
-                  'calories': ['500', 'kcal'],
-                  'custom': ['1', ''],
-                };
-                _target.text = defaults[value]![0];
-                _unit.text = defaults[value]![1];
-              });
-            },
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _target,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: _c(
-                      'Zielwert',
-                      'Target',
-                      'Objectif',
-                      'القيمة المستهدفة',
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _unit,
-                  decoration: InputDecoration(
-                    labelText: _c('Einheit', 'Unit', 'Unité', 'الوحدة'),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: _frequency,
-            decoration: InputDecoration(
-              labelText: _c('Rhythmus', 'Frequency', 'Fréquence', 'التكرار'),
-            ),
-            items: [
-              DropdownMenuItem(
-                value: 'daily',
-                child: Text(_c('Täglich', 'Daily', 'Quotidien', 'يومي')),
-              ),
-              DropdownMenuItem(
-                value: 'weekly',
-                child: Text(
-                  _c('Wöchentlich', 'Weekly', 'Hebdomadaire', 'أسبوعي'),
-                ),
-              ),
-              DropdownMenuItem(
-                value: 'once',
-                child: Text(_c('Einmalig', 'Once', 'Une fois', 'مرة واحدة')),
-              ),
-            ],
-            onChanged: (value) =>
-                setState(() => _frequency = value ?? _frequency),
-          ),
-          if (_frequency == 'daily') ...[
-            const SizedBox(height: 16),
-            Text(
-              _c(
-                'Bestätigungen pro Tag',
-                'Confirmations per day',
-                'Confirmations par jour',
-                'التأكيدات اليومية',
-              ),
-              style: const TextStyle(fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _c(
-                'Wähle mehrere Tagesabschnitte, wenn das Ziel jedes Mal bestätigt werden soll.',
-                'Select multiple times of day when the goal must be confirmed each time.',
-                'Sélectionnez plusieurs moments si l’objectif doit être confirmé à chaque fois.',
-                'اختر عدة أوقات إذا كان يجب تأكيد الهدف في كل مرة.',
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
+      body: _unconfirmedStatus != null
+          ? ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                for (final slot in ['anytime', 'morning', 'midday', 'evening'])
-                  FilterChip(
-                    label: Text(_slotLabel(slot)),
-                    selected: _checkinSlots.contains(slot),
-                    onSelected: (selected) => _toggleSlot(slot, selected),
-                  ),
+                Text(
+                  _title.text.trim(),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _unconfirmedStatus == 'draft'
+                      ? _c('Entwurf', 'Draft', 'Brouillon', 'مسودة')
+                      : _c('Veröffentlichen', 'Publish', 'Publier', 'نشر'),
+                ),
+                const SizedBox(height: 12),
+                _RetrySubmission(
+                  busy: _busy,
+                  retry: () => _submit(_unconfirmedStatus!),
+                ),
               ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _DateTile(
-                  label: _c('Start', 'Start', 'Début', 'البدء'),
-                  date: _start,
-                  onTap: () => _pickDate(true),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _DateTile(
-                  label: _c('Ende', 'End', 'Fin', 'النهاية'),
-                  date: _end,
-                  onTap: () => _pickDate(false),
-                ),
-              ),
-            ],
-          ),
-          if (friends.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Text(
-              _c(
-                'Personen einladen',
-                'Invite people',
-                'Inviter des personnes',
-                'دعوة أشخاص',
-              ),
-              style: const TextStyle(fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.person_add_alt_1_outlined),
-              label: Text(
-                '${_c('Personen auswählen', 'Choose people', 'Choisir des personnes', 'اختيار الأشخاص')} (${_invitees.length})',
-              ),
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      final selected = await Navigator.of(context)
-                          .push<Set<int>>(
-                            MaterialPageRoute(
-                              builder: (_) => ChallengePeoplePicker(
-                                people: friends,
-                                selected: _invitees,
-                                copy: _c,
-                              ),
-                            ),
-                          );
-                      if (selected == null || !mounted) return;
-                      setState(() {
-                        _invitees.clear();
-                        _invitees.addAll(selected);
-                      });
-                    },
-            ),
-            if (_invitees.isNotEmpty)
-              Text(
-                friends
-                        .where(
-                          (person) => _invitees.contains(_int(person['id'])),
-                        )
-                        .take(3)
-                        .map((person) => '${person['name']}')
-                        .join(', ') +
-                    (_invitees.length > 3
-                        ? ' … (+${_invitees.length - 3})'
-                        : ''),
-              ),
-          ],
-          const SizedBox(height: 28),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _submit('draft'),
-                  icon: const Icon(Icons.edit_note_outlined),
-                  label: Text(_c('Entwurf', 'Draft', 'Brouillon', 'مسودة')),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _busy ? null : () => _submit('published'),
-                  icon: const Icon(Icons.flag_outlined),
-                  label: Text(
-                    _busy
-                        ? _c(
-                            'Speichert …',
-                            'Saving …',
-                            'Enregistrement…',
-                            'جارٍ الحفظ…',
-                          )
-                        : _c('Veröffentlichen', 'Publish', 'Publier', 'نشر'),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _c(
-              'Du kannst oben zusätzlich “Als Entwurf speichern” aktivieren. Die Buttons setzen den Status direkt.',
-              'You can also enable “Save as draft” above. The buttons set the status directly.',
-              'Vous pouvez aussi activer « brouillon » plus haut. Les boutons définissent directement le statut.',
-              'يمكنك أيضًا تفعيل الحفظ كمسودة أعلاه. تحدد الأزرار الحالة مباشرة.',
-            ),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
+            )
+          : AbsorbPointer(absorbing: _busy, child: editor),
+    );
+    return DraftLeaveGuard(
+      busy: _busy,
+      fields: [_title, _description, _target, _unit],
+      options: (
+        _visibility,
+        _metric,
+        _frequency,
+        _sportId,
+        _clubId,
+        _teamId,
+        _start,
+        _end,
+        (_checkinSlots.toList()..sort()).join(','),
+        (_invitees.toList()..sort()).join(','),
       ),
+      child: page,
     );
   }
 
   Future<void> _pickDate(bool start) async {
+    final initial = start ? _start : _end;
+    final earliest = DateTime.now().subtract(const Duration(days: 1));
+    final latest = DateTime.now().add(const Duration(days: 730));
     final selected = await showDatePicker(
       context: context,
-      initialDate: start ? _start : _end,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 730)),
+      initialDate: initial,
+      firstDate: initial.isBefore(earliest) ? initial : earliest,
+      lastDate: initial.isAfter(latest) ? initial : latest,
     );
     if (selected == null) return;
     setState(() {
@@ -1364,11 +1695,35 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
   }
 
   Future<void> _submit(String status) async {
-    _status = status;
-    final target = num.tryParse(_target.text.trim().replaceAll(',', '.'));
-    if (_title.text.trim().isEmpty ||
-        target == null ||
-        target <= 0 ||
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    final message =
+        _lengthError(_title, 140) ??
+        _lengthError(_description, 3000) ??
+        _lengthError(_unit, 24);
+    if (message != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    final target = parseChallengeValue(_target.text);
+    if (target == null || target <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _c(
+              'Gib ein Ziel von 0,01 bis 999999999 mit höchstens zwei Nachkommastellen ein.',
+              'Enter a goal between 0.01 and 999999999 with up to two decimal places.',
+              'Saisis un objectif de 0,01 à 999999999 avec deux décimales au maximum.',
+              'أدخل هدفًا بين ٠٫٠١ و٩٩٩٩٩٩٩٩٩ بمنزلتين عشريتين على الأكثر.',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    if (_text(_title).isEmpty ||
         (_visibility == 'club' && _clubId == null) ||
         (_visibility == 'team' && _teamId == null)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1388,21 +1743,23 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
     setState(() => _busy = true);
     try {
       final payload = {
-        'title': _title.text.trim(),
-        'description': _description.text.trim(),
+        if (widget.initialChallenge?['edit_version'] != null)
+          'edit_version': widget.initialChallenge?['edit_version'],
+        'title': _text(_title),
+        'description': _text(_description),
         'sport_id': _sportId,
         'visibility': _visibility,
         'club_id': _visibility == 'club' ? _clubId : null,
         'team_id': _visibility == 'team' ? _teamId : null,
         'metric': _metric,
         'target_value': target,
-        'unit': _unit.text.trim(),
+        'unit': _text(_unit),
         'frequency': _frequency,
         'checkin_slots': _frequency == 'daily'
             ? _checkinSlots.toList()
             : ['anytime'],
         'verification': 'manual',
-        'status': _status,
+        'status': status,
         'starts_on': _date(_start),
         'ends_on': _date(_end),
         'invitee_ids': _invitees.toList(),
@@ -1413,11 +1770,18 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
           payload,
         );
       } else {
-        await widget.client.createChallenge(payload);
+        await widget.client.createChallenge(
+          payload,
+          idempotencyKey: _createAttempt.forPayload(payload),
+        );
       }
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
+        _unconfirmedStatus = !_editing && submissionConfirmationMissing(error)
+            ? status
+            : null;
+        if (_unconfirmedStatus != null) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -1650,6 +2014,7 @@ class _DateTile extends StatelessWidget {
 
 class _CheckinCard extends StatelessWidget {
   const _CheckinCard({
+    required this.onChanged,
     required this.title,
     required this.target,
     required this.valueLabel,
@@ -1671,6 +2036,7 @@ class _CheckinCard extends StatelessWidget {
   final bool done;
   final bool busy;
   final ValueChanged<bool> onToggle;
+  final ValueChanged<String> onChanged;
   final String doneLabel;
   final String confirmLabel;
   final String undoLabel;
@@ -1700,6 +2066,7 @@ class _CheckinCard extends StatelessWidget {
           const SizedBox(height: 10),
           TextField(
             controller: controller,
+            onChanged: onChanged,
             enabled: !busy,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(labelText: valueLabel),
@@ -1789,6 +2156,9 @@ int? _nullableInt(dynamic value) {
 
 double _num(dynamic value) =>
     value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
+bool _openForParticipation(AirmiusJson challenge) =>
+    challenge['state'] == 'active' || challenge['state'] == 'upcoming';
+
 String _status(AirmiusJson challenge) =>
     challenge['my_participation'] is AirmiusJson
     ? '${(challenge['my_participation'] as AirmiusJson)['status'] ?? ''}'

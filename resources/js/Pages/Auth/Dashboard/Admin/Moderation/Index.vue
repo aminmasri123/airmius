@@ -1,7 +1,8 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import AdminListControls from '@/Components/Admin/AdminListControls.vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { confirmDialog } from '@/services/dialogService'
 import { useI18n } from 'vue-i18n'
 
@@ -14,6 +15,10 @@ const tx = (key, fallback, values = {}) => {
 }
 
 const props = defineProps({
+    tab: String,
+    flagCategories: { type: Array, default: () => [] },
+    warningCategories: { type: Array, default: () => [] },
+    pagination: Object,
     flags: { type: Array, default: () => [] },
     reports: { type: Array, default: () => [] },
     reportDecisionLabels: { type: Object, required: true },
@@ -22,23 +27,50 @@ const props = defineProps({
 })
 
 const page = usePage()
-const activeTab = ref('reports')
-const warningCategoryFilter = ref('all')
+const activeTab = ref(['flags', 'warnings'].includes(props.tab) ? props.tab : 'reports')
 const reportReasons = ref({})
 const appealReasons = ref({})
 const savingReport = ref(null)
 const decisionErrors = ref({})
 
-const openReports = computed(() => props.reports.filter((item) => item.status === 'open'))
-const openFlags = computed(() => props.flags.filter((item) => item.status === 'open'))
-const warningCategories = computed(() => [...new Set(props.warnings.flatMap((warning) => warning.flag?.categories || []))].sort())
-const filteredWarnings = computed(() => {
-    if (warningCategoryFilter.value === 'all') {
-        return props.warnings
-    }
-
-    return props.warnings.filter((warning) => (warning.flag?.categories || []).includes(warningCategoryFilter.value))
+const filters = ref({})
+const filtering = ref(false)
+const flagReasons = ref({})
+const savingFlag = ref(null)
+const severityLabels = computed(() => ({
+    de: { low: 'Niedrig', medium: 'Mittel', high: 'Hoch' },
+    en: { low: 'Low', medium: 'Medium', high: 'High' },
+    fr: { low: 'Faible', medium: 'Moyen', high: 'Élevé' },
+    ar: { low: 'منخفض', medium: 'متوسط', high: 'مرتفع' },
+}[locale.value] || {}))
+const categories = computed(() => {
+    const values = activeTab.value === 'warnings' ? props.warningCategories : props.flagCategories
+    const selected = filters.value.category
+    return selected && selected !== 'all' && !values.includes(selected) ? [...values, selected] : values
 })
+const filterFields = { flags: ['status', 'severity', 'category'], reports: ['status', 'appeal'], warnings: ['search', 'severity', 'category'] }
+watch([activeTab, () => props.pagination], () => {
+    filters.value = { ...props.pagination?.[activeTab.value] }
+}, { immediate: true })
+const visitFilters = (reset = false) => {
+    if (filtering.value) return
+    const tab = activeTab.value
+    const url = new URL(page.url, window.location.origin)
+    url.searchParams.set('tab', tab)
+    url.searchParams.delete(tab + '_page')
+    if (tab === 'warnings') url.searchParams.delete('warnings_search')
+    for (const field of filterFields[tab]) {
+        const param = tab + '_' + (field === 'search' ? 'q' : field)
+        const value = filters.value[field]?.trim()
+        if (reset || !value || (field !== 'search' && value === 'all')) url.searchParams.delete(param)
+        else url.searchParams.set(param, value)
+    }
+    filtering.value = true
+    router.get(url.pathname + url.search, {}, {
+        preserveState: true, preserveScroll: true,
+        onFinish: () => { filtering.value = false },
+    })
+}
 const storageUrl = (path) => path?.startsWith('http') ? path : `${page.props.uploads?.url || '/storage'}/${path}`
 const isVideo = (content) => content?.media_type?.startsWith('video/')
 const localeCode = computed(() => ({ ar: 'ar-EG', fr: 'fr-FR', en: 'en-US', de: 'de-DE' })[locale.value] || 'de-DE')
@@ -54,6 +86,7 @@ const badgeClass = (severity) => ({
 
 const contentLabel = (content) => {
     if (!content) return tx('moderation.deleted_content', 'Gelöschter Inhalt')
+    if (content.type === 'Post') return props.reportDecisionLabels.post + ' #' + content.id
     return `${content.type} #${content.id}`
 }
 
@@ -86,10 +119,11 @@ const decideAppeal = (report, status) => {
 
 const updateReport = async (report, status, removeContent = false) => {
     if (removeContent) {
+        const post = report.content?.type === 'Post'
         const confirmed = await confirmDialog({
             title: tx('moderation.remove_title', 'Inhalt entfernen'),
-            message: tx('moderation.remove_message', 'Dieser Inhalt wird dauerhaft entfernt. Fortfahren?'),
-            confirmLabel: tx('moderation.remove_confirm', 'Endgültig entfernen'),
+            message: post ? props.reportDecisionLabels.remove_post : tx('moderation.remove_message', 'Dieser Inhalt wird dauerhaft entfernt. Fortfahren?'),
+            confirmLabel: post ? props.reportDecisionLabels.confirm_post : tx('moderation.remove_confirm', 'Endgültig entfernen'),
             danger: true,
         })
         if (!confirmed) return
@@ -99,11 +133,16 @@ const updateReport = async (report, status, removeContent = false) => {
 }
 
 const persistFlagUpdate = (flag, status, removeContent) => {
+    if (savingFlag.value !== null) return
+    savingFlag.value = flag.id
     router.put(route('admin.moderation.flags.update', flag.id), {
         status,
         remove_content: removeContent,
+        decision_reason: flagReasons.value[flag.id] ?? flag.decision_reason ?? null,
     }, {
         preserveScroll: true,
+        onSuccess: () => { delete flagReasons.value[flag.id] },
+        onFinish: () => { savingFlag.value = null },
     })
 }
 
@@ -127,7 +166,7 @@ const updateFlag = async (flag, status, removeContent = false) => {
 
     <div class="space-y-5">
         <section class="surface-card p-5">
-            <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('moderation.eyebrow', 'Admin') }}</p>
                     <h1 class="mt-1 text-2xl font-semibold text-primary">{{ tx('moderation.title', 'Moderation') }}</h1>
@@ -136,14 +175,14 @@ const updateFlag = async (flag, status, removeContent = false) => {
                     </p>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:min-w-[32rem]">
                     <div class="rounded-lg border border-border bg-bg px-4 py-3">
                         <p class="text-xs text-secondary">{{ tx('moderation.metrics.reports', 'Offene Meldungen') }}</p>
-                        <p class="mt-1 text-2xl font-semibold text-primary">{{ openReports.length }}</p>
+                        <p class="mt-1 text-2xl font-semibold text-primary">{{ warningSummary.open_reports }}</p>
                     </div>
                     <div class="rounded-lg border border-border bg-bg px-4 py-3">
                         <p class="text-xs text-secondary">{{ tx('moderation.metrics.flags', 'Automatische Treffer') }}</p>
-                        <p class="mt-1 text-2xl font-semibold text-primary">{{ openFlags.length }}</p>
+                        <p class="mt-1 text-2xl font-semibold text-primary">{{ warningSummary.open_flags }}</p>
                     </div>
                     <div class="rounded-lg border border-border bg-bg px-4 py-3">
                         <p class="text-xs text-secondary">{{ tx('moderation.metrics.warnings', 'Warnungen 90 Tage') }}</p>
@@ -159,7 +198,7 @@ const updateFlag = async (flag, status, removeContent = false) => {
         </section>
 
         <section class="surface-card overflow-hidden">
-            <div class="flex gap-2 border-b border-border p-3">
+            <div class="flex flex-wrap gap-2 border-b border-border p-3">
                 <button
                     type="button"
                     class="rounded-lg px-4 py-2 text-sm font-semibold"
@@ -190,18 +229,51 @@ const updateFlag = async (flag, status, removeContent = false) => {
                 {{ page.props.flash.success }}
             </div>
 
+            <AdminListControls :key="activeTab" :list="activeTab" :tab="activeTab">
+                <template #filters="{ loading }">
+                    <form class="flex min-w-0 flex-1 basis-full flex-wrap gap-2" @submit.prevent="visitFilters()">
+                        <input v-if="activeTab === 'warnings'" v-model="filters.search" type="search" name="warnings_q"
+                            :aria-label="t('Suchen')" :placeholder="t('Suchen')" maxlength="255"
+                            class="min-w-0 flex-1 basis-44 rounded-lg border-border bg-inputBg text-sm text-primary">
+                        <select v-else v-model="filters.status" :name="activeTab + '_status'" :aria-label="t('Status')"
+                            class="min-w-0 max-w-full rounded-lg border-border bg-inputBg text-sm text-primary">
+                            <option value="all">{{ t('Status') }} · {{ t('Alle') }}</option>
+                            <option v-for="(label, value) in reportDecisionLabels.report_status" :key="value" :value="value">{{ label }}</option>
+                        </select>
+                        <select v-if="activeTab === 'reports'" v-model="filters.appeal" name="reports_appeal" :aria-label="reportDecisionLabels.appeal"
+                            class="min-w-0 max-w-full rounded-lg border-border bg-inputBg text-sm text-primary">
+                            <option value="all">{{ reportDecisionLabels.appeal }} · {{ t('Alle') }}</option>
+                            <option v-for="(label, value) in reportDecisionLabels.status" :key="value" :value="value">{{ label }}</option>
+                        </select>
+                        <template v-else>
+                            <select v-model="filters.severity" :name="activeTab + '_severity'" :aria-label="tx('users_admin_ui.severity', 'Schweregrad')"
+                                class="min-w-0 max-w-full rounded-lg border-border bg-inputBg text-sm text-primary">
+                                <option value="all">{{ tx('users_admin_ui.severity', 'Schweregrad') }} · {{ t('Alle') }}</option>
+                                <option v-for="value in ['low', 'medium', 'high']" :key="value" :value="value">{{ severityLabels[value] || value }}</option>
+                            </select>
+                            <select v-model="filters.category" :name="activeTab + '_category'" :aria-label="tx('users_admin_ui.all_categories', 'Alle Kategorien')"
+                                class="min-w-0 max-w-full rounded-lg border-border bg-inputBg text-sm text-primary">
+                                <option value="all">{{ tx('users_admin_ui.all_categories', 'Alle Kategorien') }}</option>
+                                <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
+                            </select>
+                        </template>
+                        <button type="submit" class="btn-primary" :disabled="loading || filtering">{{ t('Filter') }}</button>
+                        <button type="button" class="btn" :disabled="loading || filtering" @click="visitFilters(true)">{{ t('Alle') }}</button>
+                    </form>
+                </template>
+            </AdminListControls>
             <div v-if="activeTab === 'reports'" class="divide-y divide-border">
-                <article v-for="report in reports" :key="report.id" class="grid gap-4 p-4 lg:grid-cols-[1fr_18rem]">
+                <article v-for="report in reports" :key="report.id" class="grid min-w-0 gap-4 p-4 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,1fr)_18rem]">
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="rounded border border-border bg-bg px-2 py-1 text-xs font-semibold text-primary">
                                 {{ contentLabel(report.content) }}
                             </span>
                             <span class="rounded border border-border px-2 py-1 text-xs text-secondary">
-                                {{ report.reason }}
+                                {{ reportDecisionLabels.report_reason[report.reason] || report.reason }}
                             </span>
                             <span class="rounded border border-border px-2 py-1 text-xs text-secondary">
-                                {{ report.status }}
+                                {{ reportDecisionLabels.report_status[report.status] || report.status }}
                             </span>
                         </div>
 
@@ -251,9 +323,9 @@ const updateFlag = async (flag, status, removeContent = false) => {
                             <label :for="`appeal-decision-${report.id}`" class="text-sm">{{ reportDecisionLabels.decision }}</label>
                             <textarea :id="`appeal-decision-${report.id}`" v-model="appealReasons[report.id]" minlength="10" maxlength="2000" rows="2"
                                 class="w-full rounded-lg border-border bg-inputBg text-primary" />
-                            <button class="btn-primary" :disabled="savingReport !== null || (appealReasons[report.id]?.trim().length || 0) < 10"
+                            <button class="btn-primary" :disabled="savingReport !== null || Array.from(appealReasons[report.id]?.trim() || '').length < 10"
                                 @click="decideAppeal(report, 'accepted')">{{ reportDecisionLabels.accept }}</button>
-                            <button class="btn" :disabled="savingReport !== null || (appealReasons[report.id]?.trim().length || 0) < 10"
+                            <button class="btn" :disabled="savingReport !== null || Array.from(appealReasons[report.id]?.trim() || '').length < 10"
                                 @click="decideAppeal(report, 'rejected')">{{ reportDecisionLabels.reject }}</button>
                         </template>
                         <p v-if="decisionErrors[report.id]" role="alert" class="text-sm text-readable-red">{{ decisionErrors[report.id] }}</p>
@@ -270,13 +342,13 @@ const updateFlag = async (flag, status, removeContent = false) => {
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="rounded border border-border bg-bg px-2 py-1 text-xs font-semibold text-primary">
-                                {{ contentLabel(flag.content) }}
+                                #{{ flag.id }} · {{ contentLabel(flag.content) }}
                             </span>
                             <span class="rounded border px-2 py-1 text-xs font-semibold" :class="badgeClass(flag.severity)">
-                                {{ flag.severity }}
+                                {{ severityLabels[flag.severity] || flag.severity }}
                             </span>
                             <span class="rounded border border-border px-2 py-1 text-xs text-secondary">
-                                {{ flag.status }}
+                                {{ reportDecisionLabels.report_status[flag.status] || flag.status }}
                             </span>
                             <span v-if="flag.automated_action" class="rounded border border-warning/40 bg-warning/10 px-2 py-1 text-xs text-readable-amber">
                                 {{ flag.automated_action }}
@@ -315,9 +387,12 @@ const updateFlag = async (flag, status, removeContent = false) => {
                     </div>
 
                     <div class="flex flex-col gap-2">
-                        <button class="btn" @click="updateFlag(flag, 'dismissed')">{{ tx('moderation.actions.dismiss', 'Als unkritisch schließen') }}</button>
-                        <button class="btn-primary" @click="updateFlag(flag, 'actioned')">{{ tx('moderation.actions.actioned', 'Als bearbeitet markieren') }}</button>
-                        <button class="rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white" @click="updateFlag(flag, 'actioned', true)">
+                        <label :for="`flag-reason-${flag.id}`" class="text-sm">{{ reportDecisionLabels.reason }}</label>
+                        <textarea :id="`flag-reason-${flag.id}`" :value="flagReasons[flag.id] ?? flag.decision_reason" maxlength="2000" rows="2"
+                            class="w-full rounded-lg border-border bg-inputBg text-primary" @input="flagReasons[flag.id] = $event.target.value" />
+                        <button class="btn" :disabled="savingFlag !== null" @click="updateFlag(flag, 'dismissed')">{{ tx('moderation.actions.dismiss', 'Als unkritisch schließen') }}</button>
+                        <button class="btn-primary" :disabled="savingFlag !== null" @click="updateFlag(flag, 'actioned')">{{ tx('moderation.actions.actioned', 'Als bearbeitet markieren') }}</button>
+                        <button class="rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white" :disabled="savingFlag !== null" @click="updateFlag(flag, 'actioned', true)">
                             {{ tx('moderation.actions.remove', 'Inhalt entfernen') }}
                         </button>
                     </div>
@@ -334,10 +409,6 @@ const updateFlag = async (flag, status, removeContent = false) => {
                         <h2 class="text-lg font-semibold text-primary">{{ tx('users_admin_ui.warning_title', 'User-Warnungen') }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ tx('users_admin.intro', 'Übersicht der Warnpunkte und Kategorien.') }}</p>
                     </div>
-                    <select v-model="warningCategoryFilter" class="rounded-lg border-border bg-inputBg text-sm text-primary">
-                        <option value="all">{{ tx('users_admin_ui.all_categories', 'Alle Kategorien') }}</option>
-                        <option v-for="category in warningCategories" :key="category" :value="category">{{ category }}</option>
-                    </select>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -353,7 +424,7 @@ const updateFlag = async (flag, status, removeContent = false) => {
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border">
-                            <tr v-for="warning in filteredWarnings" :key="warning.id">
+                            <tr v-for="warning in warnings" :key="warning.id">
                                 <td class="px-4 py-3">
                                     <p class="font-semibold text-primary">{{ warning.user?.name || tx('moderation.unknown_user', 'Unbekannt') }}</p>
                                     <p class="text-xs text-secondary">{{ warning.user?.email || '-' }}</p>
@@ -363,6 +434,7 @@ const updateFlag = async (flag, status, removeContent = false) => {
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex flex-wrap gap-1">
+                                        <span v-if="warning.flag">#{{ warning.flag.id }} · {{ reportDecisionLabels.report_status[warning.flag.status] || warning.flag.status }}</span>
                                         <span v-for="category in warning.flag?.categories || []" :key="category" class="rounded bg-muted px-2 py-1 text-xs text-secondary">
                                             {{ category }}
                                         </span>
@@ -387,7 +459,7 @@ const updateFlag = async (flag, status, removeContent = false) => {
                     </table>
                 </div>
 
-                <div v-if="!filteredWarnings.length" class="p-8 text-center text-sm text-secondary">
+                <div v-if="!warnings.length" class="p-8 text-center text-sm text-secondary">
                     {{ tx('moderation.empty.warnings', 'Keine Warnungen zu diesem Filter vorhanden.') }}
                 </div>
             </div>

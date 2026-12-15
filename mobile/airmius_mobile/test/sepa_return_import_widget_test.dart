@@ -13,6 +13,8 @@ class _Picker extends FilePicker {
   _Picker({this.name = 'returns.csv'});
 
   final String name;
+  bool failSelection = false;
+  int size = 4;
   List<String>? requestedExtensions;
 
   @override
@@ -30,11 +32,12 @@ class _Picker extends FilePicker {
     bool lockParentWindow = false,
     bool readSequential = false,
   }) async {
+    if (failSelection) throw StateError('picker unavailable');
     requestedExtensions = allowedExtensions;
     return FilePickerResult([
       PlatformFile(
         name: name,
-        size: 4,
+        size: size,
         bytes: Uint8List.fromList([65, 66, 67, 10]),
       ),
     ]);
@@ -115,6 +118,26 @@ void registerXmlSelectionTest() {
       ),
       isTrue,
     );
+    picker.failSelection = true;
+    await tester.tap(find.text('CSV- oder XML-Datei'));
+    await tester.pumpAndSettle();
+    expect(find.text('returns.xml'), findsNothing);
+    expect(find.text('Keine Zeilen vorhanden.'), findsNothing);
+    final preview = find.widgetWithText(FilledButton, 'Vorschau prüfen');
+    expect(tester.widget<FilledButton>(preview).onPressed, isNull);
+    picker.failSelection = false;
+    for (final (size, message) in [
+      (0, 'Die Datei ist leer.'),
+      (2097153, 'Die Datei ist zu groß.'),
+    ]) {
+      picker.size = size;
+      await tester.tap(find.text('CSV- oder XML-Datei'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(message), findsOneWidget);
+      expect(find.text('returns.xml'), findsNothing);
+      expect(tester.widget<FilledButton>(preview).onPressed, isNull);
+    }
+    expect(requests, hasLength(2));
     expect(tester.takeException(), isNull);
   });
 }

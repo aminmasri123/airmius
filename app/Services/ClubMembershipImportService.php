@@ -164,7 +164,7 @@ XML);
         $delimiter = str_contains($firstLine, ';') ? ';' : (str_contains($firstLine, "\t") ? "\t" : ',');
         $tableRows = [];
 
-        while (($values = fgetcsv($handle, 0, $delimiter)) !== false) {
+        while (($values = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
             if ($values !== [null] && $values !== false) {
                 $tableRows[] = $values;
             }

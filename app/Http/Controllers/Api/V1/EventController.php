@@ -12,19 +12,18 @@ use App\Models\EventParticipant;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\User;
-use App\Services\CapacityBookingRuleService;
 use App\Services\EventNotificationService;
 use App\Services\EventParticipationLifecycleService;
+use App\Services\EventResponseService;
 use App\Services\EventService;
 use App\Services\Training\TrainingRouteLinkService;
 use App\Services\Training\TrainingSessionEventLinkService;
 use App\Support\Api\V1\ApiPagination;
-use App\Support\AppNotification;
 use App\Support\ClubAuditLog;
 use App\Support\EventAttendance;
 use App\Support\EventCreationPermissions;
 use App\Support\EventFileContext;
-use App\Support\MinorSafety;
+use App\Support\LocalDateTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -43,7 +42,7 @@ class EventController extends Controller
         private TrainingRouteLinkService $routeLinks,
         private TrainingSessionEventLinkService $trainingSessionLinks,
         private EventFileContext $eventFiles,
-        private CapacityBookingRuleService $bookingRules,
+        private EventResponseService $responses,
     ) {}
 
     public function index(Request $request)
@@ -78,9 +77,9 @@ class EventController extends Controller
             ->when($filters['club_id'] ?? null, fn ($query, $clubId) => $query->where('club_id', $clubId))
             ->when($filters['team_id'] ?? null, fn ($query, $teamId) => $query->where('team_id', $teamId));
 
+        $today = LocalDateTime::startOfTodayFor($request->user(), $request);
         $query = (clone $baseQuery)
-            ->when(($filters['period'] ?? null) === 'upcoming', fn ($query) => $query->where('start_time', '>=', now()->startOfDay()))
-            ->when(($filters['period'] ?? null) === 'past', fn ($query) => $query->where('start_time', '<', now()->startOfDay()))
+            ->forEventPeriod($filters['period'] ?? null, $today->utc())
             ->when(($filters['period'] ?? null) === null && $request->filled('from'), fn ($query) => $query->where('start_time', '>=', $request->date('from')))
             ->when(($filters['period'] ?? null) === null && $request->filled('to'), fn ($query) => $query->where('start_time', '<=', $request->date('to')))
             ->when(
@@ -89,14 +88,13 @@ class EventController extends Controller
                 fn ($query) => $query->orderBy('start_time'),
             );
 
-        $calendarMonth = CarbonImmutable::createFromFormat('Y-m-d', ($filters['calendar_month'] ?? now()->format('Y-m')).'-01')
-            ?: CarbonImmutable::now();
+        $calendarMonth = CarbonImmutable::createFromFormat('!Y-m-d', ($filters['calendar_month'] ?? $today->format('Y-m')).'-01', $today->timezone);
         $calendarStart = $calendarMonth->startOfMonth()->startOfWeek(1);
         $calendarEnd = $calendarStart->addDays(41)->endOfDay();
 
         $events = (clone $query)->paginate($this->perPage($request));
         $calendarEvents = (clone $baseQuery)
-            ->whereBetween('start_time', [$calendarStart, $calendarEnd])
+            ->inCalendarWindow($calendarStart->utc(), $calendarEnd->utc())
             ->orderBy('start_time')
             ->limit(500)
             ->get();
@@ -110,7 +108,7 @@ class EventController extends Controller
             'calendar_events' => EventResource::collection($calendarEvents)->resolve($request),
             'event_stats' => [
                 'upcoming' => (clone $baseQuery)->where('start_time', '>=', now())->where('status', '!=', 'cancelled')->count(),
-                'today' => (clone $baseQuery)->whereBetween('start_time', [now()->startOfDay(), now()->endOfDay()])->count(),
+                'today' => (clone $baseQuery)->inCalendarWindow($today->utc(), $today->endOfDay()->utc())->count(),
                 'cancelled' => (clone $baseQuery)->where('status', 'cancelled')->count(),
             ],
             'next_event' => $nextEvent ? (new EventResource($nextEvent))->resolve($request) : null,
@@ -149,7 +147,7 @@ class EventController extends Controller
     public function show(Request $request, Event $event)
     {
         $this->authorizeVisible($request, $event);
-        $this->enforceMobileEventDeadlines($event);
+        $this->responses->expireOffers($event);
 
         $event = $this->decorateEvents(Event::query()->whereKey($event->id), $request)->firstOrFail();
         $event->setAttribute('event_file_context', $this->eventFiles->forApi($event, $request->user()));
@@ -186,7 +184,7 @@ class EventController extends Controller
         ]);
         $comment->load('user:id,name,profile_photo_path');
 
-        $this->notifyEventCommentRecipients($event, $comment, $request->user());
+        $this->eventNotifications->notifyComment($event, $comment, $request->user());
 
         return response()->json([
             'data' => $this->commentData($comment, $request),
@@ -304,7 +302,6 @@ class EventController extends Controller
         $request->setUserResolver(fn () => $participantUser);
         $this->authorizeVisible($request, $event);
         $this->authorizeForUser($participantUser, 'join', $event);
-        $this->enforceMobileEventDeadlines($event);
 
         $data = $request->validate([
             'status' => ['required', Rule::in(Event::PARTICIPANT_STATUSES)],
@@ -324,76 +321,7 @@ class EventController extends Controller
             'consent_version' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $participation = DB::transaction(function () use ($event, $request, $data) {
-            $lockedEvent = Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
-            $this->expireWaitlistOffers($lockedEvent);
-
-            if ($lockedEvent->participant_response_deadline_at?->isPast()) {
-                throw ValidationException::withMessages([
-                    'status' => __('server.events.response_deadline_expired'),
-                ]);
-            }
-
-            $isMember = $this->isEventMember($lockedEvent, $request->user());
-
-            if (($lockedEvent->registration_audience ?: 'members_and_guests') === 'members_only' && ! $isMember) {
-                throw ValidationException::withMessages([
-                    'status' => __('server.events.members_only_registration'),
-                ]);
-            }
-
-            if ($data['status'] === 'yes' && ! empty($lockedEvent->participation_requirements) && ! $request->boolean('requirements_accepted')) {
-                throw ValidationException::withMessages([
-                    'requirements_accepted' => __('server.events.requirements_acceptance_required'),
-                ]);
-            }
-
-            if ($data['status'] === 'yes') {
-                $this->validateCampParticipation($lockedEvent, $request, $data);
-            }
-
-            if ($data['status'] === 'yes' && $lockedEvent->participation_consent_required) {
-                $expectedVersion = (string) ($lockedEvent->participation_consent_version ?: '');
-                if (! $request->boolean('consent_accepted') || ($expectedVersion !== '' && ($data['consent_version'] ?? null) !== $expectedVersion)) {
-                    throw ValidationException::withMessages([
-                        'consent_accepted' => __('server.events.consent_acceptance_required'),
-                    ]);
-                }
-            }
-
-            $existing = EventParticipant::query()
-                ->where('event_id', $lockedEvent->id)
-                ->where('user_id', $request->user()->id)
-                ->lockForUpdate()
-                ->first();
-
-            [$status, $waitlistPosition, $promotedAt, $offerExpiresAt] = $this->bookingRules
-                ->eventResponseStatus($lockedEvent, $request->user(), $existing, $data['status']);
-
-            return EventParticipant::query()->updateOrCreate(
-                [
-                    'event_id' => $lockedEvent->id,
-                    'user_id' => $request->user()->id,
-                ],
-                [
-                    'status' => $status,
-                    'rsvp_status' => in_array($status, Event::RSVP_STATUSES, true) ? $status : null,
-                    'response_reason' => $data['response_reason'] ?? null,
-                    'absence_reason' => $data['absence_reason'] ?? null,
-                    'camp_group_key' => in_array($status, ['yes', 'waitlist'], true) ? ($data['camp_group_key'] ?? null) : null,
-                    'camp_privacy_notice_accepted_at' => $request->boolean('camp_privacy_notice_accepted') ? now() : null,
-                    'camp_travel_consent_accepted_at' => $request->boolean('camp_travel_consent_accepted') ? now() : null,
-                    'camp_guardian_consent_verified_at' => ($lockedEvent->camp_guardian_consent_required || $lockedEvent->camp_travel_consent_required) && MinorSafety::isUnderConsentAge($request->user()) ? now() : null,
-                    'camp_emergency_contact_snapshot' => $data['camp_emergency_contact'] ?? null,
-                    'camp_dietary_notes' => $data['camp_dietary_notes'] ?? null,
-                    'response_mode' => 'mobile',
-                    'responded_at' => now(),
-                    'waitlist_position' => $status === 'waitlist' ? $waitlistPosition : null,
-                    'waitlist_promoted_at' => $promotedAt,
-                    'waitlist_offer_expires_at' => $offerExpiresAt,
-                ]
-            );
-        });
+        $participation = $this->responses->respond($event, $request->user(), $data);
 
         if ($participation->wasRecentlyCreated || $participation->wasChanged(['status', 'response_reason'])) {
             $this->eventNotifications->notifyParticipationResponse(
@@ -411,29 +339,8 @@ class EventController extends Controller
     {
         $this->authorizeVisible($request, $event);
         $this->authorize('join', $event);
-        $this->enforceMobileEventDeadlines($event);
 
-        $deleted = DB::transaction(function () use ($event, $request) {
-            $lockedEvent = Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
-            $this->expireWaitlistOffers($lockedEvent);
-
-            if ($lockedEvent->participant_response_deadline_at?->isPast()) {
-                throw ValidationException::withMessages([
-                    'status' => __('server.events.response_deadline_expired'),
-                ]);
-            }
-
-            $deleted = EventParticipant::query()
-                ->where('event_id', $lockedEvent->id)
-                ->where('user_id', $request->user()->id)
-                ->delete();
-
-            if ($deleted > 0) {
-                $this->promoteNextWaitlistedParticipant($lockedEvent);
-            }
-
-            return $deleted;
-        });
+        $deleted = $this->responses->withdraw($event, $request->user());
 
         if ($deleted > 0) {
             $this->eventNotifications->notifyParticipationWithdrawn($event, $request->user());
@@ -857,6 +764,7 @@ class EventController extends Controller
 
         $data = $request->validate([
             'replacement_user_id' => ['required', 'integer', 'exists:users,id'],
+            'from_waitlist' => ['sometimes', 'boolean'],
             'reason' => ['nullable', 'string', 'max:1000'],
             'idempotency_key' => ['nullable', 'string', 'max:120'],
         ]);
@@ -881,55 +789,9 @@ class EventController extends Controller
         );
     }
 
-    private function validateCampParticipation(Event $event, Request $request, array $data): void
-    {
-        $groups = collect($event->camp_groups ?? []);
-        if ($groups->isNotEmpty()) {
-            $key = $data['camp_group_key'] ?? null;
-            $group = $groups->firstWhere('key', $key);
-
-            if (! $group) {
-                throw ValidationException::withMessages(['camp_group_key' => __('server.events.camp_group_required')]);
-            }
-
-            $capacity = (int) ($group['capacity'] ?? 0);
-            if ($capacity > 0) {
-                $booked = EventParticipant::query()
-                    ->where('event_id', $event->id)
-                    ->where('camp_group_key', $key)
-                    ->whereIn('status', ['yes', 'waitlist'])
-                    ->lockForUpdate()
-                    ->count();
-
-                if ($booked >= $capacity) {
-                    throw ValidationException::withMessages(['camp_group_key' => __('server.events.camp_group_full')]);
-                }
-            }
-        }
-
-        if ($event->camp_privacy_notice_version) {
-            $acceptedVersion = (string) ($data['camp_privacy_notice_version'] ?? '');
-            if (! $request->boolean('camp_privacy_notice_accepted') || $acceptedVersion !== (string) $event->camp_privacy_notice_version) {
-                throw ValidationException::withMessages(['camp_privacy_notice_accepted' => __('server.events.camp_privacy_notice_required')]);
-            }
-        }
-
-        if ($event->camp_travel_consent_required && ! $request->boolean('camp_travel_consent_accepted')) {
-            throw ValidationException::withMessages(['camp_travel_consent_accepted' => __('server.events.camp_travel_consent_required')]);
-        }
-
-        if (($event->camp_guardian_consent_required || $event->camp_travel_consent_required) && MinorSafety::isUnderConsentAge($request->user()) && ! MinorSafety::hasResolvedGuardianConsent($request->user())) {
-            throw ValidationException::withMessages(['camp_guardian_consent_required' => __('server.events.camp_guardian_consent_required')]);
-        }
-
-        if (($event->camp_emergency_contacts || $event->camp_travel_consent_required) && empty($data['camp_emergency_contact'])) {
-            throw ValidationException::withMessages(['camp_emergency_contact' => __('server.events.camp_emergency_contact_required')]);
-        }
-    }
-
     private function decorateEvents($query, Request $request)
     {
-        $query->with('sportYearPeriod');
+        $query->with('sportYearPeriod')->withVisibleChat($request->user());
         $user = $request->user();
 
         return $query
@@ -958,96 +820,6 @@ class EventController extends Controller
             ]);
     }
 
-    private function isEventMember(Event $event, User $user): bool
-    {
-        $clubId = $event->club_id ?: $event->team?->club_id;
-
-        if ($clubId && $user->clubs()->where('clubs.id', $clubId)->exists()) {
-            return true;
-        }
-
-        return $event->team_id
-            && $event->team?->users()->where('users.id', $user->id)->exists();
-    }
-
-    private function enforceMobileEventDeadlines(Event $event): void
-    {
-        DB::transaction(function () use ($event): void {
-            $lockedEvent = Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
-            $this->expireWaitlistOffers($lockedEvent);
-        });
-    }
-
-    private function expireWaitlistOffers(Event $event): void
-    {
-        if (! $event->max_participants) {
-            return;
-        }
-
-        $expiredOffers = EventParticipant::query()
-            ->where('event_id', $event->id)
-            ->where('status', 'yes')
-            ->whereNotNull('waitlist_offer_expires_at')
-            ->where('waitlist_offer_expires_at', '<', now())
-            ->orderBy('waitlist_promoted_at')
-            ->lockForUpdate()
-            ->get();
-
-        foreach ($expiredOffers as $expiredOffer) {
-            $lastPosition = (int) EventParticipant::query()
-                ->where('event_id', $event->id)
-                ->where('status', 'waitlist')
-                ->max('waitlist_position');
-
-            $expiredOffer->forceFill([
-                'status' => 'waitlist',
-                'rsvp_status' => 'waitlist',
-                'waitlist_position' => $lastPosition + 1,
-                'waitlist_promoted_at' => null,
-                'waitlist_offer_expires_at' => null,
-            ])->save();
-
-            $this->promoteNextWaitlistedParticipant($event);
-        }
-    }
-
-    private function promoteNextWaitlistedParticipant(Event $event): ?EventParticipant
-    {
-        if (! $event->max_participants) {
-            return null;
-        }
-
-        $yesCount = EventParticipant::query()
-            ->where('event_id', $event->id)
-            ->where('status', 'yes')
-            ->count();
-
-        if ($yesCount >= $event->max_participants) {
-            return null;
-        }
-
-        $next = EventParticipant::query()
-            ->where('event_id', $event->id)
-            ->where('status', 'waitlist')
-            ->orderBy('waitlist_position')
-            ->orderBy('responded_at')
-            ->lockForUpdate()
-            ->first();
-
-        if (! $next) {
-            return null;
-        }
-
-        $next->forceFill([
-            'status' => 'yes',
-            'rsvp_status' => 'yes',
-            'waitlist_promoted_at' => now(),
-            'waitlist_offer_expires_at' => $event->waitlistOfferExpiresAt(),
-        ])->save();
-
-        return $next;
-    }
-
     private function perPage(Request $request): int
     {
         return min(max((int) $request->integer('per_page', 20), 1), 50);
@@ -1068,40 +840,6 @@ class EventController extends Controller
             'created_at' => $comment->created_at?->toJSON(),
             'updated_at' => $comment->updated_at?->toJSON(),
         ];
-    }
-
-    private function notifyEventCommentRecipients(Event $event, $comment, User $actor): void
-    {
-        $event->loadMissing(['team.users:id', 'club.users:id', 'team.club.users:id', 'participants:id']);
-
-        $recipientIds = collect([$event->user_id])
-            ->merge($event->participants->pluck('id'));
-
-        if ($event->team_id && $event->team) {
-            $recipientIds = $recipientIds->merge($event->team->users->pluck('id'));
-        } elseif ($event->club_id && $event->club) {
-            $recipientIds = $recipientIds->merge($event->club->users->pluck('id'));
-        } elseif ($event->team?->club) {
-            $recipientIds = $recipientIds->merge($event->team->club->users->pluck('id'));
-        }
-
-        $recipientIds
-            ->filter()
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->reject(fn ($id) => $id === (int) $actor->id)
-            ->each(fn ($recipientId) => AppNotification::send($recipientId, 'event.comment', [
-                'title' => $actor->name.' hat ein Event kommentiert',
-                'body' => str($comment->content)->limit(120)->toString(),
-                'url' => route('auth.events.show', $event->id),
-                'actor_id' => $actor->id,
-                'actor_name' => $actor->name,
-                'event_id' => $event->id,
-                'event_title' => $event->title,
-                'comment_id' => $comment->id,
-                'team_id' => $event->team_id,
-                'club_id' => $event->club_id ?: $event->team?->club_id,
-            ]));
     }
 
     private function eventCreationLimitsFor(User $user): array

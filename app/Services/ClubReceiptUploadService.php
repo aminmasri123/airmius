@@ -111,6 +111,10 @@ class ClubReceiptUploadService
                 $entry->forceFill(['receipt_file_id' => $locked->file_id])->save();
             } else {
                 $entry = ClubFinanceEntry::create([
+                    ...collect($data)->only([
+                        'team_id', 'club_budget_id', 'club_department_id', 'club_project_id',
+                        'club_cost_center_id', 'club_accounting_account_id', 'club_business_partner_id', 'club_money_account_id',
+                    ])->all(),
                     'club_id' => $locked->club_id,
                     'user_id' => $user->id,
                     'receipt_file_id' => $locked->file_id,

@@ -8,8 +8,9 @@ use App\Models\ClubAnnouncement;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\ClubAnnouncementPublisher;
-use App\Support\CommunicationRecipientSegment;
 use App\Support\ClubPermissions;
+use App\Support\CommunicationRecipientSegment;
+use App\Support\Performance\ResourceReadCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -25,19 +26,24 @@ class ClubAnnouncementController extends Controller
         $items = ClubAnnouncement::query()
             ->where('club_id', $club->id)
             ->with([
+                'club',
                 'team:id,name,club_id,club_department_id',
+                'team.club',
                 'user:id,name',
                 'reads' => fn ($query) => $query->where('user_id', $user->id),
             ])
             ->withCount('reads')
-            ->orderByDesc('created_at')
-            ->limit(50)
-            ->get()
+            ->orderByDesc('created_at')->orderByDesc('id')
+            // Drafts and other teams' messages must not consume the member's 50 slots.
+            ->lazy(50)
             ->filter(fn (ClubAnnouncement $item) => $this->canManageAnnouncement($item, $user)
-                || ($item->workflow_status === 'published' && $item->published_at && $item->published_at->isPast() && $this->visibleTo($request, $item)))
+                || ($item->workflow_status === 'published' && $item->published_at?->isPast() && $this->visibleTo($user, $item)))
+            ->take(50)
             ->values();
 
-        return response()->json(['data' => $items->map(fn (ClubAnnouncement $item) => $this->payload($item, $user))]);
+        return ResourceReadCache::render($request, fn () => response()->json([
+            'data' => $items->map(fn (ClubAnnouncement $item) => $this->payload($item, $user))->all(),
+        ]));
     }
 
     public function show(Request $request, Club $club, ClubAnnouncement $announcement)
@@ -49,7 +55,7 @@ class ClubAnnouncementController extends Controller
             || ($announcement->workflow_status === 'published'
                 && $announcement->published_at
                 && $announcement->published_at->isPast()
-                && $this->visibleTo($request, $announcement)), 404);
+                && $this->visibleTo($user, $announcement)), 404);
 
         $announcement->load([
             'team:id,name,club_id,club_department_id',
@@ -101,7 +107,7 @@ class ClubAnnouncementController extends Controller
         abort_unless((int) $announcement->club_id === (int) $club->id, 404);
         $this->authorizeAccess($request, $club);
         abort_unless($announcement->workflow_status === 'published' && $announcement->published_at && $announcement->published_at->isPast(), 404);
-        abort_unless($this->visibleTo($request, $announcement), 403, __('platform.organization.announcement_not_available'));
+        abort_unless($this->visibleTo($request->user(), $announcement), 403, __('platform.organization.announcement_not_available'));
         $read = $announcement->reads()->updateOrCreate(
             ['user_id' => $request->user()->id],
             ['read_at' => now()],
@@ -116,30 +122,33 @@ class ClubAnnouncementController extends Controller
     public function update(Request $request, Club $club, ClubAnnouncement $announcement)
     {
         abort_unless((int) $announcement->club_id === (int) $club->id, 404);
-        $this->authorizeAnnouncement($request, $announcement, ClubPermissions::ANNOUNCEMENTS_EDIT);
-        abort_if($announcement->notified_at || $announcement->workflow_status === 'withdrawn' || ($announcement->published_at && $announcement->published_at->isPast()), 409);
+        $this->authorizeRevision($request, $announcement);
 
         $data = $this->validatedData($request, $club, true);
         $teamId = $this->resolveTeamId($data);
-        $this->authorizeTarget($request, $club, $teamId, ClubPermissions::ANNOUNCEMENTS_EDIT);
-        if (! in_array($data['publication_mode'], ['draft', 'review'], true)) {
-            $this->authorizeTarget($request, $club, $teamId, ClubPermissions::ANNOUNCEMENTS_PUBLISH);
-        }
+        DB::transaction(function () use ($request, $club, $announcement, $data, $teamId): void {
+            $current = $this->lockAnnouncement($club, $announcement);
+            $this->authorizeRevision($request, $current);
+            $this->authorizeTarget($request, $club, $teamId, ClubPermissions::ANNOUNCEMENTS_EDIT);
+            if (! in_array($data['publication_mode'], ['draft', 'review'], true)) {
+                $this->authorizeTarget($request, $club, $teamId, ClubPermissions::ANNOUNCEMENTS_PUBLISH);
+            }
 
-        $announcement->update([
-            'title' => trim($data['title']),
-            'body' => trim($data['body']),
-            'audience_type' => $data['audience_type'],
-            'content_type' => $data['content_type'] ?? $announcement->content_type ?? 'message',
-            'team_id' => $teamId,
-            ...$this->workflowData($request, $data['publication_mode'], $announcement),
-            ...$this->recipientSnapshot($club, $data['audience_type'], $teamId),
-            'published_at' => match ($data['publication_mode']) {
-                'draft', 'review' => null,
-                'schedule' => $data['publish_at'],
-                default => now(),
-            },
-        ]);
+            $current->update([
+                'title' => trim($data['title']),
+                'body' => trim($data['body']),
+                'audience_type' => $data['audience_type'],
+                'content_type' => $data['content_type'] ?? $current->content_type ?? 'message',
+                'team_id' => $teamId,
+                ...$this->workflowData($request, $data['publication_mode'], $current),
+                ...$this->recipientSnapshot($club, $data['audience_type'], $teamId),
+                'published_at' => match ($data['publication_mode']) {
+                    'draft', 'review' => null,
+                    'schedule' => $data['publish_at'],
+                    default => now(),
+                },
+            ]);
+        });
         if ($data['publication_mode'] === 'now') {
             app(ClubAnnouncementPublisher::class)->publishDue();
         }
@@ -152,9 +161,11 @@ class ClubAnnouncementController extends Controller
 
     public function destroy(Request $request, Club $club, ClubAnnouncement $announcement)
     {
-        abort_unless((int) $announcement->club_id === (int) $club->id, 404);
-        $this->authorizeAnnouncement($request, $announcement, ClubPermissions::ANNOUNCEMENTS_DELETE);
-        $announcement->delete();
+        DB::transaction(function () use ($request, $club, $announcement): void {
+            $current = $this->lockAnnouncement($club, $announcement);
+            $this->authorizeAnnouncement($request, $current, ClubPermissions::ANNOUNCEMENTS_DELETE);
+            $current->delete();
+        });
 
         return response()->json([
             'message' => __('platform.organization.announcement_deleted'),
@@ -164,17 +175,19 @@ class ClubAnnouncementController extends Controller
 
     public function publish(Request $request, Club $club, ClubAnnouncement $announcement)
     {
-        abort_unless((int) $announcement->club_id === (int) $club->id, 404);
-        $this->authorizeAnnouncement($request, $announcement, ClubPermissions::ANNOUNCEMENTS_PUBLISH);
-        abort_if($announcement->notified_at || $announcement->workflow_status === 'withdrawn' || ($announcement->published_at && $announcement->published_at->isPast()), 409);
-        $announcement->update([
-            'workflow_status' => 'published',
-            'published_at' => now(),
-            'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(),
-            'withdrawn_by' => null,
-            'withdrawn_at' => null,
-        ]);
+        DB::transaction(function () use ($request, $club, $announcement): void {
+            $current = $this->lockAnnouncement($club, $announcement);
+            $this->authorizeAnnouncement($request, $current, ClubPermissions::ANNOUNCEMENTS_PUBLISH);
+            abort_if($current->notified_at || $current->workflow_status === 'withdrawn' || $current->published_at?->isPast(), 409);
+            $current->update([
+                'workflow_status' => 'published',
+                'published_at' => now(),
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now(),
+                'withdrawn_by' => null,
+                'withdrawn_at' => null,
+            ]);
+        });
         app(ClubAnnouncementPublisher::class)->publishDue();
 
         return response()->json([
@@ -188,15 +201,16 @@ class ClubAnnouncementController extends Controller
 
     public function withdraw(Request $request, Club $club, ClubAnnouncement $announcement)
     {
-        abort_unless((int) $announcement->club_id === (int) $club->id, 404);
-        $this->authorizeAnnouncement($request, $announcement, ClubPermissions::ANNOUNCEMENTS_PUBLISH);
-        abort_unless($announcement->workflow_status === 'published', 409);
-
-        $announcement->update([
-            'workflow_status' => 'withdrawn',
-            'withdrawn_by' => $request->user()->id,
-            'withdrawn_at' => now(),
-        ]);
+        DB::transaction(function () use ($request, $club, $announcement): void {
+            $current = $this->lockAnnouncement($club, $announcement);
+            $this->authorizeAnnouncement($request, $current, ClubPermissions::ANNOUNCEMENTS_PUBLISH);
+            abort_unless($current->workflow_status === 'published', 409);
+            $current->update([
+                'workflow_status' => 'withdrawn',
+                'withdrawn_by' => $request->user()->id,
+                'withdrawn_at' => now(),
+            ]);
+        });
 
         return response()->json([
             'message' => __('platform.organization.announcement_deleted'),
@@ -238,18 +252,19 @@ class ClubAnnouncementController extends Controller
         }
 
         $isMember = app(CommunicationRecipientSegment::class)
-            ->recipientIds($club, CommunicationRecipientSegment::ALL_MEMBERS)
-            ->contains((int) $user->id);
+            ->visibleTo($club, CommunicationRecipientSegment::ALL_MEMBERS, null, $user);
         abort_unless($isMember, 403, __('platform.organization.announcement_members_only'));
     }
 
-    private function visibleTo(Request $request, ClubAnnouncement $item): bool
+    private function visibleTo(User $user, ClubAnnouncement $item): bool
     {
         $item->loadMissing('club');
 
-        return $item->club
-            && app(CommunicationRecipientSegment::class)
-                ->visibleTo($item->club, $item->audience_type, $item->team_id, $request->user());
+        return $item->club && ResourceReadCache::remember(
+            "announcement-audience:{$item->club_id}:{$item->audience_type}:{$item->team_id}:{$user->id}",
+            fn () => app(CommunicationRecipientSegment::class)
+                ->visibleTo($item->club, $item->audience_type, $item->team_id, $user),
+        );
     }
 
     private function payload(ClubAnnouncement $item, User $user): array
@@ -280,10 +295,12 @@ class ClubAnnouncementController extends Controller
             'submitted_for_review_at' => $item->submitted_for_review_at?->toJSON(),
             'reviewed_at' => $item->reviewed_at?->toJSON(),
             'withdrawn_at' => $item->withdrawn_at?->toJSON(),
-            'read_by_me' => $item->reads->isNotEmpty(),
+            'can_acknowledge' => $item->workflow_status === 'published' && $item->published_at?->isPast()
+                && $this->visibleTo($user, $item),
+            'read_by_me' => $item->reads->contains('user_id', $user->id),
             'read_count' => (int) ($item->reads_count ?? $item->reads()->count()),
             'can_manage' => $canEdit || $canPublish || $canDelete,
-            'can_edit' => $canEdit,
+            'can_edit' => $canEdit && (! $item->published_at?->isFuture() || $canPublish),
             'can_publish' => $canPublish,
             'can_delete' => $canDelete,
         ];
@@ -319,6 +336,21 @@ class ClubAnnouncementController extends Controller
         };
     }
 
+    private function lockAnnouncement(Club $club, ClubAnnouncement $announcement): ClubAnnouncement
+    {
+        return ClubAnnouncement::query()->where('club_id', $club->id)->lockForUpdate()->findOrFail($announcement->id);
+    }
+
+    private function authorizeRevision(Request $request, ClubAnnouncement $item): void
+    {
+        $this->authorizeAnnouncement($request, $item, ClubPermissions::ANNOUNCEMENTS_EDIT);
+        abort_if($item->notified_at || $item->workflow_status === 'withdrawn' || $item->published_at?->isPast(), 409);
+        if ($item->published_at) {
+            // Changing the mode or audience would cancel the original scheduled publication.
+            $this->authorizeAnnouncement($request, $item, ClubPermissions::ANNOUNCEMENTS_PUBLISH);
+        }
+    }
+
     private function authorizeAnnouncement(Request $request, ClubAnnouncement $item, string $permission): void
     {
         abort_unless($this->allowsForAnnouncement($item, $request->user(), $permission), 403);
@@ -339,7 +371,9 @@ class ClubAnnouncementController extends Controller
     private function allowsForAnnouncement(ClubAnnouncement $item, User $user, string $permission): bool
     {
         if ($permission === ClubPermissions::ANNOUNCEMENTS_DELETE
-            && (int) $item->user_id === (int) $user->id) {
+            && (int) $item->user_id === (int) $user->id
+            && (! $item->published_at?->isFuture()
+                || $this->allowsForAnnouncement($item, $user, ClubPermissions::ANNOUNCEMENTS_PUBLISH))) {
             return true;
         }
 

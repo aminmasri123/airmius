@@ -60,8 +60,20 @@ class PrepareOutfitDeliveries extends Command
                     $created++;
                 }
 
+                $nextDelivery = $subscription->next_delivery_at->copy()->addMonthNoOverflow()->startOfDay();
+                if ($subscription->status === 'cancels_at_period_end') {
+                    // The cancellation date is fixed even when a final paid box is still due.
+                    $subscription->update([
+                        'next_delivery_at' => $subscription->current_period_ends_at && $nextDelivery->lte($subscription->current_period_ends_at)
+                            ? $nextDelivery
+                            : null,
+                    ]);
+
+                    return;
+                }
+
                 $subscription->update([
-                    'next_delivery_at' => $subscription->next_delivery_at->copy()->addMonthNoOverflow()->startOfDay(),
+                    'next_delivery_at' => $nextDelivery,
                     'current_period_ends_at' => $subscription->current_period_ends_at
                         ? $subscription->current_period_ends_at->copy()->addMonthNoOverflow()
                         : now()->addMonthNoOverflow(),

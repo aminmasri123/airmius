@@ -1351,12 +1351,14 @@ class TariffAccountAccessTest extends TestCase
                 'number' => $number, 'amount' => 47.25, 'status' => 'paid', 'due_date' => now()->subDay()]);
             $invoice->payments()->create(['club_id' => $club->id, 'user_id' => $actor->id, 'purpose' => 'Testbeitrag',
                 'amount' => 47.25, 'status' => 'paid', 'method' => 'manual', 'paid_at' => now()]);
-            foreach ([false, true] as $permission) {
+            // Use the very same saved links before, during and after the export grant.
+            $links = [route('auth.club-memberships.datev-export', $club), route('api.v1.clubs.membership.datev-export', $club)];
+            foreach ([false, true, false] as $permission) {
                 $club->users()->syncWithoutDetaching([$actor->id => ['role' => 'member', 'membership_status' => 'active',
                     'permission_overrides' => ['finance.export' => $permission]]]);
                 $this->actingAs($actor->fresh());
-                foreach (['auth.club-memberships.datev-export', 'api.v1.clubs.membership.datev-export'] as $route) {
-                    $export = $this->getJson(route($route, $club));
+                foreach ($links as $link) {
+                    $export = $this->getJson($link);
                     if (! $permission) {
                         $export->assertForbidden();
                     } elseif (! in_array($clubSlug, ['pro', 'elite'], true)) {
@@ -1452,7 +1454,9 @@ class TariffAccountAccessTest extends TestCase
         $actor = $this->accountForPlan($slug);
         $club = $actor->clubs()->first() ?? Club::factory()->create();
         $other = Club::factory()->create();
-        $entry = \App\Support\ClubAuditLog::record($club, $actor, 'club.invoice.reminder_sent');
+        $member = \App\Support\ClubAuditLog::record($club, $actor, 'club.member.updated');
+        $reminder = \App\Support\ClubAuditLog::record($club, $actor, 'club.invoice.reminder_sent');
+        \App\Support\ClubAuditLog::record($other, $other->owner, 'club.member.updated');
         \App\Support\ClubAuditLog::record($other, $other->owner, 'club.invoice.reminder_sent');
         foreach (['none', 'finance.view', 'members.manage', 'members.roles'] as $right) {
             $rights = ['finance.view' => false, 'members.manage' => false, 'members.roles' => false];
@@ -1466,11 +1470,17 @@ class TariffAccountAccessTest extends TestCase
             if ($right === 'none') {
                 $web->assertForbidden();
             } else {
+                $finance = $right === 'finance.view';
+                $ids = $finance ? [$reminder->id, $member->id] : [$member->id];
                 $web->assertOk()->assertInertia(fn ($page) => $page->has('clubs', 1)
-                    ->has('clubs.0.audit_logs', 1)->where('clubs.0.audit_logs.0.id', $entry->id));
+                    ->where('clubs.0.id', $club->id)
+                    ->where('clubs.0.can_view_finance', $finance)
+                    ->where('clubs.0.audit_logs', fn ($logs) => collect($logs)->pluck('id')->all() === $ids));
             }
             if ($right === 'finance.view') {
-                $api->assertOk()->assertJsonCount(1, 'data.audit_logs')->assertJsonPath('data.audit_logs.0.id', $entry->id);
+                $api->assertOk()->assertJsonCount(2, 'data.audit_logs')
+                    ->assertJsonPath('data.audit_logs.0.id', $reminder->id)
+                    ->assertJsonPath('data.audit_logs.1.id', $member->id);
             } else {
                 $api->assertForbidden();
             }
@@ -2973,6 +2983,8 @@ class TariffAccountAccessTest extends TestCase
     #[DataProvider('plans')]
     public function test_personal_plan_monthly_usage_boundary(string $slug): void
     {
+        // Exercise the allowance, even on test runners with AI disabled globally.
+        config(['airmius_ai.enabled' => true, 'airmius_ai.features.training_plan_generation.enabled' => true]);
         $user = $this->accountForPlan($slug);
         $this->actingAs($user);
         $this->travelTo(now()->startOfMonth()->addDays(5));
@@ -3095,8 +3107,9 @@ class TariffAccountAccessTest extends TestCase
     #[DataProvider('plans')]
     public function test_member_profile_photo_lifecycle(string $slug): void
     {
-        config(['filesystems.uploads_disk' => 'public', 'jetstream.profile_photo_disk' => 'public']);
-        $disk = \Illuminate\Support\Facades\Storage::fake('public');
+        config(['filesystems.uploads_disk' => 'public', 'jetstream.profile_photo_disk' => 'public', 'filesystems.private_uploads_disk' => 'local']);
+        $public = \Illuminate\Support\Facades\Storage::fake('public');
+        $disk = \Illuminate\Support\Facades\Storage::fake(\App\Support\UploadStorage::privateDisk());
         $user = $this->accountForPlan($slug);
         $this->actingAs($user);
         foreach (['web', 'api'] as $surface) {
@@ -3111,10 +3124,12 @@ class TariffAccountAccessTest extends TestCase
                     $this->postJson('/api/v1/me/profile-photo', ['photo' => $photo])->assertOk();
                 }
                 $path = $user->refresh()->profile_photo_path;
-                $disk->assertExists($path);
+                $this->assertTrue(\App\Support\UploadStorage::isPrivate($path));
+                $disk->assertExists($user->profilePhotoFiles($path));
+                $public->assertMissing($user->profilePhotoFiles($path));
                 if ($previous !== null) {
                     $this->assertNotSame($previous, $path);
-                    $disk->assertMissing($previous);
+                    $disk->assertMissing($user->profilePhotoFiles($previous));
                 }
                 $previous = $path;
             }
@@ -3133,7 +3148,7 @@ class TariffAccountAccessTest extends TestCase
             $response = $this->deleteJson($url);
             $surface === 'web' ? $response->assertRedirect()->assertSessionHasNoErrors() : $response->assertOk();
             $this->assertNull($user->refresh()->profile_photo_path);
-            $disk->assertMissing($previous);
+            $disk->assertMissing($user->profilePhotoFiles($previous));
         }
     }
 

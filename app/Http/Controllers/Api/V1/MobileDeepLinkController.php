@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Support\NotificationRouting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -170,7 +171,7 @@ class MobileDeepLinkController extends Controller
             'billing_invoice',
             'BillingInvoice',
             '/api/v1/billing/invoices/'.$invoice.($kind !== null ? '?kind='.$kind : ''),
-            '/settings?tab=billing#billing',
+            $kind === null ? '/settings?tab=billing#billing' : NotificationRouting::billingUrl($kind, (int) $invoice),
             ['invoice' => $invoice, 'kind' => $kind],
         );
     }

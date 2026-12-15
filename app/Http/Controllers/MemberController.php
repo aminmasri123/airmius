@@ -4,19 +4,24 @@ namespace App\Http\Controllers;
 
 use App\Models\AccountWarning;
 use App\Models\MailDelivery;
+use App\Models\ModerationFlag;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Notifications\AccountSuspendedNotification;
 use App\Notifications\InactiveAccountNotice;
+use App\Policies\UserPolicy;
 use App\Services\AdminCreatedUserProvisioner;
 use App\Services\UserRoleAssignmentService;
+use App\Support\AdminListPages;
 use App\Support\Roles;
 use App\Support\TransactionalMail;
 use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Laravel\Jetstream\Contracts\DeletesUsers;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -31,6 +36,15 @@ class MemberController extends Controller
     {
         $this->authorize('viewAny', User::class);
 
+        $request->validate([
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'inactive_page' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'search' => ['nullable', 'string', 'max:255'],
+            'inactive_search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', 'string'],
+            'tab' => ['nullable', 'string'],
+            'inactive_stage' => ['nullable', 'string'],
+        ]);
         $search = trim((string) $request->input('search', ''));
         $status = (string) $request->input('status', 'all');
         $canManageInactivity = (bool) $request->user()?->can('system.manage');
@@ -59,34 +73,67 @@ class MemberController extends Controller
                 $query->whereNull('account_status')
                     ->orWhere('account_status', 'active');
             }))
-            ->latest('id')
-            ->paginate(25)
-            ->withQueryString();
+            ->latest('id');
+        $users = AdminListPages::paginate($users, 'page', 25)->withQueryString();
+
+        $actor = $request->user();
+        $users->getCollection()->loadMissing('roles');
+        foreach ($users as $member) {
+            $member->setAttribute('can_edit', $this->canEditUser($actor, $member));
+            $member->setAttribute('can_delete', $this->canDeleteUser($actor, $member));
+            $member->unsetRelation('roles');
+        }
 
         $inactiveUsers = $canManageInactivity
-            ? $this->inactiveUsers($inactiveSearch, $inactiveStage)
+            ? $this->inactiveUsers($inactiveSearch, $inactiveStage, $actor)
             : ['data' => [], 'links' => [], 'from' => null, 'to' => null, 'total' => 0];
+
+        $warningInput = $request->validate([
+            'warnings_page' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'warnings_q' => ['nullable', 'string', 'max:255'],
+            'warnings_category' => ['nullable', 'string', 'max:255'],
+        ]);
+        $warningQuery = trim($warningInput['warnings_q'] ?? '');
+        $category = $warningInput['warnings_category'] ?? 'all';
+        $legacy = $request->expectsJson() && ! $request->hasAny(['warnings_page', 'warnings_q', 'warnings_category']);
+        $warningPage = AdminListPages::paginate(
+            AccountWarning::query()
+                ->with(['user:id,name,email,account_status,suspended_until', 'user.roles', 'flag:id,categories,matched_terms,status'])
+                ->when($warningQuery !== '', function ($query) use ($warningQuery) {
+                    $term = '%'.$warningQuery.'%';
+                    $query->where(fn ($search) => $search->where('reason', 'like', $term)
+                        ->orWhereHas('user', fn ($user) => $user->where('name', 'like', $term)->orWhere('email', 'like', $term)));
+                })
+                ->when($category !== 'all', fn ($query) => $query->whereHas('flag',
+                    fn ($flag) => $flag->whereJsonContains('categories', $category)))
+                ->latest()->latest('id'),
+            'warnings_page',
+            $legacy ? 100 : 25,
+        );
 
         $payload = [
             'users' => $users,
+            'listAlias' => $this->listAlias($request),
+            'canCreateUsers' => $actor->can('users.create') && $actor->can('create', User::class),
             'canManageSubscriptions' => $canManageSubscriptions,
             'canAssignRoles' => $request->user()->can('users.assign_roles') || $request->user()->can('user.manage'),
             'inactiveUsers' => $inactiveUsers,
             'inactiveSummary' => $canManageInactivity ? $this->inactiveSummary() : [],
             'inactiveRules' => $canManageInactivity ? $this->inactiveRules() : [],
             'canManageInactivity' => $canManageInactivity,
-            'warnings' => AccountWarning::query()
-                ->with(['user:id,name,email,account_status,suspended_until', 'flag'])
-                ->latest()
-                ->limit(100)
-                ->get()
+            'warningsMeta' => AdminListPages::metadata($warningPage),
+            'warningCategories' => ($tab === 'warnings' || $request->has('warnings_page')) ? ModerationFlag::availableCategories(true) : [],
+            'warnings' => $warningPage->getCollection()
                 ->map(fn (AccountWarning $warning) => [
                     'id' => $warning->id,
                     'severity' => $warning->severity,
                     'points' => $warning->points,
                     'reason' => $warning->reason,
                     'created_at' => $warning->created_at,
-                    'user' => $warning->user,
+                    'user' => $warning->user ? [
+                        ...$warning->user->only(['id', 'name', 'email', 'account_status', 'suspended_until']),
+                        'can_edit' => $this->canEditUser($actor, $warning->user),
+                    ] : null,
                     'flag' => $warning->flag ? [
                         'categories' => $warning->flag->categories ?: [],
                         'matched_terms' => $warning->flag->matched_terms ?: [],
@@ -94,6 +141,8 @@ class MemberController extends Controller
                     ] : null,
                 ]),
             'filters' => [
+                'warnings_q' => $warningQuery,
+                'warnings_category' => $category,
                 'search' => $search,
                 'status' => in_array($status, ['all', 'active', 'suspended'], true) ? $status : 'all',
                 'tab' => in_array($tab, ['users', 'warnings', 'inactivity'], true) ? $tab : 'users',
@@ -218,15 +267,17 @@ class MemberController extends Controller
      */
     public function edit(User $user)
     {
-        $this->authorize('update', $user);
+        abort_unless($this->canEditUser(request()->user(), $user), 403);
 
-        $canManageRoles = request()->user()->can('assignRoles', $user);
+        $canManageRoles = ! request()->user()->is($user) && request()->user()->can('assignRoles', $user);
         $canManageSubscriptions = request()->user()->can('subscriptions.manage');
         $subscription = $canManageSubscriptions
             ? $user->currentSubscription()->with('plan:id,name,target_actor')->first()
             : null;
 
         $payload = [
+            'listAlias' => $this->listAlias(request()),
+            'listQuery' => $this->listQuery(request()),
             'user' => array_merge($user->only([
                 'id',
                 'name',
@@ -260,6 +311,7 @@ class MemberController extends Controller
                 ? Permission::query()->orderBy('name')->pluck('name')->values()
                 : [],
             'canManageRoles' => $canManageRoles,
+            'canChangeStatus' => ! request()->user()->is($user),
             'canManageSubscriptions' => $canManageSubscriptions,
             'subscription' => $canManageSubscriptions ? $subscription : null,
             'subscriptionPlans' => $canManageSubscriptions
@@ -285,9 +337,9 @@ class MemberController extends Controller
      */
     public function update(Request $request, User $user)
     {
-        $this->authorize('update', $user);
+        abort_unless($this->canEditUser($request->user(), $user), 403);
 
-        $canManageRoles = $request->user()->can('assignRoles', $user);
+        $canManageRoles = ! $request->user()->is($user) && $request->user()->can('assignRoles', $user);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -303,60 +355,72 @@ class MemberController extends Controller
             'roles.*' => ['string', 'exists:roles,name'],
         ]);
 
-        $firstName = trim((string) ($data['first_name'] ?? ''));
-        $lastName = trim((string) ($data['last_name'] ?? ''));
-        $displayName = trim($firstName.' '.$lastName);
+        if ($request->user()->is($user) && filled($data['suspension_action'] ?? null)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'suspension_action' => __('validation.prohibited', ['attribute' => 'suspension_action']),
+            ]);
+        }
 
-        $user->update([
-            'name' => $displayName !== '' ? $displayName : $data['name'],
-            'first_name' => $firstName !== '' ? $firstName : null,
-            'last_name' => $lastName !== '' ? $lastName : null,
-            'email' => $data['email'],
-            'birth_date' => isset($data['birth_date']) && $data['birth_date'] !== ''
-                ? Carbon::parse($data['birth_date'])->toDateString()
-                : null,
-            'profile_visibility' => $data['profile_visibility'],
-            'bio' => $data['bio'] ?? null,
-        ]);
+        DB::transaction(function () use ($request, $user, $data, $canManageRoles) {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_unless($this->canEditUser($request->user(), $user), 403);
+            $firstName = trim((string) ($data['first_name'] ?? ''));
+            $lastName = trim((string) ($data['last_name'] ?? ''));
+            $displayName = trim($firstName.' '.$lastName);
 
-        if (($data['suspension_action'] ?? '') === 'lift') {
-            $user->forceFill([
-                'account_status' => 'active',
-                'suspended_until' => null,
-                'suspension_reason' => null,
-            ])->save();
-        } elseif (in_array((string) ($data['suspension_action'] ?? ''), ['1', '3', '7', '10', '14', '30', '60', '90'], true)) {
-            $suspendedUntil = now()->addDays((int) $data['suspension_action']);
-            $reason = $data['suspension_reason'] ?? null;
+            $user->update([
+                'name' => $displayName !== '' ? $displayName : $data['name'],
+                'first_name' => $firstName !== '' ? $firstName : null,
+                'last_name' => $lastName !== '' ? $lastName : null,
+                'email' => $data['email'],
+                'birth_date' => array_key_exists('birth_date', $data) ? $data['birth_date'] : $user->birth_date,
+                'profile_visibility' => $data['profile_visibility'],
+                'bio' => $data['bio'] ?? null,
+            ]);
 
-            $user->forceFill([
-                'account_status' => 'suspended',
-                'suspended_until' => $suspendedUntil,
-                'suspension_reason' => $reason,
-            ])->save();
+            if (($data['suspension_action'] ?? '') === 'lift') {
+                $user->forceFill([
+                    'account_status' => 'active',
+                    'suspended_until' => null,
+                    'suspension_reason' => null,
+                ])->save();
+            } elseif (in_array((string) ($data['suspension_action'] ?? ''), ['1', '3', '7', '10', '14', '30', '60', '90'], true)) {
+                $suspendedUntil = now()->addDays((int) $data['suspension_action']);
+                $reason = $data['suspension_reason'] ?? null;
 
+                $user->forceFill([
+                    'account_status' => 'suspended',
+                    'suspended_until' => $suspendedUntil,
+                    'suspension_reason' => $reason,
+                ])->save();
+            }
+
+            if ($canManageRoles && array_key_exists('roles', $data)) {
+                abort_if(
+                    ! $request->user()->hasRole('super_admin')
+                        && array_intersect($data['roles'], Roles::PROTECTED_PLATFORM) !== [],
+                    403,
+                    'Geschützte Plattformrollen dürfen nur von Super-Admins vergeben werden.',
+                );
+                app(UserRoleAssignmentService::class)->assign($request->user(), $user, $data['roles']);
+            }
+        });
+
+        if (is_numeric($data['suspension_action'] ?? null)) {
+            $user->refresh();
             try {
-                $user->notify(new AccountSuspendedNotification($reason, $suspendedUntil->format('d.m.Y H:i')));
+                $user->notify(new AccountSuspendedNotification($user->suspension_reason, $user->suspended_until?->format('d.m.Y H:i')));
             } catch (\Throwable $exception) {
                 report($exception);
             }
-        }
-
-        if ($canManageRoles && array_key_exists('roles', $data)) {
-            abort_if(
-                ! $request->user()->hasRole('super_admin')
-                    && array_intersect($data['roles'], Roles::PROTECTED_PLATFORM) !== [],
-                403,
-                'Geschützte Plattformrollen dürfen nur von Super-Admins vergeben werden.',
-            );
-            app(UserRoleAssignmentService::class)->assign($request->user(), $user, $data['roles']);
         }
 
         if ($request->expectsJson()) {
             return response()->json(['data' => ['id' => $user->id]]);
         }
 
-        return redirect()->route('members.index')->with('success', 'User updated successfully.');
+        return redirect()->route($this->listAlias($request).'.index', $this->listQuery($request))
+            ->with('success', 'User updated successfully.');
     }
 
     /**
@@ -364,10 +428,9 @@ class MemberController extends Controller
      */
     public function destroy(User $user)
     {
-        abort_if($user->is(request()->user()), 403);
-        $this->authorize('delete', $user);
+        abort_unless($this->canDeleteUser(request()->user(), $user), 403);
 
-        $user->delete();
+        app(DeletesUsers::class)->delete($user);
 
         if (request()->expectsJson()) {
             return response()->json(['data' => ['deleted' => true]]);
@@ -376,7 +439,57 @@ class MemberController extends Controller
         return redirect()->route('members.index')->with('success', 'User deleted successfully.');
     }
 
-    private function inactiveUsers(string $search, string $stage)
+    private function listAlias(Request $request): string
+    {
+        return $request->routeIs('users.*') ? 'users' : 'members';
+    }
+
+    /** Return to a local list only. Never accept a redirect URL or forward unrelated input. */
+    private function listQuery(Request $request): array
+    {
+        $query = $request->query();
+        $tab = $query['tab'] ?? null;
+        if ($tab === 'inactivity' && ! $request->user()->can('system.manage')) {
+            return [];
+        }
+        $keys = match ($tab) {
+            'warnings' => ['warnings_q', 'warnings_category', 'warnings_page'],
+            'inactivity' => ['inactive_search', 'inactive_stage', 'inactive_page'],
+            'users' => ['search', 'status', 'page'],
+            default => [],
+        };
+        $result = $keys ? ['tab' => $tab] : [];
+        foreach ($keys as $key) {
+            $value = $query[$key] ?? null;
+            if (! is_string($value) || $value === '' || mb_strlen($value) > 255) {
+                continue;
+            }
+            if (str_ends_with($key, 'page') && ! preg_match('/^[1-9][0-9]{0,6}$/D', $value)) {
+                continue;
+            }
+            $result[$key] = $value;
+        }
+
+        return $result;
+    }
+
+    private function canEditUser(User $actor, User $target): bool
+    {
+        // The global gate may grant access before the target-specific policy runs.
+        return $actor->can('users.edit') && $actor->can('update', $target)
+            && app(UserPolicy::class)->update($actor, $target);
+    }
+
+    private function canDeleteUser(User $actor, User $target): bool
+    {
+        // The global full-access gate short-circuits the target-specific policy.
+        // Enforce its self and protected-role restrictions even for platform admins.
+        return $actor->can('users.delete')
+            && $actor->can('delete', $target)
+            && app(UserPolicy::class)->delete($actor, $target);
+    }
+
+    private function inactiveUsers(string $search, string $stage, User $actor)
     {
         $failedRecipientIds = $stage === 'mail_failed'
             ? MailDelivery::query()
@@ -424,8 +537,8 @@ class MemberController extends Controller
             })
             ->when($stage === 'mail_failed', fn ($query) => $query->whereIn('id', $failedRecipientIds ?: [0]))
             ->orderByRaw('COALESCE(last_login_at, last_seen_at, updated_at, created_at) asc')
-            ->paginate(25, ['*'], 'inactive_page')
-            ->withQueryString();
+            ->orderBy('id')->with('roles');
+        $users = AdminListPages::paginate($users, 'inactive_page', 25)->withQueryString();
 
         $ids = collect($users->items())->pluck('id')->all();
         $deliveries = MailDelivery::query()
@@ -435,7 +548,11 @@ class MemberController extends Controller
             ->get()
             ->groupBy('recipient_id');
 
-        return $users->through(fn (User $user) => $this->inactiveUserPayload($user, $deliveries->get($user->id, collect())));
+        return $users->through(fn (User $user) => [
+            ...$this->inactiveUserPayload($user, $deliveries->get($user->id, collect())),
+            'can_edit' => $this->canEditUser($actor, $user),
+            'can_delete' => $this->canDeleteUser($actor, $user),
+        ]);
     }
 
     private function inactiveUserPayload(User $user, $deliveries): array

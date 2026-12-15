@@ -28,13 +28,26 @@ const scheduled = computed(() => status.value?.scheduled_at
     ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(status.value.scheduled_at))
     : '')
 
+function clearChallenge() {
+    identity.value = ''
+    code.value = ''
+    confirmation.value = ''
+    codeSent.value = false
+}
+
 async function load() {
+    if (busy.value) return
+    busy.value = true
     error.value = ''
     try {
         const response = await window.axios.get(route('auth.clubs.deletion.show', props.club.id))
         status.value = response.data.data
+        if (pending.value || !status.value?.can_request) clearChallenge()
+        archiveConfirmed.value = false
     } catch (failure) {
         error.value = failure.response?.data?.message || copy('Status konnte nicht geladen werden.', 'Could not load deletion status.')
+    } finally {
+        busy.value = false
     }
 }
 
@@ -51,6 +64,7 @@ async function sendCode() {
     try {
         await window.axios.post(route('auth.clubs.deletion.code', props.club.id), { identity: identity.value })
         identity.value = ''
+        code.value = ''
         codeSent.value = true
     } catch (failure) {
         showError(failure)
@@ -68,9 +82,7 @@ async function requestDeletion() {
             confirmation: confirmation.value.trim(), code: code.value,
         })
         status.value = response.data.data
-        code.value = ''
-        confirmation.value = ''
-        codeSent.value = false
+        clearChallenge()
     } catch (failure) {
         showError(failure)
     } finally {
@@ -85,6 +97,8 @@ async function cancelDeletion() {
     try {
         const response = await window.axios.delete(route('auth.clubs.deletion.cancel', props.club.id))
         status.value = response.data.data
+        clearChallenge()
+        archiveConfirmed.value = false
     } catch (failure) {
         showError(failure)
     } finally {
@@ -142,7 +156,7 @@ onMounted(load)
 
         <div v-if="!status && !error" class="text-sm text-secondary" role="status">{{ copy('Lade Status …', 'Loading status …') }}</div>
         <div v-if="error" class="rounded border border-error/50 bg-error/10 p-3 text-sm text-readable-red" role="alert">{{ error }}</div>
-        <button v-if="!status" type="button" class="text-sm font-semibold text-link" @click="load">{{ copy('Erneut laden', 'Retry') }}</button>
+        <button v-if="!status && error" type="button" :disabled="busy" class="text-sm font-semibold text-link" @click="load">{{ copy('Erneut laden', 'Retry') }}</button>
 
         <section v-if="status" class="border-t border-border pt-6">
             <div v-if="status.has_financial_records" class="mb-6 space-y-3 border-b border-border pb-6 text-sm text-secondary">
@@ -166,6 +180,7 @@ onMounted(load)
                         <button type="submit" :disabled="busy || !identity" class="justify-self-start rounded border border-border px-4 py-2 font-semibold text-primary disabled:opacity-50">{{ codeSent ? copy('Neuen Code senden', 'Send a new code') : copy('E-Mail-Code anfordern', 'Request email code') }}</button>
                     </form>
                     <form v-if="codeSent" class="grid gap-3 border-t border-border pt-5" @submit.prevent="requestDeletion">
+                        <p role="status" class="text-sm text-secondary">{{ copy('Code gesendet. Der neueste Code ist 15 Minuten gültig.', 'Code sent. The latest code is valid for 15 minutes.') }}</p>
                         <label class="text-sm font-semibold text-primary" for="club-deletion-code">{{ copy('Sechsstelliger E-Mail-Code', 'Six-digit email code') }}</label>
                         <input id="club-deletion-code" v-model="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required class="w-full rounded border border-border bg-inputBg px-3 py-2 text-primary" />
                         <label class="text-sm font-semibold text-primary" for="club-deletion-phrase">{{ copy('Bestätigungstext exakt eingeben:', 'Enter the exact confirmation phrase:') }} <strong>{{ status.confirmation }}</strong></label>

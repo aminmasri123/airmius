@@ -22,7 +22,23 @@ class AdminSupportTicketScreen extends StatefulWidget {
 
 class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
   Future<AirmiusJson>? _future;
-  String _filter = 'open';
+  static const _categories = [
+    'technical',
+    'club',
+    'membership',
+    'payment',
+    'privacy',
+    'safety',
+  ];
+  final _search = TextEditingController();
+  String _query = '';
+  String _priority = '';
+  String _category = '';
+  int? _clubId;
+  bool _overdue = false;
+  String _filter = 'all';
+  int _page = 1;
+  int _tenantPage = 1;
   bool _busy = false;
   late String _inbox = widget.initialInbox;
   int? _currentUserId;
@@ -48,11 +64,21 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
 
   Future<AirmiusJson> _load() async {
     final result = await _client.adminSupportTickets(
+      page: _page,
+      tenantPage: _tenantPage,
       inbox: _inbox,
-      overdue: _filter == 'overdue',
-      status: _filter == 'open' || _filter == 'overdue' ? null : _filter,
+      overdue: _overdue,
+      status: _filter == 'all' ? null : _filter,
+      query: _query,
+      category: _category,
+      priority: _priority,
+      clubId: _clubId,
     );
     final data = result['data'] as Map<String, dynamic>? ?? {};
+    final meta = data['pagination'] as Map?;
+    _page = (meta?['current_page'] as num?)?.toInt() ?? _page;
+    final tenantMeta = data['tenant_pagination'] as Map?;
+    _tenantPage = (tenantMeta?['current_page'] as num?)?.toInt() ?? 1;
     _inboxCopy = Map<String, dynamic>.from(data['inbox_copy'] as Map? ?? {});
     final abilities = data['abilities'] as Map? ?? {};
     _canSafety = abilities['safety'] == true;
@@ -79,7 +105,34 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
     }
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      // Keep fast errors on the original future until FutureBuilder subscribes next frame.
+      _future = _load()..ignore();
+    });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _applyFilters({bool reset = false}) {
+    if (_busy) return;
+    if (reset) {
+      _search.clear();
+      _priority = '';
+      _category = '';
+      _filter = 'all';
+      _overdue = false;
+      _clubId = null;
+      _tenantPage = 1;
+    }
+    _query = _search.text.trim();
+    _page = 1;
+    _reload();
+  }
 
   Future<void> _updateTicket(
     AirmiusSupportTicket ticket, {
@@ -96,6 +149,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
       _reload();
     } on AirmiusApiException catch (error) {
       if (mounted) {
+        if (error.statusCode == 403) _reload();
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.userMessage)));
@@ -122,6 +176,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+          if (error.statusCode == 403) _reload();
         }
         return;
       } finally {
@@ -133,103 +188,121 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
         assignees.any((person) => person['id'] == ticket.assigneeId)
         ? ticket.assigneeId
         : null;
+    final initialAssigneeId = assigneeId;
     var status = ticket.status;
     var priority = ticket.priority;
     var escalated = ticket.escalatedAt != null;
-    final note = TextEditingController(text: ticket.adminNote ?? '');
+    var note = ticket.adminNote ?? '';
     final values = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
+          actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
           title: Text(t('support.admin.editTitle')),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (ticket.canAssign)
-                  DropdownButtonFormField<int>(
-                    initialValue: assigneeId,
-                    decoration: InputDecoration(
-                      labelText: inboxText('assignee'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (ticket.canAssign)
+                DropdownButtonFormField<int>(
+                  initialValue: assigneeId,
+                  isExpanded: true,
+                  itemHeight: null,
+                  decoration: InputDecoration(labelText: inboxText('assignee')),
+                  items: [
+                    DropdownMenuItem<int>(
+                      value: null,
+                      child: Text(inboxText('unassigned')),
                     ),
-                    items: [
-                      DropdownMenuItem<int>(
-                        value: null,
-                        child: Text(inboxText('unassigned')),
+                    ...assignees.map(
+                      (person) => DropdownMenuItem<int>(
+                        value: person['id'] as int,
+                        child: Text(person['name'].toString()),
                       ),
-                      ...assignees.map(
-                        (person) => DropdownMenuItem<int>(
-                          value: person['id'] as int,
-                          child: Text(person['name'].toString()),
-                        ),
+                    ),
+                  ],
+                  onChanged: (value) =>
+                      setDialogState(() => assigneeId = value),
+                ),
+              DropdownButtonFormField<String>(
+                initialValue: status,
+                isExpanded: true,
+                itemHeight: null,
+                decoration: InputDecoration(
+                  labelText: t('support.admin.status'),
+                ),
+                items:
+                    [
+                          'open',
+                          'in_progress',
+                          'waiting_user',
+                          'resolved',
+                          'closed',
+                        ]
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            enabled: ticket.canSetStatus(value),
+                            child: Text(_statusLabel(value)),
+                          ),
+                        )
+                        .toList(),
+                onChanged:
+                    ticket.withdrawnAt != null ||
+                        !(ticket.canEdit || ticket.canResolve)
+                    ? null
+                    : (value) => setDialogState(() {
+                        if (value != null) status = value;
+                      }),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: priority,
+                isExpanded: true,
+                itemHeight: null,
+                decoration: InputDecoration(
+                  labelText: t('support.admin.priority'),
+                ),
+                items: ['low', 'normal', 'high', 'urgent']
+                    .map(
+                      (value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(_priorityLabel(value)),
                       ),
-                    ],
-                    onChanged: (value) =>
-                        setDialogState(() => assigneeId = value),
-                  ),
-                DropdownButtonFormField<String>(
-                  initialValue: status,
-                  decoration: InputDecoration(
-                    labelText: t('support.admin.status'),
-                  ),
-                  items:
-                      [
-                            'open',
-                            'in_progress',
-                            'waiting_user',
-                            'resolved',
-                            'closed',
-                          ]
-                          .map(
-                            (value) => DropdownMenuItem(
-                              value: value,
-                              child: Text(_statusLabel(value)),
-                            ),
-                          )
-                          .toList(),
-                  onChanged: ticket.withdrawnAt != null
-                      ? null
-                      : (value) => setDialogState(() {
-                          if (value != null) status = value;
-                        }),
+                    )
+                    .toList(),
+                onChanged: !ticket.canEdit
+                    ? null
+                    : (value) => setDialogState(() {
+                        if (value != null) priority = value;
+                      }),
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('support.admin.escalated')),
+                value: escalated,
+                onChanged: ticket.canEdit
+                    ? (value) => setDialogState(() => escalated = value)
+                    : null,
+              ),
+              TextFormField(
+                initialValue: ticket.adminNote ?? '',
+                onChanged: (value) => note = value,
+                enabled: ticket.canEdit,
+                minLines: 2,
+                maxLines: 5,
+                decoration: InputDecoration(
+                  labelText: t('support.admin.note'),
+                  hintText: t('support.admin.noteHint'),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: priority,
-                  decoration: InputDecoration(
-                    labelText: t('support.admin.priority'),
-                  ),
-                  items: ['low', 'normal', 'high', 'urgent']
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text(_priorityLabel(value)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) => setDialogState(() {
-                    if (value != null) priority = value;
-                  }),
-                ),
-                const SizedBox(height: 12),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(t('support.admin.escalated')),
-                  value: escalated,
-                  onChanged: (value) => setDialogState(() => escalated = value),
-                ),
-                TextField(
-                  controller: note,
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: InputDecoration(
-                    labelText: t('support.admin.note'),
-                    hintText: t('support.admin.noteHint'),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -238,11 +311,17 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, {
-                'status': status,
-                'priority': priority,
-                'escalated': escalated,
-                'admin_note': note.text.trim(),
-                if (ticket.canAssign) 'assigned_to': assigneeId,
+                if (status != ticket.status && ticket.canSetStatus(status))
+                  'status': status,
+                if (ticket.canEdit && priority != ticket.priority)
+                  'priority': priority,
+                if (ticket.canEdit && escalated != (ticket.escalatedAt != null))
+                  'escalated': escalated,
+                if (ticket.canEdit &&
+                    note.trim() != (ticket.adminNote ?? '').trim())
+                  'admin_note': note.trim(),
+                if (ticket.canAssign && assigneeId != initialAssigneeId)
+                  'assigned_to': assigneeId,
               }),
               child: Text(t('common.save')),
             ),
@@ -250,8 +329,9 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
         ),
       ),
     );
-    note.dispose();
-    if (values != null && mounted) await _updateTicket(ticket, values: values);
+    if (values != null && values.isNotEmpty && mounted) {
+      await _updateTicket(ticket, values: values);
+    }
   }
 
   String _statusLabel(String value) {
@@ -265,6 +345,178 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
   }
 
   String _priorityLabel(String value) => t('support.priority.$value');
+
+  ({String subject, String total, String reset}) get _labels =>
+      switch (AirmiusScope.of(context).language) {
+        AirmiusLanguage.de => (
+          subject: 'Betreff oder #Ticketnummer',
+          total: 'Gesamt',
+          reset: 'Filter zurücksetzen',
+        ),
+        AirmiusLanguage.en => (
+          subject: 'Subject or #ticket number',
+          total: 'Total',
+          reset: 'Reset filters',
+        ),
+        AirmiusLanguage.fr => (
+          subject: 'Objet ou n° de ticket (#)',
+          total: 'Total',
+          reset: 'Réinitialiser les filtres',
+        ),
+        AirmiusLanguage.ar => (
+          subject: 'الموضوع أو رقم التذكرة مع #',
+          total: 'الإجمالي',
+          reset: 'إعادة ضبط عوامل التصفية',
+        ),
+      };
+
+  Widget _selectFilter(
+    String name,
+    String label,
+    String selected,
+    Map<String, String> items,
+    ValueChanged<String> change,
+  ) {
+    return DropdownButtonFormField<String>(
+      key: ValueKey('support-$name'),
+      initialValue: selected,
+      decoration: InputDecoration(labelText: label),
+      isExpanded: true,
+      itemHeight: null,
+      items: [
+        DropdownMenuItem(value: '', child: Text(t('adminNative.all'))),
+        for (final item in items.entries)
+          DropdownMenuItem(
+            value: item.key,
+            child: Text(
+              item.value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: _busy
+          ? null
+          : (next) {
+              if (next == null || next == selected) return;
+              change(next);
+              _applyFilters();
+            },
+    );
+  }
+
+  Widget _ticketFilters(
+    List<JsonMap> tenants,
+    Map? pagination,
+    Map? tenantMeta,
+  ) {
+    final last = (tenantMeta?['last_page'] as num?)?.toInt() ?? 1;
+    final labels = MaterialLocalizations.of(context);
+    final clubs = {
+      for (final tenant in tenants)
+        if (tenant['club_id'] != null)
+          tenant['club_id'].toString(): tenant['club_name']?.toString() ?? '–',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const ValueKey('support-search'),
+          enabled: !_busy,
+          controller: _search,
+          textInputAction: TextInputAction.search,
+          maxLength: 120,
+          decoration: InputDecoration(
+            labelText: _labels.subject,
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: MaterialLocalizations.of(context).searchFieldLabel,
+              onPressed: _busy ? null : () => _applyFilters(),
+            ),
+          ),
+          onSubmitted: (_) => _applyFilters(),
+        ),
+        _selectFilter('priority', t('support.priority'), _priority, {
+          for (final value in ['low', 'normal', 'high', 'urgent'])
+            value: _priorityLabel(value),
+        }, (value) => _priority = value),
+        _selectFilter('category', t('support.category'), _category, {
+          for (final value in _categories) value: t('support.category.$value'),
+        }, (value) => _category = value),
+        if (clubs.isNotEmpty &&
+            (_clubId == null || clubs.containsKey('$_clubId')))
+          _selectFilter(
+            'club',
+            t('support.category.club'),
+            _clubId?.toString() ?? '',
+            clubs,
+            (value) => _clubId = int.tryParse(value),
+          ),
+        if (last > 1)
+          Wrap(
+            key: const ValueKey('support-club-pager'),
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                "${t('support.category.club')} · ${_labels.total} ${tenantMeta?['total']}",
+              ),
+              IconButton(
+                key: const ValueKey('support-club-prev'),
+                tooltip:
+                    "${t('support.category.club')} · ${labels.previousPageTooltip}",
+                onPressed: _busy || _tenantPage <= 1
+                    ? null
+                    : () {
+                        _tenantPage--;
+                        _reload();
+                      },
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Text('$_tenantPage / $last', textDirection: TextDirection.ltr),
+              IconButton(
+                key: const ValueKey('support-club-next'),
+                tooltip:
+                    "${t('support.category.club')} · ${labels.nextPageTooltip}",
+                onPressed: _busy || _tenantPage >= last
+                    ? null
+                    : () {
+                        _tenantPage++;
+                        _reload();
+                      },
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilterChip(
+              label: Text(t('support.admin.filterOverdue')),
+              selected: _overdue,
+              onSelected: _busy
+                  ? null
+                  : (value) {
+                      _overdue = value;
+                      _applyFilters();
+                    },
+            ),
+            TextButton(
+              key: const ValueKey('support-reset'),
+              onPressed: _busy ? null : () => _applyFilters(reset: true),
+              child: Text(_labels.reset),
+            ),
+          ],
+        ),
+        if (pagination?['total'] != null)
+          Text(
+            '${_labels.total} · ${pagination!['total']}',
+            semanticsLabel: '${_labels.total} ${pagination['total']}',
+          ),
+      ],
+    );
+  }
 
   String _date(DateTime? value) {
     if (value == null) return '–';
@@ -295,11 +547,36 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
+            final error = snapshot.error;
+            final forbidden =
+                error is AirmiusApiException && error.statusCode == 403;
             return Center(
-              child: FilledButton.icon(
-                onPressed: _reload,
-                icon: const Icon(Icons.refresh_outlined),
-                label: Text(t('common.retry')),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    if (forbidden)
+                      Text(t('adminHub.forbiddenBody'))
+                    else
+                      FilledButton.icon(
+                        onPressed: _reload,
+                        icon: const Icon(Icons.refresh_outlined),
+                        label: Text(t('common.retry')),
+                      ),
+                    // A specific club or the safety inbox can be revoked while the general inbox is still available.
+                    if (_clubId != null ||
+                        _inbox != 'general' ||
+                        _query.isNotEmpty)
+                      TextButton(
+                        key: const ValueKey('support-reset'),
+                        onPressed: () {
+                          _inbox = 'general';
+                          _applyFilters(reset: true);
+                        },
+                        child: Text(_labels.reset),
+                      ),
+                  ],
+                ),
               ),
             );
           }
@@ -310,12 +587,18 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
               ? data['summary'] as JsonMap
               : <String, dynamic>{};
           final rawTickets = data['tickets'];
+          final pagination = data['pagination'] as Map?;
+          final last = (pagination?['last_page'] as num?)?.toInt() ?? 1;
+          final labels = MaterialLocalizations.of(context);
           final tickets = rawTickets is List
               ? rawTickets
                     .whereType<JsonMap>()
                     .map(AirmiusSupportTicket.fromJson)
                     .toList()
               : const <AirmiusSupportTicket>[];
+          final tenantMeta = data['tenant_pagination'] as Map?;
+          final tenantLast = (tenantMeta?['last_page'] as num?)?.toInt() ?? 1;
+          final selected = data['selected_tenant'];
           final rawTenants = data['tenants'];
           final tenants = rawTenants is List
               ? rawTenants.whereType<JsonMap>().toList()
@@ -334,6 +617,8 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                       Eyebrow(t('support.admin.eyebrow')),
                       DropdownButtonFormField<String>(
                         initialValue: _inbox,
+                        isExpanded: true,
+                        itemHeight: null,
                         items: [
                           DropdownMenuItem(
                             value: 'general',
@@ -350,7 +635,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                             : (value) {
                                 if (value != null) {
                                   _inbox = value;
-                                  _reload();
+                                  _applyFilters(reset: true);
                                 }
                               },
                       ),
@@ -402,15 +687,17 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                 if (tenants.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   AirmiusPanel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      initiallyExpanded: tenants.length <= 5 && tenantLast == 1,
+                      title: Text(t('support.admin.tenants')),
+                      subtitle: tenantLast > 1
+                          ? Text(
+                              '$_tenantPage / $tenantLast',
+                              textDirection: TextDirection.ltr,
+                            )
+                          : null,
                       children: [
-                        Text(
-                          t('support.admin.tenants'),
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w900),
-                        ),
-                        const SizedBox(height: 4),
                         Text(t('support.admin.tenantsBody')),
                         const SizedBox(height: 10),
                         for (final tenant in tenants) ...[
@@ -442,12 +729,17 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                   ),
                 ],
                 const SizedBox(height: 14),
+                _ticketFilters(
+                  [...tenants, if (selected is JsonMap) selected],
+                  pagination,
+                  tenantMeta,
+                ),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
+                      _filterChip('all', t('adminNative.all')),
                       _filterChip('open', t('support.admin.filterOpen')),
-                      _filterChip('overdue', t('support.admin.filterOverdue')),
                       _filterChip(
                         'in_progress',
                         t('support.ticketStatus.inProgress'),
@@ -460,9 +752,38 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                         'resolved',
                         t('support.ticketStatus.resolved'),
                       ),
+                      _filterChip('closed', _statusLabel('closed')),
                     ],
                   ),
                 ),
+                if (last > 1)
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: labels.previousPageTooltip,
+                        onPressed: _busy || _page <= 1
+                            ? null
+                            : () {
+                                _page--;
+                                _reload();
+                              },
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Text('$_page / $last', textDirection: TextDirection.ltr),
+                      IconButton(
+                        tooltip: labels.nextPageTooltip,
+                        onPressed: _busy || _page >= last
+                            ? null
+                            : () {
+                                _page++;
+                                _reload();
+                              },
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
+                  ),
                 if (_busy) ...[
                   const SizedBox(height: 10),
                   const LinearProgressIndicator(minHeight: 3),
@@ -487,11 +808,9 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
         selected: _filter == value,
         label: Text(label),
         onSelected: (_) {
-          if (_filter == value) return;
-          setState(() {
-            _filter = value;
-            _future = _load();
-          });
+          if (_busy || _filter == value) return;
+          _filter = value;
+          _applyFilters();
         },
       ),
     );
@@ -502,6 +821,7 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
     final requester =
         ticket.requesterName ?? t('support.admin.unknownRequester');
     return Padding(
+      key: ValueKey('support-ticket-${ticket.id}'),
       padding: const EdgeInsets.only(bottom: 12),
       child: AirmiusPanel(
         borderColor: ticket.isOverdue
@@ -523,11 +843,14 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: t('support.admin.edit'),
-                  onPressed: _busy ? null : () => _openEditor(ticket),
-                  icon: const Icon(Icons.edit_outlined),
-                ),
+                if (ticket.canEdit ||
+                    ticket.canAssign ||
+                    (ticket.canResolve && ticket.withdrawnAt == null))
+                  IconButton(
+                    tooltip: t('support.admin.edit'),
+                    onPressed: _busy ? null : () => _openEditor(ticket),
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
               ],
             ),
             if (ticket.canAssign &&
@@ -561,7 +884,10 @@ class _AdminSupportTicketScreenState extends State<AdminSupportTicketScreen> {
             Text(
               [
                 requester,
-                ticket.category,
+                '#${ticket.id}',
+                _categories.contains(ticket.category)
+                    ? t('support.category.${ticket.category}')
+                    : ticket.category,
                 if (ticket.clubName?.isNotEmpty == true) ticket.clubName!,
               ].join(' · '),
             ),

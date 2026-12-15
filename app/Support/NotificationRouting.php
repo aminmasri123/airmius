@@ -124,6 +124,24 @@ final class NotificationRouting
     /** @return array<string, mixed> */
     public static function normalizeActionData(string $type, array $data): array
     {
+        // Legacy records can reach the menu, digest and mobile clients without a known type.
+        foreach (['url', 'action_url', 'mobile_url', 'deep_link'] as $key) {
+            if (! isset($data[$key])) {
+                continue;
+            }
+            $value = is_string($data[$key]) ? trim($data[$key]) : '';
+            $web = in_array($key, ['url', 'action_url'], true);
+            if (preg_match('/[\x00-\x1f\x7f\\\\]/', $value)
+                || ! ($web ? self::isLocalUrl($value) : Str::startsWith($value, ['airmius://', 'https://app.airmius.com/']))) {
+                unset($data[$key]);
+                if ($web) {
+                    $data['action_unavailable'] = true;
+                }
+            } else {
+                $data[$key] = $value;
+            }
+        }
+
         if (in_array($type, ['learning.creator_requested', 'learning.creator_response'], true)
             && ($applicationId = self::positiveIdentifier($data['application_id'] ?? null)) !== null) {
             $query = http_build_query(['application' => $applicationId, 'review' => $type === 'learning.creator_requested' ? 1 : 0]);
@@ -180,14 +198,16 @@ final class NotificationRouting
                     'role.application_withdrawn',
                 ], true);
                 $isApproved = ($data['application_status'] ?? null) === 'approved';
+                $applicationId = self::positiveIdentifier($data['application_id'] ?? null);
+                $focus = $applicationId ? '?application_id='.$applicationId : '';
 
                 return self::withAction(
                     $data,
                     $isAdminReview
-                        ? '/admin/sponsor-applications'
+                        ? '/admin/sponsor-applications'.$focus
                         : ($isApproved ? '/sponsor-cockpit' : '/sponsor-werden'),
                     $isAdminReview
-                        ? 'airmius://admin/sponsor-applications'
+                        ? 'airmius://admin/sponsor-applications'.$focus
                         : ($isApproved ? 'airmius://sponsors' : 'airmius://sponsors/application'),
                     false,
                 );
@@ -215,7 +235,13 @@ final class NotificationRouting
         if (in_array($type, ['club.membership_request_approved', 'club.membership_request_declined'], true)) {
             $requestId = self::positiveIdentifier($data['membership_request_id'] ?? $data['request_id'] ?? null);
             if ($requestId !== null) {
-                return self::withAction($data, '/notifications', 'airmius://membership-applications/'.$requestId);
+                $clubId = self::positiveIdentifier($data['club_id'] ?? null);
+
+                return self::withAction(
+                    $data,
+                    $clubId !== null ? '/clubs/'.$clubId : '/notifications',
+                    'airmius://membership-applications/'.$requestId,
+                );
             }
         }
 
@@ -223,7 +249,7 @@ final class NotificationRouting
             $clubId = self::positiveIdentifier($data['club_id'] ?? null);
             $taskId = self::positiveIdentifier($data['task_id'] ?? null);
             if ($clubId !== null) {
-                $webUrl = '/club-cockpit?panel=tasks&club_id='.$clubId;
+                $webUrl = '/club-cockpit?panel=tasks&club_id='.$clubId.($taskId !== null ? '&task_id='.$taskId : '');
                 $mobileUrl = 'airmius://clubs/'.$clubId.'/tasks'.($taskId !== null ? '/'.$taskId : '');
 
                 return self::withAction($data, $webUrl, $mobileUrl, false);
@@ -233,10 +259,13 @@ final class NotificationRouting
         if (in_array($type, ['invoice.created', 'invoice.reminder', 'invoice.paid', 'invoice.payment_received'], true)) {
             $invoiceId = self::positiveIdentifier($data['invoice_id'] ?? null);
             if ($invoiceId !== null) {
-                $kind = $data['invoice_kind'] ?? null;
-                $suffix = in_array($kind, ['club_invoice', 'subscription_invoice'], true) ? '?kind='.$kind : '';
+                // Older payment and dunning records did not include the table discriminator.
+                // Only an explicit subscription kind may open a subscription with the same ID.
+                $kind = ($data['invoice_kind'] ?? null) === 'subscription_invoice' ? 'subscription_invoice' : 'club_invoice';
+                $data['invoice_kind'] = $kind;
+                $suffix = '?kind='.$kind;
 
-                return self::withAction($data, '/settings?tab=billing#billing', 'airmius://billing/invoices/'.$invoiceId.$suffix, false);
+                return self::withAction($data, self::billingUrl($kind, $invoiceId), 'airmius://billing/invoices/'.$invoiceId.$suffix, false);
             }
         }
 
@@ -258,7 +287,7 @@ final class NotificationRouting
             ['training_plan_id', '/training?plan=', 'airmius://training/plans/'],
             ['training_log_id', '/training/logs/', 'airmius://training/logs/'],
             ['event_id', '/events/', 'airmius://events/'],
-            ['conversation_id', '/chat?conversation=', 'airmius://chat/'],
+            ['conversation_id', '/conversations?conversation=', 'airmius://chat/'],
             ['team_id', '/teams/', 'airmius://teams/'],
             ['club_id', '/clubs/', 'airmius://clubs/'],
             ['order_id', '/marketplace/orders/', 'airmius://marketplace/orders/'],
@@ -269,6 +298,10 @@ final class NotificationRouting
             if ($identifier !== null) {
                 return self::withAction($data, $webPrefix.$identifier, $mobilePrefix.$identifier);
             }
+        }
+
+        if ($type === 'friend.accepted' && ($actorId = self::positiveIdentifier($data['actor_id'] ?? null)) !== null) {
+            return self::withAction($data, '/users/'.$actorId, 'airmius://profile/'.$actorId, false);
         }
 
         if (Str::startsWith($type, ['friend.', 'user.follow', 'profile.'])) {
@@ -316,33 +349,43 @@ final class NotificationRouting
 
             $path = (string) (parse_url($value, PHP_URL_PATH) ?: $value);
             $query = parse_url($value, PHP_URL_QUERY);
-            if ($query === null && in_array($path, [
+            if ($path === '/chat' || ($query === null && in_array($path, [
                 '/feed',
                 '/club-memberships',
                 '/notifications',
                 '/training',
-                '/chat',
+                '/conversations',
                 '/teams',
                 '/clubs',
                 '/events',
                 '/marketplace/orders',
-            ], true)) {
+            ], true))) {
                 continue;
             }
 
-            if (Str::startsWith($value, '/') && ! Str::startsWith($value, '//')) {
-                return $value;
-            }
-
-            $scheme = parse_url($value, PHP_URL_SCHEME);
-            $host = parse_url($value, PHP_URL_HOST);
-            $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
-            if (in_array($scheme, ['http', 'https'], true) && $host !== null && $host === $appHost) {
+            if (self::isLocalUrl($value)) {
                 return $value;
             }
         }
 
         return null;
+    }
+
+    private static function isLocalUrl(string $value): bool
+    {
+        if (str_starts_with($value, '/')) {
+            return ! str_starts_with($value, '//');
+        }
+
+        $target = parse_url($value);
+        $origin = parse_url((string) config('app.url'));
+
+        return isset($target['host'], $target['scheme'])
+            && ! isset($target['user']) && ! isset($target['pass'])
+            && in_array($target['scheme'], ['http', 'https'], true)
+            && $target['scheme'] === ($origin['scheme'] ?? null)
+            && $target['host'] === ($origin['host'] ?? null)
+            && ($target['port'] ?? null) === ($origin['port'] ?? null);
     }
 
     /** @param array<string, mixed> $data */
@@ -368,6 +411,13 @@ final class NotificationRouting
         }
 
         return false;
+    }
+
+    public static function billingUrl(string $kind, int $invoiceId): string
+    {
+        $key = $kind.'-'.$invoiceId;
+
+        return '/settings?invoice='.$key.'&tab=billing#billing-'.$key;
     }
 
     private static function positiveIdentifier(mixed $value): ?int

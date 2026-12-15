@@ -511,18 +511,30 @@ class ClubPermissions
         );
     }
 
-    private static function calculateEffectiveFor(Club $club, User $user, ?array $scope = null): array
+    private static function membershipFor(Club $club, User $user): ?User
+    {
+        return ResourceReadCache::remember(
+            'club-membership:'.$club->id.':'.$user->id,
+            fn () => $club->users()->where('users.id', $user->id)->first(),
+        );
+    }
+
+    private static function calculateEffectiveFor(Club $club, User $user, ?array $scope = null, bool $includeMemberDefaults = true): array
     {
         if ($club->owner_id === $user->id || $user->hasAnyRole(Roles::FULL_ACCESS)) {
             return array_fill_keys(self::ALL, true);
         }
 
-        $member = $club->users()->where('users.id', $user->id)->first();
+        $member = self::membershipFor($club, $user);
+        $isTeamMember = ResourceReadCache::remember(
+            'club-team-member:'.$club->id.':'.$user->id,
+            fn () => $club->teams()->whereHas('users', fn ($query) => $query->where('users.id', $user->id))->exists(),
+        );
         if (! $member) {
-            $externalMember = ClubActiveMembership::externalMember($club, $user);
-            $isTeamMember = $club->teams()
-                ->whereHas('users', fn ($query) => $query->where('users.id', $user->id))
-                ->exists();
+            $externalMember = ResourceReadCache::remember(
+                'club-external-member:'.$club->id.':'.$user->id,
+                fn () => ClubActiveMembership::externalMember($club, $user),
+            );
             if (! $externalMember && ! $isTeamMember) {
                 return array_fill_keys(self::ALL, false);
             }
@@ -532,9 +544,6 @@ class ClubPermissions
             $overrides = [];
         } else {
             $membershipStatus = strtolower(trim((string) ($member->pivot?->membership_status ?? '')));
-            $isTeamMember = $club->teams()
-                ->whereHas('users', fn ($query) => $query->where('users.id', $user->id))
-                ->exists();
             $membershipEligible = ClubActiveMembership::directMemberIsActive($club, $member)
                 || ($membershipStatus === 'non_member' && $isTeamMember);
             if (! $membershipEligible) {
@@ -545,6 +554,9 @@ class ClubPermissions
             $overrides = self::normalizeOverrides($member->pivot?->permission_overrides);
         }
 
+        if (! $includeMemberDefaults) {
+            $roles = array_diff($roles, ['member']);
+        }
         $defaults = array_fill_keys(self::defaultsForRoles($roles), true);
         $delegated = self::delegatedFor($club, $user, $scope);
         $configuredRoles = self::configuredRolePermissions($club, $user, $scope);
@@ -691,7 +703,7 @@ class ClubPermissions
             return false;
         }
 
-        $member = $club->users()->where('users.id', $user->id)->first();
+        $member = self::membershipFor($club, $user);
         $overrides = self::normalizeOverrides($member?->pivot?->permission_overrides);
 
         return array_key_exists($permission, $overrides) && $overrides[$permission] === false;
@@ -720,6 +732,26 @@ class ClubPermissions
 
         return $team->club_department_id
             && self::allowsInScope($club, $user, $permission, 'department', (int) $team->club_department_id);
+    }
+
+    /** Personal statistics require a role or grant beyond basic directory access. */
+    public static function allowsBeyondTeamMembership(Team $team, User $user, string $permission): bool
+    {
+        if (! $team->club || ! in_array($permission, self::ALL, true)) {
+            return false;
+        }
+
+        $scopes = [['type' => 'team', 'id' => (int) $team->id]];
+        if ($team->club_department_id) {
+            $scopes[] = ['type' => 'department', 'id' => (int) $team->club_department_id];
+        }
+        foreach ($scopes as $scope) {
+            if (self::calculateEffectiveFor($team->club, $user, $scope, includeMemberDefaults: false)[$permission] ?? false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function allowsTeamDepartmentChange(Team $team, User $user, ?int $newDepartmentId): bool
@@ -899,27 +931,31 @@ class ClubPermissions
             || self::allows($club, $user, self::MEMBERS_ROLES);
     }
 
-    private static function delegatedFor(Club $club, User $user, ?array $scope): array
+    /**
+     * Gather only this viewer's active grants once per serialized response.
+     * Outside serialization keep the database lookup limited to the requested scopes.
+     */
+    private static function scopedGrants(string $key, array $keys, ?array $scope, \Closure $load): array
     {
-        try {
-            if (! Schema::hasTable('club_permission_delegations')) {
-                return [];
-            }
+        if (in_array($scope['type'] ?? null, ['department', 'team'], true)
+            && is_int($scope['id'] ?? null) && $scope['id'] > 0) {
+            $keys[] = $scope['type'].':'.$scope['id'];
+        }
 
-            return ClubPermissionDelegation::query()
-                ->where('club_id', $club->id)
-                ->where('grantee_user_id', $user->id)
-                ->active()
-                ->where(function ($query) use ($scope): void {
-                    $query->where('scope_key', 'club');
-                    if (is_array($scope)
-                        && in_array($scope['type'] ?? null, ['department', 'team'], true)
-                        && is_int($scope['id'] ?? null) && $scope['id'] > 0) {
-                        $query->orWhere('scope_key', $scope['type'].':'.$scope['id']);
+        try {
+            $rendering = request()->attributes->has(ResourceReadCache::class);
+            $rows = ResourceReadCache::remember($key, fn () => $load($rendering ? null : $keys));
+
+            return $rows
+                ->when($rendering, fn ($rows) => $rows->whereInStrict('scope_key', $keys))
+                ->flatMap(function ($row) {
+                    $permissions = $row->permissions;
+                    if ($row instanceof ClubRoleAssignment && is_string($permissions)) {
+                        $permissions = json_decode($permissions, true);
                     }
+
+                    return is_array($permissions) ? $permissions : [];
                 })
-                ->get(['permissions'])
-                ->flatMap(fn (ClubPermissionDelegation $delegation) => $delegation->permissions)
                 ->filter(fn ($permission) => is_string($permission) && in_array($permission, self::ALL, true))
                 ->mapWithKeys(fn (string $permission) => [$permission => true])
                 ->all();
@@ -928,7 +964,34 @@ class ClubPermissions
         }
     }
 
+    private static function delegatedFor(Club $club, User $user, ?array $scope): array
+    {
+        return self::scopedGrants(
+            'club-delegations:'.$club->id.':'.$user->id, ['club'], $scope,
+            function (?array $keys) use ($club, $user) {
+                if (! Schema::hasTable('club_permission_delegations')) {
+                    return collect();
+                }
+
+                return ClubPermissionDelegation::query()
+                    ->where('club_id', $club->id)
+                    ->where('grantee_user_id', $user->id)
+                    ->active()
+                    ->when($keys, fn ($query) => $query->whereIn('scope_key', $keys))
+                    ->get(['scope_key', 'permissions']);
+            },
+        );
+    }
+
     private static function assignedScopesFor(Club $club, User $user)
+    {
+        return ResourceReadCache::remember(
+            'club-assigned-scopes:'.$club->id.':'.$user->id,
+            fn () => self::loadAssignedScopes($club, $user),
+        );
+    }
+
+    private static function loadAssignedScopes(Club $club, User $user)
     {
         $scopes = collect();
 
@@ -954,40 +1017,24 @@ class ClubPermissions
 
     private static function configuredRolePermissions(Club $club, User $user, ?array $scope): array
     {
-        try {
-            if (! Schema::hasTable('club_role_assignments') || ! Schema::hasTable('club_role_definitions')) {
-                return [];
-            }
+        return self::scopedGrants(
+            'club-configured-grants:'.$club->id.':'.$user->id, ['club', 'club:'.$club->id], $scope,
+            function (?array $keys) use ($club, $user) {
+                if (! Schema::hasTable('club_role_assignments') || ! Schema::hasTable('club_role_definitions')) {
+                    return collect();
+                }
 
-            return ClubRoleAssignment::query()
-                ->where('club_role_assignments.club_id', $club->id)
-                ->where('club_role_assignments.user_id', $user->id)
-                ->where(function ($query) use ($club, $scope) {
-                    $query->whereIn('club_role_assignments.scope_key', ['club', 'club:'.$club->id]);
-                    if (is_array($scope)
-                        && in_array($scope['type'] ?? null, ['department', 'team'], true)
-                        && is_int($scope['id'] ?? null) && $scope['id'] > 0) {
-                        $query->orWhere('club_role_assignments.scope_key', $scope['type'].':'.$scope['id']);
-                    }
-                })
-                ->join('club_role_definitions', function ($join) {
-                    $join->on('club_role_definitions.id', '=', 'club_role_assignments.club_role_definition_id')
-                        ->on('club_role_definitions.club_id', '=', 'club_role_assignments.club_id');
-                })
-                ->where('club_role_definitions.is_active', true)
-                ->get(['club_role_definitions.permissions'])
-                ->flatMap(function ($definition) {
-                    $permissions = is_array($definition->permissions)
-                        ? $definition->permissions
-                        : json_decode((string) $definition->permissions, true);
-
-                    return is_array($permissions) ? $permissions : [];
-                })
-                ->filter(fn ($permission) => is_string($permission) && in_array($permission, self::ALL, true))
-                ->mapWithKeys(fn (string $permission) => [$permission => true])
-                ->all();
-        } catch (Throwable) {
-            return [];
-        }
+                return ClubRoleAssignment::query()
+                    ->where('club_role_assignments.club_id', $club->id)
+                    ->where('club_role_assignments.user_id', $user->id)
+                    ->when($keys, fn ($query) => $query->whereIn('club_role_assignments.scope_key', $keys))
+                    ->join('club_role_definitions', function ($join) {
+                        $join->on('club_role_definitions.id', '=', 'club_role_assignments.club_role_definition_id')
+                            ->on('club_role_definitions.club_id', '=', 'club_role_assignments.club_id');
+                    })
+                    ->where('club_role_definitions.is_active', true)
+                    ->get(['club_role_assignments.scope_key', 'club_role_definitions.permissions']);
+            },
+        );
     }
 }

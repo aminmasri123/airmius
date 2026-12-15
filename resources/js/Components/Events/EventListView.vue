@@ -120,7 +120,7 @@ defineProps({
                         </Link>
                         <Link
                             v-if="event.can_update"
-                            :href="`${route('auth.events.show', event.id)}?edit=1`"
+                            :href="route('auth.events.edit', event.id)"
                             class="inline-flex flex-1 items-center justify-center rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary transition hover:border-borderHover hover:bg-muted"
                         >
                             <i class="las la-edit mr-1"></i>

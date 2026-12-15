@@ -16,6 +16,137 @@ class MobileChatMessageApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_inbox_filter_counts_match_all_pages_and_count_chats_separately_from_messages(): void
+    {
+        [$viewer, $peer] = User::factory()->count(2)->create()->all();
+        foreach (['event', 'direct', 'group', 'team', 'direct'] as $index => $type) {
+            $chat = Conversation::create(['type' => $type]);
+            $chat->users()->attach([$viewer->id, $peer->id]);
+            if ($index === 0) {
+                $event = $chat;
+                foreach (['first', 'second'] as $body) {
+                    $chat->messages()->create(['sender_id' => $peer->id, 'message' => $body, 'status' => 'sent'])
+                        ->receipts()->create(['user_id' => $viewer->id]);
+                }
+            }
+            if ($index === 4) {
+                $chat->forceFill(['request_status' => 'pending', 'request_sender_id' => $peer->id])->save();
+            }
+        }
+        $this->actingAs($viewer);
+        $base = '/api/v1/chat/conversations?per_page=1&inbox_filter=';
+        foreach (['all' => 4, 'requests' => 1, 'direct' => 1, 'group' => 1, 'team' => 1, 'event' => 1, 'unread' => 1] as $filter => $total) {
+            $response = $this->getJson($base.$filter)->assertOk()
+                ->assertJsonPath('meta.total', $total)
+                ->assertJsonPath('meta.request_count', 1)
+                ->assertJsonPath('meta.filter_counts.'.$filter, $total)
+                ->assertJsonPath('meta.filter_counts.unread', 1)
+                ->assertJsonPath('meta.filter_counts.all', 4)
+                ->assertJsonPath('meta.unread_count', 2);
+            if (in_array($filter, ['event', 'unread'], true)) {
+                $response->assertJsonPath('data.0.id', $event->id);
+            }
+        }
+        $this->getJson($base.'unknown')->assertUnprocessable();
+        $this->actingAs(User::factory()->create());
+        $this->getJson($base.'all')->assertOk()->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.filter_counts.all', 0)->assertJsonPath('meta.filter_counts.requests', 0);
+    }
+
+    public function test_header_sidebar_and_mobile_only_count_visible_messages_even_before_the_chat_is_opened(): void
+    {
+        [$viewer, $peer] = User::factory()->count(2)->create()->all();
+        $chat = Conversation::create(['type' => 'direct']);
+        $chat->users()->attach([$viewer->id, $peer->id]);
+        $chat->users()->updateExistingPivot($viewer->id, ['muted_until' => now()->addHour()]);
+        $hiddenReceipts = [];
+        foreach (['visible', 'hidden', 'removed', 'scheduled', 'deleted'] as $kind) {
+            $message = $chat->messages()->create([
+                'sender_id' => $peer->id,
+                'message' => $kind,
+                'status' => $kind === 'scheduled' ? 'scheduled' : 'sent',
+            ]);
+            $receipt = $message->receipts()->create(['user_id' => $viewer->id]);
+            if ($kind === 'visible') {
+                $visible = $message;
+                continue;
+            }
+            $hiddenReceipts[] = $receipt;
+            match ($kind) {
+                'hidden' => MessageHide::create(['message_id' => $message->id, 'user_id' => $viewer->id]),
+                'removed' => $message->update(['moderation_status' => 'removed']),
+                'deleted' => $message->delete(),
+                default => null,
+            };
+        }
+
+        $this->actingAs($viewer);
+        $this->get(route('auth.conversations.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('unreadChatsCount', 1)
+                ->where('conversations.0.unread_count', 1));
+        $this->getJson('/api/v1/chat/conversations')->assertOk()
+            ->assertJsonPath('data.0.latest_message.id', $visible->id)
+            ->assertJsonPath('data.0.messages_count', 1)
+            ->assertJsonPath('data.0.unread_messages_count', 1)
+            ->assertJsonPath('meta.unread_count', 1);
+        $this->getJson("/api/v1/chat/conversations/$chat->id")->assertOk()
+            ->assertJsonPath('data.messages_count', 1);
+        $this->postJson("/api/v1/chat/conversations/$chat->id/read", ['through_message_id' => $visible->id])
+            ->assertOk()->assertJsonPath('data.read_count', 1);
+        $this->get(route('auth.conversations.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('unreadChatsCount', 0)
+                ->where('conversations.0.unread_count', 0));
+        foreach ($hiddenReceipts as $receipt) {
+            $this->assertNull($receipt->fresh()->delivered_at);
+            $this->assertNull($receipt->fresh()->read_at);
+        }
+    }
+
+    public function test_hidden_activity_does_not_move_a_chat_above_a_newer_visible_message(): void
+    {
+        [$viewer, $peer, $other] = User::factory()->count(3)->create()->all();
+        $older = Conversation::create(['type' => 'direct']);
+        $older->users()->attach([$viewer->id, $peer->id]);
+        $newer = Conversation::create(['type' => 'direct']);
+        $newer->users()->attach([$viewer->id, $other->id]);
+        foreach ([[$older, $peer, 30], [$newer, $other, 20], [$older, $peer, 10]] as [$chat, $sender, $minutes]) {
+            $message = $chat->messages()->create(['sender_id' => $sender->id, 'message' => 'QA', 'status' => 'sent']);
+            $message->forceFill(['created_at' => now()->subMinutes($minutes)])->save();
+        }
+        $this->actingAs($viewer);
+        $this->deleteJson("/api/v1/chat/messages/$message->id/hide")->assertOk();
+        $this->get(route('auth.conversations.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('conversations.0.id', $newer->id));
+        $this->getJson('/api/v1/chat/conversations?per_page=1')->assertOk()
+            ->assertJsonPath('data.0.id', $newer->id);
+    }
+
+    public function test_web_and_mobile_only_confirm_messages_through_the_displayed_id(): void
+    {
+        [$viewer, $peer] = User::factory()->count(2)->create()->all();
+        $chat = Conversation::create(['type' => 'direct']);
+        $chat->users()->attach([$viewer->id, $peer->id]);
+        $this->actingAs($viewer);
+
+        foreach ([route('auth.messages.read'), "/api/v1/chat/conversations/$chat->id/read"] as $url) {
+            $payload = ['conversation_id' => $chat->id];
+            foreach (['shown', 'later'] as $name) {
+                $message = Message::create(['conversation_id' => $chat->id, 'sender_id' => $peer->id, 'message' => $name, 'status' => 'sent']);
+                $receipts[$name] = MessageReceipt::create(['message_id' => $message->id, 'user_id' => $viewer->id]);
+                $alerts[$name] = $viewer->appNotifications()->create([
+                    'type' => 'chat.message', 'read' => false,
+                    'data' => $payload + ['message_id' => $message->id],
+                ]);
+            }
+            $this->postJson($url, $payload + ['through_message_id' => $receipts['shown']->message_id])->assertOk();
+            $this->assertNotNull($receipts['shown']->fresh()->read_at);
+            $this->assertNull($receipts['later']->fresh()->read_at);
+            $this->assertTrue($alerts['shown']->fresh()->read);
+            $this->assertFalse($alerts['later']->fresh()->read);
+            $this->postJson($url, $payload + ['through_message_id' => 0])->assertUnprocessable();
+        }
+    }
+
     public function test_incremental_poll_returns_only_new_visible_messages_and_checks_membership(): void
     {
         $viewer = User::factory()->create();
@@ -219,6 +350,8 @@ class MobileChatMessageApiTest extends TestCase
         $this->postJson($base.'/read')->assertOk()
             ->assertJsonPath('data.read_message_ids', [$new->id])
             ->assertJsonPath('data.read_count', 1);
+        $this->assertNull($receipt->fresh()->read_at);
+        $this->postJson(route('auth.messages.read'), ['conversation_id' => $conversation->id])->assertOk();
         $this->assertNull($receipt->fresh()->read_at);
         $this->assertNull($receipt->fresh()->delivered_at);
         $this->assertNotNull($newReceipt->fresh()->read_at);

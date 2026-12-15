@@ -40,13 +40,19 @@ class MinorSafety
         }
     }
 
+    public static function requiresGuardianConsent(?User $user): bool
+    {
+        return self::isUnderConsentAge($user)
+            || ($user && ! $user->birth_date && $user->hasRole('minor_pending_consent'));
+    }
+
     public static function hasResolvedGuardianConsent(?User $user): bool
     {
-        if (! self::isUnderConsentAge($user)) {
+        if (! self::requiresGuardianConsent($user)) {
             return true;
         }
 
-        return (bool) $user?->guardian_consent_at
+        return (bool) $user?->birth_date && $user->guardian_consent_at
             && ! $user?->guardian_consent_rejected_at
             && ! $user?->guardian_consent_revoked_at;
     }
@@ -70,7 +76,7 @@ class MinorSafety
             return false;
         }
 
-        if (! self::isUnderConsentAge($actor) && ! self::isUnderConsentAge($recipient)) {
+        if (! self::requiresGuardianConsent($actor) && ! self::requiresGuardianConsent($recipient)) {
             return true;
         }
 
@@ -84,7 +90,7 @@ class MinorSafety
 
     public static function canViewMinorProfile(User $profile, ?User $viewer): bool
     {
-        if (! self::isUnderConsentAge($profile)) {
+        if (! self::requiresGuardianConsent($profile)) {
             return true;
         }
 

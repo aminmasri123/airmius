@@ -24,10 +24,15 @@ const feeCorrectionsAvailable = ref(false)
 const feeRechargeDrafts = ref(false), feeRechargeApprovals = ref(false), feeRechargeVoids = ref(false)
 const feeRechargeCredits = ref(false)
 const selected = ref([]), collectionDate = ref(''), noticeDays = ref(14)
+const invoiceChoices = ref(null)
+const beforeId = ref(null)
 const eligible = computed(() => {
-    const current = new Map(props.invoices.map(invoice => [invoice.id, invoice]))
-    for (const batch of batches.value) for (const item of batch.items) {
-        if (item.invoice) current.set(item.invoice.id, { ...current.get(item.invoice.id), ...item.invoice })
+    const current = new Map((invoiceChoices.value ?? props.invoices).map(invoice => [invoice.id, invoice]))
+    // Older servers only include recent invoices and the snapshots on loaded batches.
+    if (!invoiceChoices.value) {
+        for (const batch of batches.value) for (const item of batch.items) {
+            if (item.invoice) current.set(item.invoice.id, { ...current.get(item.invoice.id), ...item.invoice })
+        }
     }
     return [...current.values()].filter(invoice => ['open', 'overdue'].includes(invoice.status)
         && Number(invoice.outstanding_amount ?? invoice.amount) > 0
@@ -43,6 +48,10 @@ async function failure(e) {
 async function fetchPage(append = false) {
     const response = await window.axios.get(`${base.value}?page=${append ? page.value + 1 : 1}`)
     canManage.value = response.data.can_manage === true
+    if (!append) {
+        invoiceChoices.value = response.data.invoice_choices?.data ?? null
+        beforeId.value = response.data.invoice_choices?.before_id ?? null
+    }
     canApprove.value = response.data.can_approve === true
     canExport.value = response.data.can_export === true
     approvalMode.value = response.data.approval_mode === 'single' ? 'single' : 'dual'
@@ -60,6 +69,16 @@ async function fetchPage(append = false) {
     batches.value = append ? [...batches.value, ...rows] : rows
     page.value = result.current_page
     more.value = Boolean(result.next_page_url)
+}
+async function moreInvoices() {
+    if (busy.value || !beforeId.value) return
+    busy.value = true
+    error.value = ''
+    try {
+        const { data } = await window.axios.get(base.value, { params: { invoice_before: beforeId.value } })
+        invoiceChoices.value.push(...data.invoice_choices.data)
+        beforeId.value = data.invoice_choices.before_id
+    } catch (e) { await failure(e) } finally { busy.value = false }
 }
 async function load(append = false) {
     if (busy.value) return
@@ -82,7 +101,7 @@ async function act(path, data = {}, download = false) {
 </script>
 
 <template>
-    <section class="my-5 rounded-lg border border-border p-4 text-primary" :aria-busy="busy">
+    <section class="my-5 min-w-0 rounded-lg border border-border p-4 text-primary [overflow-wrap:anywhere]" :aria-busy="busy">
         <h3 class="text-lg font-semibold">{{ c('title') }}</h3>
         <p class="my-2 text-sm text-secondary">{{ c(approvalMode === 'single' ? 'introSingle' : 'intro') }}</p>
         <p class="my-2 text-sm text-secondary">{{ c('exportHelp') }}</p>
@@ -96,12 +115,13 @@ async function act(path, data = {}, download = false) {
                     <p class="text-sm text-secondary">{{ c('selectionHelp') }}</p>
                     <div class="max-h-64 overflow-y-auto">
                         <label v-for="invoice in eligible" :key="invoice.id" class="flex items-center gap-2 py-1">
-                            <input v-model="selected" type="checkbox" :value="invoice.id">
+                            <input v-model="selected" type="checkbox" :value="invoice.id" :disabled="selected.length >= 200 && !selected.includes(invoice.id)">
                             {{ invoice.number }} · {{ invoice.user?.name }} · {{ money(Number(invoice.outstanding_amount ?? invoice.amount) * 100) }}
                             · {{ c('dueDate') }}: {{ invoice.due_date?.slice(0, 10) || '—' }}
                         </label>
                     </div>
-                    <p v-if="!eligible.length" role="status">{{ c('noEligible') }}</p>
+                    <button v-if="beforeId" type="button" class="rounded border border-border px-3 py-2" @click="moreInvoices">{{ c('moreInvoices') }}</button>
+                    <p v-if="!eligible.length && !beforeId" role="status">{{ c('noEligible') }}</p>
                     <p>{{ c('selectedCount') }}: {{ selected.length }} / 200 · {{ c('total') }}: {{ money(eligible.filter(i => selected.includes(i.id)).reduce((sum, i) => sum + Math.round(Number(i.outstanding_amount ?? i.amount) * 100), 0)) }}</p>
                     <label class="block">{{ c('date') }} <input v-model="collectionDate" type="date" required class="rounded border border-border bg-inputBg px-2 py-1"></label>
                     <label class="block">{{ c('days') }} <input v-model.number="noticeDays" type="number" min="1" max="60" required class="w-24 rounded border border-border bg-inputBg px-2 py-1"></label>

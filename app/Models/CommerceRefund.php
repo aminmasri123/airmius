@@ -10,6 +10,8 @@ class CommerceRefund extends Model
 {
     use HasFactory;
 
+    protected $hidden = ['idempotency_key', 'failure_message'];
+
     protected $fillable = [
         'commerce_order_id',
         'commerce_return_request_id',

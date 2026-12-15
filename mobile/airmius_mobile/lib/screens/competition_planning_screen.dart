@@ -4,6 +4,9 @@ import '../core/airmius_services_scope.dart';
 import 'planning_widgets.dart';
 import 'planning_workspace_screen.dart';
 import 'competition_game_board.dart';
+import 'competition_registration_tile.dart';
+import '../core/competition_labels.dart';
+import '../core/airmius_l10n.dart';
 
 class CompetitionPlanningDetailScreen extends StatefulWidget {
   const CompetitionPlanningDetailScreen({
@@ -26,7 +29,15 @@ class _CompetitionPlanningDetailScreenState
   String? error;
   int get id => widget.competitionId;
   bool get canEdit => data['can_edit'] == true;
-  bool get open => ['planned', 'open'].contains(data['status']);
+  bool get open {
+    final deadline = planningDate(data['registration_deadline_at']);
+    return ['planned', 'open'].contains(data['status']) &&
+        (deadline == null || !deadline.isBefore(DateTime.now()));
+  }
+
+  bool feeDue(AirmiusJson row) =>
+      (planningId(row['start_fee_cents']) ?? 0) > 0 &&
+      row['start_fee_paid_at'] == null;
   List<AirmiusJson> get roster => planningRows(data['roster_entries']);
   String t(String key) => planningText(context, key);
   @override
@@ -410,9 +421,13 @@ class _CompetitionPlanningDetailScreenState
           if (busy) const LinearProgressIndicator(),
           if (data.isNotEmpty) ...[
             Text(
-              '${t('${data['status']}')} · ${planningDay(data['starts_on'])} – ${planningDay(data['ends_on'])}',
+              '${competitionLabel(AirmiusScope.of(context).language, '${data['status']}')} · ${planningDay(data['starts_on'])} – ${planningDay(data['ends_on'])}',
             ),
-            if (!canEdit) Text(t('readOnly')),
+            if (!canEdit &&
+                data['can_pay_fees'] != true &&
+                data['can_confirm'] != true &&
+                !planningRows(data['registrations']).any(canAcceptNomination))
+              Text(t('readOnly')),
             if (data['registration_deadline_at'] != null)
               Text(
                 '${t('registration_deadline_at')}: ${planningTime(data['registration_deadline_at'])}',
@@ -472,17 +487,28 @@ class _CompetitionPlanningDetailScreenState
                   ? nominate
                   : null,
             ),
+            if (planningDate(
+                  data['registration_deadline_at'],
+                )?.isBefore(DateTime.now()) ==
+                true)
+              Text(nominationText(context, 'expired')),
             for (final r in planningRows(data['registrations'])) ...[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('#${r['id']} · ${t('${r['status']}')}'),
-                subtitle: Text(
-                  [
-                    if (r['start_fee_cents'] != null)
-                      '${t('start_fee_cents')}: ${r['start_fee_cents']}',
-                    '${r['eligibility_status'] ?? ''}',
-                  ].join(' · '),
-                ),
+              CompetitionRegistrationTile(
+                row: r,
+                onAccept: open && !busy && !blocked
+                    ? () => action(
+                        () => client.planningRegistrationAction(
+                          id,
+                          planningId(r['id'])!,
+                          'accept',
+                        ),
+                      )
+                    : null,
+                showFeeHint:
+                    open &&
+                    data['can_confirm'] == true &&
+                    r['status'] == 'pending_confirmation' &&
+                    feeDue(r),
               ),
               if (open)
                 Wrap(
@@ -494,10 +520,12 @@ class _CompetitionPlanningDetailScreenState
                               r['status'] != 'confirmed') ||
                           (a == 'paid' &&
                               data['can_pay_fees'] == true &&
-                              r['start_fee_paid_at'] == null) ||
+                              r['status'] == 'pending_confirmation' &&
+                              feeDue(r)) ||
                           (a == 'confirm' &&
                               data['can_confirm'] == true &&
-                              r['status'] != 'confirmed'))
+                              r['status'] == 'pending_confirmation' &&
+                              !feeDue(r)))
                         TextButton(
                           onPressed: busy || blocked
                               ? null
@@ -508,7 +536,12 @@ class _CompetitionPlanningDetailScreenState
                                     a,
                                   ),
                                 ),
-                          child: Text(t(a)),
+                          child: Text(
+                            competitionLabel(
+                              AirmiusScope.of(context).language,
+                              a,
+                            ),
+                          ),
                         ),
                   ],
                 ),
@@ -550,13 +583,24 @@ class _CompetitionPlanningDetailScreenState
               ),
             heading(
               'lineups',
-              add: canEdit && roster.isNotEmpty &&
+              add:
+                  canEdit &&
+                      roster.isNotEmpty &&
                       !(data['game_planning_enabled'] == true &&
-                          ['fussball', 'football', 'basketball'].contains(data['sport_type']))
-                  ? lineup : null,
+                          [
+                            'fussball',
+                            'football',
+                            'basketball',
+                          ].contains(data['sport_type']))
+                  ? lineup
+                  : null,
             ),
             if (data['game_planning_enabled'] == true &&
-                ['fussball', 'football', 'basketball'].contains(data['sport_type']))
+                [
+                  'fussball',
+                  'football',
+                  'basketball',
+                ].contains(data['sport_type']))
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.sports_soccer_outlined),
@@ -564,27 +608,34 @@ class _CompetitionPlanningDetailScreenState
                 subtitle: Text('${planningRows(data['games']).length}'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
-                  await Navigator.push<void>(context, MaterialPageRoute(builder: (_) =>
-                      CompetitionGameBoardScreen(client: client, competitionId: id)));
+                  await Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CompetitionGameBoardScreen(
+                        client: client,
+                        competitionId: id,
+                      ),
+                    ),
+                  );
                   if (mounted) await reload();
                 },
               ),
             for (final l in planningRows(data['lineups'])) ...[
               if (l['competition_game_id'] == null) ...[
-              Text(
-                '${l['name']}',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              for (final e in planningRows(l['entries']))
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    '${roster.where((r) => r['id'] == e['competition_roster_entry_id']).firstOrNull?['display_name'] ?? e['display_name'] ?? ''}',
-                  ),
-                  subtitle: Text(
-                    '${t('${e['role']}')} · ${e['position'] ?? ''}',
-                  ),
+                Text(
+                  '${l['name']}',
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
+                for (final e in planningRows(l['entries']))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      '${roster.where((r) => r['id'] == e['competition_roster_entry_id']).firstOrNull?['display_name'] ?? e['display_name'] ?? ''}',
+                    ),
+                    subtitle: Text(
+                      '${t('${e['role']}')} · ${e['position'] ?? ''}',
+                    ),
+                  ),
               ],
             ],
           ],

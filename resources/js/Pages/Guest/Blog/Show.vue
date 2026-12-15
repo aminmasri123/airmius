@@ -1,6 +1,7 @@
 ﻿<script setup>
 import { Link } from '@inertiajs/vue3'
 import { computed } from 'vue'
+import BlogArticleLink from '@/Components/Blogs/BlogArticleLink.vue'
 import Nav from '@/Components/Guest/Nav.vue'
 import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
@@ -205,9 +206,7 @@ const categoryHref = computed(() => props.post.blog_category?.slug
                         <p class="text-xs text-secondary">{{ related.blog_category?.name || related.category }}</p>
                         <h3 class="mt-2 text-base font-bold text-primary">{{ related.title }}</h3>
                         <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-secondary">{{ related.excerpt }}</p>
-                        <Link :href="route('guest.blog.show', related.slug)" class="mt-4 inline-flex text-sm font-semibold text-readable-accent hover:underline">
-                            {{ tx('Lesen') }}
-                        </Link>
+                        <BlogArticleLink :slug="related.slug" class="mt-4 inline-flex text-sm font-semibold text-readable-accent hover:underline" />
                     </article>
                 </div>
             </section>

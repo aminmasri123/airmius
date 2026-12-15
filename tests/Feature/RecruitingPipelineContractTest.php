@@ -6,16 +6,148 @@ use App\Models\Club;
 use App\Models\OrganizationJob;
 use App\Models\OrganizationJobInterest;
 use App\Models\User;
+use App\Services\OrganizationJobInterestService;
+use App\Services\RecruitingPipelineService;
 use App\Services\UserDataErasureService;
 use App\Services\UserPrivacyExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
 
 class RecruitingPipelineContractTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_web_application_chat_rejection_and_erasure_are_reflected_in_the_api(): void
+    {
+        $owner = $this->manager();
+        $candidate = User::factory()->create();
+        $job = $this->job(Club::factory()->create(['owner_id' => $owner->id]), 'QA Job');
+        $this->actingAs($candidate)->post(route('guest.jobs.interest', $job), [
+            'name' => 'QA Applicant',
+            'email' => 'qa@example.test',
+            'accepted_privacy' => true,
+            'allow_in_app_contact' => true,
+        ])->assertRedirect();
+        $interest = $job->interests()->sole();
+        $path = '/recruiting-pipeline/applications/'.$interest->id;
+        $pipeline = $this->actingAs($owner)->get('/recruiting-pipeline?job_id='.$job->id)
+            ->assertOk()->assertInertia(fn ($page) => $page
+                ->where('applications.data.0.id', $interest->id)
+                ->where('applications.data.0.can_open_chat', true));
+        $this->assertStringContainsString('no-store', $pipeline->headers->get('Cache-Control'));
+        $this->put($path, ['status' => 'contacted', 'internal_note' => 'QA Private'])->assertRedirect();
+        $chat = $this->post($path.'/chat');
+        $conversation = $interest->fresh()->conversation_id;
+        $this->assertNotNull($conversation);
+        $chat->assertRedirect(route('auth.conversations.index', ['conversation' => $conversation]));
+        $this->postJson('/api/v1'.$path.'/chat')->assertOk()->assertJsonPath('data.conversation_id', $conversation);
+        $this->assertDatabaseCount('conversations', 1);
+        $this->put($path, ['status' => 'rejected'])->assertRedirect();
+        $this->postJson('/api/v1'.$path.'/chat')->assertUnprocessable()->assertJsonValidationErrors('conversation');
+        $api = $this->getJson('/api/v1/recruiting-pipeline')->assertOk()
+            ->assertJsonPath('data.applications.data.0.can_open_chat', false)
+            ->assertJsonPath('data.applications.data.0.status', 'rejected');
+        $this->assertStringContainsString('no-store', $api->headers->get('Cache-Control'));
+        $this->actingAs($candidate)->getJson('/api/v1/public/recruiting/jobs')
+            ->assertOk()->assertJsonPath('data.0.application_status', 'rejected')
+            ->assertDontSee('QA Private');
+        $this->deleteJson('/api/v1/public/recruiting/jobs/applications/'.$interest->id)->assertStatus(409);
+        $this->actingAs($owner)->delete($path)->assertRedirect();
+        $this->getJson('/api/v1/recruiting-pipeline')->assertOk()->assertJsonCount(0, 'data.applications.data');
+        $this->actingAs($candidate)->getJson('/api/v1/public/recruiting/jobs')
+            ->assertOk()->assertJsonPath('data.0.application_id', null);
+    }
+
+    public function test_interest_rechecks_the_current_audience_after_route_binding(): void
+    {
+        $job = $this->job(Club::factory()->create(), 'QA');
+        $job->fresh()->update(['audience' => 'members']);
+        foreach ([null, User::factory()->create()] as $user) {
+            try {
+                app(OrganizationJobInterestService::class)->submit($job, [
+                    'name' => 'QA', 'email' => 'qa@example.test', 'accepted_privacy' => true,
+                ], $user, null, null, null);
+                $this->fail('The stale public job must not accept an application.');
+            } catch (NotFoundHttpException) {
+                $this->assertDatabaseCount('organization_job_interests', 0);
+                $this->assertDatabaseMissing('notifications', ['type' => 'recruiting.application_received']);
+            }
+        }
+    }
+
+    public function test_filtered_pages_recover_after_a_status_change_or_deletion(): void
+    {
+        $owner = $this->manager();
+        $job = $this->job(Club::factory()->create(['owner_id' => $owner->id]), 'QA');
+        $older = $job->interests()->create([
+            'name' => 'QA One', 'email' => 'one@example.test', 'status' => 'new',
+            'internal_note' => 'QA note', 'consent_at' => now(),
+        ]);
+        $newer = $job->interests()->create([
+            'name' => 'QA Two', 'email' => 'two@example.test', 'status' => 'new', 'consent_at' => now(),
+        ]);
+        Sanctum::actingAs($owner);
+        $list = '/api/v1/recruiting-pipeline?status=new&per_page=1&page=2';
+        $this->getJson($list)->assertOk()
+            ->assertJsonPath('data.applications.current_page', 2)
+            ->assertJsonPath('data.applications.data.0.id', $older->id);
+        $this->putJson("/api/v1/recruiting-pipeline/applications/{$older->id}", ['status' => 'rejected'])->assertOk();
+        $this->assertSame('QA note', $older->fresh()->internal_note);
+        $this->getJson($list)->assertOk()
+            ->assertJsonPath('data.applications.current_page', 1)
+            ->assertJsonPath('data.applications.total', 1)
+            ->assertJsonPath('data.applications.data.0.id', $newer->id)
+            ->assertJsonPath('data.stats.total', 2);
+        $this->deleteJson("/api/v1/recruiting-pipeline/applications/{$newer->id}")->assertOk();
+        $this->getJson($list)->assertOk()
+            ->assertJsonPath('data.applications.current_page', 1)
+            ->assertJsonCount(0, 'data.applications.data');
+        $this->putJson("/api/v1/recruiting-pipeline/applications/{$older->id}", [
+            'status' => 'rejected', 'internal_note' => null,
+        ])->assertOk();
+        $this->assertNull($older->fresh()->internal_note);
+        $this->actingAs($owner)->get('/recruiting-pipeline?status=rejected&page=2')
+            ->assertOk()->assertInertia(fn ($page) => $page
+                ->where('applications.current_page', 1)
+                ->where('applications.data.0.id', $older->id));
+    }
+
+    public function test_repeated_offer_from_a_stale_model_sends_only_one_notification(): void
+    {
+        $owner = $this->manager();
+        $candidate = User::factory()->create();
+        $job = $this->job(Club::factory()->create(['owner_id' => $owner->id]), 'QA');
+        $interest = $job->interests()->create([
+            'user_id' => $candidate->id, 'name' => $candidate->name, 'email' => $candidate->email,
+            'status' => 'interview', 'consent_at' => now(),
+        ]);
+        $pipeline = app(RecruitingPipelineService::class);
+        $pipeline->update($owner, $interest, ['status' => 'offered']);
+        $pipeline->update($owner, $interest, ['status' => 'offered']);
+        $this->assertSame(1, $this->app['db']->table('notifications')
+            ->where('user_id', $candidate->id)->where('type', 'recruiting.offered')->count());
+    }
+
+    public function test_editing_a_note_does_not_restart_the_retention_period_after_closure(): void
+    {
+        $owner = $this->manager();
+        $job = $this->job(Club::factory()->create(['owner_id' => $owner->id]), 'QA Job');
+        Sanctum::actingAs($owner);
+        foreach (['rejected', 'hired'] as $status) {
+            $deadline = now()->addDay()->startOfSecond();
+            $interest = $job->interests()->create([
+                'name' => 'QA', 'email' => 'qa@example.test', 'status' => $status,
+                'consent_at' => now()->subMonths(6), 'retention_expires_at' => $deadline,
+            ]);
+            $this->putJson("/api/v1/recruiting-pipeline/applications/{$interest->id}", [
+                'status' => $status, 'internal_note' => 'QA note',
+            ])->assertOk();
+            $this->assertTrue($interest->fresh()->retention_expires_at->equalTo($deadline));
+        }
+    }
 
     public function test_foreign_club_manager_cannot_mutate_erase_or_contact_an_application(): void
     {
@@ -245,6 +377,31 @@ class RecruitingPipelineContractTest extends TestCase
         $user->givePermissionTo($permission);
 
         return $user;
+    }
+
+    public function test_account_application_is_unique_private_and_withdrawable(): void
+    {
+        $owner = User::factory()->create();
+        $candidate = User::factory()->create();
+        $job = $this->job(Club::factory()->create(['owner_id' => $owner->id]), 'QA');
+        $url = '/api/v1/public/recruiting/jobs';
+        $body = ['name' => 'QA', 'email' => 'qa@example.test', 'accepted_privacy' => true];
+        Sanctum::actingAs($candidate);
+        $this->postJson("$url/$job->id/interest", $body, ['Idempotency-Key' => 'qa-first-application'])->assertCreated();
+        $this->postJson("$url/$job->id/interest", $body, ['Idempotency-Key' => 'qa-next-application'])
+            ->assertJsonValidationErrors('application');
+        $interest = $job->interests()->sole();
+        $this->getJson($url)->assertJsonPath('data.0.application_status', 'new')
+            ->assertJsonPath('data.0.application_id', $interest->id);
+        Sanctum::actingAs($owner);
+        $this->getJson($url)->assertJsonPath('data.0.application_id', null);
+        $this->deleteJson("$url/applications/$interest->id")->assertNotFound();
+        Sanctum::actingAs($candidate);
+        $interest->update(['status' => 'hired']);
+        $this->deleteJson("$url/applications/$interest->id")->assertStatus(409);
+        $interest->update(['status' => 'reviewing']);
+        $this->deleteJson("$url/applications/$interest->id")->assertOk();
+        $this->assertDatabaseMissing('organization_job_interests', ['id' => $interest->id]);
     }
 
     private function job(Club $club, string $title): OrganizationJob

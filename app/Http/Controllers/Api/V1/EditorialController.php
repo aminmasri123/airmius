@@ -7,13 +7,16 @@ use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\BlogPostRevision;
 use App\Services\BlogTranslationService;
+use App\Services\EditorialPostList;
 use App\Services\MediaOptimizer;
+use App\Support\AdminListPages;
 use App\Support\BlogContentSanitizer;
 use App\Support\SupportedLocale;
 use App\Support\UploadStorage;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -42,31 +45,11 @@ class EditorialController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'content_locale' => ['nullable', Rule::in(SupportedLocale::ALL)],
         ]);
-        $posts = BlogPost::query()
-            ->with([
-                'author:id,name',
-                'publisher:id,name',
-                'blogCategory:id,name,slug',
-                'translationVariants:id,translation_group,title,slug,content_locale,status,published_at',
-            ])
-            ->withCount('revisions')
-            ->when(
-                filled($filters['status'] ?? null) && $filters['status'] !== 'all',
-                fn ($query) => $query->where('status', $filters['status']),
-            )
-            ->when(
-                $filters['content_locale'] ?? null,
-                fn ($query, string $locale) => $query->where('content_locale', $locale),
-            )
-            ->when($filters['q'] ?? null, fn ($query, string $search) => $query
-                ->where(fn ($nested) => $nested
-                    ->where('title', 'like', "%{$search}%")
-                    ->orWhere('excerpt', 'like', "%{$search}%")
-                    ->orWhere('category', 'like', "%{$search}%")
-                    ->orWhereHas('blogCategory', fn ($category) => $category->where('name', 'like', "%{$search}%"))))
-            ->latest('updated_at')
-            ->latest('id')
-            ->paginate(30);
+        $posts = AdminListPages::paginate(
+            EditorialPostList::query($filters['status'] ?? null, $filters['content_locale'] ?? null, $filters['q'] ?? null),
+            'page',
+            30,
+        );
 
         return response()->json([
             'data' => collect($posts->items())->map(fn (BlogPost $post) => $this->postData($post))->values(),
@@ -141,26 +124,35 @@ class EditorialController extends Controller
     public function update(Request $request, BlogPost $blogPost): JsonResponse
     {
         $this->authorizeBlog($request, 'blog.update');
-        $before = $this->snapshot($blogPost);
-        $data = $this->translations->prepareForUpdate(
-            $blogPost,
-            $this->validatedPost($request, $blogPost),
-        );
-        $data = $this->publishingData($request, $data, $blogPost);
-        try {
-            $blogPost->update($data);
-        } catch (UniqueConstraintViolationException $exception) {
-            $this->translations->rethrowWriteConflict($exception);
-        }
-        $fresh = $blogPost->fresh(['author:id,name', 'publisher:id,name', 'blogCategory:id,name,slug']);
-        $changed = collect($this->snapshot($fresh))
-            ->filter(fn ($value, string $key) => $this->comparable($before[$key] ?? null) !== $this->comparable($value))
-            ->keys()
-            ->values()
-            ->all();
-        if ($changed !== []) {
-            $this->recordRevision($fresh, $request, $changed);
-        }
+        $fresh = DB::transaction(function () use ($request, $blogPost) {
+            $blogPost = BlogPost::query()->lockForUpdate()->findOrFail($blogPost->id);
+            if ($blogPost->status === 'published') {
+                $this->authorizeBlog($request, 'blog.publish');
+            }
+
+            $before = $this->snapshot($blogPost);
+            $data = $this->translations->prepareForUpdate(
+                $blogPost,
+                $this->validatedPost($request, $blogPost),
+            );
+            $data = $this->publishingData($request, $data, $blogPost);
+            try {
+                $blogPost->update($data);
+            } catch (UniqueConstraintViolationException $exception) {
+                $this->translations->rethrowWriteConflict($exception);
+            }
+            $fresh = $blogPost->fresh(['author:id,name', 'publisher:id,name', 'blogCategory:id,name,slug']);
+            $changed = collect($this->snapshot($fresh))
+                ->filter(fn ($value, string $key) => $this->comparable($before[$key] ?? null) !== $this->comparable($value))
+                ->keys()
+                ->values()
+                ->all();
+            if ($changed !== []) {
+                $this->recordRevision($fresh, $request, $changed);
+            }
+
+            return $fresh;
+        });
 
         return response()->json([
             'message' => self::POST_UPDATED,
@@ -184,7 +176,7 @@ class EditorialController extends Controller
     {
         $this->authorizeBlog($request, 'blog.manage');
         $data = $this->validatedCategory($request);
-        $data['slug'] = $data['slug'] ?: BlogCategory::uniqueSlug($data['name']);
+        $data['slug'] = ($data['slug'] ?? null) ?: BlogCategory::uniqueSlug($data['name']);
         $category = BlogCategory::query()->create($data);
 
         return response()->json([
@@ -197,15 +189,9 @@ class EditorialController extends Controller
     public function updateCategory(Request $request, BlogCategory $blogCategory): JsonResponse
     {
         $this->authorizeBlog($request, 'blog.manage');
-        $oldName = $blogCategory->name;
         $data = $this->validatedCategory($request, $blogCategory);
-        $data['slug'] = $data['slug'] ?: BlogCategory::uniqueSlug($data['name'], $blogCategory->id);
-        $blogCategory->update($data);
-        if ($oldName !== $blogCategory->name) {
-            BlogPost::query()
-                ->where('blog_category_id', $blogCategory->id)
-                ->update(['category' => $blogCategory->name]);
-        }
+        $data['slug'] = ($data['slug'] ?? null) ?: BlogCategory::uniqueSlug($data['name'], $blogCategory->id);
+        $blogCategory->updateWithPosts($data);
 
         return response()->json([
             'message' => self::CATEGORY_UPDATED,
@@ -217,7 +203,7 @@ class EditorialController extends Controller
     public function destroyCategory(Request $request, BlogCategory $blogCategory): JsonResponse
     {
         $this->authorizeBlog($request, 'blog.manage');
-        abort_if($blogCategory->posts()->exists(), 422, 'blog_category_in_use');
+        abort_if($blogCategory->assignedPosts()->exists(), 422, 'blog_category_in_use');
         $blogCategory->delete();
 
         return response()->json([
@@ -232,8 +218,8 @@ class EditorialController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9-]+$/', Rule::unique('blog_posts', 'slug')->ignore($post)],
             'content_locale' => ['sometimes', Rule::in(SupportedLocale::ALL)],
-            'translation_of_id' => [
-                $post ? 'prohibited' : 'nullable',
+            'translation_of_id' => $post ? ['prohibited'] : [
+                'nullable',
                 'integer',
                 Rule::exists('blog_posts', 'id'),
             ],
@@ -252,6 +238,9 @@ class EditorialController extends Controller
         $category = filled($data['blog_category_id'] ?? null)
             ? BlogCategory::query()->find($data['blog_category_id'])
             : null;
+        if ($post) {
+            unset($data['translation_of_id']);
+        }
         $data['slug'] = ($data['slug'] ?? null) ?: BlogPost::uniqueSlug($data['title'], $post?->id);
         $data['category'] = $category?->name;
         // Older native clients still submit plain text; rich clients opt into HTML.
@@ -261,8 +250,8 @@ class EditorialController extends Controller
                 ? $post->content : $this->plainTextToSafeHtml($data['content']));
         $data['content'] = app(BlogContentSanitizer::class)->sanitize($content);
         unset($data['content_format']);
-        if (trim(strip_tags($data['content'])) === '' && ! str_contains($data['content'], '<img ')) {
-            throw ValidationException::withMessages(['content' => ['Content is required.']]);
+        if (! app(BlogContentSanitizer::class)->hasContent($data['content'])) {
+            throw ValidationException::withMessages(['content' => __('editorial.errors.content_required')]);
         }
         $data['tags'] = collect($data['tags'] ?? [])->map(fn ($tag) => trim($tag))->filter()->unique()->values()->all();
 
@@ -272,10 +261,8 @@ class EditorialController extends Controller
     private function publishingData(Request $request, array $data, ?BlogPost $post = null): array
     {
         if ($data['status'] !== 'published') {
-            if ($post?->status !== 'published') {
-                $data['published_at'] = null;
-                $data['published_by'] = null;
-            }
+            $data['published_at'] = null;
+            $data['published_by'] = null;
 
             return $data;
         }
@@ -326,9 +313,9 @@ class EditorialController extends Controller
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('blog_categories', 'name')->ignore($category)],
-            'slug' => ['nullable', 'string', 'max:120', 'regex:/^[a-z0-9-]+$/', Rule::unique('blog_categories', 'slug')->ignore($category)],
+            'slug' => ['nullable', 'string', 'max:140', 'regex:/^[a-z0-9-]+$/', Rule::unique('blog_categories', 'slug')->ignore($category)],
             'description' => ['nullable', 'string', 'max:1000'],
-            'sort_order' => ['required', 'integer', 'min:0', 'max:10000'],
+            'sort_order' => ['required', 'integer', 'min:0', 'max:999999'],
             'is_active' => ['required', 'boolean'],
         ]);
     }

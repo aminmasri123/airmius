@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminClubController;
 use App\Http\Controllers\AdminClubWorkspaceController;
 use App\Http\Controllers\Api\V1\AccountDeletionController as MobileAccountDeletionController;
 use App\Http\Controllers\Api\V1\AccountSecurityController;
+use App\Http\Controllers\Api\V1\ClubMemberKeyController;
 use App\Http\Controllers\Api\V1\AdminBackofficeController;
 use App\Http\Controllers\Api\V1\AdminCommerceController as MobileAdminCommerceController;
 use App\Http\Controllers\Api\V1\AdminInsightsController;
@@ -87,6 +88,7 @@ use App\Http\Controllers\Api\V1\SponsorWorkspaceController;
 use App\Http\Controllers\Api\V1\SportIntegrationController as MobileSportIntegrationController;
 use App\Http\Controllers\Api\V1\SportMapController as MobileSportMapController;
 use App\Http\Controllers\Api\V1\SportMatchingController;
+use App\Http\Controllers\Api\V1\ProfileFeedbackController;
 use App\Http\Controllers\Api\V1\SportProfileController;
 use App\Http\Controllers\Api\V1\StoryController as MobileStoryController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
@@ -173,6 +175,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->name('options');
 
     Route::get('/meta', MobileMetaController::class)->name('meta');
+    Route::get('/learning/courses/{course}/videos/{name}', [MobilePublicLearningController::class, 'courseVideo'])
+        ->whereNumber('course')
+        ->where('name', '[A-Za-z0-9-]+\.[A-Za-z0-9]+')
+        ->middleware(EnsureApiProcessingPurpose::class)
+        ->name('learning.courses.video');
     Route::get('/newsletter/confirm/{token}', [ClubNewsletterController::class, 'confirm'])
         ->where('token', '[A-Za-z0-9]+')
         ->name('newsletter.confirm');
@@ -195,6 +202,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/public/recruiting/jobs', [PublicRecruitingController::class, 'index'])
             ->middleware('throttle:public-content')
             ->name('public.recruiting.jobs.index');
+        Route::delete('/public/recruiting/jobs/applications/{application}', [PublicRecruitingController::class, 'withdraw'])
+            ->whereNumber('application')->middleware('auth:sanctum')->name('public.recruiting.jobs.withdraw');
         Route::post('/public/recruiting/jobs/{organizationJob}/interest', [PublicRecruitingController::class, 'submitInterest'])
             ->middleware(['throttle:content-reports', EnsureIdempotentApiRequest::class])
             ->name('public.recruiting.jobs.interest');
@@ -278,6 +287,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     Route::post('/auth/login', [AuthController::class, 'login'])
         ->name('auth.login');
+
+    Route::post('/auth/social/exchange', [AuthController::class, 'exchangeSocialLogin'])
+        ->middleware('throttle:10,1')
+        ->name('auth.social.exchange');
 
     Route::get('/auth/register/email', [AuthController::class, 'registrationEmail'])
         ->middleware('throttle:20,1')
@@ -402,6 +415,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             ->name('me.profile-photo.update');
         Route::delete('/me/profile-photo', [AccountSecurityController::class, 'destroyProfilePhoto'])
             ->name('me.profile-photo.destroy');
+        Route::get('/me/club-keys', [ClubMemberKeyController::class, 'index'])->name('me.club-keys.index');
+        // A one-time secret must never enter the idempotency response cache.
+        Route::post('/me/club-keys', [ClubMemberKeyController::class, 'store'])
+            ->withoutMiddleware(EnsureIdempotentApiRequest::class)->middleware('throttle:6,1')->name('me.club-keys.store');
+        Route::delete('/me/club-keys/{key}', [ClubMemberKeyController::class, 'destroy'])
+            ->whereNumber('key')->name('me.club-keys.destroy');
         Route::get('/me/sessions', [AccountSecurityController::class, 'sessions'])->name('me.sessions.index');
         Route::delete('/me/sessions/others', [AccountSecurityController::class, 'destroyOtherSessions'])
             ->name('me.sessions.destroy-others');
@@ -518,6 +537,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             ->whereNumber('activity')
             ->name('sport-integrations.activities.destroy');
         Route::get('/users/{user}/sport-cv', [SportProfileController::class, 'show'])->name('users.sport-cv.show');
+        Route::get('/users/{user}/profile-feedback', [ProfileFeedbackController::class, 'show'])->name('users.profile-feedback.show');
+        Route::post('/users/{user}/recommendations', [ProfileFeedbackController::class, 'recommend'])->name('users.recommendations.store');
+        Route::post('/users/{user}/skills/{userSportSkill}/endorse', [ProfileFeedbackController::class, 'endorse'])->name('users.skills.endorse');
+        Route::put('/profile/recommendations/{profileRecommendation}/approve', [ProfileFeedbackController::class, 'approve'])->name('profile.recommendations.approve');
+        Route::put('/profile/recommendations/{profileRecommendation}/reject', [ProfileFeedbackController::class, 'reject'])->name('profile.recommendations.reject');
         Route::post('/users/{user}/follow', [UserSocialProfileController::class, 'follow'])->name('users.follow');
         Route::delete('/users/{user}/follow', [UserSocialProfileController::class, 'unfollow'])->name('users.unfollow');
         Route::post('/users/{user}/block', [UserSocialProfileController::class, 'block'])->name('users.block');
@@ -672,6 +696,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/stories', [MobileStoryController::class, 'index'])->name('stories.index');
         Route::post('/stories', [MobileStoryController::class, 'store'])->name('stories.store');
         Route::post('/stories/{story}/viewed', [MobileStoryController::class, 'viewed'])->name('stories.viewed');
+        Route::get('/stories/{story}/media', [MobileStoryController::class, 'media'])->name('stories.media');
         Route::post('/stories/{story}/react', [MobileStoryController::class, 'react'])->name('stories.react');
         Route::delete('/stories/{story}', [MobileStoryController::class, 'destroy'])->name('stories.destroy');
 
@@ -843,6 +868,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/clubs/{club}/members/import', [ClubController::class, 'importMembers'])->name('clubs.members.import');
         Route::post('/clubs/{club}/members/import-preview', [ClubController::class, 'previewMemberImport'])->name('clubs.members.import-preview');
         Route::get('/club-members/import-template', [ClubController::class, 'downloadMemberImportTemplate'])->name('club-members.import-template');
+        Route::put('/clubs/{club}/membership/statuses', [ClubController::class, 'updateMemberStatuses'])->name('clubs.members.statuses');
         Route::put('/clubs/{club}/members/{user}', [ClubController::class, 'updateMemberDetails'])->name('clubs.members.update');
         Route::get('/clubs/{club}/members/{user}/permissions', [ClubController::class, 'memberPermissions'])->name('clubs.members.permissions.show');
         Route::put('/clubs/{club}/members/{user}/permissions', [ClubController::class, 'updateMemberPermissions'])->name('clubs.members.permissions.update');
@@ -1004,6 +1030,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/clubs/{club}/bank-transactions/import', [ClubController::class, 'importBankTransactions'])->name('clubs.bank-transactions.import');
         Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/confirm', [ClubController::class, 'confirmBankTransaction'])->name('clubs.bank-transactions.confirm');
         Route::get('/clubs/{club}/billing', [ClubController::class, 'billing'])->name('clubs.billing');
+        Route::get('/clubs/{club}/billing/invoices/{invoice}', [ClubController::class, 'billingInvoice'])
+            ->whereNumber('invoice')->name('clubs.billing.invoice');
         Route::get('/clubs/{club}/membership-requests', [ClubController::class, 'membershipRequests'])->name('clubs.membership-requests.index');
         Route::get('/clubs/{club}/membership-prospects', [ClubMembershipProspectController::class, 'index'])->name('clubs.membership-prospects.index');
         Route::post('/clubs/{club}/membership-prospects', [ClubMembershipProspectController::class, 'store'])->name('clubs.membership-prospects.store');
@@ -1101,6 +1129,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('/uploads/{file}', [UploadController::class, 'destroy'])->middleware('throttle:file-delete')->name('uploads.destroy');
         Route::get('/files', [UploadController::class, 'workspace'])->name('files.workspace');
         Route::get('/files/{file}/preview', [UploadController::class, 'preview'])->middleware('throttle:file-preview')->name('files.preview');
+        Route::get('/files/{file}/download', [\App\Http\Controllers\FileController::class, 'download'])->middleware('throttle:file-preview')->name('files.download');
         Route::post('/files/upload-intents', [UploadController::class, 'uploadIntent'])->middleware('throttle:file-uploads')->name('files.upload-intents.store');
         Route::post('/files/folders', [UploadController::class, 'storeFolder'])->middleware('throttle:file-folder-create')->name('files.folders.store');
         Route::post('/files/folders/{folder}/share', [FolderController::class, 'shareApi'])->middleware('throttle:file-share')->name('files.folders.share');
@@ -1336,6 +1365,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::patch('/commerce/website-requests/{websiteRequest}', [WebsiteProjectController::class, 'update'])->middleware(EnsurePlatformAdminTwoFactor::class)->name('commerce.website-project.update');
         Route::post('/commerce/website-requests/{websiteRequest}/withdraw', [WebsiteProjectController::class, 'withdraw'])->middleware(EnsurePlatformAdminTwoFactor::class)->name('commerce.website-project.withdraw');
         // The controller fingerprints text AND file bytes using request_key.
+        Route::delete('/commerce/website-requests/{websiteRequest}/draft-attachments/{attachment}', [WebsiteProjectController::class, 'destroyDraftAttachment'])->middleware([EnsurePlatformAdminTwoFactor::class, 'throttle:content-comments'])->name('commerce.website-project.draft-attachments.destroy');
         Route::post('/commerce/website-requests/{websiteRequest}/messages', [WebsiteProjectController::class, 'storeMessage'])->withoutMiddleware(EnsureIdempotentApiRequest::class)->middleware([EnsurePlatformAdminTwoFactor::class, 'throttle:content-comments'])->name('commerce.website-project.messages');
 
         Route::middleware(EnsurePlatformAdminTwoFactor::class)->group(function () {
@@ -1429,6 +1459,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::patch('/admin/platform/moderation/reports/{report}/appeal', [PlatformAdminController::class, 'decideModerationAppeal'])->name('admin.platform.moderation.reports.appeal');
             Route::patch('/admin/platform/gamification-rules/{gamificationRule}', [PlatformAdminController::class, 'updateGamificationRule'])->name('admin.platform.gamification-rules.update');
             Route::get('/admin/commerce', [MobileAdminCommerceController::class, 'dashboard'])->name('admin.commerce.dashboard');
+            Route::middleware('can:subscriptions.manage')->prefix('admin/commerce')->name('admin.commerce.')->group(function () {
+                Route::get('/locations', [MobileAdminCommerceController::class, 'locations'])->name('locations');
+                Route::get('/ad-report', [MobileAdminCommerceController::class, 'adReport'])->name('ad-report');
+                Route::get('/oss-report', [MobileAdminCommerceController::class, 'ossReport'])->name('oss-report');
+                Route::prefix('club-payouts')->name('club-payouts.')->controller(\App\Http\Controllers\ClubPayoutController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::put('/accounts/{account}', 'review')->middleware('throttle:payment-actions')->name('review');
+                    Route::post('/items/{item}', 'transfer')->middleware('throttle:payment-actions')->name('transfer');
+                });
+            });
             Route::get('/admin/commerce/catalog', [MobileAdminCommerceController::class, 'catalog'])->name('admin.commerce.catalog');
             Route::patch('/admin/commerce/public-contact-requests/{publicContactRequest}', [MobileAdminCommerceController::class, 'updatePublicContactRequest'])->name('admin.commerce.public-contact-requests.update');
             Route::get('/admin/commerce/export', [MobileAdminCommerceController::class, 'export'])->name('admin.commerce.export');

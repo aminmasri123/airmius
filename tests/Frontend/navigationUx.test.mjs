@@ -49,6 +49,31 @@ test('platform administrators can open the tutor studio from management without 
     }
 })
 
+test('operations links follow the current subscription grants, including a change of account', () => {
+    const page = reactive({ url: '/admin/outfit-subscriptions', props: { auth: { user: { can: {} } } } })
+    const can = key => Boolean(page.props.auth.user.can[key])
+    const nav = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+        computed, matchesNavigation, usePage: () => page,
+        usePermissions: () => ({ can, hasAny: keys => keys.some(can), hasAnyRole: roles => roles.includes('admin') }),
+        route: name => `/${name}`,
+    })
+    const items = () => nav.groups.value.find(g => g.key === 'operations')?.items ?? []
+    const links = () => Array.from(items().filter(i => ['commerce', 'subscription-management', 'outfit-management'].includes(i.key)), i => i.key)
+    const home = () => nav.primarySpaces.value.find(i => i.key === 'operations')?.href
+    page.props.auth.user.can = { 'system.manage': true, 'subscriptions.view': true }
+    assert.deepEqual(links(), [])
+    page.props.auth.user.can = { 'subscriptions.manage': true }
+    assert.deepEqual(links(), ['commerce', 'subscription-management'])
+    assert.equal(home(), '/admin.commerce.index')
+    page.props.auth.user.can = { 'outfit-subscriptions.manage': true }
+    assert.deepEqual(links(), ['outfit-management'])
+    assert.equal(home(), '/admin.outfit-subscriptions.index')
+    assert.equal(items().find(i => i.key === 'outfit-management').active, true)
+    page.props.auth.user = { can: {} }
+    assert.deepEqual(links(), [])
+    assert.equal(home(), undefined)
+})
+
 test('desktop sidebar mirrors the app groups without duplicate destinations', () => {
     const page = reactive({ url: '/feed', props: { auth: { user: {} } } })
     const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
@@ -71,6 +96,39 @@ test('desktop sidebar mirrors the app groups without duplicate destinations', ()
 
     const destinations = navigation.groups.value.flatMap(group => group.items.map(item => item.key))
     assert.equal(new Set(destinations).size, destinations.length)
+})
+
+test('home stays reachable once per role and canonical admin routes expand their group', () => {
+    const routes = {
+        'auth.feed.index': '/feed', 'auth.club-cockpit.index': '/club-cockpit',
+        'auth.trainer-cockpit.index': '/trainer-cockpit', 'auth.sponsor-workspace.index': '/sponsor-cockpit',
+        'roles-permissions.index': '/admin/roles-permissions', 'admin.clubs.index': '/admin/clubs',
+    }
+    for (const [role, grants] of [
+        ['player', []], ['coach', ['trainer-cockpit.view']],
+        ['club_admin', ['club-cockpit.view']], ['sponsor', ['sponsor.workspace.view']],
+        ['super_admin', ['roles.manage', 'system.manage']],
+    ]) {
+        const page = reactive({ url: '/admin/roles-permissions', props: { auth: { user: {} } } })
+        const nav = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+            computed, matchesNavigation, usePage: () => page,
+            usePermissions: () => ({
+                can: permission => grants.includes(permission),
+                hasAny: permissions => permissions.some(p => grants.includes(p)),
+                hasAnyRole: roles => roles.includes(role),
+            }),
+            route: name => routes[name] ?? '/' + name,
+        })
+        const items = nav.groups.value.flatMap(g => g.items)
+        const destinations = Array.from(items, item => item.href)
+        if (nav.showOverview.value) destinations.push(nav.roleHome.value)
+        assert.ok(destinations.includes(nav.roleHome.value), role)
+        assert.equal(destinations.length, new Set(destinations).size, role)
+        if (role === 'super_admin') {
+            assert.equal(destinations.filter(href => href === '/admin/clubs').length, 1)
+            assert.deepEqual(Array.from(items.filter(item => item.active), item => item.key), ['roles'])
+        }
+    }
 })
 
 test('ordinary athletes can discover clubs without team management permissions', () => {

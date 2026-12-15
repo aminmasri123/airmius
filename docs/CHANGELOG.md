@@ -1,5 +1,324 @@
 # Airmius – Changelog
 
+## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
+
+Kontogrenzen beim Datenexport und beim Löschen präzisiert. Zahlungsbestätigungen mit dem gespeicherten Auftrag abgeglichen. Diagnosemeldungen gekürzt. In Web und App sind Seitenwechsel und Filter bei Abos, Sponsoring und Mailcenter verbessert. [Änderungen und Einführung](qa/runde-49.md).
+
+## 15.12.2026 · Trainerfreigabe und Arbeitsbereichwechsel
+
+T15-01 und T34-05 im gemeinsamen Arbeitsbaum geprüft. Neue Traineranträge bleiben bis zur Freigabe ohne zusätzliche Rolle. Antrag, Status, Prüfnotiz und Benachrichtigungen sind aufeinander abgestimmt. Browser- und API-Tests für den Rollenwechsel sowie ein Test mit 1.001 Teams sind ergänzt. [Einzelnachweise](qa/freigabe-und-wechsel.md).
+
+## 15.12.2026 · Runde 48 · Chat und Verwaltung
+
+[Runde 48](qa/runde-48.md) begrenzt die Profilinformationen im Chat und fasst die Abfrage der Tippanzeige zusammen. Beide Nutzerlisten behalten Filter und Seite. Die vorhandene Schutzregel für höher berechtigte Konten wird bei Bearbeitung und Speicherung angewendet. Rollenwechsel, Sportarten, Abzeichen und Punkteregeln sind in Web und App nachgeprüft.
+
+## 15.12.2026 · Runde 47 · Verwaltungslisten und gemeinsamer Prüflauf
+
+[18 Vergleiche](qa/runde-47.md) mit zusätzlicher Abdeckung in Web und App. Korrigiert wurden weltweit gültige Versandregeln, leere Freigrenzen, die Suche in aufgeklappten Handelslisten, der Rücksprung zur Vereinsliste, die Zuordnung von Verwarnungen und der Umgang mit offline getroffenen Entscheidungen. Kontaktanfragen haben jetzt eine eigene Webansicht mit Schutz vor veraltetem Speichern. Der Befehl `php scripts/qa-local.php` bündelt die lokalen Tests und prüft die vier alternativen Konfigurationsfälle gesondert.
+
+## 15.12.2026 · Runde 46 · Sechs Verwaltungsmöglichkeiten in der App
+
+Berichte und Verwaltung bündelt Lager, Verkäuferstandorte, OSS-Umsätze, Werbestatistik, Kontoprüfungen und Vereinsauszahlungen. Web und App trennen Umsätze nach Steuerland und Währung. Die Kampagnendiagnose berücksichtigt die vergangene Tageszeit. Die Zuordnung persönlicher Anbieterprofile ist auch im öffentlichen Marktplatz und in der mobilen Produktansicht korrigiert. [Prüfstand](qa/runde-46.md).
+
+## 15.12.2026 · Runde 45 · Kontaktsuche, Verwaltungslisten und Kontowechsel
+
+Chatkontakte können in Web und App in 25er-Seiten gesucht werden. Änderungen am Lesestatus auf einer zweiten Sitzung werden beim erneuten Antippen berücksichtigt. Der Kontowechsel schützt alte Ansichten und private App-Bilder. Änderungen der direkten Vereinsrechte lösen einen neuen Sitzungsabgleich aus. Die Verwaltung erreicht ältere Verwarnungen und bearbeitet Blogkategorien mit einheitlichen Grenzen. [Nachweise und Einführung](qa/runde-45.md).
+
+## 15.12.2026 · Runde 44 · Korrekturen nach paralleler Prüfung
+
+[Web und App](qa/runde-44.md) mit geschützter Bestellabgabe, getrennter Downloadbefugnis und Zugriffskontrolle bei Freigabelinks. Eine ausstehende Zahlung setzt die überfällige Rechnung nicht mehr zurück. Eine leere Zahlungsart bleibt beim Vertragswechsel erhalten. Fehler bei der Auswahl von Anhängen und Belegen werden abgefangen.
+
+## 15.12.2026 · Runde 43 · Vereinszugänge und Kontowechsel
+
+- Persönliche Schlüssel für den Mitgliederaustausch in Web und App mit einem Verein, einem Recht, einmaliger Ausgabe und Widerruf. Die erste Vereinsgründung behält wie entschieden die Rolle `club_owner`.
+- Die App unterstützt Empfehlungen, Bestätigungen, Freigabe und Ablehnung. Verkäuferberichte und Audit lassen sich getrennt durchsuchen und bis zum letzten Treffer blättern.
+- Abgleich bereits angezeigter Meldungen im Android-Systemfach, Schutz vor verspäteten Antworten beim Kontowechsel. Das Mailcenter bestätigt erst eine Annahme durch den Transport. Wiederholungen prüfen Adresse und Zuordnung der Rechnung erneut.
+- [Prüfung und Einführung](qa/runde-43.md) mit Einschränkungen für vorhandene Integrationsschlüssel und Hinweisen zur Reihenfolge der Auslieferung.
+
+## 15.12.2026 · Runde 42 · Zuverlässigere Übergänge zwischen Web und App
+
+- Externe Anmeldung mit eindeutiger Kontozuordnung, Abbruchmeldung und Zwei-Faktor-Prüfung. Die neue App tauscht einen kurzlebigen Code mit einem lokalen Nachweis ein.
+- Geplante Nachrichten werden vor Veröffentlichung erneut geprüft. Ausgeblendete Fähigkeiten bleiben im eigenen Profil bearbeitbar. Trainerbeziehungen und Sichtbarkeit werden vor neuen Bestätigungen geprüft.
+- Importvorlage, Zeilenfehler und Blättern durch alle eigenen Produkte korrigiert. Eine verspätete Benachrichtigung behält die inzwischen gewählte Seite bei.
+- Weniger SQL-Abfragen beim Push-Versand. [Nachweise und Grenzen](TEST_RESULTS.md).
+
+## 15.12.2026 · Runde 41 · Gemeinsame Nachprüfung von Web und App
+
+Vereinsfilter über 100 sichtbare Vereine hinaus erweitert, Überlauf und Abbruch der Supportnotiz korrigiert, Rückfragen und Eingabegrenzen im Schutzpostfach angeglichen. Die Gastansicht zeigt freigegebene Textdateien und PDF wieder eingebettet an. Die App berücksichtigt Standortwiderruf und manuelle Ortswahl. Sponsorenrechte folgen dem zugehörigen Konto. Veraltete Entscheidungen überschreiben keine abgeschlossene Übertragung oder Prüfung. [Alle 16 teilbelegten Fälle](qa/parallel-16-r41.md) sind mit ihrem verbleibenden Prüfbedarf dokumentiert.
+
+## 15.12.2026 · Runde 40 · Kontowechsel und Support
+
+* Zustellungen beziehen sich auf die Anmeldung bei der Einreihung. Gerätewechsel, Widerruf und verspätete Meldungen aus Gastzeiten werden getrennt behandelt. Eine kurzlebige Freigabe des Dienstkontos lässt sich innerhalb eines Versandlaufs wiederverwenden. Vor einer Auslieferung [beide Migrationen beachten](PUSH_NOTIFICATIONS_RUNBOOK.md).
+* Betreff und Ticketnummer sind im Verwaltungspostfach beider Clients durchsuchbar. Die App kombiniert Filter und korrigiert die letzte Seite nach Statuswechseln.
+* Die Webanwendung behandelt blockierten Browserspeicher beim Start, bei der Abmeldung und bei der Wiederherstellung privater Seiten. Eine veraltete Rechnung wird beim Zurückgehen nach einem erkannten Kontowechsel gesperrt.
+
+## 15.12.2026 · Runde 39 · Verwaltung und Sitzungswechsel
+
+* Die Rollenverwaltung liest beide Modellvarianten. Web und Flutter zeigen die zulässigen Aktionen, geschützte Berechtigungen bleiben lesbar. Rollenentwürfe sind beim Umschalten im Web geschützt.
+* Trainer- und Sponsoranträge werden nach demselben Status und Suchbegriff gefiltert. Der Sponsorlink führt zum richtigen Antrag. Entscheidungen über eine abweichende Antragsart werden abgewiesen.
+* Der Webverlauf berücksichtigt bei privaten Seiten die Sitzung und den Verein. Bankdaten im Auszahlungsindex werden auf erlaubte Prüfungen und passende vorbereitete Positionen begrenzt.
+* Flutter bietet nach verweigertem Kamerazugriff einen alternativen Weg an. Fehler bei der Medienwahl können im Formular behoben werden. [Ergebnisse](TEST_RESULTS.md).
+
+## 15.12.2026 · Runde 38 · Suche, Rechnungseingang und Mailcenter
+
+* Websuche und zugehörige Aktionen erkennen ein ersetztes Konto. Die App verwirft veraltete Treffer und Dialoge bei Sitzungswechsel. Eine gespeicherte persönliche Suche bleibt dem eigenen Konto zugeordnet.
+* Gemeinsame Seitenauswahl und Summen für vier Rechnungsquellen. Zahlungen für Outfit-Abos auch bei alten fremdsprachigen Nummern nur einmal berücksichtigen. Unterschiedliche Währungen getrennt anzeigen.
+* Sieben Zustellstatus in Web und App. Geplante und wartende Einträge gegen versehentliches Erledigen geschützt. Interne Fehlermeldungen aus den geprüften Listen entfernt.
+* Getrennte lokale Profile für verbundene Rechnungs- und Mailtests. [Nachweise](TEST_RESULTS.md). Lokaler Stand ohne Auslieferung.
+
+## 15.12.2026 · Runde 37 · Tagebuch und Redaktion
+
+- Web und App schützen Mahlzeiten beim Verlassen und behalten Eingaben bei Speicherfehlern. Datum, Wochensumme und Trinkziel stimmen mit der Tagesübersicht überein. Bereits gespeicherte Nährwerte bleiben bei Änderungen anderer Felder erhalten.
+- [Ernährungstagebuch im Export](PRIVACY_RIGHTS_PROCESS.md) einmalig anwählbar. Die Flutter-Vorschau schließt beim Abmelden.
+- Die Redaktion findet die Ziffer „0“ und öffnet nach dem Verschieben des letzten Treffers die letzte verfügbare Seite. [Lokale Nachweise](TEST_RESULTS.md).
+
+## 15.12.2026 · Runde 36 · Benachrichtigungen und Aboverwaltung
+
+- [Web](qa/notifications-web-r36.md) und [Flutter](qa/notifications-app-r36.md) gleichen den Lesestatus bei mehreren Sitzungen ab. Im Querformat verdeckt die untere Navigation die letzte Meldung und den Seitenwechsel nicht mehr.
+- [Versand](qa/notifications-server-r36.md) bindet neue mobile Registrierungen an die Sitzung und berücksichtigt verspätete Anfragen, Lesestatus und Widerruf. Die additive Migration für die Sitzungskennung muss vor dem Serverwechsel laufen.
+- Die [Aboverwaltung](qa/admin-parity-r36.md) unterstützt in beiden Clients die Suche nach Zahlungsreferenz und die Filterung nach Abostatus. Die Listen behalten ihre jeweils eigene Seite.
+
+## 15.12.2026 · Runde 35 · Private Dateien im Websiteprojekt
+
+Vereine können im Web und in Flutter Anhänge vor dem Einreichen speichern und einzeln entfernen. Die Sponsoringübersicht verwendet die aktuelle Projektberechtigung auch für die Anzahl. Der Abgleich nach verlorener Bestätigung und eine Versionsprüfung bei der Freigabe schützen vor versehentlich eingereichten Dateien. [Details und Grenzen](qa/website-draft-access-r35.md).
+
+## 15.12.2026 · Runde 34 · Bestellungen, Rechnungen, Feed und mobile Bedienung
+
+Die Detailansicht einer Sammelbestellung beschränkt personalisierte Positionen auf die berechtigten Personen. Mehrseitige Vereins-, Team- und Produktlisten, Fristen, die Rechnungssuche und Kontowechsel wurden in Web und App geprüft. Lange Namen und der Teamdialog bleiben auch bei schmalen Ansichten bedienbar. Die Ersteinrichtung aktualisiert Android-Berechtigungen beim Zurückkehren. Die Schichtplanung schützt den Vereinswechsel. Die Feed-Reaktion „Hilfreich“ ist durch Rahmen und Doppelhaken erkennbar. Neun Meldegründe sind in vier Sprachen verfügbar. Drei Seeder für Demodaten sind auf lokale Entwicklung und Tests beschränkt. Details im [Abgleich der Arbeitsbäume](qa/worktree-review-r34.md).
+
+## 15.12.2026 · Runde 33 · Teamauswahl und Vereinsverwaltung
+
+- Die App erreicht spätere Teams in Chat, Feed, Übungsbibliothek, Trainingsplanung, Arbeitsbereich und Sammelbestellung. Teamsuche für den Chat und erneutes Laden im Feed sind möglich. Eine verspätete Antwort beim Vereinswechsel bleibt ohne Wirkung.
+- Web und App können ältere Sponsoren, Anfragen und Vereine sowie spätere Zahlungsempfänger, Rechnungen und Vertragszuständige auswählen. Der Sponsoreditor öffnet in vier geprüften Sprachen.
+- Web und API prüfen die gewählte Rechnung erneut vor einer Zahlung. Der eingetragene Zahler eines Familienbeitrags hat Vorrang.
+- Ungespeicherte Eingaben in Challenge, Profil und Training werden in den geprüften Abläufen vor versehentlichem Verlust geschützt.
+
+## 15.12.2026 · Runde 32 · App-Sitzungen, Listen und Fristen
+
+- Beim Öffnen einer Push-Nachricht wird die Zuordnung zum Konto bestätigt. Der Kontowechsel schließt alte Ansichten und verwirft ausstehende Aktionen. Gelesene Meldungen in der Warteschlange bleiben still.
+- In der App sind mehr als 50 Teams über Seitenwechsel erreichbar. Mail und Support haben weitere Seiten. Weblisten in Handel, Moderation, Abos und Support wurden erweitert. Der Export übernimmt die Bestellfilter.
+- Challenge-Texte, Gym-Eingaben und Namen behandeln die getesteten Unicode-Grenzen konsistent. Die Verkäuferüberschrift und der Leerzustand sind in vier Sprachkatalogen korrigiert.
+- Die letzte bezahlte Outfit-Lieferung lässt das festgelegte Vertragsende stehen. Fällige Abo-Kündigungen berücksichtigen die Uhrzeit. Der Bereinigungslauf für Vereinsprotokolle hält das angegebene Limit ein.
+
+## 15.12.2026 · Runde 31 · Chat und vollständige Verwaltungslisten
+
+- Im Android-Chat bleiben Eingabe und Senden bei geöffneter Tastatur auch im Querformat erreichbar. Die Chatliste übernimmt den globalen Nachrichtenzähler aus derselben Antwort. Gesendet, zugestellt und gelesen sind unterscheidbar.
+- Die Outfitverwaltung lädt Abos und Lieferungen auf getrennten Seiten. Zähler beziehen alle zur Liste gehörenden Einträge ein.
+- Der Hintergrundbefehl erhält den Maildienst im Callback und dokumentiert eine Warnung erst nach erfolgreicher Übergabe. Ablehnungen bleiben erneut versuchbar.
+- Neues statisches Inventar der Vue- und Flutter-Oberflächen mit Prüfung auf Abweichungen.
+
+## 15.12.2026 · Runde 30 · Bedienbarkeit über Web und App
+
+- Automatisches Design im Web inklusive Gastseite und API, lesbare ausgewählte Optionen in Flutter.
+- Platz für vollständige Vereinsnamen und die Anmeldeoptionen bei großer Schrift. Lokalisierte Rechnungsstatus und verständliche Auswahl im Aufgabenbereich.
+- Aus dem öffentlichen Vereinsprofil führt ein berechtigter Einstieg zum bestehenden Profil. Die bisherigen Rollen- und Dateirechte bleiben erhalten.
+- Beschriftungen im Auszahlungsbereich, Benachrichtigungen bei Terminlöschung und die Rückmeldung zur Warteliste korrigiert. Prüfaufträge und tatsächliche Testanfragen pro Route separat erfasst.
+
+## 15.12.2026 · Runde 29 · Verbindungen zwischen Web und App
+
+- GPS-Lücken und Pausen trennen die Laufabschnitte bis zum GPX-Export. Die App merkt sich unbestätigte Positionen und sendet sie nach der Rückkehr ins Netz erneut.
+- Benachrichtigungen öffnen die betreffende Aufgabe. Teamkalender und Planung behalten das ausgewählte Team. Drei Schalter ohne serverseitige Speicherung im Teamprofil entfernt.
+- Kursfreigaben zeigen den Zeitpunkt an. Der Lernraum nennt bei Direktlinks den Kurstitel. Große Schrift hat mehr Platz in Laufansicht und Fußleiste.
+- Bei stornierten Bestellungen entfällt eine irreführende offene Lieferung. Tatsächliche Versandinformationen bleiben sichtbar.
+
+## 15.12.2026 · Runde 28
+
+- Die Android-Anmeldung fokussiert die erste fehlerhafte Eingabe und unterstützt den Tastaturwechsel bis zur Anmeldung. Die Teilnahmebestätigung nennt den tatsächlichen Status. Terminangaben sind lokalisiert, große Schrift erhält mehr Platz.
+- Nach Entzug der Trainerzuständigkeit bleiben interne Team-Entwürfe verborgen. Die App bestätigt abgelehnte Vorlagen nicht mehr. Die Antragsansicht zeigt die Entscheidung und die Prüfnotiz. Berechtigte Personen können die Vereinsnummer in der App korrigieren und eine erneute Prüfung auslösen.
+- Die Sponsorübersicht verwendet die zum Design passenden Bilder. Ältere Partnerschaftsantworten öffnen den zugehörigen Vertrag auch außerhalb der ersten 50 Einträge. Der Zugriff wird beim Abruf erneut geprüft.
+- Mehrseitige Käuferbelege enthalten alle Positionen. Die Positionszuordnung für Teilgutschriften und die Lesbarkeit der Summe wurden korrigiert. Flutter lädt Belege über den authentifizierten Endpunkt und prüft das aktive Konto vor dem Speichern.
+
+## 15.12.2026 · Runde 27
+
+- Inventarscanner in Flutter mit Erklärung bei verweigerter Kameranutzung, direktem Weg in die Einstellungen und Wiederanlauf nach erteilter Berechtigung. Ungültige Codes werden bis zur ausdrücklichen Fortsetzung nur einmal geprüft.
+- Teamzugriffe auf persönliche Notizen, Gesundheitsdaten und private Trainingsberichte eingeschränkt. Trainerwechsel und frühere Feedbackautoren werden beim Versand berücksichtigt. Rückmeldungen zu Partnerschaften gehen an Inhaber und aktive Mitglieder.
+- In der Webverwaltung können Abo-Rechnungen durchsucht, gefiltert und seitenweise aufgerufen werden. Flutter zeigt bei zahlbaren Rechnungen Empfänger und Betrag. Auszahlungen haben eine lesbare Referenz.
+
+## 15.12.2026 · Runde 26 · Chat nach Austritt, Termine und Sportprofile
+
+- Nur aktuelle Chatmitglieder erhalten neue Nachrichten und Interaktionen. Persönliche Kanäle sind an Konto und Gespräch gebunden. Kalenderänderungen lösen ein Neuladen ohne Übertragung von Termindetails aus.
+- Der Teamdialog zeigt den konkreten Aufnahmefehler dauerhaft. Eine abgesagte Veranstaltung zeigt den Absagestatus auch in Listen und Kalendern. Flutter fragt bei einer Schnellabsage mit Begründungspflicht nach dem Grund.
+- Die Bearbeitung der Sporterfahrung erhält eine zwischenzeitliche Privatstellung. Der Sportkatalog und Leistungsfelder sind in Flutter lokalisiert. Ältere Profilantworten mit ausschließlich einer Überschrift werden berücksichtigt.
+
+## 15.12.2026 · Runde 25 · Web, App und Betrieb
+
+- Das Vereins-API liefert Ein- und Austrittsanträge nur mit dem passenden Recht. Einwilligungsänderung und Widerrufsprotokoll werden gemeinsam gespeichert. Ein Kontowechsel schließt den noch offenen Widerrufsdialog.
+- Die Moderation informiert die betroffene Person und berücksichtigt erfolgreiche Einsprüche auf beiden Oberflächen. Profilgrenzen, Fehlermeldungen, Tabletansicht und Darstellung externer Sportdienste wurden angeglichen.
+- Sportimporte behalten bei vorübergehenden Störungen den letzten erfolgreichen Zeitpunkt. Dateifreigaben verhindern die Zwischenspeicherung aller drei Abrufwege.
+- Die Sicherungsbefehle unterstützen den nativen MariaDB-Treiber und übernehmen bestätigte SQLite-Änderungen aus dem Write-Ahead-Log. Fehlende Speicherbestätigungen führen zu einem Fehler. Die lokale Wiederherstellung und der erste echte Parallelkauf-Test sind im [Prüfprotokoll](TEST_RESULTS.md) dokumentiert.
+
+## 15.12.2026 · Runde 24 · Chat, Training und Vereinsverwaltung
+
+- Flutter warnt das letzte Gruppenmitglied vor der Löschung des gesamten Gruppenverlaufs. Abbruch und Verlassen bei weiteren Mitgliedern wurden getrennt geprüft.
+- Eine bestätigte KI-Vorschau lässt sich mit einem zweiten Freigabenachweis nicht erneut als Plan speichern. Die Vorschau behält beim Neuladen ihr Startdatum. Die Webbedienung zeigt den aktiven Schritt und die Sportauswahl auch für Hilfstechnik an.
+- Individuelle Trainingspläne berücksichtigen die gewählten Teilnehmer auch bei früheren unpassenden Teamzuweisungen. Der Teilnehmerdialog ist auf dem Tablet vor der Seitenleiste erreichbar.
+- Die Teamliste lädt wiederverwendbare Daten pro Antwort gebündelt. Bei Austritten bleibt der persönliche Grund auf berechtigte Vereinsverantwortliche beschränkt.
+- Kontolöschung entwertet bestehende Sitzungen, App-Zugänge und Passwortlinks. Die Freigabe für Kinder wird nach Entfernung der Profildaten erneut geprüft.
+- Die externe Vereins-API meldet bereits verwendete E-Mail-Adressen auch bei anderer Großschreibung als Eingabefehler. Die Kursprüfung wurde über Web und Flutter nachgetestet.
+
+## 15.12.2026 · Runde 23 · Vereinsabläufe, App-Abgleich und Wiederholungen
+
+- Vereinsmitteilungen erhalten bei verfügbarer KI eine Vorschau mit ausdrücklicher Übernahme. Ein Entwurf kann anschließend bearbeitet und getrennt veröffentlicht werden.
+- Ein Widerruf der Elternfreigabe sperrt bestehende Kartencodes und weitere ausstehende Aufnahmen. Flutter berücksichtigt mehrere Rollen und schließt bei aktualisierter Freigabe den geschützten Bereich.
+- Gesperrte Vereinslöschungen zeigen keinen irreführenden Termin. Die Auswahl der Vorstandsmitglieder für die Mitteilung berücksichtigt ihre aktuelle Zuständigkeit.
+- Die Gastnavigation verbessert den Zugang zu Kontakt und Informationen. Öffentliche Stellen verwenden dieselbe Feldauswahl in Web und API.
+- Abgleich von Terminen und Mitgliedschaften, temporäre Ablehnungen, Warteschlangen, Wiederaufnahme unterbrochener Aufträge und abgelaufene Dateilinks korrigiert.
+
+Die Webmatrix enthält 418 bestandene, 52 teilweise belegte, 19 offene Fälle und einen blockierten Fall. Von 38 erneut geprüften Fällen sind jetzt 33 bestanden und fünf teilweise belegt. 18 Fälle sind erstmals vollständig belegt. [Prüfergebnisse](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 22 · Rechnungen, Vereinswechsel, Eingaben und Redaktion
+
+In den Einstellungen führt eine Rechnungsnachricht direkt zur passenden Zeile, auch wenn bereits 30 neuere Rechnungen vorliegen. Rechnungsart und ID verhindern eine Verwechslung mit einem Abo. Ein älterer Treffer gehört dem angemeldeten Empfänger und ändert die Zusammenfassung der letzten 30 Einträge nicht. In Flutter lassen sich Fälligkeit, Teilzahlung und Restbetrag auf der Detailseite aktualisieren. Beim Zurückkehren wird die Liste erneut geladen.
+
+Der Dateimanager leert beim Wechsel des Vereins die alte Ansicht und verwirft veraltete Antworten. Bei der Verknüpfung eines externen Mitglieds übernehmen Konto und Verein die zur Akte gehörenden Rechnungen und Zahlungen. Ein abweichender Familienzahler bleibt erhalten. Bereits früher verlorene Zuordnungen werden nicht nachträglich geändert.
+
+Der Challenge-Editor erhält den eigenen Text, wenn ein anderer Client zwischenzeitlich gespeichert hat. Nach einer verlorenen Bestätigung ergab die Wiederholung weiterhin genau einen Entwurf. Neue und aktuelle Clients übergeben die Bearbeitungsversion. Alte Clients ohne Version können Änderungen weiterhin überschreiben.
+
+Bei 200 % Schriftgröße ließen sich die Vereinsnamen mit identischem Anfang erst nach Aufheben der einzeiligen Kürzung unterscheiden. Lange Werte in der Vereinsansicht dürfen umbrechen. Im Aufgabenformular waren mehrere Auswahllisten zu breit. Die Rückfrage zum Verwerfen war auf Französisch bei eingeblendeter Tastatur abgeschnitten. Sie kann nun gescrollt werden. Der Flutter-Test bei 390 × 844 prüft die Mitgliedskarte, das Aufgabenformular mit simulierter Tastatur in vier Sprachen und die Erreichbarkeit des Rechnungsdownloads in vier Sprachen.
+
+Beim Anlegen eines Blogbeitrags führte ein leeres Feld für die HTTP-Methode zu 405. Auch der nachfolgende Fehler beim Speichern einer Übersetzung ist behoben. RSS und Sitemap aktualisieren sich nach Rücknahme. Marktplatzbanner und Loginbild bleiben bei erneutem Speichern erhalten.
+
+## 14.12.2026 · Runde 21 · Vereinsfinanzen, Organisation, Abos und Administration
+
+- Fördermittel, Jahresvergleich, Spenden und Vorauszahlungen im Web ergänzt. Getrennte Zahlungssummen in Web und Flutter. Zugriffsprüfung für Finanzdaten in der Mitgliederverwaltung präzisiert.
+- Ressourcenkonflikte und Ortszeit korrigiert, Aufgaben mit dem Sportjahr verknüpft und Schichtansicht repariert. Dafür ist eine additive Datenbankmigration enthalten.
+- Jahrespreis, Gutscheinreservierung, zahlungsabhängige Verlängerung und Outfitansicht überarbeitet.
+- Delegierte Rollenänderungen abgesichert, weitere Anträge erreichbar gemacht und Vertragsdaten für reine Leser reduziert. Tests und Grenzen im [Testprotokoll](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 20 · Konten, Vereinsverwaltung, Finanzen und Marktplatz
+
+**Konten.** Neue Profilfotos und Miniaturen liegen auf dem privaten Datenträger. Die Route prüft bei jedem Abruf die aktuelle Sichtbarkeit. Flutter trennt Bildabrufe zwischen Sitzungen. E-Mail-Änderungen aus einer Berichtigung erfordern den signierten Bestätigungslink. Bei Minderjährigen wird die aktuelle Elternadresse auch beim Bestätigen verglichen.
+
+**Vereinsverwaltung.** Die gefilterte Vereinsliste ist auch nach Wegfall einzelner Einträge ein Array. Befristete Vertretungen berücksichtigen die Zeitzone. Löschschutz bei belegten Vereinsjahren, Bestätigung innerhalb eines offenen Dialogs und Erhalt der Mitgliedsnummer bei Namensänderung korrigiert.
+
+**Finanzen.** Web und Flutter laden ältere Einzugsrechnungen unabhängig von den neuesten 60 Verwaltungszeilen nach. Das Web lässt einen Beleg prüfen und bestätigen. Das Bearbeiten anderer Buchungsfelder erhält die Zuordnung. Belegbuchungen übernehmen die geprüften Zuordnungen zu Konto und Budget.
+
+**Marktplatz.** Gutschein im Warenkorb, Reservierungen bei direktem Bestand, Rückgaben nach Position und Menge, Summen bei Teilgutschriften und Auszahlungsprofil in Web und App korrigiert. Details und Grenzen in [TEST_RESULTS](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 19 · Vereinsbeiträge, Sportkarte, Sponsoren und Gastzugang
+
+Vereinssuche und Profile respektieren die Sichtbarkeit von Teams. Nach einem Tarifwechsel bleibt der eigene Tarif erkennbar. Manuelles Ersetzen der Mitgliedskarte sperrt frühere Codes sofort. Die anteilige Beitragsberechnung endet vor dem Entzug der Mitgliedschaft. Web und Flutter können eine bereits eingegangene Zahlung zusammen mit der Rechnung buchen.
+
+Private Orte und Routen bleiben beim Planentwurf geschützt. Die Webaufzeichnung endet bei einem GPS-Fehler am letzten akzeptierten Punkt. Korrigiert wurden außerdem die Speicherung der Sponsorenlogos, die Kampagnenansicht und der Zugriff auf Projektdateien. Der Gastweg für einfache Vereinsanträge und kostenlose öffentliche Kurse bestätigt zuerst die E-Mail-Adresse. Flutter blättert im öffentlichen Blog mit dem gewählten Filter weiter.
+
+## 14.12.2026 · Runde 18 · Vereinsanträge, Teams, Benachrichtigungen und Lernstudio
+
+Die Mitgliederliste behält bei einer Bearbeitung die Filter und die Seite. Beim Vereinswechsel werden offene Eingaben und Auswahlen zurückgesetzt. Die neue Sammelaktion ändert ausschließlich den geprüften Mitgliedsstatus und meldet veraltete Auswahlen einzeln. Im Web und in Flutter kann die Verwaltung Qualifikationen anlegen und verlängern. Die Verwaltung prüft das Ende der Gültigkeit einschließlich des letzten Tages.
+
+Benachrichtigungen beachten beim Versand die aktuelle Gerätezuordnung, widerrufene Einstellungen und die Sonntagsruhe. Die Entscheidung über einen Antrag führt im Web zum Verein. Das Teamprofil gibt weniger Kontodaten aus. Wechsel verlangen passende Rechte am Quellteam. Anwesenheit, Regelbetrag und der Rückweg in Flutter wurden korrigiert.
+
+Im Lernstudio wurden Vorschauen, Quizgrenzen, die Anzeige des Prüfstatus und die Einlösung von Gutscheinen nachgeprüft. Ein Gutschein darf keine unvollständige Bestellung über null Euro erzeugen. [Ergebnisse und Einschränkungen](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 17 · Community, Trainer, Vereine und Mitglieder
+
+Neue Story-Dateien sind zugriffsgeschützt und verschwinden auch aus der geöffneten Ansicht bei Ablauf. Blockierungen beenden Folgebeziehungen. Trainerrechte werden auch beim Kopieren und Veröffentlichen von Plänen geprüft. Die Vereinsansichten geben weniger interne Daten weiter. Das Cockpit unterstützt fünf persönliche Schnellaktionen je Verein. Mitgliederdaten lassen sich vor dem Import neu zuordnen und kontrollieren. Bei Einladungen und Zusammenführungen bleiben zugehörige Daten erhalten. Interessenten sind über mehrere Seiten bearbeitbar. [Belege und Grenzen](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 16 · Chat, Training, Vereinskommunikation, Veranstaltungen und Mitfahrten
+
+- Vereinskommunikation im Web ergänzt, einschließlich Teamfreigabe, Rücknahme, Lesebestätigung und Umfragen. Korrigiert wurden die Sichtbarkeitsgrenze von 50 Mitteilungen, der Schutz geplanter Veröffentlichungen und die tatsächliche Empfängerzahl beim Newsletter.
+- Im Chat verhindern Wiederholungskennungen doppelte Nachrichten nach verlorener Antwort. Die Gruppe überlebt den Austritt der vorletzten Person. Flutter aktualisiert Blockierungen sofort und lässt die Menüs bei geringer Höhe scrollen.
+- Trainingstitel, zeitlich versetzte Verfügbarkeit und Zugriff ehemaliger Trainer korrigiert. Warteliste, Übertragung, letzte Plätze und XP unter überlappenden SQLite-Transaktionen geprüft.
+- 28 Webfälle neu belegt. Der Gesamtstand umfasst 168 bestandene, 36 teilweise belegte, 285 offene und einen blockierten Fall. Keine neue Migration in dieser Runde.
+
+## 14.12.2026 · Runde 15 · Dateien, Ernährung, Kurse und Elternfreigaben
+
+Teamdateien lassen sich wieder öffnen. Die Webauswahl „Nur Vorstand“ gelangt zum Server. Öffentliche Links können bei gesperrter Zwischenablage von Hand kopiert werden. Ordner und Dateimenüs bleiben bei kleinen Breiten nutzbar. Änderungen an Portionsgrößen korrigieren die Bilanz und die Kameraablehnung lässt den manuellen Weg offen. Neue Kursvideos werden geschützt bereitgestellt. Aufgabenfristen erscheinen in Web und Flutter. Familienfreigaben prüfen die Kontozuordnung, schließen nach Erfolg und beachten Widerruf und Alterswechsel auch in verbundenen Bereichen. Eine rein lesende Bestandsaufnahme zählt lokale Medienverweise. [Ergebnisse und Grenzen](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 14 · Feed, Support, Finanzen, Mitfahren und Versand
+
+- Neue geschützte Beitragsmedien und temporäre App-Bilder liegen im privaten Speicher. Bearbeitungen übernehmen den richtigen Leserkreis, ein fehlgeschlagener Bildersatz behält das Original. Beitrag, Profil und Vereinsseite verwenden lokalisierte Zähler.
+- Supportanfragen und Antworten lassen sich nach verlorener Bestätigung ohne doppelte Einträge wiederholen. Die Empfänger sehen die Antwort auch beim Wechsel zwischen Web und Flutter. Ältere Tickets bleiben aus Benachrichtigungen erreichbar, wenn der Kontozugriff und der Postfachfilter es erlauben. Die zugehörige Migration ergänzt optionale Kennungen und eindeutige Indizes.
+- Web und App zeigen Restbeträge je Rechnung und den Paketstatus je Bestellposition. Der Zahlungsdialog lädt die verfügbaren Konten auch beim direkten Einstieg. Eine Teillieferung erlaubt keine pauschale Stornierung mehr.
+- Flutter aktualisiert die Ticketdetails und 35 weitere Ansichten mit synchronen Zustandsänderungen. Die Tests für den Shop haben eine eigene lokale Datenbank und simulierte Zahlungsdaten. [Nachweise](TEST_RESULTS.md)
+
+## 14.12.2026 · Runde 13 · Termine, Wettkampf, Sport-Matching, Mitfahrten und Bewerbungen
+
+Web und App nutzen bei Terminen denselben Ablauf für Zusage, Absagegrund, Platzvergabe und Warteliste. Terminabsagen aktualisieren die Teilnahmeansicht, das Benachrichtigungsziel und die Kalenderdatei. Web bietet Abstimmungen sowie den berechtigten Anwesenheitsverlauf. Wettkampfmeldungen bleiben mit dem richtigen Verein, der Lizenz und der Gebühr verbunden. Sport-Matching berücksichtigt den Zeitraum und offene Chatanfragen. Fahrten behalten die Ortszeit, Bewerbungen und Fahrtdetails beachten den jeweiligen Zugriff. Fälle und Grenzen stehen im [Prüfprotokoll](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 12 · Vereinskalender, Wettkampf, Recruiting und Mitfahrten
+
+- Im Kalender lassen sich Termine und Fristen öffnen. Die Rückkehr vom Termin behält den gewählten Zeitraum. Auf der Tastatur führt Escape zum Eintrag zurück. Korrigiert wurden auch der Umbruch bei großer Schrift und die Anzeige weiterer Einträge.
+- In der Flutter-App bleibt der Titel einer Veranstaltung sichtbar, auch ohne Beschreibung. Kalenderdaten enthalten nur eine Zusammenfassung. Die Detailseite wartet auf die bestätigte Antwort und lässt nach einem Fehler einen erneuten Versuch zu.
+- Aufstellungen bleiben ihrem Wettbewerb und Spiel zugeordnet. Reine Leserechte liefern in den beiden Aufstellungslisten keine internen Nutzer-IDs.
+- Die Bewerberverwaltung begrenzt Benachrichtigungen und Änderungen auf berechtigte Empfänger. Eine neue Notiz nach Abschluss setzt den bestehenden Fristbeginn nicht zurück. Der Rückzug einer inzwischen abgeschlossenen Bewerbung aktualisiert die gefilterte Webliste.
+- Mitfahrten berücksichtigen entzogene Mitgliedschaften und gültige Beziehungen zwischen Sorgeberechtigten und Kindern. Nach einem Rückzug werden vorher sichtbare private Angaben ausgeblendet. Verspätete Zusagen nach Abfahrt werden abgewiesen.
+
+Der Stand ist lokal. [Tests und Grenzen](TEST_RESULTS.md)
+
+## 14.12.2026 · Runde 11 · Fehlende Bestätigungen und Vereinsrechte
+
+- Beim Erstellen einer Challenge oder Vereinsaufgabe sowie beim Kommentieren behalten Web und App die Kennung einer unbestätigten Eingabe. Wiederholen liest den aktuellen Datensatz, prüft die Berechtigung erneut und löst die Aktion nur beim ersten Speichern aus.
+- Im mobilen Web bleibt der Hinweis samt Schaltfläche oberhalb der Navigation sichtbar. Die Flutter-Ansicht für Challenges zeigt Entwurf und Veröffentlichung als getrennte Aktionen. Lange Auswahltexte und die Datumseingaben passen auf schmale Anzeigen. Nach einem Check-in ist der Fortschritt sichtbar, bei einem unbestätigten Kommentar bleibt das Eingabefeld erreichbar.
+- Bei Vereinsaufgaben prüft der Server die aktuellen Zugriffsrechte vor dem Verknüpfen der Dateien erneut. Verliert ein Mitglied den Zugriff, werden die neu vorbereiteten Dateien bei Ablehnung entfernt. Die Oberflächen verwerfen dann den unzulässigen Inhalt auch bei fehlgeschlagener Aktualisierung.
+- [Lokale Nachweise](TEST_RESULTS.md) · Zwei weitere Fälle der Webabnahme.
+
+## 14.12.2026 · Runde 10 · Challenges und Auszeichnungen
+
+- Challenges behalten nach Absage den erreichten Stand. Die Bearbeitung prüft den aktuellen Status. Auch eine erste Teilwoche zählt beim Wechsel zum Montag korrekt.
+- Web und Flutter zeigen den Abschluss und ermöglichen eine bestätigte Absage. Leere und unzulässige Datumsangaben werden im Web vor dem Speichern gemeldet. Die Diskussion öffnet bei den neuesten Beiträgen, private Einladungsstände bleiben geschützt.
+- Auszeichnungen zeigen den Vergabegrund und den damaligen XP-Stand. Flutter lädt weitere Auszeichnungen nach und behält bei einem Fehler die vorhandene Liste. [Nachweise](TEST_RESULTS.md)
+
+## 14.12.2026 · Runde 9 · Vereinsaufgaben in Web und App
+
+- Die Aufgabenerfassung ist im Web in drei Schritte gegliedert. Pflichtfehler führen zum betreffenden Feld. Checklisten, Priorität und Fälligkeit sind in Liste und Kalender nachvollziehbar.
+- Web und Flutter schicken den gelesenen Bearbeitungsstand mit. Eine veraltete Änderung kann einen aktuelleren Stand nicht unbemerkt ersetzen. Für den Fortschritt zählt der eigene zuletzt gelesene Status.
+- Rechte und Vereinszugehörigkeit werden beim Ändern erneut geprüft. Bei Entzug schließt der App-Editor. Die Ereignisauswahl berücksichtigt die Sichtbarkeit. Die Cockpit-Verweise auf Anträge, Rechnungen und Mitgliederdaten enthalten den Verein und den passenden Reiter.
+- Alle zwölf Aufgabenfälle und der gemeinsame Weg Web → Flutter → Web lokal bestanden. [Testprotokoll](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 8 · Navigation und Vereinsaufgaben
+
+Die Hauptnavigation markiert das gewählte Ziel. Die Anmeldung lädt keine fremden Module mehr auf Vorrat. Die App kehrt zur gewählten Unteransicht zurück. Zehn zusätzliche Sprachgruppen sind im Web in vier Sprachen verfügbar.
+
+Die App erhält ungespeicherte Eingaben bei einem fehlgeschlagenen Speicherversuch. Sie fragt vor dem Verwerfen nach und unterscheidet eine gespeicherte Aufgabe mit fehlendem Anhang von einem fehlgeschlagenen Speichervorgang. Bei einem Vereinswechsel fragt das Web vor dem Verwerfen nach. Eine Datei lässt sich an derselben Aufgabe erneut hochladen. Erledigte Aufgaben zeigen Kommentare und Anhänge auf Wunsch an. Im Webkalender steht der Status neben dem Datum.
+
+Dateivorschauen richten sich nach Aufgabe und aktiver Mitgliedschaft. Nur der Ersteller darf einen Anhang entfernen. Die neue Migration markiert noch verknüpfte Standardanhänge in der Datenbank als aufgabengebunden. Eine entfernte Verknüpfung gibt die Datei nicht für den allgemeinen Dateibereich frei. Der Speicherinhalt wird beim Abhängen nicht automatisch gelöscht. Bereits früher abgetrennte Dateien ohne eindeutige Zuordnung bleiben zur Prüfung offen.
+
+## 14.12.2026 · Runde 7 · Web und Flutter
+
+Der Vereinswechsel behält die gewählte Ansicht und setzt das Formular zurück. Die Teamliste des gewählten Vereins öffnet sich direkt. Das App-Cockpit lädt auch ohne Zugriff auf Automatisierungen. Gespeicherte Filter lassen sich umbenennen. Die Suche öffnet Rechnungen und Dateivorschauen direkt. [Tests und Grenzen](TEST_RESULTS.md).
+
+## 14.12.2026 · Kontoeinstellungen und Modulwechsel, Runde 6
+
+- Gemeinsam genutzte Teilaktualisierung in Web und API. Ein Designwechsel respektiert einen inzwischen erklärten Widerruf.
+- Adressfelder mit zugeordneten Beschriftungen und Menüzielen je nach Rolle im Web. Das Fußmenü in der App lässt sich nach einer Fehlermeldung erneut speichern.
+- Bestätigte Meldungsoptionen getrennt pro Konto. App-Navigation nach Kontoaktualisierung neu laden. Geschlossene mobile Seitenleiste aus der Tab-Reihenfolge entfernt.
+- Acht Belege aktualisiert. Die Webmatrix enthält jetzt 19 bestandene, 67 teilbelegte, 403 offene und einen blockierten Fall. Die 490 ursprünglichen PDF-Referenzwerte blieben erhalten. [Lokale Testläufe](TEST_RESULTS.md).
+
+## 14.12.2026 – Lernraum, Bewertung und Kurskäufe
+
+- Private Notizen in Web und App nur bei gültigem Zugriff zum eigenen Konto laden. Antworten der Kursleitung in Flutter anzeigen und Eingaben bei einem fehlgeschlagenen Speicherversuch erhalten.
+- Bewertung mit null Punkten und Link zum Anhang im Web lesbar machen. Beim Überarbeiten in Flutter bestehende Eingaben verwenden. Die zulässigen Punkte anhand des Abgabestands prüfen.
+- Beim Stornieren oder Erstatten von Kursbestellungen einen verbleibenden gültigen Kauf berücksichtigen. Neue gemeinsame Browser- und Flutter-Prüfungen mit synthetischen Konten ergänzen die Webabnahme.
+
+## 14.12.2026 – Vierte gemeinsame Modulprüfung, lokal
+
+- Zeitzonen beim Speichern von Trainingsprotokollen und Entwürfen in Web und App berücksichtigt. Im Web zeigt der Austrittsdialog die Ursache einer Sperre direkt an.
+
+- Chatlisten, Filter und Lesestatus in Web und Flutter abgeglichen. Challenges werden je Bereich vor der Paginierung gefiltert. Schutz vor verspäteten Antworten, wiederholten Kommentaren und verlorenen Einladungen ergänzt.
+- Web-Sportprofil mit beschrifteter Auswahl, vier Sprachen und Bearbeitungsfunktion ergänzt. Privatsphäre beim Ändern der Erfahrung sowie bei Skills und Suche korrigiert.
+- Gemeinsame Prüfung bei Teamaufnahme ergänzt, Vereinsrollen und Eintrittsdatum erhalten. Rechnungszuordnung beim Austritt und Fehlervertrag bei doppelter Zahlungsbuchung korrigiert.
+- CSV-Escape-Zeichen für Mitglieder-, Produkt- und SEPA-Rückmeldungsimporte explizit angegeben. Eingebettete Trennzeichen und mehrzeilige Felder geprüft.
+- Sechs fehlende Testsammlungen aus einem älteren Arbeitsbaum übernommen und erweitert. SMTP-Testempfänger und Testkontingent isoliert. Drei weitere verbundene Nutzerwege stehen in `tests/Browser/community-bridge.spec.mjs`. [Prüfprotokoll](TEST_RESULTS.md).
+
+## 14.12.2026 – Dritte gemeinsame Prüfung
+
+- Das Web und Flutter schicken bei Wiederholung einer unbestätigten Getränkebuchung dieselbe Kennung. Ein neues Glas nach der Bestätigung zählt erneut. Die App hält Tagesstand, Verlauf und Getränkeliste zusammen und schließt die Rücknahme beim Tageswechsel.
+- Eine erneut gesendete, bereits bestätigte Zahlung kann denselben Beleg zurückgeben, auch wenn die Rechnung inzwischen vollständig bezahlt wurde. Geänderte Beträge, Referenzen, Zahlungsarten und unpassende Belege werden abgewiesen. Für diesen Konflikt gibt es Erklärungen auf Deutsch, Englisch, Französisch und Arabisch.
+- Die Terminliste im Web, die API und Flutter berücksichtigen mehrtägige Termine bis zu ihrem Ende. Das Kalenderraster und der Tageszähler verwenden lokale Tagesgrenzen. Die zweite Webimplementierung nutzt dieselbe Überlappungsprüfung.
+- Das Android-Integrationsszenario kann Anmeldung, Navigation, Trinken, Rücknahme und erneutes Laden mit isolierten Daten prüfen. Details in [Testergebnisse](TEST_RESULTS.md).
+
+## 14.12.2026 – Zweiter Durchlauf über die 19 Modulbereiche
+
+Die 19 Hauptstände und die ausgewählten Ergänzungen aus zehn Gegenprüfungen sind lokal zusammengeführt. Änderungen betreffen unter anderem die Kommentaransicht, die Anmeldung mit Sicherheitscode, die Preisbestätigung im Warenkorb, Mahlzeiten nach einem erneuten Sendeversuch, Helferschichten im Familienkalender, den Vereinswechsel, die Mitgliedskarte, die Jobbörse und die Abo-Verwaltung. Die neue Ernährungs-Migration wurde auf isolierten SQLite-Instanzen getestet. Testumfang und ausstehende Geräteprüfungen sind in [TEST_RESULTS.md](TEST_RESULTS.md) erfasst.
+
+## 14.12.2026 – Gemeinsamer Test der 19 Modulstände
+
+Lokales Änderungspaket auf Basis von `c7b9165e1` zusammengestellt. Unter anderem wurden das Verhalten bei Vereinswechseln, der Zugriff auf Veranstaltungs-Chats und Mitgliedskarten, die Gültigkeit von Kurszugängen, die Bestandsprüfung im Warenkorb sowie der Schutz vor doppelten Teilzahlungen gemeinsam geprüft. Die [Modulübersicht](qa/AIRMIUS_MODULVERBUND.md) und die [Testergebnisse](TEST_RESULTS.md) trennen die lokale Prüfung von der ausstehenden Freigabe.
+
+## 14.12.2026 – Module über die Suche verbinden
+
+Sechs zusätzliche direkte Suchziele für Web und Flutter in Deutsch, Englisch, Französisch und Arabisch. Suchbegriffe wie „Gym Mode“ und „Marktplatz“ führen zu den passenden Bereichen. Zugriffsprüfung für Mitfahrten vereinheitlicht und bisherige mobile Suchziele beibehalten. Gemeinsame [Prüfübersicht](qa/AIRMIUS_MODULVERBUND.md) mit 19 Bereichen ergänzt.
+
 ## 13.12.2026 – Airmius Gym Mode
 
 Gym Mode in der Web-Trainingsübersicht und in Flutter ergänzt. Freies Training, letzte eigene Kraftsätze, Übungswechsel, Zusatzsätze, Satzpausen und Abschluss mit lokalem Entwurf und wiederholbarer Übertragung. Beim Übungstausch bleiben bereits dokumentierte Sätze erhalten.

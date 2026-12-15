@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Services\MediaOptimizer;
 use App\Support\UploadStorage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class MediaGuidelineController extends Controller
@@ -54,38 +55,42 @@ class MediaGuidelineController extends Controller
             'uploads.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
         ]);
 
-        $loginSliderSources = collect($request->input('login_slider_sources', []))
-            ->map(fn ($source) => trim((string) $source))
-            ->filter()
-            ->values();
+        $changes = [];
+        if ($request->has('login_slider_sources') || $request->hasFile('login_slider_uploads')) {
+            $loginSliderSources = collect($request->input('login_slider_sources', $this->loginSliderSources()))
+                ->map(fn ($source) => trim((string) $source))
+                ->filter()
+                ->values();
 
-        foreach ($request->file('login_slider_uploads', []) as $file) {
-            if ($file) {
-                $loginSliderSources->push($this->mediaOptimizer->store($file, 'login/visuals')['path']);
+            foreach ($request->file('login_slider_uploads', []) as $file) {
+                if ($file) {
+                    $loginSliderSources->push($this->mediaOptimizer->store($file, 'login/visuals')['path']);
+                }
             }
+
+            $changes['login_visual_slider'] = $loginSliderSources->isNotEmpty()
+                ? $loginSliderSources->toJson(JSON_UNESCAPED_SLASHES)
+                : json_encode($this->defaultLoginSliderSources(), JSON_UNESCAPED_SLASHES);
         }
 
-        Setting::setValue(
-            'login_visual_slider',
-            $loginSliderSources->isNotEmpty()
-                ? $loginSliderSources->values()->toJson(JSON_UNESCAPED_SLASHES)
-                : json_encode($this->defaultLoginSliderSources(), JSON_UNESCAPED_SLASHES)
-        );
-
         foreach ($definitions as $key => $definition) {
-            $request->validate([
-                "sources.{$key}" => ['nullable', 'string', 'max:2048'],
-                "uploads.{$key}" => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
-            ]);
+            if (! $request->has("sources.{$key}") && ! $request->hasFile("uploads.{$key}")) {
+                continue;
+            }
 
             $source = trim((string) $request->input("sources.{$key}", ''));
-
             if ($request->hasFile("uploads.{$key}")) {
                 $source = $this->mediaOptimizer->store($request->file("uploads.{$key}"), $definition['upload_dir'])['path'];
             }
 
-            Setting::setValue($definition['setting_key'], $source ?: $definition['default']);
+            $changes[$definition['setting_key']] = $source ?: $definition['default'];
         }
+
+        DB::transaction(function () use ($changes) {
+            foreach ($changes as $key => $value) {
+                Setting::setValue($key, $value);
+            }
+        });
 
         if ($request->expectsJson()) {
             return response()->json(['data' => ['saved' => true]]);

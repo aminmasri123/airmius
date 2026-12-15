@@ -29,6 +29,7 @@ class MobilePushDeliveryServiceTest extends TestCase
         Event::fake([NotificationCreated::class]);
         $user = User::factory()->create();
         $device = MobileDeviceToken::create([
+            'personal_access_token_id' => $user->createToken('test-device')->accessToken->id,
             'user_id' => $user->id,
             'device_id' => 'friend-device',
             'platform' => 'android',
@@ -57,6 +58,7 @@ class MobilePushDeliveryServiceTest extends TestCase
             'notification_channels' => ['push' => true, 'billing' => true],
         ]);
         MobileDeviceToken::create([
+            'personal_access_token_id' => $user->createToken('test-device')->accessToken->id,
             'user_id' => $user->id,
             'device_id' => 'subscription-device',
             'platform' => 'android',
@@ -111,7 +113,24 @@ class MobilePushDeliveryServiceTest extends TestCase
         Http::assertSent(fn ($request) => $request->url() === 'https://fcm.googleapis.com/v1/projects/airmius/messages:send'
             && $request['message']['token'] === $device->token
             && $request['message']['android']['notification']['channel_id'] === 'airmius_notifications'
+            && $request['message']['data']['notification_id'] === (string) $notification->id
+            && $request['message']['android']['notification']['visibility'] === 'PRIVATE'
+            && $request['message']['android']['notification']['tag'] === 'airmius-'.$notification->id
+            && $request['message']['apns']['headers']['apns-collapse-id'] === 'airmius-'.$notification->id
             && $request['message']['apns']['payload']['aps']['alert']['title'] === 'Training');
+    }
+
+    public function test_a_notification_read_on_another_device_is_skipped_before_dispatch(): void
+    {
+        Http::fake();
+        [$notification] = $this->notificationAndDevice();
+        $service = app(MobilePushDeliveryService::class);
+        $this->assertSame(1, $service->queueForNotification($notification)['queued']);
+        $notification->update(['read' => true]);
+        $this->assertSame(1, $service->dispatchQueued()['skipped']);
+        $this->assertSame(0, $service->dispatchQueued()['processed']);
+        $this->assertSame('notification_already_read', MobilePushDelivery::sole()->error);
+        Http::assertNothingSent();
     }
 
     public function test_provider_failure_is_recorded_as_failed_instead_of_fake_sent(): void
@@ -199,6 +218,7 @@ class MobilePushDeliveryServiceTest extends TestCase
             ],
         ]);
         MobileDeviceToken::create([
+            'personal_access_token_id' => $user->createToken('test-device')->accessToken->id,
             'user_id' => $user->id,
             'device_id' => 'club-device',
             'platform' => 'android',
@@ -224,6 +244,7 @@ class MobilePushDeliveryServiceTest extends TestCase
     {
         $user = User::factory()->create();
         MobileDeviceToken::create([
+            'personal_access_token_id' => $user->createToken('test-device')->accessToken->id,
             'user_id' => $user->id,
             'device_id' => 'membership-device',
             'platform' => 'android',
@@ -256,6 +277,7 @@ class MobilePushDeliveryServiceTest extends TestCase
     {
         $user = User::factory()->create();
         MobileDeviceToken::create([
+            'personal_access_token_id' => $user->createToken('test-device')->accessToken->id,
             'user_id' => $user->id,
             'device_id' => 'membership-status-device',
             'platform' => 'android',
@@ -293,6 +315,7 @@ class MobilePushDeliveryServiceTest extends TestCase
             'data' => ['title' => 'Training', 'body' => 'In 30 Minuten', 'event_id' => 42],
         ]);
         $device = MobileDeviceToken::create([
+            'personal_access_token_id' => $user->createToken('test-device')->accessToken->id,
             'user_id' => $user->id,
             'device_id' => 'device-1',
             'platform' => 'android',

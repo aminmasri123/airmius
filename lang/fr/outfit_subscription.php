@@ -5,6 +5,8 @@ return [
         'selected_size' => 'taille',
     ],
     'responses' => [
+        'reminder_unavailable' => 'Le paiement n’est plus en attente ou le nombre maximal de rappels est atteint.',
+        'inactive_sport' => 'Ce sport n’est plus actif. Choisissez un autre sport.',
         'profile_saved' => 'Profil de style enregistré.',
         'paypal_continue' => 'Vous pouvez poursuivre le paiement PayPal.',
         'requested' => 'Abonnement tenue demandé.',

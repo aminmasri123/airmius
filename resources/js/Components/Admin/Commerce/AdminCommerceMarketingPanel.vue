@@ -1,8 +1,17 @@
 ﻿<script setup>
+import AdminListControls from '@/Components/Admin/AdminListControls.vue'
 import { useI18n } from 'vue-i18n'
 import { nextTick, ref } from 'vue'
 
 const { t } = useI18n()
+const label = key => t('commerce.catalogReview.' + key)
+const activity = value => label(value === '1' ? 'active' : 'inactive')
+const addonName = ref(null)
+const openAddon = async (item) => {
+    props.editAddon(item)
+    await nextTick()
+    addonName.value?.focus()
+}
 
 const props = defineProps({
     couponForm: {
@@ -38,6 +47,9 @@ const props = defineProps({
     editCoupon: { type: Function, required: true },
     cancelCouponEdit: { type: Function, required: true },
     deleteCoupon: { type: Function, required: true },
+    editingAddon: { type: Object, default: null },
+    editAddon: { type: Function, required: true },
+    cancelAddonEdit: { type: Function, required: true },
     storeAddon: {
         type: Function,
         required: true,
@@ -54,8 +66,8 @@ const openCouponEditor = async (coupon) => {
 </script>
 
 <template>
-    <section class="grid gap-6 xl:grid-cols-2">
-        <article class="surface-card p-5">
+    <section class="grid min-w-0 gap-6 xl:grid-cols-2 [&_input]:min-w-0 [&_select]:min-w-0">
+        <article class="surface-card min-w-0 p-4 sm:p-5">
             <h2 class="text-lg font-semibold text-primary">{{ editingCoupon ? 'Rabattcode bearbeiten' : 'Rabattcode erstellen' }}</h2>
             <form class="mt-4 grid gap-3 md:grid-cols-2" @submit.prevent="storeCoupon">
                 <input ref="couponCodeInput" v-model="couponForm.code" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('commerce.ui.code')">
@@ -88,7 +100,9 @@ const openCouponEditor = async (coupon) => {
                 </div>
             </form>
 
-            <div class="mt-5 overflow-x-auto">
+            <AdminListControls list="coupons" tab="marketing" :status-label="activity" />
+            <p v-if="!coupons.length" role="status" class="text-sm text-secondary">{{ label('empty') }}</p>
+            <div class="mt-2 overflow-x-auto">
                 <table class="min-w-full text-start text-sm">
                     <tbody class="divide-y divide-border">
                         <tr v-for="coupon in coupons" :key="coupon.id">
@@ -114,20 +128,47 @@ const openCouponEditor = async (coupon) => {
             </div>
         </article>
 
-        <article class="surface-card p-5">
-            <h2 class="text-lg font-semibold text-primary">Add-on erstellen</h2>
-            <form class="mt-4 grid gap-3 md:grid-cols-2" @submit.prevent="storeAddon">
-                <input v-model="addonForm.slug" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="slug">
-                <input v-model="addonForm.name" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('commerce.ui.name')">
-                <input v-model="addonForm.monthly_price_cents" v-bind="moneyInputAttrs" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Monat in EUR">
-                <input v-model="addonForm.yearly_price_cents" v-bind="moneyInputAttrs" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Jahr in EUR">
-                <textarea v-model="addonForm.description" rows="3" class="md:col-span-2 rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('commerce.ui.description_placeholder')"></textarea>
-                <button class="md:col-span-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">Speichern</button>
+        <article class="surface-card min-w-0 p-4 sm:p-5">
+            <h2 class="text-lg font-semibold text-primary">{{ label(editingAddon ? 'editAddon' : 'createAddon') }}</h2>
+            <form class="mt-4 grid gap-3 text-sm text-primary md:grid-cols-2 [&_input]:rounded-lg [&_input]:border-border [&_input]:bg-inputBg [&_label]:min-w-0" @submit.prevent="storeAddon">
+                <label class="grid gap-1">{{ t('commerce.ui.name') }}
+                    <input ref="addonName" v-model="addonForm.name" maxlength="255" required>
+                </label>
+                <label class="grid gap-1">{{ label('slug') }}
+                    <input v-model="addonForm.slug" maxlength="120" dir="ltr" required>
+                </label>
+                <label class="grid gap-1">{{ label('monthly') }}
+                    <input v-model="addonForm.monthly_price_cents" v-bind="moneyInputAttrs" pattern="[0-9]+([.,][0-9]{1,2})?" required>
+                </label>
+                <label class="grid gap-1">{{ label('yearly') }}
+                    <input v-model="addonForm.yearly_price_cents" v-bind="moneyInputAttrs" pattern="[0-9]+([.,][0-9]{1,2})?" required>
+                </label>
+                <label class="grid gap-1">{{ label('target') }}
+                    <input v-model="addonForm.target_actor" maxlength="30" required>
+                </label>
+                <label class="flex items-center gap-2">
+                    <input v-model="addonForm.is_active" type="checkbox">
+                    {{ label('active') }}
+                </label>
+                <label class="grid gap-1 md:col-span-2">{{ label('description') }}
+                    <textarea v-model="addonForm.description" maxlength="2000" rows="3" class="min-w-0 rounded-lg border-border bg-inputBg"></textarea>
+                </label>
+                <p v-for="(error, field) in addonForm.errors" :key="field" role="alert" class="text-readable-red md:col-span-2">{{ error }}</p>
+                <div class="flex flex-wrap gap-2 md:col-span-2">
+                    <button v-if="editingAddon" type="button" class="rounded-lg border border-border px-3 py-2" :disabled="addonForm.processing" @click="cancelAddonEdit">{{ label('cancel') }}</button>
+                    <button type="submit" class="flex-1 rounded-lg bg-buttonPrimary px-4 py-2 text-buttonTextPrimary" :disabled="addonForm.processing">{{ label('save') }}</button>
+                </div>
             </form>
-            <div class="mt-5 grid gap-3">
-                <div v-for="addon in addons" :key="addon.id" class="rounded-lg border border-border p-3">
-                    <p class="font-semibold text-primary">{{ addon.name }}</p>
-                    <p class="text-sm text-secondary">{{ formatMoney(addon.monthly_price_cents) }} / Monat · {{ addon.purchases_count }} Käufe</p>
+            <AdminListControls list="addons" tab="marketing" :status-label="activity" />
+            <p v-if="!addons.length" role="status" class="text-sm text-secondary">{{ label('empty') }}</p>
+            <div class="mt-2 grid gap-3">
+                <div v-for="addon in addons" :key="addon.id" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 [overflow-wrap:anywhere]">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-primary">{{ addon.name }} · {{ label(addon.is_active ? 'active' : 'inactive') }}</p>
+                        <p class="text-sm text-secondary">{{ label('monthly') }} · {{ formatMoney(addon.monthly_price_cents) }}</p>
+                        <p class="text-sm text-secondary">{{ label('purchases') }} · {{ addon.purchases_count }}</p>
+                    </div>
+                    <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-primary" :disabled="addonForm.processing" @click="openAddon(addon)">{{ label('edit') }}</button>
                 </div>
             </div>
         </article>

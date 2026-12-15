@@ -20,7 +20,10 @@ use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Models\UserSubscription;
+use App\Services\AdminAssignmentLookup;
+use App\Services\Subscriptions\AdminSubscriptionLists;
 use App\Services\Subscriptions\SubscriptionLifecycleService;
+use App\Support\AdminListPages;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -33,19 +36,27 @@ class AdminBackofficeController extends Controller
         $abilities = $this->abilities($request);
         abort_unless(in_array(true, $abilities, true), 403);
         if ($request->has('lookup')) {
-            return $this->lookup($request, $abilities);
+            if (in_array($request->input('lookup'), ['subscription_users', 'subscription_clubs'], true)) {
+                return $this->subscriptionTargets($request);
+            }
+            return app(AdminAssignmentLookup::class)->search($request, allowGlobalInvoices: true);
         }
         if ($request->has('document_type')) {
             return $this->document($request);
         }
         $filters = $request->validate([
+            'include_directory' => ['sometimes', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
             'user_subscriptions_page' => ['nullable', 'integer', 'min:1'],
             'club_subscriptions_page' => ['nullable', 'integer', 'min:1'],
             'pending_transfers_page' => ['nullable', 'integer', 'min:1'],
+            'pending_transfers_q' => ['nullable', 'string', 'max:200'],
             'subscription_invoices_page' => ['nullable', 'integer', 'min:1'],
+            'subscription_invoices_q' => ['nullable', 'string', 'max:150'],
+            'subscription_invoices_status' => ['nullable', 'in:open,awaiting_transfer,overdue,paid,cancelled'],
             'payments_page' => ['nullable', 'integer', 'min:1'],
-            'user_subscriptions_q' => ['nullable', 'string', 'max:120'],
+            'user_subscriptions_q' => ['nullable', 'string', 'max:200'],
+            'user_subscriptions_status' => ['nullable', 'string', 'max:80'],
             'club_subscriptions_q' => ['nullable', 'string', 'max:120'],
             'contracts_page' => ['nullable', 'integer', 'min:1'],
             'contracts_status' => ['nullable', Rule::in(array_merge(['all'], OperatingContract::STATUSES))],
@@ -53,6 +64,8 @@ class AdminBackofficeController extends Controller
             'contracts_q' => ['nullable', 'string', 'max:120'],
         ]);
 
+        // New clients fetch authorized choices on demand. Older clients still use the embedded directory.
+        $includeDirectory = $request->boolean('include_directory', true);
         $plans = collect();
         $userSubscriptions = collect();
         $clubSubscriptions = collect();
@@ -64,41 +77,32 @@ class AdminBackofficeController extends Controller
                 ->withCount(['clubSubscriptions', 'userSubscriptions'])
                 ->orderBy('sort_order')
                 ->get();
-            $userSubscriptions = UserSubscription::query()
-                ->with(['user:id,name,email', 'plan:id,name,target_actor'])
-                ->when(filled($filters['user_subscriptions_q'] ?? null), fn ($query) => $query->where(fn ($query) => $query
-                    ->whereHas('user', fn ($user) => $this->searchUser($user, trim($filters['user_subscriptions_q'])))
-                    ->orWhereHas('plan', fn ($plan) => $plan->where('name', 'like', '%'.trim($filters['user_subscriptions_q']).'%'))))
-                ->latest('id')
-                ->paginate(25, ['*'], 'user_subscriptions_page');
-            $pagination['user_subscriptions'] = $this->pageMeta($userSubscriptions);
-            $userSubscriptions = $userSubscriptions->getCollection()->map(fn (UserSubscription $subscription) => $this->userSubscriptionPayload($subscription));
-            $clubSubscriptions = ClubSubscription::query()
+            $lists = new AdminListPages($request->duplicate([
+                ...$filters,
+                'user_subscriptions_search' => $filters['user_subscriptions_q'] ?? '',
+                'pending_transfers_search' => $filters['pending_transfers_q'] ?? '',
+            ]));
+            $userSubscriptions = AdminSubscriptionLists::users($lists)
+                ->map(fn (UserSubscription $subscription) => $this->userSubscriptionPayload($subscription));
+            $clubSubscriptions = AdminListPages::paginate(ClubSubscription::query()
                 ->with(['club:id,name', 'plan:id,name,target_actor'])
                 ->when(filled($filters['club_subscriptions_q'] ?? null), fn ($query) => $query->where(fn ($query) => $query
                     ->whereHas('club', fn ($club) => $club->where('name', 'like', '%'.trim($filters['club_subscriptions_q']).'%'))
                     ->orWhereHas('plan', fn ($plan) => $plan->where('name', 'like', '%'.trim($filters['club_subscriptions_q']).'%'))))
-                ->latest('id')
-                ->paginate(25, ['*'], 'club_subscriptions_page');
+                ->latest('id'), 'club_subscriptions_page', 25);
             $pagination['club_subscriptions'] = $this->pageMeta($clubSubscriptions);
             $clubSubscriptions = $clubSubscriptions->getCollection()->map(fn (ClubSubscription $subscription) => $this->clubSubscriptionPayload($subscription));
-            $checkouts = PaymentCheckout::query()
-                ->with(['user:id,name,email', 'club:id,name', 'plan:id,name'])
-                ->where('provider', 'bank_transfer')
-                ->where('status', 'awaiting_transfer')
-                ->latest()
-                ->latest('id')
-                ->paginate(25, ['*'], 'pending_transfers_page');
-            $pagination['pending_transfers'] = $this->pageMeta($checkouts);
-            $checkouts = $checkouts->getCollection()->map(fn (PaymentCheckout $checkout) => $this->checkoutPayload($checkout));
+            $checkouts = AdminSubscriptionLists::pendingTransfers($lists)
+                ->map(fn (PaymentCheckout $checkout) => $this->checkoutPayload($checkout));
+            $pagination += $lists->pages;
         }
 
         $subscriptionInvoices = collect();
         if ($abilities['subscriptions_manage'] || $abilities['billing_manage']) {
-            $subscriptionInvoices = SubscriptionInvoice::query()
+            $subscriptionInvoices = AdminListPages::paginate(SubscriptionInvoice::query()
                 ->with(['user:id,name,email', 'club:id,name', 'plan:id,name'])
-                ->latest('id')
-                ->paginate(50, ['*'], 'subscription_invoices_page');
+                ->adminSearch($filters['subscription_invoices_q'] ?? '', $filters['subscription_invoices_status'] ?? '')
+                ->latest('id'), 'subscription_invoices_page', 50);
             $pagination['subscription_invoices'] = $this->pageMeta($subscriptionInvoices);
             $subscriptionInvoices = $subscriptionInvoices->getCollection()->map(fn (SubscriptionInvoice $invoice) => [
                 ...$this->subscriptionInvoicePayload($invoice),
@@ -117,16 +121,10 @@ class AdminBackofficeController extends Controller
                 ->paginate(25, ['*'], 'payments_page');
             $pagination['payments'] = $this->pageMeta($payments);
             $payments = $payments->getCollection()->map(fn (Payment $payment) => $this->paymentPayload($payment));
-            // Reuse the web's source normalization, deduplication, actions and pagination.
-            $webRequest = $request->duplicate();
-            $webRequest->headers->set('X-Inertia', 'true');
-            $webRequest->headers->set('X-Inertia-Partial-Component', 'Auth/Dashboard/Admin/Invoices/Index');
-            $webRequest->headers->set('X-Inertia-Partial-Data', 'invoices,summary');
-            $webRequest->headers->remove('X-Inertia-Partial-Except');
-            $web = app(InvoiceController::class)->index($request)->toResponse($webRequest)->getData(true)['props'];
-            $billingSummary = $web['summary'];
-            $pagination['invoices'] = collect($web['invoices'])->only(['current_page', 'last_page', 'total', 'per_page'])->all();
-            $invoices = collect($web['invoices']['data'])->map(function (array $invoice) use ($abilities) {
+            $page = app(InvoiceController::class)->invoicePage($request);
+            $billingSummary = $page['summary'];
+            $pagination['invoices'] = $this->pageMeta($page['invoices']);
+            $invoices = $page['invoices']->getCollection()->map(function (array $invoice) use ($abilities) {
                 $invoice['amount_display'] = $invoice['amount'];
                 $invoice['amount'] = $invoice['amount_cents'] / 100;
                 $invoice['paid_amount_display'] = $invoice['paid_amount'];
@@ -208,10 +206,10 @@ class AdminBackofficeController extends Controller
                 'invoices' => $invoices,
                 'contracts' => $contracts,
                 'contracts_meta' => $contractsMeta,
-                'users' => ($abilities['subscriptions_manage'] || $abilities['billing_manage'] || $abilities['finance_edit'])
+                'users' => $includeDirectory && ($abilities['subscriptions_manage'] || $abilities['billing_manage'] || $abilities['finance_edit'])
                     ? User::query()->orderBy('name')->limit(250)->get(['id', 'name', 'email'])
                     : [],
-                'clubs' => ($abilities['subscriptions_manage'] || $abilities['billing_manage'])
+                'clubs' => $includeDirectory && ($abilities['subscriptions_manage'] || $abilities['billing_manage'])
                     ? Club::query()->orderBy('name')->limit(250)->get(['id', 'name'])
                     : [],
                 'options' => [
@@ -246,48 +244,6 @@ class AdminBackofficeController extends Controller
         ];
     }
 
-    private function searchUser($query, string $search): void
-    {
-        $query->where(fn ($query) => $query->where('name', 'like', "%{$search}%")
-            ->orWhere('first_name', 'like', "%{$search}%")
-            ->orWhere('last_name', 'like', "%{$search}%")
-            ->orWhere('email', 'like', "%{$search}%"));
-    }
-
-    private function lookup(Request $request, array $abilities)
-    {
-        $data = $request->validate([
-            'lookup' => ['required', Rule::in(['users', 'clubs', 'invoices'])],
-            'q' => ['nullable', 'string', 'max:120'],
-            'page' => ['nullable', 'integer', 'min:1'],
-        ]);
-        $search = trim($data['q'] ?? '');
-        if ($data['lookup'] === 'invoices') {
-            $this->ensureBillingManager($request);
-            $query = Invoice::query()->whereIn('status', ['open', 'pending', 'overdue'])
-                ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
-                    ->where('number', 'like', "%{$search}%")->orWhere('title', 'like', "%{$search}%")))
-                ->orderByDesc('id');
-            $page = $query->paginate(25, ['id', 'number', 'title', 'user_id', 'club_id']);
-        } elseif ($data['lookup'] === 'users') {
-            abort_unless($abilities['subscriptions_manage'] || $abilities['billing_manage'] || $abilities['finance_edit'], 403);
-            $query = User::query()->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
-                $this->searchUser($query, $search);
-                $query->orWhereHas('subscriptions.plan', fn ($plan) => $plan->where('name', 'like', "%{$search}%"));
-            }))->orderBy('name')->orderBy('id');
-            $page = $query->paginate(25, ['id', 'name', 'email']);
-        } else {
-            abort_unless($abilities['subscriptions_manage'] || $abilities['billing_manage'], 403);
-            $query = Club::query()->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
-                ->where('name', 'like', "%{$search}%")
-                ->orWhereHas('currentSubscription.plan', fn ($plan) => $plan->where('name', 'like', "%{$search}%"))))
-                ->orderBy('name')->orderBy('id');
-            $page = $query->paginate(25, ['id', 'name']);
-        }
-
-        return response()->json(['data' => $page->items(), 'meta' => $this->pageMeta($page)]);
-    }
-
     private function document(Request $request)
     {
         // Both web document routes require subscriptions.manage in addition to 2FA.
@@ -316,6 +272,33 @@ class AdminBackofficeController extends Controller
         ]])->header('Cache-Control', 'private, no-store');
     }
 
+    /** Keep subscription details out of the general billing and finance pickers. */
+    private function subscriptionTargets(Request $request)
+    {
+        $this->ensureSubscriptionsManager($request);
+        $people = $request->input('lookup') === 'subscription_users';
+        $lookup = $request->duplicate();
+        $lookup->merge(['lookup' => $people ? 'users' : 'clubs']);
+        $page = app(AdminAssignmentLookup::class)->search($lookup)->getData(true);
+        $ids = array_column($page['data'], 'id');
+        $subscriptions = $people
+            ? UserSubscription::query()->whereIn('user_id', $ids)
+                ->with('plan:id,name,target_actor')->latest('id')->get()->groupBy('user_id')
+            : Club::query()->whereKey($ids)->with('currentSubscription.plan:id,name,target_actor')
+                ->get(['id'])->keyBy('id');
+        foreach ($page['data'] as $index => $record) {
+            if ($people) {
+                $page['data'][$index]['subscriptions'] = $subscriptions->get($record['id'], collect())
+                    ->map(fn ($item) => $this->userSubscriptionPayload($item))->values();
+            } else {
+                $current = $subscriptions->get($record['id'])?->currentSubscription;
+                $page['data'][$index]['subscriptions'] = $current ? [$this->clubSubscriptionPayload($current)] : [];
+            }
+        }
+
+        return response()->json($page)->header('Cache-Control', 'private, no-store');
+    }
+
     public function updatePlan(
         Request $request,
         SubscriptionPlan $subscriptionPlan
@@ -336,6 +319,7 @@ class AdminBackofficeController extends Controller
         return response()->json([
             'data' => $user->subscriptions()
                 ->with('plan:id,name,target_actor')
+                ->when($request->integer('user_subscription_id'), fn ($query, $id) => $query->whereKey($id))
                 ->latest('id')
                 ->first(),
         ]);
@@ -583,7 +567,7 @@ class AdminBackofficeController extends Controller
             'trial_ends_at' => $subscription->trial_ends_at?->toJSON(),
             'current_period_ends_at' => $subscription->current_period_ends_at?->toJSON(),
             'cancels_at' => $subscription->cancels_at?->toJSON(),
-            'user' => $subscription->user,
+            'user' => $subscription->relationLoaded('user') ? $subscription->user : null,
             'plan' => $subscription->plan,
         ];
     }
@@ -599,7 +583,7 @@ class AdminBackofficeController extends Controller
             'trial_ends_at' => $subscription->trial_ends_at?->toJSON(),
             'current_period_ends_at' => $subscription->current_period_ends_at?->toJSON(),
             'cancels_at' => $subscription->cancels_at?->toJSON(),
-            'club' => $subscription->club,
+            'club' => $subscription->relationLoaded('club') ? $subscription->club : null,
             'plan' => $subscription->plan,
         ];
     }

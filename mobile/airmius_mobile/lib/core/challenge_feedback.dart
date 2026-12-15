@@ -29,6 +29,12 @@ String challengeErrorMessage(Object? error, AirmiusLanguage language) {
       'Ce défi n’est plus disponible.',
       'هذا التحدي لم يعد متاحًا.',
     ],
+    409 => [
+      'Die Challenge wurde inzwischen geändert. Lade die aktuelle Fassung, bevor du erneut speicherst.',
+      'This challenge has changed. Load the latest version before saving again.',
+      'Ce défi a été modifié. Charge la version actuelle avant de réessayer.',
+      'تم تعديل هذا التحدي. حمّل الإصدار الحالي قبل الحفظ مجددًا.',
+    ],
     422 => [
       'Bitte prüfe deine Eingaben und ob die Challenge noch aktiv ist.',
       'Please check your entries and whether the challenge is still active.',

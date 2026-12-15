@@ -68,6 +68,7 @@ return [
     'organization_assignment_mismatch' => 'L’attribution ne correspond pas au groupe d’entraînement sélectionné.',
     'governance_body_in_use' => 'Des responsabilités sont encore attribuées à cet organe.',
     'year_period_overlap' => 'La période chevauche une année existante du même type.',
+    'year_period_type_in_use' => 'Le type d’année ne peut plus être modifié car des opérations sont liées à cette période.',
     'year_period_in_use' => 'La période est déjà liée à des opérations et ne peut pas être supprimée.',
     'policy_document_period_overlap' => 'La période de validité chevauche une version existante du même document.',
     'policy_document_in_use' => 'Cette version est encore liée à au moins une règle de cotisation et ne peut pas être supprimée.',

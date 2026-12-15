@@ -4,9 +4,11 @@ import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import RoleAssignmentManager from '@/Components/Auth/RoleAssignmentManager.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useDraftLeave } from '@/composables/useDraftLeave'
 import { confirmDialog } from '@/services/dialogService'
 
 const props = defineProps({
+    canCreatePermission: Boolean,
     roles: {
         type: Array,
         default: () => [],
@@ -17,7 +19,7 @@ const props = defineProps({
     },
 })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const selectedRoleId = ref(props.roles[0]?.id || null)
 const notice = ref(null)
@@ -30,9 +32,9 @@ const selectedRole = computed(() => {
     return props.roles.find((role) => role.id === selectedRoleId.value) || props.roles[0] || null
 })
 
-const allPermissionNames = computed(() => {
-    return props.permissionGroups.flatMap((group) => group.items.map((permission) => permission.name))
-})
+const canEdit = computed(() => selectedRole.value?.can_edit === true)
+const selectableNames = group => group.items.filter(item => item.selectable).map(item => item.name)
+const allPermissionNames = computed(() => new Set(props.permissionGroups.flatMap(selectableNames)))
 
 const roleForm = useForm({
     description: selectedRole.value?.description || '',
@@ -50,18 +52,41 @@ const createPermissionForm = useForm({
     description: '',
 })
 
-watch(selectedRole, (role) => {
+const dirty = () => {
+    const role = selectedRole.value
+    if (!role || !canEdit.value) return false
+    const names = new Set(roleForm.permissions)
+    return roleForm.description !== (role.description || '') ||
+        names.size !== role.permissions.length || role.permissions.some(item => !names.has(item.name))
+}
+const confirmLeave = useDraftLeave(dirty, locale)
+const selectRole = id => {
+    if (roleForm.processing || selectedRole.value?.id === id || !confirmLeave()) return
+    selectedRoleId.value = id
+    notice.value = null
+}
+const loadRole = () => {
+    const role = selectedRole.value
+    roleForm.clearErrors()
     roleForm.description = role?.description || ''
     roleForm.permissions = role?.permissions?.map((permission) => permission.name) || []
+}
+
+// Refreshing user counts after an assignment must not discard a pending role edit.
+watch(() => [selectedRole.value?.id, canEdit.value], ([id, edit], [previous, couldEdit]) => {
+    if (id !== previous || edit !== couldEdit) loadRole()
 })
 
 const saveRole = () => {
-    if (!selectedRole.value) return
+    if (!canEdit.value || roleForm.processing) return
 
     roleForm.put(route('roles.update', selectedRole.value.id), {
         preserveScroll: true,
-        onSuccess: () => setNotice('success', 'Rolle wurde gespeichert.'),
-        onError: () => setNotice('error', 'Rolle konnte nicht gespeichert werden. Bitte prüfe die Eingaben.'),
+        onSuccess: () => {
+            loadRole()
+            setNotice('success', t('common.saved'))
+        },
+        onError: () => setNotice('error', t('roles.failed')),
     })
 }
 
@@ -70,9 +95,9 @@ const createRole = () => {
         preserveScroll: true,
         onSuccess: () => {
             createRoleForm.reset()
-            setNotice('success', 'Rolle wurde erstellt.')
+            setNotice('success', t('roles.created'))
         },
-        onError: () => setNotice('error', 'Rolle konnte nicht erstellt werden. Bitte prüfe die Eingaben.'),
+        onError: () => setNotice('error', t('roles.creation_failed')),
     })
 }
 
@@ -81,19 +106,19 @@ const createPermission = () => {
         preserveScroll: true,
         onSuccess: () => {
             createPermissionForm.reset()
-            setNotice('success', 'Berechtigung wurde erstellt.')
+            setNotice('success', t('roles.permission_created'))
         },
-        onError: () => setNotice('error', 'Berechtigung konnte nicht erstellt werden. Bitte prüfe die Eingaben.'),
+        onError: () => setNotice('error', t('roles.permission_failed')),
     })
 }
 
 const deleteRole = async () => {
-    if (!selectedRole.value || selectedRole.value.is_system) return
+    if (!selectedRole.value?.can_delete || roleForm.processing) return
 
     const confirmed = await confirmDialog({
-        title: 'Rolle löschen',
+        title: t('roles.delete_role'),
         message: t('roles.confirm_delete', { role: selectedRole.value.name }),
-        confirmLabel: 'Löschen',
+        confirmLabel: t('actions.delete'),
         danger: true,
     })
 
@@ -101,13 +126,14 @@ const deleteRole = async () => {
 
     router.delete(route('roles.destroy', selectedRole.value.id), {
         preserveScroll: true,
-        onSuccess: () => setNotice('success', 'Rolle wurde gelöscht.'),
-        onError: () => setNotice('error', 'Rolle konnte nicht gelöscht werden.'),
+        onSuccess: () => setNotice('success', t('roles.deleted')),
+        onError: () => setNotice('error', t('roles.delete_failed')),
     })
 }
 
 const toggleGroup = (group) => {
-    const names = group.items.map((permission) => permission.name)
+    if (!canEdit.value || roleForm.processing) return
+    const names = selectableNames(group)
     const hasAll = names.every((name) => roleForm.permissions.includes(name))
 
     if (hasAll) {
@@ -131,6 +157,7 @@ const isPermissionSelected = (permissionName) => {
 }
 
 const togglePermission = (permissionName) => {
+    if (!canEdit.value || roleForm.processing || !allPermissionNames.value.has(permissionName)) return
     if (isPermissionSelected(permissionName)) {
         roleForm.permissions = roleForm.permissions.filter((name) => name !== permissionName)
         return
@@ -148,7 +175,7 @@ const selectedCountForGroup = (group) => {
     <AppLayout>
         <Head :title="$t('roles.title')" />
 
-        <div class="space-y-6">
+        <div class="min-w-0 space-y-6 [overflow-wrap:anywhere]">
             <div>
                 <h1 class="text-2xl font-semibold text-primary">{{ $t('roles.title') }}</h1>
                 <p class="mt-2 text-sm text-secondary">
@@ -157,7 +184,7 @@ const selectedCountForGroup = (group) => {
             </div>
 
             <div
-                v-if="notice"
+                v-if="notice" role="status"
                 class="rounded-lg border px-4 py-3 text-sm"
                 :class="notice.type === 'success'
                     ? 'border-success/30 bg-success/10 text-readable-emerald'
@@ -166,7 +193,7 @@ const selectedCountForGroup = (group) => {
                 {{ notice.message }}
             </div>
 
-            <div class="grid gap-6 xl:grid-cols-[320px_1fr]">
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
                 <section class="rounded-lg border border-border bg-card">
                     <div class="border-b border-border px-4 py-3">
                         <h2 class="text-sm font-semibold text-primary">{{ $t('roles.roles') }}</h2>
@@ -179,7 +206,9 @@ const selectedCountForGroup = (group) => {
                             type="button"
                             class="flex w-full items-center justify-between gap-3 border-b border-border px-4 py-3 text-left transition hover:bg-muted"
                             :class="selectedRole?.id === role.id ? 'border-l-4 border-l-buttonPrimary bg-inputBg' : ''"
-                            @click="selectedRoleId = role.id"
+                            :aria-pressed="selectedRole?.id === role.id"
+                            :disabled="roleForm.processing"
+                            @click="selectRole(role.id)"
                         >
                             <span class="min-w-0">
                                 <span class="block truncate text-sm font-semibold text-primary">{{ role.name }}</span>
@@ -205,22 +234,25 @@ const selectedCountForGroup = (group) => {
                         </div>
 
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" class="rounded border border-border px-3 py-2 text-sm text-primary hover:bg-muted" @click="selectAll">
+                            <span v-if="!canEdit" class="rounded bg-muted px-3 py-2 text-sm text-secondary">{{ $t('roles.read_only') }}</span>
+                            <button type="button" class="rounded border border-border px-3 py-2 text-sm text-primary hover:bg-muted" v-if="canEdit" :disabled="roleForm.processing" @click="selectAll">
                                 {{ $t('common.all') }}
                             </button>
-                            <button type="button" class="rounded border border-border px-3 py-2 text-sm text-primary hover:bg-muted" @click="clearAll">
+                            <button type="button" class="rounded border border-border px-3 py-2 text-sm text-primary hover:bg-muted" v-if="canEdit" :disabled="roleForm.processing" @click="clearAll">
                                 {{ $t('common.none') }}
                             </button>
                             <button
                                 type="button"
                                 class="rounded bg-buttonPrimary px-4 py-2 text-sm text-buttonTextPrimary hover:bg-primary/80 disabled:opacity-50"
                                 :disabled="roleForm.processing"
+                                v-if="canEdit"
                                 @click="saveRole"
                             >
                                 {{ $t('actions.save') }}
                             </button>
                             <button
-                                v-if="!selectedRole.is_system"
+                                v-if="selectedRole.can_delete"
+                                :disabled="roleForm.processing"
                                 type="button"
                                 class="rounded bg-error px-4 py-2 text-sm text-white hover:bg-error/80"
                                 @click="deleteRole"
@@ -231,11 +263,14 @@ const selectedCountForGroup = (group) => {
                     </div>
 
                     <div class="space-y-5 p-4">
-                        <RoleAssignmentManager :role-name="selectedRole.name" @saved="router.reload({ only: ['roles'], preserveScroll: true })" />
+                        <RoleAssignmentManager v-if="selectedRole.can_assign" :key="selectedRole.id" :role-name="selectedRole.name" @saved="router.reload({ only: ['roles'], preserveScroll: true })" />
                         <div>
-                            <label class="block text-sm font-medium text-primary">{{ $t('common.description') }}</label>
+                            <label for="role-description" class="block text-sm font-medium text-primary">{{ $t('common.description') }}</label>
                             <input
+                                id="role-description"
                                 v-model="roleForm.description"
+                                maxlength="255"
+                                :readonly="!canEdit || roleForm.processing"
                                 type="text"
                                 class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"
                             >
@@ -253,12 +288,13 @@ const selectedCountForGroup = (group) => {
                                     v-for="permissionName in roleForm.permissions"
                                     :key="permissionName"
                                     type="button"
-                                    class="inline-flex items-center gap-2 rounded-full border border-buttonPrimary bg-buttonPrimary px-3 py-1 text-xs font-semibold text-buttonTextPrimary"
+                                    class="inline-flex max-w-full items-center gap-2 rounded-full border border-buttonPrimary bg-buttonPrimary px-3 py-1 text-xs font-semibold text-buttonTextPrimary"
                                     @click="togglePermission(permissionName)"
-                                    :title="`${permissionName} entfernen`"
+                                    :disabled="!canEdit || roleForm.processing"
+                                    :title="canEdit ? $t('roles.remove', { name: permissionName }) : permissionName"
                                 >
                                     <span>{{ permissionName }}</span>
-                                    <i class="las la-times"></i>
+                                    <i v-if="canEdit" class="las la-times"></i>
                                 </button>
                             </div>
                             <p v-else class="mt-2 text-sm text-secondary">
@@ -279,7 +315,7 @@ const selectedCountForGroup = (group) => {
                                             {{ $t('roles.group_selected', { selected: selectedCountForGroup(group), total: group.items.length }) }}
                                         </p>
                                     </div>
-                                    <button type="button" class="rounded border border-border px-3 py-1 text-xs text-secondary hover:bg-muted hover:text-primary" @click="toggleGroup(group)">
+                                    <button type="button" class="rounded border border-border px-3 py-1 text-xs text-secondary hover:bg-muted hover:text-primary" v-if="canEdit && selectableNames(group).length" :disabled="roleForm.processing" @click="toggleGroup(group)">
                                         {{ $t('actions.toggle') }}
                                     </button>
                                 </div>
@@ -289,11 +325,12 @@ const selectedCountForGroup = (group) => {
                                         v-for="permission in group.items"
                                         :key="permission.id"
                                         type="button"
-                                        class="flex min-h-16 items-start gap-3 rounded border px-3 py-3 text-left text-sm transition"
+                                        class="flex min-h-16 items-start disabled:cursor-default gap-3 rounded border px-3 py-3 text-left text-sm transition"
                                         :class="isPermissionSelected(permission.name)
                                             ? 'border-buttonPrimary bg-buttonPrimary/10 text-primary shadow-sm'
                                             : 'border-border bg-card text-primary hover:border-borderHover hover:bg-inputBg'"
                                         :aria-pressed="isPermissionSelected(permission.name)"
+                                        :disabled="!canEdit || !permission.selectable || roleForm.processing"
                                         @click="togglePermission(permission.name)"
                                     >
                                         <span
@@ -306,6 +343,7 @@ const selectedCountForGroup = (group) => {
                                         </span>
                                         <span class="min-w-0">
                                             <span class="block break-words font-medium">{{ permission.name }}</span>
+                                            <span v-if="canEdit && !permission.selectable" class="text-xs text-secondary">{{ $t('roles.read_only') }}</span>
                                             <span v-if="permission.description" class="block text-xs text-secondary">
                                                 {{ permission.description }}
                                             </span>
@@ -325,6 +363,8 @@ const selectedCountForGroup = (group) => {
                     <form class="mt-4 space-y-3" @submit.prevent="createRole">
                         <input
                             v-model="createRoleForm.name"
+                            maxlength="255"
+                            :aria-label="$t('roles.new_role')"
                             type="text"
                             placeholder="z.B. sport_director"
                             class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"
@@ -333,6 +373,8 @@ const selectedCountForGroup = (group) => {
 
                         <input
                             v-model="createRoleForm.description"
+                            maxlength="255"
+                            :aria-label="$t('common.description')"
                             type="text"
                             :placeholder="$t('common.description')"
                             class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"
@@ -345,11 +387,13 @@ const selectedCountForGroup = (group) => {
                     </form>
                 </section>
 
-                <section class="rounded-lg border border-border bg-card p-4">
+                <section v-if="canCreatePermission" class="rounded-lg border border-border bg-card p-4">
                     <h2 class="text-sm font-semibold text-primary">{{ $t('roles.new_permission') }}</h2>
                     <form class="mt-4 space-y-3" @submit.prevent="createPermission">
                         <input
                             v-model="createPermissionForm.name"
+                            maxlength="255"
+                            :aria-label="$t('roles.new_permission')"
                             type="text"
                             placeholder="z.B. reports.view"
                             class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"
@@ -358,6 +402,8 @@ const selectedCountForGroup = (group) => {
 
                         <input
                             v-model="createPermissionForm.description"
+                            maxlength="255"
+                            :aria-label="$t('common.description')"
                             type="text"
                             :placeholder="$t('common.description')"
                             class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-borderHover focus:ring-borderHover"

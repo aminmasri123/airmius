@@ -22,6 +22,7 @@ class TeamBulkOrderResource extends JsonResource
             'marketplace_product_id' => $this->marketplace_product_id,
             'title' => $this->title,
             'status' => $this->status,
+            'accepting_orders' => $this->resource->isAcceptingOrders(),
             'order_window_starts_at' => $this->order_window_starts_at?->toIso8601String(),
             'order_deadline_at' => $this->order_deadline_at?->toIso8601String(),
             'supplier_name' => $this->supplier_name,
@@ -43,7 +44,7 @@ class TeamBulkOrderResource extends JsonResource
             'items_count' => $this->whenCounted('items'),
             'total_quantity' => $this->when(
                 $this->relationLoaded('items'),
-                fn () => $this->items->sum('quantity')
+                fn () => (int) ($this->items_sum_quantity ?? $this->items->sum('quantity'))
             ),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item) => [
                 'id' => $item->id,
@@ -63,7 +64,7 @@ class TeamBulkOrderResource extends JsonResource
                     ClubPermissions::COMMERCE_PRODUCTS_EDIT,
                 )),
                 'is_team_member' => (bool) ($viewer && $this->team
-                    && $this->team->users()->whereKey($viewer->id)->exists()),
+                    && ($this->team->viewer_is_member ?? $this->team->users()->whereKey($viewer->id)->exists())),
                 'item' => $viewerItem ? [
                     'id' => $viewerItem->id,
                     'quantity' => $viewerItem->quantity,

@@ -101,9 +101,13 @@ class DashboardDailyFlowTest extends TestCase
                 ->where('dashboard.daily_flow.steps.4.key', 'reminders')
                 ->where('dashboard.daily_flow.steps.0.progress', 78)
                 ->where('dashboard.daily_flow.steps.1.body', 'Parkrunde')
-                ->where('dashboard.daily_flow.steps.2.body', '1 Mahlzeiten heute')
+                ->where('dashboard.daily_flow.steps.2.body', 'Eine Mahlzeit heute')
                 ->where('dashboard.daily_flow.steps.3.body', '800 ml getrunken')
-                ->where('dashboard.daily_flow.score', 46)
+                // The default now agrees with opening the diary first, including the 35-minute run.
+                ->where('dashboard.daily_flow.goals.water_mode', 'auto')
+                ->where('dashboard.daily_flow.goals.water_ml', 2900)
+                ->where('dashboard.daily_flow.steps.3.progress', 28)
+                ->where('dashboard.daily_flow.score', 45)
             );
     }
 

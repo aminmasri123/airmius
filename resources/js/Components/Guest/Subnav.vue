@@ -1,6 +1,7 @@
 ﻿<script setup>
 import { Link, usePage } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
+import { matchesNavigation } from '@/support/navigationMatch'
 import Modal from '@/Components/Modal.vue'
 
 defineProps({
@@ -19,6 +20,7 @@ const safeRoute = (name, fallback) => {
 }
 
 const page = usePage()
+const currentPage = href => matchesNavigation(page.url, [href]) ? 'page' : undefined
 const isAuthenticated = computed(() => Boolean(page.props.auth?.user))
 const isRtl = computed(() => page.props.direction === 'rtl')
 const brandName = computed(() => isRtl.value ? 'إيرميوس' : 'Airmius')
@@ -90,7 +92,7 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
                 <Link
                     v-for="[icon, label, href, options] in items"
                     :key="label"
-                    :href="href || '#'"
+                    :href="href || '#'" :aria-current="currentPage(href)"
                     :class="[
                         'flex min-h-[4.7rem] flex-col items-center justify-center rounded-2xl border border-border/80 bg-bg/90 px-2 py-2 text-center font-bold shadow-lg shadow-black/20 transition hover:border-buttonPrimary hover:bg-muted hover:text-primary md:min-h-[3.15rem] md:min-w-0 md:w-full md:flex-row md:justify-start md:gap-2 md:rounded-lg md:border-0 md:bg-transparent md:px-2.5 md:py-2 md:text-start md:shadow-none',
                         options?.hideOnMobile ? 'hidden md:flex' : ''
@@ -98,7 +100,7 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
                     @click="mobileSubnavOpen = false"
                 >
                     <span class="mb-1 flex h-8 w-8 items-center justify-center rounded-xl bg-buttonPrimary/12 text-readable-accent md:mb-0 md:h-8 md:w-8 md:shrink-0 md:bg-buttonPrimary/10 md:text-readable-accent">
-                        <i :class="[icon, 'text-xl md:text-2xl']"></i>
+                        <i :class="[icon, 'text-xl md:text-2xl']" aria-hidden="true"></i>
                     </span>
                     <span class="block max-w-full text-xs font-semibold leading-snug [hyphens:auto] [overflow-wrap:anywhere] md:mt-0 md:min-w-0 md:flex-1 md:whitespace-normal md:text-sm md:[hyphens:none] md:[overflow-wrap:normal] md:[word-break:normal]">{{ $t(label) }}</span>
                 </Link>
@@ -108,30 +110,30 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
 
     <div
         v-else
-        class="fixed inset-x-0 bottom-0 z-40 border-y border-border bg-card pb-[env(safe-area-inset-bottom)] transition-all duration-300 md:bottom-auto md:top-16 md:h-16 md:px-6 md:pb-0"
+        class="fixed inset-x-0 bottom-0 z-40 border-y border-border bg-card pb-[env(safe-area-inset-bottom)] transition-all duration-300 md:bottom-auto md:top-16 md:min-h-16 md:px-6 md:pb-0"
         role="navigation"
         :aria-label="$t('guest.subnav.quick_navigation')"
     >
-        <div class="mx-auto hidden max-w-7xl items-center justify-center gap-6 py-2 text-sm font-medium text-secondary md:flex">
+        <div class="mx-auto hidden max-w-7xl items-center justify-center gap-6 py-1 text-sm font-medium text-secondary xl:flex">
             <Link
                 v-for="[icon, label, href] in items"
                 :key="label"
-                :href="href || '#'"
+                :href="href || '#'" :aria-current="currentPage(href)"
                 class="pb-1 text-center transition hover:text-primary"
             >
-                <p><i :class="[icon, 'la-2x']"></i></p>
+                <p><i :class="[icon, 'la-2x']" aria-hidden="true"></i></p>
                 {{ $t(label) }}
             </Link>
         </div>
 
         <div
-            class="grid w-full grid-cols-5 gap-1 px-2 py-1 text-xs text-secondary md:hidden"
+            class="grid w-full grid-cols-5 gap-1 px-2 py-1 text-xs text-secondary xl:hidden"
             :dir="isRtl ? 'rtl' : 'ltr'"
         >
             <Link
                 v-for="[icon, label, href] in mobilePrimaryItems"
                 :key="label"
-                :href="href || '#'"
+                :href="href || '#'" :aria-current="currentPage(href)"
                 class="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-center text-[11px] leading-tight transition hover:bg-muted hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-buttonPrimary"
             >
                 <i :class="[icon, 'text-2xl']" aria-hidden="true"></i>
@@ -156,7 +158,7 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
             <Link
                 v-for="[icon, label, href] in mobileMoreItems"
                 :key="label"
-                :href="href"
+                :href="href" :aria-current="currentPage(href)"
                 class="flex min-h-14 items-center gap-2 rounded-xl border border-border bg-card p-3 text-sm text-primary hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-buttonPrimary"
                 @click="moreOpen = false"
             >
@@ -166,3 +168,11 @@ const mobileMoreItems = computed(() => items.value.filter((item) => !mobilePrima
         </nav>
     </Modal>
 </template>
+
+<style scoped>
+a[aria-current="page"] {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+}
+</style>

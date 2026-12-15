@@ -38,7 +38,8 @@ class ClubStaffSchedulingService
 
         $assignments = ClubStaffAssignment::query()
             ->where('club_id', $club->id)
-            ->where('user_id', $userId)
+            ->with('latestAcceptedChange')
+            ->where(fn ($query) => $query->where('user_id', $userId)->orWhere('substitute_user_id', $userId))
             ->whereIn('status', ['planned', 'confirmed', 'swap_requested'])
             ->when($ignoreAssignmentId, fn ($query) => $query->whereKeyNot($ignoreAssignmentId))
             ->where('starts_at', '<', $endsAt)
@@ -47,6 +48,9 @@ class ClubStaffSchedulingService
             ->get();
 
         foreach ($assignments as $assignment) {
+            if ($assignment->servingUserId() !== $userId) {
+                continue;
+            }
             $conflicts[] = [
                 'type' => 'assignment_overlap',
                 'severity' => 'blocking',
@@ -106,6 +110,7 @@ class ClubStaffSchedulingService
                 ->map(fn (ClubStaffAvailability $availability) => $this->availabilityPayload($availability))
                 ->values(),
             'assignments' => ClubStaffAssignment::query()
+                ->with('latestAcceptedChange')
                 ->with(['event:id,title', 'team:id,name', 'user:id,name', 'externalMember:id,name', 'substitute:id,name', 'assignedBy:id,name'])
                 ->where('club_id', $club->id)
                 ->where('starts_at', '<', $endsAt)
@@ -158,6 +163,7 @@ class ClubStaffSchedulingService
             'external_member_id' => $assignment->external_member_id,
             'external_member_name' => $assignment->externalMember?->name,
             'substitute_user_id' => $assignment->substitute_user_id,
+            'serving_user_id' => $assignment->servingUserId(),
             'substitute_user_name' => $assignment->substitute?->name,
             'starts_at' => $assignment->starts_at?->toJSON(),
             'ends_at' => $assignment->ends_at?->toJSON(),

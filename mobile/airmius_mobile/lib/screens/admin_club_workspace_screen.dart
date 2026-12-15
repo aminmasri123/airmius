@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/airmius_date_input.dart';
+import '../core/airmius_l10n.dart';
+import '../widgets/admin_invoice_download.dart';
 import '../core/airmius_api_client.dart';
 import '../core/airmius_services_scope.dart';
 import 'club_access_management_screen.dart';
@@ -59,6 +61,49 @@ class _AdminClubWorkspaceState extends State<AdminClubWorkspaceScreen> {
     if (_data == null && !_busy && _error == null) _load();
   }
 
+  void _report(Object error, String fallback) {
+    if (!mounted) return;
+    setState(() {
+      if (error is AirmiusApiException &&
+          [401, 403, 404].contains(error.statusCode)) {
+        _data = null;
+        _pages.clear();
+        for (final field in _fields.values) {
+          field.clear();
+        }
+        _end.clear();
+        _trial.clear();
+        _plan = null;
+      }
+      _error = error is AirmiusApiException ? error.userMessage : fallback;
+    });
+  }
+
+  Future<void> _download(int id) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await saveAdminInvoice(context, client, 'subscription', id);
+    } catch (error) {
+      if (!mounted) return;
+      if (error is AirmiusApiException && error.statusCode == 403) {
+        // Hide financial details immediately, but retain unrelated list pages.
+        setState(() {
+          _data = null;
+          _pages.remove('invoices_page');
+        });
+        await _load(resetForms: false);
+      } else {
+        _report(error, AirmiusScope.of(context).t('common.errorDetails'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _load({bool resetForms = true}) async {
     setState(() {
       _busy = true;
@@ -72,6 +117,12 @@ class _AdminClubWorkspaceState extends State<AdminClubWorkspaceScreen> {
       if (!mounted) return;
       final data = Map<String, dynamic>.from(response['data'] as Map);
       final club = data['club'] as Map;
+      if (data['canManageSubscription'] != true) {
+        _pages.remove('invoices_page');
+        _plan = null;
+        _end.clear();
+        _trial.clear();
+      }
       if (resetForms) {
         for (final key in (data['fields'] as Map).keys) {
           (_fields[key] ??= TextEditingController()).text =
@@ -90,13 +141,7 @@ class _AdminClubWorkspaceState extends State<AdminClubWorkspaceScreen> {
       _trial.text = formatAirmiusDate(parseAirmiusDate(_trial.text));
       setState(() => _data = data);
     } catch (error) {
-      if (mounted) {
-        setState(
-          () => _error = error is AirmiusApiException
-              ? error.userMessage
-              : 'Vereinsdaten konnten nicht geladen werden.',
-        );
-      }
+      _report(error, 'Vereinsdaten konnten nicht geladen werden.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -116,13 +161,7 @@ class _AdminClubWorkspaceState extends State<AdminClubWorkspaceScreen> {
       ).showSnackBar(const SnackBar(content: Text('Änderung gespeichert.')));
       await _load();
     } catch (error) {
-      if (mounted) {
-        setState(
-          () => _error = error is AirmiusApiException
-              ? error.userMessage
-              : 'Speichern fehlgeschlagen. Bitte erneut versuchen.',
-        );
-      }
+      _report(error, 'Speichern fehlgeschlagen. Bitte erneut versuchen.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -179,6 +218,7 @@ class _AdminClubWorkspaceState extends State<AdminClubWorkspaceScreen> {
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       IconButton(
+        key: ValueKey('club-$key-prev'),
         onPressed: _busy || (page['current_page'] as num) <= 1
             ? null
             : () {
@@ -196,6 +236,7 @@ class _AdminClubWorkspaceState extends State<AdminClubWorkspaceScreen> {
                 _pages[key] = '${(page['current_page'] as num) + 1}';
                 _load(resetForms: false);
               },
+        key: ValueKey('club-$key-next'),
         icon: const Icon(Icons.chevron_right),
       ),
     ],
@@ -471,6 +512,16 @@ class _AdminClubWorkspaceState extends State<AdminClubWorkspaceScreen> {
                             in (invoices?['data'] as List? ?? []))
                           ListTile(
                             title: Text('${invoice['number']}'),
+                            trailing: IconButton(
+                              key: ValueKey("club-invoice-${invoice['id']}"),
+                              tooltip: AirmiusScope.of(
+                                context,
+                              ).t('application.downloadDocument'),
+                              icon: const Icon(Icons.download_outlined),
+                              onPressed: _busy
+                                  ? null
+                                  : () => _download(invoice['id'] as int),
+                            ),
                             subtitle: Text(
                               '${((invoice['amount_cents'] as num) / 100).toStringAsFixed(2)} ${invoice['currency']} · ${invoice['status']}',
                             ),

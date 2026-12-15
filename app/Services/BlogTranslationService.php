@@ -61,7 +61,7 @@ class BlogTranslationService
     }
 
     /** @return Collection<int, array{locale: string, title: string, slug: string, url: string, status: string}> */
-    public function variants(BlogPost $post, bool $publishedOnly = false): Collection
+    public function variants(BlogPost $post, bool $publishedOnly = false, bool $preview = false): Collection
     {
         if (! $post->translation_group) {
             return collect();
@@ -87,7 +87,7 @@ class BlogTranslationService
                 'locale' => $variant->content_locale,
                 'title' => $variant->title,
                 'slug' => $variant->slug,
-                'url' => $this->canonicalUrl($variant),
+                'url' => $preview ? route('blogs.preview', $variant->id) : $this->canonicalUrl($variant),
                 'status' => $variant->status,
             ])
             ->values();

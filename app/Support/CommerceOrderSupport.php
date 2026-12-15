@@ -21,8 +21,11 @@ class CommerceOrderSupport
 
         $issueStatus = $order->issue_status ?: 'none';
         $hasShippableItems = $order->items->contains(fn (CommerceOrderItem $item) => (bool) $item->is_shippable);
+        $refunded = $order->returnRequests->where('status', 'refunded')
+            ->groupBy('commerce_order_item_id')->map(fn ($requests) => $requests->sum('quantity'));
+        $remaining = fn (CommerceOrderItem $item) => max(0, $item->quantity - $refunded->get($item->id, 0));
         $returnableItems = $order->items
-            ->filter(fn (CommerceOrderItem $item) => (bool) $item->is_shippable && $this->itemStillReturnable($item))
+            ->filter(fn (CommerceOrderItem $item) => $item->is_shippable && $remaining($item) > 0 && $this->itemStillReturnable($item))
             ->values();
         $openReturn = $order->returnRequests
             ->first(fn (CommerceReturnRequest $return) => in_array($return->status, self::OPEN_RETURN_STATUSES, true));
@@ -50,7 +53,7 @@ class CommerceOrderSupport
             'returnable_items' => $returnableItems->map(fn (CommerceOrderItem $item) => [
                 'id' => $item->id,
                 'title' => $item->title,
-                'quantity' => $item->quantity,
+                'quantity' => $remaining($item),
                 'deadline' => $this->itemReturnDeadline($item)?->toDateString(),
                 'window_days' => $this->itemReturnWindowDays($item),
             ])->values(),

@@ -11,6 +11,6 @@ class OtherDeviceSessionsController extends OtherBrowserSessionsController
     {
         parent::deleteOtherSessionRecords($request);
         // Browser logout of other devices also revokes mobile device tokens.
-        $request->user()->tokens()->delete();
+        $request->user()->tokens()->whereJsonContains('abilities', '*')->delete();
     }
 }

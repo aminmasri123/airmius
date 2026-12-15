@@ -11,6 +11,7 @@ use App\Models\Team;
 use App\Models\UserBlock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class SportMatchingController extends Controller
@@ -22,6 +23,8 @@ class SportMatchingController extends Controller
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'radius_km' => ['nullable', 'integer', 'min:1', 'max:500'],
             'postal_code' => ['nullable', 'string', 'max:20'],
+            'starts_from' => ['nullable', 'date'],
+            'starts_before' => ['nullable', 'date', Rule::when($request->filled('starts_from'), 'after:starts_from')],
         ]);
         $hasCoordinates = isset($coordinates['latitude'], $coordinates['longitude']);
         $latitude = (float) ($coordinates['latitude'] ?? 0);
@@ -47,7 +50,7 @@ class SportMatchingController extends Controller
                     ->where('user_id', $request->user()->id)
                     ->limit(1),
             ])
-            ->where('starts_at', '>=', now())
+            ->startingBetween($coordinates)
             ->when($request->input('mode'), fn ($q, $value) => $q->where('mode', $value))
             ->when($request->integer('sport_id'), fn ($q, $value) => $q->where('sport_id', $value))
             ->when($request->input('location') ?: $request->input('city'), function ($q, $value) {
@@ -62,7 +65,7 @@ class SportMatchingController extends Controller
                 ->whereRaw($distance.' <= ?', [$latitude, $longitude, $latitude, (int) ($coordinates['radius_km'] ?? 25)])
                 ->orderByRaw($distance.' asc', [$latitude, $longitude, $latitude]))
             ->when($request->input('skill_level'), fn ($q, $value) => $q->whereIn('skill_level', [$value, 'all']))
-            ->where('status', $request->input('status', 'open'))
+            ->forListing($request->user()->id, $request->string('status')->toString())
             ->orderBy('starts_at')
             ->paginate(min(max($request->integer('per_page', 24), 1), 50))
             ->withQueryString();
@@ -72,7 +75,7 @@ class SportMatchingController extends Controller
             'sports' => Sport::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'slug']),
             'teams' => Team::query()->whereHas('users', fn ($q) => $q->where('users.id', $request->user()->id))
                 ->orderBy('name')->get(['id', 'name', 'sport_type']),
-            'filters' => $request->only(['mode', 'sport_id', 'location', 'city', 'postal_code', 'radius_km', 'latitude', 'longitude', 'skill_level', 'status', 'view']),
+            'filters' => $request->only(['mode', 'sport_id', 'location', 'city', 'postal_code', 'radius_km', 'latitude', 'longitude', 'skill_level', 'status', 'view', 'starts_from', 'starts_before']),
             'skillLevels' => SportMatching::SKILL_LEVELS,
         ]);
     }
@@ -124,7 +127,7 @@ class SportMatchingController extends Controller
     {
         $api->withdraw($request, $sportMatching);
 
-        return back()->with('success', __('sport_matching.flash.dismissed'));
+        return back()->with('success', __('sport_matching.flash.withdrawn'));
     }
 
     public function dismiss(Request $request, SportMatching $sportMatching, ApiSportMatchingController $api)

@@ -5,15 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
+import '../core/airmius_external_url.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../core/airmius_upload_retry_policy.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/saved_view_chip.dart';
+import '../widgets/search_session_route.dart';
 import 'file_operations_screen.dart';
 import 'file_preview_screen.dart';
 
@@ -27,7 +30,7 @@ typedef AirmiusFileUploadCallback =
       int? eventId,
     });
 
-class FileManagerScreen extends StatefulWidget {
+class FileManagerScreen extends StatelessWidget {
   const FileManagerScreen({
     super.key,
     this.initialScope = 'mine',
@@ -48,10 +51,36 @@ class FileManagerScreen extends StatefulWidget {
   final AirmiusFileUploadCallback? uploadFile;
 
   @override
-  State<FileManagerScreen> createState() => _FileManagerScreenState();
+  Widget build(BuildContext context) {
+    final services = AirmiusServicesScope.of(context);
+    return ListenableBuilder(
+      listenable: services.authState,
+      builder: (context, _) => _FileWorkspace(
+        key: ValueKey((
+          services,
+          services.authState.session,
+          initialScope,
+          initialClubId,
+          initialTeamId,
+          initialEventId,
+          initialSearch,
+        )),
+        screen: this,
+      ),
+    );
+  }
 }
 
-class _FileManagerScreenState extends State<FileManagerScreen> {
+class _FileWorkspace extends StatefulWidget {
+  const _FileWorkspace({required super.key, required this.screen});
+
+  final FileManagerScreen screen;
+
+  @override
+  State<_FileWorkspace> createState() => _FileManagerScreenState();
+}
+
+class _FileManagerScreenState extends State<_FileWorkspace> {
   String _scope = 'mine';
   int? _fixedClubId;
   int? _fixedTeamId;
@@ -63,6 +92,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   bool _loading = true;
   bool _runningAction = false;
   bool _loadedOnce = false;
+  int _loadVersion = 0;
   String? _error;
   String? _success;
   AirmiusFileWorkspace? _workspace;
@@ -87,6 +117,14 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
         'team',
       if (_fixedClubId != null || user?.clubs.isNotEmpty == true) 'club',
     ];
+  }
+
+  List<AirmiusNamedItem> get _workspaceOptions {
+    if (_scope == 'club') return _user?.clubs ?? const [];
+    if (_scope == 'team') {
+      return _workspace?.availableTeams ?? _user?.teams ?? const [];
+    }
+    return const [];
   }
 
   int? get _selectedTeamId {
@@ -121,11 +159,13 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   @override
   void initState() {
     super.initState();
-    _scope = widget.initialEventId == null ? widget.initialScope : 'event';
-    _fixedClubId = widget.initialClubId;
-    _fixedTeamId = widget.initialTeamId;
-    _fixedEventId = widget.initialEventId;
-    _search = widget.initialSearch;
+    _scope = widget.screen.initialEventId == null
+        ? widget.screen.initialScope
+        : 'event';
+    _fixedClubId = widget.screen.initialClubId;
+    _fixedTeamId = widget.screen.initialTeamId;
+    _fixedEventId = widget.screen.initialEventId;
+    _search = widget.screen.initialSearch;
     _searchController.text = _search;
   }
 
@@ -208,6 +248,10 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
       _search = view.configuration['query']?.toString() ?? '';
       _searchController.text = _search;
       _workspace = null;
+      _folderNameController.clear();
+      _showActions = false;
+      _success = null;
+      _folder = AirmiusScope.of(context).t('files.home');
     });
     _loadWorkspace(search: _search);
   }
@@ -237,6 +281,8 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
+    final options = _workspaceOptions;
+    final selected = _scope == 'team' ? _selectedTeamId : _selectedClubId;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -281,6 +327,27 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
                   values: _scopes,
                   onChanged: (value) => _changeScope(value),
                 ),
+                if (options.length > 1 &&
+                    options.any((item) => item.id == selected)) ...[
+                  const SizedBox(height: 10),
+                  _DestinationDropdown(
+                    key: ValueKey((_scope, selected)),
+                    label: t('files.scope.$_scope'),
+                    items: options,
+                    value: selected,
+                    onChanged: (id) {
+                      if (id == null || id == selected || _runningAction) {
+                        return;
+                      }
+                      if (_scope == 'team') {
+                        _fixedTeamId = id;
+                      } else {
+                        _fixedClubId = id;
+                      }
+                      _changeScope(_scope);
+                    },
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -310,10 +377,17 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
                     runSpacing: 8,
                     children: _savedViews
                         .map(
-                          (view) => InputChip(
-                            avatar: const Icon(Icons.star, size: 16),
-                            label: Text(view.name),
+                          (view) => SavedViewChip(
+                            view: view,
                             onPressed: () => _applyFileView(view),
+                            onRenamed: (changed) => setState(() {
+                              _savedViews = _savedViews
+                                  .map(
+                                    (item) =>
+                                        item.id == changed.id ? changed : item,
+                                  )
+                                  .toList();
+                            }),
                             onDeleted: () => _deleteFileView(view),
                           ),
                         )
@@ -341,9 +415,8 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
                       _workspace?.filesPagination.total ?? _activeFiles.length,
                   showFilters: _showFilters,
                   showActions: _showActions,
-                  canUpload: _workspace?.canUpload ?? _fixedEventId == null,
-                  canCreateFolder:
-                      _workspace?.canCreateFolder ?? _fixedEventId == null,
+                  canUpload: _workspace?.canUpload ?? false,
+                  canCreateFolder: _workspace?.canCreateFolder ?? false,
                   folderNameController: _folderNameController,
                   searchController: _searchController,
                   onToggleFilters: () => setState(() {
@@ -377,7 +450,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
                         isImage: file.isImage,
                         uploadedAt: file.uploadedAt,
                         accessRights: file.accessRights,
-                        onShare: () => _shareFile(file),
+                        onShare: file.canShare ? () => _shareFile(file) : null,
                       ),
                     ),
                   ),
@@ -407,6 +480,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   }
 
   Future<void> _loadWorkspace({String? search}) async {
+    final version = ++_loadVersion;
     final homeLabel = AirmiusScope.of(context).t('files.home');
     setState(() {
       _loading = true;
@@ -425,15 +499,17 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
             eventId: _selectedEventId,
             search: search,
           );
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _workspace = workspace;
         _folder = workspace.currentFolder?.name ?? homeLabel;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
+        _workspace = null;
+        _folder = homeLabel;
         _loading = false;
         _error = _messageFor(error);
       });
@@ -448,9 +524,19 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   };
 
   void _changeScope(String value) {
+    if (_runningAction) return;
+    if (value == 'team' &&
+        _fixedTeamId == null &&
+        _workspace?.availableTeams.isNotEmpty == true) {
+      _fixedTeamId = _workspace!.availableTeams.first.id;
+    }
     setState(() {
       _scope = value;
-      _folder = 'Hauptebene';
+      _folderNameController.clear();
+      _showActions = false;
+      _showFilters = false;
+      _success = null;
+      _folder = AirmiusScope.of(context).t('files.home');
       _folderId = null;
       _workspace = null;
       _search = '';
@@ -460,11 +546,13 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   }
 
   void _showFileInfo(_ManagedFile file) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _FileInfoSheet(file: file),
+    pushSearchRoute<void>(
+      context,
+      ModalBottomSheetRoute<void>(
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => _FileInfoSheet(file: file),
+      ),
     );
   }
 
@@ -496,10 +584,10 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   Future<void> _openUploadIntent() async {
     final t = AirmiusScope.of(context).t;
     final user = _user;
-    final destination = _fixedEventId != null
+    final destination = _scope == 'event' && _fixedEventId != null
         ? _UploadDestination(scope: 'event', eventId: _fixedEventId)
-        : _fixedTeamId != null
-        ? _UploadDestination(scope: 'team', teamId: _fixedTeamId)
+        : _scope == 'team' && _selectedTeamId != null
+        ? _UploadDestination(scope: 'team', teamId: _selectedTeamId)
         : await showModalBottomSheet<_UploadDestination>(
             context: context,
             isScrollControlled: true,
@@ -514,19 +602,26 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
           );
     if (destination == null || !mounted) return;
 
-    final file = widget.pickFile != null
-        ? await widget.pickFile!()
+    final file = widget.screen.pickFile != null
+        ? await widget.screen.pickFile!()
         : (await FilePicker.platform.pickFiles(withData: false))?.files.single;
-    if (file == null) return;
-    setState(() => _error = null);
+    if (file == null || !mounted) return;
+    setState(() {
+      _error = null;
+      _success = null;
+    });
+    if (file.size <= 0) {
+      setState(() => _error = t('files.emptyUpload'));
+      return;
+    }
     if (file.size > _maxUploadFileSizeBytes) {
       setState(() => _error = t('files.tooLarge'));
       return;
     }
 
     await _runAction(() async {
-      widget.uploadFile != null
-          ? await widget.uploadFile!(
+      widget.screen.uploadFile != null
+          ? await widget.screen.uploadFile!(
               file,
               scope: destination.apiScope,
               clubId: destination.clubId,
@@ -758,6 +853,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   }
 
   Future<void> _shareFile(_ManagedFile file) async {
+    if (!mounted || !file.canShare || _runningAction) return;
     final t = AirmiusScope.of(context).t;
     if (file.id == null) {
       _showMessage(t('files.shareUnavailable'));
@@ -786,31 +882,82 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   }
 
   Future<void> _createPublicShare(_ManagedFile file) async {
+    if (!mounted || !file.canShare || _runningAction) return;
     final t = AirmiusScope.of(context).t;
     if (file.id == null) {
       _showMessage(t('files.shareUnavailable'));
       return;
     }
 
-    try {
-      await _runAction(() async {
-        final share = await AirmiusServicesScope.of(
-          context,
-        ).repositories.files.createPublicFileShare(file.id!);
+    final services = AirmiusServicesScope.of(context);
+    final session = services.authState.session;
+    final version = _loadVersion;
+    bool current() =>
+        mounted &&
+        identical(services.authState.session, session) &&
+        version == _loadVersion;
+    await _runAction(() async {
+      try {
+        final share = await services.repositories.files.createPublicFileShare(
+          file.id!,
+        );
         final url = '${share['url'] ?? ''}'.trim();
-        if (url.isEmpty) {
-          throw StateError('Missing public share url.');
+        final base = Uri.parse(services.environment.apiBaseUrl);
+        final uri = safeExternalHttpUrl(url, httpsOnly: base.scheme == 'https');
+        if (uri == null ||
+            uri.origin != base.origin ||
+            (share['file_id'] != null && share['file_id'] != file.id)) {
+          throw StateError('Invalid public share response.');
         }
-        await Clipboard.setData(ClipboardData(text: url));
-        _success = t('files.publicShareCopied');
-        await _loadWorkspace();
-      });
-    } catch (error) {
-      if (mounted) setState(() => _error = _messageFor(error));
-    }
+        if (!mounted ||
+            !current() ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        try {
+          await Clipboard.setData(ClipboardData(text: url));
+          _success = t('files.publicShareCopied');
+        } catch (_) {
+          if (!mounted ||
+              !current() ||
+              ModalRoute.of(context)?.isCurrent != true) {
+            return;
+          }
+          await pushSearchRoute<void>(
+            context,
+            DialogRoute<void>(
+              context: context,
+              builder: (dialog) => AlertDialog(
+                scrollable: true,
+                title: Text(t('files.publicLink')),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(t('files.copyManually')),
+                      const SizedBox(height: 12),
+                      SelectableText(url, textDirection: TextDirection.ltr),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog),
+                    child: Text(t('common.close')),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+      } finally {
+        if (current()) await _loadWorkspace(search: _search);
+      }
+    });
   }
 
   Future<void> _revokePublicShares(_ManagedFile file) async {
+    if (!mounted || !file.canShare || _runningAction) return;
     final t = AirmiusScope.of(context).t;
     if (file.id == null) {
       _showMessage(t('files.shareUnavailable'));
@@ -819,11 +966,20 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
 
     try {
       await _runAction(() async {
-        await AirmiusServicesScope.of(
-          context,
-        ).repositories.files.revokePublicFileShares(file.id!);
-        _success = t('files.publicShareRevoked');
-        await _loadWorkspace();
+        final services = AirmiusServicesScope.of(context);
+        final session = services.authState.session;
+        try {
+          final result = await services.repositories.files
+              .revokePublicFileShares(file.id!);
+          if (result['revoked'] != true || result['file_id'] != file.id) {
+            throw StateError('Unconfirmed revocation.');
+          }
+          _success = t('files.publicShareRevoked');
+        } finally {
+          if (mounted && identical(session, services.authState.session)) {
+            await _loadWorkspace(search: _search);
+          }
+        }
       });
     } catch (error) {
       if (mounted) setState(() => _error = _messageFor(error));
@@ -854,40 +1010,43 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
   }
 
   Future<void> _openSharePicker() async {
-    final files = _activeFiles;
+    final files = _activeFiles.where((file) => file.canShare).toList();
     final t = AirmiusScope.of(context).t;
     if (files.isEmpty) {
       _showMessage(t('files.selectFileToShare'));
       return;
     }
 
-    final selected = await showModalBottomSheet<_ManagedFile>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: ListView.separated(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-            itemCount: files.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 6),
-            itemBuilder: (_, index) {
-              final file = files[index];
-              return ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: airmiusBorderColor(context)),
-                ),
-                leading: Icon(file.icon, color: airmiusAccentColor(context)),
-                title: Text(file.title),
-                subtitle: Text(file.meta),
-                trailing: const Icon(Icons.link_outlined),
-                onTap: () => Navigator.pop(sheetContext, file),
-              );
-            },
-          ),
-        );
-      },
+    final selected = await pushSearchRoute<_ManagedFile>(
+      context,
+      ModalBottomSheetRoute<_ManagedFile>(
+        isScrollControlled: false,
+        showDragHandle: true,
+        builder: (sheetContext) {
+          return SafeArea(
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+              itemCount: files.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 6),
+              itemBuilder: (_, index) {
+                final file = files[index];
+                return ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: airmiusBorderColor(context)),
+                  ),
+                  leading: Icon(file.icon, color: airmiusAccentColor(context)),
+                  title: Text(file.title),
+                  subtitle: Text(file.meta),
+                  trailing: const Icon(Icons.link_outlined),
+                  onTap: () => Navigator.pop(sheetContext, file),
+                );
+              },
+            ),
+          );
+        },
+      ),
     );
     if (selected != null && mounted) await _shareFile(selected);
   }
@@ -927,53 +1086,56 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
     required bool folder,
   }) {
     final t = AirmiusScope.of(context).t;
-    return showDialog<_ShareFriend>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: airmiusSurfaceColor(dialogContext),
-        title: Text(
-          t(folder ? 'files.shareFolderTitle' : 'files.shareFileTitle'),
-          style: TextStyle(
-            color: airmiusTextColor(dialogContext),
-            fontWeight: FontWeight.w900,
+    return pushSearchRoute<_ShareFriend>(
+      context,
+      DialogRoute<_ShareFriend>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: airmiusSurfaceColor(dialogContext),
+          title: Text(
+            t(folder ? 'files.shareFolderTitle' : 'files.shareFileTitle'),
+            style: TextStyle(
+              color: airmiusTextColor(dialogContext),
+              fontWeight: FontWeight.w900,
+            ),
           ),
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.separated(
-            shrinkWrap: true,
-            itemCount: friends.length,
-            separatorBuilder: (_, _) =>
-                Divider(color: airmiusBorderColor(dialogContext), height: 1),
-            itemBuilder: (_, index) {
-              final friend = friends[index];
-              return ListTile(
-                minVerticalPadding: 10,
-                leading: CircleAvatar(
-                  backgroundColor: airmiusAccentColor(dialogContext),
-                  foregroundColor: Theme.of(
-                    dialogContext,
-                  ).colorScheme.onPrimary,
-                  child: Text(friend.name.characters.first.toUpperCase()),
-                ),
-                title: Text(
-                  friend.name,
-                  style: TextStyle(
-                    color: airmiusTextColor(dialogContext),
-                    fontWeight: FontWeight.w800,
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: friends.length,
+              separatorBuilder: (_, _) =>
+                  Divider(color: airmiusBorderColor(dialogContext), height: 1),
+              itemBuilder: (_, index) {
+                final friend = friends[index];
+                return ListTile(
+                  minVerticalPadding: 10,
+                  leading: CircleAvatar(
+                    backgroundColor: airmiusAccentColor(dialogContext),
+                    foregroundColor: Theme.of(
+                      dialogContext,
+                    ).colorScheme.onPrimary,
+                    child: Text(friend.name.characters.first.toUpperCase()),
                   ),
-                ),
-                onTap: () => Navigator.pop(dialogContext, friend),
-              );
-            },
+                  title: Text(
+                    friend.name,
+                    style: TextStyle(
+                      color: airmiusTextColor(dialogContext),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(dialogContext, friend),
+                );
+              },
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(t('files.cancel')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(t('files.cancel')),
-          ),
-        ],
       ),
     );
   }
@@ -1831,7 +1993,11 @@ PopupMenuItem<String> _fileMenuItem({
   return PopupMenuItem<String>(
     value: value,
     child: Row(
-      children: [Icon(icon, size: 20), const SizedBox(width: 10), Text(label)],
+      children: [
+        Icon(icon, size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(label)),
+      ],
     ),
   );
 }
@@ -2526,6 +2692,7 @@ class _UploadDestinationSheetState extends State<_UploadDestinationSheet> {
 
 class _DestinationDropdown extends StatelessWidget {
   const _DestinationDropdown({
+    super.key,
     required this.label,
     required this.value,
     required this.items,
@@ -2540,6 +2707,7 @@ class _DestinationDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<int>(
+      isExpanded: true,
       initialValue: value,
       decoration: InputDecoration(
         labelText: label,
@@ -2553,8 +2721,16 @@ class _DestinationDropdown extends StatelessWidget {
       dropdownColor: airmiusSurfaceColor(context),
       items: items
           .map(
-            (item) =>
-                DropdownMenuItem<int>(value: item.id, child: Text(item.name)),
+            (item) => DropdownMenuItem<int>(
+              value: item.id,
+              child: Text(
+                item.subtitle?.isNotEmpty == true
+                    ? '${item.name} · ${item.subtitle}'
+                    : item.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           )
           .toList(),
       onChanged: onChanged,

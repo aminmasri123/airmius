@@ -70,10 +70,15 @@ class EventAttendance
         self::assertRowsBelongToEvent($event, $rows);
 
         DB::transaction(function () use ($event, $rows, $responseMode, $actor, $reasonCode): void {
+            $locked = Event::query()->lockForUpdate()->findOrFail($event->id);
+            if ($locked->status === 'cancelled') {
+                throw ValidationException::withMessages(['attendance' => __('server.events.already_cancelled')]);
+            }
+
             collect($rows)
-                ->map(fn ($row) => self::normalizeRow($row))
                 ->unique('user_id')
-                ->each(function ($row) use ($event, $responseMode, $actor, $reasonCode): void {
+                ->each(function ($input) use ($event, $responseMode, $actor, $reasonCode): void {
+                    $row = self::normalizeRow($input);
                     $participant = EventParticipant::query()
                         ->where('event_id', $event->id)
                         ->where('user_id', $row['user_id'])
@@ -90,6 +95,15 @@ class EventAttendance
                         'response_mode' => $responseMode,
                         'responded_at' => now(),
                     ];
+
+                    if ($participant) {
+                        // Recording attendance does not erase the athlete's original reply.
+                        foreach (['rsvp_status', 'response_reason', 'absence_reason'] as $field) {
+                            if (! array_key_exists($field, $input) && ! ($field === 'rsvp_status' && isset($input['status']))) {
+                                unset($values[$field]);
+                            }
+                        }
+                    }
 
                     if ($row['attendance_was_explicit']) {
                         $values['eligible_at'] = $participant?->eligible_at ?: now();

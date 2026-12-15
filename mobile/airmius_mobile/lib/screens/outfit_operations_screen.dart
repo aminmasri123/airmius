@@ -1,11 +1,52 @@
 import 'package:flutter/material.dart';
 import '../widgets/airmius_form.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../widgets/airmius_widgets.dart';
+
+const _outfitLabels = <String, List<String>>{
+  'customerNote': [
+    'Antwort an die Kundschaft',
+    'Customer-visible reply',
+    'Réponse visible par le client',
+    'ردّ مرئي للعميل',
+  ],
+  'search': [
+    'Pläne durchsuchen',
+    'Search plans',
+    'Rechercher une offre',
+    'البحث في الخطط',
+  ],
+  'sponsor': [
+    'Sponsor auswählen',
+    'Choose sponsor',
+    'Choisir un sponsor',
+    'اختيار الراعي',
+  ],
+  'clear': [
+    'Sponsor entfernen',
+    'Remove sponsor',
+    'Retirer le sponsor',
+    'إزالة الراعي',
+  ],
+  'sport': [
+    'Sportart hinzufügen',
+    'Add sport',
+    'Ajouter un sport',
+    'إضافة رياضة',
+  ],
+  'legacy': [
+    'Nicht im aktiven Katalog',
+    'Not in the active catalog',
+    'Hors du catalogue actif',
+    'ليست في القائمة النشطة',
+  ],
+  'more': ['Mehr anzeigen', 'Show more', 'Afficher plus', 'عرض المزيد'],
+  'none': ['Keine Treffer', 'No matches', 'Aucun résultat', 'لا نتائج'],
+};
 
 class OutfitOperationsScreen extends StatefulWidget {
   const OutfitOperationsScreen({super.key});
@@ -17,7 +58,14 @@ class OutfitOperationsScreen extends StatefulWidget {
 class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
   Future<AirmiusJson>? _future;
   String _section = 'subscriptions';
+  int _subscriptionsPage = 1;
+  int _deliveriesPage = 1;
   bool _busy = false;
+  String _planSearch = '';
+  int _planLimit = 25;
+
+  String _label(String key) =>
+      _outfitLabels[key]![AirmiusScope.of(context).language.index];
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -29,13 +77,55 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _future ??= _client.adminOutfitDashboard();
+    _future ??= _load();
   }
+
+  Future<AirmiusJson> _load() => _client.adminOutfitDashboard(
+    subscriptionsPage: _subscriptionsPage,
+    deliveriesPage: _deliveriesPage,
+  );
 
   void _reload() {
     setState(() {
-      _future = _client.adminOutfitDashboard();
+      _future = _load();
     });
+  }
+
+  Widget _paging(AirmiusJson data) {
+    final pages = _map(data['pagination']);
+    final current = _int(_map(pages[_section])['current_page']);
+    final last = _int(_map(pages[_section])['last_page']);
+    if (current < 1 || last <= 1) return const SizedBox.shrink();
+    void move(int delta) {
+      if (_section == 'subscriptions') {
+        _subscriptionsPage = current + delta;
+      } else {
+        _deliveriesPage = current + delta;
+      }
+      _reload();
+    }
+
+    final labels = MaterialLocalizations.of(context);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        IconButton(
+          tooltip: labels.previousPageTooltip,
+          onPressed: _busy || current <= 1 ? null : () => move(-1),
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Text('$current / $last', textDirection: TextDirection.ltr),
+        ),
+        IconButton(
+          tooltip: labels.nextPageTooltip,
+          onPressed: _busy || current >= last ? null : () => move(1),
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
+    );
   }
 
   Future<void> _run(
@@ -104,6 +194,7 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
                 _hero(data),
                 const SizedBox(height: 14),
                 _sectionPicker(),
+                _paging(data),
                 if (_busy) ...[
                   const SizedBox(height: 10),
                   const LinearProgressIndicator(minHeight: 3),
@@ -196,7 +287,7 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
   Widget _content(AirmiusJson data) {
     return switch (_section) {
       'deliveries' => _deliveries(_list(data['deliveries'])),
-      'plans' => _plans(_list(data['plans'])),
+      'plans' => _plans(data),
       'visuals' => _visuals(_map(data['visuals'])),
       _ => _subscriptions(_list(data['subscriptions'])),
     };
@@ -348,41 +439,73 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
     );
   }
 
-  Widget _plans(List<dynamic> values) {
+  Widget _plans(AirmiusJson data) {
+    final search = _planSearch.toLowerCase().trim();
+    final values = _list(data['plans'])
+        .map(_map)
+        .where(
+          (plan) =>
+              search.isEmpty ||
+              [
+                plan['name'],
+                plan['id'],
+                _map(plan['sponsor'])['name'],
+                ..._list(plan['sports']),
+              ].any(
+                (value) =>
+                    value != null &&
+                    value.toString().toLowerCase().contains(search),
+              ),
+        )
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: FilledButton.icon(
-            onPressed: _busy ? null : () => _editPlan(null),
+            onPressed: _busy ? null : () => _editPlan(null, data),
             icon: const Icon(Icons.add_outlined),
             label: Text(t('outfitAdmin.addPlan')),
           ),
         ),
         const SizedBox(height: 12),
+        TextFormField(
+          key: const ValueKey('outfit-plan-search'),
+          initialValue: _planSearch,
+          decoration: InputDecoration(
+            labelText: _label('search'),
+            prefixIcon: const Icon(Icons.search),
+          ),
+          onChanged: (value) => setState(() {
+            _planSearch = value;
+            _planLimit = 25;
+          }),
+        ),
+        const SizedBox(height: 12),
         if (values.isEmpty)
           EmptyPanel(t('outfitAdmin.noPlans'))
         else
-          ...values.map((raw) {
-            final item = _map(raw);
+          ...values.take(_planLimit).map((item) {
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _AdminCard(
                 icon: Icons.inventory_2_outlined,
-                title: '${item['name'] ?? '—'}',
+                title: '${item['name'] ?? '—'} · #${item['id']}',
                 status: item['is_active'] == true
                     ? t('outfitAdmin.active')
                     : t('outfitAdmin.inactive'),
                 body:
                     '${_money(item, centsKey: 'effective_monthly_price_cents')} · '
                     '${_int(item['items_per_box'])} ${t('outfitAdmin.itemsPerBox')}\n'
-                    '${item['description'] ?? t('outfitAdmin.noDescription')}',
+                    '${item['description'] ?? t('outfitAdmin.noDescription')}'
+                    '${item['sponsor_id'] == null ? '' : '\n${_map(item['sponsor'])['name'] ?? _label('sponsor')} · #${item['sponsor_id']}'}'
+                    '${_list(item['sports']).isEmpty ? '' : '\n${_list(item['sports']).join(', ')}'}',
                 actions: [
                   _Action(
                     label: t('common.edit'),
                     icon: Icons.edit_outlined,
-                    onTap: () => _editPlan(item),
+                    onTap: () => _editPlan(item, data),
                   ),
                   _Action(
                     label: t('common.delete'),
@@ -394,6 +517,11 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
               ),
             );
           }),
+        if (values.length > _planLimit)
+          OutlinedButton(
+            onPressed: () => setState(() => _planLimit += 25),
+            child: Text("${_label('more')} · $_planLimit / ${values.length}"),
+          ),
       ],
     );
   }
@@ -584,8 +712,8 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
     dangerous: true,
   );
 
-  Future<void> _editPlan(AirmiusJson? item) async {
-    final result = await _planForm(item ?? {});
+  Future<void> _editPlan(AirmiusJson? item, AirmiusJson data) async {
+    final result = await _planForm(item ?? {}, data);
     if (result == null) return;
     await _run(
       () => item == null
@@ -658,11 +786,9 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
     required String title,
     required List<_Field> fields,
     bool dangerous = false,
+    Widget? choices,
   }) async {
-    final controllers = {
-      for (final field in fields)
-        field.key: TextEditingController(text: field.value),
-    };
+    final values = {for (final field in fields) field.key: field.value};
     final formKey = GlobalKey<FormState>();
     final result = await showModalBottomSheet<AirmiusJson>(
       context: context,
@@ -689,9 +815,11 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 14),
+                ?choices,
                 for (final field in fields) ...[
                   TextFormField(
-                    controller: controllers[field.key],
+                    initialValue: field.value,
+                    onChanged: (value) => values[field.key] = value,
                     maxLines: field.lines,
                     decoration: InputDecoration(labelText: field.label),
                     validator: field.required
@@ -712,7 +840,7 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
                     if (formKey.currentState?.validate() != true) return;
                     Navigator.pop(sheetContext, {
                       for (final field in fields)
-                        field.key: controllers[field.key]!.text.trim(),
+                        field.key: values[field.key]!.trim(),
                     });
                   },
                   child: Padding(
@@ -726,9 +854,6 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
         ),
       ),
     );
-    for (final controller in controllers.values) {
-      controller.dispose();
-    }
     return result;
   }
 
@@ -797,7 +922,7 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
       fields: [
         _Field(
           'issue_admin_note',
-          t('outfitAdmin.adminNote'),
+          _label('customerNote'),
           '${issue['admin_note'] ?? ''}',
           lines: 4,
         ),
@@ -823,10 +948,7 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
     required List<String> options,
     required List<_Field> fields,
   }) async {
-    final controllers = {
-      for (final field in fields)
-        field.key: TextEditingController(text: field.value),
-    };
+    final values = {for (final field in fields) field.key: field.value};
     var selected = options.contains(selectValue) ? selectValue : options.first;
     final result = await showModalBottomSheet<AirmiusJson>(
       context: context,
@@ -853,6 +975,8 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  itemHeight: null,
                   initialValue: selected,
                   decoration: InputDecoration(labelText: selectLabel),
                   items: options
@@ -868,8 +992,9 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
                 ),
                 const SizedBox(height: 12),
                 for (final field in fields) ...[
-                  TextField(
-                    controller: controllers[field.key],
+                  TextFormField(
+                    initialValue: field.value,
+                    onChanged: (value) => values[field.key] = value,
                     maxLines: field.lines,
                     decoration: InputDecoration(labelText: field.label),
                   ),
@@ -879,7 +1004,7 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
                   onPressed: () => Navigator.pop(sheetContext, {
                     selectKey: selected,
                     for (final field in fields)
-                      field.key: controllers[field.key]!.text.trim(),
+                      field.key: values[field.key]!.trim(),
                   }),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -892,17 +1017,184 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
         ),
       ),
     );
-    for (final controller in controllers.values) {
-      controller.dispose();
-    }
     return result;
   }
 
-  Future<AirmiusJson?> _planForm(AirmiusJson item) async {
+  Future<AirmiusJson?> _choose(
+    BuildContext parent,
+    List<AirmiusJson> options,
+    bool sport,
+  ) {
+    var query = '';
+    return showModalBottomSheet<AirmiusJson>(
+      context: parent,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          MediaQuery.viewInsetsOf(context).bottom + 8,
+        ),
+        child: FractionallySizedBox(
+          heightFactor: 0.8,
+          child: StatefulBuilder(
+            builder: (context, update) {
+              final matches = options
+                  .where(
+                    (option) =>
+                        [
+                          option['id'],
+                          option['name'],
+                          option['slug'],
+                          option['category'],
+                        ].any(
+                          (value) =>
+                              value != null &&
+                              value.toString().toLowerCase().contains(query),
+                        ),
+                  )
+                  .toList();
+              return Column(
+                children: [
+                  TextField(
+                    key: const ValueKey('outfit-choice-search'),
+                    decoration: InputDecoration(
+                      labelText: _label(sport ? 'sport' : 'sponsor'),
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                    onChanged: (value) =>
+                        update(() => query = value.toLowerCase().trim()),
+                  ),
+                  Expanded(
+                    child: matches.isEmpty
+                        ? Center(child: Text(_label('none')))
+                        : ListView.builder(
+                            itemCount: matches.length,
+                            itemBuilder: (_, index) {
+                              final row = matches[index];
+                              return ListTile(
+                                key: ValueKey("outfit-choice-${row['id']}"),
+                                title: Text(row['name']),
+                                subtitle: Text(
+                                  [
+                                    if (sport && row['slug'] != null)
+                                      row['slug'],
+                                    "#${row['id']}",
+                                  ].join(' · '),
+                                ),
+                                onTap: () => Navigator.pop(context, row),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<AirmiusJson?> _planForm(AirmiusJson item, AirmiusJson data) async {
+    final sponsors = _list(data['sponsors']).map(_map).toList();
+    final sports = _list(data['sports']).map(_map).toList();
+    int? sponsorId = item['sponsor_id'] == null
+        ? null
+        : _int(item['sponsor_id']);
+    final selected = _list(
+      item['sports'],
+    ).map((sport) => sport.toString()).toSet();
+    AirmiusJson? sportFor(String value) => sports
+        .where(
+          (sport) => [
+            sport['slug'],
+            sport['name'],
+            sport['id'].toString(),
+          ].contains(value),
+        )
+        .firstOrNull;
     final result = await _textForm(
       title: item.isEmpty
           ? t('outfitAdmin.addPlan')
           : t('outfitAdmin.editPlan'),
+      choices: StatefulBuilder(
+        builder: (context, update) {
+          final sponsor = sponsors
+              .where((row) => row['id'] == sponsorId)
+              .firstOrNull;
+          final selectedIds = selected
+              .map((value) => sportFor(value)?['id'])
+              .toSet();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('outfit-sponsor'),
+                icon: const Icon(Icons.business_outlined),
+                label: Text(
+                  sponsorId == null
+                      ? _label('sponsor')
+                      : "${sponsor?['name'] ?? _map(item['sponsor'])['name'] ?? _label('sponsor')} · #$sponsorId",
+                ),
+                onPressed: () async {
+                  final result = await _choose(context, sponsors, false);
+                  if (result != null && context.mounted) {
+                    update(() => sponsorId = _int(result['id']));
+                  }
+                },
+              ),
+              if (sponsorId != null)
+                TextButton(
+                  key: const ValueKey('outfit-clear-sponsor'),
+                  onPressed: () => update(() => sponsorId = null),
+                  child: Text(_label('clear')),
+                ),
+              for (final value in selected)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sportFor(value)?['name'] ??
+                            "$value · ${_label('legacy')}",
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey('outfit-remove-$value'),
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).deleteButtonTooltip,
+                      icon: const Icon(Icons.close),
+                      onPressed: () => update(() => selected.remove(value)),
+                    ),
+                  ],
+                ),
+              OutlinedButton.icon(
+                key: const ValueKey('outfit-sport'),
+                icon: const Icon(Icons.add),
+                label: Text(_label('sport')),
+                onPressed: () async {
+                  final result = await _choose(
+                    context,
+                    sports
+                        .where((row) => !selectedIds.contains(row['id']))
+                        .toList(),
+                    true,
+                  );
+                  if (result != null && context.mounted) {
+                    update(
+                      () => selected.add(result['slug'] ?? result['name']),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+          );
+        },
+      ),
       fields: [
         _Field(
           'name',
@@ -956,11 +1248,6 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
           _list(item['sizes']).join(', '),
         ),
         _Field(
-          'sports_text',
-          t('outfitAdmin.sports'),
-          _list(item['sports']).join(', '),
-        ),
-        _Field(
           'contract_title',
           t('outfitAdmin.contractTitle'),
           '${item['contract_title'] ?? ''}',
@@ -995,7 +1282,7 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
     );
     if (result == null) return null;
     return {
-      'sponsor_id': item['sponsor_id'],
+      'sponsor_id': sponsorId,
       'name': result['name'],
       'description': result['description'],
       'contract_title': result['contract_title'],
@@ -1012,7 +1299,7 @@ class _OutfitOperationsScreenState extends State<OutfitOperationsScreen> {
       'currency': '${result['currency']}'.toUpperCase(),
       'target_gender': result['target_gender'],
       'sizes': _csv('${result['sizes_text']}'),
-      'sports': _csv('${result['sports_text']}'),
+      'sports': selected.toList(),
       'items_per_box': _parsedInt(result['items_per_box'], fallback: 1),
       'branding_type': result['branding_type'],
       'sort_order': _parsedInt(result['sort_order']),

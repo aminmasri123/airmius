@@ -338,6 +338,39 @@ class Event extends Model
         return $this->club ?: $this->team?->club;
     }
 
+    public function scopeForEventPeriod(Builder $query, ?string $period, \DateTimeInterface $today): Builder
+    {
+        return match ($period) {
+            'upcoming' => $query->where(fn (Builder $q) => $q
+                ->where('start_time', '>=', $today)->orWhere('end_time', '>', $today)),
+            'past' => $query->where('start_time', '<', $today)->where(fn (Builder $q) => $q
+                ->whereNull('end_time')->orWhere('end_time', '<=', $today)),
+            default => $query,
+        };
+    }
+
+    public function scopeInCalendarWindow(Builder $query, \DateTimeInterface $start, \DateTimeInterface $end): Builder
+    {
+        return $query->where('start_time', '<=', $end)
+            ->where(fn (Builder $q) => $q->where('start_time', '>=', $start)->orWhere('end_time', '>', $start));
+    }
+
+    public function scopeWithVisibleChat(Builder $query, User $user): Builder
+    {
+        return $query->addSelect([
+            'visible_chat_id' => Conversation::query()->select('conversations.id')
+                ->visibleToUser($user->id)
+                ->where(function (Builder $chat) {
+                    $chat->whereColumn('conversations.id', 'events.conversation_id')
+                        ->orWhere(function (Builder $team) {
+                            $team->whereNull('events.conversation_id')
+                                ->where('conversations.type', 'team')
+                                ->whereColumn('conversations.team_id', 'events.team_id');
+                        });
+                })->orderBy('conversations.id')->limit(1),
+        ]);
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         if (ClubWorkspaceAccess::isScoped($user)) {
@@ -360,14 +393,19 @@ class Event extends Model
                 ->orWhere(function (Builder $organizationQuery) use ($user) {
                     $organizationQuery
                         ->where('visibility', 'organization')
-                        ->whereHas('club.users', fn (Builder $clubUsers) => $clubUsers->where('users.id', $user->id));
+                        ->whereHas('club.users', fn (Builder $clubUsers) => $clubUsers
+                            ->where('users.id', $user->id)
+                            ->where('club_user.membership_status', 'active'));
                 })
                 ->orWhere(function (Builder $teamQuery) use ($user) {
                     $teamQuery
                         ->where('visibility', 'private')
-                        ->whereHas('team.users', fn (Builder $teamUsers) => $teamUsers->where('users.id', $user->id));
-                })
-                ->orWhereHas('participants', fn (Builder $participants) => $participants->where('users.id', $user->id));
+                        ->where(function (Builder $audience) use ($user) {
+                            $audience->whereHas('team', fn (Builder $team) => $team->visibleTo($user)
+                                ->whereHas('users', fn (Builder $teamUsers) => $teamUsers->where('users.id', $user->id)))
+                                ->orWhereHas('participants', fn (Builder $participants) => $participants->where('users.id', $user->id));
+                        });
+                });
         });
     }
 }

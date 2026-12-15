@@ -48,6 +48,8 @@ class _ClubMembershipProspectsScreenState
   Future<AirmiusPage<AirmiusClubMembershipProspect>>? _future;
   String? _statusFilter;
   bool _mutating = false;
+  int _clubRevision = 0;
+  int _loadRevision = 0;
 
   String t(String key) => AirmiusScope.of(context).t(key);
 
@@ -57,21 +59,32 @@ class _ClubMembershipProspectsScreenState
     _future ??= _load();
   }
 
+  @override
+  void didUpdateWidget(ClubMembershipProspectsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clubId == widget.clubId) return;
+    _clubRevision++;
+    _mutating = false;
+    _statusFilter = null;
+    _future = _load();
+  }
+
   Future<AirmiusPage<AirmiusClubMembershipProspect>> _load() async {
+    final revision = ++_loadRevision;
+    final clubId = widget.clubId;
+    final status = _statusFilter;
     final repository = AirmiusServicesScope.of(
       context,
     ).repositories.memberships;
-    final first = await repository.clubProspects(
-      widget.clubId,
-      status: _statusFilter,
-    );
+    final first = await repository.clubProspects(clubId, status: status);
     if (first.lastPage <= 1) return first;
     final items = [...first.items];
     for (var page = 2; page <= first.lastPage; page += 1) {
+      if (!mounted || revision != _loadRevision) return first;
       final next = await repository.clubProspects(
-        widget.clubId,
+        clubId,
         page: page,
-        status: _statusFilter,
+        status: status,
       );
       items.addAll(next.items);
     }
@@ -82,7 +95,9 @@ class _ClubMembershipProspectsScreenState
     );
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   String _statusLabel(String status) => t('membership.prospect.status.$status');
 
@@ -124,6 +139,7 @@ class _ClubMembershipProspectsScreenState
           children: [
             AirmiusPanel(
               child: DropdownButtonFormField<String>(
+                key: ValueKey(widget.clubId),
                 initialValue: _statusFilter ?? 'all',
                 decoration: InputDecoration(
                   labelText: t('membership.prospect.filter'),
@@ -229,6 +245,7 @@ class _ClubMembershipProspectsScreenState
   }
 
   Future<void> _edit([AirmiusClubMembershipProspect? prospect]) async {
+    final revision = _clubRevision;
     final name = TextEditingController(text: prospect?.name ?? '');
     final email = TextEditingController(text: prospect?.email ?? '');
     final phone = TextEditingController(text: prospect?.phone ?? '');
@@ -461,7 +478,7 @@ class _ClubMembershipProspectsScreenState
     phone.dispose();
     source.dispose();
     notes.dispose();
-    if (payload == null || !mounted) return;
+    if (payload == null || !mounted || revision != _clubRevision) return;
     await _save(prospect, payload);
   }
 
@@ -491,6 +508,7 @@ class _ClubMembershipProspectsScreenState
     AirmiusClubMembershipProspect? prospect,
     JsonMap payload,
   ) async {
+    final revision = _clubRevision;
     setState(() => _mutating = true);
     try {
       final repository = AirmiusServicesScope.of(
@@ -505,7 +523,7 @@ class _ClubMembershipProspectsScreenState
           payload,
         );
       }
-      if (!mounted) return;
+      if (!mounted || revision != _clubRevision) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(t('membership.prospect.saved'))));
@@ -514,11 +532,12 @@ class _ClubMembershipProspectsScreenState
         _future = _load();
       });
     } catch (error) {
-      _showError(error);
+      if (revision == _clubRevision) _showError(error);
     }
   }
 
   Future<void> _archive(AirmiusClubMembershipProspect prospect) async {
+    final revision = _clubRevision;
     final confirmed = await confirmDanger(
       context,
       t('membership.prospect.archiveTitle'),
@@ -527,12 +546,12 @@ class _ClubMembershipProspectsScreenState
       ).replaceFirst('{name}', prospect.name),
       t('membership.prospect.archive'),
     );
-    if (!confirmed || !mounted) return;
+    if (!confirmed || !mounted || revision != _clubRevision) return;
     setState(() => _mutating = true);
     try {
       await AirmiusServicesScope.of(context).repositories.memberships
           .archiveClubProspect(widget.clubId, prospect.id);
-      if (!mounted) return;
+      if (!mounted || revision != _clubRevision) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t('membership.prospect.archived'))),
       );
@@ -541,7 +560,7 @@ class _ClubMembershipProspectsScreenState
         _future = _load();
       });
     } catch (error) {
-      _showError(error);
+      if (revision == _clubRevision) _showError(error);
     }
   }
 

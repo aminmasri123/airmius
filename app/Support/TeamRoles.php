@@ -2,6 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\Team;
+use App\Models\User;
+use App\Support\Performance\ResourceReadCache;
+
 class TeamRoles
 {
     public const COACH = 'Coach';
@@ -65,6 +69,21 @@ class TeamRoles
             'is_lead_role' => false,
         ],
     ];
+
+    public static function hasAnyRole(Team $team, User $user, array $roles): bool
+    {
+        if (! request()->attributes->has(ResourceReadCache::class)) {
+            return $team->users()->whereKey($user->id)->wherePivotIn('role', $roles)->exists();
+        }
+
+        $ids = ResourceReadCache::remember(
+            'team-role-ids:'.$team->club_id.':'.$user->id.':'.json_encode($roles),
+            fn () => $user->teams()->where('teams.club_id', $team->club_id)
+                ->wherePivotIn('role', $roles)->pluck('teams.id')->all(),
+        );
+
+        return in_array($team->id, $ids, true);
+    }
 
     public static function all(): array
     {

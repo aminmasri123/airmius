@@ -7,12 +7,42 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class MobileLearningQualityReviewApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_my_courses_exposes_review_only_to_reviewers_and_loses_access_after_role_removal(): void
+    {
+        $author = User::factory()->create();
+        $reviewer = $this->reviewer();
+        $course = $this->course($author);
+        $page = route('auth.learning.my-courses.index');
+        $endpoint = "/admin/learning/courses/{$course->id}/quality";
+        $this->actingAs($author)->get($page)->assertOk()->assertInertia(fn (Assert $view) => $view
+            ->where('canReviewQuality', false));
+        $this->actingAs($reviewer)->get($page)->assertOk()->assertInertia(fn (Assert $view) => $view
+            ->where('canReviewQuality', true));
+        $this->putJson($endpoint, [
+            'quality_status' => 'changes_requested', 'quality_note' => 'Bitte prüfen', 'featured' => true,
+        ])->assertOk()->assertJsonPath('data.reviewed_by', $reviewer->id);
+        $this->getJson('/api/v1/admin/learning/courses?q=Private')
+            ->assertOk()->assertJsonPath('data.0.quality_status', 'changes_requested')
+            ->assertJsonPath('data.0.quality_note', 'Bitte prüfen')
+            ->assertJsonPath('data.0.status', 'draft');
+        $reviewer->removeRole('course_quality_reviewer');
+        $this->actingAs($reviewer->fresh())->get($page)->assertInertia(fn (Assert $view) => $view
+            ->where('canReviewQuality', false));
+        $this->getJson('/api/v1/admin/learning/courses')->assertForbidden();
+        foreach ([$endpoint, '/api/v1'.$endpoint] as $path) {
+            $this->putJson($path, ['quality_status' => 'approved'])->assertForbidden();
+        }
+        $this->assertSame('changes_requested', $course->fresh()->quality_status);
+        $this->assertFalse($course->fresh()->is_public);
+    }
 
     public function test_reviewer_can_find_foreign_private_courses_and_page_results(): void
     {

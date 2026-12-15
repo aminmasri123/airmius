@@ -16,6 +16,8 @@ class PublicSponsorController extends Controller
         $sponsors = Sponsor::query()
             ->with('club:id,name')
             ->publiclyVerified()
+            ->where(fn ($query) => $query->whereNull('club_id')
+                ->orWhereHas('club', fn ($club) => $club->verified()->where('is_listed', true)))
             ->where(function ($query) {
                 $query->whereNull('starts_at')
                     ->orWhereDate('starts_at', '<=', now()->toDateString());

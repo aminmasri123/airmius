@@ -7,6 +7,7 @@ return [
         'deleted' => 'Offre de mise en relation supprimée.',
         'application_sent' => 'Demande envoyée.',
         'dismissed' => 'Offre masquée.',
+        'withdrawn' => 'Demande retirée.',
         'accepted_chat_opened' => 'Mise en relation confirmée. Le chat a été ouvert.',
         'application_processed' => 'Demande traitée.',
         'closed' => 'Offre de mise en relation fermée.',
@@ -38,6 +39,9 @@ return [
         'accepted' => 'Mise en relation confirmée. Vous pouvez maintenant organiser les détails de votre séance sportive commune.',
     ],
     'notifications' => [
+        'closed_title' => 'Offre sportive clôturée',
+        'accepted_no_chat_body' => 'Votre demande pour « :matching » a été acceptée.',
+        'closed_body' => 'L’offre sportive « :matching » a été clôturée.',
         'application_title' => 'Nouvelle demande de mise en relation',
         'application_body' => ':user s’intéresse à :matching.',
         'accepted_title' => 'Mise en relation confirmée',

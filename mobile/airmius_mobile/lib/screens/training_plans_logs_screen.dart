@@ -5,12 +5,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../widgets/airmius_form.dart';
+import '../widgets/draft_leave_guard.dart';
 import '../core/exercise_suitability.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
+import '../core/airmius_team_choices.dart';
 import '../core/airmius_theme.dart';
+import '../core/airmius_date_input.dart' show airmiusUtcInstant;
 import '../core/airmius_training_draft_store.dart';
 import '../widgets/training_plan_list_toolbar.dart';
 import '../core/training_plan_catalog.dart';
@@ -623,7 +626,9 @@ class _TrainingPlansLogsScreenState extends State<TrainingPlansLogsScreen> {
       if (save != true || !mounted) return;
       await _client.saveAiTrainingPlan({
         'plan': plan,
-        'starts_on': _dateApi(DateTime.now()),
+        'starts_on':
+            _singleDataValue(plan['settings'])['starts_on'] ??
+            _dateApi(DateTime.now()),
         'status': 'draft',
         'share_permission': 'read',
         'user_ids': <int>[],
@@ -1343,8 +1348,10 @@ class _TrainingPlanApiDetailScreenState
   }
 
   Future<void> _saveAsTemplate() async {
-    await _run(() => _client.createTrainingTemplate(widget.planId));
-    if (!mounted) return;
+    final saved = await _run(
+      () => _client.createTrainingTemplate(widget.planId),
+    );
+    if (!mounted || !saved) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(AirmiusScope.of(context).t('trainingHub.templateSaved')),
@@ -1376,9 +1383,12 @@ class _TrainingPlanApiDetailScreenState
     setState(() => _busy = true);
     try {
       await action();
-      _reload();
+      if (mounted) _reload();
       return true;
     } on AirmiusApiException catch (error) {
+      if (mounted && (error.statusCode == 403 || error.statusCode == 404)) {
+        _reload();
+      }
       _message(error.userMessage);
       return false;
     } finally {
@@ -1435,7 +1445,9 @@ class _TrainingPlanCompletedLogsScreenState
   }
 
   Future<void> _reload() async {
-    setState(() => _future = _load());
+    setState(() {
+      _future = _load();
+    });
     await _future;
   }
 
@@ -1617,24 +1629,71 @@ class _TrainingPlanCompletedLogsScreenState
   }
 }
 
-class TrainingLogApiDetailScreen extends StatefulWidget {
+class TrainingLogApiDetailScreen extends StatelessWidget {
   const TrainingLogApiDetailScreen({super.key, required this.logId});
 
   final int logId;
 
   @override
-  State<TrainingLogApiDetailScreen> createState() =>
-      _TrainingLogApiDetailScreenState();
+  Widget build(BuildContext context) {
+    final services = AirmiusServicesScope.of(context);
+    final auth = services.authState;
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) {
+        final session = auth.session;
+        return _SessionLog(
+          key: ValueKey((session, logId)),
+          logId: logId,
+          auth: auth,
+          isCurrent: () => identical(auth.session, session),
+          client: services.clientForSession(session),
+        );
+      },
+    );
+  }
 }
 
-class _TrainingLogApiDetailScreenState
-    extends State<TrainingLogApiDetailScreen> {
+class _SessionLog extends StatefulWidget {
+  const _SessionLog({
+    required super.key,
+    required this.logId,
+    required this.auth,
+    required this.isCurrent,
+    required this.client,
+  });
+
+  final int logId;
+  final Listenable auth;
+  final bool Function() isCurrent;
+  final AirmiusApiClient client;
+
+  @override
+  State<_SessionLog> createState() => _TrainingLogApiDetailScreenState();
+}
+
+class _TrainingLogApiDetailScreenState extends State<_SessionLog> {
   Future<_TrainingLog>? _future;
   bool _busy = false;
 
-  AirmiusApiClient get _client {
-    final services = AirmiusServicesScope.of(context);
-    return services.clientForSession(services.authState.session);
+  AirmiusApiClient get _client => widget.client;
+
+  Future<T?> _sessionDialog<T>(WidgetBuilder builder) async {
+    final current = widget.isCurrent;
+    final auth = widget.auth;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<T>(context: context, builder: builder);
+    void dismiss() {
+      if (!current() && route.isActive) navigator.removeRoute(route);
+    }
+
+    auth.addListener(dismiss);
+    try {
+      final result = await navigator.push(route);
+      return current() ? result : null;
+    } finally {
+      auth.removeListener(dismiss);
+    }
   }
 
   @override
@@ -1676,7 +1735,9 @@ class _TrainingLogApiDetailScreenState
               );
             }
             final log = snapshot.data!;
-            final canEdit = log.createdBy == currentUserId;
+            final canEdit =
+                log.createdBy == currentUserId &&
+                (log.athleteId == null || log.athleteId == currentUserId);
             final actualExercises = _workoutExercisesFromEntries(log.entries);
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -1856,7 +1917,7 @@ class _TrainingLogApiDetailScreenState
                     ),
                   ),
                 ],
-                if (log.status != 'draft') ...[
+                if (log.status != 'draft' && log.canFeedback) ...[
                   const SizedBox(height: 14),
                   AirmiusButton(
                     label: t('trainingHub.sendFeedback'),
@@ -1888,53 +1949,55 @@ class _TrainingLogApiDetailScreenState
   }
 
   Future<void> _edit(_TrainingLog log) async {
-    final payload = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _LogFormDialog(initial: log),
+    final payload = await _sessionDialog<Map<String, dynamic>>(
+      (_) => _LogFormDialog(initial: log),
     );
-    if (payload == null) return;
+    if (payload == null || !mounted || !widget.isCurrent()) return;
     await _run(() => _client.updateTrainingLog(widget.logId, payload));
   }
 
   Future<void> _sendFeedback() async {
     final t = AirmiusScope.of(context).t;
-    final controller = TextEditingController();
-    final body = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(t('trainingHub.sendFeedback')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          minLines: 3,
-          maxLines: 6,
-          decoration: InputDecoration(labelText: t('trainingHub.feedback')),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(t('auth2fa.cancel')),
+    var draft = '';
+    final body = await _sessionDialog<String>(
+      (dialogContext) => StatefulBuilder(
+        builder: (_, update) => AlertDialog(
+          scrollable: true,
+          title: Text(t('trainingHub.sendFeedback')),
+          content: TextField(
+            onChanged: (value) => update(() => draft = value.trim()),
+            maxLength: 3000,
+            autofocus: true,
+            minLines: 3,
+            maxLines: 6,
+            decoration: InputDecoration(labelText: t('trainingHub.feedback')),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              controller.text.trim().length < 2 ? null : controller.text.trim(),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(t('auth2fa.cancel')),
             ),
-            child: Text(t('trainingHub.send')),
-          ),
-        ],
+            FilledButton(
+              onPressed: draft.length < 2
+                  ? null
+                  : () => Navigator.pop(dialogContext, draft),
+              child: Text(t('trainingHub.send')),
+            ),
+          ],
+        ),
       ),
     );
-    controller.dispose();
-    if (body == null) return;
+    if (body == null || !mounted || !widget.isCurrent()) return;
     setState(() => _busy = true);
     try {
       await _client.sendTrainerFeedback(widget.logId, body);
-      if (mounted) {
+      if (mounted && widget.isCurrent()) {
         _message(t('trainingHub.feedbackSent'));
         _reload();
       }
     } on AirmiusApiException catch (error) {
+      if (!mounted || !widget.isCurrent()) return;
+      if (error.statusCode == 403 || error.statusCode == 404) _reload();
       _message(error.userMessage);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1943,7 +2006,7 @@ class _TrainingLogApiDetailScreenState
 
   Future<void> _delete() async {
     final confirmed = await _confirmDelete(context);
-    if (!confirmed) return;
+    if (!confirmed || !mounted || !widget.isCurrent()) return;
     setState(() => _busy = true);
     try {
       await _client.deleteTrainingLog(widget.logId);
@@ -1959,7 +2022,7 @@ class _TrainingLogApiDetailScreenState
     setState(() => _busy = true);
     try {
       await action();
-      _reload();
+      if (mounted && widget.isCurrent()) _reload();
     } on AirmiusApiException catch (error) {
       _message(error.userMessage);
     } finally {
@@ -2481,6 +2544,9 @@ class _AiPlanPreviewPageState extends State<_AiPlanPreviewPage> {
     final safetyBlocks = safetyGate['blocks'] is List
         ? List<Object?>.from(safetyGate['blocks'] as List)
         : const <Object?>[];
+    final startsOn = DateTime.tryParse(
+      _singleDataValue(plan['settings'])['starts_on']?.toString() ?? '',
+    );
     final canSave = safetyGate['can_save'] == true;
     return _AiPlanPageLayout(
       title: Text(plan['title']?.toString() ?? t('trainingHub.aiPreview')),
@@ -2497,6 +2563,10 @@ class _AiPlanPreviewPageState extends State<_AiPlanPreviewPage> {
               style: const TextStyle(fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 6),
+            if (startsOn != null)
+              Text(
+                "${t('trainingHub.start')}: ${MaterialLocalizations.of(context).formatMediumDate(startsOn)}",
+              ),
             for (final item in items)
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
@@ -2874,6 +2944,11 @@ class _PlanFormPageState extends State<_PlanFormPage> {
       if (!mounted) return;
       setState(() {
         _choices = choices;
+        if (_targetType == 'team' && _teamId != null &&
+            !choices.teams.any((team) => _asInt(team['id']) == _teamId)) {
+          _teamId = null;
+          _userIds.clear();
+        }
         _choicesLoading = false;
       });
     } on AirmiusApiException catch (error) {
@@ -3072,6 +3147,16 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                   Text(
                     _choicesError!,
                     style: const TextStyle(color: AirmiusColors.red),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _choicesError = null;
+                        _choicesLoading = true;
+                      });
+                      _loadChoices();
+                    },
+                    child: Text(t('common.retry')),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -3370,7 +3455,8 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                   if (_targetType == 'team') ...[
                     const SizedBox(height: 16),
                     DropdownButtonFormField<int?>(
-                      initialValue: _teamId,
+                      isExpanded: true,
+                      initialValue: _choices.teams.any((team) => _asInt(team['id']) == _teamId) ? _teamId : null,
                       decoration: InputDecoration(
                         labelText: t('trainingHub.team'),
                       ),
@@ -3382,7 +3468,7 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                         ..._choices.teams.map(
                           (team) => DropdownMenuItem<int?>(
                             value: _asInt(team['id']),
-                            child: Text(team['name']?.toString() ?? 'Team'),
+                            child: Text(teamChoiceLabel(team), overflow: TextOverflow.ellipsis),
                           ),
                         ),
                       ],
@@ -4852,7 +4938,8 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
         );
         _restUntil = DateTime.tryParse('${draft?['rest_until'] ?? ''}');
         _updateRest();
-        _requestKey = draft?['request_key'] as String?;
+        final key = draft?['request_key'];
+        _requestKey = key is String ? key : null;
         _firstAttempt = DateTime.tryParse('${draft?['first_attempt'] ?? ''}');
         _pending = draft?['pending'] as Map<String, dynamic>?;
         _lastSavedAt = DateTime.tryParse('${draft?['saved_at'] ?? ''}');
@@ -4864,7 +4951,7 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
       }
       _restoringDraft = false;
     });
-    if (_pending != null && _requestKey != null) {
+    if (_pending != null) {
       unawaited(_syncWorkout());
     } else if (restoredExercises.isEmpty) {
       unawaited(_persistDraft());
@@ -4899,7 +4986,7 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
           userId: widget.userId,
           planItemId: widget.item.id,
           payload: {
-            'started_at': _startedAt.toIso8601String(),
+            'started_at': airmiusUtcInstant(_startedAt),
             'cursor': _cursor,
             'rest_until': _restUntil?.toUtc().toIso8601String(),
             'request_key': _requestKey,
@@ -4946,7 +5033,11 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
       return;
     }
     _retry?.cancel();
-    if (_expired) {
+    if (_expired ||
+        _firstAttempt == null ||
+        _firstAttempt!.isAfter(_now) ||
+        (_requestKey?.trim().isEmpty ?? true) ||
+        payload['gym_user_id'] != widget.userId) {
       setState(() => _syncError = 'gym.retryLimit');
       return;
     }
@@ -5289,7 +5380,7 @@ class _LiveWorkoutScreenState extends State<_LiveWorkoutScreen>
       'sport_type': widget.item.sportType,
       'sport_route_id': widget.item.sportRoute?.id,
       'status': allCompleted ? 'completed' : 'partial',
-      'performed_at': _startedAt.toIso8601String(),
+      'performed_at': airmiusUtcInstant(_startedAt),
       'duration_minutes': elapsedMinutes < 1 ? 1 : elapsedMinutes,
       'distance_km': widget.item.distanceMeters == null
           ? null
@@ -6213,6 +6304,8 @@ class _LogFormDialogState extends State<_LogFormDialog> {
   late final TextEditingController _notes;
   late String _intensity;
   late String _privacy;
+  int? _teamId;
+  List<Map<String, dynamic>> _reportTeams = const [];
   late List<_WorkoutExerciseDraft> _exercises;
   double _rpe = 5;
   double _pain = 0;
@@ -6245,6 +6338,7 @@ class _LogFormDialogState extends State<_LogFormDialog> {
     );
     _intensity = initial?.intensity ?? 'mittel';
     _privacy = initial?.privacyScope ?? 'trainer';
+    _teamId = initial?.teamId;
     _exercises = initial == null
         ? []
         : _workoutExercisesFromEntries(initial.entries);
@@ -6270,6 +6364,7 @@ class _LogFormDialogState extends State<_LogFormDialog> {
       final routeOptions = _singleData(await client.trainingRouteOptions());
       if (!mounted) return;
       setState(() {
+        _reportTeams = _mapList(routeOptions['teams']);
         _routes = _mapList(routeOptions['routes'])
             .map(_TrainingRouteReference.fromJson)
             .where((route) => route.id > 0)
@@ -6318,13 +6413,14 @@ class _LogFormDialogState extends State<_LogFormDialog> {
   Map<String, dynamic> _payload() => {
     'title': _title.text.trim(),
     'training_plan_item_id': widget.initial?.trainingPlanItemId,
+    if (_teamId != null) 'team_id': _teamId,
     'sport_type': _sport.text.trim(),
     'sport_route_id': _sportRouteId,
     'sport_route_track_id': _sportRouteTrackId,
     'status': 'completed',
-    'performed_at':
-        widget.initial?.performedAt?.toIso8601String() ??
-        DateTime.now().toIso8601String(),
+    'performed_at': airmiusUtcInstant(
+      widget.initial?.performedAt ?? DateTime.now(),
+    ),
     'duration_minutes': int.tryParse(_duration.text),
     'distance_km': double.tryParse(_distance.text.replaceAll(',', '.')),
     'intensity': _intensity,
@@ -6394,7 +6490,7 @@ class _LogFormDialogState extends State<_LogFormDialog> {
   }
 
   void _submit() {
-    if (_title.text.trim().isEmpty) {
+    if (_title.text.trim().isEmpty || (_privacy == 'team' && _teamId == null)) {
       showFormFeedback(context, formMessage(context, 'required'));
       return;
     }
@@ -6408,15 +6504,18 @@ class _LogFormDialogState extends State<_LogFormDialog> {
       widget.initial == null ? 'trainingHub.addLog' : 'trainingHub.editLog',
     );
     final workoutEntryCount = _workoutEntryCount(_exercises);
-    final canSave = _title.text.trim().isNotEmpty && workoutEntryCount <= 40;
+    final canSave =
+        _title.text.trim().isNotEmpty &&
+        workoutEntryCount <= 40 &&
+        (_privacy != 'team' || _teamId != null);
     final accent = Theme.of(context).colorScheme.primary;
-    return Dialog.fullscreen(
+    final dialog = Dialog.fullscreen(
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             tooltip: t('auth2fa.cancel'),
             icon: const Icon(Icons.close),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.maybePop(context),
           ),
           title: Text(title),
         ),
@@ -6669,20 +6768,56 @@ class _LogFormDialogState extends State<_LogFormDialog> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: ['private', 'trainer', 'team']
-                        .map(
-                          (value) => ChoiceChip(
-                            selected: _privacy == value,
-                            label: Text(t('trainingHub.privacy.$value')),
-                            onSelected: (_) => setState(() {
-                              _privacy = value;
-                              if (value == 'private')
-                                _notifyTrainerAgain = false;
-                            }),
-                          ),
-                        )
-                        .toList(),
+                    children:
+                        [
+                              'private',
+                              'trainer',
+                              if (_reportTeams.isNotEmpty || _teamId != null)
+                                'team',
+                            ]
+                            .map(
+                              (value) => ChoiceChip(
+                                selected: _privacy == value,
+                                label: Text(t('trainingHub.privacy.$value')),
+                                onSelected: (_) => setState(() {
+                                  _privacy = value;
+                                  if (value == 'private') {
+                                    _notifyTrainerAgain = false;
+                                  }
+                                }),
+                              ),
+                            )
+                            .toList(),
                   ),
+                  if (_privacy != 'private' &&
+                      _reportTeams.isNotEmpty &&
+                      widget.initial?.trainingPlanItemId == null &&
+                      widget.initial?.teamId == null)
+                    DropdownButtonFormField<int>(
+                      isExpanded: true,
+                      isDense: false,
+                      itemHeight: null,
+                      initialValue: _teamId,
+                      decoration: InputDecoration(
+                        labelText: t('trainingHub.privacy.team'),
+                      ),
+                      items: [
+                        if (_privacy == 'trainer')
+                          const DropdownMenuItem(value: 0, child: Text('—')),
+                        for (final team in _reportTeams)
+                          DropdownMenuItem(
+                            value: _asInt(team['id']),
+                            child: Text(
+                              [
+                                team['name'],
+                                team['club_name'],
+                              ].whereType<String>().join(' · '),
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _teamId = value == 0 ? null : value),
+                    ),
                   Container(
                     padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
                     decoration: BoxDecoration(
@@ -6759,7 +6894,7 @@ class _LogFormDialogState extends State<_LogFormDialog> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.maybePop(context),
                   icon: const Icon(Icons.close),
                   label: Text(t('auth2fa.cancel')),
                 ),
@@ -6776,6 +6911,21 @@ class _LogFormDialogState extends State<_LogFormDialog> {
           ),
         ),
       ),
+    );
+    return DraftLeaveGuard(
+      fields: [_title, _sport, _duration, _distance, _notes],
+      options: (
+        _intensity,
+        _privacy,
+        _teamId,
+        _sportRouteId,
+        _sportRouteTrackId,
+        _rpe,
+        _pain,
+        _notifyTrainerAgain,
+        jsonEncode([for (final exercise in _exercises) exercise.toPayloadEntries()]),
+      ),
+      child: dialog,
     );
   }
 }
@@ -8379,13 +8529,11 @@ class _TrainingChoices {
   final List<Map<String, dynamic>> athletes;
 
   static Future<_TrainingChoices> load(AirmiusApiClient client) async {
-    final responses = await Future.wait([client.teams(), client.friends()]);
-    final teams = _dataList(responses[0])
-        .where(
-          (team) =>
-              team['viewer_is_member'] == true || team['can_manage'] == true,
-        )
-        .toList();
+    final responses = await Future.wait([
+      client.teamChoices(mode: TeamChoiceMode.training).then((teams) => {'data': teams}),
+      client.friends(),
+    ]);
+    final teams = _dataList(responses[0]);
     final friendData = responses[1]['data'];
     final athletes = friendData is Map && friendData['friends'] is List
         ? (friendData['friends'] as List)
@@ -8607,6 +8755,9 @@ class _TrainingLog {
   const _TrainingLog({
     required this.id,
     required this.createdBy,
+    this.athleteId,
+    this.teamId,
+    this.canFeedback = true,
     this.athleteName,
     required this.title,
     required this.status,
@@ -8650,6 +8801,9 @@ class _TrainingLog {
     return _TrainingLog(
       id: _asInt(json['id']),
       createdBy: _asInt(json['created_by']),
+      athleteId: _nullableInt(json['user_id']),
+      teamId: _nullableInt(json['team_id']),
+      canFeedback: json['can_feedback'] != false,
       athleteName: json['athlete'] is Map
           ? (json['athlete'] as Map)['name']?.toString()
           : null,
@@ -8689,6 +8843,9 @@ class _TrainingLog {
 
   final int id;
   final int createdBy;
+  final int? athleteId;
+  final int? teamId;
+  final bool canFeedback;
   final String? athleteName;
   final String title;
   final String status;

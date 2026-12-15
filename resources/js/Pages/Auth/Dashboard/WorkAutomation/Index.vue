@@ -1,4 +1,6 @@
 <script setup>
+import { resolveWorkspaceClubId } from '@/support/clubWorkspace'
+import { useClubSwitch } from '@/composables/useClubSwitch'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import ClubWorkspaceNav from '@/Components/Auth/ClubWorkspaceNav.vue'
 import labels from '@/i18n/workAutomation.json'
@@ -13,7 +15,8 @@ const page = usePage()
 const { locale } = useI18n()
 const tx = (key) => labels[locale.value]?.[key] || labels.en[key] || key
 const query = new URLSearchParams(window.location.search)
-const clubId = ref(props.clubs.find((club) => String(club.id) === query.get('club_id'))?.id || props.clubs[0]?.id)
+const { changeClub, switching, chooseClub } = useClubSwitch()
+const clubId = ref(resolveWorkspaceClubId(props.clubs, query, page.props.workspaceContext))
 const club = computed(() => props.clubs.find((club) => club.id === clubId.value))
 const status = ref('')
 const currentPage = ref(1)
@@ -157,8 +160,8 @@ watch(clubId, () => {
     revision++
     jobs.value = []; meta.value.can_create = false; detail.value = null; dialog.value?.close()
     currentPage.value = 1; status.value = ''; form.value = emptyForm()
+    if (!clubId.value) return
     pending.value = readPending(sessionStorage, storageKey())
-    const url = new URL(window.location.href); url.searchParams.set('club_id', clubId.value); window.history.replaceState(null, '', url)
     load()
     previewRecipients()
 }, { immediate: true })
@@ -168,12 +171,12 @@ onUnmounted(() => { revision++; window.clearInterval(poll) })
 
 <template>
     <Head :title="tx('title')" />
-    <main class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
         <ClubWorkspaceNav />
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div><h1 class="text-2xl font-bold text-primary">{{ tx('title') }}</h1><p class="text-sm text-secondary">{{ tx('supported') }}</p></div>
             <label class="flex items-center gap-2 text-sm text-primary">{{ tx('club') }}
-                <select v-model="clubId" :disabled="busy" class="max-w-full rounded-lg border-border bg-inputBg"><option v-for="item in clubs" :key="item.id" :value="item.id">{{ item.name }}</option></select>
+                <select :value="clubId" @change="changeClub($event, clubId)" :disabled="busy || switching" class="max-w-full rounded-lg border-border bg-inputBg"><option v-if="!clubId" :value="null" disabled>{{ chooseClub }}</option><option v-for="item in clubs" :key="item.id" :value="item.id">{{ item.name }}</option></select>
             </label>
         </header>
         <p v-if="error" role="alert" class="break-words text-sm text-readable-red">{{ error }}</p>
@@ -237,5 +240,5 @@ onUnmounted(() => { revision++; window.clearInterval(poll) })
                 <div class="flex justify-end gap-3"><button type="button" :disabled="busy" class="rounded-lg px-4 py-2" @click="editDialog.close()">{{ tx('cancel') }}</button><button type="submit" :disabled="busy || editRecipientCount === null || editRecipientCount === 0" class="rounded-lg bg-primary px-4 py-2 font-semibold text-white disabled:opacity-50">{{ tx('save') }}</button></div>
             </form>
         </dialog>
-    </main>
+    </div>
 </template>

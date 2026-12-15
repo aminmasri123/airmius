@@ -16,6 +16,7 @@ export function useAdminCommerceWorkspace(props) {
     const activeTab = ref(queryTab || 'marketplace')
     const campaignStatusError = ref('')
     const editingCoupon = ref(null)
+    const editingAddon = ref(null)
     const deletingCoupon = useForm({})
     
     const couponForm = useForm({
@@ -379,16 +380,19 @@ export function useAdminCommerceWorkspace(props) {
         return Math.min(100, (Number(spent || 0) / Number(budget || 0)) * 100)
     }
     
+    const total = (list, rows) => props.pagination?.[list]?.total ?? rows.length
     const tabs = computed(() => [
-        { key: 'marketplace', label: 'Marketplace', count: props.products.length + props.sellerApplications.length + props.warehouses.length, icon: 'las la-store' },
+        { key: 'marketplace', label: 'Marketplace', count: total('products', props.products) + total('seller_applications', props.sellerApplications) + total('warehouses', props.warehouses), icon: 'las la-store' },
         { key: 'provider', label: 'Anbieter & Filialen', count: props.providerLocations.length, icon: 'las la-map-marked' },
-        { key: 'orders', label: 'Bestellungen', count: props.orders.length + props.returnRequests.length + props.websiteRequests.length, icon: 'las la-box' },
-        { key: 'settings', label: 'Steuern & Versand', count: props.taxRates.length + props.shippingRates.length, icon: 'las la-sliders-h' },
+        { key: 'orders', label: 'Bestellungen', count: total('orders', props.orders) + total('return_requests', props.returnRequests), icon: 'las la-box' },
+        { key: 'contacts', label: t('commerce.catalogReview.contacts'), icon: 'las la-envelope' },
+        { key: 'websites', label: tx('auto.Website-Anfragen', 'Website-Anfragen'), count: total('website_requests', props.websiteRequests), icon: 'las la-globe' },
+        { key: 'settings', label: 'Steuern & Versand', count: total('tax_rates', props.taxRates) + total('shipping_rates', props.shippingRates), icon: 'las la-sliders-h' },
         { key: 'ad-prices', label: 'Ads Preise', count: 5, icon: 'las la-tags' },
-        { key: 'ads', label: 'Ads', count: props.campaigns.length, icon: 'las la-bullhorn' },
-        { key: 'marketing', label: 'Rabatte & Add-ons', count: props.coupons.length + props.addons.length, icon: 'las la-gift' },
-        { key: 'payouts', label: 'Auszahlungen', count: props.payoutCandidates.length + props.payouts.length, icon: 'las la-wallet' },
-        { key: 'reports', label: 'Reports', count: props.auditLogs.length + props.sellerReports.length, icon: 'las la-chart-bar' },
+        { key: 'ads', label: 'Ads', count: total('campaigns', props.campaigns), icon: 'las la-bullhorn' },
+        { key: 'marketing', label: 'Rabatte & Add-ons', count: total('coupons', props.coupons) + total('addons', props.addons), icon: 'las la-gift' },
+        { key: 'payouts', label: 'Auszahlungen', count: props.payoutCandidates.length + total('payouts', props.payouts) + total('payout_profiles', props.payoutProfiles), icon: 'las la-wallet' },
+        { key: 'reports', label: 'Reports', count: total('audit_logs', props.auditLogs) + total('seller_reports', props.sellerReports), icon: 'las la-chart-bar' },
     ])
     
     const adPricingCards = computed(() => [
@@ -500,13 +504,41 @@ export function useAdminCommerceWorkspace(props) {
         })
     }
 
-    const storeAddon = () => addonForm
-        .transform((data) => transformMoneyFields(data, ['monthly_price_cents', 'yearly_price_cents']))
-        .post(route('admin.commerce.addons.store'), {
-            preserveScroll: true,
-            onSuccess: () => addonForm.reset(),
+    const cancelAddonEdit = () => {
+        editingAddon.value = null
+        addonForm.reset().clearErrors()
+    }
+
+    const editAddon = (item) => {
+        editingAddon.value = item
+        addonForm.clearErrors()
+        Object.assign(addonForm, {
+            slug: item.slug,
+            name: item.name,
+            description: item.description ?? '',
+            monthly_price_cents: centsToMajor(item.monthly_price_cents),
+            yearly_price_cents: centsToMajor(item.yearly_price_cents),
+            target_actor: item.target_actor,
+            is_active: Boolean(item.is_active),
         })
-    
+    }
+
+    const storeAddon = () => {
+        const item = editingAddon.value
+        addonForm.transform(data => {
+            const payload = transformMoneyFields(data, ['monthly_price_cents', 'yearly_price_cents'])
+            // Keep existing service entitlements, including structured feature maps.
+            if (item) delete payload.features
+            return payload
+        })
+        addonForm.submit(item ? 'put' : 'post', item
+            ? route('admin.commerce.addons.update', item.id)
+            : route('admin.commerce.addons.store'), {
+            preserveScroll: true,
+            onSuccess: cancelAddonEdit,
+        })
+    }
+
     const storeTaxRate = () => taxRateForm.post(route('admin.commerce.tax-rates.store'), {
         preserveScroll: true,
         onSuccess: () => taxRateForm.reset('region'),
@@ -617,8 +649,15 @@ export function useAdminCommerceWorkspace(props) {
         }, { preserveScroll: true })
     }
     
+    const shippingThreshold = value => String(value ?? '').trim() === ''
+        ? null
+        : typeof value === 'number' ? value : majorToCents(value)
+
     const storeShippingRate = () => shippingRateForm
-        .transform((data) => transformMoneyFields(data, ['amount_cents', 'free_from_cents']))
+        .transform(data => ({
+            ...transformMoneyFields(data, ['amount_cents']),
+            free_from_cents: shippingThreshold(data.free_from_cents),
+        }))
         .post(route('admin.commerce.shipping-rates.store'), {
         preserveScroll: true,
         onSuccess: () => shippingRateForm.reset('postal_code_prefix'),
@@ -632,7 +671,7 @@ export function useAdminCommerceWorkspace(props) {
             postal_code_prefix: rate.postal_code_prefix || '',
             amount_cents: typeof rate.amount_cents === 'number' ? rate.amount_cents : majorToCents(rate.amount_cents),
             currency: rate.currency || 'EUR',
-            free_from_cents: typeof rate.free_from_cents === 'number' ? rate.free_from_cents : majorToCents(rate.free_from_cents),
+            free_from_cents: shippingThreshold(rate.free_from_cents),
             is_active: Boolean(rate.is_active),
             priority: rate.priority || 100,
         }, { preserveScroll: true })
@@ -980,6 +1019,9 @@ export function useAdminCommerceWorkspace(props) {
         cancelCouponEdit,
         deleteCoupon,
         storeAddon,
+        editAddon,
+        editingAddon,
+        cancelAddonEdit,
         storeTaxRate,
         updateCommerceSettings,
         updateMarketplaceCommissions,

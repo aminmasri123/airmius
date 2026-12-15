@@ -7,6 +7,8 @@ class AirmiusDeepLinkInbox {
 
   final MethodChannel _channel;
 
+  void stop() => _channel.setMethodCallHandler(null);
+
   void start(void Function(String link) onLink) {
     _channel.setMethodCallHandler((call) async {
       if (call.method != 'openDeepLink') {

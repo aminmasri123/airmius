@@ -103,8 +103,9 @@ class FolderPolicy extends BasePolicy
                 ->exists();
         }
 
-        if ($folder->team) {
-            return ClubActiveMembership::allows($folder->team->club, $user)
+        if ($folder->team_id) {
+            return $folder->team?->club !== null
+                && ClubActiveMembership::allows($folder->team->club, $user)
                 && $folder->team->users()->where('users.id', $user->id)->exists();
         }
 

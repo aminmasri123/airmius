@@ -157,6 +157,24 @@ class PlanningWorkflowsTest extends TestCase
         $this->getJson("/api/v1/teams/{$team->id}/season-plans")->assertForbidden();
     }
 
+    public function test_family_month_includes_ongoing_events_but_excludes_midnight_departures(): void
+    {
+        [$owner, $club, $team, $period] = $this->fixture();
+        $owner->update(['timezone' => 'Europe/Berlin']);
+        Sanctum::actingAs($owner);
+        $event = $this->event($owner, $club, $team, $period);
+        $event->update(['start_time' => '2026-01-31 22:00:00', 'end_time' => '2026-01-31 23:30:00']);
+        $this->postJson('/api/v1/family-calendar/entries', [
+            'title' => 'Pickup', 'starts_at' => '2026-01-31T22:00:00Z', 'ends_at' => '2026-01-31T23:00:00Z',
+        ])->assertCreated();
+        $this->getJson('/api/v1/family-calendar?month=2026-01')->assertOk()
+            ->assertJsonCount(1, 'data.entries')->assertJsonPath('data.events.0.id', $event->id);
+        $this->getJson('/api/v1/family-calendar?month=2026-02')->assertOk()
+            ->assertJsonCount(0, 'data.entries')->assertJsonPath('data.events.0.id', $event->id);
+        $event->update(['end_time' => '2026-01-31 23:00:00']);
+        $this->getJson('/api/v1/family-calendar?month=2026-02')->assertOk()->assertJsonCount(0, 'data.events');
+    }
+
     public function test_family_offset_times_round_trip_and_month_uses_account_timezone(): void
     {
         [$owner, $club, $team, $period] = $this->fixture();
@@ -525,6 +543,16 @@ class PlanningWorkflowsTest extends TestCase
         $this->getJson('/api/v1/family-calendar')->assertOk()->assertJsonPath('data.entries.0.title', 'Pickup');
         $this->assertDatabaseHas('event_participants', ['event_id' => $event->id, 'user_id' => $child->id, 'status' => 'yes', 'response_mode' => 'family']);
         $this->assertDatabaseHas('event_attendance_corrections', ['event_id' => $event->id, 'user_id' => $child->id, 'actor_id' => $guardian->id, 'source' => 'family']);
+        $event->update(['status' => 'cancelled', 'start_time' => '2026-10-24 21:00:00', 'end_time' => '2026-11-01 00:30:00']);
+        $guardian->update(['timezone' => 'Europe/Berlin']);
+        foreach (['2026-10', '2026-11'] as $month) {
+            $rows = $this->getJson("/api/v1/family-calendar?month=$month")->assertOk()->json('data.events');
+            $row = collect($rows)->where('id', $event->id)->sole('person_id', $child->id);
+            $this->assertSame('yes', $row['response_status']);
+            $this->assertSame('cancelled', $row['status']);
+            $this->assertFalse($row['can_respond']);
+        }
+        $this->postJson("/api/v1/family-calendar/events/{$event->id}/people/{$child->id}/response", ['status' => 'no'])->assertForbidden();
         Sanctum::actingAs(User::factory()->create());
         $this->getJson('/api/v1/family-calendar')->assertOk()->assertJsonCount(0, 'data.entries')->assertJsonCount(0, 'data.children');
         $this->deleteJson("/api/v1/family-calendar/entries/$entry")->assertNotFound();

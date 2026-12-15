@@ -132,7 +132,10 @@ class SportMapController extends Controller
     {
         $tracks = SportRouteTrack::query()
             ->visibleTo($request->user())
-            ->with(['route:id,title,distance_meters', 'sport:id,name,slug,category'])
+            ->with([
+                'route' => fn ($query) => $query->visibleTo($request->user())->select('id', 'title', 'distance_meters'),
+                'sport:id,name,slug,category',
+            ])
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->latest('started_at')
             ->latest('id')
@@ -169,8 +172,13 @@ class SportMapController extends Controller
         abort_unless(in_array($sportRouteTrack->status, ['recording', 'paused'], true), 422);
 
         $data = $this->validateTrackPointData($request);
-        $sportRouteTrack->loadMissing('creator');
-        $sportRouteTrack->update($this->trackPayloadWithAppendedPoints($sportRouteTrack, $data['track_points'], $metrics));
+        $sportRouteTrack->getConnection()->transaction(function () use ($sportRouteTrack, $data, $metrics) {
+            $current = SportRouteTrack::query()->lockForUpdate()->findOrFail($sportRouteTrack->id);
+            abort_unless((int) $current->user_id === (int) $sportRouteTrack->user_id, 403);
+            abort_unless(in_array($current->status, ['recording', 'paused'], true), 422);
+            $current->loadMissing('creator');
+            $current->update($this->trackPayloadWithAppendedPoints($current, $data['track_points'], $metrics));
+        });
 
         return new SportTrackResource($sportRouteTrack->fresh(['route', 'sport']));
     }
@@ -186,7 +194,6 @@ class SportMapController extends Controller
         $sportRouteTrack->update(
             $this->trackPayload($request->user(), [
                 'title' => $sportRouteTrack->title,
-                'sport_route_id' => $sportRouteTrack->sport_route_id,
                 'sport_id' => $sportRouteTrack->sport_id,
                 'team_id' => $sportRouteTrack->team_id,
                 'sport_type' => $sportRouteTrack->sport_type,

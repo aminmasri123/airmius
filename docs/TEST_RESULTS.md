@@ -1,5 +1,1428 @@
 # Airmius – Testergebnisse
 
+## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
+
+Im gemeinsamen Arbeitsbaum prüfte `php scripts/qa-local.php` sechs Laravel-Prozesse, vier gesonderte Konfigurationsfälle, Webtests, Build, Flutter-Tests und Analyse. Die beiden zunächst fehlgeschlagenen Webtests im Mailcenter sind korrigiert. [Runde 49](qa/runde-49.md) dokumentiert Summen, Gegenproben und die zusätzlichen Tests mit lokalem Server.
+
+## 15.12.2026 · Trainerfreigabe und Arbeitsbereichwechsel
+
+**477 von 490 Fachfällen bestanden**, 12 teilweise belegt, T01-14 blockiert. [Prüfumfang, Umgebung, Befehle und Ergebnisse](qa/freigabe-und-wechsel.md). `php scripts/qa-local.php` mit `FLUTTER_ROOT` und Projekt-PHP 8.4.27 im gemeinsamen Arbeitsbaum. 346,1 Sekunden. 4.570 reguläre Laravel-Tests bestanden, vier zunächst übersprungene Fälle im separaten Prozess bestanden. 294 Webtests, 1.480 Flutter-Tests, Flutter-Analyse und Web-Build erfolgreich. Protokolle `tmp/local-qa-f3b0c4ca7271` und `tmp/phpunit-d5ebf3853376`. PHP-Startwarnungen zu den veralteten Einstellungen `session.sid_length` und `session.sid_bits_per_character`.
+
+## 15.12.2026 · Runde 48 · Chat und Verwaltung
+
+[Gemeinsamer Abschlusslauf](qa/runde-48.md) mit 4.567 regulären Laravel-Tests und vier bedingten Fällen im getrennten Prozess, 294 Webtests und 1.480 Flutter-Tests. Dazu 20 bestandene Chatabläufe in Edge und 15 zusätzliche Browserprüfungen in der Verwaltung. Bei 10.000 Nachrichten und ebenso vielen Reaktionen lagen die lokalen 95. Perzentile der vier Abrufe zwischen 34 und 76 ms. Die Trainerarbeiten im gemeinsamen Arbeitsbaum sind gesondert dokumentiert.
+
+## 15.12.2026 · Runde 47 · Parallele Prüfung von Web und App
+
+Windows, Arbeitsbaum `chat-upload-hotfix` auf Basis von `c7b9165e1`. Die [Einzelnachweise und Befehle](qa/runde-47.md) betreffen T31-07/08, T33-03/09/13/14/21, T34-06, T35-04/10/13/14, T36-01/02/11/12 und T48-02. 475 der 490 Fachfälle bestanden, 14 teilweise belegt, T01-14 wegen fehlendem Anbieter-Testzugang blockiert.
+
+Der gemeinsame Lauf mit `php scripts/qa-local.php` dauerte **271,6 Sekunden**. Webtests und Analyse endeten nach 7,2 Sekunden, der Web-Build nach 24,5 Sekunden, die Flutter-Tests nach 174,7 Sekunden und die sechs PHP-Prozesse nach 263,9 Sekunden. Die vier bedingten Tests folgten im separaten Prozess. Der Abschlusslauf `phpunit-e2ed98abebb0` ergab dieselbe Messliste der HTTP-Anfragen wie `phpunit-462468b81bf7`. Die separaten Browser- und Gerätetests sind in dieser Zeit nicht enthalten.
+
+- `php scripts/qa-php-parallel.php 6 --observe-routes`, PHP 8.4.27 mit SQLite im Speicher. Nach dem übersetzten Rechnungslink 4.552 bestanden bei 119.454 Zusicherungen, vier konfigurationsbedingt übersprungen. Zusätzlicher lokaler Prozess mit `--bootstrap tests/Fixtures/alternate_auth_features.php` für drei Jetstream-Tokenfälle und die deaktivierte Registrierung. Nach Laden aller Provider ohne doppelte Installation von Fehlerhandlern 4/4 und neun Zusicherungen. Kein Wechsel der produktiven Rechte.
+- `node --test --test-concurrency=4 tests/Frontend/*.test.mjs` mit 294 bestandenen Tests. Vite im Modus `browser-qa` erfolgreich. Edge prüfte 15 Fälle in vier Bereichen mit isolierten Daten. Zu den beteiligten Testdoubles siehe [Outfits](qa/admin-outfits-r47.md).
+- `flutter test --no-pub` mit 1.470 bestandenen Tests und `flutter analyze --no-pub` ohne Befund. Getrennte HTTP-Läufe gegen Laravel für Handel und Vereinsakten, Versand bis Seite sechs sowie erneutes Öffnen der Kontaktanfrage nach Bestätigung. x64-Debug-APK für lokale Testadresse erstellt. Kein iOS-Build, keine echten Push-Dienste oder produktionsnahe Last.
+- Im ersten Durchlauf scheiterten Übersetzungsintegrität und technische Freigabeprüfung. Im verbundenen Flutter-Test schlug beim Durchsuchen der geöffneten Versandliste die Wiederherstellung der Scrollposition fehl. Alle drei Prüfungen bestanden nach den Korrekturen. Der Browser-Test wählte zunächst das benachbarte Filterformular aus. Die Korrektur des Testselektors grenzt die Aktion auf das eigentliche Speicherformular ein.
+
+## 15.12.2026 · Runde 46 · Handelsverwaltung im Web und in Flutter
+
+[Prüfergebnisse und Reproduktion](qa/runde-46.md) mit 4.540 bestandenen und vier konfigurationsbedingt übersprungenen PHP-Tests, 118.995 Zusicherungen, 1.458 bestandenen Flutter- und 294 Webtests. Dart-Analyse, Vite und Android-Debug-Build erfolgreich. Edge prüfte die OSS-Übersicht in drei Breiten. In Flutter wurden alle sechs Verwaltungswege in derselben lokalen Laravel-Sitzung geöffnet. Die Matrix enthält 475 bestandene, 14 teilweise belegte und einen blockierten Fall. Keine Veröffentlichung.
+
+## 15.12.2026 · Runde 45 · Web und App parallel geprüft
+
+[26 aktualisierte Nachweise und Grenzen](qa/runde-45.md). Webmatrix mit 475 bestandenen, 14 teilweise belegten und einem extern blockierten Fall. PHP in sechs Prozessen mit 4.517 bestandenen Tests, 118.513 Zusicherungen und vier konfigurationsbedingten Auslassungen. 1.433 Flutter-Tests, 290 Webtests, 22 gezielte Edge-Fälle, Flutter-Analyse und Web-Build erfolgreich. Desktop, schmale Displays, Android-Kaltstart und zweiter API-Client mit Testdaten. Keine reale Providerzustellung oder iOS-Ausführung.
+
+Erstläufe reproduzierten das Überladen der Kontaktauswahl, eine verdeckte Flutter-Auswahl, eine alte Meldungs-ID, Fehler der Kategorienverwaltung sowie eine veraltete Tab-Ansicht. Der erste vollständige PHP-Lauf erwartete die alte Kontaktliste. Die angepasste Prüfung belegt das Fehlen beim Seitenaufruf und die eingeschränkte JSON-Antwort. Die Webtests waren nach Aktualisierung des Inventars für drei neue Komponenten grün. Zwei veraltete PHP-Sitzungseinstellungen erzeugten Startwarnungen.
+
+## 15.12.2026 · Runde 44 · Abschlusslauf für Web und App
+
+[Stand und Grenzen](qa/runde-44.md) mit 475 bestandenen, 14 teilweise belegten und einem extern blockierten Fachfall. Sechs PHP-Prozesse, 4.509 bestandene und vier übersprungene Tests, 118.196 Zusicherungen. 1.422 Flutter-Tests, 287 Webtests, Flutter-Analyse und Vite-Build erfolgreich. Browserprüfungen für Checkout, Berichte, Verein, Schlüssel, simulierte Anmeldung, Import, Dateifreigabe und Zuordnungen bestanden nach den dokumentierten Korrekturen und Wiederholungen. Android 16 im Emulator mit abgelehnter und anschließend freigegebener Kamera. Kein produktiver Versand, keine echten Zahlungen und keine native iOS-Prüfung.
+
+## 15.12.2026 · Runde 43 · Vereinsrechte und verbundene Abläufe
+
+Lokale Arbeitskopie auf `c7b9165e1`, Windows, synthetische Konten und eigene SQLite-Datenbanken. Vier parallele Arbeitsbereiche mit gemeinsamem Abschlusslauf. Die Gegenprüfung aller 61 Arbeitsbäume fand 86 Modulberichte, alle in den 19 Akten erfasst. [Gesamtstand](qa/runde-43.md) mit 475 bestandenen Fällen, 14 Teilnachweisen und einem extern blockierten Anmeldungstest. Zwei neue Abnahmen nach der Produktentscheidung vom 15.12.2026. Über 16 Fälle wurden die Nachweise aktualisiert.
+
+| Prüfung | Lokaler Nachweis |
+| --- | --- |
+| `php scripts/qa-php-parallel.php 6 --observe-routes`, PHP 8.4.27, Laravel 12, PHPUnit 11.5.56, SQLite im Arbeitsspeicher, sechs getrennte Speicherverzeichnisse, Testmailer und lokaler SMTP-Test | 4.500 bestanden, 117.878 Zusicherungen, vier von 4.504 konfigurationsbedingt übersprungen, 214,4 Sekunden. Drei Tests zur deaktivierten allgemeinen Jetstream-Ausgabe und der Negativfall bei eingeschalteter Registrierung. Zwei Startwarnungen zu alten PHP-Sitzungsoptionen. |
+| [Routen](qa/route-coverage-followup.md) und [Oberflächen](qa/ui-coverage-followup.md) | 25.044 zugeordnete Anfragen. 1.602 von 2.393 Methodenkombinationen beobachtet. 140 aktive Inertia-Seiten über tatsächlich ausgelieferte Antworten belegt. |
+| `node --test --test-concurrency=4 tests/Frontend/*.test.mjs`, Vite im Modus `browser-qa` | 286/286 und Build erfolgreich. Ein geänderter Testverweis der Profilseite erforderte die erneute Erzeugung des Inventars nach der Routenmessung. |
+| [Edge und Schlüssel](qa/club-keys-r43.md) · `node node_modules/@playwright/test/cli.js test -c tests/Fixtures/club-keys.config.cjs` | Im gemeinsamen Abschlusslauf 9/9 bei 320, 768 und 1.440 Pixeln mit eigener SQLite-Instanz auf 127.0.0.1. T02-12, T17-01, T17-05, T33-21 und T36-11. |
+| `flutter analyze --no-pub` und `flutter test --no-pub --reporter expanded` unter `mobile/airmius_mobile` | Ohne Befund, 1.408/1.408 bestanden. Zusätzliche lokale HTTP-Läufe für [Empfehlungen](qa/recommendations-app-r43.md), [Schlüssel](qa/club-keys-r43.md) und [Verkäuferberichte](qa/admin-market-r43.md). |
+| [Benachrichtigungen](qa/push-switch-r43.md) und [Mail](qa/mail-retry-r43.md) | Sieben Prüfungen im Android-Systemfach mit synthetischem API-Transport bestanden. Offline-Build mit vorhandener PDF-Bibliothek, Emulator nach zwei Abbrüchen mit Software-Rendering. Keine echte Providerzustellung oder native iOS-Ausführung. Bei E-Mail nur Testtransport. |
+
+Der erste PHP-Gesamtlauf fand eine fehlende Modulzuordnung, eine dynamische Aktionsadresse im App-Client und einen englischen internen Fehlertext. Der Kontobereich ist jetzt zugeordnet, beide Aktionspfade stehen ausdrücklich im Client und der Versandfehler verwendet einen stabilen Code. Vollständiger Nachlauf grün. Keine produktiven Daten, kein Liveversand, kein Deployment.
+
+## 15.12.2026 · Runde 42 · Anmeldung, Profile, Nachrichten und Verkauf
+
+Die [490 Fälle](qa/AIRMIUS_WEB_ABNAHME.md) stehen bei 473 bestanden, 16 teilbelegt und einer blockierten Anmeldung mit echtem Anbieter. 18 Nachweise wurden ergänzt. Die Zahlen sind kumuliert. Die einzelnen Testreihen überschneiden sich.
+
+- Laravel mit sechs Prozessen und getrenntem SQLite. 4.481 von 4.485 Tests bestanden mit 117.471 Zusicherungen in 188,9 Sekunden. Die drei Tests für persönliche API-Schlüssel und eine Prüfung bei deaktivierter Registrierung wurden konfigurationsbedingt übersprungen. PHP meldete beim Start zwei veraltete Sitzungseinstellungen. [24.914 Anfragen und 1.590 von 2.383 Methodenkombinationen](qa/route-coverage-followup.md) beobachtet. 793 Kombinationen bleiben ohne Laufzeitbeleg.
+- Reguläre Flutter-Suite mit 1.382 bestandenen Tests. Flutter-Analyse ohne Befund. 284 JavaScript-Tests und Vite-Build im Modus browser-qa bestanden. [140 aktive Inertia-Seiten](qa/ui-coverage-followup.md) in den Antworten des Servers nachgewiesen.
+- [Externe Anmeldung](qa/social-login-r42.md). Zwölf neue PHP-Tests zunächst rot, danach grün. Zwölf gezielte Flutter-Tests, drei Edge-Breiten und ein gemeinsamer Lauf in Edge und Flutter mit derselben synthetischen Identität. Keine echte Anbieteranmeldung.
+- [Geplante Chatnachrichten](qa/chat-scheduled-r42.md). 63 PHP-Tests und 13 Flutter-Tests sowie Edge auf drei Breiten. Alle sechs Kanäle lokal autorisiert und nach Rechteentzug abgelehnt. [Profil](qa/profile-recommendations-r42.md) mit 23 PHP-Tests, acht Flutter-Tests, einer verbundenen Flutter-Prüfung und drei Edge-Läufen.
+- [Produktimport](qa/product-import-r42.md). Neun PHP-Tests und 13 Flutter-Tests. Der durch verspätete Meldungen ausgelöste Seitenwechsel konnte gezielt reproduziert werden. Nach der Korrektur vier von vier Edge-Läufen inklusive Neuladen und Zurück. Erneuter gemeinsamer Lauf in Edge und Flutter auf einem Testkonto mit 107 Artikeln, sechs App-Seitenwechsel zwischen 301 und 484 ms.
+- [Push-Versand](qa/push-batch-r42.md). Bei 500 simulierten Aufträgen sank die Zahl der Abfragen von 5.001 auf 4.001. Der lokale Nachlauf war geringfügig langsamer. Kontowechsel, Widerruf, Lese- und Berechtigungsänderungen blieben wirksam.
+
+Kein Produktivzugriff. Reale Testkonten beim Anbieter, Geräte, iOS, Datenbanklast und die [offenen Entscheidungen](qa/parallel-16-r41.md) bleiben separat zu prüfen.
+
+## 15.12.2026 · Runde 41 · Vier Arbeitsbäume mit getrennten lokalen Testdaten
+
+[Alle 16 teilbelegten Fälle](qa/parallel-16-r41.md) erhielten neue Nachweise. Zusätzlich wurden fünf bestehende Matrixeinträge aktualisiert. Der Stand bleibt bei 473 von 490 bestanden, 16 teilbelegt und einer blockierten externen Anmeldung. Prüfungen einzelner Teilabläufe sind keine vollständige Abnahme des jeweiligen Bereichs.
+
+- Laravel mit sechs Prozessen und Routenbeobachtung. 4.435 Tests bestanden, vier übersprungen, 116.760 Zusicherungen. Die drei persönlichen Tokenfunktionen sind deaktiviert. Die vierte Prüfung setzt eine deaktivierte Registrierung voraus. PHP meldete zwei veraltete Sitzungseinstellungen. Im ersten Lauf scheiterte die Ablehnung einer Eigenfreigabe ohne Datenbank. Die Prüfung läuft jetzt vor dem Zugriff und erneut am gesperrten Datensatz. [Routenauswertung](qa/route-coverage-followup.md).
+- Alle 1.365 regulären Flutter-Tests bestanden. Flutter-Analyse ohne Befund. Zusätzlich 40 gezielte App-Tests im Geräte-Worktree einschließlich zweier mit dem lokalen Laravel-Server verbundener Sitzungsprüfungen. Kein Nachweis externer Push-Zustellung.
+- 284 Frontend-Tests und Vite-Build im Modus browser-qa erfolgreich. [Verlauf und öffentliche Freigabe](qa/web-isolation-r41.md) in Edge bei 320 und 768 Pixeln. 12 erfolgreiche Browserläufe einschließlich der separaten PDF- und Ablaufproben.
+- [Vereinsauswahl](qa/support-clubs-r41.md), [Schutzpostfach](qa/safety-inbox-r41.md), [GPS](qa/location-device-r41.md) und [Sponsorenteam](qa/sponsor-team-r41.md) nach Korrektur neu geprüft. Teilläufe überschneiden sich mit den Gesamtzahlen.
+- Der Abgleich über die zum Prüfzeitpunkt 61 lokal registrierten Arbeitsbäume fand alle Inhalte aus 86 zusätzlichen Moduldateien in den 19 zentralen Berichten oder Ergänzungen. Darunter sind 57 Kopien des bisherigen Standes in den drei neuen Prüfbäumen. Kein produktiver Zugriff, keine Veröffentlichung. Die beiden bisherigen Push-Migrationen bleiben Voraussetzung für die Auslieferung.
+
+## 15.12.2026 · Runde 40 · Benachrichtigungen, Support und Browserverlauf
+
+**473 von 490 Fachfällen bestanden**, 16 teilbelegt und einer blockiert. Die [Matrix](qa/airmius-web-pruefmatrix.csv) ergänzt 20 Nachweise. Die Zählung bezieht sich auf den bisherigen Katalog. Die folgenden Tests sind Wiederholungen und gezielte Erweiterungen. Eine neue vollständige manuelle Abnahme aller 490 Fälle fand in dieser Runde nicht statt.
+
+* [Versand](qa/push-server-r40.md) · Alte Geräte, neue Anmeldungen, ausstehende Nachrichten, Zugriff mit Mitgliederschnittstelle, Adresswechsel und Widerruf zwischen zwei Zustellungen. Nach der Korrektur 112 Tests mit 2.412 Zusicherungen und eine separate Datenübernahme mit zwei Zusicherungen. 500 simulierte Zustellungen benötigten eine statt 500 Anfragen für die Versandfreigabe. Die 5.001 SQL-Abfragen blieben unverändert. Die lokal gemessenen 2.077,7 und 1.154,7 ms erlauben keine Aussage zur tatsächlichen Zustellzeit.
+* [Android 16](qa/push-device-r40.md) · Dieselbe Meldung öffnete aus Vordergrund, Hintergrund und nach Prozessende das gleiche Ziel mit jeweils einer Lesebestätigung. Abmeldung, Wechsel und verspäteter Eingang als Gast geprüft. 25 Flutter-Tests bestanden. Lokale Android-Systemmeldungen mit Testtransport. Kein iOS-Build und keine echte Providerzustellung.
+* [Support](qa/support-lists-r40.md) · 42 PHP-Tests mit 1.039 Zusicherungen und 17 Flutter-Tests. Drei verbundene Läufe von Edge und Flutter gegen denselben lokalen Laravel-Server bei 1440, 768 und 390 Pixeln. Je 110 Tickets, 108 berechtigt, 102 nach Filtern. Seitenwechsel, Entzug und Ablehnung von Änderungen geprüft. Der 11-Pixel-Überlauf in Flutter ist korrigiert.
+* [Private Rechnungen im Verlauf](qa/history-fallback-r40.md) · Regulärer und eingeschränkter Browser, Kontowechsel, unterbrochene Sitzungsprüfung und Abmeldung einschließlich gesperrtem Speicher. Die zusätzlichen Node-Prüfungen bestanden mit 19 von 19 und die PHP-Prüfungen mit 14 von 14.
+* **Gesamtläufe** · Laravel mit sechs separaten Prozessen, SQLite und lokalem Mailtest. 4.413 von 4.417 Tests bestanden, 116.404 Zusicherungen. Drei Prüfungen der deaktivierten API-Schlüsselverwaltung und eine zur deaktivierten Registrierung wurden konfigurationsbedingt übersprungen. PHP 8.4 meldete zwei veraltete INI-Optionen für Sitzungskennungen. Alle 1.355 regulären Flutter- und 283 Frontend-Tests bestanden. Flutter-Analyse ohne Befund und Web-Build im Modus `browser-qa` erfolgreich. Gezielte Tests sind teils im Gesamtlauf enthalten und werden nicht dazuaddiert.
+* [Routen](qa/route-coverage-followup.md) · 24.584 zugeordnete Anfragen trafen 1.559 von 2.382 Kombinationen. Keine zuvor beobachtete Methode entfiel. [Oberflächen](qa/ui-coverage-followup.md) · 596 Webdateien und 450 Flutter-Dateien. Die Tests gaben alle 140 aktiven Inertia-Seiten zurück, darunter vier erwartete Sonderzustände. Die Prüfung umfasst keine vollständige Bedienung aller Ansichten.
+* Alle 73 registrierten Arbeitsbäume waren erreichbar. Aus den 29 zusätzlichen Modulberichten fehlte im Abgleich der 19 zentralen Berichte und ihrer Ergänzungen keine Textzeile. Das belegt die Übernahme der Hinweise, nicht die Erledigung aller darin genannten Aufgaben.
+
+Nur lokale Testdaten. Bei späterer Auslieferung müssen [beide Push-Migrationen](PUSH_NOTIFICATIONS_RUNBOOK.md) vor API und Versandprozessen laufen. Es gab keinen Push zu GitHub und keine Änderung an Hostinger.
+
+## 15.12.2026 · Runde 39 · Rollen, Anträge, Browserhistorie, Bankdaten und Medienzugriff
+
+**473 von 490 Fachfällen bestanden.** 16 sind teilweise belegt. Für T01-14 fehlt eine isolierte externe Testanbindung. Die [Matrix](qa/airmius-web-pruefmatrix.csv) enthält 13 aktualisierte Nachweise bei unverändertem Gesamtstatus. 73 Git-Arbeitsbäume waren erreichbar. Alle Zeilen der 29 zusätzlichen Modulberichte fanden sich nach Normalisierung in den 19 zentralen Berichten oder ihren Ergänzungen. Das umfasst die dokumentierten Hinweise. Die fremden Arbeitsbäume wurden nicht einzeln gebaut oder ausgeführt.
+
+### Gezielte Prüfungen
+
+* T33-07, T35-02 und T35-12 · [Rollen und Rechte](qa/role-catalog-r39.md). Mit dem Basismodell der Bibliothek lieferten beide Aufrufe vor der Korrektur HTTP 500. 60/60 gezielte PHP-Tests mit 604 Assertions, 8/8 Flutter-Tests. Der verbundene Test änderte eine Rolle im Web, kontrollierte genau ein erlaubtes Recht nach der Gesamtauswahl und öffnete dieselbe Rolle in Flutter. Die geschützte Rolle mit sieben Rechten war vollständig lesbar. Ein abgelehnter Rollenwechsel erhielt den Entwurf.
+* T33-08, T33-21 und T36-11 · [Trainer- und Sponsoranträge](qa/admin-lists-r39.md). Je Typ 151 offene Anträge und eine zusätzliche Rücknahme. Dieselbe Person wurde als Trainer im Web abgelehnt und als Sponsor in Flutter bestätigt. Rollen, Organisation und zwei interne Benachrichtigungen geprüft. 404 bei falscher Antragsart und 403 nach Rechteentzug. Zusammen mit T33-07 sechs bestandene Edge-Flutter-Durchläufe bei 1440, 768 und 390 Pixeln Webbreite und 390 Pixeln im Flutter-Widget, 2,4 Minuten. Vollständiger lokaler Vite-Build im Modus `browser-qa` erfolgreich.
+* T34-05 und T35-04 · [Browserhistorie](qa/history-web-r39.md). Eine alte Vereinsrechnung war nach Abmeldung oder Vereinswechsel offline über Zurück wieder zu sehen. Vier erfolgreiche Nachtests ab 320 Pixeln einschließlich Querformat und Ausfall von Sitzungsspeicher oder WebCrypto. Rückkehr im selben Kontext, zweites Konto und eine weitere Gegenprobe zur Suche. 45 PHP-Tests mit 689 Assertions und zehn Frontend-Tests. Ohne unterstützte Verschlüsselung ist der Anzeigeschutz geprüft, ein Löschen aller Browserdaten ist damit nicht belegt.
+* T33-15 und T34-10 · [Vereinsauszahlungen](qa/payout-visibility-r39.md). Der vorherige Index lieferte auch Details nicht benötigter Konten aus. Drei neue Regressionstests zunächst rot, anschließend fünf PHP-Tests mit 199 Assertions bestanden. Die Vue-Komponente bestand separat bei drei Breiten mit lokal erfassten Aktionen. Keine reale Zahlung.
+* T35-15 · [Geräteberechtigungen](qa/device-permissions-r39.md). Kamera verweigert, begrenzte Fotoauswahl, Freigabe und emulierte Aufnahme, Widerruf, neue Bild- und Dateiauswahl sowie Entfernen unter Android 16 geprüft. 15 Widget-Tests bestanden. Lokaler Testtransport, kein externer Versand.
+* T36-01 und T36-02 · [Routen](qa/route-coverage-followup.md) mit 24.555 zugeordneten Anfragen und 1.559 von 2.382 Methodenkombinationen. 37 neue Treffer, keine verlorene Kombination. [Oberflächen](qa/ui-coverage-followup.md) mit 596 Vue- und 450 Flutter-Dateien. Die [Antwortliste](../tests/Fixtures/ui_responses.csv) enthält alle 140 aktiven Inertia-Seiten einschließlich vier besonderer Statuscodes. Die gelieferte Komponente belegt noch keine vollständige Bedienung.
+
+### Gesamtläufe
+
+* PHP 8.4, Laravel mit SQLite im Speicher, getrennte lokale Testdienste, sechs Prozesse. `php scripts/qa-php-parallel.php 6 --observe-routes`, Lauf `phpunit-8e5a490dde40`. Von 4.403 erfassten Tests bestanden 4.399 bei 116.247 Assertions, 199,7 Sekunden. Vier wurden konfigurationsbedingt übersprungen, davon drei wegen deaktivierter API-Schlüsselverwaltung und einer wegen aktivierter Registrierung. PHP meldete beim Start zwei veraltete Sitzungsoptionen.
+* `flutter test --no-pub --reporter expanded` in `mobile/airmius_mobile` bestand mit 1.352 Fällen in 136 Sekunden. `flutter analyze --no-pub` ohne Befund. Alle 274 Frontend-Tests bestanden, davon 18 zu Inventar, Navigation und Versand in einem zusätzlichen Durchgang bestätigt. Gezielte Teilmengen sind nicht zum Gesamtstand addiert.
+* Alle Nachweise stammen aus dem lokalen Arbeitsstand. Keine Veröffentlichung, keine echte Zahlung, keine Anmeldung bei externen Anbietern und keine echte Pushzustellung. Für den Gesamtstand bleibt die in Runde 36 beschriebene Migration zur Gerätezuordnung vor Auslieferung erforderlich. Alte Anmeldungen werden bei erneuter authentifizierter Geräteregistrierung zugeordnet. Die Produktentscheidungen T15-01 und T17-01 bleiben offen.
+
+## 15.12.2026 · Runde 38 · Suche, Rechnungseingang und Mailcenter
+
+**473 von 490 Fachfällen bestanden.** 16 sind teilweise belegt. Für T01-14 fehlt eine isolierte externe Testanbindung. 14 Einträge in der [Prüfmatrix](qa/airmius-web-pruefmatrix.csv) wurden aktualisiert. Der Gesamtstatus bleibt gleich. Die 29 zusätzlichen Modulberichte in 73 Git-Arbeitsbäumen wurden erneut zeilenweise mit den 19 zentralen Berichten und ihren Ergänzungen abgeglichen. Alle waren erreichbar. Kein fehlender Eintrag. Der Abgleich ist keine erneute Ausführung aller früheren Szenarien.
+
+### Gezielte Prüfungen
+
+* T03-05, T03-07, T03-09, T03-10, T34-05, T35-04 und T35-12 · [Websuche](qa/search-web-r38.md) mit drei Tabs und zwei Konten. Unter dem ersetzten Konto konnten eine Ansicht gespeichert und in der PHP-Gegenprobe ein Beitritt ausgelöst werden. Ein abweichender Suchkontext im neuen Client führt jetzt zu HTTP 409. 4/4 verbundene Breiten einschließlich 320 Pixel und Querformat, zwei weitere Desktopfälle, Komponentenprüfung mit RTL und 150 Prozent Schrift. 53 PHP-Tests mit 764 Assertions. Nach dem anfänglichen Speicherlimit von 128 MiB bestand die gezielte Wiederholung mit 384 MiB. [Flutter](qa/search-app-r38.md) mit echten lokalen Sitzungen und Rechnungen zweier Vereine sowie kontrolliertem Verbindungsfehler. 16 gezielte und zwölf bestehende Tests bestanden, darunter Rückkehr nach einer Rechteänderung und verspätete Antworten. Globale Suchen dürfen weiterhin mehrere berechtigte Vereine umfassen.
+* T33-13, T33-21 und T36-11 · [Rechnungseingang](qa/invoice-window-r38.md) mit vier Quellen und 80 Seiten. Im lokalen Vergleich von je 20 internen Aufrufen sank das 95. Perzentil im Web von 343,25 auf 58,13 ms, in der API von 274,64 auf 24,38 ms. Geladene Modelle der vier Quellen im Web 2.000 → 25, in der API 2.050 → 75. Die zweite Liste für Abo-Rechnungen enthält bis zu 50 zusätzliche Belege. Sprachwechsel mit historischem englischem Beleg ergab vor der letzten Korrektur sechs statt fünf. Die Gegenprobe bestand. Neue App-Abfragen lassen die beiden Kontoverzeichnisse aus. Die Suchfunktion und Abrufe älterer Clients bleiben erhalten. Gezielte Flutter-Prüfungen zur Zuordnung und Liste bestanden.
+* T33-17, T33-21 und T34-10 · [Mailcenter](qa/admin-mail-r38.md) mit sieben Status, 106 Testzeilen je Konto und Rechteentzug. Das Backend verweigert veraltetes Erledigen. Zwei Gegenproben auf technische Diagnosen schlugen vor der Korrektur fehl. Listen liefern jetzt begrenzte Hinweise. Keine Änderung gespeicherter Altfehler. Gemeinsamer lokaler Lauf über die sieben bei den Rechnungen genannten Testdateien mit Messmodus 36 Tests und 900 Assertions. Der erste vollständige PHP-Lauf meldete vier fehlende Sprachkataloge. Nach Ergänzung der vier Laravel-Verweise bestanden die neun gezielten Tests einschließlich des tatsächlichen Drosselungstextes mit 430 Assertions.
+* Die ersten isolierten Browserprofile gerieten am gleichen Port in Konflikt. Die neu getrennten Profile mit Prüfung der Instanzkennung bestanden beim gleichzeitigen Start mit jeweils 3/3 Edge-Prüfungen einschließlich des angebundenen Flutter-Clients. Nach den letzten Korrekturen kam die Rechnungsliste erneut auf 3/3. Ein weiterer Maildurchgang überschritt auf dem Tablet das bisherige Zeitfenster zur Abfrage der URL. Die Abschlussprobe prüft nun zusätzlich den Antwortstatus der passenden Anfrage sowie beide Filterwerte. 3/3 bestanden. Ursache der einmaligen Verzögerung offen. Befehle und Abgrenzung in den verlinkten Einzelprotokollen.
+
+### Vollständige lokale Tests
+
+Windows, Arbeitsbaum `chat-upload-hotfix` auf Basis `c7b9165e1` einschließlich bisheriger lokaler Änderungen. Laravel, PHP 8.4.27, PHPUnit 11.5.56, SQLite im Arbeitsspeicher, synthetische Anmeldungen, lokale Transportprüfung und getrennte Speicher. Kein echter Versand, keine Zahlungen oder Produktionszugriffe.
+
+- `php scripts/qa-php-parallel.php 6 --observe-routes` mit `APP_ENV=testing`, `RUN_LOCAL_SMTP_TESTS=1`, Testschlüssel, SQLite, lokalem Mailer und ohne Konfigurationscache. Zweiter Gesamtlauf mit sechs erfolgreichen Prozessen in 221,1 Sekunden. 4.361 von 4.361 zugeordnet, 4.357 bestanden, 115.270 Assertions. Die drei Tests zur persönlichen Tokenverwaltung setzen aktivierten API-Support voraus. Ein weiterer Negativtest setzt deaktivierte Registrierung voraus. Alle vier übersprungen. Die lokale PHP-Konfiguration meldet beim Start zwei veraltete Session-Einstellungen.
+- T36-01 und T36-02 · [Routen](qa/route-coverage-followup.md) mit 24.405 zugeordneten Anfragen und 1.522 von 2.382 beobachteten Methodenkombinationen. [Oberflächen](qa/ui-coverage-followup.md) mit 596 Vue- und 449 Flutter-Dateien. `node --test --test-concurrency=4 tests/Frontend/*.test.mjs` bestand mit 266/266. Beide Vite-Builds im Modus `browser-qa` erfolgreich.
+- Im App-Verzeichnis `flutter analyze --no-pub` ohne Befund und `flutter test --no-pub --reporter expanded` mit 1.342 bestandenen Tests. Die separaten Verbundtests stehen oben. Keine echte Geräteflotte oder Zustellung, keine produktionsnahe Dauerlast und keine unabhängige Prüfung sämtlicher Sprachen.
+
+### Vor der Übernahme
+
+T15-01 und T17-01 bleiben Entscheidungen über die allgemeine Trainerrolle und die Plattformrolle bei der ersten Vereinsgründung. Es wurde keine dieser Regeln geändert. Für das Gesamtpaket gilt weiterhin die Reihenfolge aus Runde 36. Vor der neuen Geräte-API muss die Migration ausgeführt sein. Bestehende Geräte werden bei der nächsten authentifizierten Registrierung zugeordnet. Dieser Lauf blieb lokal, ohne Commit, Push oder Deployment.
+
+## 15.12.2026 · Runde 37 · Ernährung, Datenschutz und Redaktion
+
+**473 von 490 Fachfällen bestanden.** 16 sind teilweise belegt. Für T01-14 fehlt eine isolierte externe Testanmeldung. 20 Einträge in der [Prüfmatrix](qa/airmius-web-pruefmatrix.csv) enthalten neue Nachweise. Beim Abgleich aller 73 Arbeitsbäume ließen sich alle Zeilen der 29 zusätzlichen Modulberichte in den 19 zentralen Berichten oder ihren Ergänzungen wiederfinden. Damit ist der Berichtsabgleich abgeschlossen. Eigenständige Branches wurden nicht zusammengeführt.
+
+- [Server und SQL-Messung](qa/nutrition-server-r37.md) für T02-07, T10-01 bis T10-08, T34-10 und T36-11. 75 lokale PHP-Tests mit 1.276 Assertions bestanden. 60 Einträge verursachten im Web 64 statt 185 und in der API 13 statt 134 Abfragen. Gleiche Anzahl Einträge und gleiche Länge der serialisierten Listen. Keine Lastmessung unter Produktionsbedingungen.
+- [Tagebuch im Web](qa/nutrition-web-r37.md) mit acht erfolgreichen Edge-Läufen von 320 bis 1.440 Pixeln. [Datenauskunft](qa/nutrition-export-web-r37.md) in vier Sprachen und 15 Downloads in drei Durchläufen. [Flutter](qa/nutrition-app-r37.md) mit 26 erfolgreichen Tests, davon zwei mit echter lokaler API. T34-05 und T35-01, T35-02, T35-04 und T35-12 sind für weitere Oberflächen noch offen. Kamera und Dateidialoge der App waren simuliert.
+- [Redaktion](qa/admin-editorial-r37.md) für T33-10 und T33-21 mit 64 Datensätzen je Lauf. Drei verbundene Läufe von Edge, Flutter und Laravel, dazu 27 PHP-Tests mit 362 Assertions und 16 Flutter-Tests bestanden. Weitere Verwaltungslisten, Detailaktionen und Exporte sind gesondert zu prüfen.
+- Lokaler Arbeitsbaum auf Basis von `c7b9165e1`, Windows, PHP 8.4.27, SQLite im Speicher, flüchtiger Schlüssel und synthetische Konten. `php scripts/qa-php-parallel.php 6 --observe-routes` in 228,8 Sekunden. **4.343 von 4.347 bestanden**, 114.927 Assertions, keine Fehler. Vier übersprungen wegen aktiver Registrierung und deaktivierter Token-Selbstverwaltung. Zwei PHP-Startwarnungen zu veralteten Sitzungseinstellungen. [Routen](qa/route-coverage-followup.md) mit 24.315 Anfragen in bestandenen Tests.
+- `flutter test --no-pub --reporter expanded` mit **1.335 bestandenen Tests**. `flutter analyze --no-pub` ohne Befund. `node --test --test-concurrency=4 tests/Frontend/*.test.mjs` mit **266 bestandenen Tests** nach Erneuerung des [Oberflächeninventars](qa/ui-coverage-followup.md). `vite build --mode browser-qa` im isolierten Ausgabeverzeichnis bestanden. Gezielte Tests und Gesamtläufe überschneiden sich.
+- Keine Anmeldung an Produktivdiensten, keine echten Zustellungen oder Zahlungen. T15-01 und T17-01 behalten die bisherigen Rollenregeln. Vor der Auslieferung des Gesamtpakets die [Migration aus Runde 36](qa/notifications-server-r36.md) berücksichtigen.
+
+## 15.12.2026 · Runde 36 · Posteingang, Anmeldung, Einwilligungen und Aboverwaltung
+
+**473 von 490 Fachfällen bestanden.** 16 bleiben teilweise belegt. Für T01-14 fehlt eine isolierte externe Testanmeldung. Zehn Einträge der [Matrix](qa/airmius-web-pruefmatrix.csv) haben aktualisierte Nachweise. Der erneute Abgleich aller 73 Arbeitsbäume ergibt 29 zusätzliche Modulberichte und 19 zentrale Berichte ohne fehlende Berichtszeilen. Dieser Abgleich vergleicht Dokumentation, er führt keine externen Branches zusammen.
+
+- [Web](qa/notifications-web-r36.md) mit getrennter zweiter Sitzung, versetztem Abruf, Offline-Rückkehr und Navigation im Querformat. Edge 4/4 bei 320, 640, 768 und 1440 Pixeln sowie 3/3 für den bisherigen Ablauf. Node 13/13, darunter zwei eigene Abbruchtests. [App](qa/notifications-app-r36.md) mit 52 gezielten Prüfungen, darunter zwei mit echten Anfragen an das lokale Laravel. Beide nach der letzten Serverkorrektur erneut bestanden. Testgeräte und Push-Ereignisse waren simuliert.
+- [Versand und Sitzungsschutz](qa/notifications-server-r36.md) mit elf zunächst fehlgeschlagenen neuen Tests. Im letzten gezielten Lauf 44/44 mit 429 Assertions. Eine Geräteanmeldung scheiterte im alten lokalen Spiegel an der fehlenden Spalte. Nach der additiven Migration bestanden die verbundenen Prüfungen. Bei der Auslieferung die Migration vor der neuen API und den Versandprozessen anwenden.
+- [Abos und Überweisungen](qa/admin-parity-r36.md) mit 51 Datensätzen je Liste. Edge 3/3, Flutter mit HTTP 1/1 sowie 22 reguläre Flutter-Fälle und 14 Laravel-Tests. [Einwilligungen](qa/consent-sync-r36.md) mit gleichzeitig angemeldetem Web und Flutter. Je 17 Prüfpunkte in drei Breiten bestanden. Der erste Lauf beobachtete beim Gesamtwiderruf die falsche URL. Die Testbeobachtung wurde korrigiert.
+- Gesamtlauf unter Windows mit PHP 8.4.27, PHPUnit 11.5.56, je Prozess einer eigenen SQLite-Datenbank im Arbeitsspeicher, Testmail und lokalen Testdiensten. `php scripts/qa-php-parallel.php 6 --observe-routes` erfasste nach den beiden zusätzlichen Registrierungsfällen 4.332 Tests genau einmal. **4.328 bestanden**, vier konfigurationsbedingt übersprungen (Jetstream-Tokens und deaktivierte Registrierung), 114.687 Assertions in 211,6 Sekunden. Zwei bekannte Startwarnungen zu alten PHP-Sitzungsoptionen. Der erste Lauf umfasste 4.330 Fälle. Die [Routenbeobachtung](qa/route-coverage-followup.md) erfasst 24.262 Anfragen in bestandenen Tests.
+- `flutter test --no-pub --reporter expanded` mit **1.325 bestandenen Tests**. `flutter analyze --no-pub` ohne Befund. `node --test --test-concurrency=4 tests/Frontend/*.test.mjs` mit **266 bestandenen Tests** nach Erneuerung des [Oberflächeninventars](qa/ui-coverage-followup.md). Der erste Lauf meldete den neuen, noch nicht erfassten Flutter-Testverweis für Einwilligungen. `vite build --mode browser-qa` im isolierten Ausgabeverzeichnis bestanden. Gezielte Tests und Gesamtläufe überschneiden sich.
+- Lokal auf Basis von `c7b9165e1` mit synthetischen Konten. Keine Produktivänderungen, externen Zustellungen oder echten Zahlungen. Die beiden Rollenentscheidungen T15-01 und T17-01 bleiben unverändert.
+
+## 15.12.2026 · Runde 35 · Websiteprojekt vom Entwurf bis zur Antwort
+
+**473 von 490 Prüffällen bestanden.** 16 bleiben teilweise belegt, T01-14 benötigt weiterhin eine isolierte externe Testanmeldung. Sechs Einträge der [Matrix](qa/airmius-web-pruefmatrix.csv) wurden aktualisiert. Der erneute Abgleich der 73 Arbeitsbäume ergibt 29 externe Modulberichte und 19 zentrale Berichte ohne fehlende Berichtszeilen. Dieser Abgleich vergleicht Dokumentation, er führt keine externen Branches zusammen.
+
+- [T45-06](qa/website-draft-access-r35.md) ist lokal bestanden. Zuerst schlugen zwei PHP-Gegenproben für Entwurfsanhänge und Sichtbarkeit im Sponsoring fehl. Die Zusammenarbeit, beide Löschwege, Rückabwicklung, fremde Konten, alte Clients ohne Version und Austausch bei gleicher Dateianzahl sind nachgeprüft. Vier gezielte Schlussprüfungen ergaben 78 Assertions.
+- [Browser](qa/website-draft-live-r35.md) im Abschlusslauf bei 1440, 768 und 390 Pixeln bestanden. Getrennte Konten, zwei bearbeitende Sitzungen, unterbrochene Bestätigung, Sperre mit 409, Benachrichtigungslinks und beide Downloads bytegenau geprüft. [Zehn Webkomponententests](qa/website-draft-web-r35.md) mit simulierten Antworten ergänzen den Ablauf. [Flutter](qa/website-draft-mobile-r35.md) bestand 23 gezielte Prüfungen einschließlich eines Client-Laufs mit lokaler API. Diese Teilprüfungen überschneiden sich mit den Gesamttests.
+- Laravel mit sechs isolierten Prozessen und SQLite im Speicher. Alle 4.319 Tests genau einmal erfasst, 4.315 bestanden, 114.574 Assertions, 261,3 Sekunden. Vier konfigurierte Auslassungen bei Jetstream-Tokens und deaktivierter Registrierung. Zwei Startwarnungen des lokalen PHP betreffen veraltete Sitzungseinstellungen. Im ersten Durchlauf scheiterten Lokalisierung und Release-Preflight an einer statischen Formatliste. Dateifilter und Formatanzeige verwenden nun eine gemeinsame Liste. [Routenbeobachtung](qa/route-coverage-followup.md) mit 24.229 Anfragen in bestandenen Tests.
+- Flutter insgesamt 1.317 bestanden, Analyse ohne Befund. Ein temporäres Fehlerbeispiel außerhalb der Tests hatte zuvor vier Analysehinweise verursacht und liegt jetzt im separaten QA-Ordner. 266 Frontend-Tests bestanden. Vite-Build erfolgreich. [Oberflächeninventar](qa/ui-coverage-followup.md) erneut generiert.
+- Kein Produktionsnachweis. Ausstehend sind unter anderem die externe Anmeldung, externe Pushzustellung, physische Geräte, Rollenentscheidungen, weitere Listen, Rückwege und Lastziele. Für den Websitefall wurden synthetische Daten und für die App eine simulierte Dateiauswahl verwendet.
+
+## 15.12.2026 · Runde 34 · Vereinsabläufe, Rechnungen, Bestellungen und Geräte
+
+**Abnahme und Arbeitsbäume.** 472 der 490 Fälle bestanden, 17 sind teilbelegt und die externe Anmeldung ist blockiert. Neun Nachweise aktualisiert. Der [Abgleich von 73 Arbeitsbäumen](qa/worktree-review-r34.md) berücksichtigt die 29 externen Modulberichte und 27 zusätzliche Test- und Hilfsdateien ohne gleichnamigen zentralen Pfad. Die Zuordnung der 14 Handbuch-Szenarien aus f7e3 ist ein inhaltlicher Vergleich. Die übrigen Arbeitsbäume wurden nur gelesen.
+
+**Gemeinsame Läufe.** Lokales Windows, Testkonten und isolierte Datenbanken. Der letzte Lauf von `php scripts/qa-php-parallel.php 6` erfasste alle 4.315 PHPUnit-Fälle genau einmal. 4.311 bestanden mit 114.462 Assertions in 203,9 Sekunden. Versionshinweise zu zwei PHP-Sitzungseinstellungen beim Start. Drei Tests für die deaktivierte Schlüsselverwaltung und einer für abgeschaltete Registrierung übersprungen. Der separate Lauf mit `tests/Office` und dem bereits enthaltenen Demodatentest bestand mit 138 Tests und 6.721 Assertions in 241 Sekunden. Davon sind 137 Tests zusätzlich. Das sind 136 Sportarten und ein Gesamtfall mit 300 Sportlern. Kein gleichzeitiger Lasttest.
+
+**Web und Flutter.** Der letzte Lauf von `flutter test --no-pub` bestand mit 1.302 Tests in 2 Minuten und 13 Sekunden. `flutter analyze --no-pub` ohne Befund. Alle 266 Node-Tests unter `tests/Frontend` bestanden. Der isolierte Vite-Build war erfolgreich. [Inventar](qa/ui-coverage-followup.md) mit 596 Vue- und 448 Flutter-Dateien aktualisiert. Die Laufzeitprüfungen decken einen Teil der Oberflächen ab.
+
+**Verbundene Nachtests.** Edge mit Laravel für [Sammelbestellungen](qa/bulk-orders-r34.md) 3/3, [Rechnungen](qa/admin-parity-r34.md) 3/3, [Vereinsprofile und Teams](qa/responsive-clubs-r34.md) 4/4 und [Feed](qa/worktree-review-r34.md) 3/3. Zusätzlich Meldegründe als isolierte Komponente in vier Sprachen. Die erste Feed-Prüfung verwendete versehentlich einen auf den Shop gekürzten Testbuild. Nach Aufnahme der Feed-Seite gelangen die drei Abläufe. Der separate Abgleich einer geänderten Medienregel aus einem anderen Arbeitsbaum mit den aktuellen AGB schlug fehl. Es gab keine Änderung der rechtlichen Vorgaben.
+
+**Geräte.** Die [Android-16-Prüfung](qa/device-permissions-r34.md) nutzte ein virtuelles Gerät mit lokaler Test-App und einer getrennten Debug-Installation für die Ersteinrichtung. Keine physische Kamera, kein iOS, keine reale Zustellung, keine Produktion und kein externer Versand.
+
+## 15.12.2026 · Runde 33 · Teamauswahl, Zuordnungen und Schutz von Eingaben
+
+**Abnahme.** 472 von 490 bestanden, 17 teilbelegt und ein externer Login blockiert. Sechs Teilnachweise aktualisiert. Der Zeilenabgleich der Modulberichte in 73 erreichbaren Arbeitsbäumen ergab für 29 externe Berichte keine fehlenden Zeilen in den 19 zentralen Berichten und ihren Ergänzungen. Das ist ein Dokumentenabgleich. Offene Prüfpunkte bleiben in der [Matrix](qa/airmius-web-pruefmatrix.csv) sichtbar.
+
+**Gemeinsame Läufe.** Lokaler Teststand auf Windows mit synthetischen Konten, SQLite im Speicher und sechs getrennten PHP-Prozessen. `php scripts/qa-php-parallel.php 6` erfasste 4.310 von 4.310 Fällen genau einmal, 4.306 bestanden, vier übersprungen, 114.330 Assertions in 303,6 Sekunden. Die übersprungenen Konfigurationen betreffen die ausgeschaltete Registrierung und drei Tests der deaktivierten API-Schlüsselverwaltung. PHP meldete beim Start zwei veraltete Sitzungseinstellungen. Das erste Gesamtergebnis mit einer fehlenden Pflichtadresse im Test für Familienbeiträge wurde verworfen und nach Korrektur des Testdatensatzes vollständig wiederholt.
+
+**App und Web.** `flutter test --no-pub` bestand mit 1.288 Tests in 2 Minuten und 43 Sekunden, `flutter analyze --no-pub` ohne Befund. Der frühere arabische Feed-Test lieferte seine Sportarten in einer festen Abfragereihenfolge. Nach Wegfall des unnötigen Teamabrufs verifiziert er gezielt die Sportarten-Route und das Ausbleiben des Teamabrufs. Die sechs [Auswahltests](../mobile/airmius_mobile/test/team_choices_test.dart) bestanden zusätzlich mit einer bis zur Teamwahl ausgefallenen Freundesliste. Die 262 Node-Tests unter `tests/Frontend` und der Vite-Build im isolierten Ausgabeverzeichnis bestanden. [1.043 Vue- und Flutter-Dateien](qa/ui-coverage-followup.md) sind inventarisiert.
+
+**Browser und Fachabläufe.** [Zahlungen und Vertragszuständigkeit](qa/admin-selection-followup.md) mit 251 Einträgen, [Sponsoren](qa/sponsor-list-followup.md) mit 501 Sponsoren und je 101 Anfragen und Vereinen sowie [Abbruch und Zurück](qa/draft-navigation-followup.md) jeweils mit lokalem Laravel und Edge auf 1.440, 768 und 390 Pixeln. [Teamauswahl](qa/team-choices-followup.md) mit Rechten, Paginierung und spätem Vereinswechsel. Die mobilen Dialogtests verwenden einen simulierten Transport. Keine echten Zahlungen, Bestellungen, Produktivzugriffe oder Veröffentlichung.
+
+## 15.12.2026 · Runde 32 · Benachrichtigungen, Teams, Formulare und Verwaltung
+
+**Abnahme.** 472 von 490 bestanden, 17 teilbelegt und ein externer Login blockiert. Elf Fälle aktualisiert. T36-03 ist lokal abgeschlossen. Bei 73 erreichbaren Git-Arbeitsbäumen wurden alle Zeilen der 29 externen Modulberichte in 19 zentralen Berichten oder ihren Ergänzungen wiedergefunden. Der Abgleich erfasst dokumentierte Hinweise. Er bedeutet keine vollständige Abnahme des Quellcodes in den anderen Arbeitsbäumen.
+
+**Gemeinsamer Nachlauf.** Der Endlauf mit sechs Prozessen meldete alle 4.302 PHPUnit-Fälle genau einmal. 4.298 bestanden, vier übersprungen, keine Fehler. 113.134 Assertions in 231,0 Sekunden. Die drei Tests zur abgeschalteten API-Schlüsselverwaltung und der Test für eine abgeschaltete Registrierung überspringen sich in der geprüften Konfiguration. Die PHP-Installation warnt über die beiden veralteten INI-Einstellungen `session.sid_length` und `session.sid_bits_per_character`. 1.276 Flutter-Tests und 258 Frontend-Tests bestanden. Flutter-Analyse ohne Beanstandung. Vite-Build im Modus `browser-qa` erfolgreich, mit Aktualisierungshinweis für die Browserdaten. Der interaktive Bericht stimmte in allen 490 Fällen mit der CSV überein. Edge prüfte 29 lokale Verweise, Filter, Tastaturdialog und die Breiten 1440, 768, 390 und 320 Pixel.
+
+**Parallelbetrieb.** Der [lokale Runner](../scripts/qa-php-parallel.php) nutzt das PHPUnit-Inventar einschließlich Datensätzen. Er verteilt große Testdateien nach Methoden und vergleicht jeden gemeldeten Fall mit dem Inventar. Ein fehlender oder doppelt gemeldeter Fall führt zu einem Fehler. Pro Prozess gibt es eine eigene SQLite-Datenbank im Arbeitsspeicher, eine eigene Laravel-Ablage und einen eigenen Bericht. Die übrigen Prozesse starten ohne Zugriff auf produktive Konten. Der SMTP-Test verwendet eine lokale Gegenstelle.
+
+```powershell
+$env:RUN_LOCAL_SMTP_TESTS = '1'
+php scripts/qa-php-parallel.php 6
+node --test --test-concurrency=4 tests/Frontend/*.test.mjs
+Set-Location mobile/airmius_mobile
+flutter analyze --no-pub
+flutter test --no-pub --reporter expanded
+```
+
+Der erste Lauf mit sechs Prozessen und der gesamten Tarifprüfung in einem Prozess brauchte für die längste Gruppe 471,8 Sekunden. Die Aufteilung der 1.184 Tariffälle verkürzte diesen Wert im nächsten Lauf auf 272,6 Sekunden. 4.297 unterschiedliche Fälle, keine Auslassung gegenüber den 4.270 des Vorlaufs. Verschiedene Arbeitsstände und parallele Last lassen daraus keine feste Beschleunigung ableiten.
+
+**Fehler vor dem Nachlauf.** Der frühe Test für die mobile Mitgliederverwaltung erwartete noch den früheren API-Aufruf. Die App hält während des Bestätigungsdialogs die Sitzung fest und bricht bei Kontowechsel ab. Der Quelltest prüft diese Variante. Der bestehende Widget-Test prüft den tatsächlichen Aufruf und den Abbruch. Ein späterer Gesamtlauf meldete zwei rote Tests für den Verkäuferbericht. Zwei falsch geschriebene Katalogschlüssel wurden in Deutsch, Englisch, Französisch und Arabisch korrigiert. 12 Lokalisierungs- und Freigabeprüfungen mit 141 Assertions anschließend grün. Die Freigabeprüfung erwartet für den Stand ohne externe Betriebsnachweise weiterhin `no_go`.
+
+**Fachliche Läufe.** Die folgenden Teilmengen und Wiederholungen sind nicht zu den Gesamttests zu addieren.
+
+- [Push und Teamlisten](qa/session-and-team-followup.md) mit 48 PHP-Fällen für Benachrichtigungen, sechs neuen Flutter-Prüfungen zur Zustellung, 18 Flutter-Teamprüfungen und 300 synthetischen Sportlern. Die App öffnet Team 51. Der Kopf passt auf 320 Pixel.
+- [Verwaltungslisten](qa/admin-list-parity.md) mit 45 PHP-Fällen und 1.177 Assertions. Sechs verbundene Edge-Fälle auf drei Breiten sowie drei Mail- und 15 Support-Tests in Flutter. Websiteanfragen sind nun über einen eigenen Reiter erreichbar.
+- [Eingabegrenzen](qa/unicode-input-followup.md) mit 31 PHP-Fällen, 23 Flutter- und sieben Node-Prüfungen. Neun mit Laravel verbundene Edge-Fälle und sechs einzeln aufgerufene Vue-Prüfungen. Die Anpassung des Community-Bridge-Tests wurde syntaktisch geprüft.
+- [Hintergrundaufgaben](qa/scheduler-coverage-followup.md) mit 105 Tests und 1.495 Assertions sowie Nachläufen mit getrennten und abgeschalteten Workern. 38 feste Befehle mit Zeitfenster und Wiederholung, sechs Slotvarianten über zwei Konfigurationen und der Mitternachtslauf. Produktive Zeitsteuerung und echte externe Zustellung sind ausgenommen.
+
+Lokaler Stand ohne Push oder Deployment. Es wurden weder Bestandsverträge umgeschrieben noch die strittigen Produktregeln zur Trainerfreigabe, ersten Vereinsgründung oder Anhangsfreigabe verändert.
+
+## 15.12.2026 · Runde 31 · Direktchat, Verwaltungslisten und Hintergrundaufgaben
+
+[471 von 490 bestanden](qa/airmius-web-pruefmatrix.csv), 18 teilweise belegt und ein externer Login blockiert. Im Prüfumfang von T05-01 zählt das Android-16-Testgerät mit eigener installierter App und separater Sitzung als virtuelles Zweitgerät neben Edge. Der vollständige Weg ist im [Geräteprotokoll](qa/device-android-handoff.md) beschrieben. Die vier weiteren Nachweise betreffen T33-21, T35-04, T36-02 und T36-03.
+
+- Die zwölf gezielten Chatprüfungen bestanden nach einem zuvor reproduzierten Layoutfehler. Der Flutter-Gesamtlauf bestand mit 1.264 Tests. Nach Ergänzung des optionalen Widget-Schlüssels wurden der betroffene Filter- und Zählertest sowie die vollständige statische Analyse erfolgreich wiederholt. QA-Build für Android x64, keine Release-Signatur. Drei Plugins verwenden noch das ältere Kotlin-Plugin.
+- Web-Build im isolierten Ausgabeverzeichnis bestanden. Bei den Frontend-Tests bestanden 256 von 256. Die gemeinsame PHP-Auswahl beider Runden bestand mit 90 Tests und 14.631 Assertions in SQLite im Speicher, einschließlich der zuvor betroffenen Prüfungen. Die folgenden Einzelprüfungen überschneiden sich mit diesen Läufen.
+- [Outfitverwaltung](qa/pagination-parity-followup.md). 26 PHP-Tests mit 335 Assertions, vier Flutter-Tests, drei Edge-Komponentenprüfungen und drei weitere Edge-Läufe mit lokaler Laravel-Anmeldung und zweitem Faktor. 101 Abos und 151 Lieferungen auf fünf und sieben Seiten, jeweils letzte Zeile, Gesamtwerte, Neuladen und Korrektur von Seite 99. Es gab weder Zahlungen noch Versand.
+- [Geplante Aufgaben](qa/scheduler-coverage-followup.md). 43 von 43 mit 648 Assertions. Bei den geprüften Fristen blieben abgelehnte Inaktivitätswarnungen fällig und wurden nach Wiederholung genau einmal als versandt markiert. 12 der 38 festen Befehle in diesem Lauf ausgeführt.
+- [UI-Inventar](qa/ui-coverage-followup.md). 592 Vue- und 446 Flutter-Dateien. Für 350 fehlt ein statisch bestätigter Einstieg. Das ist kein Beleg für ungenutzten Code. Der Vergleich der 73 registrierten Arbeitsbäume fand alle Zeilen der 29 externen Modulberichte in den 19 lokalen Modulberichten oder ihren Ergänzungen.
+
+Der frühere vollständige PHP-Lauf wurde in dieser Runde nicht komplett wiederholt. Tests liefen lokal mit synthetischen Konten. Kein Push oder Deployment.
+
+## 15.12.2026 · Runde 30 · Große Schrift, Vereinszugang und Sprachen
+
+[470 von 490 bestanden](qa/airmius-web-pruefmatrix.csv), 19 teilweise belegt und ein externer Login blockiert. Neu bestanden sind T02-04, T34-04, T36-01, T37-07 und T46-05. Ergänzt wurden T35-04 und T35-12.
+
+- Flutter-Analyse ohne Befund und 1.259 bestandene Tests im Gesamtlauf. 253 Frontend-Tests bestanden. Der isolierte Vite-Build und alle neun gemeinsamen Edge-Prüfungen auf 1.440, 768 und 390 Pixeln bestanden. Die erste gemeinsame Build-Kopie enthielt die Gastformular-Komponente noch nicht. Nach Synchronisation mit dem Arbeitsstand war der Build erfolgreich.
+- [Sprachen und Kontraste](qa/language-design-followup.md), [Lesbarkeit](qa/mobile-readability-followup.md), [Profilzugang](qa/club-public-internal-followup.md) und [Android-16-Nachweise](qa/device-android-handoff.md). Deutsch, Englisch, Französisch und Arabisch, Systemdesign, Rechnungen, Terminwahl, Vereinswechsel, öffentliches Profil und interne Rechte. Die Mindestkontraste der geprüften Webelemente lagen bei 5,22 im hellen und 9,27 im dunklen Design, bei den ausgewählten Flutter-Optionen bei 9,71 zu 1.
+- Lokale PHP-Teilläufe mit Überschneidungen bestanden, darunter 51 Tests mit 2.204 Assertions, 20 mit 768 für die Vereinsnavigation, 40 mit 534 für die Vereinswege und 8 mit 65 für das Systemdesign. Keine Addition der überlappenden Läufe.
+- [Routeninventar und Messung](qa/route-coverage-followup.md). Der erste PHP-Gesamtlauf hatte 4.059 Tests, sechs Fehler, eine Warnung vom Beobachter und vier übersprungene Tests. Nach den Korrekturen bestanden die 57 gezielt wiederholten Tests mit 13.877 Assertions. Kein erneuter vollständiger PHP-Lauf in dieser Runde. Ältere PHP-Sitzungsoptionen und Android-Plugin-Migrationshinweise bleiben technische Hinweise.
+- Alle 2.380 Methoden der 1.830 registrierten Routen haben Prüfaufträge. 23.971 lokale Anfragen in bestandenen Tests erreichten 1.512 Methoden. 868 ohne Beobachtung, davon 533 HEAD. 40 hatten ausschließlich Fehlerantworten. T36-01 bestätigt die Zuordnung im Inventar. Die Ausführung wird separat ausgewiesen.
+
+Synthetische Daten und lokaler Emulator. Keine Aussage über Geräte von Nutzern, produktive Anbieter, iOS oder Produktionslast.
+
+## 15.12.2026 · Runde 29 · Unterbrechungen, Navigation und Gerätewechsel
+
+Elf Zeilen der [Prüfmatrix](qa/airmius-web-pruefmatrix.csv) wurden aktualisiert. Neu bestanden sind T06-04, T06-07, T11-05, T14-04, T23-11, T30-06, T37-02 und T37-04. T11-04 wurde erneut bestätigt. T35-04 und T35-15 bleiben teilweise belegt. Insgesamt sind 465 von 490 bestanden, 24 teilweise belegt und ein externer Login blockiert.
+
+### Geprüfte Wege
+
+- [Benachrichtigungen](qa/notification-targets-handoff.md) und [Teamnavigation](qa/team-navigation-followup.md) mit getrennten Konten, gleichnamigen Teams, Aufgaben, Kalender und Planung. Die sieben Meldungen entstanden aus lokalen Fachaktionen. Flutter nutzte die Zielinformationen im Testtransport. Echte Push-Zustellung steht aus.
+- [Android 16 im Emulator](qa/device-android-handoff.md) mit GPS-Verlust und Neustart. Auch die Webaufzeichnung trennt Abschnitte nach mindestens 30 Sekunden ohne verwertbaren Standort oder bei einer Pause. Dieser Grenzwert ist eine Implementierungsentscheidung. Die vier Laravel-Gruppen SportMapFeature, SportMapGpxImport, SportMapPrivacyBoundary und TrainingRouteWorkflow bestanden 64 Tests mit 827 Prüfungen. GPX und Geometrie bewahrten getrennte Abschnitte ohne künstliche Verbindung. Im lokalen Browserlauf „GPS-Verlust“ war die Sprachdatei des Testspiegels veraltet. Nach Synchronisation bestanden alle drei Breiten.
+- [Freigabe einer Kurslektion und Kaufabbruch](qa/learning-unlock-followup.md) mit zwei getrennten Einschreibungen und lokal simulierter Anbieterantwort. Erste Lektion im Web, zweite nach Ablauf der Sperre in der installierten App, 100 % anschließend auch in der Datenbank. [Teilzahlung](qa/invoice-balance-followup.md) über 12,15 EUR bei 80,35 EUR Rechnungsbetrag mit 68,20 EUR Rest in beiden Webansichten und Flutter, danach 0,00 EUR laut Web und API. Kein echter Zahlungsvorgang.
+- Fußleiste bei 360 × 800 und 100, 160 und 200 % Schrift. Vor der Korrektur bestand einer von drei Widget-Tests. Nach der Korrektur bestanden alle drei. Den Stand bei 160 % zusätzlich auf dem Emulator geprüft.
+
+### Gesamtnachlauf im lokalen Arbeitsbaum
+
+- 36 erfolgreiche Browserkombinationen aus den sechs Prüfgruppen, darunter ein erneuter Tablet-Lauf mit verlängertem Wartefenster. Sechs PHP-Testgruppen mit zusammen 256 Testausführungen und 3.550 Prüfungen, einschließlich Überschneidungen. 253 Frontend-Tests mit Node, eine zusätzliche Vue-Prüfung und der gemeinsame Vite-Build bestanden.
+- Flutter-Analyse ohne Befund. Ein während der Änderung am Kurstitel gestarteter Lauf meldete eine fehlende Überschrift. Der gezielte Nachlauf und der neu gestartete Gesamtlauf auf einheitlichem Stand bestanden. 1.236 Flutter-Tests erfolgreich.
+- Alle 490 Zeilen stimmen mit der lokalen interaktiven Übersicht überein. 19 Module, 29 Links, Filter, Suche, Detailansicht und vier Breiten im Browser geprüft. Abgleich der 73 Arbeitsbäume siehe [Modulverbund](qa/AIRMIUS_MODULVERBUND.md). Kein Produktivtest oder Deployment.
+
+## 15.12.2026 · Runde 28 · Berechtigungen, TalkBack und gemeinsamer Nachlauf
+
+16 Fälle der [Prüfmatrix](qa/airmius-web-pruefmatrix.csv) wurden aktualisiert. T01-07, T15-12, T17-05, T27-14, T29-02, T30-09, T33-14, T35-07 und T46-02 sind neu bestanden. 457 von 490 sind bestanden, 32 teilweise belegt und einer blockiert. Der Abgleich über alle 73 Arbeitsbäume steht im [Modulverbund](qa/AIRMIUS_MODULVERBUND.md).
+
+### Gemeinsame lokale Prüfungen
+
+- Flutter-Analyse ohne Befund. Der vollständige Lauf mit `flutter test --no-pub --concurrency=3` bestand mit 1.216 Tests. Der erste Lauf vor der Vereinsprüfung hatte noch eine veraltete Erwartung an das unübersetzte Wort „organization“. Der Kalender prüft jetzt nach dem Rechteentzug zuerst das Fehlen auch der übersetzten öffentlichen Ansicht und nach Wiederherstellung den Wert „Club“. Der verworfene Semantik-Matcher wurde aktualisiert. Der Zwischenlauf mit 1.208 und der abschließende Lauf mit 1.216 Tests sind grün.
+- 251 Tests in 62 Dateien unter `tests/Frontend` mit Node bestanden. Der gemeinsame Vite-Build im isolierten Browserprofil war erfolgreich.
+- 91 ausgewählte PHPUnit-Tests mit 1.236 Assertions bestanden. PHP 8.4.27, SQLite im Arbeitsspeicher, eigener Testtoken und keine externe Zustellung. Die 14 Dateien betreffen Event-API, Teilnahme und Sichtbarkeit, Sponsorlogos und Partnerschaften, Trainerberechtigungen, Belege, Käuferzugriff, Rückerstattung, Websiteprojekt, Vereinsprüfung, erste Vereinsgründung und Rollenanträge.
+- Edge mit lokaler Laravel-Instanz, eigenen SQLite-Testdaten und drei Breiten (1440, 768 und 390 Pixel). Von 18 Kombinationen für Anträge, Rollenentzug, Sponsoring und Bestellungen bestanden im ersten Verbundlauf 13. Vier Kombinationen scheiterten an fehlenden Testdatendateien im älteren Spiegel. Ein weiterer Fall fand die hochgeladenen Logos im isolierten Speicher nicht. Die fehlenden Testdatenhelfer wurden synchronisiert und der lokale Bildrouter für die synthetischen Sponsor-Profilbilder ergänzt. Alle drei Dateien stimmten per SHA-256 mit den gespeicherten Bildern überein. Alle fünf offenen Kombinationen bestanden bei Wiederholung.
+- Sechs weitere Browserkombinationen führten über die Hauptnavigation in den Familienkalender und die Planung. Nach Ergänzung fehlender Seiten im temporären Teilbuild und Wiederholung der zuvor abgebrochenen Anmeldung waren alle sechs grün. Damit sind 24 verschiedene Browserkombinationen abgedeckt. Die zusätzlichen Modulprüfungen überschneiden sich mit diesen Läufen.
+
+### Geprüfte Übergänge und Grenzen
+
+- [Bildschirmleser und Anmeldung](qa/device-android-handoff.md). Android-16-Emulator mit aktivem TalkBack, angezeigten Ansagen ohne Ton, lokalem App-Paket und separatem Testserver. Fehlende Pflichtwerte korrigiert, Sportler angemeldet, Termin geöffnet und zugesagt. Antwort in der Datenbank kontrolliert. Nach erneutem Öffnen und bei 160 Prozent Systemschrift vollständig lesbar. Keine Prüfung auf physischem Gerät oder unter iOS.
+- [Trainerberechtigungen](qa/trainer-authorization-followup.md) und [Vereinsnummer](qa/club-verification-followup.md). Veraltete Rechte, falsche Erfolgsmeldung, Antrag und Kontowechsel überprüft. Bei T15-12 entsprechen Vorlagen, Kopie und Übergabe den angebotenen Ausgabewegen. Es existiert kein gesonderter Datei-Export. Für die Vereinsnummer wurden Flutter und Laravel separat mit Testdaten geprüft.
+- [Menüwege und Kataloge](qa/catalog-navigation-followup.md). 26 Themen aus fünf Katalogen den Matrixfällen und verbleibenden Prüfbedarfen zugeordnet. Die Planung wurde per API angelegt. Gespeicherte Angaben im Browser geprüft.
+- [Logos und ältere Vertragsantworten](qa/sponsor-logo-visibility.md). Auswahl für helle und dunkle Hintergründe, fehlende Bilder und Zugriffsverlust geprüft. Der 51. Vertrag wurde über Webcontroller und API erreicht.
+- [Commerce](qa/commerce-documents-and-rules.md). Vergleich der PDF-Dateien aus Web und API, fremder Beleg gesperrt, Rechnung mit 18 Positionen, 52,20 EUR im Bestellbeispiel und 19,80 EUR Teilgutschrift. Flutter nutzt einen Testtransport. Keine echte Zahlung und kein physischer Dateidialog.
+- T45-06. Zwei echte PNG-Testdateien ohne Nachrichtentext führen vor der Einreichung zu 409 und keiner Speicherung. Nach Einreichung führen zwei identische Versuche zu genau einer Nachricht, zwei privaten Anhängen und einer Benachrichtigung. Beide Downloads stimmen mit den Testdateien überein. Die Produktregel unterscheidet sich weiter von der Checkliste.
+- Alle 490 Statuswerte der lokalen HTML-Übersicht stimmen mit der CSV überein. Die zehn Referenzspalten sind unverändert. 19 Module, 29 Links, Fallsuche, neuer Filter für die 33 verbleibenden Fälle, Dialog und Tastaturrückkehr bei vier Breiten einschließlich 320 Pixeln geprüft.
+
+Die verbliebenen Abweichungen zur Rollenfreigabe und zu Websiteanhängen stehen in [KNOWN_BUGS](KNOWN_BUGS.md). Die PHP-Startmeldungen zu veralteten Sitzungseinstellungen und die Android-Warnungen zu älteren Kotlin-Plug-ins betreffen die Testumgebung bzw. spätere Werkzeugwechsel. Keine Änderung an produktiven Diensten oder Konten.
+
+## 15.12.2026 · Runde 27 · Android-Update, Inventar, Trainingsberichte und Verwaltung
+
+15 Einträge der [Prüfmatrix](qa/airmius-web-pruefmatrix.csv) wurden aktualisiert. T27-03, T33-13, T33-15, T33-16, T35-16, T46-04 und T46-06 sind zusätzlich bestanden. Der Stand beträgt 448 von 490 bestanden, 39 teilbelegt, zwei offen und ein externer Anmeldefall blockiert. Die folgenden Prüfläufe überschneiden sich.
+
+### Gerät und gemeinsamer Stand
+
+- [Android 16 im Emulator](qa/device-android-handoff.md). Update von 1.0.76 auf 1.0.309 im selben lokalen Paket ohne Löschen der Daten. Anmeldung, abgeschlossene Einführung, Navigation und drei ältere Einträge geprüft. Reguläre Android-Debug-App mit lokaler Testadresse. Die früheren Fehlversuche wegen fehlender Plugin-Registrierung und Grafikabbrüchen sind im Gerätenachweis vermerkt.
+- Zweimalige Ablehnung der Kamera, erneutes Öffnen, Freigabe in den Android-Einstellungen, automatischer Wiederanlauf und erfolgreicher Scan mit einer virtuellen Bildquelle. Nach Neuausstellung erhielt der alte Code 404. Der neue Code funktionierte bis zum Widerruf, danach 410. Bestand 1 und null Ausleihen. Kameraanteil von T35-15 belegt. Keine Prüfung einer physischen Kamera oder von iOS.
+- Flutter mit `test --no-pub --concurrency=3` komplett grün, 1.198 Tests. Der erste kombinierte Befehl endete wegen zweier Analysehinweise zu fehlenden Klammern trotz grüner Tests mit Code 1. Nach Korrektur meldete `analyze --no-pub` keine Befunde. Separater Lauf für Scanner und Übersetzungen 17/17.
+- Gemeinsamer Vite-Build im isolierten QA-Spiegel abgeschlossen. Im gemeinsamen Lauf mit PHP 8.4 und SQLite bestanden 41 Tests mit 742 Assertions in ClubInventoryApiTest, TrainingReportHandoffTest, SponsorPartnershipResponseTest und AdminSubscriptionInvoiceSearchTest. Lokale PHP-Startwarnungen zu veralteten Sitzungseinstellungen und Android-Toolchain-Hinweise bleiben bestehen.
+
+### Parallele Nachprüfungen
+
+- [Trainingsberichte](qa/training-privacy-handoff.md). 75 PHP-Tests mit 969 Assertions, 15 Flutter-Tests und neun Browserkombinationen. Erneut geprüft wurden vertrauliche Notizen, Schlaf- und Schmerzwerte, Entwürfe, der Eigentümer beim Bearbeiten, ehemalige Trainer und die Zuordnung zu gleichnamigen Teams. Die letzten Listen- und Planprüfungen liefen in Laravel.
+- [Sponsoring](qa/sponsor-reply-handoff.md). 37 PHP-Tests mit 767 Assertions, 54 Flutter-Tests und drei Sitzungen mit lokaler API. Beide Webfälle bei 1440, 768 und 390 Pixeln. Vor der Korrektur erhielten vier statt zwei Konten eine Antwort. Ausstehende und abgelehnte Mitgliedschaften wurden aus dem Versand entfernt. Die Entscheidung für den siebten Vertrag wurde in beiden Oberflächen gefunden.
+- [Rechnungen, Bestellungen und Auszahlungen](qa/admin-commerce-handoff.md). 33 PHP-Tests mit 906 Assertions, 20 Flutter-Tests und zwölf Browserfälle auf denselben drei Breiten. Suche und zweite Seite bei 52 Rechnungen. Bei paralleler beziehungsweise wiederholter Ausführung blieben die Auszahlung über 28,80 EUR und die Erstattung über 4,25 EUR jeweils einmalig. Die umfassende Prüfung von Gutscheinen und angewandten Steuer- und Versandregeln ist noch offen.
+
+Nur lokale Testdaten. Kein Versand an reale Konten, keine echte Abrechnung, kein produktiver Einsatz.
+
+## 15.12.2026 · Runde 26 · Echtzeit, Teamwechsel, Terminzusage und Sportprofil
+
+Zehn Einträge in der [Prüfmatrix](qa/airmius-web-pruefmatrix.csv) wurden ergänzt. T34-07 und T36-07 sind jetzt bestanden. Insgesamt 441 von 490 bestanden, 42 teilweise belegt, sechs offen und ein externer Anmeldefall blockiert. Die Testzahlen der verschiedenen Läufe überschneiden sich und werden nicht summiert.
+
+### Übertragung und Rechtewechsel
+
+- [Lokaler Reverb-Test](qa/module-01.md). Auf dem vorherigen Stand blieb der bereits angemeldete Empfänger nach Entfernung weiterhin Adressat aller sechs Chatereignisse. Außerdem enthielten die Kalendersignale die Termindaten. Mit dem neuen Stand bestanden die echte Anmeldung der sechs privaten Kanaltypen, die Fremdkontoprüfung, der Entzug dreier Mitgliedschaften und die weitere Zustellung des eigenen Kontrollstatus. Ein Durchlauf mit 29 PHP-Assertions und zusätzlichen Prüfungen im WebSocket-Client wurde nach der letzten Änderung wiederholt. Beide Wiederholungen grün. Auf zwei alten Kalenderkanälen kamen nur leere Signale an.
+- Die drei isolierten Chatabläufe liefen mit jeweils 1440, 768 und 390 Pixeln in Edge. Alle neun bestanden. Der Kanalwechsel verwendet absichtlich nachgestellte Ereignisse, damit eine späte und eine doppelte Zustellung reproduzierbar bleiben. Die beiden anderen Abläufe prüfen Verbindungsabbruch und erneutes Senden mit Lesestatus sowie Anhang, Vorschau, Reaktion, Ausblenden und Löschen. Die erste Einrichtung des Spiegels verwies auf den falschen Testport. Nach Zuordnung von Port und Testverzeichnis blieben die Isolationsprüfungen aktiv.
+- T34-07 kombiniert den gespeicherten Dateilink nach Entfernen aus dem Team aus Runde 15 und drei entzogene Freigabewege aus Runde 25 mit Reverb und denselben gespeicherten DATEV-URLs vor, während und nach dem Exportrecht. 13 Tarife mit 235 Assertions im ergänzten Test für Web und API. Am Ende antworteten alle entzogenen Links mit 403.
+- Der erste PHP-Lauf enthielt einen veralteten Quelltextvergleich für den Besitzer einer Offline-Aktion. Der aktuelle Code hält die Benutzerkennung vor dem asynchronen Laden fest und prüft Version und Konto vor dem Versand. Der aktualisierte Vertrag und ein zusätzlicher Flutter-Test prüfen den Wechsel während des Versands. Nur der bereits begonnene Aufruf des ersten Kontos ging heraus. Die restliche Warteschlange wurde nicht mit den Zugangsdaten des zweiten Kontos abgesendet. 14 ausgewählte Flutter-Tests einschließlich Team-Einladungen grün.
+
+### Nachprüfung der alten Arbeitsbäume
+
+- [Vereinsrechte und Wiederaufnahme](qa/module-08.md). Sechs Browserfälle mit zwei Konten über drei Breiten und 78 PHP-Tests mit 680 Assertions. Die App-Schnittstelle prüft die Einladung per Kennung und Token. Eine laufende Ausschlussprüfung oder ein Widerspruch blockiert die Einladung. Der zweite Verein bleibt unabhängig. Auf den freiwilligen Austritt folgte genau eine erneute Aufnahme.
+- [Teamtermin](qa/event-response-handoff.md). Drei Browserbreiten, eine zusätzliche Desktop-Liste und vier Flutter-Sitzungen mit beiden Rollen. 37 PHP-Tests mit 473 Assertions, vier Flutter-Tests und Analyse. Die Eingabe einer Begründung wird auch beim schnellen Ablehnen angeboten und beim Rückzug geleert. Beide Kalenderexporte zeigen die Absage. Keine echten externen Kalender, Zahlungen oder Zustellungen.
+- [Sportprofile](qa/module-17.md). Auf drei Breiten jeweils vier Sprachen einschließlich Arabisch geprüft. Funktion der Privatsphäre mit einem zweiten Konto und einer veralteten Ansicht der App verglichen. 20 PHP-Tests mit 381 Assertions, fünf Flutter-Tests und Katalogabgleich. Der nachfolgende Gesamtlauf zeigte eine Regression bei früheren Profilantworten ohne `primary_sports`. Bei fehlendem Feld wird die übermittelte Überschrift wieder angezeigt. Bei einer ausdrücklich leeren Liste bleibt die alte Überschrift ausgeblendet. Beide Formen wurden im Nachlauf berücksichtigt.
+
+### Gemeinsamer Stand
+
+Der Vite-Build im isolierten QA-Spiegel bestand mit den zusammengeführten Webdateien. In der JavaScript-Prüfung fehlte zuerst der Chromium-Pfad für den Vereinsbereich. Mit lokalem Edge einschließlich Trainerfeedback bestanden 252 Tests. Die kombinierte Laravel-Auswahl mit 38 Dateien bestand mit 234 Tests und 3.433 Assertions. Die reguläre Flutter-Suite bestand nach der Korrektur mit 1.190 Tests. `flutter analyze` meldete keine Befunde. Die [Modulübersicht](qa/AIRMIUS_MODULVERBUND.md) ordnet die zusätzlichen Szenarien ein.
+
+Ausschließlich lokale synthetische Daten. Keine Veröffentlichung. Vor Auslieferung Web und Server für die neue Kanalbezeichnung gemeinsam bereitstellen und danach den aktuellen App-Build verwenden. Eine veraltete App kennt die absichtliche Sichtbarkeitsänderung noch nicht. Die lokale Prüfung ersetzt keinen Lasttest und keine Messung auf Geräten.
+
+## 15.12.2026 · Runde 25 · Wiederherstellung, Parallelkäufe und Kontowechsel
+
+Die [Matrix](qa/airmius-web-pruefmatrix.csv) enthält 439 bestandene, 43 teilbelegte, sieben offene und einen blockierten Fall. Bei 17 aktualisierten Nachweisen sind neun Fälle zusätzlich bestanden. Die Zahlen beziehen sich auf die Webabnahme. Die automatisierten Suiten zählen Testmethoden und Datensätze und überlappen sich. Die 19 Modulberichte und die zehn historischen Ergänzungen sind im [Modulverbund](qa/AIRMIUS_MODULVERBUND.md) verknüpft.
+
+### Gemeinsame Wiederholung
+
+- Laravel mit PHP 8.4.27, PHPUnit 11.5.56, zufälligem Testschlüssel, SQLite im Speicher, lokalem Testdatenträger und simulierten Diensten. Die gemeinsame Auswahl von 28 Dateien bestand abschließend mit 144 Tests und 2.172 Assertions. Zwei Hinweise zur veralteten PHP-Konfiguration von `session.sid_length` und `session.sid_bits_per_character` blieben sichtbar.
+- Der Lauf aus `TariffAccountAccessTest` und `PublicFileSharePreviewTest` zeigte zunächst 13 Fehler der gleichen Finanzsicht-Erwartung. Nach Abgleich und Korrektur der Annahme sowie dem separaten Fix für Vereinsanträge bestand der komplette Nachlauf dieser beiden Dateien mit 1.186 Tests, 41.374 Assertions und 5 Minuten 34 Sekunden Laufzeit. Dies war kein Lauf sämtlicher PHP-Dateien. Der Einzeltest der Freigaben bestand mit zwei Tests und 47 Assertions.
+- `flutter analyze` ohne Befund. Der reguläre Lauf `flutter test` im App-Ordner bestand mit 1.185 Tests in 3 Minuten 58 Sekunden. 252 JavaScript-Tests bestanden. Separat ausgeführte Flutter-Verbundtests mit Laravel sind in den Modulberichten ausgewiesen. Es wurde kein Store-Build auf ein Gerät installiert.
+- Die lokale HTML-Übersicht wurde mit Edge auf vier Breiten geprüft. Die 490 Fall-IDs, Schritte und Erwartungen, 29 Links, Suche, Filter und Zurücksetzen stimmen. Alle ersten zehn Spalten der Matrix blieben gegenüber dem Ausgangsstand erhalten.
+
+### Web und App mit gemeinsamen Testkonten
+
+- [Moderation und Support](qa/module-19.md) · T33-09, T33-17 und T33-20. Meldung und Einspruch über beide Oberflächen, erneute Entscheidung, parallele Entfernung, private Antwort und simulierte Mail. Administration mit zweitem Faktor, Wartungstext, unzulässige Zeitangaben und vorherige Einstellungen wiederhergestellt. Drei Browserbreiten, 90 PHP-Tests und 38 Flutter-Tests. Der erste Telefonlauf überschritt das kurze Navigationslimit und bestand im Nachlauf.
+- [Profil](qa/module-17.md) · T34-08 und T34-09. Vereinsleitung verglich Status, Rollen und Inhaber vor und nach der Änderung und erneuter Anmeldung. Der Beispieltext `A & B <U18>` blieb Text. Ein nach vier Stunden simulierter Sitzungsablauf speicherte keinen zweiten Entwurf. Zwei Sechserläufe im Browser, 34 PHP- und elf Flutter-Tests. Die Profilstichprobe deckt nicht alle Formulare von T35-01 und T35-02 ab.
+- [Einwilligungen](qa/consent-handoff.md) · T02-06. Fehler beim Protokollieren rollt Änderungen zurück. Ein Konto- oder Sitzungswechsel verwirft den Dialog zum Widerruf. 42 PHP-Tests, zwölf Flutter-Tests, Dart-Analyse und drei Browserbreiten. Server vor App veröffentlichen, damit ältere und neue Clients in der Übergangszeit korrekt protokolliert werden.
+- [Vereinsrechte](qa/module-08.md) · Ein Konto mit reiner Finanzrolle erhielt zwei fremde Vorgänge im Antragseingang. Nach der Korrektur bleiben Listen und Zähler ohne Mitglieder- oder Freigaberecht leer. Rollentausch zwischen zwei Vereinen geprüft. Der Tarifnachlauf zum Vereinsprotokoll bestand für 13 Tarife.
+- [Sportdienste](qa/module-11.md) · T36-06. Simulierte Verbindungsfehler von Strava und Google Fit unterbrechen keine weiteren Konten und verschieben den letzten erfolgreichen Import nicht. Erneute Synchronisierung, abgelaufene Verbindung, mobile Darstellung und Fehlermeldungen geprüft. 28 PHP-Tests, Flutter und Edge auf drei Breiten. Keine echten Providerkonten.
+- [Community](qa/module-01.md) · T04-02 und T05-05. Private Videoaufnahme mit echter Kodierung und Abruf der Empfängerdatei im Chat. Beide abschließenden Edge-Läufe bestanden jeweils auf 1440, 768 und 390 Pixeln. Ein früher Test zeichnete nur den Videokopf auf und erreichte mit demselben Konto eine Tagesgrenze. Testdaten und Aufnahmewartezeit korrigiert, Produktlimit unverändert.
+- T34-07, T34-10 und T36-09. Die öffentliche Freigabe wurde aus einem anderen Arbeitsbaum übernommen und erweitert. Vorschau, Inline-Abruf und expliziter Download liefern private Antworten ohne Speicherung. PDF-Bytes stimmen, ZIP zeigt die Downloadwahl. Die Vorschau enthält keine internen Speicherpfade, Eigentümerdaten oder Hashwerte des Testfalls. Nach Ablauf 410, nach Entfernung 404 auf allen drei Wegen. Bereits aktive Abonnements nach Rechteänderung und weitere Protokolle bleiben offen.
+- T36-09 und T36-10. `maintenance-live.spec.mjs` bestand in Edge dreimal. Bei Wartung erhielten Gast und Mitglied 503, Administration 200. Anmeldung, Abmeldung, Weiterleitung zur Anmeldung, robots.txt, Sitemap, Manifest, Cache-Antwort 304 und Fehlerseite 404 wurden geprüft. Die Testeinstellungen wurden zurückgesetzt und der erneute Aufruf ergab 200.
+
+### Isolierte Datenbankproben
+
+- Ausschließlich temporäre lokale MariaDB 10.11.14 mit den mitgelieferten Werkzeugen, Loopback und separaten Ports. Der SHA-256-Wert des Windows-Archivs wurde gegen die Anbieterprüfsumme geprüft. Alle drei nacheinander gestarteten Testserver wurden beendet. Es wurde kein Windows-Dienst angelegt. Temporäre Laufzeitdateien unter `tmp/qa25db` sind vom Paket ausgeschlossen.
+- T36-10. Nach 518 Migrationen wurde mit `airmius:backup-database` eine verschlüsselte Sicherung erstellt. `airmius:restore-database` prüfte Manifest und leeres Test-Löschprotokoll und schrieb in getrennte Zielschemata. Der Laravel-Treiber `mysql` bestand zuerst. Der native Treiber `mariadb` wurde zunächst abgewiesen. Im Nachlauf bestanden beide mit separatem Lesevergleich der Migrationen und Testmarkierung `Nord25`. Kein eigenständiger MySQL-Server, kein Upgrade mit Kundenbestand und kein produktiver Bucket.
+- SQLite. Die erste Dateikopie verlor bereits bestätigte Daten im Write-Ahead-Log. Ein abgelehnter Schreibvorgang konnte Erfolg melden, und ein SQL-Text mit korrektem Hash galt als SQLite-Datei. Alle drei Fälle wurden reproduziert, behoben und wiederholt. Zwei zusätzliche Vorherfehler beim Bereinigen betrafen ein leeres Zielpräfix und die falsche Erfolgsmeldung bei abgelehnter Löschung. Tests mit Fake-Speicher, inklusive Vorschau und ungültiger Frist, bestanden danach. Kein produktiver Bereinigungslauf. Siehe [Betriebsanleitung](BACKUP_RESTORE_RUNBOOK.md).
+- [T30-14](qa/module-07.md). Drei Durchläufe mit je zwei gleichzeitig nachweisbar blockierten MariaDB-Transaktionen am letzten Stück. Je einmal HTTP 201 und 422, genau eine Bestellung und null verkäufliche Stücke. Die Probe löste keine echte Zahlung aus.
+- 17 weitere Tests mit 327 Assertions auf einem separaten MariaDB-Schema zu Teamlisten, Planempfängern, Logistik und Varianten. T36-11 bleibt teilweise belegt. Bei 300 Sportlern waren für die Leitung 29 Abfragen nötig. Für ein Mitglied waren es 47 mit 15 Teams und ebenfalls 47 mit 50 Teams. Daraus folgt keine Leistungszusage für viele gleichzeitige Nutzer.
+
+Alle Änderungen sind lokal. Kein produktiver Datenzugriff, Push oder Deployment.
+
+## 15.12.2026 · Runde 24 · Chat, Trainingspläne, Vereine und Konten im Zusammenspiel
+
+**Webmatrix** · 430 bestanden, 45 teilbelegt, 14 offen und ein blockierter Fall. 28 Fälle geprüft, davon 19 jetzt bestanden und neun teilweise belegt. Gegenüber Runde 23 erfüllen zwölf weitere Fälle die Abnahmekriterien. Der Stand gilt für den lokalen Arbeitsbaum mit synthetischen Konten. Der externe Login T01-14 bleibt ohne freigegebenen Testanbieter blockiert.
+
+### Prüfaufbau und Ergebnisse
+
+Die getrennten lokalen Laravel-Instanzen nutzten eigene SQLite-Datenbanken. Web und Flutter griffen bei den verbundenen Tests auf dieselben Testdaten zu. Der Hauptlauf lief über 127.0.0.1 auf Port 43786. Edge prüfte Desktop, Tablet und Smartphone mit 1440, 768 und 390 Pixeln Breite. Flutter lief im Widget-Testprozess mit dem App-Client. Die getesteten Abläufe sind keine Messung auf physischen Geräten.
+
+| Prüfung | Ergebnis | Umfang |
+| --- | --- | --- |
+| Gemeinsamer Laravel-Lauf | 214 von 214, 2.720 Assertions | 32 Testdateien, einschließlich des Leseschutzes für alte Empfängerzuweisungen |
+| JavaScript | 252 von 252 | Nach dem letzten Dialogumbau wiederholt. Vite-Testbuild erfolgreich |
+| Flutter | 1.179 von 1.179 | Reguläre Suite. Analyse ohne Befund. Verbindungsprüfungen separat |
+| Chat | 6 von 6 mit Flutter und 8 von 8 im Desktop-Nachlauf | Getrennte Konten, Gruppen und Direktchat. Weitere Details in [Modul 01](qa/module-01.md) |
+| Trainingsplan | 3 von 3 mit Flutter | 65 Einheiten, Anbieter simuliert, synchroner lokaler Auftrag. [Modul 02](qa/module-02.md) |
+| Trainerbereich | 3 von 3 im Browser, 46 PHP-Tests mit 740 Assertions | Teilnehmerwechsel, Tablet-Dialog, Rechteentzug bei geöffnetem Editor und zweites Team |
+| Kurse | 3 von 3, zusätzlich RTL und sechs Flutter-Prozesse | [Modul 06](qa/module-06.md) mit 70 PHP-, 24 Flutter- und 23 JavaScript-Tests |
+| Vereine | 9 von 9 und drei Finanz-Nachläufe | [Modul 08](qa/module-08.md) mit 64 PHP- und neun Flutter-Tests |
+| Teamliste | 99 PHP-Tests, 1.710 Assertions | [Modul 12](qa/module-12.md) mit Suche, Seitenwechsel und Umfangsmessung |
+| Konten und Kinderprofile | 12 von 12 im Browser | [Modul 17](qa/module-17.md) mit 131 PHP- und 44 Flutter-Tests |
+| Externe Vereins-API | 20 PHP-Tests, 170 Assertions | [Modul 19](qa/module-19.md) mit getrennten lokalen Zugängen und Widerruf |
+
+Die einzelnen Suiten überschneiden sich mit den gemeinsamen Läufen. Ihre Ergebnisse werden nicht aufaddiert. Die interaktive Übersicht wurde für alle 490 Einträge mit der CSV abgeglichen. In Edge ließen sich die 490 Dialoge mit den richtigen Schritten und Erwartungen öffnen. Alle 29 lokalen Links, Suche und Filter wurden überprüft. Bei 1440, 768, 390 und 320 Pixeln gab es in den geprüften Bereichen keinen horizontalen Überlauf.
+
+### T36-01 und T36-02 · Bestand und Grenzen
+
+Die lokale Routenliste im Testmodus mit SQLite im Arbeitsspeicher enthielt 1.830 Routen, davon 1.041 unter `api/`. Von 1.474 Einträgen der Aufnahme vom 29.09. blieben 1.473 nach Methode, Domain und URI gleich. 357 kamen hinzu und einer entfiel. Die Prüfung per PHP-Reflection ergab für 1.799 Verweise 1.589 öffentliche Methoden in 249 Klassen. 31 Routen verwenden anonyme Funktionen. Für 820 der 1.830 Routen fand sich im Testtext ein Name oder Pfad. Ein Texttreffer belegt keine Ausführung. Die alte Aufnahme bleibt als historischer Vergleich erhalten.
+
+Der Vue-Compiler konnte 152 Seiten einschließlich sechs Teilansichten, 438 Komponenten und ein Layout einlesen. 245 von 395 Flutter-Bildschirmdateien wurden direkt aus Tests importiert. Für beide Plattformen fehlen noch vollständige Zuordnungen zu Rollen und ausgeführten Bedienabläufen. Beide Fälle bleiben teilbelegt.
+
+### Aussagegrenzen
+
+T36-11 ergab bei 15 Teams, 300 Sportlern und 220 vereinsfremden Konten für die gesamte Teamliste 48 statt 4.975 SQL-Abfragen beim Mitglied und 29 statt 279 beim Besitzer. Das ist eine Zählung mit SQLite. Produktionslatenz, gleichzeitige Nutzer und Scrollverhalten auf Geräten sind damit nicht gemessen. Keine Live-Zahlung, kein IONOS-Aufruf, keine produktive Kontolöschung und keine Auslieferung. Vor einer Freigabe des Gesamtpakets stehen insbesondere die Migrationen und die Wiederherstellung auf einer getrennten MariaDB-Instanz aus.
+
+## 15.12.2026 · Runde 23 · Vereinsabläufe, App-Abgleich und Wiederholungen
+
+Die Webmatrix enthält 418 bestandene, 52 teilweise belegte, 19 offene Fälle und einen blockierten Fall. Von 38 erneut geprüften Fällen sind jetzt 33 bestanden und fünf teilweise belegt. 18 Fälle sind erstmals vollständig belegt.
+
+### Ausgeführte Prüfungen
+
+Windows, Edge mit Playwright, PHP 8.4.27 mit isoliertem SQLite, lokalem Flutter-SDK und synthetischen Konten. Hauptlauf auf 127.0.0.1 Port 43786. Die drei parallelen Prüfungen nutzten eigene lokale Spiegel und die Ports 44913, 44916 und 44917. Die Browserläufe verwendeten 1440 × 900, 768 × 1024 und 390 × 844 Pixel. Getrennte Nachtests und Teilgruppen überschneiden sich mit den Hauptläufen.
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| Flutter | Gesamtanalyse ohne Befund. Alle 1.161 regulären Tests bestanden. Zusätzlich eigener Test in test_qa für den Abgleich zwischen Web und Flutter auf demselben lokalen Server. |
+| Web | Gemeinsamer Vite-Build erfolgreich. 252/252 JavaScript-Tests für Frontend, Trainer-Feedback und Sportkarte. |
+| PHP | Gemeinsamer Lauf mit 21 Dateien, 162 Tests und 2.008 Assertions bestanden. Die zwei Hinweise der lokalen PHP-Installation auf veraltete Sitzungseinstellungen bleiben. |
+| T36-13 | Flutter-Client und Browser am selben lokalen Datenbestand 3/3. Elf Tests für die Warteschlange bestanden. |
+| T26-08 | Mitteilungen 12/12 einschließlich 3/3 mit KI-Ersatz, erneuter Test im gemeinsamen Stand 3/3. PHP 18/18 und Flutter 5/5. |
+| T28-01 bis 09 und T37-13 | Neun Browserkombinationen insgesamt nach Nachlauf belegt. PHP 40/40, Flutter 15/15 für Löschung und 9/9 für das Cockpit. Endgültige Löschfälle nur im Arbeitsspeicher mit simulierten Dateien. |
+| T37-12 und T40-03/04 | Eltern und Gastwege 6/6. PHP 110/110. Flutter 13/13 mit lokal erzeugten API-Ausschnitten und zwei zusätzliche unabhängige Prüfungen. |
+| T36-08 | Gastabläufe 15/15. Zusätzliche sechs Kontakt- und Bewerbungsprüfungen bestanden. PHP 48/48, JavaScript 22/22. |
+| T36-03/04 und T33-12 | Nach simuliertem Abbruch eine Gutschrift und eine Meldung. Deaktivierte Regel ohne Gutschrift. Wiederanlauf und Auslieferung 19/19 im Teillauf. Sportartenzyklus über Webrouten und API-Katalog im gemeinsamen Lauf. |
+| T36-15 | Statusseite und temporärer Dateiabruf vor und nach Ende der Gültigkeit. GET und HEAD im lokalen Test konsistent. |
+
+### T36-12 · Nachweis aus dem Testinventar
+
+Aus [Testinventar](Airmius_Testinventar_2026-09-29.md) stammen unter anderem AiCommunicationDraftApiTest für T26-08, ClubDeletionLifecycleTest für T28 und T37-13, CrossModuleOutboxTest, PlatformDeliveryFoundationTest und TrainingGamificationIntegrationTest für T36-04, MobileEventApiTest und MobileApiContractTest für T36-13. Diese Dateien waren Bestandteil des gemeinsamen erfolgreichen PHPUnit-Laufs. Das Inventar ist eine historische Liste. Der aktuelle Stand steht in der Matrix.
+
+Der gemeinsame Lauf verwendete eine Testumgebung ohne gecachte Konfiguration, SQLite im Arbeitsspeicher, Array-Mailer, Array-Cache und lokale Queue. Die in dieser Umgebung ausgeführte Dateiauswahl lautet
+
+```text
+tests/Feature/AiCommunicationDraftApiTest.php
+tests/Feature/TrainingGamificationIntegrationTest.php
+tests/Feature/PlatformDeliveryFoundationTest.php
+tests/Feature/MobileResyncTest.php
+tests/Feature/ParentMembershipPathTest.php
+tests/Feature/RecruitingClubDirectoryTest.php
+tests/Feature/WelcomePublicTest.php
+tests/Feature/ClubDeletionLifecycleTest.php
+tests/Feature/CrossModuleOutboxTest.php
+tests/Feature/ClubAnnouncementApiTest.php
+tests/Unit/AiGatewayServiceTest.php
+tests/Feature/ClubIsolationRegressionTest.php
+tests/Feature/EventVisibilityContractTest.php
+tests/Feature/MobileApiContractTest.php
+tests/Feature/MobileEventApiTest.php
+tests/Feature/MobileAccountProfileTest.php
+tests/Feature/CheckoutIdempotencySecurityTest.php
+tests/Feature/ProviderWebhookAndBankIdempotencyTest.php
+tests/Feature/ServiceStatusAndTemporaryFileTest.php
+tests/Feature/SportAdminControllerTest.php
+tests/Feature/MobilePlatformAdminApiTest.php
+```
+
+Die fünf neuen Queue-Prüfungen im ersten Teillauf zeigten unter anderem ein vorzeitiges lokales Bestätigen beim Offline-Versand und eine zu breite Speicherung. In einem weiteren PHP-Test blockierte eine zwischengespeicherte 408-Antwort die Wiederholung. Nach dem Fix bestehen die Prüfungen für 408, 425, 429 und 503 mit wiederholtem Schlüssel und bereits bestätigter Antwort. Ein separater Fehler bei abgelaufenem Dateilink ergab für HEAD eine Umleitung anstelle der Ablehnung. Der abschließende gemeinsame Lauf enthält die korrigierten Fälle.
+
+Die [Vereinsprüfung](qa/module-08.md), die [Elternprüfung](qa/module-17.md), [Gastwege](qa/module-01.md), [Mitteilungen](qa/module-11.md), der [Abgleich](qa/module-18.md) und die [Hintergrundprozesse](qa/module-19.md) beschreiben die Grenzen. Kein tatsächlicher externer Dienst wurde für die KI, Zahlungen, E-Mails oder Push ausgelöst. Kein Test mit produktiven Konten, echtem Gerätewechsel oder Last auf MariaDB. T36-03 bleibt teilweise belegt. Die vollständige Ausführung aller geplanten Befehle ist offen.
+
+## 14.12.2026 · Runde 22 · Rechnungen, Vereinswechsel, Eingaben und Redaktion
+
+Die Webmatrix enthält 400 bestandene, 55 teilweise belegte, 34 offene und einen blockierten Fall. 27 Fälle wurden erneut geprüft, davon sind jetzt 18 bestanden und neun teilweise belegt. 16 Fälle sind erstmals vollständig belegt.
+
+### Lokale Umgebung und Umfang
+
+Windows, Edge mit Playwright, PHP 8.4.27, isolierte SQLite-Datenbanken, synthetische Konten und Flutter mit lokalem SDK. Der verbundene Hauptlauf verwendete Port 43786. Die parallelen Läufe nutzten eigene lokale Kopien und Ports 44913, 44916 und 44917. Die gemeinsame Webanwendung wurde mit Vite im Browser-Testmodus gebaut. Kein Produktionszugriff und keine echten Zahlungen.
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| Flutter-Gesamtlauf | 1.147 bestanden. Analyse ohne Befund. |
+| JavaScript | 252 bestanden. Frontend, Trainer-Feedback und Sportkarte. |
+| Laravel gemeinsam | 111 bestanden mit 1.747 Assertions. Teilgruppen separat mit Überschneidungen, darunter 195 Prüfungen für Vereinswechsel und Verknüpfungen, 75 für Challenges und Eingaben sowie 41 für Redaktion und Cache. |
+| Edge mit lokalem Server | 54 Kombinationen aus 18 Abläufen und 1440, 768 und 390 Pixeln. Sechs für die zwei verbundenen Rechnungswege, drei für Rechnungsnachrichten, 15 für Vereine, 21 für Bedienung und neun für Redaktion. |
+| Nachtests | Zusätzlich drei Browserläufe für arabische Challenges und drei für den Fahrtdialog mit zwölf gespeicherten Fahrten. Sechs Challenge- und neun Fahrt-Komponententests bestanden. |
+
+### Rechnungen und große Schrift
+
+Der Verein erstellt im Web eine Rechnung über 80,35 EUR. Das Mitglied öffnet in Flutter den Link der zugehörigen Nachricht, prüft Identität und Betrag und lädt das PDF. Der Verein erfasst 12,15 EUR in bar. App und Web zeigen anschließend 68,20 EUR offen. Auf dem umgekehrten Weg erstellt der Verein die Rechnung in Flutter und kennzeichnet sie später dort als bezahlt. Das Mitglied öffnet im Web über die Mitteilung die markierte Zeile und prüft nach erneutem Laden Zahlungsstatus und Downloadziel. Beide Abläufe verwenden je Durchlauf dieselbe lokale Datenbank und getrennte Konten.
+
+In den Einstellungen führt eine Rechnungsnachricht direkt zur passenden Zeile, auch wenn bereits 30 neuere Rechnungen vorliegen. Rechnungsart und ID verhindern eine Verwechslung mit einem Abo. Ein älterer Treffer gehört dem angemeldeten Empfänger und ändert die Zusammenfassung der letzten 30 Einträge nicht. In Flutter lassen sich Fälligkeit, Teilzahlung und Restbetrag auf der Detailseite aktualisieren. Beim Zurückkehren wird die Liste erneut geladen.
+
+Die Tests verwenden eine lokale Flutter-Sitzung mit echter Laravel-API, simuliertem Eingang der Nachricht und ersetzter Dateiauswahl. Sie prüfen den PDF-Abruf und die Dateisignatur. Zustellung durch Firebase, Öffnen in einem nativen PDF-Reader und echte Geräte bleiben offen.
+
+Bei 200 % Schriftgröße ließen sich die Vereinsnamen mit identischem Anfang erst nach Aufheben der einzeiligen Kürzung unterscheiden. Lange Werte in der Vereinsansicht dürfen umbrechen. Im Aufgabenformular waren mehrere Auswahllisten zu breit. Die Rückfrage zum Verwerfen war auf Französisch bei eingeblendeter Tastatur abgeschnitten. Sie kann nun gescrollt werden. Der Flutter-Test bei 390 × 844 prüft die Mitgliedskarte, das Aufgabenformular mit simulierter Tastatur in vier Sprachen und die Erreichbarkeit des Rechnungsdownloads in vier Sprachen.
+
+Die Nachweise liegen in [Rechnungen](../tests/Browser/club-invoices-bridge.spec.mjs), [Flutter-Gegenprobe](../mobile/airmius_mobile/test_qa/invoice_bridge_test.dart) und [Rechnungsnachrichten](../tests/Browser/notification-transitions-live.spec.mjs). Die letzten beiden verbundenen Fälle werden getrennt vom Flutter-Standardlauf gestartet.
+
+### Weitere verbundene Prüfungen
+
+Der Dateimanager leert beim Wechsel des Vereins die alte Ansicht und verwirft veraltete Antworten. Bei der Verknüpfung eines externen Mitglieds übernehmen Konto und Verein die zur Akte gehörenden Rechnungen und Zahlungen. Ein abweichender Familienzahler bleibt erhalten. Bereits früher verlorene Zuordnungen werden nicht nachträglich geändert.
+
+Der Challenge-Editor erhält den eigenen Text, wenn ein anderer Client zwischenzeitlich gespeichert hat. Nach einer verlorenen Bestätigung ergab die Wiederholung weiterhin genau einen Entwurf. Neue und aktuelle Clients übergeben die Bearbeitungsversion. Alte Clients ohne Version können Änderungen weiterhin überschreiben.
+
+Beim Anlegen eines Blogbeitrags führte ein leeres Feld für die HTTP-Methode zu 405. Auch der nachfolgende Fehler beim Speichern einer Übersetzung ist behoben. RSS und Sitemap aktualisieren sich nach Rücknahme. Marktplatzbanner und Loginbild bleiben bei erneutem Speichern erhalten.
+
+Einzelne Gegenproben und Grenzen stehen bei [Vereinen](qa/module-08.md), [Finanzen](qa/module-10.md), [Eingaben](qa/module-18.md) und [Administration](qa/module-19.md). Die Browser- und Flutter-Ergebnisse erlauben keine Aussage über native Tastaturen, echte Pushzustellung, externe Caches oder Last auf der Produktionsdatenbank.
+
+## 14.12.2026 · Runde 21 · Vereinsfinanzen, Organisation, Abos und Administration
+
+Die [Webmatrix](qa/airmius-web-pruefmatrix.csv) enthält 384 bestandene, 49 teilweise belegte, 56 offene und einen blockierten Fall. Für 53 nachgeprüfte Fälle (47 bisher offen, sechs mit Teilbelegen) sind 36 vollständig und 17 teilweise belegt. Die getrennten Browserläufe ergeben 84 Kombinationen aus 28 Abläufen und drei Breiten. Zusätzlich wurde der Vereinsstatus in einer Flutter-Sitzung geändert und im Browser geprüft. Die Zahlen der PHP-Teilgruppen überschneiden sich mit dem kombinierten Lauf.
+
+### Vereinskasse und Rechte
+
+Im Web unter Vereinsmitgliedschaften den Verein auswählen und in den Finanzbereich wechseln. Unter Fördermitteln den Antrag mit Geschäftsjahr, verantwortlichem Mitglied und 2.500,15 EUR anlegen. Über die gültigen Schritte 2.200,09 EUR bewilligen, bei 315,12 EUR Eigenanteil auszahlen und abschließen. Rücksprung per Änderung des Stammdatensatzes wird abgewiesen. Die Serverprüfung unterscheidet Bearbeitung, Freigabe und Auszahlung. Die App schlägt bei der Freigabe den angefragten Betrag vor und bei der Auszahlung den freigegebenen. Nachkommastellen oberhalb der Centgenauigkeit werden abgelehnt.
+
+T21-05 verwendet für denselben Nutzer und dasselbe Geldkonto drei unterschiedliche Eingänge. 28,39 EUR Rechnungszahlung, 12,13 EUR Spende und 14,09 EUR Vorauszahlung lassen sich nach erneutem Laden separat nachvollziehen. Die periodischen Bruttosummen nach Buchungsart in Web und Flutter sind keine zusätzliche Einnahmebuchung. SEPA-Rücklastschriften fließen gesondert in die Ausgaben ein. Vorauszahlungen prüfen Datum, Betrag und aktives Konto.
+
+T21-17 vergleicht Buchungen an der Jahresgrenze. Aus 25,30 EUR Einnahmen und 11,10 EUR Ausgaben ergibt sich im Vorjahr ein Saldo von 14,20 EUR. Im Folgejahr 50,03 EUR, Veränderung 35,83 EUR. Nach Abschluss und erneutem Laden blieb die Auswertung stabil. T19-02 ergänzt den früheren Webtest der Regeländerung durch einen PHP-Test mit PUT und dem Vorschau-Rechner. Für 29,95 EUR werden erster und letzter Gültigkeitstag sowie die beiden Nachbartage geprüft. Alte Rechnung und Berechnungsstand über 32,55 EUR bleiben unverändert. Ein explizit gespeicherter wiederkehrender Mitgliedspreis wird dadurch nicht automatisch neu berechnet.
+
+T34-03 trennt Tarif und Recht. Der Pro-Inhaber erreicht die Dateiprüfung, beim Starter-Tarif antwortet der Server mit einem Tariffehler und HTTP 422. Die Mitgliederverwaltung im Pro-Verein hat ohne Finanzrecht keinen Import und erhält HTTP 403. Die Webausgabe filtert dabei unter anderem Zahlungen, Finanzübersicht, Rechnungs- und Bankdaten, finanzbezogene Auditgruppen und sensible Vereinseinstellungen. Die App-API begrenzt ebenfalls die ausgelieferten Vereinseinstellungen. Das belegt die geprüften Ansichten und Rollen. Weitere Mitglieds- und Exportansichten benötigen ihre eigenen Nachweise.
+
+### Nachweise und Grenzen
+
+Windows, Arbeitsbaum auf `c7b9165e1`, PHP 8.4.27 mit isoliertem SQLite, Edge über Playwright und Flutter. Für die Vereinsfinanzen lokale Laravel-Kopie mit Vite-Build unter `127.0.0.1:43786`, synthetische Daten aus `tests/Fixtures/browser_qa_funds.php`, Start über `seed-funds`. Mit der lokalen Konfiguration `tmp/bridge.config.mjs` und `tests/Browser/club-funds-live.spec.mjs` je vier Abläufe auf Desktop, Tablet und Smartphone. Nach Korrektur eines Selektors für die mobile Navigation 12/12 bestanden. Finanzansicht in Flutter mit isolierten Daten getestet. Kein Live-Bankzugriff.
+
+- Der kombinierte PHP-Lauf verwendet `vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit `APP_ENV=testing`, SQLite im Speicher, synchroner Queue und Testdaten. Die 31 Klassen unter `tests/Feature` sind `ClubFundingProgramStatusMachineTest`, `ClubFinancialClosingExportTest`, `ClubFinanceYearCloseTest`, `ClubFinanceWorkspaceTest`, `ClubDonationSeparationTest`, `ClubContributionComponentAccountingTest`, `ClubBudgetHierarchyTest`, `ClubAccountingExportTest`, `ClubMoneyAccountTest`, `ClubMembershipInvoiceWorkflowTest`, `ClubInvoiceReconciliationAuditTest`, `ClubInvoicePaymentStatusTest`, `ClubInvoiceLedgerRegressionTest`, `ClubSepaSettlementTest`, `ClubSepaNoticeTest`, `ClubSepaNoticeDeliveryReadinessTest`, `ClubSepaMasterDataTest`, `ClubSepaBatchTest`, `ClubPartialPaymentTest`, `ClubMembershipBankReconciliationServiceTest`, `ClubMembershipTerminationTest`, `ClubContributionProrationTest`, `MemberBillingAfterTerminationAccessTest`, `ClubMembershipAccessTest`, `ClubContributionRulesTest`, `SubscriptionCheckoutParityTest`, `AdminManagementBoundaryTest`, `ClubOperationsFlowTest`, `ClubPermissionDelegationTest`, `ClubPermissionsTest`, `ClubRoleDefinitionTest`.
+- Während der Arbeit am Gutschein erwartete eine ältere Fassung des Reproduktionstests noch die zweite Rechnung. Nach Abgleich mit der Sollregel 352/352 und 4.278 Assertions bestanden. PHP meldet beim Start zwei veraltete lokale INI-Einstellungen für Session-IDs.
+- `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` nach Ergänzung der Watch-Funktion in der Testumgebung 252/252 bestanden. Lokaler Vite-Build der Weboberfläche erfolgreich.
+- In `mobile/airmius_mobile` ergab `flutter analyze --no-pub` keine Befunde. `flutter test --no-pub --reporter expanded --concurrency=5` bestand mit 1.127/1.127 in 2 Minuten und 21 Sekunden. Zusätzlich zum normalen Testverzeichnis lief `test_qa/admin_bridge_test.dart` mit einer lokalen API. Keine physischen Geräte.
+
+### Drei parallele Prüfungen
+
+- [Organisation](qa/module-11.md) mit 167 bestandenen PHP-Tests und 24 Browserkombinationen. Eine zusätzliche gleichzeitige lokale SQLite-Initialisierung führte einmal zur Dateisperre. Mit geordneter Einrichtung bestanden die Prüfungen. Die Zuordnung von Aufgaben zum Sportjahr erfordert die neue Migration `2026_12_14_060000_link_club_tasks_to_sport_years.php`.
+- [Abos](qa/module-18.md) mit 125 bestandenen PHP-Tests einschließlich Einmalgutschein und 18 Browserkombinationen. Vor der Korrektur konnten zwei Konten über Web und App mit einem einzigen Gutschein je eine offene Rechnung zu 8,00 statt 9,50 EUR erhalten. Jetzt sperrt der erste offene Auftrag die weitere Nutzung bis zum Storno oder Fehlschlag. Keine Änderung an bestehenden Rechnungen. Zwei gleichzeitig offene Aufträge wurden nacheinander angelegt. Eine parallele MariaDB-Messung, echte Zahlungen und Provideraufrufe stehen aus.
+- [Administration](qa/module-19.md) mit 176 bestandenen PHP-Tests und 30 Browserkombinationen einschließlich erfolgreicher Nachprüfung des Badge-Dialogs. Der separate Verbundtest T37-14 prüft mit echter lokaler API Abbrechen, Bestätigen, Nachladen und Rollenbegrenzung. Keine endgültigen Konto- oder Vereinslöschungen.
+
+Die vollständigen App- und Browserläufe gingen der letzten reinen PHP-Änderung und ihren Meldungstexten zum Gutschein voraus. Gezielt wurden danach die PHP-Prüfungen einschließlich der Web- und API-Antworten wiederholt. Anmeldung über einen externen Anbieter bleibt ohne Testanbindung blockiert. Keine Veröffentlichung.
+
+## 14.12.2026 · Runde 20 · Konten, Vereinsverwaltung, Finanzen und Marktplatz
+
+**Stand.** Windows, lokaler Arbeitsstand auf `c7b9165e1`. Vier parallele Prüfungen mit isolierten lokalen Kopien, synthetischen Konten, getrennten Sitzungen und SQLite. Von 79 nachbearbeiteten Webfällen waren 67 offen und zwölf teilweise belegt. Jetzt sind davon 69 bestanden und zehn teilweise belegt. Die [Webmatrix](qa/airmius-web-pruefmatrix.csv) steht bei 348 bestanden, 38 teilbelegt, 103 offen und einem blockierten Fall. Jede Fall-ID zählt einmal. Der ursprüngliche PDF-Status bleibt unverändert.
+
+**Browserprüfung.** Playwright mit Edge, Desktop 1440 × 900, Tablet 768 × 1024, Smartphone 390 × 844. Insgesamt 126 Varianten von 42 Abläufen in den jeweils letzten erfolgreichen Läufen. Das sind kombinierte UI- und API-Prüfungen mit lokalen Testkonten. Wiederholungen derselben Variante zählen nicht zusätzlich. Kein einziger zusammenhängender Gesamtlauf über alle vier Bereiche.
+
+- [Konto](qa/module-17.md) mit 42 Varianten in `identity-live.spec.mjs`, darunter falsche und abgelaufene Links, neue Profilbilder samt Miniaturen, Kontowechsel, Elternadresse, Passwort, Sitzungswiderruf und Gastkurs.
+- [Organisation](qa/module-08.md) mit 39 Varianten in `organization-live.spec.mjs`, darunter Teamrechte, Vertretung in Europe/Paris, Gremien, Nummernkreise und zwei eigene Vereine. Für die zwei PHP-Prozesse `AIRMIUS_BROWSER_QA_CAPACITY=1` verwenden. Der Filter lieferte zunächst ein Objekt. Mit neu indizierter Liste erreichten alle drei Breiten die erwarteten Mitglieder.
+- [Marktplatz](qa/module-07.md) mit 21 Varianten in `market-live.spec.mjs`. Vorher zwei Bestellungen trotz nur eines Artikels, danach HTTP 201 und 422, genau eine Bestellung. Teilretouren zweier Positionen, Gutschein und Auszahlung mit lokalen Testdaten. Kein Test tatsächlich überlappender Datenbanktransaktionen.
+- [Finanzen](qa/module-10.md) mit 24 Varianten. Nach Zusammenführung der Anwendungsdateien `node ../../node_modules/vite/bin/vite.js build --mode browser-qa --no-emptyOutDir` und `node ../../node_modules/@playwright/test/cli.js test -c tmp/bridge.config.mjs tests/Browser/club-sepa-live.spec.mjs --reporter=list --max-failures=1`. 24/24 in 4,5 Minuten auf der isolierten Testkopie, 127.0.0.1:43786. Frühe Fehlversuche zeigten die fehlende 61. Rechnung, danach einen unvollständigen Vergleich nur der ersten API-Seite im Test und ein Symbol im zugänglichen Namen der Budget-Schaltfläche. Die Endfassung prüft alle Seiten und den exakten Namen.
+
+**Server.** PHP 8.4.27 mit `APP_ENV=testing`, SQLite `:memory:`, Array-Mailer und `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result --display-skipped` für die folgenden 89 Dateien unter `tests/Feature`. 1.902 bestanden, 48.800 Assertions, zwei übersprungen. Registrierung ist aktiviert, daher entfällt die Prüfung der abgeschalteten Registrierung. Die Jetstream-Tokenverwaltung ist abgeschaltet. Nach den letzten Änderungen zusätzlich 140/140 mit 1.529 Assertions in zwölf teilweise überlappenden Dateien. Ergebnisse nicht addiert.
+
+- Finanzbereich mit `ClubFundingProgramStatusMachineTest.php`, `ClubFinancialClosingExportTest.php`, `ClubFinanceYearCloseTest.php`, `ClubFinanceWorkspaceTest.php`, `ClubDonationSeparationTest.php`, `ClubContributionComponentAccountingTest.php`, `ClubBudgetHierarchyTest.php`, `ClubAccountingExportTest.php`, `ClubMoneyAccountTest.php`, `ClubMembershipInvoiceWorkflowTest.php`, `ClubInvoiceReconciliationAuditTest.php`, `ClubInvoicePaymentStatusTest.php`, `ClubInvoiceLedgerRegressionTest.php`, `ClubSepaSettlementTest.php`, `ClubSepaNoticeTest.php`, `ClubSepaNoticeDeliveryReadinessTest.php`, `ClubSepaMasterDataTest.php`, `ClubSepaBatchTest.php`, `ClubPartialPaymentTest.php`, `ClubMembershipBankReconciliationServiceTest.php`, `ClubMembershipTerminationTest.php`, `ClubContributionProrationTest.php`, `MemberBillingAfterTerminationAccessTest.php`.
+- Organisation mit `ClubOrganizationFlowTest.php`, `ClubOrganizationStructureTest.php`, `ClubRoleDefinitionTest.php`, `ClubPermissionDelegationTest.php`, `ClubAccessHandoverTest.php`, `ClubGovernanceStructureTest.php`, `ClubGovernanceMeetingTest.php`, `ClubMetadataConfigurationTest.php`, `ClubMetadataValuesTest.php`, `ClubNumberRangeIntegrationTest.php`, `ClubMasterDataChangeRequestTest.php`, `ClubPolicyDocumentTest.php`, `ClubYearPeriodTest.php`, `ClubYearPeriodOperationalLinkTest.php`, `ClubYearPeriodReportTest.php`, `ClubAuditLogTest.php`, `ClubMemberDuplicateMergeTest.php`, `WorkAutomationJobTest.php`.
+- Handel mit `MarketplaceReturnSelectionTest.php`, `MobileCommerceBuyerApiTest.php`, `MarketplaceLogisticsTest.php`, `MobileCommerceSellerApiTest.php`, `CommerceCartQuoteReviewTest.php`, `GuestMobileMarketplaceTest.php`, `CommerceRefundReconciliationTest.php`, `MarketplaceTrustApiTest.php`, `MarketplaceCatalogFiltersTest.php`, `TeamBulkOrderApiTest.php`, `MarketplacePayoutServiceTest.php`, `CheckoutIdempotencySecurityTest.php`, `ProviderWebhookAndBankIdempotencyTest.php`, `MobileCommerceProductVariantsTest.php`, `MarketplaceProductSubmissionTest.php`, `PublicMarketplaceTest.php`.
+- Identität mit `IdentityBoundaryTest.php`, `PrivacyRightsProcessTest.php`, `MobileAccountProfileTest.php`, `TariffAccountAccessTest.php`, `RegistrationTest.php`, `ProfileCompletionWebTest.php`, `MobileGuardianApiTest.php`, `MinorSafetyConceptTest.php`, `GuardianAccessFlowTest.php`, `ProfileVisibilityTest.php`, `ProfileInformationTest.php`, `AuthenticationTest.php`, `EmailVerificationTest.php`, `PasswordResetTest.php`, `UpdatePasswordTest.php`, `WebPasswordResetBoundaryTest.php`, `TwoFactorAuthenticationSettingsTest.php`, `TwoFactorChangeEmailCodeTest.php`, `TwoFactorEmailLoginTest.php`, `MobilePasswordRecoveryTest.php`, `MobileAuthSecurityTest.php`, `BrowserSessionsTest.php`, `MobileSocialProfileApiTest.php`, `WebSportProfilePrivacyTest.php`, `SportProfileScoutApiTest.php`, `ApiTokenPermissionsTest.php`, `PublicVisitorAccessTest.php`, `PrivacyCenterTest.php`, `CookieTrackingConsentTest.php`, `GuardianMultiRelationshipPrivacyRegressionTest.php`, `MobileChatRealtimeContractTest.php`, `LearningStudioTest.php`.
+- Abschließende Nachtests mit `MobileClubMembershipParityApiTest.php`, `ClubOrganizationFlowTest.php`, `IdentityBoundaryTest.php`, `MarketplaceReturnSelectionTest.php`, `MobileCommerceBuyerApiTest.php`, `ClubFinanceWorkspaceTest.php`, `ClubSepaBatchTest.php`, `ClubSepaNoticeTest.php`, `ClubInvoiceLedgerRegressionTest.php`, `ClubYearPeriodTest.php`, `ClubTaskApiTest.php`, `ClubFinanceYearCloseTest.php`.
+
+**Clients.** `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` mit 251/251. Im Flutter-Projekt `flutter analyze --no-pub` ohne Befund und `flutter test --no-pub --reporter expanded --concurrency=5` mit 1.124/1.124. Der gezielte Finanzlauf umfasste 95 Tests einschließlich der nachgeladenen Rechnung und erhaltener Auswahl. Die Browserübersicht wurde in Edge mit 490 Prüffällen, 29 Links, Filtern und 320 bis 1440 Pixeln geprüft. Die Suche nach einer vollständigen Fall-ID schließt Verweise in anderen Nachweisen aus. Alle 490 Statuswerte stimmen mit der CSV überein, erste zehn Spalten unverändert.
+
+**Offen.** Keine realen Geräte, Anbieterzahlungen, Bankeinreichungen, E-Mails, externe Anmeldung, produktive Löschungen oder MariaDB-Lastprüfung. Die frühere öffentliche Fotoablage muss vor einem produktiven Umzug separat geprüft werden. Keine Live-Freigabe.
+
+## 14.12.2026 · Runde 19 · Vereinsbeiträge, Sportkarte, Sponsoren und Gastzugang
+
+**Ergebnis.** Auf Basis von `c7b9165e1` mit lokalen Änderungen wurden vier Bereiche parallel mit synthetischen Konten, getrennten Sitzungen und lokalen SQLite-Datenbanken geprüft. 47 von 54 nachbearbeiteten Webfällen haben die definierten Prüfungen bestanden, sieben sind teilweise belegt. 50 waren zuvor offen und vier teilbelegt. Die [Webmatrix](qa/airmius-web-pruefmatrix.csv) steht bei 279 bestanden, 40 teilbelegt, 170 offen und einem blockierten Fall von 490. Die Matrix bezieht sich auf das Web. Bestandene App-Tests sind gesonderte Nachweise.
+
+**Browser.** Edge über Playwright auf Windows, 1440 × 900, 768 × 1024 und 390 × 844. Insgesamt 69 bestandene Varianten von 23 Abläufen, verteilt auf mehrere Läufe. Es sind teilweise verbundene Browser- und API-Prüfungen mit lokalen Prüfkonten. Keine echten Zahlungsvorgänge, E-Mails, API-Anbieter oder Produktivdaten. Der Vite-Build im Modus browser-qa bestand.
+
+- 15 Varianten der [Mitglieder-](qa/module-09.md) und [Beitragsprüfung](qa/module-10.md) mit `node node_modules/@playwright/test/cli.js test -c edge.cjs tests/Browser/club-fees-live.spec.mjs` im isolierten Aufbau unter `tmp/joint-Fk9gZB` auf Port 43786. Zusätzlich die Einladung in club-members-live.spec.mjs mit Filter T18-02 und die vier Rechnungsnachrichten in notification-transitions-live.spec.mjs mit Filter T06-02 auf allen drei Breiten. In der temporären Kopie war dafür die lokale Portannahme anzupassen. Frühere Läufe zeigten den fehlenden Tarif nach dem Wechsel. Anschließend wurden die Seitenauswahl und die Zuordnung der Formularfelder in den Tests präzisiert. Letzter kompletter Lauf der fünf Beitragsabläufe mit 15 von 15 in 2,1 Minuten.
+- 18 Varianten der [Sportkarte](qa/module-05.md) mit simulierten Standort- und Anbieterdaten. Prüfung der Privatsphäre bei Trainingsentwürfen, der App-Bearbeitung einer Teamfreigabe und des Aufzeichnungsendes nach GPS-Fehler. 95 PHP-Tests mit 1.101 Assertions im Bereichslauf.
+- 12 Varianten im [Sponsoring](qa/module-15.md) mit zusätzlicher Desktop-Wiederholung des Kampagnenablaufs nach vollständigem Laden des Motivs. Erst der Zugriff per kopiertem Dateilink mit einem anderen Konto zeigte den fehlenden Zugriffsschutz. Nach der Korrektur erhielt das fremde Konto 403. 109 PHP-Tests mit 1.518 Assertions im Bereichslauf.
+- 18 Varianten der [Gastseiten](qa/module-19.md) mit lokalem Testpostfach. 91 PHP-Tests mit 7.849 Assertions im Bereichslauf. Gastantrag und Buchung lieferten zunächst HTTP 500. Jetzt beginnt die Bestätigung mit 202, die erfolgreiche Anlage liefert 201. Falsche, abgelaufene und für ein anderes Ziel bestimmte Codes gewähren keinen Zugriff.
+
+**Gemeinsame Regression.** PHP 8.4 über `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit ausgewählten Dateien aus tests/Feature und tests/Unit. APP_ENV testing, SQLite im Speicher, Mail und Cache array, Queue sync. Einschließlich ClubDiscoveryVisibilityTest, ClubMemberCardTest, ClubMembershipTerminationTest, ClubContributionProrationTest, ClubInvoiceLedgerRegressionTest und ClubDunningTest. Der abschließende Lauf qa19all2 bestand mit 526 Tests und 13.233 Assertions in 104 Sekunden. Die weiteren Bereichsläufe überschneiden sich mit dieser Auswahl und werden nicht addiert. PHP meldete beim Start veraltete Session-Optionen. Der neue Test für Eintritt am 4. und Austritt zum 16. April ergab zunächst 53,98 Euro für zwei Mitglieder. Nach der Korrektur sind es zusammen 24,00 Euro, auch nach erneutem Lauf ohne neue Doppelbuchung.
+
+**Web und Flutter.** Node mit `node --test` über tests/Frontend/*.test.mjs, tests/Browser/trainer-feedback.test.mjs und tests/Unit/sport-map-session.test.cjs bestand mit 251 Tests. Unter mobile/airmius_mobile bestand der vollständige lokale Flutter-Testlauf mit `flutter test --no-pub` und 1.118 Tests in 1:51 Minuten. `flutter analyze --no-pub` ohne Befund. Es wurden keine physischen Geräte oder Store-Builds geprüft.
+
+**Vor einer Veröffentlichung.** Für T08-09/10 und T20-14 fehlt der vollständige Browservergleich am Austrittsstichtag. T09-11 benötigt die Bedienung des Assistenten, T11-05 einen echten Hintergrundlauf, T19-02 den direkten Gültigkeitsvergleich der geänderten Regel und T29-02 beide Farbschemata. Externe Clients müssen den zweiten POST beim Gastzugang und die geschützten Projektdateien unterstützen. Die gemeinsame Zahlungsbuchung benötigt den aktualisierten Server vor der App. Die Versand-, Alters- und Altlinkgrenzen stehen im [Gastbericht](qa/module-19.md). Kein Produktivtest oder Deployment.
+
+## 14.12.2026 · Runde 18 · Vereinsanträge, Teams, Benachrichtigungen und Lernstudio
+
+**Ergebnis.** Auf Basis von `c7b9165e1` liefen vier Prüfungen parallel in getrennten lokalen Testumgebungen. Aus der [Webmatrix](qa/airmius-web-pruefmatrix.csv) wurden 39 Fälle erneut geprüft, davon 37 zuvor offen und zwei teilbelegt. 32 sind bestanden und sieben teilweise belegt. Der Gesamtstand ist 232 bestanden, 37 teilbelegt, 220 offen und einer blockiert. Die ersten zehn Spalten der 490 Fälle stimmen mit der Ausgangsrevision überein. Die interaktive Übersicht wurde auf Breiten von 1440, 768, 390 und 320 Pixeln mit 490 geöffneten Falldialogen, 29 Links, Filtern und Suche geprüft.
+
+**Browser.** Mit Edge über Playwright bei 1440 × 900, 768 × 1024 und 390 × 844 Pixeln bestanden nach Korrekturen und gezielten Nachläufen 66 Kombinationen aus 22 Szenarien. Davon 15 für [Benachrichtigungen](qa/module-01.md), zwölf für [Lernstudio](qa/module-06.md), 18 für [Mitglieder und Anträge](qa/module-09.md) und 21 für [Teams](qa/module-12.md). Weitere 15 Kombinationen wiederholten die fünf bisherigen Mitgliederszenarien. Keine Addition der Wiederholungen zu den 66 Kombinationen. Verwendet wurden vier lokale Laravel-Kopien auf den Ports 44917, 44916, 43786 und 44913 mit eigenen SQLite-Datenbanken, synthetischen Konten, lokalem Speichern und simulierten Diensten. Die gemeinsamen Webdateien wurden zuletzt zusammen mit Vite im Modus browser-qa gebaut. Die folgenden Spezifikationen sind die Auswahl für die jeweils isoliert eingerichteten QA-Läufe.
+
+```powershell
+node node_modules/vite/bin/vite.js build --mode browser-qa --no-emptyOutDir
+node node_modules/@playwright/test/cli.js test tests/Browser/notification-transitions-live.spec.mjs tests/Browser/learning-studio-live.spec.mjs tests/Browser/club-records-live.spec.mjs tests/Browser/team-workspace-live.spec.mjs tests/Browser/club-members-live.spec.mjs --workers=1 --reporter=list
+```
+
+**Regressionsläufe.** PHP 8.4.27 mit PHPUnit 11.5.56, Testumgebung und SQLite im Speicher, `php vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit einer Auswahl von 220 Testdateien. Ein erster Lauf meldete eine veraltete Quelltextprüfung zur Glocke. Sie prüft nun den Vorrang von action_url vor url, die Navigation nach erfolgreicher Markierung und das aktive Konto. Der Wiederholungslauf bestand mit 1.421 Tests und 20.116 Assertions in 4:35 Minuten. Der Nachlauf mit zusätzlichen Fällen in ClubMemberRemovalTest und NotificationRoutingContractTest sowie MobilePushDeliveryServiceTest bestand mit 32 Tests und 205 Assertions. Diese Läufe überschneiden sich. PHP meldete beim Start veraltete lokale INI-Einstellungen zu session.sid_length und session.sid_bits_per_character. Vite wies auf ältere Browserslist-Daten hin.
+
+Mit `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` bestanden 251 Tests. Unter `mobile/airmius_mobile` bestand `flutter test --no-pub --reporter expanded --concurrency=5` mit 1.111 Tests in 2:04 Minuten. `flutter analyze --no-pub` ohne Befund. In zwei neuen Widgettests trat zuerst ein asynchroner Rückgabewert bei setState auf. Speichern und erneutes Laden wurden getrennt. Das Anlegen und Bearbeiten wurde für beide Mitgliedstypen mit 320 Pixeln geprüft.
+
+**Prüfgrenzen.** T06-04 verwendet vorbereitete Ereignisse. T06-07 belegt die Trennung von Konten, aber keinen notwendigen Wechsel mit Erklärung. T06-05, T06-10 und T06-11 fehlen vollständige Push-Läufe auf physischen Geräten. T16-08 umfasst authentifizierte Admin-Endpunkte, den sichtbaren Studio-Status und den App-Vertrag. Der direkte Vergleich beider Prüfmasken steht aus. T23-11 deckt den Rückweg im Widget ab, weitere Geräteaktionen sind offen. Die Statusänderung eines Mitglieds wurde über eine zweite Anfrage derselben Sitzung zwischen Vorschau und Bestätigung geprüft. Es gab keinen MariaDB-Lastlauf, keinen realen Zahlungsverkehr und keinen externen Versand. Keine Veröffentlichung.
+
+## 14.12.2026 · Runde 17 · Community, Trainer, Vereine und Mitglieder
+
+**Stand und Ergebnis.** Lokaler Arbeitsbaum auf `c7b9165e1` unter Windows, PHP 8.4.27, SQLite, Node, Vite, Edge über Playwright und Flutter. Vier parallele Prüfungen mit isolierten Datenbanken, synthetischen Konten und lokalem Mailtransport. Von 37 erneut geprüften Webfällen sind 32 bestanden. Für fünf fehlen noch Teile der Abnahme. Insgesamt sind 200 von 490 bestanden, 32 teilbelegt, 257 offen und einer blockiert. T15-01 und T17-01 betreffen bestehende Rollenregeln bei der Registrierung, die vom Prüfkatalog abweichen. T15-09 benötigt einen nachträglichen Teilnehmerwechsel, T15-12 den administrativen Entzug mit Exportprüfung und T17-05 einen separaten Nachweis-Upload. Die [Webmatrix](qa/airmius-web-pruefmatrix.csv) unterscheidet den Stand aus dem PDF vom aktuellen Webnachweis.
+
+**Browser.** 19 fachliche Abläufe bei je 1440 × 900, 768 × 1024 und 390 × 844 Pixeln. Nach Korrekturen und gezielten Wiederholungen bestanden 57 Kombinationen. Keine Addition wiederholter Durchläufe. 15 Kombinationen zu Stories, Kontakten und Moderation, 12 zur Trainingsbetreuung, 12 zum Vereinscockpit sowie 3 zu Interessenten und 15 zur Mitgliederverwaltung. Die vier lokalen Laravel-Instanzen nutzten die Ports 44917, 44916, 44913 und 43786. Für die Moderation lief eine lokale Kopie von T48-02 mit direkter Anmeldung und synthetischen Daten. Die anderen Abläufe nutzten die folgenden Spezifikationen unter `tests/Browser` in den getrennten lokalen QA-Konfigurationen. Beispiel für eine Auswahl nach Einrichtung der isolierten Testkopie und dem Build mit `node node_modules/vite/bin/vite.js build --mode browser-qa --no-emptyOutDir`:
+
+```powershell
+node node_modules/@playwright/test/cli.js test tests/Browser/community-social-live.spec.mjs tests/Browser/trainer-cockpit-live.spec.mjs tests/Browser/club-setup-live.spec.mjs tests/Browser/club-prospects-live.spec.mjs tests/Browser/club-members-live.spec.mjs --workers=1 --reporter=list
+```
+
+**Regressionsläufe.** PHPUnit mit `php vendor/bin/phpunit --do-not-cache-result` und 193 ausgewählten Testdateien auf SQLite im Speicher bestand mit 1.269 Tests und 18.169 Assertions in 5:51 Minuten. Der gezielte Schlusslauf nach den letzten Änderungen bestand mit 153 Tests und 2.318 Assertions. Die Läufe überschneiden sich. Unter anderem geprüft wurden ClubMembershipImportFlowTest, ClubMemberInvitationFlowTest, ClubMemberDuplicateMergeTest und ClubMembershipProspectTest. Die 251 Tests mit `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` bestanden. Im Verzeichnis `mobile/airmius_mobile` bestanden alle 1.098 Tests mit `flutter test --no-pub` in 3:26 Minuten. `flutter analyze --no-pub` meldete keine Probleme. Der gemeinsame Vite-Build bestand. Hinweise zu veralteten PHP-Sitzungsoptionen und Browserslist bleiben bestehen.
+
+**Fehler und Wiederholung.** Die echte Importmaske hatte bereits eine Vorschau. Die fehlende Spaltenzuordnung, sichtbare Platzhalter, ein akzeptierter 31. Februar und ein HTTP 500 beim Neuladen externer Mitglieder wurden behoben. Die Vereinsleitung erhielt bei Interessenten keine Bearbeitungsaktion. Das Web übergibt jetzt das serverseitig bestimmte Recht. Die 26. Akte ließ sich auf Seite zwei ändern und archivieren. Im Sommer blieb die Berliner Uhrzeit 18:30 Uhr erhalten. Eine verspätete Antwort des ersten Vereins änderte die zweite Ansicht nicht. Weitere Abläufe und Grenzen stehen bei [Community](qa/module-01.md), [Vereinen](qa/module-08.md), [Mitgliedern](qa/module-09.md) und [Trainern](qa/module-12.md).
+
+**Grenzen.** Neue Story-Medien wurden lokal geschützt. Ältere öffentliche Kopien und CDN-Links müssen separat bearbeitet werden. Keine Prüfung auf realen Mobilgeräten, mit nativer Dateiauswahl oder Videowiedergabe, echter E-Mail-Zustellung, externen Diensten oder MariaDB unter Last. Flutter nutzte unter anderem simulierte Netzwerkantworten. Keine Produktionsänderung.
+
+## 14.12.2026 · Runde 16 · Fünf Module und vier parallele Prüfungen
+
+**Stand und Ergebnis.** Lokaler Gesamtstand auf `c7b9165e1`, Windows, PHP 8.4.27, PHPUnit 11.5.56, SQLite, Node, Vite, Edge über Playwright und Flutter. Nur synthetische Konten in isolierten lokalen Kopien, Datenbanktests mit `:memory:` und lokaler Mailtransport. Keine Produktion, kein externer Versand, keine realen Käufe, kein Commit oder Deployment. 28 Fälle erhielten neue Belege, davon 25 bestanden und drei teilweise belegt. Die 490 Webfälle verteilen sich auf 168 bestanden, 36 teilweise belegt, 285 offen und einen blockierten Fall. Das ist keine Abnahme aller App-Funktionen.
+
+**Web und API.** 16 Abläufe × 3 Größen mit 1440 × 900, 768 × 1024 und 390 × 844 Pixeln. 48 Kombinationen nach Korrekturen und gezielten Wiederholungen bestanden. Vite-Build mit `node node_modules/vite/bin/vite.js build --mode browser-qa --no-emptyOutDir` in der isolierten Testkopie. Reproduzierbare Playwright-Auswahl nach Einrichtung der lokalen Browser-QA mit `node scripts/browser-qa.mjs setup`. Für die beiden parallelen Transaktionen vor dem Start in PowerShell `$env:AIRMIUS_BROWSER_QA_CAPACITY='1'` setzen. Der zusätzliche lokale Prozess wird nur für diesen Prüfmodus gestartet.
+
+```powershell
+node node_modules/@playwright/test/cli.js test tests/Browser/chat-lifecycle-live.spec.mjs tests/Browser/training-day-live.spec.mjs tests/Browser/event-ride-capacity-live.spec.mjs tests/Browser/club-communications-live.spec.mjs --workers=1 --reporter=list
+```
+
+Die vier Teilprüfungen liefen getrennt auf den Ports 44917, 44916, 44913 und 43786. Zusätzlich liefen alle drei Kapazitätsabläufe über die gemeinsame Konfiguration auf Port 43211 am Desktop. Im ersten gemeinsamen Versuch enthielt die lokale Kopie noch ältere Mitfahrkomponenten und der Button wurde nicht erkannt. Nach Abgleich und erneutem Build funktionierten alle drei Fälle. Der Router bindet nur an die lokale Adresse. Die Tests prüfen, dass sich tatsächlich zwei verschiedene PHP-Prozesse nach dem ersten Lesen innerhalb beider Transaktionen treffen.
+
+- **Modul 01** · T05-01 bis 06 und 08 bis 10. Anfrage, Gruppenverwaltung, Dateizugriff, Reaktion, eigene Ansicht und Austritt über getrennte Konten. Der Verlust der Antwort nach dem Speichern erzeugte bei Wiederholung zuvor zwei Nachrichten. Nach dem Fix bleibt es bei einer. Bei veränderten Inhalten verwendet Flutter einen neuen Schlüssel. 18 Browserkombinationen. T05-01/08/10 bleiben wegen fehlender physischer Zweitgeräte beziehungsweise fehlendem durchgehenden Flutter-Ablauf teilweise belegt.
+- **Modul 02** · T09-01 bis 09. Sportprofil, manuelle Aktivität, Planfreigabe, Soll/Ist, Entwurf, Korrektur, Trainerantwort, Abwesenheit und Auswertung. Ehemalige Trainer verloren nach dem Austritt den Zugriff auf die Verfügbarkeit trotz alten Protokolls. 12 Browserkombinationen. Der gemeinsame Fixture-Aufbau legt nun auch Fähigkeiten an.
+- **Module 05 und 14** · T38-04, T25-08/09. Letzter Platz, zeitgleiche Freigaben, Absage, Warteliste, ungültige und erfolgreiche Ersatzwahl sowie Nachrücken. 9 Browserkombinationen. Zunächst HTTP 500 bei SQLite-Sperren in der Buchung und später bei der XP-Gutschrift. Nach der Korrektur keine Überbuchungen in acht Fahrten und 18 Veranstaltungen. Keine doppelte Quelle pro Konto bei 17 geprüften XP-Gutschriften. Die Modulprüfungen umfassten zusätzlich 124 PHP-Tests mit 1.998 Assertions.
+- **Modul 11** · T26-01 bis 07. 9 Browserkombinationen mit getrennten Vereinen, geplanter Veröffentlichung, Lesebestätigung, geschlossener Umfrage, drei bestätigten lokalen Newsletteradressen und einer verbleibenden Adresse nach Abmeldung und Sperre. Ursprünglich stand im Bestätigungsdialog der Platzhalter `{count}`. Der Test vergleicht jetzt Vorschau und gespeicherte Zustellungen. Nach der Optimierung der Umfrageliste die drei Größen erneut geprüft. Bei sechs Umfragen für dieselbe Zielgruppe höchstens zwei zusätzliche Datenbankabfragen gegenüber einer. Nach Pausierung der Mitgliedschaft sofort HTTP 403.
+
+**Regressionsläufe.** `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit der unten aufgeführten Auswahl. PHP meldete veraltete session.sid-Einstellungen. Der erste gemeinsame Lauf lud bei parallel geänderter Chatvalidierung ein altes Format der Testkennung und meldete 422. Die Wiederholung bestand mit 1.090 Tests und 16.104 Assertions. Den letzten gezielten Lauf nach der Umfrageoptimierung mit ClubSurveyApiTest, ClubAnnouncementApiTest, ClubNewsletterTest und PublicClubNewsletterSubscriptionTest bestanden 34 Tests mit 400 Assertions. Die Läufe überschneiden sich.
+
+<details><summary>Auswahl der 160 PHPUnit-Dateien</summary>
+
+```text
+tests/Feature/AdminClubWorkspaceTest.php
+tests/Feature/ClubCockpitGovernanceTest.php
+tests/Feature/ClubContextSwitchContractTest.php
+tests/Feature/ClubFinanceWorkspaceTest.php
+tests/Feature/ClubInventoryApiTest.php
+tests/Feature/ClubPermissionDelegationTest.php
+tests/Feature/ClubPermissionsTest.php
+tests/Feature/ClubRoleAccessReviewReminderTest.php
+tests/Feature/ClubStaffSchedulingTest.php
+tests/Feature/ClubTaskApiTest.php
+tests/Feature/ClubWorkspaceIsolationTest.php
+tests/Feature/CommerceClubPermissionTest.php
+tests/Feature/CompetitionSportPlanningTest.php
+tests/Feature/CoreWorkspaceAjaxContractTest.php
+tests/Feature/DocumentedWorkspaceRoutesTest.php
+tests/Feature/GlobalSearchTest.php
+tests/Feature/MobileClubMembershipParityApiTest.php
+tests/Feature/MobileProductionModuleNavigationContractTest.php
+tests/Feature/NavigationModulesTest.php
+tests/Feature/PlanningWorkflowsTest.php
+tests/Feature/SavedViewTest.php
+tests/Feature/SponsorAgencyWorkspaceContractTest.php
+tests/Feature/SponsorOrganizationWorkspaceTest.php
+tests/Feature/TeamEntryPreservesClubMembershipTest.php
+tests/Feature/TeamSportYearPlanningTest.php
+tests/Feature/TrainingWorkspaceIndexTest.php
+tests/Feature/WorkspaceContextTest.php
+tests/Feature/AdminInvoiceManagementTest.php
+tests/Feature/ApiPaginationContractTest.php
+tests/Feature/ApiRateLimitContractTest.php
+tests/Feature/ClubExternalMemberInvoiceTest.php
+tests/Feature/ClubInvoiceLedgerRegressionTest.php
+tests/Feature/ClubInvoicePaymentStatusTest.php
+tests/Feature/ClubInvoiceReconciliationAuditTest.php
+tests/Feature/ClubMembershipInvoiceWorkflowTest.php
+tests/Feature/ExternalApiContractTest.php
+tests/Feature/MemberBillingInvoiceAccessTest.php
+tests/Feature/MobileAdminCommerceParityApiTest.php
+tests/Feature/MobileApiContractTest.php
+tests/Feature/MobileBackofficeParityTest.php
+tests/Feature/NativeAdminParityTest.php
+tests/Feature/UserRoleAssignmentTest.php
+tests/Feature/ApplicationTranslationCatalogTest.php
+tests/Feature/AccountSuspensionEnforcementTest.php
+tests/Feature/ClubVolunteerProfileTest.php
+tests/Feature/WebsiteProjectTest.php
+tests/Feature/WebsiteProjectFileRetentionTest.php
+tests/Feature/WebsiteProjectCollaborationTest.php
+tests/Feature/TeamRoleOfferTest.php
+tests/Feature/LearningLocalizationContractTest.php
+tests/Feature/LearningDiscoveryTest.php
+tests/Feature/LearningDeletionTest.php
+tests/Feature/LearningCreatorApplicationTest.php
+tests/Feature/LearningAssessmentTest.php
+tests/Feature/RidePricingFlowTest.php
+tests/Feature/FileManagerFeatureTest.php
+tests/Feature/FileFolderPermissionAuditTest.php
+tests/Feature/EventFileContextWorkflowTest.php
+tests/Feature/SponsorContractFileTest.php
+tests/Feature/ChallengeFeatureTest.php
+tests/Feature/GamificationServiceTest.php
+tests/Feature/TrainingGamificationIntegrationTest.php
+tests/Feature/AthleteMotivationApiTest.php
+tests/Feature/MobileBadgeApiTest.php
+tests/Feature/PlatformDeliveryFoundationTest.php
+tests/Feature/PlatformDeliveryRetentionTest.php
+tests/Feature/NutritionFeatureTest.php
+tests/Feature/NutritionRecipeSubmissionTest.php
+tests/Unit/RideSharingPhase38ContractTest.php
+tests/Feature/CompetitionGameLineupTest.php
+tests/Feature/CompetitionRegistrationWorkflowTest.php
+tests/Feature/RideMembershipAccessTest.php
+tests/Feature/RideGeocodingTest.php
+tests/Feature/RideFeatureTest.php
+tests/Feature/RideAddressTest.php
+tests/Feature/RecruitingPipelinePermissionTest.php
+tests/Feature/RecruitingPipelineContractTest.php
+tests/Feature/OrganizationJobPermissionTest.php
+tests/Feature/OrganizationJobAudienceTest.php
+tests/Feature/MobileRideApiTest.php
+tests/Feature/CapacityBookingRuleServiceTest.php
+tests/Feature/EventIndexTest.php
+tests/Feature/EventCreationPermissionTest.php
+tests/Feature/EventControlledCheckInTest.php
+tests/Feature/EventCalendarExportTest.php
+tests/Feature/EventAttendanceFinalizationTest.php
+tests/Feature/EventVisibilityContractTest.php
+tests/Feature/EventServiceTest.php
+tests/Feature/EventRouteWorkflowTest.php
+tests/Feature/EventReminderCommandTest.php
+tests/Feature/EventParticipationWebFlowTest.php
+tests/Feature/EventParticipationLifecycleTest.php
+tests/Feature/MobileEventApiTest.php
+tests/Feature/ClubMemberCardTest.php
+tests/Feature/ClubMemberCardTerminationTest.php
+tests/Feature/SportMatchingFeatureTest.php
+tests/Feature/SportMatchingRecruitingLocalizationContractTest.php
+tests/Feature/TrainingAvailabilityApiTest.php
+tests/Feature/CommerceEventPriceListTest.php
+tests/Feature/SupportTicketLifecycleTest.php
+tests/Feature/SupportTicketApiTest.php
+tests/Feature/SupportCenterWebTest.php
+tests/Feature/SupportInboxNotificationTest.php
+tests/Feature/ClubSupportAccessContractTest.php
+tests/Feature/ModerationDsaProcessTest.php
+tests/Feature/ClubPartialPaymentTest.php
+tests/Feature/ClubMoneyAccountTest.php
+tests/Feature/FeedTest.php
+tests/Feature/FriendsPostTest.php
+tests/Feature/MemberBillingAfterTerminationAccessTest.php
+tests/Feature/MarketplaceLogisticsTest.php
+tests/Feature/MobileFeedApiTest.php
+tests/Feature/PrivatePostTest.php
+tests/Feature/PostPublicationLimitTest.php
+tests/Feature/WebProfilePostsTest.php
+tests/Feature/MobileCommerceBuyerApiTest.php
+tests/Unit/ClubMembershipBankReconciliationServiceTest.php
+tests/Unit/SharedFilePreviewRenderTest.php
+tests/Unit/GuardianPhase32WebReadinessContractTest.php
+tests/Unit/GuardianPhase32MobileReadinessContractTest.php
+tests/Feature/WebMinorTeamConsentTest.php
+tests/Feature/NutritionAiImageApiTest.php
+tests/Feature/MobileLearningStudioApiTest.php
+tests/Feature/MobileLearningQualityReviewApiTest.php
+tests/Feature/MobileLearningApiTest.php
+tests/Feature/MobileGuardianApiTest.php
+tests/Feature/MinorSafetyConceptTest.php
+tests/Feature/MediaVisibilityAuditTest.php
+tests/Feature/LearningStudioTest.php
+tests/Feature/LearningParticipationTest.php
+tests/Feature/LearningOrderAccessTest.php
+tests/Feature/LearningLessonUploadTest.php
+tests/Feature/LearningCourseTranslationWorkflowTest.php
+tests/Feature/LearningCertificateVerificationTest.php
+tests/Feature/LearningCertificateLogoTest.php
+tests/Feature/LearningAutomaticAssignmentTest.php
+tests/Feature/GuardianMultiRelationshipPrivacyRegressionTest.php
+tests/Feature/GuardianChildRelationshipServiceTest.php
+tests/Feature/GuardianAccessFlowTest.php
+tests/Feature/ClubGuardianRelationshipManagementTest.php
+tests/Feature/UploadValidationTest.php
+tests/Feature/ClubSurveyApiTest.php
+tests/Feature/ClubAnnouncementApiTest.php
+tests/Feature/ClubNewsletterTest.php
+tests/Feature/PublicClubNewsletterSubscriptionTest.php
+tests/Feature/ChatSecurityTest.php
+tests/Feature/AiCommunicationDraftApiTest.php
+tests/Feature/TrainingSessionApiTest.php
+tests/Feature/TrainingPlanPublicationVisibilityTest.php
+tests/Feature/TrainingPlanEvaluationTest.php
+tests/Feature/TrainingPlanApiCrudTest.php
+tests/Feature/TeamIndexApiTest.php
+tests/Feature/MobileChatRealtimeContractTest.php
+tests/Feature/MobileChatMessageApiTest.php
+tests/Feature/ManualSportActivityTest.php
+tests/Feature/DirectMessageRequestTest.php
+tests/Feature/ConversationPublicLinkTest.php
+tests/Feature/CommunicationScopeSafetyRegressionTest.php
+tests/Feature/CommunicationPolicyTest.php
+tests/Feature/CommunicationInteractionReadinessContractTest.php
+```
+
+</details>
+
+`node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` bestand mit 251 Tests. `flutter test --no-pub --concurrency=2 --reporter expanded` im Ordner mobile/airmius_mobile bestand im ersten vollständigen Lauf mit 1.090 Tests. Der ergänzte Blockierdialog zeigte bei 390 × 844 einen Höhenüberlauf von 21 beziehungsweise 45 Pixeln. Nach der Korrektur bestanden alle vier Fälle in chat_send_recovery_test.dart und alle drei Fälle in club_communication_access_test.dart. Der abschließende vollständige Flutter-Lauf bestand mit 1.091 Tests einschließlich des neuen Dialogtests. `flutter analyze --no-pub` ohne Befunde.
+
+**Grenzen.** Keine physische Geräteabnahme, kein Mobilnetzwechsel, keine produktiven Push-, KI-, Mail- oder Zahlungsanbieter. Keine Lastfreigabe für MariaDB. T26-08 offen. Keine Garantie für Wiederholung nach Schließen des Chats. Ersatzwahl im Web geprüft, Flutter deckt Warteliste und Rücknahme mit simulierten Antworten ab. Das kumulierte Paket enthält die drei früheren Migrationen für Ernährungsdaten, Aufgabenanhänge und Support. Die Zuordnung alter öffentlicher Dateien bleibt gesondert zu prüfen.
+
+## 14.12.2026 · Runde 15 · Dateien, Ernährung, Kurse und Elternfreigaben
+
+Vier parallele Arbeitsbereiche haben 35 Webfälle aus der Abnahmeliste geprüft. Von den 34 neu bestandenen Fällen waren 21 offen und 13 teilweise belegt. T14-04 bleibt teilweise belegt. Der Stand ist damit 143 bestanden, 40 teilbelegt, 306 offen und 1 blockiert (T01-14, externer Login). Die Zahlen beziehen sich auf die 490 Webfälle. Für die App gibt es eigene Prüfungen.
+
+### Umgebung und gemeinsame Tests
+
+Windows, Arbeitsbaum auf `c7b9165e1` mit den lokalen Änderungen einschließlich Runde 15. Synthetische Daten, getrennte Konten, Loopback und isoliertes Laravel mit SQLite. Weder produktive Daten noch echte Empfänger oder Kaufvorgänge waren beteiligt.
+
+- PHP 8.4.27 mit temporärem Schlüssel, SQLite im Arbeitsspeicher, Array-Mail, Array-Cache und synchroner Queue. `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit 141 ausgewählten Testdateien aus den gemeinsamen Runden bestand mit 954 Tests und 14.291 Assertions. Der erste Lauf fand eine veraltete Annahme im Mitfahrtest. Nach Widerruf sind jetzt zuerst die bereinigten Felder und zusätzlich ein absichtlich veralteter Datensatz geprüft. Beide sperren den Teamzugriff. PHP meldete veraltete session.sid-Einstellungen.
+- `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` bestand mit 251 Tests, keine Auslassungen. `vite build --mode browser-qa` in der isolierten Testkopie erfolgreich, Hinweis auf veraltete Browserslist-Daten. Die vier Testsuiten wurden nach der Zusammenführung mit dem gemeinsamen Web-Build wiederholt.
+- Edge über Playwright mit 1440 × 900, 768 × 1024 und 390 × 844 Pixeln, ein Browser-Worker pro Instanz. Im gemeinsamen Lauf mit der lokalen QA-Instanz auf Port 43786 bestanden `files-live.spec.mjs` 12/12, `nutrition-diary-live.spec.mjs` 3/3, `learning-assessment-live.spec.mjs` 9/9 und `guardian-family-live.spec.mjs` 15/15. Zusammen 39 Durchläufe. Der ergänzte Speichertest T07-08 mit 256 KiB und Kontrolle vor und nach Neuladen bestand zusätzlich 3/3. Einstiege unter `tests/Browser/` über Playwright und den Browser-QA-Router. Nur die Ernährungs-Spec fordert mit einem Testheader lokale Anbieterantworten an.
+- `flutter test --no-pub --concurrency=2 --reporter expanded` im App-Ordner bestand nach der letzten Ergänzung mit 1.083 Tests. `flutter analyze --no-pub` ohne Befund. Zusätzlich las ein echtes Flutter-Widget über den API-Client die im Browser hochgeladene Teamdatei aus derselben SQLite-Instanz. Dafür lief `test_qa/files_bridge_test.dart` mit der lokalen Browser-Brücke im Desktop-Durchlauf. Zahlreiche normale Widgettests verwenden dagegen simulierte Antworten.
+- Die interaktive Übersicht wurde im lokalen Edge bei 320, 390, 768 und 1440 px geprüft. 19 Module, 29 Links zu vorhandenen Berichten, 490 vollständige Falldialoge, Suche, Tastaturfokus, kombinierte Filter und Statuszahlen stimmen. Alle ersten zehn CSV-Felder pro Fall blieben gegenüber dem Basiscommit identisch.
+
+### Fachliche Ergebnisse
+
+- [Dateien](qa/module-01.md) · T07-01 bis T07-08. Der Abruf der Teamliste lieferte zunächst 500, weil die vorgeladene Teambeziehung keine Vereins-ID enthielt. Jetzt kann das Mitglied die Datei abrufen. Ein fremdes Konto und ein ehemaliges Mitglied können es nicht. Der Browser überträgt die ausgewählte Zielgruppe „Nur Vorstand“. Blockierte Zwischenablage, Freigabe, Ablauf, Widerruf, leere und belegte Ordner, Fehler beim Upload und die Speicheranzeige sind geprüft.
+- [Ernährung](qa/module-03.md) · T10-01 bis T10-08. Nach einer Änderung von 50 auf 100 g blieb das Ergebnis zunächst bei 180 kcal. Jetzt sind es 360 kcal und 12 g Protein. Mengenänderung und Löschung korrigieren die Tagesbilanz. Eine KI-Schätzung wird erst nach Bestätigung gespeichert. Ungültige Barcodes, manueller Ersatzeintrag, Kameraablehnung, Erinnerung und fremder Zugriff sind abgedeckt.
+- [Kurse](qa/module-06.md) · T14-02 bis T14-04, T14-06 bis T14-09, T16-04/05, T41-01/02. Vom Studio über die Teilnehmerabgabe bis zum Zertifikat. Fünf Fragetypen und manuelle Bewertung, Fristanzeige in vier Sprachen. Die Frist ist informativ, die bisherige Möglichkeit zur späteren Überarbeitung bleibt bestehen. T14-04 bestätigt Wiedergabezeit, Abschluss und gesperrte nächste Lektion per neuer Anmeldung in einem zweiten Browserkontext. Die Bildschirmgröße wechselt zwischen Desktop und Telefon. Der physische Gerätewechsel bleibt offen.
+- [Familien](qa/module-17.md) · T32-01 bis T32-08. Zustimmung, Ablehnung, Widerruf, Zuordnung zweier Kinder, Altersgrenze, Primärwechsel und zwei getrennte Familien. Eine zweite aktive Zuordnung in einem anderen Verein bleibt erhalten. Der offene Chat verweigert nach Widerruf das Senden mit 403. Die Nachricht wird nicht gespeichert. Vier gezielte Flutter-Prüfungen zur Kontaktaktion und zu Nachrichtenanfragen mit lokalen Antworten bestanden.
+
+### Grenzen
+
+Getestet wurden neue Dateien und neue geschützte Videos. Die lesende Bestandsaufnahme `php artisan airmius:audit-media-visibility --json` wurde nur mit Testdaten geprüft. Die drei Tests mit 19 Assertions bestätigen unter anderem unveränderte Tabellen und Medien sowie die Verarbeitung über mehrere Seiten. Keine Prüfung realer Speicherorte, keine nachträgliche Migration alter Freigaben. Kein echter E-Mail-Code, kein externer Login, kein Zahlungsanbieter, keine echte Kamera, kein Push, keine nativen Videoplayer und kein Lasttest mit MariaDB. Beim Upload wurde ein Abbruch vor dem Server simuliert. Ein Antwortverlust nach erfolgter Speicherung bleibt gesondert zu prüfen. Kein Commit, Push oder Deployment.
+
+## 14.12.2026 · Runde 14 · Gemeinsame Prüfung in vier parallelen Arbeitssträngen
+
+Auf Windows mit Basis `c7b9165e1` und dem lokalen Änderungsstand wurden 30 Webfälle nachgewiesen. 20 waren offen, zehn hatten bereits Teilnachweise. Von 490 Webfällen sind jetzt 109 bestanden, 53 teilbelegt, 327 offen und einer wegen des externen Logins blockiert. Die [Matrix](qa/airmius-web-pruefmatrix.csv) enthält den Nachweis je ID. Die automatisierten Testzahlen unten sind getrennt zu lesen. Teilprüfungen überschneiden sich mit den zentralen Läufen.
+
+### Gemeinsame Tests
+
+- PHP 8.4.27 mit temporärem Schlüssel, SQLite `:memory:`, Array-Mail, Array-Cache und synchroner Queue. `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit 117 ausgewählten Testdateien der beteiligten Module. Im letzten Lauf nach dem Bildersatz **805 Tests, 12.704 Assertions erfolgreich**. Die beiden veralteten lokalen PHP-Einstellungen `session.sid_length` und `session.sid_bits_per_character` erzeugten Startwarnungen.
+- JavaScript mit `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs`. **251/251**, keine ausgelassenen Fälle. Vite-Build mit `--mode browser-qa` gegen die isolierten Testkopien erfolgreich. Browserslist meldete einen alten Datenbestand.
+- In `mobile/airmius_mobile` bestanden **1.074 Tests** mit `flutter test --no-pub --concurrency=2 --reporter expanded`. `flutter analyze --no-pub` ohne Befund. Der mit Laravel verbundene Test im Ordner `test_qa` wurde zusätzlich über den Browserlauf ausgeführt.
+- Edge über Playwright mit Desktop 1440 × 900, Tablet 768 × 1024 und Smartphone 390 × 844. Die lokalen Testserver nutzten getrennte SQLite-Datenbanken und synthetische Sitzungen. Getrennte Konten und unterschiedliche Bildschirmgrößen erlauben Aussagen über diese Abläufe. Dies war kein Leistungstest.
+- Die interaktive Übersicht wurde in Edge bei 1440, 768, 390 und 320 Pixeln geprüft. Alle 490 Szenariodialoge, 29 lokalen Verweise, Filter und Suche geprüft. Alle Status stimmen mit der CSV überein. Die ersten zehn Felder jeder Zeile entsprechen der Ausgangsversion.
+
+### Verbundene Abläufe
+
+**Support und Administration, T39-01 bis T39-07.** `tests/Browser/support-live.spec.mjs` bestand in der isolierten Testkopie auf Port 43786 nach dem gemeinsamen Build mit **12/12** Läufen. Das Menü wurde verteilt über Sportler, Trainer, Verein, Sponsor, Kind, Elternteil und Admin geöffnet. Eingabeprüfung und gewollter Verbindungsabbruch unmittelbar nach dem Speichern wurden über die Oberfläche geprüft. Erst trat eine doppelte Fehlermeldung auf. Nach der Korrektur blieben die Eingaben erhalten und der erneute Versand ergab nur ein Ticket. Der Wechsel der Vereinsfilter sowie der Direktaufruf aus einem fremden Konto wurden geprüft. Ein vertraulicher Fall landete allein im berechtigten Schutzpostfach, sein Betreff erschien nicht im Benachrichtigungstext.
+
+Im Desktoplauf mit `AIRMIUS_QA_FLUTTER_BRIDGE=1` und lokalem Flutter-SDK folgten Benachrichtigung, Antwort und Nachtrag aus `test_qa/support_bridge_test.dart` mit demselben Konto am selben Backend. Ein Abbruch der Antwort nach dem Speichern ergab bei erneutem Versand in Flutter dieselbe Nachrichten-ID. Anschließend enthielt die Webansicht den Nachtrag einmal. Die sechs Support-Testdateien inklusive Moderation bestanden mit 53 Tests und 1.212 Assertions. Auch Rechteentzug, unterschiedliche Inhalte, Vertraulichkeit und der Zugriff auf ein älteres Ticket außerhalb der neuesten 100 mit aktiven Postfachfiltern wurden in PHP geprüft.
+
+Die Flutter-Assertion über einen Future als Rückgabewert von setState war in der Supportantwort reproduzierbar. Korrigiert wurden Senden und Wiederholung der Detailabfrage. In weiteren 35 Ansichten waren 46 ähnliche Stellen betroffen. `test/admin_reload_test.dart` prüft vier konkrete Fehlerpfade mit HTTP 422 und erfolgreichem zweiten Laden in Vereinsverwaltung, Auswertungen, Traineranträgen und Support. Die übrigen Stellen sind über Codeprüfung, Analyse und den Gesamttest abgedeckt, ohne vollständigen Einzelnachweis jeder Bedienhandlung.
+
+**Feed, T04-01 bis T04-05.** [Modul 01](qa/module-01.md) dokumentiert die verbundenen Konten, Medien und Zugriffe. Neun Szenarioläufe in drei Breiten, abschließender Bild- und Zählernachweis in drei Breiten und zusätzlicher Smartphone-Lauf nach der Korrektur des Bildersatzes. 50 gezielte PHP-Tests mit 527 Assertions, acht Flutter-Tests und sechs Tests für lokalisierte Zähler bestanden. Bei direkten Links nach dem Wechsel auf Privat bekam das frühere Teammitglied 403, der Autor 200 und nach endgültiger Löschung 404. Dateischreibfehler und Rollback nach erfolgreichem Kopieren wurden für den Ersatz geprüft.
+
+**Finanzen, T20-01, T20-04 bis T20-08, T20-11, T20-13, T21-03/04 und T42-01/02.** [Modul 10](qa/module-10.md) enthält 15 Browserläufe und drei zusätzliche Läufe zur globalen Suche nach zwei ähnlichen Rechnungen. Bei 79,99 von 80 Euro ist ein Cent auf der richtigen Rechnung offen. Die Vorschau allein löste keine Buchung aus. Ein erneuter Import wurde als Duplikat erkannt. PDF-Inhalte, Bankvorschau, Abbruch, Doppelklick und Kontentrennung wurden lokal geprüft. 65 PHP-Tests mit 454 Assertions bestanden.
+
+**Mitfahrten und Shop, T43-01 bis T43-06.** [Modul 05](qa/module-05.md) und [Modul 07](qa/module-07.md) enthalten die Abläufe für Sitzplätze, Preiszustimmung, gemeinsam genutzten Bestand, Versandregeln, Storno und Tracking nach erneutem Login. Jeweils drei Breiten bestanden. 53 PHP-Tests mit 488 Assertions sowie 24 Flutter-Tests bestanden. Der eigens eingerichtete Shop-Modus verwendet `node scripts/browser-qa.mjs --shop setup`, Port 44907 und `tmp/browser-qa-shop`. Sowohl der normale Aufruf von `seed-shop` als auch der Aufruf von `seed-support` im Shop-Modus wurden abgewiesen. Der erste integrierte Shoplauf erreichte die simulierte Zahlungsbestätigung nicht. Nach Einbindung des fehlenden CLI-Aufrufs wurde die Kette mit frischen Testbestellungen wiederholt. Der eigenständige Lauf über `tests/Browser/playwright.shop.config.mjs` bestand 3/3 in 1,3 Minuten.
+
+### Grenzen und Veröffentlichung
+
+Die neue Supportmigration lief auf einer isolierten Datenbank. Die früheren lokalen Migrationen für Ernährung und aufgabengebundene Anhänge bleiben im Paket. Keine produktive Migration und keine Änderung früherer Uploads. Vor einer Veröffentlichung sind ältere ungeschützte Beitragsmedien gesondert zu prüfen. Ausfall des externen Speichers beim Löschen nach Commit, echte Geräte, externe Zustellung, echte Zahlungen, PDF-Sichtprüfung, MariaDB unter gleichzeitigen Schreibzugriffen und die übrigen offenen Matrixfälle sind nicht belegt. Es wurden weder Livezugänge noch ein Produktionsdeployment verwendet.
+
+## 14.12.2026 · Runde 13 · Termine, Wettkampf, Sport-Matching, Mitfahrten und Bewerbungen
+
+Windows, Basis `c7b9165e1` mit lokalen Änderungen. Vier parallele Arbeitsstränge. Nur synthetische Nutzer, getrennte Sitzungen und isolierte Datenbanken. Die 24 bearbeiteten Fälle umfassen 21 neu bestandene Fälle und drei Teilnachweise. Gesamtstand der 490 Webfälle nach dieser Runde sind 79 bestanden, 63 teilbelegt, 347 offen und einer blockiert.
+
+### Zentrale Prüfungen
+
+- PHP 8.4.27 mit SQLite im Speicher, Array-Mail und lokaler Queue. `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit den nachstehend benannten 99 Testdateien. 654 Tests, 10.549 Assertions bestanden. Beim ersten Durchlauf scheiterte die alte Annahme aus EventRouteWorkflowTest, dass die Detailansicht die ganze Routenauswahl lädt. Der Test prüft nun die begrenzte Referenz für das Mitglied und die Auswahl im Editor beim Eigentümer. Die lokalen PHP-Startwarnungen zu session.sid_length und session.sid_bits_per_character bleiben bestehen.
+- `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` ergab 245 bestandene Tests ohne Überspringen. Der Vite-Build der lokalen Browser-Testkopie war erfolgreich.
+- `flutter test --no-pub --concurrency=2 --reporter expanded` im App-Ordner ergab 1.066 bestandene Tests. Nach der Anpassung für geschlossene Umfragen liefen zusätzlich 16 Widget-Tests mit dem Filter `event` und `flutter analyze --no-pub` ohne Befund. Keine echten Mobilgeräte.
+- Playwright mit lokalem Edge, eigener Laravel-Kopie, `AIRMIUS_QA_ALL_WIDTHS=1` und `AIRMIUS_QA_FLUTTER_BRIDGE=1`. Testdateien `tests/Browser/airmius.spec.mjs` und `tests/Browser/community-bridge.spec.mjs`, ein Worker, Filter `T25-|T37-06|T44-|T46-03`. 33/33 bestanden. Für die neu ergänzte Abstimmung und Terminabsage nach dem letzten Build mit Filter `T25-12 Only|T25-07` nochmals 6/6 bestanden. Diese Wiederholungen sind keine zusätzlichen Fälle der Webmatrix.
+- In der Desktop-Prüfung öffnet `mobile/airmius_mobile/test_qa/event_bridge_test.dart` den Termin im selben lokalen System vor und nach Absage. Titel, Ort, Mitgliedsstatus, Kommentar, fehlende Teilnahmeaktionen und Absagegrund geprüft. Das ist ein Flutter-Widget-Test mit echter Test-API. Tablet und Smartphone sind simulierte Webbreiten. Web-Abstimmung in allen drei Breiten mit zwei getrennten Anmeldungen, API-Zustände in MobileEventApiTest und EventParticipationLifecycleTest. Kein physischer Scanner, keine externe Zustellung, keine echte Zahlung.
+- Der lokale HTML-Bericht wurde mit Edge bei 1440, 768, 390 und 320 Pixel Breite geprüft. 19 Module, 490 Szenarien samt Prüfschritten, 29 Links, Filter, Tastaturfokus und Suche. In der CSV stimmen die ersten zehn Spalten aller 490 Fälle mit dem Ausgangsstand überein.
+
+### Rollen und Grenzen
+
+T25-06, T25-07, T25-10 bis T25-12 und T25-15 bestanden. T25-08 enthält Ersatz und Zahlungszuordnung als API-Test. Der vollständige Ersatzweg im Browser fehlt. T25-09 verglich zwei Browserkonten am letzten Platz, automatisches Nachrücken und erneute Buchung. Die lokale PHP-Instanz kann Anfragen nacheinander verarbeiten. T38-04 prüfte zwei getrennte Anfragen an das letzte Fahrtangebot. Für beide Fälle bleibt ein Test mit unabhängigen MariaDB-Schreibverbindungen offen.
+
+Weitere verbundene Edge-Läufe aus den parallelen Prüfungen mit separaten Testkonten und synthetischen Daten
+
+- T12-01 bis T12-05, `sport-matching-live.spec.mjs` 9/9. Zeitraum, Kapazität, Chatanfrage, Rückzug, Absage, Nichterscheinen und Korrektur. Das letzte Layout zusätzlich isoliert in Deutsch, Französisch und Arabisch einschließlich RTL. T12-06 und T12-07, `recruiting-pipeline-live.spec.mjs` 6/6. Details und Befehle in [Modul 16](qa/module-16.md), einschließlich der ergänzenden Prüfungen für Modul 05.
+- T38-01 bis T38-07, `ride-booking-live.spec.mjs` 3/3 mit vier Konten und je einem vollständigen Ablauf pro Breite. Ortszeit, Datenschutz, Buchung, Austritt und gesperrte Fremdansicht. T38-04 bleibt teilbelegt. Siehe [Modul 05](qa/module-05.md).
+- T44-01 und T44-02, `competition-registration-live.spec.mjs` 6/6 mit getrennten Rollen. T25-15, `event-series-live.spec.mjs` 3/3. Ein Montag wurde geändert. Der Folgeeintrag, die Serien-ID und der Regelstand blieben erhalten. Ein einzelner Kalendereintrag wurde ohne Wiederholungsregel exportiert. Siehe [Modul 13](qa/module-13.md) und [Modul 14](qa/module-14.md).
+
+<details>
+<summary>Die 99 PHP-Testdateien der zentralen Auswahl</summary>
+
+```text
+tests/Feature/AdminClubWorkspaceTest.php
+tests/Feature/ClubCockpitGovernanceTest.php
+tests/Feature/ClubContextSwitchContractTest.php
+tests/Feature/ClubFinanceWorkspaceTest.php
+tests/Feature/ClubInventoryApiTest.php
+tests/Feature/ClubPermissionDelegationTest.php
+tests/Feature/ClubPermissionsTest.php
+tests/Feature/ClubRoleAccessReviewReminderTest.php
+tests/Feature/ClubStaffSchedulingTest.php
+tests/Feature/ClubTaskApiTest.php
+tests/Feature/ClubWorkspaceIsolationTest.php
+tests/Feature/CommerceClubPermissionTest.php
+tests/Feature/CompetitionSportPlanningTest.php
+tests/Feature/CoreWorkspaceAjaxContractTest.php
+tests/Feature/DocumentedWorkspaceRoutesTest.php
+tests/Feature/GlobalSearchTest.php
+tests/Feature/MobileClubMembershipParityApiTest.php
+tests/Feature/MobileProductionModuleNavigationContractTest.php
+tests/Feature/NavigationModulesTest.php
+tests/Feature/PlanningWorkflowsTest.php
+tests/Feature/SavedViewTest.php
+tests/Feature/SponsorAgencyWorkspaceContractTest.php
+tests/Feature/SponsorOrganizationWorkspaceTest.php
+tests/Feature/TeamEntryPreservesClubMembershipTest.php
+tests/Feature/TeamSportYearPlanningTest.php
+tests/Feature/TrainingWorkspaceIndexTest.php
+tests/Feature/WorkspaceContextTest.php
+tests/Feature/AdminInvoiceManagementTest.php
+tests/Feature/ApiPaginationContractTest.php
+tests/Feature/ApiRateLimitContractTest.php
+tests/Feature/ClubExternalMemberInvoiceTest.php
+tests/Feature/ClubInvoiceLedgerRegressionTest.php
+tests/Feature/ClubInvoicePaymentStatusTest.php
+tests/Feature/ClubInvoiceReconciliationAuditTest.php
+tests/Feature/ClubMembershipInvoiceWorkflowTest.php
+tests/Feature/ExternalApiContractTest.php
+tests/Feature/MemberBillingInvoiceAccessTest.php
+tests/Feature/MobileAdminCommerceParityApiTest.php
+tests/Feature/MobileApiContractTest.php
+tests/Feature/MobileBackofficeParityTest.php
+tests/Feature/NativeAdminParityTest.php
+tests/Feature/UserRoleAssignmentTest.php
+tests/Feature/ApplicationTranslationCatalogTest.php
+tests/Feature/AccountSuspensionEnforcementTest.php
+tests/Feature/ClubVolunteerProfileTest.php
+tests/Feature/WebsiteProjectTest.php
+tests/Feature/WebsiteProjectFileRetentionTest.php
+tests/Feature/WebsiteProjectCollaborationTest.php
+tests/Feature/TeamRoleOfferTest.php
+tests/Feature/LearningLocalizationContractTest.php
+tests/Feature/LearningDiscoveryTest.php
+tests/Feature/LearningDeletionTest.php
+tests/Feature/LearningCreatorApplicationTest.php
+tests/Feature/LearningAssessmentTest.php
+tests/Feature/RidePricingFlowTest.php
+tests/Feature/FileManagerFeatureTest.php
+tests/Feature/FileFolderPermissionAuditTest.php
+tests/Feature/EventFileContextWorkflowTest.php
+tests/Feature/SponsorContractFileTest.php
+tests/Feature/ChallengeFeatureTest.php
+tests/Feature/GamificationServiceTest.php
+tests/Feature/TrainingGamificationIntegrationTest.php
+tests/Feature/AthleteMotivationApiTest.php
+tests/Feature/MobileBadgeApiTest.php
+tests/Feature/PlatformDeliveryFoundationTest.php
+tests/Feature/PlatformDeliveryRetentionTest.php
+tests/Feature/NutritionFeatureTest.php
+tests/Feature/NutritionRecipeSubmissionTest.php
+tests/Unit/RideSharingPhase38ContractTest.php
+tests/Feature/CompetitionGameLineupTest.php
+tests/Feature/CompetitionRegistrationWorkflowTest.php
+tests/Feature/RideMembershipAccessTest.php
+tests/Feature/RideGeocodingTest.php
+tests/Feature/RideFeatureTest.php
+tests/Feature/RideAddressTest.php
+tests/Feature/RecruitingPipelinePermissionTest.php
+tests/Feature/RecruitingPipelineContractTest.php
+tests/Feature/OrganizationJobPermissionTest.php
+tests/Feature/OrganizationJobAudienceTest.php
+tests/Feature/MobileRideApiTest.php
+tests/Feature/CapacityBookingRuleServiceTest.php
+tests/Feature/EventIndexTest.php
+tests/Feature/EventCreationPermissionTest.php
+tests/Feature/EventControlledCheckInTest.php
+tests/Feature/EventCalendarExportTest.php
+tests/Feature/EventAttendanceFinalizationTest.php
+tests/Feature/EventVisibilityContractTest.php
+tests/Feature/EventServiceTest.php
+tests/Feature/EventRouteWorkflowTest.php
+tests/Feature/EventReminderCommandTest.php
+tests/Feature/EventParticipationWebFlowTest.php
+tests/Feature/EventParticipationLifecycleTest.php
+tests/Feature/MobileEventApiTest.php
+tests/Feature/ClubMemberCardTest.php
+tests/Feature/ClubMemberCardTerminationTest.php
+tests/Feature/SportMatchingFeatureTest.php
+tests/Feature/SportMatchingRecruitingLocalizationContractTest.php
+tests/Feature/TrainingAvailabilityApiTest.php
+tests/Feature/CommerceEventPriceListTest.php
+```
+</details>
+
+## 14.12.2026 · Runde 12 · Vereinskalender, Wettkampf, Recruiting und Mitfahrten
+
+Geprüft wurde der lokale Arbeitsbaum auf Basis `c7b9165e1` unter Windows mit Edge, PHP 8.4.27, isoliertem SQLite und dem lokalen Flutter-SDK. Drei getrennte Modulprüfungen liefen parallel zum Kalender. Gemeinsame Änderungen, Sprachdateien und Flutter-Aufrufe wurden koordiniert. Der Test verwendete synthetische Anmeldungen. Es gab keinen Zugriff auf bestehende Produktivdaten und keine Veröffentlichung. Ein Zeitgewinn gegenüber einem seriellen Komplettlauf wurde nicht gemessen.
+
+### Beobachtungen und Gegenproben
+
+Beim ersten Kalenderlauf fehlte die Aktion zum Öffnen der Frist. Die Schnellaktion „Öffnen“ neben den nächsten Terminen führte zur allgemeinen Eventliste. Jetzt lassen sich Aufgaben und Termine getrennt öffnen. Ein weiterer Test zeigte vier Pixel Überlauf bei 768 Pixeln und 150 Prozent Schrift. Das Raster passt die Spalten an die verfügbare Breite an. Eine zunächst wörtlich ausgegebene Anzahl wird jetzt übersetzt und eingesetzt. Die Dekorationssymbole der Aktionsleiste gehörten zuvor zum zugänglichen Namen von „Aktualisieren“. Der Browser findet die Schaltfläche nun eindeutig.
+
+T25-01 bis T25-05, T25-13, T25-14, T37-06, T44-04, T44-05 und T46-03. Ein Vereinsverantwortlicher verschiebt eine Frist und markiert die Aufgabe als erledigt. Ein separat angemeldetes Mitglied öffnet in Flutter den Termin, kehrt zurück, prüft die Aufgabe am Folgetag und lädt nach der Löschung erneut. Zeitumstellung, Berlin und New York, Mitternacht, 28. bis 31., Schaltjahr, Heute und zehn Einträge wurden abgedeckt. Bei 200 Prozent Browserzoom und Normalgröße wurden beide Dialoge allein mit der Tastatur erreicht und geschlossen. Im ersten Versuch sprang der Fokus nach der letzten Aktion in die Browserleiste. Ein späterer Test fand zusätzlich fehlenden Eingabefokus beim Bearbeiten. Der Dialog wird beim Ansichtswechsel ausgehängt und der Editor öffnet im richtigen Verein.
+
+Die App zeigte im ersten Test keinen aktualisierten Titel, weil der Standardseitenkopf ausgeblendet war. Nach einem verweigerten Abruf blieb der alte Termin sichtbar. Die Flutter-Gegenprobe zeigt jetzt zuerst den Fehler, nach Freigabe und neuem Versuch die aktuellen Daten. Der Mehrtagestest schließt 00 Uhr am Ende aus.
+
+### Ausgeführte Tests
+
+- `tests/Browser/airmius.spec.mjs` und `tests/Browser/community-bridge.spec.mjs` gegen die lokale Testkopie mit Vite-Build, `AIRMIUS_QA_ALL_WIDTHS=1`, `AIRMIUS_QA_FLUTTER_BRIDGE=1` und `--workers=1`. Auswahl `T25-|T37-0[56]|T44-|T46-03|T24-|T03-05|T03-03`. 42 von 42 Durchläufen bestanden in rund 6,9 Minuten auf 1440 × 900, 768 × 1024 und 390 × 844. Die isolierte Kopie verwendet den lokalen Port 43786, eigenes SQLite und `mobile/airmius_mobile/test_qa/calendar_bridge_test.dart`. Nach dem ergänzenden Test zum Editorfokus bestand die Auswahl `T25-01|T46-03|T44-04` in 9 von 9 Durchläufen. Die zusätzlichen drei Läufe zu T25-02 öffneten Auswahl und Termindialog in Deutsch, Englisch, Französisch und Arabisch einschließlich RTL.
+- `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` bestand mit 245 Tests. `node --test tests/Frontend/club-cockpit-context.test.cjs` mit `QA_EDGE` prüfte zusätzlich eine verspätete Antwort beim Vereinswechsel und entzogene Rechte.
+- `APP_ENV=testing`, SQLite im Speicher, Cache, Sitzung und Mailer im Speicher, synchrone Queue. `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit der unten aufgeführten Auswahl bestand mit 565 Tests und 8.968 Assertions. Die modulbezogenen PHP-Ergebnisse überlappen sich mit dieser Auswahl und werden nicht addiert.
+- `flutter test --no-pub --concurrency=2 --reporter expanded` bestand mit 1.065 Tests in 3 Minuten und 1 Sekunde. Nach einem Klammerhinweis in `club_calendar_test.dart` wurde die Testdatei korrigiert, `flutter analyze --no-pub` meldete keine Befunde und die elf Tests dieser Datei liefen erneut erfolgreich.
+- [Mitfahrten](qa/module-05.md) mit 57 PHP-, 9 Edge- und 23 Flutter-Tests. [Wettkampf](qa/module-13.md) mit 32 PHP- und 23 Flutter-Tests, drei Komponentenprofilen und drei verbundenen Browserdurchläufen. T44-03 ist mit zwei getrennten Anmeldungen und Gegenproben auf 403 und 422 bestanden. [Recruiting](qa/module-16.md) mit 37 PHP- und 12 Browserkomponententests. Die zentrale App-Prüfung mit `club_open_jobs_test.dart`, `job_withdrawal_test.dart` und `recruiting_pipeline_test.dart` bestand mit sieben Tests.
+
+<details>
+<summary>Die 80 ausgewählten PHP-Testdateien</summary>
+
+~~~text
+tests/Feature/AdminClubWorkspaceTest.php
+tests/Feature/ClubCockpitGovernanceTest.php
+tests/Feature/ClubContextSwitchContractTest.php
+tests/Feature/ClubFinanceWorkspaceTest.php
+tests/Feature/ClubInventoryApiTest.php
+tests/Feature/ClubPermissionDelegationTest.php
+tests/Feature/ClubPermissionsTest.php
+tests/Feature/ClubRoleAccessReviewReminderTest.php
+tests/Feature/ClubStaffSchedulingTest.php
+tests/Feature/ClubTaskApiTest.php
+tests/Feature/ClubWorkspaceIsolationTest.php
+tests/Feature/CommerceClubPermissionTest.php
+tests/Feature/CompetitionSportPlanningTest.php
+tests/Feature/CoreWorkspaceAjaxContractTest.php
+tests/Feature/DocumentedWorkspaceRoutesTest.php
+tests/Feature/GlobalSearchTest.php
+tests/Feature/MobileClubMembershipParityApiTest.php
+tests/Feature/MobileProductionModuleNavigationContractTest.php
+tests/Feature/NavigationModulesTest.php
+tests/Feature/PlanningWorkflowsTest.php
+tests/Feature/SavedViewTest.php
+tests/Feature/SponsorAgencyWorkspaceContractTest.php
+tests/Feature/SponsorOrganizationWorkspaceTest.php
+tests/Feature/TeamEntryPreservesClubMembershipTest.php
+tests/Feature/TeamSportYearPlanningTest.php
+tests/Feature/TrainingWorkspaceIndexTest.php
+tests/Feature/WorkspaceContextTest.php
+tests/Feature/AdminInvoiceManagementTest.php
+tests/Feature/ApiPaginationContractTest.php
+tests/Feature/ApiRateLimitContractTest.php
+tests/Feature/ClubExternalMemberInvoiceTest.php
+tests/Feature/ClubInvoiceLedgerRegressionTest.php
+tests/Feature/ClubInvoicePaymentStatusTest.php
+tests/Feature/ClubInvoiceReconciliationAuditTest.php
+tests/Feature/ClubMembershipInvoiceWorkflowTest.php
+tests/Feature/ExternalApiContractTest.php
+tests/Feature/MemberBillingInvoiceAccessTest.php
+tests/Feature/MobileAdminCommerceParityApiTest.php
+tests/Feature/MobileApiContractTest.php
+tests/Feature/MobileBackofficeParityTest.php
+tests/Feature/NativeAdminParityTest.php
+tests/Feature/UserRoleAssignmentTest.php
+tests/Feature/ApplicationTranslationCatalogTest.php
+tests/Feature/AccountSuspensionEnforcementTest.php
+tests/Feature/ClubVolunteerProfileTest.php
+tests/Feature/WebsiteProjectTest.php
+tests/Feature/WebsiteProjectFileRetentionTest.php
+tests/Feature/WebsiteProjectCollaborationTest.php
+tests/Feature/TeamRoleOfferTest.php
+tests/Feature/LearningLocalizationContractTest.php
+tests/Feature/LearningDiscoveryTest.php
+tests/Feature/LearningDeletionTest.php
+tests/Feature/LearningCreatorApplicationTest.php
+tests/Feature/LearningAssessmentTest.php
+tests/Feature/RidePricingFlowTest.php
+tests/Feature/FileManagerFeatureTest.php
+tests/Feature/FileFolderPermissionAuditTest.php
+tests/Feature/EventFileContextWorkflowTest.php
+tests/Feature/SponsorContractFileTest.php
+tests/Feature/ChallengeFeatureTest.php
+tests/Feature/GamificationServiceTest.php
+tests/Feature/TrainingGamificationIntegrationTest.php
+tests/Feature/AthleteMotivationApiTest.php
+tests/Feature/MobileBadgeApiTest.php
+tests/Feature/PlatformDeliveryFoundationTest.php
+tests/Feature/PlatformDeliveryRetentionTest.php
+tests/Feature/NutritionFeatureTest.php
+tests/Feature/NutritionRecipeSubmissionTest.php
+tests/Unit/RideSharingPhase38ContractTest.php
+tests/Feature/CompetitionGameLineupTest.php
+tests/Feature/CompetitionRegistrationWorkflowTest.php
+tests/Feature/RideMembershipAccessTest.php
+tests/Feature/RideGeocodingTest.php
+tests/Feature/RideFeatureTest.php
+tests/Feature/RideAddressTest.php
+tests/Feature/RecruitingPipelinePermissionTest.php
+tests/Feature/RecruitingPipelineContractTest.php
+tests/Feature/OrganizationJobPermissionTest.php
+tests/Feature/OrganizationJobAudienceTest.php
+tests/Feature/MobileRideApiTest.php
+~~~
+
+</details>
+
+T12-06, T12-07, T38-03, T38-04, T38-06 und T38-07 sind teilbelegt. Die isolierten Komponenten- und Servertests belegen keinen vollständigen verbundenen Durchlauf von Bewerbung oder Mitfahrt zwischen Geräten. Zwei gleichzeitig schreibende MariaDB-Verbindungen, reale Geräte, Screenreader, reale Push-Zustellung und externe Anmeldungen wurden nicht geprüft. Die 490 Fälle der Webabnahme stehen getrennt von den automatisierten Tests in der [Prüfmatrix](qa/airmius-web-pruefmatrix.csv).
+
+## 14.12.2026 · Runde 11 · Fehlende Bestätigungen und Vereinsrechte
+
+Lokaler Arbeitsbaum auf Basis `c7b9165e1`, Windows, Edge, PHP 8.4.27 mit SQLite und synthetischen Konten. Der Browser und die aktivierten Flutter-Tests verwenden denselben isolierten lokalen Server. Keine externen Konten oder Produktivdaten. Die Tests verwarfen gezielt einzelne Antworten nach dem Speichern.
+
+**Webabnahme** · T34-06 und T46-01 sind neu bestanden. 46 bestanden, 63 teilbelegt, 380 offen und 1 blockiert von 490. T13, T24 und T37-05 wurden wiederholt. Die Automatisierung zählt jeden Lauf getrennt und ändert den Status weiterer Prüffälle nicht.
+
+- T34-06 · Ein Mitglied verlässt den Verein bei geöffnetem Editor über einen separaten API-Aufruf. Der zweite Test beendet die Mitgliedschaft nach dem Speichern der Aufgabe, bevor der Dateiversand fortgesetzt wird. Der Server lehnt den Upload ab. Der Editor wird geschlossen. Ein separater PHP-Test entzieht die Mitgliedschaft während des zweiten von zwei Dateitransfers. Vor dem Fix blieben trotz HTTP 403 zwei Verknüpfungen erhalten. Danach fehlen neue Verknüpfungen, Dateidatensätze, Dateien auf dem isolierten Testlaufwerk und zusätzliche Aktivität. Flutter simuliert auch einen Ausfall beim folgenden Abruf.
+- T46-01 · Nach dem erfolgreichen lokalen POST wurde die Antwort an das Web verworfen. Ein erneuter Versuch im offenen Formular ergab dieselbe Challenge. Nach einem unbestätigten Kommentar wurden die Liste aktualisiert und die Eingabe wiederholt. Der Kommentar blieb einmalig. Bei einem zweiten bewusst identischen Kommentar scheiterte die Übertragung vor dem Server. Erst die Wiederholung erzeugte den zweiten Kommentar. Die gerenderte Flutter-Ansicht (360 × 800) wiederholte Kommentar und Entwurf nach einem simulierten Timeout jeweils mit identischer Kennung gegen denselben lokalen Server. Die Ergebnisse waren im Web je einmal sichtbar.
+- T24-01/07/08/09 · Auch eine Aufgabe und ein Mitgliederkommentar wurden nach verlorener Bestätigung im offenen Webformular je einmal gespeichert. Die vorgemerkte Datei blieb ausgewählt. Ein separat simulierter Uploadfehler führte zu keiner zweiten Aufgabe. Ein berechtigtes Mitglied öffnete die anschließend hochgeladene Datei und verlor nach dem Entfernen den Zugriff. Flutter prüfte die Bestätigungsfehler der Aufgabenformulare mit simulierten Antworten. T37-05 prüfte den Austausch von Frist, Anhang, Kommentar und Status mit dem echten lokalen Server.
+- Gegenproben im Backend · Die alten Antworten lieferten nach Bearbeitung den ursprünglichen Titel oder blockierten einen korrigierten Versuch. Der zweite Abruf liest nun den aktuellen Stand. Geänderte Nutzlast mit demselben Schlüssel führt zum Konflikt. Gelöschte Ressourcen und der Zugriff nach Ende einer Mitgliedschaft werden abgewiesen. Wiederholungen erzeugten in den geprüften Abläufen keine weiteren Teilnehmerhinweise oder Kommentare.
+
+**Ausführung**
+
+- Web-Build der lokalen Browserkopie per Vite erfolgreich. Playwright mit `AIRMIUS_QA_ALL_WIDTHS=1`, `AIRMIUS_QA_FLUTTER_BRIDGE=1`, `--workers=1` und `-g 'T13-|T37-05|T46-01|T24-|T34-06'` über `tests/Browser/airmius.spec.mjs` und `tests/Browser/community-bridge.spec.mjs` auf Desktop, Tablet und Smartphone (1440, 768, 390 Pixel). 33 von 33 Durchläufen bestanden.
+- Sichtkontrolle · Beim Prüfen eines Screenshots verdeckte das mobile Menü trotz grünem Test einen Teil des Hinweises. Die ergänzte Prüfung beider Ränder von Hinweis und Schaltfläche über `elementFromPoint` schlug vor der Korrektur beim Smartphone fehl. Nach der Korrektur bestanden alle drei Webbreiten. Nach dieser Änderung bestand T46-01 noch einmal mit der Flutter-Ansicht und dem lokalen Server auf allen drei Breiten (3 von 3).
+- Zusätzlich `tests/Browser/challenge-progress.spec.cjs` mit sechs erfolgreichen Komponentenläufen, darunter verspätete Antworten und erneutes Senden. `node --test tests/Browser/nutrition-recipe.cjs` bestand mit dem installierten Edge als lokalem Browser. Das Ernährungsformular verwendet die gemeinsame Kennung weiterhin im bisherigen Datenformat. `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` bestand mit 244 Tests. Für die Kalenderprüfung im isolierten JavaScript-Kontext wurden die neuen Modulimporte ergänzt.
+- PHP · `vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit SQLite im Speicher, synchroner Queue und lokalem Mailer. Die 64 Testdateien der Runde 10 sowie `PlatformDeliveryFoundationTest`, `PlatformDeliveryRetentionTest`, `NutritionFeatureTest` und `NutritionRecipeSubmissionTest` bestanden mit 488 Tests und 7.364 Assertions. Die Hinweise der lokalen PHP-Installation zu `session.sid_length` und `session.sid_bits_per_character` bestehen fort.
+- Flutter unter `mobile/airmius_mobile` · Die 36 gezielten Tests für Challenges, Aufgaben, Kalender und Ernährung bestanden. Die Breite von 320 Pixeln bei 130 % Schrift wird auf Deutsch, Englisch, Französisch und Arabisch geprüft. Der erste Versuch behielt nach dem Check-in eine veraltete Scrollposition. Nach der Korrektur zeigt die Ansicht den neuen Fortschritt. `flutter test --no-pub --concurrency=2 --reporter expanded` · 1.056 Tests in 3 Minuten und 15 Sekunden bestanden. Die erste Analyse meldete fehlende geschweifte Klammern am Scrollaufruf. `flutter analyze --no-pub` lief nach der Korrektur ohne Befund durch.
+
+**Übersicht** · 19 Modulansichten und 29 Verweise auf Berichte geprüft. Die 490 Szenarien lassen sich mit Schritten und Erwartung aus der Webmatrix öffnen. Suche, Statusfilter, Auswahl der neuen Nachweise, Tastaturbedienung des Dialogs und Darstellung bei 1440, 768, 390 und 320 Pixeln wurden in Edge geprüft. Dies ist eine Prüfung der Darstellung und Zuordnung der Testanleitungen.
+
+**Grenzen** · Die Bestätigung gilt für die beschriebene Eingabe im offenen Formular und hat auf dem Server eine begrenzte Lebensdauer. Kein dauerhaftes Offline-Postfach. Neustart, hart abgebrochene Dateiablage, konkurrierende Datenbankzugriffe auf MariaDB, weitere Erstellungswege und echte iOS- und Android-Geräte bleiben zu prüfen. Aus den lokalen Tests folgt keine Produktionsfreigabe.
+
+## 14.12.2026 · Runde 10 · Challenges und Auszeichnungen
+
+Lokaler Arbeitsbaum auf Basis `c7b9165e1`, Windows, PHP 8.4.27, isoliertes SQLite und synthetische Konten. Der Browser und die separat aktivierten Flutter-Tests verwenden denselben lokalen HTTP-Server in der separaten Browserkopie. Der Fristwechsel verwendet nur das angepasste Enddatum eines Testdatensatzes. Die Uhr des Systems und produktive Daten bleiben unberührt.
+
+**Einzelabnahme** · T13-01 erneut bestanden. T13-02 bis T13-06 neu bestanden. T37-05 nach gemeinsam genutzten Änderungen am Flutter-Testzugang erneut bestanden. Die Webmatrix hat damit 44 bestandene, 63 teilbelegte, 382 offene und einen blockierten Fall. Automatisierte Testzahlen sind separat ausgewiesen.
+
+- T13-01/02 · Trainer erstellt im Web eine private Challenge, lädt ein und prüft Ziel, Datum und Sichtbarkeit. Der Flutter-Client nimmt die Einladung zweimal an und korrigiert den Fortschritt von 7.000 auf 10.000 Schritte. Zusätzlich je ein öffentlicher Beitritt und eine private Zusage per Doppelklick im Browser. Je ein Request und eine Teilnahme.
+- T13-03/04 · Kein Speichern bei leerem Datum, vor Beginn oder morgen. Am Vortag zweimal 10.000, danach 4.000 und 12.000. Ein Eintrag, letzter Stand gilt. Doppelklick auf Kommentar ergibt einen Request. Unbeteiligtes Konto sieht weder private Karte noch Text, Direktzugriff ergibt 404. Eigener Test für die 200 neuesten Kommentare und geschützte Einladungsinformationen.
+- T13-05 · Das Ende wurde auf gestern gesetzt. Die Detailansicht zeigte 1/1 und 100 % ohne Eingabefeld. Bei einer anderen Challenge erst die Absage verworfen, dann bestätigt. Die App erhielt beim anschließenden Check-in 422, der bestehende Wert blieb erhalten. Abgedeckt sind auch eine veraltete Bearbeitungsansicht, wiederholte Absage und Wochenwechsel von Sonntag zu Montag.
+- T13-06 · Sportler schließt eine zugewiesene private Einheit von 30 Minuten ab. Über „Meine Badges“ die Auszeichnung mit Vergabegrund und Rückweg geprüft, danach in der gerenderten Flutter-Oberfläche mit demselben Konto geöffnet. Das Testwerkzeug verarbeitet `training.log.completed.v1` erneut. XP und die Anzahl der Ereignisse, Auszeichnungen und Benachrichtigungen bleiben unverändert. Fremdes Konto über Web und API jeweils 403. Auslöser war der Trainingsabschluss.
+
+**Ausführung und Ergebnis**
+
+- Edge, Playwright, `AIRMIUS_QA_ALL_WIDTHS=1`, `AIRMIUS_QA_FLUTTER_BRIDGE=1`, `tests/Browser/airmius.spec.mjs` und `tests/Browser/community-bridge.spec.mjs` mit `--grep 'T13-|T37-05' --workers=1`. 12 von 12 auf 1.440, 768 und 390 Pixeln. Mobile Ansichten für abgeschlossene Challenge und Auszeichnung zusätzlich gesichtet. Fixture-Befehle `seed-motivation`, `finish-challenge` und `replay-training` unter `scripts/browser-qa.mjs` nur mit isolierten Browserdaten. Flutter-HTTP-Client für Einladungen und Check-ins, gerenderte Flutter-Widgets für Badge und Aufgabe.
+- Zusätzlich `tests/Browser/challenge-progress.spec.cjs` mit eingebetteter Vue-Seite und simulierten Antworten, 6 von 6. Geprüft wurden unter anderem Wiederholung nach Fehler und verspätete Antworten. Vite-Build erfolgreich. `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Browser/trainer-feedback.test.mjs tests/Unit/sport-map-session.test.cjs` bestand 243 von 243.
+- PHPUnit mit isoliertem SQLite im Speicher, Auswahl der 59 Dateien aus Runde 8 ergänzt um `tests/Feature/ChallengeFeatureTest.php`, `tests/Feature/GamificationServiceTest.php`, `tests/Feature/TrainingGamificationIntegrationTest.php`, `tests/Feature/AthleteMotivationApiTest.php`, `tests/Feature/MobileBadgeApiTest.php`. 463 Tests, 6.985 Prüfungen bestanden. Bekannte PHP-Startmeldungen zu `session.sid_length` und `session.sid_bits_per_character` bleiben.
+- Flutter unter `mobile/airmius_mobile` mit `flutter analyze --no-pub` ohne Befund. 14 gezielte Tests bestanden, darunter 360 × 800 bei 130 % Textgröße, Fehler beim Nachladen, erneuter Versuch mit überlappender Seite und Absage. `flutter test --no-pub --concurrency=2 --reporter expanded` · 1.051 Tests bestanden in 3 Minuten.
+
+**Befunde aus Zwischenläufen** · Die Browser-Gegenprobe brachte ohne Referer 401. Mit korrektem Sitzungskontext beantwortet der Server den berechtigungslosen Zugriff wie erwartet. Ein dekoratives Icon störte den zugänglichen Linknamen. Die Auszeichnungstexte fehlten im zweiten Sprachpfad. Nach Korrektur der Verweise in `resources/lang` bestanden die Sprachtests für Deutsch, Englisch, Französisch und Arabisch.
+
+**Grenzen** · Kein physisches iOS- oder Android-Gerät, keine produktionsnahe MariaDB mit gleichzeitigen Schreibzugriffen, kein realer Mitternachtswechsel, keine externen Zustellungen. Ein Verbindungsabbruch nach erfolgreichem Erstellen ist gesondert zu prüfen. Aus den automatisierten Tests folgt keine vollständige Abnahme weiterer Module.
+
+## 14.12.2026 · Runde 9 · Vereinsaufgaben in Web und App
+
+**Umgebung**
+
+Lokaler Arbeitsbaum auf Basis von `c7b9165e1`, Windows, PHP 8.4.27, isolierte SQLite-Daten und synthetische Konten für zwei Vereine. Edge mit Playwright in der separaten Testkopie. Der Flutter-Widget-Test verwendet das lokale Laravel-Backend per HTTP. Die Testanmeldung im Flutter-Client ist auf die lokale Testumgebung begrenzt. Keine produktiven Konten, externen Nachrichten oder Zahlungen.
+
+**Nutzerwege und Ergebnisse**
+
+- Alle zwölf Szenarien aus T24 bestanden. Die Aufgabe bleibt bei abgewiesener Datei erhalten. Beim erneuten Hochladen entsteht kein Duplikat. Löschen und Berechtigungsentzug sperren alte Links. Bei einem Konflikt bleiben der lokale Entwurf und der neue Stand zur Prüfung erhalten. Der Konflikttest verwendet zwei Browserfenster, die API-Prüfung zusätzlich Schreibversuche in derselben Sekunde.
+- Alle drei Formularschritte auf 1.440, 768 und 390 Pixeln geprüft. Die deutsche Tastaturbedienung führt bei fehlendem Titel zum Eingabefeld zurück. Zusätzlich Layout und Schreibrichtung für Deutsch, Englisch, Französisch und Arabisch geprüft. Ein auf kleinen Displays zu hohes Kontrollkästchen und ein nach Korrektur stehenbleibender Titelhinweis wurden behoben.
+- T37-05 bestanden. Die Vereinsleitung legt im Browser eine Aufgabe mit Frist und Anhang an. Das Mitglied nimmt sie in der gerenderten Flutter-Oberfläche an, sieht den Dateinamen, kommentiert und erledigt die Aufgabe. Das Web zeigt Kommentar, Anhang und Abschluss am Fälligkeitstag. Die Flutter-Gegenprobe im anderen Verein sieht die Aufgabe nicht. Die Dateiinhalte wurden in T24-09 zusätzlich im Browser geprüft.
+- T03-05 und T03-07 erneut bestanden. Auch bei abweichendem Arbeitsbereich führen die Verweise auf Anträge und Rechnungen zum richtigen Verein. Eine persönliche Aufgabe abzuhaken verändert diese Vorgänge nicht. Das Zahlungsformular wurde nur geöffnet.
+- Im ersten Durchlauf wartete die Tastaturprüfung zu kurz auf das Formular. Im Flutter-Test musste der sichtbare Bereich vor der nächsten Aktion zurückgescrollt werden. Der abschließende Durchlauf nutzte dieselben fachlichen Erwartungen.
+
+**Ausgeführte Prüfungen**
+
+- 24 von 24 Browserprüfungen in 4,8 Minuten mit `tests/Browser/airmius.spec.mjs`, Filter `T24-|T03-05|T03-07|T37-05`, `--workers=1`, `AIRMIUS_QA_ALL_WIDTHS=1` und `AIRMIUS_QA_FLUTTER_BRIDGE=1`. Testpfade und Konfiguration auf die isolierte Kopie umgelegt. Je acht Prüfungen auf drei Breiten mit gemeinsamem App-Test aus `test_qa/task_bridge_test.dart` bei 390 × 844. Vite-Build erfolgreich.
+- PHPUnit mit den 59 unten in Runde 8 aufgeführten Dateien, SQLite im Arbeitsspeicher. 436 Tests mit 6.611 Zusicherungen bestanden. PHP meldete die bestehenden veralteten Einstellungen `session.sid_length` und `session.sid_bits_per_character`.
+- 243 von 243 JavaScript-Tests bestanden. Node-Testlauf mit zwei parallelen Prozessen über `tests/Frontend/*.test.mjs`, `tests/Browser/trainer-feedback.test.mjs` und `tests/Unit/sport-map-session.test.cjs`.
+- 21 gezielte Flutter-Tests bestanden, einschließlich der Behandlung von HTTP 403 und 409 im Editor. `flutter analyze --no-pub` nach einer Klammerkorrektur ohne Befund. Im abschließenden Gesamtlauf mit `flutter test --no-pub --concurrency=2 --reporter expanded` bestanden alle 1.051 Tests in 3 Minuten und 36 Sekunden.
+
+**Grenzen**
+
+39 der 490 Webfälle sind bestanden, 67 teilbelegt, 383 offen und einer blockiert. Die Zählung der automatisierten Tests ist davon unabhängig. Die App-Prüfung lief in einem Widget-Test. Physische Geräte, gleichzeitige Schreibvorgänge auf MariaDB unter Last und die Produktionsumgebung sind offen. Die Prüfung der Modulberichte in 73 registrierten Worktrees ersetzt keinen eigenen Testlauf je Branch. Die zwei Migrationen aus früheren Runden bleiben für die Übernahme des Gesamtstands relevant. In dieser Runde kam keine neue Migration hinzu.
+
+## 14.12.2026 · Runde 8 · Navigation und Vereinsaufgaben
+
+**Umgebung und Abgrenzung**
+
+Windows, lokaler Stand auf Basis von `c7b9165e1`. Die 73 registrierten Worktrees wurden erneut auf Modulberichte geprüft. 19 Hauptberichte sind in dieser Kopie enthalten, zehn weitere Prüfungen liegen in eigenen Worktrees. Die Notizen sind damit zugeordnet. Die einzelnen Branches wurden nicht alle ausgeführt. Die Browserläufe verwenden eine isolierte Testkopie, PHP 8.4.27 mit SQLite, synthetische Nutzer, virtuelle Dateispeicher in den PHP-Tests und lokale Dateien im Browser-Testverzeichnis. Die Laravel-Tests verwenden eine SQLite-Datenbank im Arbeitsspeicher. Keine Produktionsdaten, externen Nachrichten oder Änderungen auf Hostinger.
+
+**Nachweise**
+
+- T03-01, T03-04 und T03-09. Playwright mit Edge für 1.440, 768 und 390 Pixel. In `tests/Browser/pdf-qa-community.spec.mjs` liefen mit dem Filter `T03-01 Jede|Login loads|T03-04|T03-09` alle 39 Tests erfolgreich. Der erste Lauf mit drei Browserprozessen traf viermal das Zeitlimit von fünf Sekunden. Der Nachlauf mit zwei Prozessen, lokalem PHP-OPcache und einem vor dem Klick registrierten Zielabgleich mit maximal 15 Sekunden schloss alle Wege ab. Sportler 27, Verein 33, Trainer 29, Sponsor 22, Elternteil 23, Kind 27, Administration 40 und Sicherheit 27. In Summe 684 Hin- und Rückwege mit Ziel, Inhalt und Markierung. Das prüft die Navigation, keine vollständige Einzelabnahme der Zielseiten.
+- T03-02 bis T03-08, T03-10 und T24-01. In `tests/Browser/airmius.spec.mjs` bestanden mit dem Filter `T03-|T24-01` 33 Tests. Nach Ausbau des Aufgabentests und der Anzeige für erledigte Aufgaben liefen mit `T37-05|T24-01|T03-05|T03-06` nochmals 12 Tests erfolgreich, einschließlich T24-07 bis T24-09. Die Läufe überschneiden sich.
+- T24-01, 07, 08 und 09. Der Test bricht einen Vereinswechsel ab, sendet eine Aufgabe und erzwingt HTTP 422 für den ersten Dateiupload. Es entsteht genau ein Aufgabeneintrag. Nach einem echten erneuten Upload an derselben Aufgabe öffnet ein zweites Konto die Datei mit identischem Inhalt. Ein Kommentar erreicht den Ersteller mit Absender und Zeit. Entfernen lässt sich abbrechen. Nach Bestätigung liefert der alte Link 403. Ein anderes Vereinskonto darf die Liste nicht lesen. Status, Abschluss, Wiederöffnung und Zähler nach Filterwechsel wurden geprüft.
+- T37-05. Im gemeinsamen Test erstellte die Vereinsleitung eine geteilte Aufgabe mit Datum und Datei. Das Mitglied nahm über den Flutter-API-Client an, kommentierte und erledigte die Aufgabe. Web zeigte den Kommentar, den Anhang und den Status am richtigen Kalendertag. Der Flutter-Client des zweiten Vereins erhielt die Aufgabe nicht. Für T37-05 fehlt noch der vollständige Durchlauf über die sichtbare App-Oberfläche. Der Lauf verwendet `AIRMIUS_QA_FLUTTER_BRIDGE=1`, `FLUTTER_ROOT` und `test_qa/task_bridge_test.dart`. Das Web und die App nutzen denselben isolierten Laravel-Server.
+- Die lokale HTML-Antwort für `/login?locale=de` enthielt mit demselben Build vor der Änderung 234 Einträge zum Vorladen, anschließend null. Die HTML-Größe sank von 351.902 auf 297.154 Byte. Das ist keine Messung der Ladezeit oder der tatsächlich übertragenen Datenmenge bei Nutzern. Zehn bislang fehlende Laravel-Sprachgruppen in Deutsch, Englisch, Französisch und Arabisch wurden über die bestehenden Quelldateien eingebunden. Der neue Katalogtest schlug zuerst in allen vier Sprachen fehl und besteht jetzt.
+- Die beiden neuen Dateitests scheiterten zunächst an zugänglicher Vorschau nach dem Entfernen und erlaubter allgemeiner Freigabe. Der Weblink lieferte zusätzlich bei echtem Klick 401. Die korrigierte Webroute und die Berechtigung am Dateimodell wurden geprüft. Der Migrationsfall umfasst eine alte Verknüpfung, eine unabhängige Datei, ein berechtigtes Mitglied, ein unbeteiligtes Mitglied und Mitgliedschaftsentzug. Zwei bestehende Tests bestätigten die Unterscheidung zwischen fehlendem Bearbeitungsrecht (403) und eigener Aufgabe unter einem falschen Vereinsweg (404).
+- Laravel mit `vendor/bin/phpunit --do-not-cache-result` auf 59 Dateien ergab **434 Tests und 6.581 Prüfungen bestanden**. Die Dateiauswahl für den Nachlauf steht unten. PHP meldete lokal beim Start die veralteten INI-Optionen `session.sid_length` und `session.sid_bits_per_character`.
+- Frontend-Build der Testkopie erfolgreich. `node --test --test-concurrency=2` mit allen `tests/Frontend/*.test.mjs`, `tests/Browser/trainer-feedback.test.mjs` und `tests/Unit/sport-map-session.test.cjs` ergab **243 bestanden**.
+- `flutter test --no-pub --concurrency=2 --reporter expanded` unter `mobile/airmius_mobile` ergab **1.048 bestanden**. Gezielter Nachlauf von `test/club_calendar_test.dart` und `test/club_task_editor_test.dart` mit 18 bestandenen Tests. Darunter sind Pflichtfelder über Tabs hinweg, Zurück mit Verwerfen und Behalten in vier Sprachen, Entwurf bei Serverfehler, separater Uploadfehler sowie die Anhangsrechte von Autor und Lesern. `flutter analyze --no-pub` abschließend ohne Befunde.
+
+<details><summary>Auswahl für PHPUnit</summary>
+
+```text
+tests/Feature/AdminClubWorkspaceTest.php
+tests/Feature/ClubCockpitGovernanceTest.php
+tests/Feature/ClubContextSwitchContractTest.php
+tests/Feature/ClubFinanceWorkspaceTest.php
+tests/Feature/ClubInventoryApiTest.php
+tests/Feature/ClubPermissionDelegationTest.php
+tests/Feature/ClubPermissionsTest.php
+tests/Feature/ClubRoleAccessReviewReminderTest.php
+tests/Feature/ClubStaffSchedulingTest.php
+tests/Feature/ClubTaskApiTest.php
+tests/Feature/ClubWorkspaceIsolationTest.php
+tests/Feature/CommerceClubPermissionTest.php
+tests/Feature/CompetitionSportPlanningTest.php
+tests/Feature/CoreWorkspaceAjaxContractTest.php
+tests/Feature/DocumentedWorkspaceRoutesTest.php
+tests/Feature/GlobalSearchTest.php
+tests/Feature/MobileClubMembershipParityApiTest.php
+tests/Feature/MobileProductionModuleNavigationContractTest.php
+tests/Feature/NavigationModulesTest.php
+tests/Feature/PlanningWorkflowsTest.php
+tests/Feature/SavedViewTest.php
+tests/Feature/SponsorAgencyWorkspaceContractTest.php
+tests/Feature/SponsorOrganizationWorkspaceTest.php
+tests/Feature/TeamEntryPreservesClubMembershipTest.php
+tests/Feature/TeamSportYearPlanningTest.php
+tests/Feature/TrainingWorkspaceIndexTest.php
+tests/Feature/WorkspaceContextTest.php
+tests/Feature/AdminInvoiceManagementTest.php
+tests/Feature/ApiPaginationContractTest.php
+tests/Feature/ApiRateLimitContractTest.php
+tests/Feature/ClubExternalMemberInvoiceTest.php
+tests/Feature/ClubInvoiceLedgerRegressionTest.php
+tests/Feature/ClubInvoicePaymentStatusTest.php
+tests/Feature/ClubInvoiceReconciliationAuditTest.php
+tests/Feature/ClubMembershipInvoiceWorkflowTest.php
+tests/Feature/ExternalApiContractTest.php
+tests/Feature/MemberBillingInvoiceAccessTest.php
+tests/Feature/MobileAdminCommerceParityApiTest.php
+tests/Feature/MobileApiContractTest.php
+tests/Feature/MobileBackofficeParityTest.php
+tests/Feature/NativeAdminParityTest.php
+tests/Feature/UserRoleAssignmentTest.php
+tests/Feature/ApplicationTranslationCatalogTest.php
+tests/Feature/AccountSuspensionEnforcementTest.php
+tests/Feature/ClubVolunteerProfileTest.php
+tests/Feature/WebsiteProjectTest.php
+tests/Feature/WebsiteProjectFileRetentionTest.php
+tests/Feature/WebsiteProjectCollaborationTest.php
+tests/Feature/TeamRoleOfferTest.php
+tests/Feature/LearningLocalizationContractTest.php
+tests/Feature/LearningDiscoveryTest.php
+tests/Feature/LearningDeletionTest.php
+tests/Feature/LearningCreatorApplicationTest.php
+tests/Feature/LearningAssessmentTest.php
+tests/Feature/RidePricingFlowTest.php
+tests/Feature/FileManagerFeatureTest.php
+tests/Feature/FileFolderPermissionAuditTest.php
+tests/Feature/EventFileContextWorkflowTest.php
+tests/Feature/SponsorContractFileTest.php
+```
+</details>
+
+**Grenzen**
+
+Web-Matrix mit 30 bestanden, 68 teilbelegt, 391 offen und 1 blockiert. T35-12 ist nur für Teilabläufe geprüft. T37-05 belegt den gemeinsamen Datenweg. Gerätebedienung mit zwei laufenden Oberflächen, physische Geräte, MariaDB unter Last und externer Login bleiben ausstehend. Die Datenbankmigration für Aufgaben darf vor einer Veröffentlichung nur zusammen mit den passenden Zugriffsregeln bewertet werden. Bereits vor der Migration abgetrennte Dateien haben keinen sicheren Herkunftsnachweis.
+
+## 14.12.2026 · Runde 7 · Arbeitsbereiche, Suche und Berechtigungen
+
+**Stand und Testaufbau.** Windows, lokaler Stand auf Basis von `c7b9165e1` mit dem zusammengeführten Arbeitsstand der Modulprüfung. Laravel mit PHP 8.4.27, Testdaten in SQLite, getrennte Sitzungen, lokaler Mailversand in den Array-Treiber und keine externen Aufrufe. Browser über Playwright und Edge auf 1.440, 768 und 390 Pixel Breite. Flutter-Tests im lokalen SDK ohne Paketdownload.
+
+**Nachgewiesene Fehler und Korrekturen**
+
+- Die Seitenleiste wechselte von A zu B, während das Cockpit wegen der bisherigen URL weiterhin A zeigte. Jetzt wird beim Wechsel das Ziel mit der neuen Vereins-ID aufgebaut. Die aktive Ansicht bleibt erhalten. Alte Datensatz-IDs und Filter werden entfernt. Beim Wechsel gehen ungespeicherte Formulareingaben dieser Ansicht verloren. Der neue Verein übernimmt sie nicht. Die Listen für Mitglieder und Rechnungen bieten keine gespeicherten Ansichten eines anderen Vereins an.
+- Ein Team war erst nach Klick auf den Kopf der Vereinskarte zu erkennen. Der ausgewählte Verein ist aufgeklappt und die Teamliste lässt sich per Tastatur öffnen und schließen. Im Flutter-Cockpit verhinderte eine fehlende Automatisierungsberechtigung den Einstieg. Ausbleibende oder falsche Vereinsdetails konnten To-dos mit unbestätigten Daten öffnen. Drei neue Regressionstests scheiterten vor der Änderung. Die aktuelle Antwort muss zu Sitzung, Abruf und Verein passen.
+- Für gespeicherte Ansichten fehlte eine Umbenennung. Ein PUT nur mit dem Namen wurde wegen fehlender Konfiguration abgelehnt. Die bestehende Schnittstelle akzeptiert jetzt auch reine Namensänderungen. Fünf Bereiche wurden mit doppelten, leeren und zu langen Namen, fremden Konten und unveränderter Filterkonfiguration geprüft. Der Webtest konnte zunächst den Kader von A als gespeicherte Ansicht bei B sehen. Nach der Korrektur erscheint er erst wieder in A.
+- Der Suchtreffer für eine Rechnung lieferte als Ziel bisher `null`. In der App öffnete sich die allgemeine Zahlungsverwaltung. Jetzt laden beide Oberflächen den konkreten Beleg über `GET /api/v1/clubs/{club}/billing/invoices/{invoice}`. Ein Laravel-Test verwendet eine Rechnung mit 61 neueren Belegen, eine nicht passende Vereins-ID und ein Mitglied ohne Finanzrecht. Die App hat im Widget-Test einen passenden Beleg geöffnet und eine abweichende Vereins-ID verworfen. Die Web-Dateivorschau öffnet die Datei direkt in einem neuen Tab.
+
+**Wiederholung und Ergebnisse**
+
+- `php -d memory_limit=1024M vendor/bin/phpunit --do-not-cache-result` mit den 42 unten genannten Feature-Dateien und der SQLite-Speicherdatenbank ergab 323 bestandene Tests und 4.879 Assertions. Die lokale PHP-Konfiguration meldete beim Start veraltete session.sid-Einstellungen.
+- `node --test --test-concurrency=2` mit den Dateien `tests/Frontend/*.test.mjs`, `tests/Browser/trainer-feedback.test.mjs` und `tests/Unit/sport-map-session.test.cjs` ergab 242 bestandene Tests. Der Vite-Build der lokalen Testkopie war erfolgreich. `node --test tests/Browser/saved-views-component.cjs` bestand separat mit verspäteten Antworten, arabischem Text und 150 Prozent Schriftgröße bei 360, 768 und 1.366 Pixel Breite.
+- Playwright mit `--workers=1`, lokaler Browser-Fixture und `AIRMIUS_QA_FLUTTER_BRIDGE=1`. 33 Läufe aus `airmius.spec.mjs` für T03-01, 02, 03, 05, 06, 08 und 10 einschließlich zweier Zugriffsprüfungen. 15 Läufe aus `pdf-qa-community.spec.mjs` und `settings-bridge.spec.mjs` für T03-04, 09 und 10. Die ersten Admin-Tests landeten bei der Zweitfaktoreinrichtung. Die Wiederholung verwendete die reguläre Anmeldung der isolierten Testkonten mit Zweitfaktor und Passwortbestätigung. Eine zweite Sitzung entzog die Sicherheitsrolle über die Rollenverwaltung. Der Test prüfte ein Neuladen und einen erneuten Aufruf, jeweils HTTP 403. Keine Aussage über sofortige Aktualisierung ohne Neuladen.
+- Bei den drei gemeinsamen Läufen für T03-10 speicherte das Web eine Suche. Der Flutter-Client änderte ihren Namen am selben Server. Nach erneutem Öffnen zeigte das Web den ursprünglichen Suchtext. Nach einer weiteren Umbenennung im Web löschte der Flutter-Client die Ansicht, die auch im Web verschwunden blieb.
+- Abschließend 12 Läufe für T03-07 und Wiederholungen von T03-08 und der gespeicherten Suche. Ein und zwei Zeichen, acht Trefferarten und die Ziele im Browser geprüft. Personen, Vereine, Teams, Termine, Kurse, Produkte und Rechnungen öffneten die Detailseite oder den Beleg, Dateien einen eigenen Vorschau-Tab. Die serverseitigen Suchtests decken auch private Profile, Rechnungen ohne Leserecht, fremde Dateien, private Events und unveröffentlichte Kurse ab. Insgesamt 60 erfolgreiche Playwright-Läufe einschließlich neun Wiederholungen, entsprechend 51 verschiedenen Kombinationen aus Test und Bildschirmbreite.
+- In `mobile/airmius_mobile` ergab `flutter test --no-pub --concurrency=2 --reporter expanded` 1.041 bestandene Tests. `flutter analyze --no-pub` meldete keine Probleme. Der anfängliche Hinweis zu einer fehlenden Blockklammer wurde behoben. Die Flutter-Nachweise umfassen Widget- und Clienttests, einschließlich lokalem HTTP-Austausch für gespeicherte Ansichten. Die Beleganzeige wurde in Flutter mit nachgebildeten Serverantworten und im Browser mit dem lokalen Laravel-Server getestet.
+
+<details><summary>Geprüfte Feature-Dateien in tests/Feature</summary>
+
+`AdminClubWorkspaceTest.php`, `ClubCockpitGovernanceTest.php`, `ClubContextSwitchContractTest.php`, `ClubFinanceWorkspaceTest.php`, `ClubInventoryApiTest.php`, `ClubPermissionDelegationTest.php`, `ClubPermissionsTest.php`, `ClubRoleAccessReviewReminderTest.php`, `ClubStaffSchedulingTest.php`, `ClubTaskApiTest.php`, `ClubWorkspaceIsolationTest.php`, `CommerceClubPermissionTest.php`, `CompetitionSportPlanningTest.php`, `CoreWorkspaceAjaxContractTest.php`, `DocumentedWorkspaceRoutesTest.php`, `GlobalSearchTest.php`, `MobileClubMembershipParityApiTest.php`, `MobileProductionModuleNavigationContractTest.php`, `NavigationModulesTest.php`, `PlanningWorkflowsTest.php`, `SavedViewTest.php`, `SponsorAgencyWorkspaceContractTest.php`, `SponsorOrganizationWorkspaceTest.php`, `TeamEntryPreservesClubMembershipTest.php`, `TeamSportYearPlanningTest.php`, `TrainingWorkspaceIndexTest.php`, `WorkspaceContextTest.php`, `AdminInvoiceManagementTest.php`, `ApiPaginationContractTest.php`, `ApiRateLimitContractTest.php`, `ClubExternalMemberInvoiceTest.php`, `ClubInvoiceLedgerRegressionTest.php`, `ClubInvoicePaymentStatusTest.php`, `ClubInvoiceReconciliationAuditTest.php`, `ClubMembershipInvoiceWorkflowTest.php`, `ExternalApiContractTest.php`, `MemberBillingInvoiceAccessTest.php`, `MobileAdminCommerceParityApiTest.php`, `MobileApiContractTest.php`, `MobileBackofficeParityTest.php`, `NativeAdminParityTest.php`, `UserRoleAssignmentTest.php`
+
+</details>
+
+**Grenzen.** T03-01 bleibt teilbelegt. Die Rücknavigation für jeden einzelnen Menüeintrag und die vollständige Bedienung aller Masken mit Screenreader fehlen. Keine Abnahme auf physischen Geräten, keine echten Zahlungen, kein externer Login, kein Push-Versand, keine produktiven Daten und kein Datenbanklasttest auf MariaDB. Der Gesamtpatch enthält weiterhin die Migration `2026_12_14_030001_add_submission_to_nutrition_meals.php`. Vor dem Einsatz sind diese Migration und die aktualisierten Serverschnittstellen zu berücksichtigen. Keine Veröffentlichung.
+
+## 14.12.2026 · Runde 6 · Kontoeinstellungen und Modulwechsel
+
+Basis `c7b9165e1` mit gemeinsamem lokalem Diff. Windows, PHP 8.4.27, PHPUnit 11.5.56, Node und lokales Flutter-SDK. Testdaten synthetisch, SQLite im Speicher für PHPUnit, separater QA-Server mit lokaler SQLite-Datei für den Browser und den Flutter-Client. Der Server meldete `isolated-sqlite`. Ausgehender Browserzugriff auf fremde Ziele und externe WebSockets wurden gesperrt. Kein Produktivzugriff.
+
+### Fehlernachweise und Gegenproben
+
+- Bei in der App widerrufener Anzeigenpersonalisierung setzte das Speichern von Arena aus einem älteren Web-Tab das Häkchen wieder. Fünf der sieben Serverfälle schlugen vor der Änderung fehl. Nach der Korrektur gingen aus dem Design-Tab ausschließlich die Designangaben an den Server. Die drei einzeln gesetzten und in der App widerrufenen Einwilligungen blieben aus. Nancy, FR, 37 km, Wochenendruhe und privates Profil blieben unverändert. Die geänderte Menüfolge wurde mit neuem App-Login und einem unabhängigen zweiten Konto geprüft.
+- Direkteinstieg Adresse. Beim Nachladen des Datenschutz-Tabs lieferte die Testumgebung einmal einen simulierten Fehler. Nach Wiederholen und Zurückwechseln blieb der Entwurf erhalten. Adresswechsel zwischen Montréal und Dresden einschließlich H2X 1Y4 und 01067 bestätigt.
+- Vier Flutter-Prüfungen scheiterten vor der Korrektur der Einstellungen. Ein fünfter Test bestätigte ein veraltetes Fußmenü nach erneuter Kontoabfrage. Alle fünf bestehen jetzt. Ein abgewiesener Speicherversuch im englischen und arabischen Menü lässt sich wiederholen. Die Aktualisierung im geöffneten Menü setzt einen erfolgreichen Abruf des Kontos voraus.
+- Im mobilen Web konnte Tab den Fokus in die geschlossene Seitenleiste verschieben. Die Linkbezeichnung enthielt das Symbol der Symbolschrift. Nach der Änderung wurden Fokus, Escape, Bildschirmwechsel und Linkbezeichnung in DE, EN und AR kontrolliert. Der Test wechselt unabhängig vom Startprojekt auf 390 px, dann auf 1.024 px und zurück. Beide Rollen prüften die fachlichen Ziele zusätzlich mit unveränderten Projektbreiten. Der erste automatische Klickversuch auf dem Smartphone prüfte die Schaltfläche vor der Initialisierung. Der Test wartet jetzt auf das Menü.
+
+### Ausgeführte Läufe
+
+- `php -d memory_limit=1024M vendor/bin/phpunit --do-not-cache-result` mit den 28 Feature-Testdateien passend zu `Settings|Privacy|Notification|Consent|Navigation|MobileApiContract|CookieTracking|Authentication|MobileAuth|ProfileInformation|Language|SelfServiceChannel|ProductAnalytics|Theme`. 137 Tests mit 1.874 Assertions bestanden. PHP meldete beim Start veraltete INI-Optionen.
+- Vite-Build der QA-Kopie erfolgreich. `node --test --test-concurrency=2` mit allen `tests/Frontend/*.test.mjs`, `tests/Browser/trainer-feedback.test.mjs` und `tests/Unit/sport-map-session.test.cjs`. 240 bestanden, keine übersprungen.
+- Playwright mit Edge und einem Worker in `tmp/joint-Fk9gZB`, `AIRMIUS_QA_ALL_WIDTHS=1`. Bei 1.440, 768 und 390 px bestanden 24 Ausführungen in `tests/Browser/airmius.spec.mjs` für Privatsphäre, Sprachwechsel, Gastzugriff, Sportler, Vereinsverantwortliche, globale Suche und direkte Modulziele. Neun Ausführungen T03-01 bis T03-03 für die Seitenleiste. Sechs Ausführungen in `tests/Browser/settings-bridge.spec.mjs` mit `AIRMIUS_QA_FLUTTER_BRIDGE=1`, davon drei mit `test_qa/settings_bridge_test.dart` über die lokale HTTP-API. Die 39 Ausführungen sind keine 39 abgenommenen PDF-Fälle.
+- `flutter test --no-pub --concurrency=2 --reporter expanded` im App-Ordner. Alle 1.034 bestanden. Nach vier Änderungen an Blockklammern bestand `flutter analyze --no-pub` ohne Hinweise. Die fokussierte Wiederholung der drei Dateien `settings_isolation_test.dart`, `preferences_test.dart` und `privacy_center_withdraw_test.dart` bestand mit zwölf Tests.
+- Offen bleiben unter anderem Geräte mit echter Bildschirmlesesoftware, Push-Zustellung, Designwechsel des Betriebssystems, seltene Adressformate, parallele Schreibvorgänge auf MariaDB, externer Login und echte Zahlungen. Keine Aussage über den Live-Stand.
+
+Die Webmatrix enthält jetzt 19 bestandene, 67 teilbelegte, 403 offene und einen blockierten Fall. Die 490 ursprünglichen PDF-Referenzwerte blieben erhalten. Aktualisiert wurden T02-03, T02-04, T02-06, T02-10, T02-11 und T03-01 bis T03-03. [Webmatrix](qa/AIRMIUS_WEB_ABNAHME.md).
+
+## 14.12.2026 – Fünfte gemeinsame Prüfung von Web und App
+
+Windows, Arbeitskopie auf `c7b9165e1`, PHP 8.4.27, PHPUnit 11.5.56, SQLite, lokales Flutter SDK und Playwright mit Edge. Ausgangspunkt waren die offenen Prüfgrenzen in Modul 06 und 07. Alle verwendeten Konten, Bestellungen, Kurse und Antworten waren synthetisch. Die Browserläufe verwendeten die isolierte Kopie `tmp/joint-Fk9gZB` mit eigenem QA-Server, lokaler SQLite-Datei und abgeschalteten externen Diensten.
+
+### Vorher und nachher
+
+- Zwei Fälle zu Privatnotizen scheiterten zunächst. Web lud eigene Notizen nicht, die App-Schnittstelle lieferte sie nach Entzug der Einschreibung bei öffentlichen Vorschaulektionen. Beide Varianten sind korrigiert. Die Freigabezeit einer Lektion gilt auch im Web.
+- Acht Fälle zu offenen und mehrfachen Käufen scheiterten vor der Korrektur. Offene Überweisungen oder ein zweiter Kauf dürfen einen gültigen Zugang beim Stornieren oder Erstatten nicht löschen. Die Gegenprobe für den letzten Kauf bestand ebenfalls.
+- Der Bewertungstest akzeptierte zunächst 101 Punkte bei einem ursprünglichen Maximum von 100 und einer nachträglichen Erhöhung auf 120. Jetzt bleiben höchstens 100 für diese Abgabe zulässig. Die Oberfläche zeigt null Punkte und Rückmeldung. In Flutter scheiterte das Wiederöffnen einer früheren Antwort zunächst am leeren Eingabefeld. Vorhandener Text und Link bleiben jetzt erhalten.
+- Zwei Flutter-Tests zum Lesen der Antworten scheiterten zuvor in Englisch und Arabisch. Zusätzlich geprüft wurden große Schrift, die Schreibrichtung von rechts nach links und ein erneuter Speicherversuch nach Fehler.
+
+### Ausgeführte Prüfungen
+
+- Laravel. `php -d memory_limit=1024M vendor/bin/phpunit --do-not-cache-result` mit den 40 Testdateien zu Learning, Commerce, Marketplace, Outfit, PaymentWebhookSignature und TeamBulkOrder in `tests/Feature`. SQLite `:memory:`, 243 Tests und 4.111 Assertions bestanden. Meldungen zu veralteten PHP-Session-Einstellungen beim Programmstart. Keine erneute Vollprüfung aller Laravel-Bereiche in dieser Runde.
+- Web. `vite build --mode browser-qa` erfolgreich. `node --test --test-concurrency=2` mit den Dateien aus `tests/Frontend/*.test.mjs`, `tests/Browser/trainer-feedback.test.mjs` und `tests/Unit/sport-map-session.test.cjs`. 236 von 236 bestanden.
+- App. In `mobile/airmius_mobile` bestanden mit `flutter test --no-pub --concurrency=2 --reporter expanded` 1.029 Tests. `flutter analyze --no-pub` ohne Befund.
+- Playwright. `AIRMIUS_QA_FLUTTER_BRIDGE=1`, `FLUTTER_ROOT` lokal. `playwright test -c tmp/bridge.config.mjs tests/Browser/learning-bridge.spec.mjs tests/Browser/community-bridge.spec.mjs --workers=1` bestand in 24 Ausführungen. Anschließend bestand der zusätzliche Aufgabenfall mit `-g T41-04` in drei Ausführungen. Jeweils 1.440 × 900, 768 × 1.024 und 390 × 844. Eine App-Gegenprobe verwendet den Flutter-HTTP-Client gegen dieselbe Testinstanz. Sie ersetzt keinen Lauf auf Hardware.
+
+### Nachweise und Grenzen
+
+T14-01 bis T14-06, T14-09, T16-04, T16-06, T30-10, T41-04 und T41-05. Im kostenlosen Kurs gab es Abgleiche mit einem zweiten Teilnehmer und der Kursleitung. Beim bezahlten Kurs wurden Zugriff vor und nach simulierter Bestätigung, Ausblenden, Verlassen, Wiedereinstieg, unveränderte Einschreibung und Fortschritt sowie der lokale PDF-Beleg geprüft. Im Aufgabenfall erhielt eine Person eine Rückmeldung mit null Punkten und konnte ihre Abgabe überarbeiten. Eine zweite Person sah die Abgabe nicht.
+
+Die Nachprüfung von T05-01/02/07, T09-01/05, T13-01 bis T13-05 und T20-14 ist in der [Webmatrix](qa/airmius-web-pruefmatrix.csv) erfasst. Unter den 23 geänderten Nachweisen erfüllen sieben die Webschritte vollständig und sechzehn teilweise. Gesamtstand 14 bestanden, 66 teilbelegt, 409 offen und einer blockiert. Die PDF-Referenz und andere Fälle blieben unverändert.
+
+Keine Echtzahlung, keine Produktivänderung und keine Prüfung physischer Geräte. Offen sind unter anderem externe Anmeldung, Live-Zustellung, zugängliche Bedienung mit Screenreader, reale Medienwiedergabe und Parallelzugriffe auf MariaDB.
+
+## 14.12.2026 – Vierte gemeinsame Prüfung von Web und App
+
+Die Prüfung erfolgte lokal auf Basis von `c7b9165e1` unter Windows. Weitere 71 Codex-Arbeitsbäume wurden lesend mit dem letzten Inventar verglichen. 56 lagen auf derselben Basis, davon 29 mit Änderungen im Prüfumfang. Die 15 älteren Stände wurden getrennt betrachtet. Der Hauptcheckout und fremde Änderungen blieben unberührt.
+
+### Was sich reproduzieren ließ
+
+- Sechs fehlende Testsammlungen aus dem älteren Arbeitsbaum `f7e3` wurden zunächst unverändert in einer Testkopie auf dem aktuellen Stand ausgeführt. 22 von 42 Fällen schlugen fehl. Darunter waren Rollenverlust, Wiederaufnahme bei laufender Entfernung, ein übersehenes Rechnungsverhältnis, falsche Passworttexte und die Veröffentlichung einer zuvor privaten Sportart. Die Übernahme umfasst die passenden Korrekturen und weitere Gegenproben über die App-Schnittstelle.
+- Web und App zeigten für denselben Posteingang abweichende Zähler. Im Test zählte die Kopfzeile fünf Meldungen statt einer sichtbaren Nachricht. Große Challenge-Listen verdrängten Einladungen und Entwürfe. Der Kontrollfall mit 101 öffentlichen Challenges und weiteren privaten Einträgen prüft die Trennung nach Bereichen und das Nachladen.
+- T09-01. Inertia lud beim Wechsel aus der Übersicht die Liste der auswählbaren Sportarten nicht nach. Die Schnellbearbeitung bietet jetzt Einordnung, Erfahrungsniveau einschließlich Elite und Sichtbarkeit. Neue Sportarten sind im Webformular auf „Nur ich“ voreingestellt. Ändert jemand nur die Erfahrung, bleibt die gespeicherte Freigabe bestehen. Eine bewusste Änderung der Freigabe ist separat getestet.
+- Eine Zahlungsreferenz für zwei verschiedene Rechnungen lieferte den falschen Ausnahmetyp. Die eigene Fehlermeldung für abweichende Werte derselben Rechnung bleibt erhalten. Der Tarifgrenzentest aktivierte die für diesen Test benötigte KI-Funktion nur lokal mit simulierten Anfragen. Alle 13 Varianten bestanden. Es wurde kein IONOS-Kontingent genutzt.
+- Der SMTP-Testprozess gab lokale PHP-Startmeldungen vor der empfangsbereiten Adresse aus. Der lokale Empfänger startet jetzt ohne benutzerspezifische INI. Seine separate SQLite-Verbindung erhält die reale Kontingentmigration. Keine Verbindung zu einem externen Mailserver. PHP 8.4 meldete zudem in der CSV-Verarbeitung eine künftig geänderte Voreinstellung. Mitglieder-, Produkt- und SEPA-Import geben das bisher verwendete Escape-Zeichen explizit an.
+
+### Prüfumfang und Ergebnis
+
+Laravel mit PHP 8.4.27, PHPUnit 11.5.56, SQLite `:memory:`, eigenem Testverzeichnis und `RUN_LOCAL_SMTP_TESTS=1`. Zuerst lief `vendor/bin/phpunit --do-not-cache-result --display-skipped --display-deprecations --log-junit tmp/qa4-finalphp.xml` mit 3.902 Fällen. Drei SMTP-Fälle schlugen fehl, vier waren konfigurationsbedingt übersprungen. Anschließend bestanden mit `--fail-on-deprecation --log-junit tmp/qa4-rerun.xml` alle 193 gezielt erneut oder neu ausgeführten Tests mit 2.243 Assertions.
+
+Der Nachlauf umfasst `CsvImportBoundaryTest`, `ClubMembershipImportServiceTest`, `ClubMembershipImportFlowTest`, `ClubSepaSettlementTest`, `ClubSepaMasterDataTest`, `MobileClubMembershipParityApiTest`, `DailyMailQuotaTest`, `LocalSmtpTransportIntegrationTest`, `TeamEntryPreservesClubMembershipTest`, `WebMinorTeamConsentTest`, `WebPasswordResetBoundaryTest`, `WebSportProfilePrivacyTest`, `WebTeamLeaveTest`, `WebTeamRemovalBoundaryTest` und `SportProfileScoutApiTest`. Die Tests für den CSV-Import umfassen Komma, Tabulator und Semikolon sowie Anführungszeichen und mehrzeilige Werte. Die SEPA-Prüfung in diesem Grenzfall betrifft die Spaltenvorschau.
+
+Beim Zusammenführen beider JUnit-Protokolle zählt je Klasse und Testname mit Datensatz nur der letzte Lauf. Von 3.906 eindeutigen Fällen sind 3.902 bestanden. Vier wurden übersprungen, weil die Jetstream-Tokenverwaltung deaktiviert und die Registrierung aktiviert ist. Kein offener Fehler in dieser zusammengeführten Auswertung. Nach den letzten Korrekturen erfolgte ein gezielter Nachlauf. Die PHP-Installation selbst meldet beim Start zwei veraltete lokale INI-Einstellungen.
+
+- Web. `node --test --test-concurrency=2` mit allen 59 Dateien aus `tests/Frontend/*.test.mjs`, `tests/Browser/trainer-feedback.test.mjs` und `tests/Unit/sport-map-session.test.cjs`. 236 von 236 bestanden. `vite build --mode browser-qa` erfolgreich. Sechs von sechs zusätzlichen Playwright-Komponentenprüfungen in `challenge-progress.spec.cjs` bestanden auf drei Bildschirmgrößen.
+- App. Im Verzeichnis `mobile/airmius_mobile` bestanden mit `flutter test --no-pub --concurrency=2` alle 1.025 Tests. `flutter analyze --no-pub` ohne Befund. Ein Widget-Test prüft unter anderem die Filterzähler bei 53 Unterhaltungen.
+- Verbund. `tests/Browser/community-bridge.spec.mjs` mit `AIRMIUS_QA_FLUTTER_BRIDGE=1`, lokalem Flutter SDK und dem isolierten Browserprüfserver. Je drei Läufe der drei folgenden Abläufe bestanden in Edge mit 1.440, 768 und 390 Pixeln Breite. Die Testkopie verwendete ein eigenes SQLite-Verzeichnis, synthetische Konten und deaktivierte externe Übertragungen. Flutter verwendete über den HTTP-Client dieselbe Laravel-Instanz wie das Web. Getestet wurde die Verbindung zum Client und die Browseroberfläche. Die neun Läufe bedienten keine installierte Mobil-App.
+
+| Ablauf | Prüfschritte |
+| --- | --- |
+| T05-01, T05-02, T05-07 | Webanfrage senden, im Flutter-Client annehmen und stummschalten, graue Zahl und Kopfzeile prüfen, lesen, Stummschaltung aufheben und rote Zahl sowie Lesestatus prüfen |
+| T09-01 | Fußball im Client privat anlegen, im Browser das Niveau ändern, Tennis öffentlich hinzufügen, im Client zurücklesen, als fremdes Vereinskonto nur Tennis sehen, DE/EN/FR/AR einschließlich RTL auf Seitenüberlauf prüfen |
+| T13-01 bis T13-05 | Privat einladen, als Teilnehmer im Client annehmen, Check-in wiederholen, getrennten Fortschritt und gegenseitige Kommentare prüfen, nach Absage weiteren Check-in verhindern |
+
+### Nachprüfung für Trainingszeiten und Teamaustritt
+
+Neun zusätzliche Browserläufe mit der lokalen Testdatenbank bestanden. Sie zählen getrennt von den neun Abläufen mit Flutter-Client.
+
+- T09-05. Vor der Korrektur erschien in Paris ein Entwurf von 10:30 Uhr nach dem Neuladen um 11:30 Uhr. Je zwei Browserzeitzonen (Europe/Paris und America/New_York) und drei Breiten (1.440, 768 und 390 Pixel) ergaben sechs erfolgreiche Läufe. In jedem Lauf blieb 10:30 Uhr sowohl am 15. Januar als auch am 15. Juli nach automatischem Speichern, Neuladen und Abschließen erhalten. Zwei zusätzliche Flutter-Tests prüfen Zeitversatz, Tageswechsel und die Umwandlung in die Ortszeit.
+- T20-14. Drei erfolgreiche Browserläufe mit einer über das Mitgliedskonto verknüpften offenen Rechnung. Die Begründung für den gesperrten Teamaustritt war im Dialog lesbar und nach Schließen und erneutem Öffnen zurückgesetzt. Testdaten werden mit `scripts/browser-qa.mjs seed-team-debt` ausschließlich in der isolierten Testumgebung erzeugt.
+
+### Grenzen
+
+Die Ausgangswerte der 490 Web-Abnahmen wurden nicht verändert. Separat geprüft sind jeweils die genannten Teilabläufe. Die Geräteabnahme für iOS und physische Android-Geräte, Screenreader, Kamera, reale Push-Zustellung, produktionsnahe MariaDB-Sperren und echte Anbieter bleiben offen. Die dritte Runde enthält einen Android-Emulatorlauf für Ernährung. Vor einer Freigabe ist die Migration `2026_12_14_030001_add_submission_to_nutrition_meals.php` erforderlich. Kein Push oder Deployment.
+
+## 14.12.2026 – Dritte gemeinsame Prüfung von Web und App
+
+Auf `c7b9165e1` wurden der gemeinsame Stand und die 71 weiteren Codex-Arbeitsbäume lesend abgeglichen. Der Abgleich umfasste den Git-Status der Produkt-, Test- und Modulberichtspfade sowie Unterschiede in den geänderten Dateien. 56 Arbeitsbäume nutzten dieselbe Basis, davon 29 mit Änderungen im Prüfumfang. Die übrigen 15 nutzten ältere Stände. Diese wurden nicht pauschal in den aktuellen Stand übernommen. Der Hauptcheckout bleibt separat.
+
+### Wiederholte Regression
+
+- PHP 8.4.27 mit PHPUnit 11.5.56, `APP_ENV=testing`, SQLite im Arbeitsspeicher, Mail und Sitzungen im Arbeitsspeicher. `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result @files` mit der bisherigen Auswahl, ergänzt um Vereinsfinanzen, SEPA, Rechnungen, Events, Planung und Ernährung. 87 Feature-Dateien, 685 Tests und 10.611 Assertions bestanden. Die abschließende Auswahl liegt lokal unter `tmp/qa3-final-B-files.txt`.
+- Flutter 3.47.8 unter Windows. `flutter test --no-pub --concurrency=2 --reporter expanded` bestand mit 1.021 Tests. `flutter analyze --no-pub` war nach Korrektur eines Hinweises auf die bedingte Übergabe der Kennung ohne Befund.
+- `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Unit/sport-map-session.test.cjs tests/Browser/trainer-feedback.test.mjs` bestand mit 236 Tests. Zusätzlich bestand `node --test tests/Browser/nutrition-recipe.cjs` in Edge bei 360 und 1280 Pixeln mit simuliertem Antwortverlust und erneuter Eingabe.
+- `vite build --mode browser-qa` und Playwright auf einer isolierten SQLite-Kopie. Sechs Browserfälle für globale Suche und Event-Teilnahmezustände in vier Sprachen. Drei weitere Abgleiche mit `AIRMIUS_QA_FLUTTER_BRIDGE=1` und `tests/Browser/nutrition-bridge.spec.mjs`. Bei 1440, 768 und 390 Pixeln blieben Mahlzeit und Wasser nach erneutem Versand einmalig. Die App las die Bearbeitung aus dem Web und entfernte die synthetischen Testeinträge. Das Web bestätigte den neuen Stand.
+
+### Geräteprüfung
+
+Android 36 im separat erstellten Emulator, keine externe Netzwerkverbindung, ADB-Reverse auf den lokalen PHP-Testserver mit geprüftem Header `x-airmius-browser-qa` und synthetischem Sportlerkonto. Beim ersten Profil kollidierten Debug-Signaturen. Auf einem neuen Profil brach die Emulatorverbindung zunächst ab. Mit Softwaregrafik ohne Vulkan bestanden der optionale Berechtigungseinstieg, die Anmeldung und der Weg über das Menü zu „Wasser eintragen“. Eintrag über 250 ml, Rücknahme und erneutes Laden bestätigten den Anfangswert. Die lokale Testdatenbank bestätigte zusätzlich die zurückgenommene Buchung.
+
+`flutter test --no-pub -d emulator-5580 --dart-define=AIRMIUS_API_BASE_URL=http://127.0.0.1:43211 --dart-define=AIRMIUS_QA_DIARY=true integration_test/local_login_test.dart`. Für den Einstieg wurde `integration_test/local_onboarding_test.dart` mit derselben lokalen Adresse verwendet. Die Wiederholung mit 130 Prozent Systemschrift auf einer zweiten frischen Emulatorinstanz bestand nach einem erneuten Emulatorstart. Auch dort brach die Verbindung beim ersten Anlauf ab. Dieser Befund ist auf dem Emulator aufgetreten, seine Ursache ist nicht nachgewiesen.
+
+### Parallelität und Grenzen
+
+Zwei PHP-Prozesse auf Kopien der lokalen SQLite-Testdatenbank mit 6000 ms Wartezeit für Datenbanksperren. Beide luden dieselbe synthetische Rechnung vor einer Startbarriere und bestätigten zeitgleich 20 Euro auf 100 Euro mit demselben Schlüssel. IMMEDIATE bestand. Bei DEFERRED trat ein Sperrfehler auf. Mit drei sofortigen Versuchen gab es in sieben von zehn Paaren weiterhin eine Fehlermeldung. Nach einer kurzen Wartezeit bei erneuten SQLite-Versuchen erhielten in zehn von zehn weiteren Paaren beide Prozesse dieselbe Zahlungs-ID. Jede Kopie enthielt einen Beleg, eine Zahlung und 8000 Cent Restbetrag. Lokaler Hilfsprozess unter `tmp/qa3-parallel.php`. Keine Bankverbindung und keine Produktivzugriffe.
+
+Die Ergebnisse belegen einzelne Abläufe. Die 490 Fälle der Abnahmematrix bleiben einzeln nachzuweisen. Physische Geräte, iOS, echte Kamera, System-Push, Screenreader und der Paralleltest auf MariaDB bleiben offen. Vor dem Einsatz wird die additive Migration für die Kennungen in `nutrition_meals` benötigt.
+
+## 14.12.2026 – Zweite gemeinsame Prüfung von Web und App
+
+Grundlage `c7b9165e1` mit den lokalen Änderungen aller 19 Hauptstände, zehn Gegenprüfungen und gezielten Nacharbeiten. Die Quellstände wurden zusammengeführt. Die Einzelberichte beschreiben jeweils ihre lokale Sicht. Die [Modulzuordnung](qa/AIRMIUS_MODULVERBUND.md) ordnet 490 Abnahmefälle zu. Die folgenden Zahlen sind Testläufe, keine Anzahl abgenommener Matrixfälle.
+
+### Automatisierte Prüfung
+
+- Flutter auf Windows, lokales SDK und Paketversionen gemäß Lockdatei. `flutter test --no-pub --concurrency=2 --reporter expanded` im Verzeichnis `mobile/airmius_mobile` bestand mit **1.019 Tests**. `flutter analyze --no-pub` meldete abschließend keine Fehler, Warnungen oder Hinweise. Der erste Analyselauf meldete 41 Befunde einschließlich einer veralteten lokalen Paketkonfiguration für die Integrationstests. `flutter pub get --offline --enforce-lockfile` ergänzte die Paketzuordnung. Der anschließende Windows-Schritt für Plugin-Symlinks meldete fehlende Berechtigung. Die Systemkonfiguration wurde nicht verändert. Kein nativer Windows-Build. Der neue Wechseltest ruft mit zwei synthetischen Vereinen den zweiten Verein ab und prüft während des Ladens und nach HTTP 403, dass der alte Vereinsbereich verborgen bleibt. Die Prüfungen für Teilzahlung, Rechnungszeitraum und UC25 bestanden ebenfalls.
+- Laravel mit PHP 8.4.27, PHPUnit 11.5.56, SQLite im Arbeitsspeicher, leeren lokalen Konfigurationscaches, zufälligem Schlüssel, synchroner Queue und simuliertem Mailversand. `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit den unten aufgeführten 65 Feature-Dateien bestand mit **517 Tests und 8.972 Assertions**. Die Auswahl schließt Schnittstellentests der Modulnavigation, Rechte und Benachrichtigungen ein. Keine vollständige PHP-Suite.
+- JavaScript unter Node 26.13.1. `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Unit/sport-map-session.test.cjs tests/Browser/trainer-feedback.test.mjs` bestand mit **235 Tests**. Nach Einführung der Rückkehrprüfung im Kalender war im Testaufbau zunächst der Vue-Lebenszyklus `onUnmounted` nicht abgebildet. Der korrigierte Aufbau prüft weiterhin die Entzugs-, Absage- und Formularfälle.
+- Komponenten in Edge mit lokal erzeugtem Tailwind-CSS und simulierten API-Antworten. Zehn Prüfungen bestanden mit `node --test --test-concurrency=1` für `tests/Frontend/club-cockpit-context.test.cjs` und die Dateien `club-shift-isolation.test.cjs`, `club-shift-calendar.test.cjs`, `commerce-quote-review.cjs`, `community-components.cjs`, `member-card-resume.mjs`, `nutrition-recipe.cjs`, `saved-views-component.cjs` und `trainer-roster.node.mjs` aus `tests/Browser`. Der Community-Test wurde nach dem Schutz vor Antworten nach Verlassen des Beitrags wiederholt. Drei zusätzliche Playwright-Fälle für `challenge-progress.spec.cjs` bestanden mit simulierten Antworten.
+- **72 unterschiedliche Browserfälle über mehrere Läufe erfolgreich.** `vite build --mode browser-qa` und Playwright, lokaler Edge mit 1440 × 900, 768 × 1024 und 390 × 844. Die isolierte Browserkopie nutzte lokale Ports, SQLite und synthetische Konten. Im ersten Build war die neue Blog-Komponente noch nicht enthalten. Nach dem Zusammenführen bestand der Build. `airmius.spec.mjs`, `gym-mode.spec.mjs`, `pdf-qa-{onboarding,training,community,billing}.spec.mjs` und `volunteer-offer.spec.mjs` liefen mit einem Worker. Erstlauf 67 bestanden, vier reguläre Auslassungen, ein Timeout bei der Navigation zur Moderation auf Smartphone-Breite. Nach dem abschließenden Build bestanden alle drei unveränderten T48-02-Läufe. Mit `AIRMIUS_QA_ALL_WIDTHS=1` liefen die vier ausgelassenen Fälle plus die beiden Desktop-Gegenproben für Datenschutz in vier Sprachen und den Trainingsabschluss erfolgreich. Das Zeitlimit der Moderation wurde nicht erhöht. Die Ursache des einmaligen Timeouts ist offen.
+- Enthalten sind unter anderem T01-05 Anmeldung, T03-08 Suche, T13-03 Check-in, T37-01 Einstieg bis Training, T37-10 Freigabe und Rückmeldung, T48-01 Teilzahlung, T48-02 Moderation und Einspruch, T48-03 Familienzugriff mit Widerruf sowie Kursabschluss, Ehrenamtsangebote und der Wiederholungsfall im Gym Mode.
+
+### Gemeinsames Konto in Flutter-Client und Browser
+
+Alle sechs kombinierten Tests bestanden in einem gemeinsamen Lauf mit einem Worker. Die zwei folgenden Abläufe wurden jeweils mit Desktop-, Tablet- und Smartphone-Breite ausgeführt. Die Versionsstände der einzelnen Modulberichte können älter sein.
+
+Zweite lokale SQLite-Instanz mit der neuen Migration für Mahlzeiten und eigenem Sitzungs- und Testverzeichnis. Die HTTP-Anfragen des Flutter-Clients gingen an dieselbe Laravel-Instanz wie die Browseraktionen. Verwendet wurden die echte Clientklasse und der IO-Transport im Flutter-Testprozess. Das ist kein Test auf einem physischen Telefon. Die Absicherung verlangt eine lokale Adresse und den Antwortheader der isolierten Testinstanz. Wiederholungen simulieren eine verlorene Antwort durch erneutes Senden mit derselben Vorgangskennung.
+
+Für die Wiederholung im eingerichteten Browser-Testprojekt die lokale Flutter-Installation über `FLUTTER_ROOT` angeben, `AIRMIUS_QA_FLUTTER_BRIDGE=1` setzen und `npx playwright test tests/Browser/nutrition-bridge.spec.mjs tests/Browser/pdf-qa-training.spec.mjs --workers=1` ausführen. Die lokale Testkopie verwendete einen gesonderten Port und Pfade für das Testkonto. Bei einer vorhandenen Browser-Testdatenbank müssen vorab die aktuellen Migrationen über `node scripts/browser-qa.mjs migrate` im isolierten Projekt vorhanden sein.
+
+- Ernährung. Der Flutter-Client erstellt für den 29.03.2026 eine Mahlzeit mit 240 kcal zweimal mit derselben Kennung. Der Browser sieht genau einen Eintrag und korrigiert ihn auf 300 kcal. Nach neuer Anmeldung liest der Client die Korrektur. Das erneute Senden überschreibt sie nicht. Nach dem Löschen bleibt der Eintrag auch in der neu geladenen Webansicht entfernt.
+- T37-10. Der Trainer erstellt im Web einen Entwurf und gibt ihn für das Team frei. Der Sportler ruft mit dem Flutter-Client den Plan ab und sendet zweimal dasselbe Protokoll über 54 Minuten zu einer 60-Minuten-Einheit. Beide Antworten enthalten dieselbe Kennung. Der Wochenzähler steigt um genau eins. Der Trainer antwortet im Web. Der Sportler liest die Antwort im Browser und nach neuer Anmeldung über den Flutter-Client.
+
+### Grenzen und Auswahl
+
+Die Änderungen liegen lokal vor. Keine Produktivdaten, externen Nachrichten oder echten Zahlungen, keine Freigabe für Hostinger oder die App-Stores. Es fehlen insbesondere physische Geräte, Betriebssystemberechtigungen, Screenreader, reale Netzwechsel, Push-Zustellung und konkurrierende Buchungen auf MariaDB. Der Gesamtstatus der 490 ursprünglichen Webfälle wurde nicht pauschal verändert.
+
+<details>
+<summary>Auswahl der 65 Laravel-Featuretests</summary>
+
+Jeweils `tests/Feature/<Name>Test.php` für AdDeliveryPlacement, BlogPublic, ChallengeFeature, ChatSecurity, CheckoutIdempotencySecurity, ClubMemberCardTermination, ClubMemberCard, ClubMembershipApplicationFlow, ClubMoneyAccount, ClubPartialPayment, ClubSepaSettlement, ClubShiftCalendar, ClubStaffScheduling, CommerceCartQuoteReview, CommunityCommentPagination, CompetitionGameLineup, CompetitionRegistrationWorkflow, CriticalJourneyContract, CrossModuleOutbox, EventIndex, EventParticipationWebFlow, GlobalSearch, GuestMobileMarketplace, InertiaPayloadBudget, LearningAssessment, LearningCertificateVerification, LearningDiscovery, LearningParticipation, LearningStudio, LocalizedBlogFeed, MarketplaceLogistics, MobileBackofficeParity, MobileChatMessageApi, MobileCommerceBuyerApi, MobileDeepLinkContract, MobileFeedApi, MobileLearningApi, MobileLearningQualityReviewApi, MobileLearningStudioApi, MobileProductionModuleNavigationContract, MobileSupportContact, MobileTeamPenaltyApi, NavigationModules, NotificationRoutingContract, NutritionFeature, NutritionRecipeSubmission, OrganizationJobAudience, PlanningWorkflows, PrivacyRightsProcess, RecruitingClubDirectory, RecruitingOpportunityContext, RecruitingPipelineContract, RecruitingPipelinePermission, SponsorDeliverableManagement, SponsorInquiryFlow, SponsorOrganizationWorkspace, SportMatchingFeature, SupportTicketApi, SupportTicketLifecycle, TeamRoleOffer, TeamTransferRequest, TrainerResignation, TwoFactorAuthenticationSettings, TwoFactorChangeEmailCode, TwoFactorEmailLogin.
+
+</details>
+
+## 14.12.2026 – Gemeinsamer Stand der 19 Module
+
+Windows, Ausgangsstand `c7b9165e1`. Die 19 Hauptstände und die Änderungen an der Suche wurden in einer separaten Testkopie im ignorierten tmp-Verzeichnis zusammengeführt. 172 Dateien aus den Hauptständen wurden mit den Arbeitskopien verglichen. Sechs gemeinsam bearbeitete Dateien ließen sich im Dreifachvergleich ohne Textkonflikt kombinieren. Die abweichenden Umsetzungen aus den zehn ergänzenden Prüfungen sind keine weitere Quelle für den Build. Bei der Gegenprobe mit diesen Varianten gab es Überschneidungen unter anderem bei Mitgliedskarte, Schichten, Wettkämpfen, Veranstaltungen und Bewerbungen.
+
+- Laravel mit PHP 8.4.27, PHPUnit 11.5.56, frischem temporärem APP_KEY, SQLite im Arbeitsspeicher, Array-Cache, Array-Mailer und synchroner Queue. 224 Tests und 5.439 Assertions bestanden. Befehl `php -d memory_limit=1024M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result` mit folgenden Dateien in `tests/Feature` (jeweils Endung `.php`). ChatSecurityTest, MobileChatMessageApiTest, NutritionFeatureTest, ChallengeFeatureTest, SportMatchingFeatureTest, LearningParticipationTest, MarketplaceLogisticsTest, MobileCommerceBuyerApiTest, ClubMembershipApplicationFlowTest, ClubPartialPaymentTest, ClubStaffSchedulingTest, CompetitionGameLineupTest, CompetitionRegistrationWorkflowTest, EventParticipationWebFlowTest, PlanningWorkflowsTest, AdDeliveryPlacementTest, OrganizationJobAudienceTest, RecruitingPipelineContractTest, PrivacyRightsProcessTest, SupportTicketLifecycleTest, EventIndexTest, GlobalSearchTest, CriticalJourneyContractTest, CrossModuleOutboxTest, MobileDeepLinkContractTest und NotificationRoutingContractTest.
+- Flutter 3.47.8 mit lokalem Paketcache in `mobile/airmius_mobile`. `flutter test --no-pub --concurrency=2 --reporter expanded` bestand mit 991 Tests. In der ersten Kopie hatte das Prüfhilfsskript aus `tool` für die Trainerbenachrichtigung gefehlt. Der Lauf wurde einschließlich der später hinzugekommenen Kalenderprüfungen vollständig wiederholt.
+- `node --test --test-concurrency=2 tests/Frontend/*.test.mjs tests/Unit/sport-map-session.test.cjs` bestand mit 217 Tests. Anfangs fehlte der Kopie die Tailwind-Konfiguration und eine alte Erwartung im Cockpit verlangte die Auswahl des ersten Vereins auch bei ungültiger ID. Geprüft werden jetzt ungültige, gültige und fehlende IDs getrennt.
+- Vier lokale Komponentenprüfungen mit Playwright und Edge bestanden. Mit lokal kompiliertem Tailwind-CSS im Build-Verzeichnis und Edge als Browser wurden `node --test --test-concurrency=1` die Dateien `tests/Frontend/club-cockpit-context.test.cjs`, `tests/Browser/club-shift-isolation.test.cjs`, `tests/Browser/saved-views-component.cjs` und `tests/Browser/trainer-roster.node.mjs` übergeben. Die Antworten der beteiligten Dienste waren simuliert.
+- `vite build --mode browser-qa` bestand. Der unten beschriebene Playwright-Ablauf T03-08 über Feed, Familienkalender, Übungen und Benachrichtigungen bestand auf dem gemeinsamen Stand bei 1440, 768 und 390 Pixeln. Eigene lokale SQLite-Instanz auf 127.0.0.1 Port 43759, nur Testkonten. In einem früheren Stand fehlte dem Testteam für den Veranstaltungs-Chat der Verein. Ohne reguläres Vite-Manifest löste ein leerer Versionsheader im Inertia-Test zunächst HTTP 409 aus. Die Testdaten und die String-Darstellung der Version sind korrigiert.
+
+Die Testzahlen sind nach Prüfebene angegeben. Sie lassen sich nicht mit der Anzahl der manuell abzunehmenden [fachlichen Fälle](qa/AIRMIUS_MODULVERBUND.md) gleichsetzen. Keine reale Providertransaktion, keine Abnahme auf physischen Geräten oder produktiven Konten. Der zusammengeführte Stand liegt als separates Änderungspaket vor. Die folgenden Einzelprüfungen und die Modulberichte überschneiden sich mit den gemeinsamen Läufen.
+
+## 14.12.2026 – Modulübergänge und erweiterte Suche
+
+Windows, Ausgangsstand `c7b9165e1`, eigener Arbeitsstand im Checkout chat-upload-hotfix. Die [Modulzuordnung](qa/AIRMIUS_MODULVERBUND.md) umfasst 490 eindeutige Fall-IDs in 19 Bereichen. In der ursprünglichen Web-Matrix sind 7 bestanden, 50 teilbelegt, 432 offen und T01-14 blockiert. Die Zuordnung verändert keinen dieser Nachweise.
+
+- Vor der Suchänderung bestanden `node --test --test-concurrency=3 tests/Frontend/*.test.mjs` mit 203 Tests, `flutter test --no-pub --concurrency=2 --reporter expanded` mit 960 Tests und die 12 unten genannten PHP-Testdateien mit 68 Tests und 3.088 Assertions. Für Flutter wurde das installierte SDK mit lokalem Paketcache verwendet. Der Start in der Sandbox blieb im Windows-Startskript hängen.
+- Nach der Änderung bestanden 70 Laravel-Tests mit 3.156 Assertions. PHP 8.4.27 mit temporärem APP_KEY, SQLite im Arbeitsspeicher, Array-Mail und synchroner Queue. Aufruf im Projektstamm mit `php -d memory_limit=768M vendor/bin/phpunit --bootstrap vendor/autoload.php --do-not-cache-result tests/Feature/GlobalSearchTest.php tests/Feature/MobileDeepLinkContractTest.php tests/Feature/MobileProductionModuleNavigationContractTest.php tests/Feature/NavigationModulesTest.php tests/Feature/NotificationRoutingContractTest.php tests/Feature/CriticalJourneyContractTest.php tests/Feature/CrossModuleOutboxTest.php tests/Feature/MemberPortalOverviewApiTest.php tests/Feature/ClubWorkspaceIsolationTest.php tests/Feature/WorkspaceContextTest.php tests/Feature/CoreWorkspaceAjaxContractTest.php tests/Feature/DocumentedWorkspaceRoutesTest.php`. Der erste System-PHP-Aufruf hatte kein mbstring, der isolierte Prozess konnte den Bootstrap nicht lesen und der erste Lauf mit lokalem PHP erreichte das 128-MB-Limit. Im neuen Negativtest führte ein unpassendes Geburtsdatum zunächst zur Rollenänderung. Der Test verwendet jetzt einen Erwachsenen ohne Zugriff und prüft ein Kinderkonto ohne Freigabe zusätzlich direkt am Suchkatalog.
+- In `mobile/airmius_mobile` bestanden nach der Änderung die drei gezielten Tests mit `flutter test --no-pub --concurrency=1 test/widget_test.dart --name "extended search resolves|global search uses|global product search"`. Simulierter Transport, sechs neue Ziele, Wechsel zum Familienkalender, Produktsuche und arabische Darstellung.
+- Im isolierten lokalen Playwright-Aufbau mit Edge und separater SQLite-Datenbank bestand der neue Test in `tests/Browser/airmius.spec.mjs` mit `--grep "T03-08 Direkte Modulziele"` bei 1440 × 900, 768 × 1024 und 390 × 844. Vom Feed über die Suche den Familienkalender, die Übungsbibliothek und Benachrichtigungen öffnen. Port 43211 war belegt. Im ersten separaten Lauf erreichte das Tablet die letzte Zieladresse nicht in fünf Sekunden und das Smartphone überschritt beim Cookie-Dialog die Testzeit. Der zweite Lauf auf 127.0.0.1:43754 wartete auf die jeweilige Navigation und bestand dreimal. Die Gesamtdauer von 4,8 Minuten unter lokaler Parallelbelastung ist kein Leistungsnachweis.
+
+Diese Ergebnisse gelten für die zentrale Änderung. Die parallelen Modul-Arbeitskopien sind separat zu bewerten. Kein Produktionstest, kein physischer Gerätewechsel und keine Abnahme eines zusammengeführten Releases.
+
 ## 13.12.2026 – Airmius Gym Mode
 
 Windows, Arbeitsstand auf Basis 8464089ca. Node 26, PHP 8.4 und lokale SQLite-Datenbank. `node --test tests/Frontend/*.test.mjs` bestand mit 203 Tests. `vendor/bin/phpunit tests/Feature/TrainingLogApiCrudTest.php tests/Feature/TrainingPrivacyBoundaryRegressionTest.php` bestand mit temporärem APP_KEY, fünf Tests und 68 Assertions zu gespeicherten Werten, fremdem Konto und mehrfacher Übertragung. Der erste Lauf ohne Testschlüssel scheiterte bei der Verschlüsselung.

@@ -5,17 +5,22 @@ namespace App\Services;
 use App\Models\Activity;
 use App\Models\File;
 use App\Models\Post;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Support\UploadStorage;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class PostService
 {
+    private const IMAGE_DRAFTS = 'post-image-drafts/';
+
     public function __construct(
         private MediaOptimizer $mediaOptimizer,
         private DomainEventPublisher $domainEvents,
+        private ModerationService $moderation,
     ) {}
 
     public function create($user, $data)
@@ -66,6 +71,47 @@ class PostService
         });
     }
 
+    public function update(Post $post, User $author, array $data, array $skillIds, array $attachments): void
+    {
+        DB::transaction(function () use ($post, $author, $data, $skillIds, $attachments) {
+            $before = $this->revisionSnapshot($post);
+            $engagementAtEdit = [
+                'likes' => $post->likes()->count(),
+                'helpfuls' => $post->helpfuls()->count(),
+                'comments' => $post->comments()->count(),
+            ];
+            if (! $post->update($data)) {
+                throw new \RuntimeException('Unable to update post.');
+            }
+            $this->moderation->flagIfNeeded($post, $post->content, $author->id);
+            $post->sportSkills()->sync($skillIds);
+            $this->attachFiles($post, $author, $attachments);
+            $this->recordRevision($post, $author, $before, $engagementAtEdit);
+
+            $oldImage = $before['image'];
+            if (isset($data['image']) && $oldImage && $oldImage !== $post->image) {
+                $this->deleteAfterCommit(UploadStorage::disk($oldImage), $oldImage);
+            }
+        });
+    }
+
+    public function stageImage(User $author, UploadedFile $image): array
+    {
+        return $this->mediaOptimizer->store($image, self::IMAGE_DRAFTS.$author->id, 'local', 'private');
+    }
+
+    public function draftImagePath(User $author, string $path): string
+    {
+        $directory = self::IMAGE_DRAFTS.$author->id.'/';
+        if (! str_starts_with($path, $directory)
+            || ! preg_match('/^[a-zA-Z0-9-]+\.(?:png|jpe?g|gif|webp)$/iD', substr($path, strlen($directory)))
+            || ! Storage::disk('local')->exists($path)) {
+            throw ValidationException::withMessages(['image' => __('validation.image', ['attribute' => 'image'])]);
+        }
+
+        return $path;
+    }
+
     public function assertCanPublish($user): void
     {
         $publications = DB::table('post_publications')->where('user_id', $user->id)
@@ -83,9 +129,8 @@ class PostService
 
     public function attachFiles(Post $post, $user, array $attachments): void
     {
-        if (in_array($post->visibility, ['private', 'friends'], true)) {
-            $post->files()->update(['club_id' => null, 'team_id' => null]);
-        }
+        // Existing attachments must not keep the previous audience after an edit.
+        $post->files()->update(['club_id' => $post->club_id, 'team_id' => $post->team_id]);
         collect($attachments)
             ->filter(fn ($attachment) => $attachment instanceof UploadedFile)
             ->each(function (UploadedFile $attachment) use ($post, $user) {
@@ -94,7 +139,9 @@ class PostService
                     'team_id' => $post->team_id,
                     'user_id' => $user->id,
                     'display_name' => $this->displayNameForUpload($attachment),
-                    ...$this->mediaOptimizer->store($attachment, $this->directoryFor($post, $user->id)),
+                    ...($post->visibility === 'public'
+                        ? $this->mediaOptimizer->store($attachment, $this->directoryFor($post, $user->id))
+                        : $this->mediaOptimizer->store($attachment, 'private-post-media/'.$post->id, 'local', 'private')),
                 ]);
 
                 $post->attachments()->create([
@@ -102,41 +149,54 @@ class PostService
                 ]);
             });
 
-        if (in_array($post->visibility, ['private', 'friends'], true)) {
-            if ($post->image) {
-                $post->update(['image' => $this->protectMedia($post, $post->image)]);
+        if ($post->image && ($post->visibility !== 'public' || str_starts_with($post->image, self::IMAGE_DRAFTS))) {
+            if (! $post->update(['image' => $this->storePublishedMedia($post, $post->image)])) {
+                throw new \RuntimeException('Unable to update post image.');
             }
+        }
+        if ($post->visibility !== 'public') {
             foreach ($post->files()->get() as $file) {
                 $file->update([
-                    'path' => $this->protectMedia($post, $file->path),
-                    'thumbnail_path' => $file->thumbnail_path ? $this->protectMedia($post, $file->thumbnail_path) : null,
+                    'path' => $this->storePublishedMedia($post, $file->path),
+                    'thumbnail_path' => $file->thumbnail_path ? $this->storePublishedMedia($post, $file->thumbnail_path) : null,
                 ]);
             }
         }
     }
 
-    private function protectMedia(Post $post, string $path): string
+    private function storePublishedMedia(Post $post, string $path): string
     {
         if (str_starts_with($path, 'private-post-media/')) {
             return $path;
         }
-        $source = Storage::disk(UploadStorage::disk());
-        $destination = 'private-post-media/'.$post->id.'/'.Str::uuid().'.'.pathinfo($path, PATHINFO_EXTENSION);
-        $stream = $source->readStream($path);
+        $sourceDisk = str_starts_with($path, self::IMAGE_DRAFTS) ? 'local' : UploadStorage::disk();
+        $public = $post->visibility === 'public';
+        $target = Storage::disk($public ? UploadStorage::disk() : 'local');
+        $directory = $public ? 'posts/' : 'private-post-media/'.$post->id.'/';
+        $destination = $directory.Str::uuid().'.'.pathinfo($path, PATHINFO_EXTENSION);
+        DB::afterRollBack(fn () => $target->delete($destination));
+        $stream = Storage::disk($sourceDisk)->readStream($path);
         if (! is_resource($stream)) {
-            throw new \RuntimeException('Unable to read post media for private storage.');
+            throw new \RuntimeException('Unable to read post media.');
         }
         try {
-            if (! Storage::disk('local')->put($destination, $stream)) {
-                throw new \RuntimeException('Unable to protect post media.');
+            if (! $target->put($destination, $stream, $public ? 'public' : 'private')) {
+                throw new \RuntimeException('Unable to store post media.');
             }
         } finally {
             fclose($stream);
         }
-        if (! $source->delete($path)) {
-            throw new \RuntimeException('Unable to remove public post media.');
-        }
+        $this->deleteAfterCommit($sourceDisk, $path);
         return $destination;
+    }
+
+    private function deleteAfterCommit(string $disk, string $path): void
+    {
+        DB::afterCommit(function () use ($disk, $path) {
+            if (! Storage::disk($disk)->delete($path)) {
+                throw new \RuntimeException('Unable to remove previous post media.');
+            }
+        });
     }
 
     public function recordActivity(Post $post, string $type, $user, array $data = []): void

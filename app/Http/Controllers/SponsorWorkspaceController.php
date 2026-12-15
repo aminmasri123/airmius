@@ -24,7 +24,7 @@ class SponsorWorkspaceController extends Controller
         abort_unless($this->workspace->canOpen($request->user()), 403);
 
         return Inertia::render('Auth/Dashboard/SponsorWorkspace/Index', [
-            'workspace' => $this->workspace->payload($request->user(), $request->integer('sponsor_id') ?: null),
+            'workspace' => $this->workspace->payload($request->user(), $request->integer('sponsor_id') ?: null, $request->integer('partnership_id') ?: null),
         ]);
     }
 

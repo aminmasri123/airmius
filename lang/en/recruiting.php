@@ -12,6 +12,8 @@ return [
         'erased' => 'The application and contact details were deleted.',
     ],
     'validation' => [
+        'withdrawal_closed' => 'This application is already closed and cannot be withdrawn.',
+        'already_applied' => 'You already applied for this job.',
         'profile_login_required' => 'Sign in to share profile data for this application.',
         'profile_consent_required' => 'Confirm the purpose-limited profile sharing.',
         'invalid_transition' => 'This status change is not allowed in the recruiting workflow.',

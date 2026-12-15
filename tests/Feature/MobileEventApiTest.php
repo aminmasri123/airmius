@@ -50,6 +50,7 @@ class MobileEventApiTest extends TestCase
         $user = User::factory()->create(['name' => 'Mia Member']);
 
         MobileDeviceToken::query()->create([
+            'personal_access_token_id' => $owner->createToken('test-device')->accessToken->id,
             'user_id' => $owner->id,
             'device_id' => 'event-owner-android',
             'platform' => 'android',
@@ -615,6 +616,7 @@ class MobileEventApiTest extends TestCase
         ]);
 
         MobileDeviceToken::query()->create([
+            'personal_access_token_id' => $activeMember->createToken('test-device')->accessToken->id,
             'user_id' => $activeMember->id,
             'device_id' => 'club-member-android',
             'platform' => 'android',

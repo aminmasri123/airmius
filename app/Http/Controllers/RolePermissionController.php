@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\AdminRoleCatalog;
 use App\Support\Roles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,40 +18,18 @@ class RolePermissionController extends Controller
     {
         $this->authorizeAccess($request);
 
+        $catalog = new AdminRoleCatalog($request->user());
         $roles = Role::query()
             ->with('permissions:id,name,description')
             ->withCount('users')
             ->orderBy('name')
             ->get()
-            ->map(fn (Role $role) => [
-                'id' => $role->id,
-                'name' => $role->name,
-                'description' => $role->description,
-                'permissions' => $role->permissions
-                    ->sortBy('name')
-                    ->values()
-                    ->map(fn (Permission $permission) => [
-                        'id' => $permission->id,
-                        'name' => $permission->name,
-                        'description' => $permission->description,
-                    ]),
-                'users_count' => $role->users_count,
-                'is_system' => in_array($role->name, Roles::PROTECTED_PLATFORM, true),
-            ]);
-
-        $permissions = Permission::query()
-            ->orderBy('name')
-            ->get(['id', 'name', 'description'])
-            ->groupBy(fn (Permission $permission) => str($permission->name)->before('.')->toString())
-            ->map(fn ($items, $group) => [
-                'group' => $group,
-                'items' => $items->values(),
-            ])
-            ->values();
+            ->map(fn (Role $role) => $catalog->role($role, $role->users_count));
 
         return Inertia::render('Auth/Dashboard/RolesPermissions/Index', [
             'roles' => $roles,
-            'permissionGroups' => $permissions,
+            'permissionGroups' => $catalog->permissionGroups(),
+            'canCreatePermission' => $request->user()->hasRole('super_admin'),
         ]);
     }
 
@@ -65,7 +44,7 @@ class RolePermissionController extends Controller
             'permissions.*' => ['string', 'exists:permissions,name'],
         ]);
 
-        $this->assertAllowedPermissionSelection($request, $data['permissions'] ?? []);
+        app(\App\Services\UserRoleAssignmentService::class)->authorizePermissionSelection($request->user(), $data['permissions'] ?? []);
 
         DB::transaction(function () use ($data) {
             $role = Role::create([
@@ -93,12 +72,12 @@ class RolePermissionController extends Controller
             'permissions.*' => ['string', 'exists:permissions,name'],
         ]);
 
-        $this->assertAllowedPermissionSelection($request, $data['permissions'] ?? []);
+        app(\App\Services\UserRoleAssignmentService::class)->authorizePermissionSelection($request->user(), $data['permissions'] ?? []);
 
-        $role->update([
-            'description' => $data['description'] ?? null,
-        ]);
-        app(\App\Services\UserRoleAssignmentService::class)->changePermissions($role, $data['permissions'] ?? []);
+        DB::transaction(function () use ($request, $role, $data) {
+            $role->update(['description' => $data['description'] ?? null]);
+            app(\App\Services\UserRoleAssignmentService::class)->changePermissions($role, $data['permissions'] ?? [], $request->user());
+        });
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -157,34 +136,6 @@ class RolePermissionController extends Controller
             $request->user()->hasRole('super_admin'),
             403,
             'Systemrollen dürfen nur von Super-Admins bearbeitet werden.'
-        );
-    }
-
-    private function assertAllowedPermissionSelection(Request $request, array $permissions): void
-    {
-        if ($request->user()->hasRole('super_admin')) {
-            return;
-        }
-
-        $restricted = [
-            'user.manage',
-            'users.assign_roles',
-            'system.manage',
-            'security.manage',
-            'logs.view',
-            'api.manage',
-            'billing.manage',
-            'subscriptions.manage',
-            'finance.edit',
-            'outfit-subscriptions.manage',
-        ];
-
-        $selectedRestricted = array_values(array_intersect($permissions, $restricted));
-
-        abort_if(
-            $selectedRestricted !== [],
-            403,
-            'Diese Hochrisiko-Berechtigungen dürfen nur Super-Admins vergeben: '.implode(', ', $selectedRestricted)
         );
     }
 }

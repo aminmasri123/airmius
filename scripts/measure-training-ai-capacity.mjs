@@ -1,10 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-const [target, tokenFile, countText] = process.argv.slice(2)
+const [target, tokenFile, countText, profile = 'mixed'] = process.argv.slice(2)
 const count = Number(countText)
-if (!target || !tokenFile || ![5, 10, 20].includes(count)) {
-    throw new Error('Usage: node scripts/measure-training-ai-capacity.mjs HTTPS_STAGING_ORIGIN TOKEN_FILE 5|10|20')
+if (!target || !tokenFile || ![5, 10, 20].includes(count) || !['mixed', 'long'].includes(profile)) {
+    throw new Error('Usage: node scripts/measure-training-ai-capacity.mjs HTTPS_STAGING_ORIGIN TOKEN_FILE 5|10|20 [mixed|long]')
 }
 
 const origin = new URL(target)
@@ -30,7 +30,7 @@ async function request(path, token, body) {
 }
 
 async function generate(token, index) {
-    const short = index % 2 === 0
+    const short = profile === 'mixed' && index % 2 === 0
     const type = short ? 'short' : 'long'
     const submittedAt = Date.now()
     const expected = short ? 6 : 60
@@ -72,4 +72,6 @@ const summary = Object.fromEntries(['short', 'long'].map(type => {
         outcomes: group,
     }]
 }))
-console.log(JSON.stringify({ count, summary }, null, 2))
+const completedWithinStartTarget = results.filter(result =>
+    result.outcome === 'completed' && result.startMs !== null && result.startMs <= 30_000).length
+console.log(JSON.stringify({ count, profile, completedWithinStartTarget, summary }, null, 2))

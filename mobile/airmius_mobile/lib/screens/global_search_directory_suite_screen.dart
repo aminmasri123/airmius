@@ -64,7 +64,9 @@ class _GlobalSearchDirectorySuiteScreenState
     setState(() => query = value);
     _searchDebounce?.cancel();
     if (value.trim().isEmpty) {
-      setState(() => _resultsFuture = _search());
+      setState(() {
+        _resultsFuture = _search();
+      });
       return;
     }
     _searchDebounce = Timer(const Duration(milliseconds: 320), () {

@@ -47,24 +47,7 @@ class EventUpdated implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
-        return [
-            'action' => $this->action,
-            'event' => [
-                'id' => $this->event->id,
-                'club_id' => $this->event->club_id,
-                'team_id' => $this->event->team_id,
-                'conversation_id' => $this->event->conversation_id,
-                'title' => $this->event->title,
-                'type' => $this->event->type,
-                'visibility' => $this->event->visibility,
-                'start_time' => $this->event->start_time,
-                'end_time' => $this->event->end_time,
-                'location' => $this->event->location,
-                'notes' => $this->event->notes,
-                'recurring' => $this->event->recurring,
-                'recurrence_ends_at' => $this->event->recurrence_ends_at,
-                'reminder_at' => $this->event->reminder_at,
-            ],
-        ];
+        // Existing subscribers only need a signal to reload their own authorized calendar.
+        return [];
     }
 }

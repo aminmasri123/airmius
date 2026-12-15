@@ -1,21 +1,28 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formTextLimits, textLimitMessage, trimFormText } from '@/utils/formTextLimits'
+import { useDraftLeave } from '@/composables/useDraftLeave'
 import copy from './gymCopy.json'
-import { DAY, LIMIT, asExercise, clock, count, fromPlan, logPayload, nextSet, recentWorkouts, remaining, replaceExercise, visited, volume } from './gymSession'
+import { DAY, LIMIT, asExercise, canSync, clock, count, fromPlan, logPayload, nextSet, recentWorkouts, remaining, replaceExercise, visited, volume } from './gymSession'
 
 const props = defineProps({ owner: { type: Number, required: true } })
 const emit = defineEmits(['saved'])
 const { locale } = useI18n()
+const vTextLimit = formTextLimits(locale)
+const notes = ref(null)
 const c = computed(() => copy[locale.value.split(/[-_]/)[0]] || copy.en)
 const dialog = ref(null)
 const workout = ref(null)
+const notesTooLong = computed(() => !workout.value?.payload && Array.from(trimFormText(workout.value?.notes)).length > 5000)
 const history = ref([])
 const screen = ref('start')
 const name = ref('')
 const amount = ref(3)
 const error = ref('')
 const storageError = ref(false)
+const confirmLeave = useDraftLeave(() => !!trimFormText(name.value) || (storageError.value && !!workout.value), locale)
+let minimized = false
 const sending = ref(false)
 const now = ref(Date.now())
 const key = 'airmius:gym:v1:' + props.owner
@@ -81,27 +88,56 @@ onUnmounted(() => {
 })
 function begin(exercises, item) {
     if (!exercises.length || count(exercises) > LIMIT) { error.value = c.value.limit; return }
+    if ([item?.title, ...exercises.map(ex => ex.title)].some(text => Array.from(trimFormText(text)).length > 160)) {
+        error.value = textLimitMessage(locale.value, 160)
+        return
+    }
     workout.value = {
         owner: props.owner, id: crypto.randomUUID(), started: Date.now(), until: 0,
-        title: item?.title?.slice(0, 160) || 'Airmius Gym', itemId: item?.id || null, sport: item?.sport_type || 'gym',
+        title: item?.title || 'Airmius Gym', itemId: item?.id || null, sport: item?.sport_type || 'gym',
         exercises: JSON.parse(JSON.stringify(exercises)), i: 0, j: 0, notes: '',
     }
     startTimer()
     screen.value = 'live'
 }
+function minimize() {
+    minimized = true
+    dialog.value.close()
+}
 function open(item) {
+    if (minimized && (!item || workout.value)) {
+        minimized = false
+        dialog.value.showModal()
+        return
+    }
+    if (minimized && !confirmLeave()) return
+    minimized = false
     amount.value = 3
     name.value = ''
-    error.value = ''
+    if (!workout.value?.payload) error.value = ''
     screen.value = workout.value ? (workout.value.payload ? 'summary' : 'live') : 'start'
     if (item && !workout.value) begin(fromPlan(item), item)
     dialog.value.showModal()
     loadHistory()
 }
 defineExpose({ open })
+function backToWorkout() {
+    if (name.value && !confirmLeave()) return
+    screen.value = 'live'
+    name.value = ''
+    error.value = ''
+}
+function repeatLast() {
+    if (name.value && !confirmLeave()) return
+    name.value = ''
+    begin(history.value[0])
+}
 function choose(title) {
-    if (!title.trim()) return
-    const ex = asExercise({ title: title.trim(), exercise_key: crypto.randomUUID(), sets: Array(amount.value).fill({}) })
+    const text = trimFormText(title)
+    if (!text) return
+    if (text !== trimFormText(name.value) && name.value && !confirmLeave()) return
+    if (Array.from(text).length > 160) { error.value = textLimitMessage(locale.value, 160); return }
+    const ex = asExercise({ title: text, exercise_key: crypto.randomUUID(), sets: Array(amount.value).fill({}) })
     for (const set of ex.sets) set.fresh = true
     if (!workout.value) begin([ex])
     else {
@@ -162,6 +198,7 @@ function extra() {
     select(workout.value.i, exercise.value.sets.length - 1)
 }
 function reset() {
+    minimized = false
     clearInterval(ticker)
     clearTimeout(retryTimer)
     workout.value = null
@@ -174,7 +211,7 @@ async function sync() {
     const w = workout.value
     if (!w?.payload || sending.value || disposed) return
     clearTimeout(retryTimer)
-    if (Date.now() - w.finished >= DAY - 60000) {
+    if (!canSync(w, props.owner, Date.now())) {
         error.value = c.value.retryLimit
         return
     }
@@ -206,6 +243,7 @@ function save() {
     const w = workout.value
     if (!done.value || sending.value) return
     if (!w.payload) {
+        if (notesTooLong.value) { notes.value?.focus(); return }
         w.until = 0
         w.finished = Date.now()
         w.payload = logPayload(w, w.finished)
@@ -216,30 +254,30 @@ function save() {
 
 <template>
     <button v-if="workout" type="button" class="fixed bottom-20 end-4 z-40 rounded-full bg-primary px-4 py-3 text-sm font-bold text-card shadow-lg sm:bottom-5" @click="open()">
-        <i class="las la-dumbbell"></i> {{ workout.payload ? c.retry : c.resume }} · {{ rest ? clock(rest) : elapsed }}
+        <i class="las la-dumbbell" aria-hidden="true"></i> {{ workout.payload ? c.retry : c.resume }} · <bdi dir="ltr">{{ rest ? clock(rest) : elapsed }}</bdi>
     </button>
-    <dialog ref="dialog" class="gym bg-card text-primary" :aria-label="c.brand" @cancel.prevent="dialog.close()">
+    <dialog ref="dialog" class="gym bg-card text-primary" :aria-label="c.brand" @cancel.prevent="minimize">
         <div class="flex items-center justify-between gap-2 border-b border-border p-3">
             <div class="min-w-0">
                 <p class="text-xs font-bold uppercase tracking-widest text-readable-accent">{{ c.brand }}</p>
                 <h2 class="truncate text-lg font-bold">{{ workout?.itemId ? workout.title : c.start }}</h2>
             </div>
             <strong v-if="workout" class="tabular-nums">{{ elapsed }}</strong>
-            <button type="button" :aria-label="c.hide" @click="dialog.close()"><i class="las la-minus text-xl"></i></button>
+            <button type="button" :aria-label="c.hide" @click="minimize"><i class="las la-minus text-xl"></i></button>
         </div>
         <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
             <p v-if="storageError" role="alert">{{ c.noStorage }}</p>
             <p v-if="error" role="alert" class="rounded-xl border border-warning p-3">{{ error }}</p>
             <template v-if="['start','add','swap'].includes(screen)">
-                <button v-if="!workout && history.length" type="button" class="primary w-full" @click="begin(history[0])">{{ c.repeat }}</button>
+                <button v-if="!workout && history.length" type="button" class="primary w-full" @click="repeatLast">{{ c.repeat }}</button>
                 <h3 class="font-bold">{{ screen === 'swap' ? c.swap : c.add }}</h3>
                 <div class="flex flex-wrap items-center gap-1">
                     <span class="me-1 text-sm font-bold">{{ c.sets }}</span>
                     <button v-for="n in 5" :key="n" type="button" :class="{ primary: amount === n }" :aria-pressed="amount === n" @click="amount=n">{{ n }}</button>
                 </div>
                 <form class="flex gap-2" @submit.prevent="choose(name)">
-                    <input v-model="name" class="min-w-0 flex-1 rounded-xl border-border bg-inputBg" :placeholder="c.name" :aria-label="c.name" maxlength="160" />
-                    <button class="primary" :aria-label="c.add" :disabled="!name.trim()">+</button>
+                    <input v-model="name" class="min-w-0 flex-1 rounded-xl border-border bg-inputBg" :placeholder="c.name" :aria-label="c.name" required v-text-limit="160" />
+                    <button class="primary" :aria-label="c.add">+</button>
                 </form>
                 <div class="grid grid-cols-2 gap-2">
                     <button v-for="title in savedNames" :key="title" type="button" class="break-words text-start" @click="choose(title)">{{ title }}</button>
@@ -287,7 +325,8 @@ function save() {
                         <strong>{{ ex.title }}</strong>
                         <p v-for="(set,j) in ex.sets" :key="j" class="text-sm text-secondary">{{ j+1 }} · {{ set.completed ? (ex.tracking_mode === 'reps' ? set.reps+' × '+set.weight_kg+' '+c.kg : set.duration_minutes+' '+c.min) : '—' }}</p>
                     </div>
-                    <textarea v-model="workout.notes" :disabled="!!workout.payload" :aria-label="c.note" :placeholder="c.note" maxlength="5000" class="w-full rounded-xl border-border bg-inputBg"></textarea>
+                    <textarea ref="notes" v-model="workout.notes" :disabled="!!workout.payload" :aria-label="c.note" :placeholder="c.note" :aria-invalid="notesTooLong" v-text-limit="5000" class="w-full rounded-xl border-border bg-inputBg"></textarea>
+                    <p v-if="notesTooLong" role="alert" class="text-sm text-readable-red">{{ textLimitMessage(locale, 5000) }}</p>
                     <button v-if="workout.payload" type="button" :disabled="sending" @click="discard">{{ c.discard }}</button>
                 </template>
             </template>
@@ -301,7 +340,7 @@ function save() {
                     <button type="button" class="grow sm:order-3 sm:grow-0" :class="{ 'primary flex-1': visited(current) }" :disabled="!done" @click="screen='summary'">{{ c.summary }}</button>
                 </template>
                 <template v-else>
-                    <button v-if="!workout.payload" type="button" @click="screen='live'; error=''; name=''">{{ c.back }}</button>
+                    <button v-if="!workout.payload" type="button" @click="backToWorkout">{{ c.back }}</button>
                     <button v-if="screen === 'summary'" type="button" class="primary flex-1" :disabled="sending" @click="save">{{ sending ? c.pending : workout.payload ? c.retry : c.save }}</button>
                 </template>
             </div>

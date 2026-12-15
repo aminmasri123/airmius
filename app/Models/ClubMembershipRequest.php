@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class ClubMembershipRequest extends Model
 {
+    protected $hidden = ['public_status_token'];
+
     protected $fillable = [
         'club_id',
         'user_id',

@@ -4,26 +4,26 @@ namespace App\Support\Api\V1;
 
 class MobileSyncContract
 {
-    public const CONTRACT_VERSION = '2026-06-03';
+    public const CONTRACT_VERSION = '2026-12-15';
 
     public static function domains(): array
     {
         return [
-            self::domain('profile', '/api/v1/me', 'network_first', 86400, false),
-            self::domain('daily_flow', '/api/v1/dashboard/daily-flow', 'network_first', 900, false),
-            self::domain('notifications', '/api/v1/notifications', 'network_first', 300, true),
-            self::domain('feed', '/api/v1/feed', 'network_first', 600, true),
-            self::domain('teams', '/api/v1/teams', 'stale_while_revalidate', 1800, true),
-            self::domain('events', '/api/v1/events', 'network_first', 900, true),
-            self::domain('training_plans', '/api/v1/training/plans', 'stale_while_revalidate', 3600, true),
-            self::domain('training_logs', '/api/v1/training/logs', 'network_first', 1800, true),
-            self::domain('nutrition', '/api/v1/nutrition', 'network_first', 900, true),
-            self::domain('sport_routes', '/api/v1/sport-routes', 'stale_while_revalidate', 86400, true, ['gpx_export', 'offline_pack']),
-            self::domain('sport_tracks', '/api/v1/sport-tracks', 'network_first', 86400, true, ['gpx_export', 'background_tracking']),
-            self::domain('sport_places', '/api/v1/sport-places', 'stale_while_revalidate', 86400, true),
-            self::domain('commerce_products', '/api/v1/commerce/products', 'stale_while_revalidate', 1800, true),
-            self::domain('commerce_orders', '/api/v1/commerce/orders', 'network_first', 600, true),
-            self::domain('uploads', '/api/v1/uploads', 'network_only', 0, false, ['camera', 'gallery']),
+            self::domain('profile', '/api/v1/me', 'network_first', 86400),
+            self::domain('daily_flow', '/api/v1/dashboard/daily-flow', 'network_first', 900),
+            self::domain('notifications', '/api/v1/notifications', 'network_first', 300),
+            self::domain('feed', '/api/v1/feed', 'network_first', 600),
+            self::domain('teams', '/api/v1/teams', 'stale_while_revalidate', 1800),
+            self::domain('events', '/api/v1/events', 'network_first', 900),
+            self::domain('training_plans', '/api/v1/training/plans', 'stale_while_revalidate', 3600),
+            self::domain('training_logs', '/api/v1/training/logs', 'network_first', 1800),
+            self::domain('nutrition', '/api/v1/nutrition', 'network_first', 900),
+            self::domain('sport_routes', '/api/v1/sport-routes', 'stale_while_revalidate', 86400, ['gpx_export', 'offline_pack']),
+            self::domain('sport_tracks', '/api/v1/sport-tracks', 'network_first', 86400, ['gpx_export', 'background_tracking']),
+            self::domain('sport_places', '/api/v1/sport-places', 'stale_while_revalidate', 86400),
+            self::domain('commerce_products', '/api/v1/commerce/products', 'stale_while_revalidate', 1800),
+            self::domain('commerce_orders', '/api/v1/commerce/orders', 'network_first', 600),
+            self::domain('uploads', '/api/v1/uploads', 'network_only', 0, ['camera', 'gallery']),
         ];
     }
 
@@ -177,7 +177,6 @@ class MobileSyncContract
         string $endpoint,
         string $cacheStrategy,
         int $ttlSeconds,
-        bool $supportsDelta,
         array $features = [],
     ): array {
         return [
@@ -185,8 +184,9 @@ class MobileSyncContract
             'endpoint' => $endpoint,
             'cache_strategy' => $cacheStrategy,
             'ttl_seconds' => $ttlSeconds,
-            'supports_delta' => $supportsDelta,
-            'delta_query' => $supportsDelta ? 'updated_since' : null,
+            // No endpoint here provides a deletion-aware updated_since cursor.
+            'supports_delta' => false,
+            'delta_query' => null,
             'features' => $features,
         ];
     }

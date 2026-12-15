@@ -18,7 +18,7 @@ class TrainingLogAccessService
 
     public function canView(User $user, TrainingLog $log): bool
     {
-        if ((int) $log->user_id === (int) $user->id || (int) $log->created_by === (int) $user->id) {
+        if ((int) $log->user_id === (int) $user->id) {
             return true;
         }
 
@@ -28,18 +28,20 @@ class TrainingLogAccessService
 
         $privacyScope = $log->metrics['privacy_scope'] ?? 'trainer';
 
-        if ($privacyScope === 'private') {
+        if ((int) $log->created_by === (int) $user->id && $this->managesReport($user, $log)) {
+            return true;
+        }
+
+        if ($log->status === 'draft' || ! in_array($privacyScope, ['trainer', 'team'], true)) {
             return false;
         }
 
-        if ($privacyScope === 'team' && $log->team_id) {
-            return $user->teams()->where('teams.id', $log->team_id)->exists()
-                || $this->managedTeamIds($user)->contains((int) $log->team_id);
+        if ($privacyScope === 'team') {
+            return $log->team_id && ($user->teams()->where('teams.id', $log->team_id)->exists()
+                || $this->managedTeamIds($user)->contains((int) $log->team_id));
         }
 
-        return $this->canReviewAssignedPlanLog($user, $log)
-            || ($this->manageableAthleteIds($user)->contains((int) $log->user_id)
-                && (! $log->team_id || $this->managedTeamIds($user)->contains((int) $log->team_id)));
+        return $this->canReviewAssignedPlanLog($user, $log) || $this->managesReport($user, $log);
     }
 
     public function feedbackRole(User $user, TrainingLog $log): string
@@ -69,11 +71,7 @@ class TrainingLogAccessService
             return false;
         }
 
-        if (in_array((int) $user->id, array_filter([
-            (int) $log->user_id,
-            (int) $log->created_by,
-            (int) $log->trainer_id,
-        ]), true)) {
+        if ((int) $user->id === (int) $log->user_id) {
             return true;
         }
 
@@ -81,9 +79,13 @@ class TrainingLogAccessService
             return true;
         }
 
-        return $this->canReviewAssignedPlanLog($user, $log)
-            || ($this->manageableAthleteIds($user)->contains((int) $log->user_id)
-                && (! $log->team_id || $this->managedTeamIds($user)->contains((int) $log->team_id)));
+        return $this->canReviewAssignedPlanLog($user, $log) || $this->managesReport($user, $log);
+    }
+
+    private function managesReport(User $user, TrainingLog $log): bool
+    {
+        return $this->manageableAthleteIds($user)->contains((int) $log->user_id)
+            && (! $log->team_id || $this->managedTeamIds($user)->contains((int) $log->team_id));
     }
 
     public function visibleQuery(User $user): Builder
@@ -94,34 +96,37 @@ class TrainingLogAccessService
             return $query;
         }
 
-        $teamIds = $user->teams()->pluck('teams.id');
         $manageableAthleteIds = $this->manageableAthleteIds($user);
         $managedTeamIds = $this->managedTeamIds($user);
+        $teamIds = $user->teams()->pluck('teams.id')->merge($managedTeamIds)->unique();
 
         return $query->where(function (Builder $visible) use ($user, $teamIds, $manageableAthleteIds, $managedTeamIds) {
             $visible
                 ->where('user_id', $user->id)
-                ->orWhere('created_by', $user->id)
                 ->when($teamIds->isNotEmpty(), fn (Builder $teamVisible) => $teamVisible->orWhere(function (Builder $teamScope) use ($teamIds) {
                     $teamScope
+                        ->where('status', '!=', 'draft')
                         ->whereIn('team_id', $teamIds)
                         ->where('metrics->privacy_scope', 'team');
                 }))
-                ->when($manageableAthleteIds->isNotEmpty(), fn (Builder $managedVisible) => $managedVisible->orWhere(function (Builder $managedScope) use ($manageableAthleteIds, $managedTeamIds) {
+                ->when($manageableAthleteIds->isNotEmpty(), fn (Builder $managedVisible) => $managedVisible->orWhere(function (Builder $managedScope) use ($manageableAthleteIds, $managedTeamIds, $user) {
                     $managedScope
                         ->whereIn('user_id', $manageableAthleteIds)
                         ->where(fn (Builder $team) => $team->whereNull('team_id')->orWhereIn('team_id', $managedTeamIds))
-                        ->where(function (Builder $privacy) {
-                            $privacy
-                                ->whereNull('metrics->privacy_scope')
-                                ->orWhere('metrics->privacy_scope', '!=', 'private');
-                        });
+                        ->where(fn (Builder $privacy) => $privacy->where('created_by', $user->id)
+                            ->orWhere(fn (Builder $shared) => $this->trainerScope($shared)));
                 }))
                 ->orWhere(function (Builder $assigned) use ($user) {
-                    $this->assignedPlanLogs($assigned, $user)
-                        ->where(fn (Builder $privacy) => $privacy->whereNull('metrics->privacy_scope')->orWhere('metrics->privacy_scope', '!=', 'private'));
+                    $this->trainerScope($this->assignedPlanLogs($assigned, $user));
                 });
         });
+    }
+
+    private function trainerScope(Builder $query): Builder
+    {
+        return $query->where('status', '!=', 'draft')
+            ->where(fn (Builder $scope) => $scope->whereNull('metrics->privacy_scope')
+                ->orWhere('metrics->privacy_scope', 'trainer'));
     }
 
     public function manageableAthletes(User $user): Collection

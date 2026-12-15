@@ -1,4 +1,5 @@
 ﻿<script setup>
+import AdminListControls from '@/Components/Admin/AdminListControls.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -90,7 +91,7 @@ const copy = {
         prepared: 'Kampagnen vorbereitet.',
         reportingEyebrow: 'Ads Reporting',
         performanceTitle: 'Kampagnenleistung',
-        performanceHelp: 'Impressionen, Klicks, CTR und Budgetverbrauch für aktive Sponsor- und Ads-Kampagnen.',
+        performanceHelp: 'Die Gesamtwerte umfassen alle Kampagnen seit Beginn. Suche und Status filtern die Diagnose und die Kampagnenliste.',
         activeMetric: 'Aktiv',
         impressions: 'Impressionen',
         budget: 'Budget',
@@ -176,7 +177,7 @@ const copy = {
         prepared: 'campaigns prepared.',
         reportingEyebrow: 'Ads reporting',
         performanceTitle: 'Campaign performance',
-        performanceHelp: 'Impressions, clicks, CTR and budget usage for active sponsor and ads campaigns.',
+        performanceHelp: 'Totals cover all campaigns since launch. Search and status filters apply to diagnostics and the campaign list.',
         activeMetric: 'Active',
         impressions: 'Impressions',
         budget: 'Budget',
@@ -262,7 +263,7 @@ const copy = {
         prepared: 'campagnes préparées.',
         reportingEyebrow: 'Reporting publicitaire',
         performanceTitle: 'Performance des campagnes',
-        performanceHelp: 'Impressions, clics, CTR et budget utilisé pour les campagnes sponsorisées actives.',
+        performanceHelp: 'Les totaux couvrent toutes les campagnes depuis le début. La recherche et le statut filtrent le diagnostic et la liste des campagnes.',
         activeMetric: 'Actives',
         impressions: 'Impressions',
         budget: 'Budget',
@@ -348,7 +349,7 @@ const copy = {
         prepared: 'حملات جاهزة.',
         reportingEyebrow: 'تقارير الإعلانات',
         performanceTitle: 'أداء الحملات',
-        performanceHelp: 'مرات الظهور والنقرات ونسبة CTR والميزانية المستخدمة للحملات النشطة.',
+        performanceHelp: 'تشمل الإجماليات جميع الحملات منذ البداية. ينطبق البحث وتصفية الحالة على التشخيص وقائمة الحملات.',
         activeMetric: 'نشطة',
         impressions: 'مرات الظهور',
         budget: 'الميزانية',
@@ -379,6 +380,41 @@ const copy = {
 
 const labels = computed(() => copy[locale.value] || copy.de)
 const c = (key) => labels.value[key] || copy.de[key] || key
+const reportCopy = {
+    inactive: ["Inaktiv","Not active","Inactive","غير نشطة"],
+    budget_exhausted: ["Gesamtbudget verbraucht","Total budget exhausted","Budget total épuisé","نَفِد إجمالي الميزانية"],
+    throttled: ["Ausspielung wegen Tagesverbrauch gedrosselt","Daily spending is slowing delivery","Diffusion ralentie par les dépenses du jour","تقييد العرض بسبب الإنفاق اليومي"],
+    scheduled: ["Start geplant","Scheduled start","Début prévu","موعد البدء"],
+    ended: ["Laufzeit beendet","Campaign ended","Campagne terminée","انتهت الحملة"],
+    filter_locations: ["Regionsfilter","Region filter","Filtre régional","تصفية حسب المنطقة"],
+    filter_excluded_locations: ["Ausgeschlossene Regionen","Excluded regions","Régions exclues","مناطق مستبعدة"],
+    filter_interests: ["Interessenfilter","Interest filter","Filtre par centres d’intérêt","تصفية حسب الاهتمامات"],
+    filter_excluded_interests: ["Ausgeschlossene Interessen","Excluded interests","Centres d’intérêt exclus","اهتمامات مستبعدة"],
+    filter_devices: ["Gerätefilter","Device filter","Filtre par appareil","تصفية حسب الجهاز"],
+    filter_languages: ["Sprachfilter","Language filter","Filtre par langue","تصفية حسب اللغة"],
+    filter_hours: ["Zeitfenster","Time slots","Plages horaires","فترات زمنية"],
+    filter_age: ["Altersfilter","Age filter","Filtre par âge","تصفية حسب العمر"],
+    conversions: ["Ergebnisse in 14 Tagen","Conversions in 14 days","Conversions en 14 jours","التحويلات في 14 يومًا"],
+    no_conversions: ["Keine Ergebnisse in 14 Tagen","No conversions in 14 days","Aucune conversion en 14 jours","لا تحويلات خلال 14 يومًا"],
+    internal_priority: ["Interne Priorität mit Häufigkeitsgrenze","Internal priority with frequency cap","Priorité interne avec fréquence limitée","أولوية داخلية مع حدّ للتكرار"],
+    no_restrictions: ["Keine erkennbare Einschränkung","No apparent restriction","Aucune restriction détectée","لا توجد قيود ظاهرة"],
+    placement_window: ["Platzierungen der letzten 30 Tage","Placements over the last 30 days","Emplacements des 30 derniers jours","مواضع الإعلانات خلال آخر 30 يومًا"],
+    diagnostic_page: ["Diagnose der ausgewählten Kampagnen","Diagnostics for the selected campaigns","Diagnostic des campagnes sélectionnées","تشخيص الحملات المحددة"],
+    feed: ["Feed","Feed","Fil","الخلاصة"],
+    sidebar: ["Seitenleiste","Sidebar","Barre latérale","الشريط الجانبي"],
+    marketplace_card: ["Marktplatzkarte","Marketplace card","Fiche de la place de marché","بطاقة السوق"],
+    sponsor_section: ["Sponsorenbereich","Sponsor section","Espace sponsor","قسم الرعاة"],
+    unknown: ["Sonstige","Other","Autre","أخرى"],
+    active: ["Aktiv","Active","Active","نشطة"],
+    draft: ["Entwurf","Draft","Brouillon","مسودة"],
+    pending_payment: ["Zahlung offen","Awaiting payment","En attente de paiement","بانتظار الدفع"],
+    pending_review: ["In Prüfung","Pending review","En cours de vérification","قيد المراجعة"],
+    paused: ["Pausiert","Paused","En pause","متوقفة مؤقتًا"],
+    completed: ["Abgeschlossen","Completed","Terminée","مكتملة"],
+    rejected: ["Abgelehnt","Rejected","Refusée","مرفوضة"],
+}
+const reportLanguage = computed(() => Math.max(0, ['de', 'en', 'fr', 'ar'].indexOf(locale.value)))
+const reportLabel = (key) => reportCopy[key]?.[reportLanguage.value] ?? key
 </script>
 
 <template>
@@ -486,7 +522,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
             <textarea v-model="campaignForm.review_note" rows="2" class="md:col-span-2 rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="c('reviewNote')"></textarea>
             <button class="md:col-span-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">{{ c('save') }}</button>
         </form>
-        <p class="mt-4 text-sm text-secondary">{{ campaigns.length }} {{ c('prepared') }}</p>
+        <p class="mt-4 text-sm text-secondary">{{ $page.props.pagination?.campaigns?.total ?? campaigns.length }} {{ c('prepared') }}</p>
     </section>
 
     <section class="surface-card overflow-hidden">
@@ -522,11 +558,11 @@ const c = (key) => labels.value[key] || copy.de[key] || key
         <div v-if="adPlacementReport.length" class="border-b border-border p-5">
             <div class="flex flex-col gap-1">
                 <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('placementPerformance') }}</p>
-                <h3 class="font-semibold text-primary">{{ c('placementTitle') }}</h3>
+                <h3 class="font-semibold text-primary">{{ reportLabel('placement_window') }}</h3>
             </div>
             <div class="mt-3 grid gap-3 lg:grid-cols-4">
                 <article v-for="row in adPlacementReport" :key="row.placement" class="rounded-lg border border-border bg-bg p-4">
-                    <p class="text-sm font-semibold text-primary">{{ row.placement }}</p>
+                    <p class="text-sm font-semibold text-primary">{{ reportLabel(row.placement) }}</p>
                     <div class="mt-3 grid grid-cols-2 gap-2 text-xs text-secondary">
                         <span>{{ c('views') }}</span>
                         <strong class="text-end text-primary">{{ row.impressions }}</strong>
@@ -545,17 +581,18 @@ const c = (key) => labels.value[key] || copy.de[key] || key
             </div>
         </div>
 
+        <AdminListControls list="campaigns" tab="ads" :status-label="reportLabel" />
         <div v-if="adDiagnostics.length" class="border-b border-border p-5">
             <div class="flex flex-col gap-1">
                 <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('diagnostics') }}</p>
-                <h3 class="font-semibold text-primary">{{ c('diagnosticsTitle') }}</h3>
+                <h3 class="font-semibold text-primary">{{ reportLabel('diagnostic_page') }}</h3>
             </div>
             <div class="mt-3 grid gap-3 lg:grid-cols-2">
-                <article v-for="diagnostic in adDiagnostics.slice(0, 8)" :key="diagnostic.id" class="rounded-lg border border-border bg-bg p-4">
+                <article v-for="diagnostic in adDiagnostics" :key="diagnostic.id" class="min-w-0 rounded-lg border border-border bg-bg p-4 [overflow-wrap:anywhere]">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <p class="font-semibold text-primary">{{ diagnostic.name }}</p>
-                            <p class="text-xs text-secondary">{{ diagnostic.placement }} - {{ diagnostic.status }}</p>
+                            <p class="text-xs text-secondary">{{ reportLabel(diagnostic.placement) }} · {{ reportLabel(diagnostic.status) }}</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <span v-if="diagnostic.is_internal" class="rounded-full border border-air-blue/40 bg-air-blue/10 px-2 py-0.5 text-[11px] font-semibold text-readable-accent">{{ c('internal') }}</span>
@@ -564,7 +601,9 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                     </div>
                     <div class="mt-3 flex flex-wrap gap-2 text-xs">
                         <span v-for="reason in diagnostic.reasons" :key="reason" class="rounded-full bg-card px-2 py-1 text-secondary">
-                            {{ reason }}
+                            {{ reportLabel(reason) }}
+                            <bdi v-if="reason === 'scheduled'">{{ diagnostic.scheduled_for }}</bdi>
+                            <bdi v-if="reason === 'conversions'">{{ diagnostic.conversions_14d }}</bdi>
                         </span>
                     </div>
                     <p v-if="diagnostic.daily_budget_cents" class="mt-3 text-xs text-secondary">
@@ -607,7 +646,7 @@ const c = (key) => labels.value[key] || copy.de[key] || key
                                 <p class="text-xs text-secondary">{{ campaign.target_url || '-' }}</p>
                             </td>
                             <td class="px-5 py-3">
-                                <p class="text-secondary">{{ campaign.status }}</p>
+                                <p class="text-secondary">{{ reportLabel(campaign.status) }}</p>
                                 <p v-if="campaign.is_internal" class="mt-1 text-xs font-semibold text-readable-accent">
                                     {{ c('airmiusInternal') }}
                                 </p>

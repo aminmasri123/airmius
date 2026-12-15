@@ -11,6 +11,7 @@ use App\Models\TrainingLog;
 use App\Models\TrainingPlan;
 use App\Models\TrainingPlanHistoryEntry;
 use App\Models\TrainingPlanItem;
+use App\Models\TrainingSession;
 use App\Models\User;
 use App\Services\Training\TrainingExerciseContentService;
 use App\Services\Training\TrainingFeedbackService;
@@ -59,6 +60,7 @@ class TrainingController extends Controller
             'data' => [
                 'routes' => $this->routeLinks->selectableRoutes($request->user()),
                 'tracks' => $this->routeLinks->selectableTracks($request->user()),
+                'teams' => $this->resources->logTeams($request->user()),
                 'location_payload' => 'summary_only',
             ],
         ]);
@@ -86,9 +88,7 @@ class TrainingController extends Controller
         abort_unless($this->visiblePlans($request)->whereKey($trainingPlan->id)->exists(), 404);
 
         return new TrainingPlanResource(
-            $trainingPlan
-                ->loadMissing(['creator', 'team', 'trainingGroup', 'items.sportRoute', 'items.trainingSession', 'assignments.user', 'assignments.team', 'assignments.trainingGroup', 'handovers.fromUser', 'handovers.toUser', 'handovers.creator', 'historyEntries.actor'])
-                ->loadCount('assignments')
+            $trainingPlan->loadMissing(['creator', 'team', 'trainingGroup', 'items.sportRoute', 'items.trainingSession', 'assignments.user', 'assignments.team', 'assignments.trainingGroup', 'handovers.fromUser', 'handovers.toUser', 'handovers.creator', 'historyEntries.actor'])
         );
     }
 
@@ -148,7 +148,7 @@ class TrainingController extends Controller
         DB::transaction(function () use ($request, $trainingPlan, $data) {
             $before = $trainingPlan->fresh()->only($this->historyPlanKeys());
             $trainingPlan->update($this->planPayload($request, $data, $trainingPlan));
-            $trainingPlan->assignments()->delete();
+            $trainingPlan->clearAssignmentsForReplacement();
             $this->syncPlanAssignments($trainingPlan, $data);
             $this->recordPlanHistory($trainingPlan, $request->user(), 'plan.updated', $before, $trainingPlan->fresh()->only($this->historyPlanKeys()), $data['change_note'] ?? null);
         });
@@ -177,8 +177,15 @@ class TrainingController extends Controller
         abort_unless($this->resources->canWritePlan($request->user(), $trainingPlan), 403);
 
         $data = $request->validate([
-            'to_user_id' => ['required', 'integer', 'exists:users,id'],
-            'from_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'to_user_id' => ['bail', 'required', 'integer', Rule::notIn([$request->user()->id]),
+                function ($attribute, $value, $fail) use ($trainingPlan): void {
+                    $candidate = User::find($value);
+                    if (! $candidate || ! $this->resources->canReceiveHandover($candidate, $trainingPlan)) {
+                        $fail('validation.in')->translate();
+                    }
+                },
+            ],
+            'from_user_id' => ['nullable', 'integer', Rule::in([$request->user()->id])],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
             'handover_note' => ['nullable', 'string', 'max:5000'],
@@ -515,11 +522,14 @@ class TrainingController extends Controller
     public function updateLog(Request $request, TrainingLog $trainingLog)
     {
         abort_unless(
-            (int) $trainingLog->created_by === (int) $request->user()->id,
+            (int) $trainingLog->created_by === (int) $request->user()->id
+                && (int) $trainingLog->user_id === (int) $request->user()->id,
             403
         );
 
         $data = $this->validateLogData($request);
+        $data['team_id'] ??= $trainingLog->team_id;
+        $data['privacy_scope'] ??= $trainingLog->metrics['privacy_scope'] ?? 'trainer';
         $planItem = $this->resolveVisiblePlanItem($request, $data);
 
         $this->logs->replaceFromPayload(
@@ -556,7 +566,8 @@ class TrainingController extends Controller
     public function destroyLog(Request $request, TrainingLog $trainingLog)
     {
         abort_unless(
-            (int) $trainingLog->created_by === (int) $request->user()->id,
+            (int) $trainingLog->created_by === (int) $request->user()->id
+                && $this->logAccess->canViewProtectedCaseFile($request->user(), $trainingLog),
             403
         );
 
@@ -605,7 +616,7 @@ class TrainingController extends Controller
             'item_scheduled_at' => ['nullable', 'date'],
             'item_period_week' => ['nullable', 'integer', 'min:1', 'max:60'],
             'item_period_month' => ['nullable', 'integer', 'min:1', 'max:12'],
-            'item_training_session_id' => ['nullable', 'integer', 'exists:training_sessions,id'],
+            'item_training_session_id' => $this->sessionReferenceRules($request->user()),
             'item_sport_type' => ['nullable', 'string', 'max:80'],
             'item_duration_minutes' => ['nullable', 'integer', 'min:0', 'max:14400'],
             'item_distance_km' => ['nullable', 'numeric', 'min:0', 'max:10000'],
@@ -801,6 +812,16 @@ class TrainingController extends Controller
         );
     }
 
+    private function sessionReferenceRules(User $user): array
+    {
+        return ['bail', 'nullable', 'integer', function ($attribute, $value, $fail) use ($user): void {
+            $session = TrainingSession::query()->where('is_active', true)->find($value);
+            if (! $session?->isVisibleTo($user)) {
+                $fail('validation.exists')->translate();
+            }
+        }];
+    }
+
     private function validatePlanItemData(Request $request): array
     {
         app(TrainingExerciseContentService::class)->prepare($request);
@@ -814,7 +835,7 @@ class TrainingController extends Controller
             'week' => ['nullable', 'integer', 'min:1', 'max:104'],
             'period_week' => ['nullable', 'integer', 'min:1', 'max:60'],
             'period_month' => ['nullable', 'integer', 'min:1', 'max:12'],
-            'training_session_id' => ['nullable', 'integer', 'exists:training_sessions,id'],
+            'training_session_id' => $this->sessionReferenceRules($request->user()),
             'duration_minutes' => ['nullable', 'integer', 'min:0', 'max:14400'],
             'distance_meters' => ['nullable', 'integer', 'min:0', 'max:10000000'],
             'distance_km' => ['nullable', 'numeric', 'min:0', 'max:10000'],

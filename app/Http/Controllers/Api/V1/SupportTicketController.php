@@ -14,15 +14,16 @@ use App\Models\User;
 use App\Services\SupportAccessService;
 use App\Services\SupportInboxNotificationService;
 use App\Services\SupportSlaService;
+use App\Support\AdminListPages;
 use App\Support\AppNotification;
 use App\Support\ClubPermissions;
 use App\Support\NotificationRouting;
 use App\Support\Roles;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class SupportTicketController extends Controller
 {
@@ -114,6 +115,7 @@ class SupportTicketController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
+            'submission_id' => ['nullable', 'regex:/^[a-f0-9]{32}$/D'],
             'recipient' => ['sometimes', Rule::in(['airmius', 'club'])],
             'subject' => ['required', 'string', 'max:160'],
             'message' => ['required', 'string', 'min:10', 'max:10000'],
@@ -140,7 +142,7 @@ class SupportTicketController extends Controller
             $data['club_department_id'] ?? null,
             $data['team_id'] ?? null,
         );
-        $ticket = SupportTicket::create([
+        $attributes = [
             'user_id' => $user->id,
             'club_id' => $clubId,
             ...$context,
@@ -158,16 +160,38 @@ class SupportTicketController extends Controller
             'report_source' => $data['category'] === 'safety' ? 'authenticated_support_center' : null,
             'confidential_at' => $data['category'] === 'safety' ? now() : null,
             ...$this->sla->initialAttributes($data['priority']),
-        ]);
-        if ($ticket->is_confidential) {
-            $this->appendConfidentialAudit($ticket, $user, 'created', [
-                'case_group' => $ticket->confidential_case_group,
-                'status' => $ticket->status,
-                'priority' => $ticket->priority,
-                'club_id' => $ticket->club_id,
-                'source' => $ticket->report_source,
-            ]);
-        }
+        ];
+        $submission = $data['submission_id'] ?? null;
+        $ticket = DB::transaction(function () use ($user, $submission, $attributes) {
+            if ($submission) {
+                // A retry can arrive after staff have changed the priority or status.
+                // Compare the original form, excluding timestamps and account details.
+                $hash = hash('sha256', json_encode(array_intersect_key($attributes, array_flip([
+                    'club_id', 'club_department_id', 'team_id', 'subject', 'message', 'category', 'priority',
+                ])), JSON_THROW_ON_ERROR));
+                User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail(['id']);
+                $ticket = SupportTicket::query()->firstOrCreate([
+                    'user_id' => $user->id, 'submission_id' => $submission,
+                ], $attributes + ['submission_hash' => $hash]);
+                if ($ticket->submission_hash !== $hash) {
+                    throw ValidationException::withMessages(['submission_id' => __('server.idempotency.payload_conflict')]);
+                }
+            } else {
+                $ticket = SupportTicket::create($attributes);
+            }
+
+            if ($ticket->wasRecentlyCreated && $ticket->is_confidential) {
+                $this->appendConfidentialAudit($ticket, $user, 'created', [
+                    'case_group' => $ticket->confidential_case_group,
+                    'status' => $ticket->status,
+                    'priority' => $ticket->priority,
+                    'club_id' => $ticket->club_id,
+                    'source' => $ticket->report_source,
+                ]);
+            }
+
+            return $ticket;
+        });
         $ticket->load(['club:id,name', 'department:id,name', 'team:id,name']);
 
         return response()->json([
@@ -184,11 +208,11 @@ class SupportTicketController extends Controller
             'department:id,name',
             'team:id,name',
             'user:id,name,email',
-            'assignee:id,name,email',
+            $internal ? 'assignee:id,name,email' : 'assignee:id,name',
             'responsibleUser:id,name,email',
             'messages.user:id,name',
         ]);
-        $canReply = ! $supportTicket->withdrawn_at && $supportTicket->status !== 'closed'
+        $canReply = $this->acceptsReplies($supportTicket)
             && (! $internal || $this->scopeAllowsTicket(
                 $this->access->operatorScope($request->user(), ClubPermissions::SUPPORT_EDIT),
                 $supportTicket,
@@ -210,11 +234,31 @@ class SupportTicketController extends Controller
         return DB::transaction(function () use ($request, $supportTicket) {
             $supportTicket = SupportTicket::query()->lockForUpdate()->findOrFail($supportTicket->id);
             $internal = $this->authorizeTicketConversation($request->user(), $supportTicket, true);
+            $data = $request->validate([
+                'body' => ['required', 'string', 'min:2', 'max:10000'],
+                'submission_id' => ['nullable', 'regex:/^[a-f0-9]{32}$/D'],
+            ]);
+
+            // Check access first, even on retries. The ticket row is locked above.
+            if ($submission = $data['submission_id'] ?? null) {
+                $prior = $supportTicket->messages()
+                    ->where('user_id', $request->user()->id)
+                    ->where('submission_id', $submission)
+                    ->first();
+                if ($prior) {
+                    if ($prior->body !== trim($data['body'])) {
+                        throw ValidationException::withMessages(['submission_id' => __('server.idempotency.payload_conflict')]);
+                    }
+
+                    return $this->replyResponse($supportTicket, $prior);
+                }
+            }
             abort_if($supportTicket->status === 'closed', 422, __('support.responses.closed'));
             abort_if($supportTicket->withdrawn_at, 422, __('support.lifecycle.withdrawn_notice'));
-            $data = $request->validate(['body' => ['required', 'string', 'min:2', 'max:10000']]);
+            abort_unless($this->acceptsReplies($supportTicket), 422, __('support.responses.safety_no_reply'));
 
             $message = $supportTicket->messages()->create([
+                'submission_id' => $submission,
                 'user_id' => $request->user()->id,
                 'body' => trim($data['body']),
                 'is_staff' => $internal,
@@ -259,17 +303,30 @@ class SupportTicketController extends Controller
                 }
             }
 
-            $message->load('user:id,name');
-
-            return response()->json([
-                'message' => __('support.responses.reply_created'),
-                'data' => [
-                    'message' => $this->messagePayload($message),
-                    'status' => $status,
-                    'last_reply_at' => $supportTicket->last_reply_at?->toJSON(),
-                ],
-            ], 201);
+                return $this->replyResponse($supportTicket, $message);
         });
+    }
+
+    private function acceptsReplies(SupportTicket $ticket): bool
+    {
+        // A public report can include contact details, but has no in-app recipient.
+        return ! $ticket->withdrawn_at && $ticket->status !== 'closed'
+            && ($ticket->category !== 'safety' || ($ticket->user_id !== null && ! $ticket->is_anonymous && $ticket->allow_follow_up));
+    }
+
+    private function replyResponse(SupportTicket $supportTicket, SupportTicketMessage $message)
+    {
+    $message->load('user:id,name');
+
+        return response()->json([
+            'message' => __('support.responses.reply_created'),
+            'data' => [
+                'message' => $this->messagePayload($message),
+                'status' => $supportTicket->status,
+                'can_reply' => $this->acceptsReplies($supportTicket),
+                'last_reply_at' => $supportTicket->last_reply_at?->toJSON(),
+            ],
+        ], 201);
     }
 
     public function storeSafetyReport(Request $request)
@@ -382,7 +439,7 @@ class SupportTicketController extends Controller
             'assignee' => $ticket->relationLoaded('assignee') && $ticket->assignee ? [
                 'id' => $ticket->assignee->id,
                 'name' => $ticket->assignee->name,
-                'email' => $ticket->assignee->email,
+                ...($internal ? ['email' => $ticket->assignee->email] : []),
             ] : null,
             'sla' => $sla,
             'is_overdue' => $sla['is_overdue'],
@@ -495,6 +552,7 @@ class SupportTicketController extends Controller
         $scope = $this->supportScope($request);
         $actionScopes = $this->actionScopes($request->user());
         $filters = $request->validate([
+            'query' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', Rule::in(['open', 'in_progress', 'waiting_user', 'resolved', 'closed'])],
             'priority' => ['nullable', Rule::in(['low', 'normal', 'high', 'urgent'])],
             'category' => ['nullable', Rule::in(self::SUPPORT_CATEGORIES)],
@@ -504,6 +562,11 @@ class SupportTicketController extends Controller
             'assigned_to' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'overdue' => ['nullable', 'boolean'],
             'inbox' => ['nullable', Rule::in(['general', 'safety'])],
+            'focus_ticket_id' => ['nullable', 'integer', 'min:1'],
+            'tenant_page' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'tenant_per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         if (! $scope['global'] && isset($filters['club_id'])) {
@@ -525,7 +588,7 @@ class SupportTicketController extends Controller
                     $query->orWhere('report_source', 'club_deletion_review');
                 }
             });
-        $tickets = (clone $baseQuery)
+        $filtered = (clone $baseQuery)
             ->with(['club:id,name', 'department:id,name', 'team:id,name', 'user:id,name,email', 'assignee:id,name,email', 'responsibleUser:id,name,email'])
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
             ->when($filters['priority'] ?? null, fn ($query, string $priority) => $query->where('priority', $priority))
@@ -534,19 +597,46 @@ class SupportTicketController extends Controller
             ->when($filters['club_department_id'] ?? null, fn ($query, int $departmentId) => $query->where('club_department_id', $departmentId))
             ->when($filters['team_id'] ?? null, fn ($query, int $teamId) => $query->where('team_id', $teamId))
             ->when($filters['assigned_to'] ?? null, fn ($query, int $assigneeId) => $query->where('assigned_to', $assigneeId))
-            ->when($request->boolean('overdue'), fn ($query) => $this->whereSlaBreached($query))
-            ->latest('id')
-            ->limit(100)
-            ->get();
+            ->when($request->boolean('overdue'), fn ($query) => $this->whereSlaBreached($query));
+        // Search only the already authorized inbox, never the message, notes or requester identity.
+        $search = trim((string) ($filters['query'] ?? ''));
+        if (preg_match('/^#([1-9][0-9]{0,17})$/D', $search, $match)) {
+            $filtered->whereKey((int) $match[1]);
+        } elseif ($search !== '') {
+            $literal = strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']);
+            $filtered->whereRaw("subject LIKE ? ESCAPE '!'", ['%'.$literal.'%']);
+        }
+
+        // A notification opens the page containing its ticket, without displacing another row.
+        $focusId = (int) ($filters['focus_ticket_id'] ?? 0);
+        $size = (int) ($filters['per_page'] ?? 100);
+        $query = (clone $filtered)->latest('id');
+        if ($focusId && ! isset($filters['page']) && isset($filters['per_page'])
+            && (clone $filtered)->whereKey($focusId)->exists()) {
+            $newer = (clone $filtered)->where('id', '>', $focusId)->count();
+            $page = $query->paginate($size, ['*'], 'page', intdiv($newer, $size) + 1);
+        } else {
+            // Legacy clients only show the first 100 tickets, including the linked case.
+            if ($focusId && ! isset($filters['page']) && ! isset($filters['per_page'])) {
+                $query->reorder()->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$focusId])->latest('id');
+            }
+            $page = AdminListPages::paginate($query, 'page', $size);
+        }
+        $tickets = $page->getCollection();
 
         return response()->json(['data' => [
+            'pagination' => AdminListPages::metadata($page),
             'tickets' => $tickets->map(fn (SupportTicket $ticket) => [
                 ...$this->payload($ticket, true),
                 ...$this->ticketAbilities($ticket, $actionScopes),
             ])->values(),
             'summary' => $this->slaSummary(clone $baseQuery),
-            'tenants' => $this->tenantSlaReport(clone $baseQuery),
+            ...$this->tenantSlaReport(
+                clone $baseQuery, (int) ($filters['tenant_per_page'] ?? 100),
+                isset($filters['club_id']) ? (int) $filters['club_id'] : null,
+            ),
             'filters' => [
+                'query' => $search,
                 'status' => $filters['status'] ?? '',
                 'priority' => $filters['priority'] ?? '',
                 'category' => $filters['category'] ?? '',
@@ -638,8 +728,9 @@ class SupportTicketController extends Controller
                 abort_unless($this->scopeAllowsTicket($responsibleScope, $supportTicket), 403);
                 abort_if(in_array($responsibleUserId, $conflictUserIds, true), 422, __('validation.support_scope'));
             }
-            if (array_key_exists('assigned_to', $data) && $data['assigned_to'] !== null) {
-                abort_if(in_array((int) $data['assigned_to'], $conflictUserIds, true), 422, __('validation.support_scope'));
+            $assigneeId = array_key_exists('assigned_to', $data) ? $data['assigned_to'] : $supportTicket->assigned_to;
+            if ($assigneeId !== null) {
+                abort_if(in_array((int) $assigneeId, $conflictUserIds, true), 422, __('validation.support_scope'));
             }
 
             $originalStatus = $supportTicket->status;
@@ -654,7 +745,7 @@ class SupportTicketController extends Controller
             $updates = [
                 'status' => $status,
                 'priority' => $priority,
-                'assigned_to' => array_key_exists('assigned_to', $data) ? $data['assigned_to'] : $supportTicket->assigned_to,
+                'assigned_to' => $assigneeId,
                 'responsible_user_id' => $responsibleUserId,
                 'conflict_user_ids' => $conflictUserIds,
                 'protective_action_summary' => array_key_exists('protective_action_summary', $data) ? $data['protective_action_summary'] : $supportTicket->protective_action_summary,
@@ -870,9 +961,11 @@ class SupportTicketController extends Controller
         ];
     }
 
-    private function tenantSlaReport($query): Collection
+    private function tenantSlaReport($query, int $pageSize, ?int $selectedId): array
     {
-        $rows = $query
+        // Only a club with visible tickets in this inbox may contribute a name.
+        $selected = $selectedId && (clone $query)->where('club_id', $selectedId)->exists();
+        $groups = $query
             ->whereNotNull('club_id')
             ->selectRaw('club_id, COUNT(*) as total')
             ->selectRaw("SUM(CASE WHEN status IN ('open', 'in_progress', 'waiting_user') THEN 1 ELSE 0 END) as open")
@@ -880,13 +973,18 @@ class SupportTicketController extends Controller
             ->groupBy('club_id')
             ->orderByDesc('overdue')
             ->orderByDesc('open')
-            ->limit(100)
-            ->get();
+            ->orderBy('club_id');
+        $page = AdminListPages::paginate($groups, 'tenant_page', $pageSize);
+        $rows = $page->getCollection();
+        $clubIds = $rows->pluck('club_id');
+        if ($selected) {
+            $clubIds->push($selectedId);
+        }
         $clubNames = Club::query()
-            ->whereIn('id', $rows->pluck('club_id'))
+            ->whereIn('id', $clubIds)
             ->pluck('name', 'id');
 
-        return $rows->map(function ($row) use ($clubNames): array {
+        $tenants = $rows->map(function ($row) use ($clubNames): array {
             $total = (int) $row->total;
             $overdue = (int) $row->overdue;
 
@@ -899,6 +997,15 @@ class SupportTicketController extends Controller
                 'sla_health_percent' => $total > 0 ? (int) round((($total - $overdue) / $total) * 100) : 100,
             ];
         })->values();
+
+        return [
+            'tenants' => $tenants,
+            'tenant_pagination' => AdminListPages::metadata($page),
+            'selected_tenant' => $selected ? [
+                'club_id' => $selectedId,
+                'club_name' => $clubNames[$selectedId] ?? __('support.tenant.unknown'),
+            ] : null,
+        ];
     }
 
     private function defaultCaseGroup(string $reportType): string

@@ -116,11 +116,14 @@ class MarketplaceProviderSummary
 
     public static function profileFor(?Club $club, ?User $user): ?MarketplaceProviderProfile
     {
-        return MarketplaceProviderProfile::query()
-            ->with('locations')
-            ->when($club, fn ($query) => $query->where('club_id', $club->id))
-            ->when(! $club && $user, fn ($query) => $query->where('user_id', $user->id))
-            ->first();
+        $query = MarketplaceProviderProfile::query()->with('locations');
+        if ($club) {
+            return $query->where('club_id', $club->id)->first();
+        }
+
+        return $user
+            ? $query->where('user_id', $user->id)->whereNull('club_id')->first()
+            : null;
     }
 
     private static function activeInventories(MarketplaceProduct $product, ?string $country = null)

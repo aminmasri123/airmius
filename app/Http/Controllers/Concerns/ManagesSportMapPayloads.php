@@ -153,6 +153,7 @@ trait ManagesSportMapPayloads
             'track_points.*.longitude' => ['required_with:track_points', 'numeric', 'between:-180,180'],
             'track_points.*.elevation_m' => ['nullable', 'numeric', 'between:-500,9000'],
             'track_points.*.recorded_at' => ['nullable', 'date'],
+            'track_points.*.segment_start' => ['sometimes', 'boolean'],
             'track_points.*.accuracy_m' => ['nullable', 'numeric', 'min:0', 'max:10000'],
         ]);
     }
@@ -165,6 +166,7 @@ trait ManagesSportMapPayloads
             'track_points.*.longitude' => ['required', 'numeric', 'between:-180,180'],
             'track_points.*.elevation_m' => ['nullable', 'numeric', 'between:-500,9000'],
             'track_points.*.recorded_at' => ['nullable', 'date'],
+            'track_points.*.segment_start' => ['sometimes', 'boolean'],
             'track_points.*.accuracy_m' => ['nullable', 'numeric', 'min:0', 'max:10000'],
         ]);
     }
@@ -172,7 +174,7 @@ trait ManagesSportMapPayloads
     private function validatePlaceData(Request $request, bool $partial = false): array
     {
         $required = $partial ? 'sometimes' : 'required';
-        $nullable = $partial ? 'sometimes' : 'nullable';
+        $nullable = 'nullable';
 
         return $request->validate([
             'name' => [$required, 'string', 'max:160'],
@@ -203,6 +205,21 @@ trait ManagesSportMapPayloads
 
     private function routePayload(User $user, array $data, SportRouteMetricService $metrics, ?SportRoute $route = null, ?array $summary = null): array
     {
+        // Keep the full GPX or routed line on a metadata-only edit.
+        if ($route && ! array_key_exists('waypoints', $data) && ! isset($data['route_geometry'])) {
+            $visibility = $data['visibility'] ?? $route->visibility;
+            $changes = array_intersect_key($data, array_flip(['title', 'description', 'sport_id', 'difficulty', 'surface']));
+            $changes['visibility'] = $visibility;
+            $changes['team_id'] = $this->resolveTeamId($user, $data['team_id'] ?? $route->team_id, $visibility);
+            $changes['sport_type'] = $data['sport_type'] ?? $route->sport_type;
+            $changes['status'] = $data['status'] ?? $route->status;
+            if ($changes['status'] === 'completed' && ! $route->completed_at) {
+                $changes['completed_at'] = now();
+            }
+
+            return $changes;
+        }
+
         $waypoints = array_key_exists('waypoints', $data)
             ? $metrics->normalizePoints($data['waypoints'])
             : ($route?->waypoints ?? []);
@@ -323,7 +340,11 @@ trait ManagesSportMapPayloads
         $averageSpeed = $durationSeconds > 0
             ? round($summary['distance_meters'] / $durationSeconds, 3)
             : null;
-        $route = $this->routeForTrack($user, $data['sport_route_id'] ?? $track?->sport_route_id);
+        // A revoked route must not block edits to the athlete's own recording.
+        // Explicit new links still require access, including when reusing an old ID.
+        $route = array_key_exists('sport_route_id', $data)
+            ? $this->routeForTrack($user, $data['sport_route_id'])
+            : $track?->route()->visibleTo($user)->first();
         $visibility = $route?->visibility ?? 'private';
         $teamId = $this->resolveTeamId($user, $data['team_id'] ?? $route?->team_id ?? $track?->team_id, $visibility === 'team' ? 'team' : 'private');
 
@@ -359,7 +380,7 @@ trait ManagesSportMapPayloads
 
     private function placePayload(User $user, array $data, ?SportPlace $place = null): array
     {
-        $visibility = $data['visibility'] ?? $place?->visibility ?? 'public';
+        $visibility = $data['visibility'] ?? $place?->visibility ?? 'private';
         $teamId = $this->resolveTeamId($user, $data['team_id'] ?? $place?->team_id, $visibility);
 
         return [
@@ -521,11 +542,30 @@ trait ManagesSportMapPayloads
 
     private function trackPayloadWithAppendedPoints(SportRouteTrack $track, array $points, SportRouteMetricService $metrics): array
     {
-        $merged = array_merge($track->track_points ?? [], $metrics->normalizePoints($points));
+        // A device can retry an acknowledged batch after losing the HTTP response.
+        // Match timestamp and coordinates together. Revisiting a place still counts.
+        $merged = $track->track_points ?? [];
+        $sampleKey = static fn (array $point) => empty($point['recorded_at'])
+            ? null
+            : $point['recorded_at'].'|'.$point['latitude'].'|'.$point['longitude'];
+        $seen = [];
+        foreach ($merged as $point) {
+            if (($key = $sampleKey($point)) !== null) {
+                $seen[$key] = true;
+            }
+        }
+        foreach ($metrics->normalizePoints($points) as $point) {
+            if (($key = $sampleKey($point)) !== null) {
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+            }
+            $merged[] = $point;
+        }
 
         return $this->trackPayload($track->creator, [
             'title' => $track->title,
-            'sport_route_id' => $track->sport_route_id,
             'sport_id' => $track->sport_id,
             'team_id' => $track->team_id,
             'sport_type' => $track->sport_type,

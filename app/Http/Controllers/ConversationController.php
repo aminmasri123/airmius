@@ -13,6 +13,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\ChatLatestMessageLoader;
 use App\Services\ChatService;
+use App\Services\ChatTypingPresence;
 use App\Services\ModerationService;
 use App\Support\AppNotification;
 use App\Support\GuardianConsentState;
@@ -191,7 +192,7 @@ class ConversationController extends Controller
         ]);
 
         $typing = $data['typing'] ?? true;
-        $cacheKey = $this->typingCacheKey($conversation->id, $request->user()->id);
+        $cacheKey = ChatTypingPresence::key($conversation->id, $request->user()->id);
 
         if ($typing) {
             Cache::put($cacheKey, true, now()->addSeconds(6));
@@ -284,29 +285,24 @@ class ConversationController extends Controller
         abort_unless($conversation->users()->where('users.id', auth()->id())->exists(), 403);
         abort_if($conversation->type === 'direct', 422, __('server.chat.direct_cannot_leave'));
 
-        $data = $request->validate([
-            'delete_conversation' => ['nullable', 'boolean'],
-        ]);
-
         $broadcastUserIds = $conversation->users()->pluck('users.id')->all();
 
-        DB::transaction(function () use ($conversation, $data, $request) {
+        DB::transaction(function () use ($conversation, $request) {
             $lockedConversation = Conversation::query()
                 ->whereKey($conversation->id)
                 ->lockForUpdate()
                 ->firstOrFail();
-            $lockedConversation->loadCount('users');
-            $remainingAfterLeave = max(0, $lockedConversation->users_count - 1);
+            $memberIds = $lockedConversation->users()->pluck('users.id');
+            abort_unless($memberIds->contains($request->user()->id), 403);
 
-            if ($remainingAfterLeave === 0 || (($data['delete_conversation'] ?? false) && $remainingAfterLeave <= 1)) {
+            // Only the dedicated owner action may delete a group with other members.
+            if ($memberIds->count() === 1) {
                 $lockedConversation->delete();
 
                 return;
             }
 
-            $remainingUserIds = $lockedConversation->users()
-                ->where('users.id', '!=', $request->user()->id)
-                ->pluck('users.id');
+            $remainingUserIds = $memberIds->reject(fn ($id) => (int) $id === (int) $request->user()->id);
 
             $this->addSystemMessage(
                 $lockedConversation,
@@ -354,7 +350,7 @@ class ConversationController extends Controller
 
             $conversation->users()->updateExistingPivot($request->user()->id, [
                 'cleared_at' => $clearedAt,
-                'cleared_message_id' => $conversation->messages()->max('id') ?? 0,
+                'cleared_message_id' => $conversation->messages()->where('status', '!=', 'scheduled')->max('id') ?? 0,
                 'hidden_at' => null,
                 'hidden_message_id' => null,
             ]);
@@ -386,7 +382,7 @@ class ConversationController extends Controller
 
         DB::transaction(function () use ($conversation, $request) {
             $hiddenAt = now();
-            $lastMessageId = $conversation->messages()->max('id') ?? 0;
+            $lastMessageId = $conversation->messages()->where('status', '!=', 'scheduled')->max('id') ?? 0;
 
             $conversation->users()->updateExistingPivot($request->user()->id, [
                 'cleared_at' => $hiddenAt,
@@ -749,25 +745,16 @@ class ConversationController extends Controller
             ->whereNull('delivered_at')
             ->whereHas('message', fn ($query) => $query
                 ->whereIn('conversation_id', $userConversationIds)
-                ->where('status', '!=', 'scheduled')
-                ->visibleSinceGroupJoin((int) auth()->id()))
+                ->visibleInChat((int) auth()->id()))
             ->update(['delivered_at' => now()]);
 
         $conversations = Conversation::query()
             ->visibleToUser((int) auth()->id())
             ->with(['users:id,name', 'owner:id,name', 'team:id,name', 'event:id,conversation_id,title'])
             ->withCount([
-                'messages as unread_count' => fn ($query) => $query
-                    ->visibleSinceGroupJoin((int) auth()->id())
-                    ->where('status', '!=', 'scheduled')
-                    ->whereHas(
-                        'receipts',
-                        fn ($receiptQuery) => $receiptQuery
-                            ->where('user_id', auth()->id())
-                            ->whereNull('read_at')
-                    ),
+                'messages as unread_count' => fn ($query) => $query->unreadInChat((int) auth()->id()),
             ])
-            ->withMax('messages', 'created_at')
+            ->withMax(['messages' => fn ($query) => $query->visibleInChat((int) auth()->id())], 'created_at')
             ->orderByDesc('messages_max_created_at')
             ->orderByDesc('id')
             ->get();
@@ -789,11 +776,19 @@ class ConversationController extends Controller
                 'owner:id,name',
                 'invitations' => fn ($query) => $query
                     ->where('status', 'pending')
-                    ->with(['recipient:id,name,email', 'inviter:id,name'])
+                    ->with(['recipient:id,name', 'inviter:id,name'])
                     ->latest('id'),
                 'team:id,name',
                 'event:id,conversation_id,title',
             ]);
+
+            if ($selectedConversation->type === 'direct') {
+                $recipient = $selectedConversation->users()->where('users.id', '!=', $request->user()->id)->first();
+                $selectedConversation->setAttribute(
+                    'can_send_direct_message',
+                    (bool) $recipient?->allowsDirectMessagesFrom($request->user())
+                );
+            }
 
             $messagesQuery = $selectedConversation->messages()
                 ->where('moderation_status', '!=', 'removed')
@@ -825,11 +820,15 @@ class ConversationController extends Controller
                 $messages->take($messageLimit)->sortBy('id')->values()
             );
 
+            $joinedAt = $selectedConversation->type === 'group'
+                ? $selectedConversation->users->firstWhere('id', auth()->id())?->pivot?->joined_at : null;
             $selectedConversation->setRelation(
                 'scheduled_messages',
                 $selectedConversation->messages()
                     ->where('sender_id', auth()->id())
                     ->where('status', 'scheduled')
+                    ->where('moderation_status', '!=', 'removed')
+                    ->when($joinedAt, fn ($query) => $query->where('created_at', '>=', $joinedAt))
                     ->whereNotNull('scheduled_at')
                     ->with([
                         'sender:id,name',
@@ -840,6 +839,15 @@ class ConversationController extends Controller
                     ->orderBy('scheduled_at')
                     ->get()
             );
+        }
+
+        // Keep the viewer's own mute and history controls, share only other members' roles.
+        foreach ($conversations->concat([$selectedConversation])->filter() as $chat) {
+            foreach ($chat->users as $member) {
+                if ((int) $member->id !== (int) $request->user()->id) {
+                    $member->pivot->setVisible(['role']);
+                }
+            }
         }
 
         return Inertia::render('Auth/Dashboard/Chat/Index', [
@@ -858,36 +866,13 @@ class ConversationController extends Controller
                 ->where('status', 'pending')
                 ->with([
                     'inviter:id,name',
-                    'conversation' => fn ($query) => $query->with(['users:id,name', 'owner:id,name']),
+                    'conversation:id,public_id,name,type',
                 ])
                 ->latest('id')
                 ->get(),
             'typingUsers' => $selectedConversation
-                ? $selectedConversation->users
-                    ->where('id', '!=', auth()->id())
-                    ->filter(fn (User $user) => Cache::has($this->typingCacheKey($selectedConversation->id, $user->id)))
-                    ->map(fn (User $user) => [
-                        'id' => $user->id,
-                        'name' => $user->name,
-                    ])
-                    ->values()
+                ? ChatTypingPresence::others($selectedConversation, (int) $request->user()->id)
                 : [],
-            'users' => User::query()
-                ->whereKeyNot(auth()->id())
-                ->whereDoesntHave('blockedUsers', fn ($query) => $query->where('blocked_user_id', auth()->id()))
-                ->whereDoesntHave('blockedByUsers', fn ($query) => $query->where('user_id', auth()->id()))
-                ->where(function ($query) {
-                    $query->whereHas('friendships', function ($q) {
-                        $q->where('friend_id', auth()->id());
-                    })
-                        ->orWhereHas('receivedFriendships', function ($q) {
-                            $q->where('user_id', auth()->id());
-                        });
-                })
-                ->select(['id', 'name'])
-                ->orderBy('name')
-                ->limit(100)
-                ->get(),
             'teams' => auth()->user()
                 ->teams()
                 ->select(['teams.id', 'teams.name', 'teams.club_id'])
@@ -906,11 +891,6 @@ class ConversationController extends Controller
                 'message' => $exception->getMessage(),
             ]);
         }
-    }
-
-    private function typingCacheKey(int $conversationId, int $userId): string
-    {
-        return "chat:typing:{$conversationId}:{$userId}";
     }
 
     private function participantsWithJoinedAt($participantIds): array

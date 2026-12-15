@@ -12,6 +12,13 @@ final class BlogContentSanitizer
 
     private const CLASSES = ['blog-lead', 'blog-callout', 'blog-image', 'blog-text-primary', 'blog-text-secondary', 'blog-text-accent', 'blog-text-success', 'blog-text-warning', 'blog-text-danger', 'blog-mark'];
 
+    public function hasContent(string $sanitized): bool
+    {
+        $text = html_entity_decode(strip_tags($sanitized), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return preg_match('/[^\s\p{Z}\p{Cf}]/u', $text) === 1 || preg_match('/<img\b[^>]*\ssrc="[^"]+"/i', $sanitized) === 1;
+    }
+
     public function sanitize(string $html): string
     {
         $document = new DOMDocument('1.0', 'UTF-8');

@@ -10,6 +10,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Support\AppNotification;
 use App\Support\ClubPermissions;
+use App\Support\MinorSafety;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,35 @@ class CompetitionRegistrationWorkflowService
     public const STATUS_CONFIRMED = 'confirmed';
     public const STATUS_REJECTED = 'rejected';
     public const STATUS_WITHDRAWN = 'withdrawn';
+
+    public static function canReplyForSelf(Club $club, User $actor): bool
+    {
+        return MinorSafety::hasResolvedGuardianConsent($actor)
+            && $club->users()->whereKey($actor->id)
+                ->where(fn ($query) => $query->whereNull('club_user.membership_status')
+                    ->orWhere('club_user.membership_status', 'active'))->exists();
+    }
+
+    /** A personal reply does not authorize payment or change the club's registration status. */
+    public function acceptNomination(CompetitionRegistration $registration, User $actor): CompetitionRegistration
+    {
+        abort_unless(self::canReplyForSelf($registration->club, $actor), 403);
+        $entries = $registration->rosterEntries()
+            ->where('competition_id', $registration->competition_id)
+            ->where('club_id', $registration->club_id)
+            ->where('user_id', $actor->id)
+            ->lockForUpdate()->get();
+        abort_if($entries->isEmpty(), 403);
+        $this->assertDeadlineOpen($registration->competition);
+        abort_unless(in_array($registration->status, [self::STATUS_NOMINATED, self::STATUS_PENDING_CONFIRMATION], true), 422);
+        foreach ($entries as $entry) {
+            if (! ($entry->metadata['nomination_accepted'] ?? false)) {
+                $entry->update(['metadata' => array_merge($entry->metadata ?? [], ['nomination_accepted' => true])]);
+            }
+        }
+
+        return $registration;
+    }
 
     /** @param array<string, mixed> $data */
     public function nominate(Competition $competition, User $actor, array $data): CompetitionRegistration
@@ -55,19 +85,29 @@ class CompetitionRegistrationWorkflowService
 
     public function markStartFeePaid(CompetitionRegistration $registration, User $actor): CompetitionRegistration
     {
-        $registration->loadMissing('club', 'competition');
+        $registration = CompetitionRegistration::with(['club', 'competition'])->findOrFail($registration->id);
         $this->authorize($registration->club, $actor, ClubPermissions::FINANCE_EDIT);
 
-        $registration->forceFill(['start_fee_paid_at' => now()])->save();
+        if ($registration->start_fee_paid_at !== null) {
+            return $registration->fresh();
+        }
+        $this->assertDeadlineOpen($registration->competition);
+        if ($registration->status !== self::STATUS_PENDING_CONFIRMATION || (int) $registration->start_fee_cents <= 0) {
+            throw ValidationException::withMessages(['start_fee_cents' => 'Für diese Meldung ist kein Startgeld zu buchen.']);
+        }
+
+        CompetitionRegistration::query()->whereKey($registration->id)
+            ->whereNull('start_fee_paid_at')->update(['start_fee_paid_at' => now()]);
 
         return $registration->fresh();
     }
 
     public function checkEligibility(CompetitionRegistration $registration, User $actor): CompetitionRegistration
     {
-        $registration->loadMissing('club', 'competition', 'rosterEntries.user');
+        $registration = CompetitionRegistration::with(['club', 'competition', 'rosterEntries.user'])->findOrFail($registration->id);
         $this->authorize($registration->club, $actor, ClubPermissions::EVENTS_EDIT);
 
+        $this->assertDeadlineOpen($registration->competition);
         $missingLicenses = $registration->rosterEntries
             ->filter(fn ($entry): bool => ! $this->hasValidLicense($entry->user, $registration->competition))
             ->values();
@@ -96,12 +136,18 @@ class CompetitionRegistrationWorkflowService
 
     public function confirm(CompetitionRegistration $registration, User $actor): CompetitionRegistration
     {
-        $registration->loadMissing('club', 'competition', 'rosterEntries.user');
+        $registration = CompetitionRegistration::with(['club', 'competition', 'rosterEntries.user'])->findOrFail($registration->id);
         $this->authorize($registration->club, $actor, ClubPermissions::FINANCE_APPROVE);
         $this->assertDeadlineOpen($registration->competition);
 
         if ($registration->status !== self::STATUS_PENDING_CONFIRMATION) {
             throw ValidationException::withMessages(['status' => 'Die Meldung ist nicht bestaetigungsbereit.']);
+        }
+
+        if ($registration->rosterEntries->isEmpty() || $registration->rosterEntries->contains(
+            fn ($entry): bool => ! $this->hasValidLicense($entry->user, $registration->competition)
+        )) {
+            throw ValidationException::withMessages(['license_status' => 'Bitte die Startberechtigung für den aktuellen Wettkampftermin erneut prüfen.']);
         }
 
         if ((int) $registration->start_fee_cents > 0 && ! $registration->start_fee_paid_at) {
@@ -193,7 +239,10 @@ class CompetitionRegistrationWorkflowService
                 'competition_id' => $registration->competition_id,
                 'competition_registration_id' => $registration->id,
                 'status' => $registration->status,
-                'url' => '/competitions/'.$registration->competition_id,
+                'url' => route('auth.planning.index', [
+                    'club_id' => $registration->club_id,
+                    'competition_id' => $registration->competition_id,
+                ], false),
                 'mobile_url' => 'airmius://competitions/'.$registration->competition_id,
             ], [
                 'dedupe_key' => $type.':'.$registration->id.':'.$registration->status,

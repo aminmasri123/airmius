@@ -70,6 +70,7 @@ class _GuestServer extends AirmiusApiTransport {
 
 class _SavedAddressServer extends AirmiusApiTransport {
   int cartReads = 0;
+  bool unavailable = false;
 
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
@@ -82,7 +83,8 @@ class _SavedAddressServer extends AirmiusApiTransport {
             {
               'id': 1,
               'quantity': 1,
-              'product': {'id': 7, 'title': 'Shirt'},
+              if (unavailable) 'available': false,
+              'product': {'id': 7, 'title': 'Shirt', 'stock_quantity': 1},
             },
           ],
           'summary': {'amount_cents': 2500, 'currency': 'EUR'},
@@ -108,6 +110,44 @@ class _SavedAddressServer extends AirmiusApiTransport {
 }
 
 void main() {
+  testWidgets('unavailable cart row blocks checkout but allows removal', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final server = _SavedAddressServer()..unavailable = true;
+    final services = AirmiusServiceContainer(
+      environment: const AirmiusAppEnvironment(
+        apiBaseUrl: 'https://example.test',
+        enableOfflineQueue: false,
+      ),
+      transport: server,
+      tokenStore: AirmiusMemoryTokenStore(),
+    );
+    addTearDown(services.authState.dispose);
+    await tester.pumpWidget(
+      AirmiusScope(
+        language: AirmiusLanguage.de,
+        setLanguage: (_) {},
+        child: AirmiusServicesScope(
+          container: services,
+          child: const MaterialApp(
+            home: MarketplaceScreen(initialSection: 'cart'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Derzeit nicht verfügbar'), findsOneWidget);
+    expect(find.byTooltip('Artikel entfernen'), findsOneWidget);
+    final button = find.ancestor(
+      of: find.text('Sicher zur Kasse'),
+      matching: find.bySubtype<FilledButton>(),
+    );
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('checkout reloads and restores saved shipping address', (
     tester,
   ) async {
@@ -136,6 +176,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final increase = find.ancestor(
+      of: find.byTooltip('Menge erhöhen'),
+      matching: find.bySubtype<IconButton>(),
+    );
+    expect(tester.widget<IconButton>(increase).onPressed, isNull);
     await tester.tap(find.text('Sicher zur Kasse'));
     await tester.pumpAndSettle();
     expect(server.cartReads, 2);

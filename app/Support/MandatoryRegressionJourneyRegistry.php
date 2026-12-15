@@ -15,12 +15,16 @@ final class MandatoryRegressionJourneyRegistry
                 'tests/Feature/ClubMembershipApplicationFlowTest.php',
             ], ['multi_account', 'push_delivery']),
             'T37-02' => self::journey('Rechnung bis Zahlung', [
+                'tests/Browser/club-invoices-bridge.spec.mjs',
+                'mobile/airmius_mobile/test_qa/invoice_bridge_test.dart',
                 'tests/Feature/NotificationRoutingContractTest.php',
                 'tests/Feature/MemberBillingInvoiceAccessTest.php',
                 'tests/Feature/ClubPartialPaymentTest.php',
                 'tests/Feature/MobileDeepLinkContractTest.php',
             ], ['real_push', 'pdf_rendering']),
             'T37-03' => self::journey('Umgekehrte Plattformen', [
+                'tests/Browser/club-invoices-bridge.spec.mjs',
+                'mobile/airmius_mobile/test_qa/invoice_bridge_test.dart',
                 'tests/Feature/ClubMembershipInvoiceWorkflowTest.php',
                 'tests/Feature/PaymentMvpFlowTest.php',
                 'tests/Feature/MobileClubMembershipParityApiTest.php',
@@ -38,6 +42,8 @@ final class MandatoryRegressionJourneyRegistry
                 'tests/Frontend/clubCalendar.test.mjs',
             ], ['browser_history', 'native_navigation']),
             'T37-07' => self::journey('Mobile Lesbarkeit', [
+                'mobile/airmius_mobile/test/member_invoices_test.dart',
+                'mobile/airmius_mobile/test/club_task_editor_test.dart',
                 'tests/Unit/InputUsabilityPhase35ContractTest.php',
                 'mobile/airmius_mobile/test/widget_test.dart',
             ], ['large_text', 'small_display']),

@@ -15,7 +15,7 @@ class BadgesCenterScreen extends StatefulWidget {
 }
 
 class _BadgesCenterScreenState extends State<BadgesCenterScreen> {
-  Future<List<JsonMap>>? _awardsFuture;
+  Future<AirmiusJson>? _awardsFuture;
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -28,10 +28,7 @@ class _BadgesCenterScreenState extends State<BadgesCenterScreen> {
     _awardsFuture ??= _load();
   }
 
-  Future<List<JsonMap>> _load() async {
-    final response = await _client.badges();
-    return _badgeMaps(response['data']);
-  }
+  Future<AirmiusJson> _load() => _client.badges();
 
   void _reload() {
     setState(() {
@@ -63,7 +60,7 @@ class _BadgesCenterScreenState extends State<BadgesCenterScreen> {
       body: PageFrame(
         title: t('badges.title'),
         subtitle: t('badges.subtitle'),
-        child: FutureBuilder<List<JsonMap>>(
+        child: FutureBuilder<AirmiusJson>(
           future: _awardsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -72,7 +69,10 @@ class _BadgesCenterScreenState extends State<BadgesCenterScreen> {
             if (snapshot.hasError) {
               return _BadgeError(error: snapshot.error, onRetry: _reload);
             }
-            return _BadgeContent(awards: snapshot.data ?? const []);
+            return _BadgeContent(
+              key: ObjectKey(snapshot.data),
+              initial: snapshot.data!,
+            );
           },
         ),
       ),
@@ -80,23 +80,54 @@ class _BadgesCenterScreenState extends State<BadgesCenterScreen> {
   }
 }
 
-class _BadgeContent extends StatelessWidget {
-  const _BadgeContent({required this.awards});
+class _BadgeContent extends StatefulWidget {
+  const _BadgeContent({super.key, required this.initial});
+  final AirmiusJson initial;
 
-  final List<JsonMap> awards;
+  @override
+  State<_BadgeContent> createState() => _BadgeContentState();
+}
+
+class _BadgeContentState extends State<_BadgeContent> {
+  late final awards = _badgeMaps(widget.initial['data']).toList();
+  late final _meta = _badgeMap(widget.initial['meta']);
+  int _page = 1;
+  late int _last = _badgeInt(_meta['last_page']);
+  bool _loading = false;
+  bool _failed = false;
+
+  Future<void> _more() async {
+    if (_loading || _page >= _last) return;
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final services = AirmiusServicesScope.of(context);
+      final result = await services
+          .clientForSession(services.authState.session)
+          .badges(page: _page + 1);
+      if (!mounted) return;
+      final seen = awards.map((item) => item['id']).toSet();
+      final next = _badgeMaps(result['data']);
+      setState(() {
+        awards.addAll(next.where((item) => seen.add(item['id'])));
+        _page++;
+        _last = next.isEmpty
+            ? _page
+            : _badgeInt(_badgeMap(result['meta'])['last_page']);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
-    final xp = awards.fold<int>(
-      0,
-      (sum, award) => sum + _badgeInt(_badgeMap(award['meta'])['xp']),
-    );
-    final actorTypes = awards
-        .map((award) => _badgeText(_badgeMap(award['badge'])['actor_type']))
-        .where((type) => type.isNotEmpty)
-        .toSet()
-        .length;
+    final total = _badgeInt(_meta['total']);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -115,29 +146,9 @@ class _BadgeContent extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: MetricCard(
-                      value: '${awards.length}',
-                      label: t('badges.received'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: MetricCard(
-                      value: '$xp',
-                      label: t('badges.xpAtAwards'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: MetricCard(
-                      value: '$actorTypes',
-                      label: t('badges.areas'),
-                    ),
-                  ),
-                ],
+              Text(
+                "${t('badges.received')} · ${total > awards.length ? '${awards.length}/$total' : awards.length}",
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
           ),
@@ -181,21 +192,35 @@ class _BadgeContent extends StatelessWidget {
                   : constraints.maxWidth >= 480
                   ? 2
                   : 1;
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: awards.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: columns == 1 ? 2.35 : 1.15,
-                ),
-                itemBuilder: (context, index) =>
-                    _AwardCard(award: awards[index]),
+              const gap = 12.0;
+              final width =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final award in awards)
+                    SizedBox(
+                      width: width,
+                      child: _AwardCard(award: award),
+                    ),
+                ],
               );
             },
           ),
+        if (_page < _last) ...[
+          const SizedBox(height: 12),
+          if (_failed) Text(t('badges.loadError')),
+          OutlinedButton(
+            onPressed: _loading ? null : _more,
+            child: _loading
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(),
+                  )
+                : Text(t(_failed ? 'badges.retry' : 'badges.more')),
+          ),
+        ],
       ],
     );
   }
@@ -216,7 +241,7 @@ class _AwardCard extends StatelessWidget {
       badge['description'],
       fallback: t('badges.noDescription'),
     );
-    final actorType = _badgeText(badge['actor_type']);
+    final actorType = _badgeText(award['actor_label'] ?? badge['actor_type']);
     final xp = _badgeInt(meta['xp']);
     return AirmiusPanel(
       onTap: () => _showAward(context, award),
@@ -243,12 +268,16 @@ class _AwardCard extends StatelessWidget {
                   size: 29,
                 ),
               ),
-              const Spacer(),
-              if (xp > 0)
-                StatusPill(
-                  '+$xp XP',
-                  color: Theme.of(context).colorScheme.secondary,
+              if (meta['xp'] != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    "${t('badges.xp')} · $xp",
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
@@ -263,13 +292,11 @@ class _AwardCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Expanded(
-            child: Text(
-              description,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: airmiusMutedColor(context), height: 1.35),
-            ),
+          Text(
+            description,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: airmiusMutedColor(context), height: 1.35),
           ),
           const SizedBox(height: 10),
           Row(
@@ -303,11 +330,11 @@ Future<void> _showAward(BuildContext context, JsonMap award) {
   final badge = _badgeMap(award['badge']);
   final meta = _badgeMap(award['meta']);
   final reason = _badgeText(
-    award['reason'] ?? badge['trigger'],
+    award['reason_label'] ?? award['reason'] ?? badge['trigger'],
     fallback: t('badges.notSpecified'),
   );
   final actorType = _badgeText(
-    badge['actor_type'],
+    award['actor_label'] ?? badge['actor_type'],
     fallback: t('badges.notSpecified'),
   );
   final awardedAt = _badgeDate(award['awarded_at']);
@@ -349,7 +376,7 @@ Future<void> _showAward(BuildContext context, JsonMap award) {
             const SizedBox(height: 20),
             _AwardDetail(label: t('badges.type'), value: actorType),
             _AwardDetail(label: t('badges.reason'), value: reason),
-            if (_badgeInt(meta['xp']) > 0)
+            if (meta['xp'] != null)
               _AwardDetail(
                 label: t('badges.xp'),
                 value: '${_badgeInt(meta['xp'])}',

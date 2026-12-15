@@ -24,7 +24,10 @@ class SportProfileController extends Controller
     public function me(Request $request, SportProfileScoutService $profiles)
     {
         return response()->json([
-            'data' => $profiles->sportCv($request->user(), $request->user()),
+            'data' => [
+                ...$profiles->sportCv($request->user(), $request->user()),
+                'editable_skills' => $profiles->editableSkills($request->user()),
+            ],
         ]);
     }
 
@@ -66,6 +69,7 @@ class SportProfileController extends Controller
             'status' => ['required', Rule::in(['active', 'wants_to_learn', 'coach', 'interested'])],
             'experience_level' => ['required', Rule::in(['beginner', 'intermediate', 'advanced', 'expert', 'elite'])],
             'visibility' => ['required', Rule::in(['private', 'trainer', 'public'])],
+            'change_visibility' => ['sometimes', 'boolean'],
             'metrics' => ['nullable', 'array'],
             'metric_visibility' => ['nullable', 'array'],
             'metric_visibility.*' => ['nullable', Rule::in(['private', 'trainer', 'public'])],

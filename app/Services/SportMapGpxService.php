@@ -36,6 +36,14 @@ class SportMapGpxService
         $parsed = $this->parse($gpx);
         $points = $parsed['route_points'] ?: $parsed['track_points'];
 
+        // Route planning requires a continuous line. Keep discontinuous
+        // tracks intact via the track importer instead of bridging gaps.
+        if (array_filter(array_column($points, 'segment_start'))) {
+            throw ValidationException::withMessages([
+                'gpx' => __('sport_map.import_segments_as_track'),
+            ]);
+        }
+
         if (count($points) < 2) {
             throw ValidationException::withMessages([
                 'gpx' => __('Die GPX-Datei muss mindestens zwei Routen- oder Trackpunkte enthalten.'),
@@ -132,7 +140,11 @@ class SportMapGpxService
             }
             $writer->startElement('trkseg');
 
-            foreach ($points as $point) {
+            foreach ($points as $index => $point) {
+                if ($index > 0 && ! empty($point['segment_start'])) {
+                    $writer->endElement();
+                    $writer->startElement('trkseg');
+                }
                 $this->writePoint($writer, 'trkpt', $point, true);
             }
 
@@ -246,7 +258,7 @@ class SportMapGpxService
     private function pointsFromXml(SimpleXMLElement $xml, string $element, bool $includeTime = false): array
     {
         return collect($xml->xpath("//*[local-name()='{$element}']") ?: [])
-            ->map(function (SimpleXMLElement $node) use ($includeTime) {
+            ->map(function (SimpleXMLElement $node, int $index) use ($includeTime) {
                 $latitude = (string) ($node['lat'] ?? '');
                 $longitude = (string) ($node['lon'] ?? '');
 
@@ -261,6 +273,9 @@ class SportMapGpxService
                     'longitude' => round((float) $longitude, 7),
                 ];
 
+                if ($includeTime && $index > 0 && ! $node->xpath("preceding-sibling::*[local-name()='trkpt'][1]")) {
+                    $point['segment_start'] = true;
+                }
                 $elevation = $this->directChildText($node, 'ele');
                 if ($elevation !== null && is_numeric($elevation)) {
                     $point['elevation_m'] = round((float) $elevation, 1);

@@ -4,6 +4,10 @@ Stand: 2026-10-15
 
 Dieses Dokument ist ein technisches Review-Paket fuer die juristische Freigabe. Es ersetzt keine Rechtsberatung und behauptet keine anwaltliche Finalfreigabe.
 
+## Prüfpunkt vom 15.12.2026 · Ernährungstagebuch in der Auskunft
+
+Die technische [Datenauskunft](PRIVACY_RIGHTS_PROCESS.md) hat eine optionale Ergänzung für das eigene Tagebuch. Dazu gehören persönliche Notizen. Der Abruf speichert keine dauerhafte Auswahl und gibt keine weiteren Konten frei. Die Abmeldung entfernt die App-Vorschau. Heruntergeladene oder kopierte Inhalte verbleiben beim Empfänger. Im Rahmen der Freigabe den Umfang der Standardauskunft und der optionalen Felder, Hinweise zur lokalen Speicherung sowie den Umgang mit Anfragen zu minderjährigen Konten prüfen. [Nachweise](qa/nutrition-server-r37.md).
+
 ## Oeffentliche Rechteseiten
 
 - Impressum: `/impressum`, Route `legal.imprint`, Controller `LegalPageController::imprint`

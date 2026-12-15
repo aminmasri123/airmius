@@ -36,6 +36,7 @@ class SportRouteMetricService
                     'longitude' => round((float) $point['longitude'], 7),
                     'elevation_m' => isset($point['elevation_m']) && $point['elevation_m'] !== '' ? round((float) $point['elevation_m'], 1) : null,
                     'recorded_at' => $point['recorded_at'] ?? null,
+                    'segment_start' => ! empty($point['segment_start']) ? true : null,
                     'accuracy_m' => isset($point['accuracy_m']) && $point['accuracy_m'] !== '' ? round((float) $point['accuracy_m'], 1) : null,
                     'order' => $index + 1,
                 ], fn ($value) => $value !== null && $value !== '');
@@ -70,6 +71,10 @@ class SportRouteMetricService
         $distance = 0.0;
 
         for ($index = 1; $index < count($points); $index++) {
+            if (! empty($points[$index]['segment_start'])) {
+                continue;
+            }
+
             $distance += $this->haversineMeters($points[$index - 1], $points[$index]);
         }
 
@@ -116,6 +121,10 @@ class SportRouteMetricService
         $maxSpeed = null;
 
         for ($index = 1; $index < count($points); $index++) {
+            if (! empty($points[$index]['segment_start'])) {
+                continue;
+            }
+
             $fromTime = $points[$index - 1]['recorded_at'] ?? null;
             $toTime = $points[$index]['recorded_at'] ?? null;
 
@@ -142,6 +151,10 @@ class SportRouteMetricService
         $loss = 0.0;
 
         for ($index = 1; $index < count($points); $index++) {
+            if (! empty($points[$index]['segment_start'])) {
+                continue;
+            }
+
             if (! isset($points[$index - 1]['elevation_m'], $points[$index]['elevation_m'])) {
                 continue;
             }
@@ -177,6 +190,26 @@ class SportRouteMetricService
 
     private function lineString(array $points): array
     {
+        if (array_filter(array_column($points, 'segment_start'))) {
+            $segments = [];
+            $current = [];
+            foreach ($points as $point) {
+                if (! empty($point['segment_start'])) {
+                    if (count($current) >= 2) {
+                        $segments[] = $this->lineString($current)['coordinates'];
+                    }
+                    $current = [];
+                }
+                unset($point['segment_start']);
+                $current[] = $point;
+            }
+            if (count($current) >= 2) {
+                $segments[] = $this->lineString($current)['coordinates'];
+            }
+
+            return ['type' => 'MultiLineString', 'coordinates' => $segments];
+        }
+
         return [
             'type' => 'LineString',
             'coordinates' => collect($points)
@@ -194,6 +227,10 @@ class SportRouteMetricService
         $cues = [];
 
         for ($index = 1; $index < count($points); $index++) {
+            if (! empty($points[$index]['segment_start'])) {
+                continue;
+            }
+
             $from = $points[$index - 1];
             $to = $points[$index];
             $distance = (int) round($this->haversineMeters($from, $to));

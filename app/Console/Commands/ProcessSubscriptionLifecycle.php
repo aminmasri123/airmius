@@ -32,7 +32,8 @@ class ProcessSubscriptionLifecycle extends Command
     public function handle(): int
     {
         $dryRun = (bool) $this->option('dry-run');
-        $today = now()->startOfDay();
+        $now = now();
+        $today = $now->copy()->startOfDay();
         $stats = [
             'invoices' => 0,
             'reminders' => 0,
@@ -41,8 +42,8 @@ class ProcessSubscriptionLifecycle extends Command
             'cancelled' => 0,
         ];
 
-        $stats['cancelled'] += $this->finalizeCancellations(ClubSubscription::class, 'club', $today, $dryRun);
-        $stats['cancelled'] += $this->finalizeCancellations(UserSubscription::class, 'user', $today, $dryRun);
+        $stats['cancelled'] += $this->finalizeCancellations(ClubSubscription::class, $now, $dryRun);
+        $stats['cancelled'] += $this->finalizeCancellations(UserSubscription::class, $now, $dryRun);
 
         $stats['invoices'] += $this->generateInvoices(ClubSubscription::class, 'club', $today, $dryRun);
         $stats['invoices'] += $this->generateInvoices(UserSubscription::class, 'user', $today, $dryRun);
@@ -67,14 +68,14 @@ class ProcessSubscriptionLifecycle extends Command
         return self::SUCCESS;
     }
 
-    private function finalizeCancellations(string $modelClass, string $subscriptionType, Carbon $today, bool $dryRun): int
+    private function finalizeCancellations(string $modelClass, Carbon $now, bool $dryRun): int
     {
         $count = 0;
 
         $modelClass::query()
             ->where('status', 'cancels_at_period_end')
             ->whereNotNull('cancels_at')
-            ->where('cancels_at', '<=', $today)
+            ->where('cancels_at', '<=', $now)
             ->chunkById(100, function ($subscriptions) use (&$count, $dryRun) {
                 foreach ($subscriptions as $subscription) {
                     if ($dryRun) {

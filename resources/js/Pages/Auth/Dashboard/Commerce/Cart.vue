@@ -5,6 +5,8 @@ import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
 import SeoHead from '@/Components/Guest/SeoHead.vue'
 import { useI18n } from 'vue-i18n'
+import { useDraftLeave } from '@/composables/useDraftLeave'
+import checkoutCopy from '@/Components/Commerce/marketplaceCheckoutCopy.json'
 import {
     applyCheckoutValidationErrors,
     checkoutFallback,
@@ -25,6 +27,7 @@ const props = defineProps({
 })
 
 const { t, locale } = useI18n()
+const couponLabels = computed(() => checkoutCopy[locale.value.split('-')[0]] || checkoutCopy.de)
 const localeCode = computed(() => ({ ar: 'ar-EG', fr: 'fr-FR', en: 'en-US', de: 'de-DE' })[locale.value] || 'de-DE')
 const initialAddress = props.profileAddress || props.shippingAddresses[0] || props.checkoutAddress || {}
 const cartCheckoutForm = useForm({
@@ -55,7 +58,19 @@ const localCart = ref({
 const cartAction = ref(null)
 const cartFeedback = ref(null)
 const quoteRefreshing = ref(false)
+const coupon = ref(props.cart?.summary?.coupon_code || '')
+const checkoutBusy = computed(() => checkoutProcessing.value || quoteRefreshing.value || Boolean(cartAction.value))
+const redirecting = ref(false)
+const initialCheckout = cartCheckoutForm.data()
+useDraftLeave(() => !redirecting.value && (
+    coupon.value !== (props.cart?.summary?.coupon_code || '')
+    || Object.keys(initialCheckout).some(key => cartCheckoutForm[key] !== initialCheckout[key])
+), locale)
+const couponChanged = computed(() => coupon.value.trim().toUpperCase() !== (localCart.value.summary?.coupon_code || ''))
+watch(coupon, () => { cartCheckoutForm.accepted_terms = false })
+watch(() => localCart.value.quote_token, () => { cartCheckoutForm.accepted_terms = false })
 const cartItems = computed(() => localCart.value?.items || [])
+const unavailableItems = computed(() => cartItems.value.filter(item => item.available === false))
 const cartItemCount = computed(() => cartItems.value.length)
 const savedAddressOptions = computed(() => props.shippingAddresses || [])
 const sideBannerUrl = computed(() => props.marketplaceVisuals.side_banner || '/images/marketplace/airmius-marketplace-side-banner.png')
@@ -100,7 +115,7 @@ watch(addressChoice, (choice) => {
 })
 
 const refreshQuote = async () => {
-    if (quoteRefreshing.value) return
+    if (quoteRefreshing.value || checkoutProcessing.value) return
 
     quoteRefreshing.value = true
     cartFeedback.value = null
@@ -108,6 +123,7 @@ const refreshQuote = async () => {
         const response = await window.axios.get(route('auth.commerce.cart.index'), {
             headers: { Accept: 'application/json' },
             params: {
+                coupon_code: coupon.value.trim() || undefined,
                 shipping_country: cartCheckoutForm.shipping_country,
                 shipping_state: cartCheckoutForm.shipping_state,
                 shipping_postal_code: cartCheckoutForm.shipping_postal_code,
@@ -120,6 +136,7 @@ const refreshQuote = async () => {
         const nextCart = response.data?.data?.cart
         if (nextCart) {
             localCart.value = nextCart
+            checkoutError.value = ''
         }
     } catch (error) {
         cartFeedback.value = {
@@ -132,15 +149,16 @@ const refreshQuote = async () => {
 }
 
 const updateCartItem = async (item, quantity) => {
-    const stock = Number(item.product?.stock_quantity || 1)
+    const stock = Number(item.product?.stock_quantity ?? Infinity)
     const nextQuantity = Math.min(Math.max(1, Number(quantity || 1)), stock)
-    if (cartAction.value) return
+    if (checkoutBusy.value) return
     cartAction.value = `update:${item.id}`
     cartFeedback.value = null
     try {
         const response = await window.axios.put(route('auth.commerce.cart.items.update', item.id), { quantity: nextQuantity }, { headers: { Accept: 'application/json' } })
         localCart.value = response.data?.data || localCart.value
         cartFeedback.value = { type: 'success', message: response.data?.message }
+        if (coupon.value.trim()) await refreshQuote()
     } catch (error) {
         cartFeedback.value = { type: 'error', message: error.response?.data?.message || Object.values(error.response?.data?.errors || {}).flat().find(Boolean) || t('Menge konnte nicht aktualisiert werden.') }
     } finally {
@@ -149,13 +167,14 @@ const updateCartItem = async (item, quantity) => {
 }
 
 const removeCartItem = async (item) => {
-    if (cartAction.value) return
+    if (checkoutBusy.value) return
     cartAction.value = `remove:${item.id}`
     cartFeedback.value = null
     try {
         const response = await window.axios.delete(route('auth.commerce.cart.items.destroy', item.id), { headers: { Accept: 'application/json' } })
         localCart.value = response.data?.data || localCart.value
         cartFeedback.value = { type: 'success', message: response.data?.message }
+        if (coupon.value.trim() && localCart.value.items?.length) await refreshQuote()
     } catch (error) {
         cartFeedback.value = { type: 'error', message: error.response?.data?.message || t('Artikel konnte nicht entfernt werden.') }
     } finally {
@@ -164,9 +183,10 @@ const removeCartItem = async (item) => {
 }
 
 const checkoutCart = async () => {
-    if (checkoutProcessing.value) return
+    if (checkoutBusy.value || unavailableItems.value.length || couponChanged.value) return
 
     checkoutError.value = ''
+    cartFeedback.value = null
 
     if (!cartCheckoutForm.accepted_terms) {
         checkoutError.value = t('Bitte akzeptiere AGB und Widerrufshinweise, bevor du die Bestellung abschickst.')
@@ -180,23 +200,29 @@ const checkoutCart = async () => {
     try {
         const response = await postIdempotentCheckout(
             route('auth.commerce.cart.checkout'),
-            cartCheckoutForm.data(),
+            { ...cartCheckoutForm.data(), quote_token: localCart.value.quote_token, coupon_code: localCart.value.summary?.coupon_code || undefined },
             checkoutRequestId.value,
         )
         const redirectUrl = checkoutRedirectUrl(response)
 
         if (redirectUrl) {
+            redirecting.value = true
             window.location.assign(redirectUrl)
             return
         }
 
         checkoutError.value = checkoutFallback(locale.value, 'missing_redirect')
-        checkoutRequestId.value = createCheckoutRequestId('commerce-cart')
     } catch (error) {
+        redirecting.value = false
+        const updated = error.response?.data?.cart
+        if (updated?.quote_token && error.response?.data?.errors?.quote_token) {
+            localCart.value = updated
+            cartCheckoutForm.accepted_terms = false
+        }
         checkoutError.value = applyCheckoutValidationErrors(cartCheckoutForm, error)
             || checkoutFallback(locale.value, 'start_failed')
 
-        if (hasKnownCheckoutResponse(error)) {
+        if (hasKnownCheckoutResponse(error) && error.response.status === 422) {
             checkoutRequestId.value = createCheckoutRequestId('commerce-cart')
         }
     } finally {
@@ -290,7 +316,15 @@ const checkoutCart = async () => {
                     </div>
 
                     <div class="divide-y divide-border">
-                        <article v-for="item in cartItems" :key="item.id" class="grid gap-4 p-5 md:grid-cols-[6rem_minmax(0,1fr)_8rem_auto] md:items-center">
+                        <article v-for="item in unavailableItems" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 p-5">
+                            <p role="alert" class="break-words font-bold text-readable-red">
+                                {{ item.product?.title || $t('Produkt') }} × {{ item.quantity }} · {{ $t('recruiting_pipeline.not_available') }}
+                            </p>
+                            <button type="button" class="rounded border border-error/40 px-3 py-2 font-bold text-readable-red" :disabled="checkoutBusy" @click="removeCartItem(item)">
+                                {{ $t('Entfernen') }}
+                            </button>
+                        </article>
+                        <article v-for="item in cartItems.filter(row => row.available !== false)" :key="item.id" class="grid gap-4 p-5 md:grid-cols-[6rem_minmax(0,1fr)_8rem_auto] md:items-center">
                             <Link :href="item.product?.show_url || route('auth.commerce.products.show', item.product?.id)" class="block overflow-hidden rounded border border-border bg-inputBg">
                                 <img v-if="item.product?.image_url" :src="item.product.image_url" :alt="item.product.title" width="192" height="192" loading="lazy" decoding="async" class="aspect-square h-full w-full object-cover">
                                 <div v-else class="flex aspect-square items-center justify-center">
@@ -307,7 +341,7 @@ const checkoutCart = async () => {
                                     {{ item.product?.title }}
                                 </Link>
                                 <p class="mt-1 line-clamp-2 text-sm text-secondary">{{ item.product?.description }}</p>
-                                <p class="mt-2 text-xs font-bold text-readable-emerald">{{ $t('Verfügbar:') }} {{ item.product?.stock_quantity }} {{ $t('Stück') }}</p>
+                                <p v-if="item.product?.stock_quantity != null" class="mt-2 text-xs font-bold text-readable-emerald">{{ $t('Verfügbar:') }} {{ item.product?.stock_quantity }} {{ $t('Stück') }}</p>
                             </div>
 
                             <div>
@@ -316,16 +350,16 @@ const checkoutCart = async () => {
                                     :value="item.quantity"
                                     type="number"
                                     min="1"
-                                    :max="item.product?.stock_quantity || 1"
+                                    :max="item.product?.stock_quantity ?? undefined"
                                     class="mt-1 w-full rounded border-border bg-inputBg text-sm font-black text-primary"
-                                    :disabled="Boolean(cartAction)"
+                                    :disabled="checkoutBusy"
                                     @change="updateCartItem(item, Number($event.target.value || 1))"
                                 >
                             </div>
 
                             <div class="flex items-center justify-between gap-3 md:block md:text-right">
                                 <p class="text-lg font-black text-primary">{{ formatMoney(item.line_total_cents, item.product?.currency || localCart.summary?.currency || 'EUR') }}</p>
-                                <button class="mt-0 rounded border border-error/40 px-3 py-2 text-xs font-bold text-readable-red hover:bg-error/10 disabled:opacity-50 md:mt-3" :disabled="Boolean(cartAction)" :aria-busy="cartAction === `remove:${item.id}`" @click="removeCartItem(item)">
+                                <button class="mt-0 rounded border border-error/40 px-3 py-2 text-xs font-bold text-readable-red hover:bg-error/10 disabled:opacity-50 md:mt-3" :disabled="checkoutBusy" :aria-busy="cartAction === `remove:${item.id}`" @click="removeCartItem(item)">
                                     {{ cartAction === `remove:${item.id}` ? $t('Wird entfernt...') : $t("Entfernen") }}
                                 </button>
                             </div>
@@ -334,8 +368,22 @@ const checkoutCart = async () => {
                 </div>
 
                 <form class="h-fit rounded bg-card p-5 shadow-sm" @submit.prevent="checkoutCart">
+                    <fieldset class="min-w-0" :disabled="checkoutBusy" :aria-busy="checkoutBusy">
                     <h2 class="text-lg font-black text-primary">{{ $t("Bestellung") }}</h2>
+                    <label class="mt-4 block text-sm font-semibold text-primary" for="market-coupon">{{ couponLabels.coupon }}</label>
+                    <div class="mt-1 flex flex-wrap gap-2">
+                        <input id="market-coupon" v-model="coupon" maxlength="80" autocomplete="off"
+                            class="min-w-0 flex-1 rounded border-border bg-inputBg text-sm text-primary"
+                            :disabled="checkoutProcessing || quoteRefreshing || Boolean(cartAction)" @keydown.enter.prevent="refreshQuote">
+                        <button type="button" class="rounded border border-border px-3 py-2 text-sm text-primary"
+                            :disabled="checkoutProcessing || quoteRefreshing || Boolean(cartAction)" @click="refreshQuote">{{ couponLabels.apply }}</button>
+                    </div>
+                    <p v-if="couponChanged" class="mt-1 text-sm text-secondary">{{ couponLabels.review }}</p>
                     <div class="mt-4 space-y-3 rounded border border-border bg-bg p-4 text-sm">
+                        <div v-if="localCart.summary?.discount_cents" class="flex flex-wrap justify-between gap-2 text-readable-emerald">
+                            <span>{{ couponLabels.discount }} · {{ localCart.summary.coupon_code }}</span>
+                            <span>{{ formatMoney(localCart.summary.discount_cents, localCart.summary.currency) }}</span>
+                        </div>
                         <div class="flex justify-between gap-4 text-secondary">
                             <span>{{ $t("Warenwert") }}</span>
                             <span class="font-bold text-primary">{{ formatMoney(localCart.summary?.item_gross_cents, localCart.summary?.currency) }}</span>
@@ -422,13 +470,14 @@ const checkoutCart = async () => {
                     <p v-if="cartFeedback" class="mt-2 rounded border px-3 py-2 text-sm font-semibold" :class="cartFeedback.type === 'success' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-error/30 bg-error/10 text-readable-red'" role="status" aria-live="polite">
                         {{ cartFeedback.message }}
                     </p>
-                    <p v-else-if="checkoutError" class="mt-2 rounded border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red">
+                    <p v-else-if="checkoutError" role="alert" class="mt-2 rounded border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red">
                         {{ checkoutError }}
                     </p>
 
-                    <button class="mt-5 w-full rounded bg-buttonPrimary px-4 py-3 text-sm font-black text-buttonTextPrimary disabled:opacity-50" :disabled="checkoutProcessing || quoteRefreshing">
+                    <button class="mt-5 w-full rounded bg-buttonPrimary px-4 py-3 text-sm font-black text-buttonTextPrimary disabled:opacity-50" :disabled="checkoutProcessing || quoteRefreshing || Boolean(cartAction) || couponChanged || unavailableItems.length > 0">
                         {{ checkoutProcessing ? $t('Checkout wird gestartet...') : $t('Jetzt kaufen') }}
                     </button>
+                    </fieldset>
                 </form>
             </section>
 

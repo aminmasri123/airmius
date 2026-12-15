@@ -17,6 +17,7 @@ use App\Http\Controllers\SubscriptionCheckoutController;
 use App\Http\Controllers\TwoFactorEmailCodeController;
 use App\Http\Controllers\Webhooks\PostmarkMailWebhookController;
 use App\Http\Middleware\EnsureIdempotentApiRequest;
+use App\Support\WebHistoryContext;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
@@ -27,7 +28,8 @@ use Inertia\Inertia;
 Route::get('/website-projects/{websiteRequest}/attachments/{attachment}', [\App\Http\Controllers\Api\V1\WebsiteProjectController::class, 'attachment'])
     ->middleware('throttle:60,1')->name('website-project.attachment');
 
-Route::get('/session-status', fn () => response()->noContent()
+Route::get('/session-status', fn (Request $request) => response()->noContent()
+    ->header('X-Airmius-History-Context', WebHistoryContext::for($request))
     ->header('Cache-Control', 'no-store, private'))
     ->middleware(['auth', config('jetstream.auth_session', \Laravel\Jetstream\Http\Middleware\AuthenticateSession::class)])
     ->name('session.status');
@@ -37,13 +39,28 @@ Route::get('/account/confirm-email-change/{token}', function (Request $request, 
     $key = 'email-change:'.$user->id;
     $change = \Illuminate\Support\Facades\Cache::get($key);
     abort_unless($change && hash_equals($change['token_hash'], hash('sha256', $token)), 410);
-    abort_if(\App\Models\User::where('email', $change['next'])->whereKeyNot($user->id)->exists(), 409);
-    $updated = \App\Models\User::whereKey($user->id)->where('email', $change['previous'])
-        ->update(['email' => $change['next'], 'email_verified_at' => now()]);
-    abort_unless($updated, 410);
+    \Illuminate\Support\Facades\DB::transaction(function () use ($user, $change) {
+        $current = \App\Models\User::whereKey($user->id)->where('email', $change['previous'])->lockForUpdate()->first();
+        abort_unless($current, 410);
+        abort_if(
+            \App\Support\MinorSafety::isUnderConsentAge($current) && filled($current->guardian_email)
+            && mb_strtolower(trim($current->guardian_email)) === mb_strtolower(trim($change['next'])),
+            409
+        );
+        abort_if(\App\Models\User::where('email', $change['next'])->whereKeyNot($current->id)->exists(), 409);
+        $updated = \App\Models\User::whereKey($current->id)->where('email', $change['previous'])
+            ->update(['email' => $change['next'], 'email_verified_at' => now()]);
+        abort_unless($updated, 410);
+    });
     \Illuminate\Support\Facades\Cache::forget($key);
     return redirect()->route('profile.show');
 })->middleware(['auth', 'signed', 'throttle:10,1'])->name('account.email-change.confirm');
+
+Route::get('/profile-photos/{user}/{version}/{size}', \App\Http\Controllers\ProfilePhotoController::class)
+    ->whereNumber('user')
+    ->where('version', '[a-f0-9]{32}')
+    ->where('size', 'avatar|thumb')
+    ->name('profile.photo');
 
 Route::get('/country-catalog', [CountryCatalogController::class, 'index'])->name('country-catalog.index');
 Route::post('/country-catalog', [CountryCatalogController::class, 'store'])->middleware(['auth', 'throttle:20,1'])->name('country-catalog.store');

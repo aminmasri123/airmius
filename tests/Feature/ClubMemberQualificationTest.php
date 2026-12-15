@@ -77,6 +77,26 @@ class ClubMemberQualificationTest extends TestCase
         $this->assertSame('missing', $audit->data['proof_status']);
     }
 
+    public function test_expiration_includes_the_last_day_and_an_edit_cannot_reassign_a_record(): void
+    {
+        $this->travelTo('2026-12-14 18:30:00');
+        [$owner, $club, $member] = $this->clubWithMember();
+        $second = User::factory()->create();
+        $club->users()->attach($second, ['role' => 'member', 'membership_status' => 'active']);
+        Sanctum::actingAs($owner);
+        $path = "/api/v1/clubs/{$club->id}/member-qualifications";
+        $fields = [
+            'user_id' => $member->id, 'title' => 'Testlizenz', 'type' => 'qualification',
+            'valid_until' => '2026-12-14', 'proof_status' => 'not_required', 'visibility' => 'membership_admins',
+        ];
+        $id = $this->postJson($path, $fields)->assertCreated()->assertJsonPath('data.is_expired', false)->json('data.id');
+        $this->putJson("$path/$id", ['user_id' => $second->id] + $fields)->assertUnprocessable();
+        $this->travelTo('2026-12-15 00:01:00');
+        $this->getJson("$path?user_id={$member->id}")->assertOk()
+            ->assertJsonPath('data.qualifications.0.is_expired', true);
+        $this->getJson("$path?user_id={$second->id}")->assertJsonCount(0, 'data.qualifications');
+    }
+
     public function test_club_boundaries_are_enforced_for_members_external_members_and_records(): void
     {
         [$owner, $club, $member] = $this->clubWithMember();

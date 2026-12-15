@@ -9,6 +9,7 @@ class AirmiusInlineVideo extends StatefulWidget {
   const AirmiusInlineVideo({
     super.key,
     required this.url,
+    this.httpHeaders = const {},
     this.thumbnailUrl,
     this.height,
     this.borderRadius = 18,
@@ -20,6 +21,7 @@ class AirmiusInlineVideo extends StatefulWidget {
   });
 
   final String url;
+  final Map<String, String> httpHeaders;
   final String? thumbnailUrl;
   final double? height;
   final double borderRadius;
@@ -49,7 +51,10 @@ class _AirmiusInlineVideoState extends State<AirmiusInlineVideo> {
       _failed = true;
       return;
     }
-    final controller = VideoPlayerController.networkUrl(uri);
+    final controller = VideoPlayerController.networkUrl(
+      uri,
+      httpHeaders: widget.httpHeaders,
+    );
     _controller = controller;
     controller.addListener(_handleVideoTick);
     controller

@@ -12,6 +12,8 @@ return [
         'erased' => 'Bewerbung und Kontaktdaten wurden gelöscht.',
     ],
     'validation' => [
+        'withdrawal_closed' => 'Die Bewerbung wurde bereits abgeschlossen und kann nicht mehr zurückgezogen werden.',
+        'already_applied' => 'Du hast dich bereits beworben.',
         'profile_login_required' => 'Melde dich an, um Profildaten für diese Bewerbung freizugeben.',
         'profile_consent_required' => 'Bestätige die zweckgebundene Profilfreigabe.',
         'invalid_transition' => 'Dieser Statuswechsel ist im Recruiting-Ablauf nicht zulässig.',

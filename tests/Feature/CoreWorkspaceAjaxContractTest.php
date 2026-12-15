@@ -163,14 +163,14 @@ class CoreWorkspaceAjaxContractTest extends TestCase
         $this->assertStringNotContainsString("notificationOpen.value = !notificationOpen.value\n    markAllNotificationsAsRead()", $layout);
         $this->assertStringContainsString("t('notifications.mark_all_read')", $layout);
         $this->assertStringContainsString("route('auth.notifications.read-all')", $layout);
-        $this->assertStringContainsString('@click.prevent="notification.data?.url ? openNotification(notification)', $layout);
-        $this->assertStringContainsString('onFinish: () => router.visit(target)', $layout);
+        $this->assertStringContainsString('@click.prevent="notification.data?.action_url || notification.data?.url ? openNotification(notification) : markAsRead(notification)"', $layout);
+        $this->assertStringContainsString('onSuccess: () => { if (isCurrent()) router.visit(target) }', $layout);
         $this->assertStringContainsString("tx('notifications.mark_all_read')", $center);
         $this->assertStringContainsString("only: ['notifications', 'notificationCenter', 'auth']", $center);
         $this->assertStringContainsString('@click.prevent="openNotification(notification)"', $center);
-        $this->assertStringContainsString('onFinish: () => router.visit(target)', $center);
+        $this->assertStringContainsString('onSuccess: () => { if (isCurrent()) router.visit(target) }', $center);
         $this->assertStringContainsString('repositories.notifications.markAllAsRead()', $mobile);
-        $this->assertStringContainsString('repositories.notifications.markAsRead(widget.item.id)', $mobile);
+        $this->assertStringContainsString('repositories.notifications.markAsRead(notification.id)', $mobile);
         $this->assertStringContainsString('AirmiusDeepLinkNavigator.open(context, notification.actionUrl!)', $mobile);
     }
 

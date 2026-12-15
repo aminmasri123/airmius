@@ -86,6 +86,58 @@ class ClubInvoiceLedgerRegressionTest extends TestCase
         });
     }
 
+    public function test_create_paid_invoice_records_one_full_booking_for_members_and_external_people(): void
+    {
+        $external = ClubExternalMember::create(['club_id' => $this->club->id, 'name' => 'External', 'email' => 'initial@airmius.test', 'membership_status' => 'active']);
+        $this->record();
+        $this->cancel();
+        $base = "/api/v1/clubs/{$this->club->id}";
+        foreach (["members/{$this->member->id}", "external-members/{$external->id}"] as $path) {
+            $input = [
+                'title' => 'Laufgruppe', 'amount' => '31.50', 'due_date' => today()->toDateString(),
+                'billing_period_start' => '2026-03-01', 'billing_period_end' => '2026-03-31',
+                'mark_paid' => true, 'payment_method' => 'bank_transfer', 'paid_at' => today()->subDay()->toDateString(),
+                'payment_reference' => 'M-42', 'payment_notes' => 'Bereits eingegangen', 'compact_response' => true,
+            ];
+            $response = $this->postJson("$base/$path/invoices", $input)->assertCreated()
+                ->assertJsonPath('data.invoice.status', 'paid');
+            $invoice = Invoice::findOrFail($response->json('data.invoice.id'));
+            $this->assertSame(0, $invoice->outstandingCents());
+            $payment = Payment::where('invoice_id', $invoice->id)->sole();
+            $this->assertSame('bank_transfer', $payment->method);
+            $this->assertSame($input['paid_at'], $payment->paid_at->toDateString());
+            $this->assertSame('M-42', $payment->reference);
+            $this->assertSame('Bereits eingegangen', $payment->notes);
+            $this->assertSame('31.50', (string) $payment->amount);
+            $this->assertDatabaseHas('payment_booking_receipts', ['invoice_id' => $invoice->id, 'claim_status_after' => 'paid']);
+            $this->postJson("$base/$path/invoices", $input)->assertUnprocessable();
+            $this->assertSame(1, Payment::where('invoice_id', $invoice->id)->count());
+        }
+        // Explicitly received money must not consume the member's existing credit.
+        $this->postJson("$base/members/{$this->member->id}/invoices", [
+            'title' => 'Sonstiger Beitrag', 'amount' => 100, 'due_date' => today()->addDays(3)->toDateString(),
+        ])->assertCreated()->assertJsonPath('data.invoices.0.outstanding_amount', '80.00');
+    }
+
+    public function test_invalid_initial_payment_never_leaves_an_open_invoice(): void
+    {
+        $url = "/api/v1/clubs/{$this->club->id}/members/{$this->member->id}/invoices";
+        $payload = [
+            'title' => 'März', 'amount' => 20, 'due_date' => today()->toDateString(),
+            'mark_paid' => true, 'payment_method' => 'cash', 'paid_at' => today()->toDateString(),
+        ];
+        foreach ([
+            ['paid_at' => today()->addDay()->toDateString()], ['paid_at' => null],
+            ['waived' => true], ['payment_method' => 'unknown'], ['payment_method' => null],
+        ] as $invalid) {
+            $this->postJson($url, $invalid + $payload)->assertUnprocessable()->assertJsonValidationErrors(array_keys($invalid));
+        }
+        Sanctum::actingAs($this->member);
+        $this->postJson($url, $payload)->assertForbidden();
+        $this->assertDatabaseCount('invoices', 1);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_paid_status_requires_a_real_payment_in_api_and_web(): void
     {
         $this->putJson($this->statusUrl(), ['status' => 'paid'])->assertUnprocessable();

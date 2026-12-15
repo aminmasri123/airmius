@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('challenge feedback never exposes technical response bodies', () {
     for (final language in AirmiusLanguage.values) {
-      for (final status in [401, 403, 404, 422, 429, 500, 599]) {
+      for (final status in [401, 403, 404, 409, 422, 429, 500, 599]) {
         final message = challengeErrorMessage(
           AirmiusApiException(
             statusCode: status,

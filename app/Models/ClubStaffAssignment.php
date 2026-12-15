@@ -82,6 +82,25 @@ class ClubStaffAssignment extends Model
         return $this->belongsTo(User::class, 'substitute_user_id');
     }
 
+    public function latestAcceptedChange()
+    {
+        return $this->hasOne(ClubStaffChangeRequest::class, 'assignment_id')
+            ->ofMany(['id' => 'max'], fn ($query) => $query->where('status', 'accepted'));
+    }
+
+    public function servingUserId(): ?int
+    {
+        // A swap keeps the previous holder in substitute_user_id for reference.
+        if ($this->user_id && $this->substitute_user_id
+            && $this->latestAcceptedChange?->type === 'substitute'
+            && (int) $this->latestAcceptedChange->target_user_id === (int) $this->substitute_user_id
+            && (int) $this->latestAcceptedChange->club_id === (int) $this->club_id) {
+            return (int) $this->substitute_user_id;
+        }
+
+        return $this->user_id;
+    }
+
     public function assignedBy()
     {
         return $this->belongsTo(User::class, 'assigned_by');

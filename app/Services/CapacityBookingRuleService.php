@@ -50,11 +50,13 @@ final class CapacityBookingRuleService
             throw ValidationException::withMessages(['status' => __('server.events.response_deadline_expired')]);
         }
 
+        if (in_array($requestedStatus, ['yes', 'waitlist'], true)) {
+            $this->assertTrainingAvailability($event, $user);
+        }
+
         if ($requestedStatus !== 'yes') {
             return [$requestedStatus, null, null, null];
         }
-
-        $this->assertTrainingAvailability($event, $user);
 
         if (! $event->max_participants || $existing?->status === 'yes') {
             return [$requestedStatus, null, null, null];

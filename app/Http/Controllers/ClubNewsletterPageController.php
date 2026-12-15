@@ -80,6 +80,7 @@ class ClubNewsletterPageController extends Controller
             'subscribers' => $this->newsletters->subscribers($club),
             'counts' => [
                 'confirmed' => (int) ($counts['confirmed'] ?? 0),
+                'deliverable' => $this->newsletters->deliverableSubscriptions($club)->count(),
                 'pending' => (int) ($counts['pending'] ?? 0),
                 'unsubscribed' => (int) ($counts['unsubscribed'] ?? 0),
             ],

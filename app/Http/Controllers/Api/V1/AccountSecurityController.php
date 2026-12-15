@@ -74,6 +74,7 @@ class AccountSecurityController extends Controller
 
         return response()->json([
             'data' => $request->user()->tokens()
+                ->whereJsonContains('abilities', '*')
                 ->latest('last_used_at')
                 ->latest('created_at')
                 ->get()
@@ -91,7 +92,7 @@ class AccountSecurityController extends Controller
 
     public function destroySession(Request $request, int $token)
     {
-        $accessToken = $request->user()->tokens()->findOrFail($token);
+        $accessToken = $request->user()->tokens()->whereJsonContains('abilities', '*')->findOrFail($token);
         $isCurrent = $accessToken->is($request->user()->currentAccessToken());
         $accessToken->delete();
 
@@ -108,6 +109,7 @@ class AccountSecurityController extends Controller
         $currentTokenId = $request->user()->currentAccessToken()?->getKey();
 
         $deleted = $request->user()->tokens()
+            ->whereJsonContains('abilities', '*')
             ->when($currentTokenId, fn ($query) => $query->whereKeyNot($currentTokenId))
             ->delete();
 

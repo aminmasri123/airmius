@@ -12,6 +12,10 @@ class FeedChatSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment('local', 'testing')) {
+            return;
+        }
+
         $clubs = Club::query()->with('users')->get();
 
         foreach ($clubs as $club) {

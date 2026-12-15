@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ClubFundingPrograms from './ClubFundingPrograms.vue'
 import Modal from '@/Components/Modal.vue'
 import translations from '@/i18n/clubFinanceWorkspaceLocalization.json'
 import { decimalToMinorUnits } from '@/utils/localizedNumber.js'
@@ -12,7 +13,7 @@ const c = key => translations[(locale.value || 'de').split('-')[0]]?.[key] || ke
 const data = ref({ teams: [], departments: [], projects: [], cost_centers: [], periods: [], accounts: [] })
 const budgets = ref([])
 const orders = ref([])
-const allowedInitialViews = ['budgets', 'accounts', 'orders', 'assignments', 'closing']
+const allowedInitialViews = ['budgets', 'accounts', 'orders', 'assignments', 'closing', 'funding']
 const view = ref(props.accountsOnly ? 'accounts' : (allowedInitialViews.includes(props.initialView) ? props.initialView : 'budgets'))
 const activeAccounts = computed(() => data.value.accounts.filter(a => a.is_active !== false))
 const manageableTeams = computed(() => data.value.teams.filter(t => (data.value.manageable_team_ids || []).includes(t.id)))
@@ -22,8 +23,9 @@ const workspaceTabs = computed(() => [
     { id: 'budgets', name: 'Budgets' },
     { id: 'accounts', name: 'Kassen & Konten' },
     { id: 'orders', name: 'Beschaffungen' },
-    ...(data.value.can_view_club ? [{ id: 'assignments', name: 'Zuordnungen' }, { id: 'closing', name: 'Jahresabschluss' }] : []),
+    ...(data.value.can_view_club ? [{ id: 'assignments', name: 'Zuordnungen' }, { id: 'closing', name: 'Jahresabschluss' }, { id: 'funding', name: 'Fördermittel' }] : []),
 ])
+const report = ref(null)
 const periodId = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -39,6 +41,20 @@ const title = computed(() => ({ budget: 'Budget', account: 'Kasse / Bankkonto', 
 const teamName = id => data.value.teams.find(t => t.id === id)?.name || c('Verein')
 const api = path => `/api/v1/clubs/${props.clubId}/${path}`
 const failure = e => Object.values(e.response?.data?.errors || {}).flat().join(' ') || e.response?.data?.message || c('Die Aktion konnte nicht abgeschlossen werden.')
+
+async function showReport(period) {
+    const current = generation
+    busy.value = true
+    error.value = ''
+    try {
+        const response = await window.axios.get(api('year-periods/report'), { params: { type: 'business', period_id: period.id } })
+        if (current === generation && view.value === 'closing') report.value = response.data.data
+    } catch (e) {
+        if (current === generation) error.value = failure(e)
+    } finally {
+        if (current === generation) busy.value = false
+    }
+}
 
 async function load() {
     const current = ++generation
@@ -63,6 +79,7 @@ async function load() {
         ])
         if (current !== generation) return
         data.value = metadata.data.data
+        if (!workspaceTabs.value.some(tab => tab.id === view.value)) view.value = 'budgets'
         budgets.value = results[0].data.data.budgets
         orders.value = results[1].data.data.procurement_requests
         emit('options', { ...data.value, budgets: budgets.value })
@@ -75,6 +92,7 @@ async function load() {
 
 watch(() => props.clubId, () => {
     modal.value = ''
+    report.value = null
     periodId.value = ''
     data.value = { teams: [], departments: [], projects: [], cost_centers: [], periods: [], accounts: [] }
     budgets.value = []
@@ -165,7 +183,7 @@ defineExpose({ refresh: load })
     <section v-if="data.available" class="min-w-0 border-y border-border py-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-lg font-semibold text-primary">{{ c(accountsOnly ? 'Kassen & Konten' : 'Budgets & Teamkassen') }}</h2>
-            <button type="button" :disabled="busy" :title="c('Aktualisieren')" :aria-label="c('Aktualisieren')" class="p-2 text-secondary disabled:opacity-50" @click="load"><i class="las la-sync text-xl"></i></button>
+            <button type="button" :disabled="busy" :title="c('Aktualisieren')" :aria-label="c('Aktualisieren')" class="p-2 text-secondary disabled:opacity-50" @click="load"><i aria-hidden="true" class="las la-sync text-xl"></i></button>
         </div>
         <div v-if="!accountsOnly" class="mt-3 flex flex-wrap items-center gap-2 border-b border-border">
             <button v-for="tab in workspaceTabs" :key="tab.id" type="button" :class="view === tab.id ? 'border-air-blue text-readable-accent' : 'border-transparent text-secondary'" class="border-b-2 px-3 py-2 text-sm font-semibold" @click="view = tab.id">{{ c(tab.name) }}</button>
@@ -174,24 +192,24 @@ defineExpose({ refresh: load })
         <div v-if="view === 'budgets'" class="mt-4">
             <div class="flex flex-wrap items-center gap-3">
                 <select v-model="periodId" :aria-label="c('Geschäftsjahr')" class="rounded-lg border-border bg-inputBg text-sm text-primary"><option value="">{{ c("Alle Geschäftsjahre") }}</option><option v-for="p in data.periods" :key="p.id" :value="p.id">{{ p.name }}</option></select>
-                <button v-if="data.can_manage_club" :disabled="busy" type="button" class="text-sm font-semibold text-readable-accent" @click="open('budget')"><i class="las la-plus"></i> {{ c("Budget anlegen") }}</button>
+                <button v-if="data.can_manage_club" :disabled="busy" type="button" class="text-sm font-semibold text-readable-accent" @click="open('budget')"><i aria-hidden="true" class="las la-plus"></i> {{ c("Budget anlegen") }}</button>
             </div>
             <div class="mt-3 overflow-x-auto">
                 <table class="w-full whitespace-nowrap text-left text-sm">
                     <thead class="text-xs text-secondary"><tr><th class="p-2">{{ c("Budget / Bereich") }}</th><th class="p-2">{{ c("Status") }}</th><th class="p-2 text-right">{{ c("Ausgabenplan") }}</th><th class="p-2 text-right">{{ c("Ausgegeben") }}</th><th class="p-2 text-right">{{ c("Reserviert") }}</th><th class="p-2 text-right">{{ c("Frei") }}</th><th class="p-2 text-right">{{ c("Einnahmen") }}</th><th class="p-2 text-right">{{ c("Offene Forderungen") }}</th><th class="p-2">{{ c("Aktionen") }}</th></tr></thead>
-                    <tbody class="divide-y divide-border"><tr v-for="b in filteredBudgets" :key="b.id"><td class="p-2"><span class="font-semibold text-primary">{{ b.name }}</span><span class="block text-xs text-secondary">{{ b.team_name || b.department_name || b.project_name || c('Verein') }} · {{ b.year_period?.name }} · V{{ b.version }}</span></td><td class="p-2 text-secondary">{{ c(labels[b.approval_status]) }}</td><td class="p-2 text-right">{{ money(b.planned_expense_cents) }}</td><td class="p-2 text-right">{{ money(b.financial_report.actual_expense_cents) }}</td><td class="p-2 text-right">{{ money(b.financial_report.reserved_expense_cents) }}</td><td class="p-2 text-right font-semibold" :class="b.financial_report.remaining_budget_cents < 0 ? 'text-readable-red' : 'text-readable-emerald'">{{ money(b.financial_report.remaining_budget_cents) }}</td><td class="p-2 text-right">{{ money(b.financial_report.actual_income_cents) }}</td><td class="p-2 text-right">{{ money(b.financial_report.open_receivables_cents) }}</td><td class="p-2"><div class="flex gap-2"><button v-if="data.can_manage && (!['approved', 'archived'].includes(b.approval_status) || data.can_approve)" :disabled="busy" :title="c('Budget bearbeiten')" :aria-label="c('Budget bearbeiten')" @click="open('budget', b)"><i class="las la-pen text-lg"></i></button><button v-if="data.can_approve && b.approval_status === 'submitted'" :disabled="busy" :title="c('Genehmigen')" :aria-label="c('Genehmigen')" @click="action('put', `budgets/${b.id}/approval`, { approval_status: 'approved' })"><i class="las la-check text-lg text-readable-emerald"></i></button><button v-if="data.can_approve && b.approval_status === 'submitted'" :disabled="busy" :title="c('Ablehnen')" :aria-label="c('Ablehnen')" @click="action('put', `budgets/${b.id}/approval`, { approval_status: 'rejected' })"><i class="las la-times text-lg text-readable-red"></i></button></div></td></tr></tbody>
+                    <tbody class="divide-y divide-border"><tr v-for="b in filteredBudgets" :key="b.id"><td class="p-2"><span class="font-semibold text-primary">{{ b.name }}</span><span class="block text-xs text-secondary">{{ b.team_name || b.department_name || b.project_name || c('Verein') }} · {{ b.year_period?.name }} · V{{ b.version }}</span></td><td class="p-2 text-secondary">{{ c(labels[b.approval_status]) }}</td><td class="p-2 text-right">{{ money(b.planned_expense_cents) }}</td><td class="p-2 text-right">{{ money(b.financial_report.actual_expense_cents) }}</td><td class="p-2 text-right">{{ money(b.financial_report.reserved_expense_cents) }}</td><td class="p-2 text-right font-semibold" :class="b.financial_report.remaining_budget_cents < 0 ? 'text-readable-red' : 'text-readable-emerald'">{{ money(b.financial_report.remaining_budget_cents) }}</td><td class="p-2 text-right">{{ money(b.financial_report.actual_income_cents) }}</td><td class="p-2 text-right">{{ money(b.financial_report.open_receivables_cents) }}</td><td class="p-2"><div class="flex gap-2"><button v-if="data.can_manage && (!['approved', 'archived'].includes(b.approval_status) || data.can_approve)" :disabled="busy" :title="c('Budget bearbeiten')" :aria-label="c('Budget bearbeiten')" @click="open('budget', b)"><i aria-hidden="true" class="las la-pen text-lg"></i></button><button v-if="data.can_approve && b.approval_status === 'submitted'" :disabled="busy" :title="c('Genehmigen')" :aria-label="c('Genehmigen')" @click="action('put', `budgets/${b.id}/approval`, { approval_status: 'approved' })"><i aria-hidden="true" class="las la-check text-lg text-readable-emerald"></i></button><button v-if="data.can_approve && b.approval_status === 'submitted'" :disabled="busy" :title="c('Ablehnen')" :aria-label="c('Ablehnen')" @click="action('put', `budgets/${b.id}/approval`, { approval_status: 'rejected' })"><i aria-hidden="true" class="las la-times text-lg text-readable-red"></i></button></div></td></tr></tbody>
                 </table>
             </div>
             <p v-if="!filteredBudgets.length && !busy" class="mt-3 text-sm text-secondary">{{ c("Keine Budgets vorhanden.") }}</p>
         </div>
         <div v-if="view === 'accounts'" class="mt-4">
-            <div v-if="data.can_manage" class="flex flex-wrap gap-4"><button :disabled="busy" type="button" class="text-sm font-semibold text-readable-accent" @click="open('account')"><i class="las la-plus"></i> {{ c("Kasse / Konto anlegen") }}</button><button :disabled="busy || manageableAccounts.length < 2" type="button" class="text-sm font-semibold text-readable-accent disabled:opacity-50" @click="open('transfer')"><i class="las la-exchange-alt"></i> {{ c("Transfer") }}</button></div>
-            <div class="overflow-x-auto"><table class="mt-3 w-full text-left text-sm"><thead class="text-xs text-secondary"><tr><th class="p-2">{{ c("Kasse / Konto") }}</th><th class="p-2">{{ c("Bereich") }}</th><th class="p-2">{{ c("Art") }}</th><th class="p-2 text-right">{{ c("Bestand") }}</th><th class="p-2">{{ c('Aktionen') }}</th></tr></thead><tbody class="divide-y divide-border"><tr v-for="a in data.accounts" :key="a.id"><td class="p-2 font-semibold text-primary">{{ a.name }}<span v-if="a.is_active === false" class="block text-xs text-secondary">{{ c('Archiviert') }}</span><span v-if="a.iban" class="block break-all text-xs text-secondary">{{ a.bank_name }} · {{ a.iban }}</span></td><td class="p-2 text-secondary">{{ teamName(a.team_id) }}</td><td class="p-2 text-secondary">{{ a.type === 'cash' ? c('Bar') : c('Bank') }}</td><td class="p-2 text-right font-semibold">{{ money(a.balance_cents) }}</td><td class="p-2"><button v-if="canManageTeam(a.team_id)" type="button" :disabled="busy" :title="c('Bearbeiten')" :aria-label="c('Bearbeiten')" @click="open('account', a)"><i class="las la-pen text-lg"></i></button></td></tr></tbody></table></div>
+            <div v-if="data.can_manage" class="flex flex-wrap gap-4"><button :disabled="busy" type="button" class="text-sm font-semibold text-readable-accent" @click="open('account')"><i aria-hidden="true" class="las la-plus"></i> {{ c("Kasse / Konto anlegen") }}</button><button :disabled="busy || manageableAccounts.length < 2" type="button" class="text-sm font-semibold text-readable-accent disabled:opacity-50" @click="open('transfer')"><i aria-hidden="true" class="las la-exchange-alt"></i> {{ c("Transfer") }}</button></div>
+            <div class="overflow-x-auto"><table class="mt-3 w-full text-left text-sm"><thead class="text-xs text-secondary"><tr><th class="p-2">{{ c("Kasse / Konto") }}</th><th class="p-2">{{ c("Bereich") }}</th><th class="p-2">{{ c("Art") }}</th><th class="p-2 text-right">{{ c("Bestand") }}</th><th class="p-2">{{ c('Aktionen') }}</th></tr></thead><tbody class="divide-y divide-border"><tr v-for="a in data.accounts" :key="a.id"><td class="p-2 font-semibold text-primary">{{ a.name }}<span v-if="a.is_active === false" class="block text-xs text-secondary">{{ c('Archiviert') }}</span><span v-if="a.iban" class="block break-all text-xs text-secondary">{{ a.bank_name }} · {{ a.iban }}</span></td><td class="p-2 text-secondary">{{ teamName(a.team_id) }}</td><td class="p-2 text-secondary">{{ a.type === 'cash' ? c('Bar') : c('Bank') }}</td><td class="p-2 text-right font-semibold">{{ money(a.balance_cents) }}</td><td class="p-2"><button v-if="canManageTeam(a.team_id)" type="button" :disabled="busy" :title="c('Bearbeiten')" :aria-label="c('Bearbeiten')" @click="open('account', a)"><i aria-hidden="true" class="las la-pen text-lg"></i></button></td></tr></tbody></table></div>
             <p v-if="!data.accounts.length && !busy" class="mt-3 text-sm text-secondary">{{ c("Keine Kassen oder Konten angelegt.") }}</p>
             <p v-for="a in (data.unassigned_accounts || []).filter(a => a.balance_cents !== 0)" :key="a.type" class="mt-3 text-sm text-secondary">{{ c('Nicht zugeordnet') }} · {{ c(a.type === 'cash' ? 'Bar' : 'Bank') }}: {{ money(a.balance_cents) }}</p>
         </div>
         <div v-if="view === 'orders'" class="mt-4">
-            <button v-if="data.can_manage" :disabled="busy" type="button" class="text-sm font-semibold text-readable-accent" @click="open('order')"><i class="las la-plus"></i> {{ c("Beschaffung beantragen") }}</button>
+            <button v-if="data.can_manage" :disabled="busy" type="button" class="text-sm font-semibold text-readable-accent" @click="open('order')"><i aria-hidden="true" class="las la-plus"></i> {{ c("Beschaffung beantragen") }}</button>
             <div v-for="o in orders" :key="o.id" class="border-b border-border py-4">
                 <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-semibold text-primary">{{ o.title }}</h3><p class="text-xs text-secondary">{{ o.team_name || c('Verein') }} · {{ o.budget_name || c('Ohne Budget') }} · {{ o.supplier }} · {{ c(labels[o.status] || o.status) }} · {{ money(o.estimated_total_cents) }}</p></div><div class="flex flex-wrap gap-3 text-sm"><template v-if="data.can_approve && o.can_approve !== false && o.status === 'submitted'"><button :disabled="busy" @click="action('put', `procurements/${o.id}/approval`, { status: 'approved' })">{{ c("Genehmigen") }}</button><button :disabled="busy" @click="action('put', `procurements/${o.id}/approval`, { status: 'rejected' })">{{ c("Ablehnen") }}</button></template><button v-if="o.can_manage && o.status === 'approved'" :disabled="busy" @click="action('post', `procurements/${o.id}/order`, {})">{{ c("Bestellen") }}</button><button v-if="o.can_manage && ['ordered', 'partially_received'].includes(o.status)" :disabled="busy" @click="open('delivery', o)">{{ c("Wareneingang") }}</button></div></div>
                 <div v-for="r in o.receipts" :key="r.id" class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{{ r.received_on }} · {{ r.reference || `#${r.id}` }} · {{ money(r.total_cents) }}</span><span v-if="r.paid" class="text-readable-emerald">{{ c('Bezahlt') }} · {{ r.paid_on }}</span><button v-else-if="o.can_manage" :disabled="busy" class="text-readable-accent" @click="open('pay', o, r)">{{ c("Zahlung erfassen") }}</button><span v-else class="text-secondary">{{ c("Unbezahlt") }}</span></div>
@@ -199,16 +217,38 @@ defineExpose({ refresh: load })
             <p v-if="!orders.length && !busy" class="mt-3 text-sm text-secondary">{{ c("Keine Beschaffungen vorhanden.") }}</p>
         </div>
         <div v-if="view === 'assignments'" class="mt-4 space-y-4">
-            <button v-if="data.can_manage" :disabled="busy" type="button" class="text-sm font-semibold text-readable-accent" @click="open('reference')"><i class="las la-plus"></i> {{ c("Projekt / Kostenstelle anlegen") }}</button>
-            <div v-for="group in [{ kind: 'invoice', title: 'Rechnungen', rows: invoices }, { kind: 'payment', title: 'Zahlungen', rows: payments }]" :key="group.kind"><h3 class="text-sm font-semibold text-primary">{{ c(group.title) }}</h3><div v-for="row in group.rows" :key="row.id" class="flex items-center justify-between gap-3 border-b border-border py-2 text-sm"><div class="min-w-0"><span class="break-words">{{ row.number || row.receipt_number || `#${row.id}` }} · {{ row.title || row.reference || row.purpose }}</span><span class="block text-xs text-secondary">{{ row.team_id ? teamName(row.team_id) : row.club_budget_id ? budgets.find(b => b.id === row.club_budget_id)?.name : c('Verein / keine eigene Zuordnung') }}</span></div><button v-if="data.can_manage" :disabled="busy" :title="c('Zuordnung bearbeiten')" :aria-label="c('Zuordnung bearbeiten')" class="shrink-0 p-2" @click="open('assign', row, group.kind)"><i class="las la-pen text-lg"></i></button></div></div>
+            <button v-if="data.can_manage" :disabled="busy" type="button" class="text-sm font-semibold text-readable-accent" @click="open('reference')"><i aria-hidden="true" class="las la-plus"></i> {{ c("Projekt / Kostenstelle anlegen") }}</button>
+            <div v-for="group in [{ kind: 'invoice', title: 'Rechnungen', rows: invoices }, { kind: 'payment', title: 'Zahlungen', rows: payments }]" :key="group.kind"><h3 class="text-sm font-semibold text-primary">{{ c(group.title) }}</h3><div v-for="row in group.rows" :key="row.id" class="flex items-center justify-between gap-3 border-b border-border py-2 text-sm"><div class="min-w-0"><span class="break-words">{{ row.number || row.receipt_number || `#${row.id}` }} · {{ row.title || row.reference || row.purpose }}</span><span class="block text-xs text-secondary">{{ row.team_id ? teamName(row.team_id) : row.club_budget_id ? budgets.find(b => b.id === row.club_budget_id)?.name : c('Verein / keine eigene Zuordnung') }}</span></div><button v-if="data.can_manage" :disabled="busy" :title="c('Zuordnung bearbeiten')" :aria-label="c('Zuordnung bearbeiten')" class="shrink-0 p-2" @click="open('assign', row, group.kind)"><i aria-hidden="true" class="las la-pen text-lg"></i></button></div></div>
         </div>
-        <div v-if="view === 'closing'" class="mt-4 divide-y divide-border">
+        <ClubFundingPrograms v-if="view === 'funding' && data.can_view_club" :key="clubId" :club-id="clubId" :options="data" />
+        <div v-if="view === 'closing' && data.can_view_club" class="mt-4 divide-y divide-border">
             <div v-for="p in data.periods" :key="p.id" class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                 <div><span class="font-semibold text-primary">{{ p.name }}</span><span class="block text-xs text-secondary">{{ p.starts_on.slice(0, 10) }} · {{ p.ends_on.slice(0, 10) }}</span></div>
+                <button :disabled="busy" type="button" class="rounded-lg border border-border px-3 py-2 font-semibold text-primary" @click="showReport(p)">{{ c('Jahresbericht') }}</button>
                 <span v-if="p.finance_closed_at" class="text-readable-emerald">{{ c('Abgeschlossen') }} · {{ money(p.finance_closing_snapshot?.total_cents) }}</span>
                 <button v-else-if="data.can_close && p.ends_on.slice(0, 10) < today()" :disabled="busy" class="text-readable-accent" @click="open('close', p)">{{ c('Abschließen') }}</button>
             </div>
         </div>
+        <Modal :show="!!report" max-width="2xl" @close="report = null">
+            <section v-if="report" class="max-h-[calc(100dvh-6rem)] space-y-4 overflow-y-auto rounded-lg bg-card p-5 text-sm text-primary">
+                <h3 class="text-lg font-semibold">{{ c('Jahresbericht') }} · {{ report.period.name }}</h3>
+                <div class="grid min-w-0 gap-4 sm:grid-cols-2">
+                    <div v-for="r in [report, report.comparison].filter(Boolean)" :key="r.period.id" class="rounded-xl border border-border p-3">
+                        <h4 class="break-words font-semibold">{{ r.period.name }} <span v-if="r.closed_at" class="text-readable-emerald">· {{ c('Abgeschlossen') }}</span></h4>
+                        <p class="mb-3 text-xs text-secondary">{{ r.period.starts_on }} – {{ r.period.ends_on }}</p>
+                        <dl class="space-y-2 tabular-nums">
+                            <div class="flex flex-wrap justify-between gap-1"><dt>{{ c('Buchungen') }}</dt><dd>{{ r.summary.finance_entries.total_count }}</dd></div>
+                            <div v-for="(label, field) in { income_amount: 'Einnahmen', expense_amount: 'Ausgaben', net_amount: 'Jahresergebnis' }" :key="field" class="flex flex-wrap justify-between gap-1">
+                                <dt>{{ c(label) }}</dt><dd class="font-semibold">{{ money(Math.round(r.summary.finance_entries[field] * 100)) }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+                <p v-if="report.comparison">{{ c('Veränderung zur Vorperiode') }} · {{ money(report.comparison.net_change_cents) }}</p>
+                <p v-if="report.reconciliation?.mismatched_entry_count" role="alert" class="text-readable-red">{{ c('Abweichende Jahreszuordnungen') }} · {{ report.reconciliation.mismatched_entry_count }}</p>
+                <button type="button" class="rounded-lg border border-border px-4 py-2 font-semibold" @click="report = null">{{ c('Schließen') }}</button>
+            </section>
+        </Modal>
         <Modal :show="Boolean(modal)" max-width="2xl" @close="modal = ''">
             <form class="max-h-[calc(100dvh-6rem)] space-y-4 overflow-y-auto rounded-lg bg-card p-5" @submit.prevent="save">
                 <h3 class="pr-8 text-lg font-semibold text-primary">{{ c(title) }}</h3>
@@ -249,7 +289,7 @@ defineExpose({ refresh: load })
                     <template v-if="modal === 'pay'"><label class="text-sm text-secondary">{{ c("Zahlungsdatum") }}<input v-model="form.paid_on" type="date" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label><label class="text-sm text-secondary">{{ c("Zahlart") }}<select v-model="form.account" @change="form.club_money_account_id = null" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option value="bank">{{ c("Bank") }}</option><option value="cash">{{ c("Bar") }}</option></select></label><label class="text-sm text-secondary">{{ c("Kasse / Konto") }}<select v-model="form.club_money_account_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option :value="null">{{ c("Allgemein") }}</option><option v-for="a in activeAccounts.filter(a => a.type === form.account && (a.team_id || null) === (form.team_id || null))" :key="a.id" :value="a.id">{{ a.name }}</option></select></label></template>
                     <label v-if="['transfer', 'pay', 'delivery'].includes(modal)" class="text-sm text-secondary">{{ c("Referenz") }}<input v-model="form.reference" maxlength="120" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label>
                 </div>
-                    <template v-if="modal === 'order'"><div v-for="(item, index) in form.items" :key="index" class="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_90px_110px_32px]"><label class="text-sm text-secondary">{{ c("Artikel") }}<input v-model="item.name" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label><label class="text-sm text-secondary">{{ c("Anzahl") }}<input v-model.number="item.quantity_requested" type="number" min="1" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label><label class="text-sm text-secondary">{{ c("Stückpreis (EUR)") }}<input v-model="item.price" type="text" inputmode="decimal" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label><button type="button" :disabled="form.items.length === 1" :title="c('Artikel entfernen')" :aria-label="c('Artikel entfernen')" @click="form.items.splice(index, 1)"><i class="las la-trash text-lg"></i></button></div><button type="button" class="text-sm text-readable-accent" @click="form.items.push({ name: '', quantity_requested: 1, price: 0 })"><i class="las la-plus"></i> {{ c("Artikel") }}</button></template>
+                    <template v-if="modal === 'order'"><div v-for="(item, index) in form.items" :key="index" class="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_90px_110px_32px]"><label class="text-sm text-secondary">{{ c("Artikel") }}<input v-model="item.name" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label><label class="text-sm text-secondary">{{ c("Anzahl") }}<input v-model.number="item.quantity_requested" type="number" min="1" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label><label class="text-sm text-secondary">{{ c("Stückpreis (EUR)") }}<input v-model="item.price" type="text" inputmode="decimal" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"></label><button type="button" :disabled="form.items.length === 1" :title="c('Artikel entfernen')" :aria-label="c('Artikel entfernen')" @click="form.items.splice(index, 1)"><i aria-hidden="true" class="las la-trash text-lg"></i></button></div><button type="button" class="text-sm text-readable-accent" @click="form.items.push({ name: '', quantity_requested: 1, price: 0 })"><i aria-hidden="true" class="las la-plus"></i> {{ c("Artikel") }}</button></template>
                 <template v-if="modal === 'delivery'"><label v-for="i in form.items.filter(i => i.remaining > 0)" :key="i.id" class="flex flex-wrap items-center justify-between gap-3 text-sm text-secondary">{{ i.name }} · {{ c('offen') }} {{ i.remaining }}<input v-model.number="i.quantity_received" type="number" min="0" :max="i.remaining" class="w-28 rounded-lg border-border bg-inputBg text-primary"></label></template>
                 <div class="flex justify-end gap-3"><button type="button" :disabled="busy" class="text-sm text-secondary" @click="modal = ''">{{ c("Abbrechen") }}</button><button type="submit" :disabled="busy" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50">{{ c("Speichern") }}</button></div>
             </form>

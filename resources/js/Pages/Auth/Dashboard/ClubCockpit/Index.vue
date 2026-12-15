@@ -1,6 +1,13 @@
 ﻿<script setup>
-import { computed, ref, watch } from 'vue'
-import { Head, Link, router, usePage } from '@inertiajs/vue3'
+import { confirmationMissing, pendingSubmission, submissionRetryHint } from '@/utils/pendingSubmission'
+import ClubTaskControls from './ClubTaskControls.vue'
+import ClubTaskDiscussion from './ClubTaskDiscussion.vue'
+import ClubTaskNotification from './ClubTaskNotification.vue'
+import { resolveWorkspaceClubId } from '@/support/clubWorkspace'
+import { useClubSwitch } from '@/composables/useClubSwitch'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import Modal from '@/Components/Modal.vue'
+import { Head, Link, router, usePage, useRemember } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { usePermissions } from '@/composables/usePermissions'
@@ -14,28 +21,32 @@ const props = defineProps({
 const page = usePage()
 const { t } = useI18n()
 const { can } = usePermissions()
+const { changeClub, switchClub, switching } = useClubSwitch()
 const queryParams = new URLSearchParams(String(page.url || '').split('?')[1] || '')
-const requestedClubId = Number(queryParams.get('club_id') || 0)
-const selectedClubId = ref(props.clubs.some((club) => Number(club.id) === requestedClubId) ? requestedClubId : (props.clubs[0]?.id || null))
+function resolveClub(params) {
+    return resolveWorkspaceClubId(props.clubs, params, page.props.workspaceContext)
+}
+const selectedClubId = ref(resolveClub(queryParams))
 
 watch(() => props.clubs, (clubs) => {
-    if (!clubs.some((club) => club.id === selectedClubId.value)) {
-        selectedClubId.value = clubs[0]?.id || null
+    if (!clubs.some(club => club.id === selectedClubId.value)) {
+        selectedClubId.value = null
     }
 })
 
-const selectedClub = computed(() => props.clubs.find((club) => club.id === selectedClubId.value) || props.clubs[0] || null)
+const selectedClub = computed(() => props.clubs.find(club => club.id === selectedClubId.value) ?? null)
 const subscriptionStatuses = { active: 'Aktiv', trialing: 'Testphase', past_due: 'Zahlung überfällig', cancelled: 'Gekündigt', cancels_at_period_end: 'Kündigung zum Laufzeitende', expired: 'Abgelaufen' }
 const volunteerCandidates = ref([])
 const volunteerCandidatesLoading = ref(false)
 const volunteerCandidatesError = ref('')
 const selectedVolunteerCandidate = ref(null)
 let volunteerRequestId = 0
-watch(selectedClubId, async (clubId) => {
+watch([selectedClubId, () => selectedClub.value?.can_manage_candidates], async ([clubId]) => {
     const requestId = ++volunteerRequestId
     volunteerCandidates.value = []
     selectedVolunteerCandidate.value = null
     volunteerCandidatesError.value = ''
+    volunteerCandidatesLoading.value = false
     if (!selectedClub.value?.can_manage_candidates) return
     volunteerCandidatesLoading.value = true
     try {
@@ -60,18 +71,108 @@ const toggleSetup = () => {
     try { window.localStorage.setItem(setupStorageKey.value, setupExpanded.value ? 'open' : 'closed') } catch { /* Optional display preference. */ }
 }
 const locale = computed(() => page.props.locale || 'de')
+const shortcutLabels = computed(() => ({
+    de: { title: 'Schnellaktionen', edit: 'Anpassen', hint: 'Wähle bis zu fünf Aktionen für diesen Verein.', add: 'Mitglied hinzufügen', failed: 'Die Auswahl konnte nicht auf diesem Gerät gespeichert werden.' },
+    en: { title: 'Quick actions', edit: 'Customize', hint: 'Choose up to five actions for this club.', add: 'Add member', failed: 'Your selection could not be saved on this device.' },
+    fr: { title: 'Actions rapides', edit: 'Personnaliser', hint: 'Sélectionnez jusqu’à cinq actions pour ce club.', add: 'Ajouter un membre', failed: 'Votre sélection n’a pas pu être enregistrée sur cet appareil.' },
+    ar: { title: 'إجراءات سريعة', edit: 'تخصيص', hint: 'اختر ما يصل إلى خمسة إجراءات لهذا النادي.', add: 'إضافة عضو', failed: 'تعذر حفظ اختيارك على هذا الجهاز.' },
+})[locale.value])
+const shortcutOptions = computed(() => {
+    const club = selectedClub.value
+    if (!club || !page.props.auth?.user?.id) return []
+    const context = { club_id: club.id }
+    return [
+        ...(club.can_add_member ? [{ key: 'addMember', label: shortcutLabels.value.add, href: route('auth.club-memberships.index', { ...context, tab: 'members', add_member: 1 }) }] : []),
+        { key: 'calendar', label: t('Kalender'), href: route('auth.club-cockpit.index', { ...context, panel: 'calendar' }) },
+        { key: 'todos', label: t('To-dos'), href: route('auth.club-cockpit.index', { ...context, panel: 'tasks' }) },
+        { key: 'profile', label: t('Vereinsprofil'), href: route('auth.clubs.show', club.id) },
+        { key: 'teams', label: t('Teams'), href: route('auth.teams.index', context) },
+        ...(club.can_manage_members ? [{ key: 'members', label: t('Mitglieder'), href: route('auth.club-memberships.index', { ...context, tab: 'members' }) }] : []),
+        ...(club.can_view_finance ? [{ key: 'finance', label: t('Rechnungen'), href: route('auth.club-memberships.index', { ...context, tab: 'invoices' }) }] : []),
+    ]
+})
+const shortcutsKey = computed(() => `airmius.clubQuickActions.v1.${page.props.auth?.user?.id}.${selectedClubId.value}`)
+const savedShortcuts = ref([])
+const shortcutDraft = ref(null)
+const shortcutError = ref(false)
+const shortcuts = computed(() => {
+    const options = shortcutOptions.value
+    const selected = savedShortcuts.value.map(key => options.find(option => option.key === key)).filter(Boolean)
+    return selected.length ? selected : options.slice(0, 3)
+})
+watch(shortcutsKey, key => {
+    shortcutDraft.value = null
+    shortcutError.value = false
+    savedShortcuts.value = []
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(key))
+        if (Array.isArray(saved)) savedShortcuts.value = [...new Set(saved)].slice(0, 5)
+    } catch { /* Local storage may be unavailable. */ }
+}, { immediate: true })
+const saveShortcuts = () => {
+    const keys = shortcutDraft.value.filter(key => shortcutOptions.value.some(option => option.key === key))
+    if (!keys.length || keys.length > 5) return
+    try {
+        window.localStorage.setItem(shortcutsKey.value, JSON.stringify(keys))
+        savedShortcuts.value = keys
+        shortcutDraft.value = null
+    } catch { shortcutError.value = true }
+}
 const currency = computed(() => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'EUR' }))
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
 const clubTasks = ref([])
 const clubTaskMeta = ref({ members: [], teams: [] })
 const clubTasksLoading = ref(false)
 const clubTasksSaving = ref(false)
+const taskAccessDenied = ref(false)
 const clubTaskError = ref('')
+const taskAlert = ref(null)
 const clubTaskScope = ref('all')
 const showAllClubTasks = ref(queryParams.get('task_scope') === 'all')
-const clubTaskDraft = ref({ title: '', description: '', priority: 'normal', status: 'open', visibility: 'club', assignment_mode: 'single', participant_ids: [], team_id: '', due_at: '', checklist_text: '', attachment_links_text: '' })
+const taskSteps = ['basic', 'planning', 'checklist']
+const taskStep = ref('basic')
+const taskTitleInput = ref(null)
+const editingTask = ref(null)
+const defaultVisibility = () => clubTaskMeta.value.visibilities?.includes('club') ? 'club' : 'personal'
+const newTaskDraft = () => ({
+    title: '', description: '', priority: 'normal', status: 'open', visibility: defaultVisibility(),
+    assignment_mode: 'single', participant_ids: [], team_id: '', due_at: '', due_time: '',
+    checklist: [], attachment_links_text: '',
+})
+const clubTaskDraft = ref(newTaskDraft())
+const draftFileInput = ref(null)
 const clubTaskDraftFiles = ref([])
 const clubTaskComments = ref({})
+const taskAttempt = pendingSubmission()
+const commentAttempts = new Map()
+function clearTaskComments() {
+    commentAttempts.clear()
+    clubTaskComments.value = {}
+}
+const originalDraft = ref(JSON.stringify(clubTaskDraft.value))
+const taskDirty = computed(() => clubTaskDraftFiles.value.length > 0
+    || JSON.stringify(clubTaskDraft.value) !== originalDraft.value)
+const hasPendingChanges = computed(() => taskDirty.value
+    || Object.values(clubTaskComments.value).some(value => value?.trim()))
+
+watch(hasPendingChanges, (dirty, _, cleanup) => {
+    if (!dirty) return
+    const warn = event => {
+        event.preventDefault()
+        event.returnValue = true
+    }
+    const stop = router.on('before', event => {
+        const visit = event.detail.visit
+        const leavesForm = visit.data?.workspace_page === 'club-cockpit'
+            || (visit.method === 'get' && !visit.preserveState && !visit.prefetch)
+        if (leavesForm && !window.confirm(t('clubTaskEditor.discard'))) event.preventDefault()
+    })
+    window.addEventListener('beforeunload', warn)
+    cleanup(() => {
+        stop()
+        window.removeEventListener('beforeunload', warn)
+    })
+})
 const activeCockpitView = computed(() => {
     const panel = new URLSearchParams(String(page.url || '').split('?')[1] || '').get('panel')
 
@@ -86,22 +187,36 @@ const cockpitViews = [
 ]
 watch(() => page.url, (url) => {
     const params = new URLSearchParams(String(url || '').split('?')[1] || '')
-    const clubId = Number(params.get('club_id') || 0)
-    selectedClubId.value = props.clubs.find((club) => Number(club.id) === clubId)?.id || props.clubs[0]?.id || null
+    selectedClubId.value = resolveClub(params)
     showAllClubTasks.value = params.get('task_scope') === 'all'
 })
-const selectCockpitView = (view) => {
+const selectCockpitView = (view, onSuccess = () => {}) => {
     const url = new URL(page.url, window.location.origin)
+    if (view !== 'tasks') url.searchParams.delete('task_id')
     if (view === 'overview') url.searchParams.delete('panel')
     else url.searchParams.set('panel', view)
     if (selectedClubId.value) url.searchParams.set('club_id', selectedClubId.value)
     if (view === 'tasks' && showAllClubTasks.value) url.searchParams.set('task_scope', 'all')
     else url.searchParams.delete('task_scope')
-    router.push({ url: `${url.pathname}${url.search}${url.hash}`, preserveState: true, preserveScroll: false })
+    router.push({ url: `${url.pathname}${url.search}${url.hash}`, preserveState: true, preserveScroll: false, onSuccess })
 }
 const selectWorkPanel = (panel) => selectCockpitView(panel)
-const clubCalendarView = ref('week')
-const clubCalendarCursor = ref(new Date())
+// Only remember navigation, never task or event data, in browser history.
+const calendar = useRemember(reactive({ view: 'week', at: Date.now() }), 'ClubCockpit.calendar')
+const clubCalendarView = computed({
+    get: () => calendar.view,
+    set: value => { calendar.view = value },
+})
+const clubCalendarCursor = computed({
+    get: () => new Date(calendar.at),
+    set: value => { calendar.at = value.getTime() },
+})
+const calendarSelection = ref(null)
+watch([selectedClubId, activeWorkPanel], () => { calendarSelection.value = null })
+
+watch(() => clubTaskDraft.value.title, title => {
+    if (title.trim() && clubTaskError.value === t('clubTaskEditor.required')) clubTaskError.value = ''
+})
 
 watch(() => clubTaskDraft.value.participant_ids, (ids) => {
     if ((ids || []).length > 1 && clubTaskDraft.value.assignment_mode === 'single') {
@@ -234,15 +349,28 @@ const scopedClubTasks = computed(() => clubTasks.value.filter((task) => {
 }))
 const openClubTasks = computed(() => scopedClubTasks.value.filter((task) => task.status !== 'done'))
 const doneClubTasks = computed(() => scopedClubTasks.value.filter((task) => task.status === 'done'))
+const taskLink = computed(() => {
+    const params = new URLSearchParams(String(page.url || '').split('?')[1] || '')
+    if (params.get('panel') !== 'tasks' || !params.has('task_id')) return null
+    return { club: params.get('club_id'), task: params.get('task_id') }
+})
+const linkedTask = computed(() => {
+    const target = taskLink.value
+    if (!selectedClub.value || String(selectedClub.value.id) !== target?.club) return null
+    return clubTasks.value.find(task => String(task.club_id) === target.club && String(task.id) === target.task)
+})
 const clubCalendarItems = computed(() => [
     ...clubTasks.value
-        .filter((task) => task.due_at)
+        .filter((task) => task.due_at && (!task.club_id || Number(task.club_id) === Number(selectedClubId.value)))
         .map((task) => ({
             id: `task-${task.id}`,
             type: 'task',
+            record: task,
             title: task.title,
             date: new Date(`${task.due_at}T00:00:00`),
-            label: t('Aufgabe'),
+            label: t('clubCalendar.task') + ' · ' + t(taskStatusLabels[task.status] || task.status)
+                + (task.due_time ? ' · ' + task.due_time.slice(0, 5) : '')
+                + (task.priority ? ' · ' + t(taskPriorityLabels[task.priority] || task.priority) : ''),
             icon: 'las la-check-circle',
         })),
     ...(clubTaskMeta.value.calendar_events || [])
@@ -250,12 +378,55 @@ const clubCalendarItems = computed(() => [
         .map((event) => ({
             id: `event-${event.id}`,
             type: 'event',
+            record: event,
             title: event.title,
             date: new Date(event.start_time),
-            label: t('Termin'),
+            label: t('clubCalendar.event'),
             icon: 'las la-calendar-check',
         })),
 ].filter((item) => !Number.isNaN(item.date.getTime())).sort((a, b) => a.date - b.date))
+
+const calendarEntry = computed(() => clubCalendarItems.value.find(item => item.id === calendarSelection.value))
+
+function openCalendarEditor(task = null) {
+    if (taskDirty.value && !window.confirm(t('clubTaskEditor.discardDraft'))) return
+    const clubId = selectedClubId.value
+    const date = clubCalendarCursor.value
+    calendarSelection.value = null
+    // Edit in the calendar's club even when a shared URL carried task_scope=all.
+    showAllClubTasks.value = false
+    selectCockpitView('tasks', () => {
+        if (selectedClubId.value !== clubId || taskAccessDenied.value) return
+        resetTaskDraft()
+        if (task) return editTask(task)
+        clubTaskDraft.value.due_at = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+            .map(value => String(value).padStart(2, '0')).join('-')
+        nextTick(() => taskTitleInput.value?.focus())
+    })
+}
+
+function cycleCalendarFocus(event) {
+    // At the last action Chromium otherwise tabs into the browser toolbar.
+    const controls = event.currentTarget.querySelectorAll('button:not(:disabled), a[href]')
+    if (!controls.length) return
+    const first = controls[0]
+    const last = controls[controls.length - 1]
+    if (event.target !== (event.shiftKey ? first : last)) return
+    event.preventDefault()
+    const target = event.shiftKey ? last : first
+    target.focus()
+}
+
+function openCalendarBucket(date) {
+    clubCalendarCursor.value = date
+    clubCalendarView.value = clubCalendarView.value === 'year' ? 'month' : 'day'
+}
+
+function itemsInPeriod(start, end) {
+    return clubCalendarItems.value.filter(item => item.date < end && (
+        item.date >= start || (item.type === 'event' && Date.parse(item.record.end_time) > start)
+    ))
+}
 
 const calendarBuckets = computed(() => {
     if (clubCalendarView.value === 'year') {
@@ -264,7 +435,8 @@ const calendarBuckets = computed(() => {
             return {
                 key: `${date.getFullYear()}-${index + 1}`,
                 label: new Intl.DateTimeFormat(locale.value, { month: 'long', year: 'numeric' }).format(date),
-                items: clubCalendarItems.value.filter((item) => item.date.getFullYear() === date.getFullYear() && item.date.getMonth() === index),
+                date,
+                items: itemsInPeriod(date, new Date(date.getFullYear(), index + 1, 1)),
             }
         })
     }
@@ -277,7 +449,8 @@ const calendarBuckets = computed(() => {
     return days.map((date) => ({
         key: date.toISOString(),
         label: new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }).format(date),
-        items: clubCalendarItems.value.filter((item) => sameDay(item.date, date)),
+        date,
+        items: itemsInPeriod(date, new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)),
     }))
 })
 const expandedCalendarBuckets = ref([])
@@ -299,36 +472,61 @@ const calendarTitle = computed(() => {
     return `${format.format(days[0])} - ${format.format(days[6])}`
 })
 
-watch([selectedClubId, showAllClubTasks], () => {
+let taskRequest = 0
+let taskContext = 0
+const loadAllTasks = computed(() => showAllClubTasks.value && activeWorkPanel.value === 'tasks')
+watch([selectedClub, loadAllTasks], ([club], [previous]) => {
+    taskContext++
+    clubTasksSaving.value = false
+    clubTasks.value = []
+    clubTaskMeta.value = { members: [], teams: [] }
+    if (club?.id !== previous?.id) {
+        clearTaskComments()
+        resetTaskDraft()
+    }
     loadClubTasks()
 }, { immediate: true })
 
 async function loadClubTasks() {
-    if (!selectedClubId.value) return
-    clubTasksLoading.value = true
+    const request = ++taskRequest
+    const clubId = selectedClubId.value
+    const all = loadAllTasks.value
+    clubTasksLoading.value = Boolean(clubId)
     clubTaskError.value = ''
+    if (!clubId) return
     try {
-        const response = await window.axios.get(showAllClubTasks.value ? '/api/v1/tasks' : `/api/v1/clubs/${selectedClubId.value}/tasks`)
+        const path = '/api/v1/clubs/' + clubId + '/tasks'
+        const response = await window.axios.get(all ? '/api/v1/tasks' : path)
+        if (request !== taskRequest) return
+        const local = all ? await window.axios.get(path) : response
+        if (request !== taskRequest) return
+        taskAccessDenied.value = false
         clubTasks.value = response.data.data || []
-        if (showAllClubTasks.value) {
-            const clubResponse = await window.axios.get(`/api/v1/clubs/${selectedClubId.value}/tasks`)
-            clubTaskMeta.value = clubResponse.data.meta || { members: [], teams: [] }
-        } else {
-            clubTaskMeta.value = response.data.meta || { members: [], teams: [] }
+        clubTaskMeta.value = local.data.meta || { members: [], teams: [] }
+        if (!editingTask.value && !taskDirty.value && clubTaskDraft.value.visibility !== defaultVisibility()) {
+            resetTaskDraft()
+        }
+        if (editingTask.value && !clubTasks.value.some(task => task.id === editingTask.value.id && task.can_update)) {
+            resetTaskDraft()
+            clubTaskError.value = t('clubTaskEditor.unavailable')
         }
     } catch (error) {
+        if (request !== taskRequest) return
+        if ([401, 403, 404].includes(error?.response?.status)) {
+            taskAccessDenied.value = true
+            resetTaskDraft()
+            clearTaskComments()
+        }
+        clubTasks.value = []
+        clubTaskMeta.value = { members: [], teams: [] }
         clubTaskError.value = error?.response?.data?.message || t('Aufgaben konnten nicht geladen werden.')
     } finally {
-        clubTasksLoading.value = false
+        if (request === taskRequest) clubTasksLoading.value = false
     }
 }
 
 function startOfDay(value) {
     return new Date(value.getFullYear(), value.getMonth(), value.getDate())
-}
-
-function sameDay(a, b) {
-    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 }
 
 function weekDays(value) {
@@ -362,21 +560,89 @@ function moveClubCalendar(delta) {
 }
 
 function resetTaskDraft() {
-    clubTaskDraft.value = { title: '', description: '', priority: 'normal', status: 'open', visibility: 'club', assignment_mode: 'single', participant_ids: [], team_id: '', due_at: '', checklist_text: '', attachment_links_text: '' }
+    taskAttempt.clear()
+    editingTask.value = null
+    taskStep.value = 'basic'
+    clubTaskDraft.value = newTaskDraft()
+    originalDraft.value = JSON.stringify(clubTaskDraft.value)
+    if (draftFileInput.value) draftFileInput.value.value = ''
     clubTaskDraftFiles.value = []
 }
 
-function checklistFromText(value) {
-    return String(value || '')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line) => {
-            const done = line.startsWith('[x]') || line.startsWith('[X]')
+function cancelTaskEdit() {
+    if (taskDirty.value && !window.confirm(t('clubTaskEditor.discardDraft'))) return
+    resetTaskDraft()
+    clubTaskError.value = ''
+}
 
-            return { title: line.replace(/^\[[ xX]\]\s*/, '').trim(), done }
-        })
-        .filter((item) => item.title)
+async function editTask(task) {
+    if (!task.can_update || clubTasksSaving.value || Number(task.club_id) !== Number(selectedClubId.value)) return
+    if (taskDirty.value && !window.confirm(t('clubTaskEditor.discardDraft'))) return
+    resetTaskDraft()
+    editingTask.value = task
+    clubTaskError.value = ''
+    clubTaskDraft.value = {
+        title: task.title, description: task.description || '', priority: task.priority,
+        status: task.status, visibility: task.visibility, assignment_mode: task.assignment_mode,
+        participant_ids: [...new Set([...(task.participant_ids || []), task.assigned_to].filter(Boolean).map(Number))],
+        team_id: task.team_id || '', due_at: task.due_at || '', due_time: task.due_time?.slice(0, 5) || '',
+        checklist: (task.checklist || []).map(item => ({ ...item })),
+        attachment_links_text: (task.attachment_links || []).map(item => item.title ? item.title + ' | ' + item.url : item.url).join('\n'),
+    }
+    originalDraft.value = JSON.stringify(clubTaskDraft.value)
+    await nextTick()
+    taskTitleInput.value?.focus({ preventScroll: true })
+    taskTitleInput.value?.closest('form')?.scrollIntoView({ block: 'center' })
+}
+
+function selectChecklistItem(task, index) {
+    if (!task.can_update || clubTasksSaving.value) return
+    const checklist = task.checklist.map((item, i) => i === index ? { ...item, done: !item.done } : item)
+    return updateClubTask(task, { checklist })
+}
+
+async function handleTaskFailure(error, fallback, context, retryable = false) {
+    if (context !== taskContext) return
+    const status = error?.response?.status
+    if (retryable && confirmationMissing(error)) {
+        clubTaskError.value = submissionRetryHint(locale.value)
+    } else if ([401, 403, 404, 409].includes(status)) {
+        if (status !== 409) {
+            // A second network failure must not leave the revoked editor on screen.
+            taskAccessDenied.value = true
+            resetTaskDraft()
+            clubTasks.value = []
+            clubTaskMeta.value = { members: [], teams: [] }
+            clearTaskComments()
+        }
+        await loadClubTasks()
+        if (context !== taskContext) return
+        clubTaskError.value = t(status === 409 ? 'clubTaskEditor.conflict' : 'clubTaskEditor.unavailable')
+    } else {
+        clubTaskError.value = error?.response?.data?.message || t(fallback)
+    }
+    await nextTick()
+    taskAlert.value?.focus()
+}
+
+async function deleteTask(task) {
+    if (!task.can_delete || clubTasksSaving.value) return
+    if (!window.confirm(t('clubTaskEditor.confirmDelete') + '\n' + task.title)) return
+    const context = taskContext
+    clubTasksSaving.value = true
+    clubTaskError.value = ''
+    try {
+        await window.axios.delete('/api/v1/clubs/' + task.club_id + '/tasks/' + task.id, { data: { revision: task.revision } })
+        if (context !== taskContext) return
+        clubTasks.value = clubTasks.value.filter(item => item.id !== task.id)
+        commentAttempts.delete(task.id)
+        delete clubTaskComments.value[task.id]
+        if (editingTask.value?.id === task.id) resetTaskDraft()
+    } catch (error) {
+        await handleTaskFailure(error, 'clubTaskEditor.deleteFailed', context)
+    } finally {
+        if (context === taskContext) clubTasksSaving.value = false
+    }
 }
 
 function linksFromText(value) {
@@ -398,8 +664,18 @@ function updateTaskDraftFiles(event) {
     clubTaskDraftFiles.value = Array.from(event.target.files || [])
 }
 
-async function createClubTask() {
-    if (!selectedClubId.value || !clubTaskDraft.value.title.trim()) return
+async function saveTask() {
+    if (clubTasksSaving.value || clubTasksLoading.value || !selectedClubId.value) return
+    if (!clubTaskDraft.value.title.trim()) {
+        taskStep.value = 'basic'
+        await nextTick()
+        taskTitleInput.value?.focus()
+        clubTaskError.value = t('clubTaskEditor.required')
+        return
+    }
+    const original = editingTask.value
+    clubTaskError.value = ''
+    const context = taskContext
     clubTasksSaving.value = true
     try {
         const participantIds = (clubTaskDraft.value.participant_ids || []).map((id) => Number(id)).filter(Boolean)
@@ -414,94 +690,163 @@ async function createClubTask() {
             team_id: clubTaskDraft.value.team_id || null,
             due_at: clubTaskDraft.value.due_at || null,
             participant_ids: participantIds,
-            checklist: checklistFromText(clubTaskDraft.value.checklist_text),
+            due_time: clubTaskDraft.value.due_at && clubTaskDraft.value.due_time || null,
+            checklist: clubTaskDraft.value.checklist.filter(item => item.title.trim()),
             attachment_links: linksFromText(clubTaskDraft.value.attachment_links_text),
         }
-        const response = await window.axios.post(`/api/v1/clubs/${selectedClubId.value}/tasks`, payload)
-        if (clubTaskDraftFiles.value.length) {
-            const form = new FormData()
-            clubTaskDraftFiles.value.forEach((file) => form.append('attachments[]', file))
-            await window.axios.post(`/api/v1/clubs/${selectedClubId.value}/tasks/${response.data.data.id}/attachments`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
-            await loadClubTasks()
-        } else {
-            clubTasks.value = [response.data.data, ...clubTasks.value]
+        const path = '/api/v1/clubs/' + selectedClubId.value + '/tasks'
+        if (original) {
+            const before = JSON.parse(originalDraft.value)
+            // Keep assignment progress, checklist owners and untouched link titles intact.
+            if (before.status === clubTaskDraft.value.status) delete payload.status
+            if (before.attachment_links_text === clubTaskDraft.value.attachment_links_text) delete payload.attachment_links
+            if (before.assignment_mode === payload.assignment_mode && JSON.stringify(before.participant_ids) === JSON.stringify(participantIds)) {
+                delete payload.participant_ids
+                delete payload.assigned_to
+                delete payload.assignment_mode
+            }
         }
+        const response = original
+            ? await window.axios.put(path + '/' + original.id, { ...payload, revision: original.revision, updated_at: original.updated_at })
+            : await window.axios.post(path, payload, {
+                headers: { 'Idempotency-Key': taskAttempt.forPayload(payload) },
+            })
+        if (context !== taskContext) return
+        const task = response.data.data
+        const files = clubTaskDraftFiles.value
+        clubTasks.value = [task, ...clubTasks.value.filter(item => item.id !== task.id)]
         resetTaskDraft()
+        if (files.length) {
+            try {
+                await sendAttachments(selectedClubId.value, task.id, files)
+            } catch (error) {
+                if ([401, 403, 404].includes(error?.response?.status)) {
+                    await handleTaskFailure(error, 'clubTaskEditor.attachmentFailed', context)
+                } else if (context === taskContext) {
+                    clubTaskError.value = t('clubTaskEditor.attachmentFailed')
+                }
+                return
+            }
+            if (context === taskContext) await loadClubTasks()
+        }
     } catch (error) {
-        clubTaskError.value = error?.response?.data?.message || t('Aufgabe konnte nicht gespeichert werden.')
+        if (context !== taskContext) return
+        await handleTaskFailure(error, 'Aufgabe konnte nicht gespeichert werden.', context, !original)
     } finally {
-        clubTasksSaving.value = false
+        if (context === taskContext) clubTasksSaving.value = false
     }
 }
 
 async function updateClubTask(task, payload) {
     const clubId = Number(task.club_id || selectedClubId.value)
-    if (!clubId) return
+    if (!clubId || clubTasksSaving.value || !(task.can_update || task.can_update_progress)) return
+    const context = taskContext
+    clubTaskError.value = ''
     clubTasksSaving.value = true
     try {
         const personalProgress = task.can_update_progress && Object.keys(payload).length === 1 && payload.status
         const response = await window.axios.put(
             personalProgress ? `/api/v1/clubs/${clubId}/tasks/${task.id}/progress` : `/api/v1/clubs/${clubId}/tasks/${task.id}`,
-            payload,
+            personalProgress ? { ...payload, expected_status: task.my_progress || 'open' }
+                : { ...payload, revision: task.revision, updated_at: task.updated_at },
         )
+        if (context !== taskContext) return
         clubTasks.value = clubTasks.value.map((item) => item.id === task.id ? response.data.data : item)
     } catch (error) {
-        clubTaskError.value = error?.response?.data?.message || t('Aufgabe konnte nicht aktualisiert werden.')
+        if (context !== taskContext) return
+        await handleTaskFailure(error, 'Aufgabe konnte nicht aktualisiert werden.', context)
     } finally {
-        clubTasksSaving.value = false
+        if (context === taskContext) clubTasksSaving.value = false
     }
 }
 
 async function respondToClubTaskAssignment(task, accepted) {
     const clubId = Number(task.club_id || selectedClubId.value)
-    if (!clubId) return
+    if (!clubId || clubTasksSaving.value) return
+    const context = taskContext
     clubTasksSaving.value = true
     try {
         const action = accepted ? 'accept' : 'decline'
         const response = await window.axios.post(`/api/v1/clubs/${clubId}/tasks/${task.id}/assignment/${action}`)
+        if (context !== taskContext) return
         if (accepted) {
             clubTasks.value = clubTasks.value.map((item) => item.id === task.id ? response.data.data : item)
         } else {
             clubTasks.value = clubTasks.value.filter((item) => item.id !== task.id)
         }
     } catch (error) {
-        clubTaskError.value = error?.response?.data?.message || t('Antwort konnte nicht gespeichert werden.')
+        if (context !== taskContext) return
+        await handleTaskFailure(error, 'Antwort konnte nicht gespeichert werden.', context)
     } finally {
-        clubTasksSaving.value = false
+        if (context === taskContext) clubTasksSaving.value = false
     }
 }
 
 async function addClubTaskComment(task) {
     const body = String(clubTaskComments.value[task.id] || '').trim()
     const clubId = Number(task.club_id || selectedClubId.value)
-    if (!body || !clubId) return
+    if (!body || !clubId || clubTasksSaving.value) return
+    clubTaskError.value = ''
+    const context = taskContext
     clubTasksSaving.value = true
     try {
-        await window.axios.post(`/api/v1/clubs/${clubId}/tasks/${task.id}/comments`, { body })
-        clubTaskComments.value = { ...clubTaskComments.value, [task.id]: '' }
+        const attempt = commentAttempts.get(task.id) ?? pendingSubmission()
+        commentAttempts.set(task.id, attempt)
+        await window.axios.post(`/api/v1/clubs/${clubId}/tasks/${task.id}/comments`, { body }, {
+            headers: { 'Idempotency-Key': attempt.forPayload({ body }) },
+        })
+        if (context !== taskContext) return
+        commentAttempts.delete(task.id)
+        if (clubTaskComments.value[task.id]?.trim() === body) clubTaskComments.value[task.id] = ''
         await loadClubTasks()
     } catch (error) {
-        clubTaskError.value = error?.response?.data?.message || t('Kommentar konnte nicht gespeichert werden.')
+        if (context !== taskContext) return
+        await handleTaskFailure(error, 'Kommentar konnte nicht gespeichert werden.', context, true)
     } finally {
-        clubTasksSaving.value = false
+        if (context === taskContext) clubTasksSaving.value = false
     }
+}
+
+async function detachTaskFile(task, file) {
+    const clubId = Number(task.club_id || selectedClubId.value)
+    if (!task.can_update || !clubId || !file.id || clubTasksSaving.value) return
+    if (!window.confirm(t('clubTaskEditor.confirmDetach') + '\n' + file.display_name)) return
+    const context = taskContext
+    clubTaskError.value = ''
+    clubTasksSaving.value = true
+    try {
+        await window.axios.delete(`/api/v1/clubs/${clubId}/tasks/${task.id}/attachments/${file.id}`)
+        if (context === taskContext) await loadClubTasks()
+    } catch (error) {
+        if (context === taskContext) await handleTaskFailure(error, 'clubTaskEditor.detachFailed', context)
+    } finally {
+        if (context === taskContext) clubTasksSaving.value = false
+    }
+}
+
+function sendAttachments(clubId, taskId, files) {
+    const form = new FormData()
+    files.forEach(file => form.append('attachments[]', file))
+    return window.axios.post(`/api/v1/clubs/${clubId}/tasks/${taskId}/attachments`, form)
 }
 
 async function uploadClubTaskAttachments(task, event) {
     const files = Array.from(event.target.files || [])
     event.target.value = ''
     const clubId = Number(task.club_id || selectedClubId.value)
-    if (!files.length || !clubId) return
-    const form = new FormData()
-    files.forEach((file) => form.append('attachments[]', file))
+    if (!files.length || !clubId || clubTasksSaving.value) return
+    clubTaskError.value = ''
+    const context = taskContext
     clubTasksSaving.value = true
     try {
-        await window.axios.post(`/api/v1/clubs/${clubId}/tasks/${task.id}/attachments`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
+        await sendAttachments(clubId, task.id, files)
+        if (context !== taskContext) return
         await loadClubTasks()
     } catch (error) {
-        clubTaskError.value = error?.response?.data?.message || t('Anhang konnte nicht hochgeladen werden.')
+        if (context !== taskContext) return
+        await handleTaskFailure(error, 'Anhang konnte nicht hochgeladen werden.', context)
     } finally {
-        clubTasksSaving.value = false
+        if (context === taskContext) clubTasksSaving.value = false
     }
 }
 </script>
@@ -526,9 +871,10 @@ async function uploadClubTaskAttachments(task, event) {
                     </p>
                 </div>
 
-                <label v-if="clubs.length > 1" class="block">
+                <label v-if="clubs.length > 1 || (clubs.length && !selectedClub)" class="block">
                     <span class="mb-2 block text-xs font-bold uppercase text-secondary">{{ t('Verein') }}</span>
-                    <select v-model="selectedClubId" class="w-full rounded-lg border-border bg-inputBg text-sm font-semibold text-primary">
+                    <select :value="selectedClubId" :disabled="switching || clubTasksSaving" @change="changeClub($event, selectedClubId)" class="w-full rounded-lg border-border bg-inputBg text-sm font-semibold text-primary">
+                        <option v-if="!selectedClub" disabled :value="null">{{ t('Verein auswählen') }}</option>
                         <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                     </select>
                 </label>
@@ -599,7 +945,9 @@ async function uploadClubTaskAttachments(task, event) {
         </nav>
 
 
-        <section v-if="!selectedClub" class="surface-card overflow-hidden">
+        <ClubTaskNotification v-if="taskLink && !clubTasksLoading && !linkedTask && (!clubTaskError || taskAccessDenied)" />
+        <p v-if="!selectedClub && clubs.length" role="status" class="surface-card p-4">{{ t('Verein auswählen') }}</p>
+        <section v-else-if="!selectedClub" class="surface-card overflow-hidden">
             <div class="grid gap-5 p-6 lg:grid-cols-[1fr_auto] lg:items-center">
                 <div>
                     <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-buttonPrimary/10 text-readable-accent"><i class="las la-building text-2xl"></i></span>
@@ -652,6 +1000,37 @@ async function uploadClubTaskAttachments(task, event) {
             </section>
 
 
+
+            <section v-if="activeCockpitView === 'overview' && shortcuts.length" class="surface-card space-y-3 p-4" aria-labelledby="club-shortcuts">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="club-shortcuts" class="text-lg font-bold text-primary">{{ shortcutLabels.title }}</h2>
+                    <button v-if="!shortcutDraft" type="button" class="min-h-11 text-sm font-bold text-readable-accent"
+                        @click="shortcutDraft = shortcuts.map(item => item.key); shortcutError = false">{{ shortcutLabels.edit }}</button>
+                </div>
+                <form v-if="shortcutDraft" class="space-y-3" @submit.prevent="saveShortcuts">
+                    <fieldset>
+                        <legend class="mb-2 text-sm text-secondary">{{ shortcutLabels.hint }} <span aria-live="polite">{{ shortcutDraft.length }} / 5</span></legend>
+                        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            <label v-for="item in shortcutOptions" :key="item.key" class="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm text-primary">
+                                <input v-model="shortcutDraft" type="checkbox" :value="item.key"
+                                    :disabled="shortcutDraft.includes(item.key) ? shortcutDraft.length === 1 : shortcutDraft.length >= 5" />
+                                {{ item.label }}
+                            </label>
+                        </div>
+                    </fieldset>
+                    <p v-if="shortcutError" role="alert" class="text-readable-red">{{ shortcutLabels.failed }}</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="submit" class="min-h-11 rounded-lg bg-buttonPrimary px-4 font-bold text-buttonTextPrimary">{{ t('Speichern') }}</button>
+                        <button type="button" class="min-h-11 px-4 text-primary" @click="shortcutDraft = null">{{ t('Abbrechen') }}</button>
+                    </div>
+                </form>
+                <div v-else class="flex flex-wrap gap-2">
+                    <Link v-for="item in shortcuts" :key="item.key" :href="item.href"
+                        class="inline-flex min-h-11 items-center rounded-lg border border-border bg-inputBg/50 px-3 py-2 text-sm font-semibold text-primary hover:border-borderHover">
+                        {{ item.label }}
+                    </Link>
+                </div>
+            </section>
 
             <section v-if="activeCockpitView === 'overview'" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <article
@@ -710,7 +1089,7 @@ async function uploadClubTaskAttachments(task, event) {
                             <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Kalender') }}</p>
                             <h2 class="mt-1 text-xl font-bold text-primary">{{ t('Nächste Termine') }}</h2>
                         </div>
-                        <Link :href="route('auth.events.index')" class="text-sm font-bold text-readable-accent">{{ t('Öffnen') }}</Link>
+                        <button type="button" class="min-h-10 text-sm font-bold text-readable-accent" @click="selectWorkPanel('calendar')">{{ t('clubCalendar.open') }}</button>
                     </div>
 
                     <div v-if="selectedClub.upcoming_events.length" class="mt-4 space-y-3">
@@ -821,7 +1200,7 @@ async function uploadClubTaskAttachments(task, event) {
 
 
 
-            <section v-if="activeCockpitView !== 'overview' && activeCockpitView !== 'setup'" class="surface-card p-5">
+            <section v-if="activeCockpitView !== 'overview' && activeCockpitView !== 'setup'" class="surface-card p-4 sm:p-5 [overflow-wrap:anywhere]">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
                         <p class="text-xs font-bold uppercase text-readable-accent">{{ t('Vereins-To-dos') }}</p>
@@ -834,143 +1213,197 @@ async function uploadClubTaskAttachments(task, event) {
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <label v-if="activeWorkPanel === 'tasks'" class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm font-bold text-primary">
-                            <input v-model="showAllClubTasks" type="checkbox" class="rounded border-border text-readable-accent focus:ring-buttonPrimary" />
+                            <input v-model="showAllClubTasks" :disabled="clubTasksSaving" type="checkbox" class="rounded border-border text-readable-accent focus:ring-buttonPrimary" />
                             {{ t('Alle meine Vereine') }}
                         </label>
-                        <div class="inline-flex rounded-lg border border-border bg-inputBg p-1">
+                        <div class="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-inputBg p-1">
                             <button type="button" :aria-pressed="activeWorkPanel === 'tasks'" :class="['rounded-md px-3 py-2 text-sm font-bold', activeWorkPanel === 'tasks' ? 'bg-card text-primary shadow-sm' : 'text-secondary']" @click="selectWorkPanel('tasks')">
-                                <i class="las la-tasks mr-1"></i>{{ t('To-dos') }}
+                                <i class="las la-tasks mr-1" aria-hidden="true"></i>{{ t('To-dos') }}
                             </button>
                             <button type="button" :aria-pressed="activeWorkPanel === 'calendar'" :class="['rounded-md px-3 py-2 text-sm font-bold', activeWorkPanel === 'calendar' ? 'bg-card text-primary shadow-sm' : 'text-secondary']" @click="selectWorkPanel('calendar')">
-                                <i class="las la-calendar-alt mr-1"></i>{{ t('Kalender') }}
+                                <i class="las la-calendar-alt mr-1" aria-hidden="true"></i>{{ t('Kalender') }}
                             </button>
                         </div>
                         <button
                             type="button"
                             class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-bold text-primary transition hover:border-borderHover"
-                            :disabled="clubTasksLoading"
+                            :disabled="clubTasksLoading || clubTasksSaving"
                             @click="loadClubTasks"
                         >
-                            <i class="las la-sync"></i>
+                            <i class="las la-sync" aria-hidden="true"></i>
                             {{ t('Aktualisieren') }}
                         </button>
                     </div>
                 </div>
 
-                <div v-if="clubTaskError" class="mt-4 rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-sm font-semibold text-readable-red">
+                <div v-if="clubTaskError" ref="taskAlert" tabindex="-1" role="alert" class="mt-4 rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-sm font-semibold text-readable-red">
                     {{ clubTaskError }}
                 </div>
 
                 <div v-if="activeWorkPanel === 'calendar'" class="mt-5">
-                    <div class="flex flex-col gap-3 rounded-lg border border-border bg-inputBg/40 p-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-inputBg/40 p-4">
                         <div class="inline-flex flex-wrap rounded-lg border border-border bg-card p-1">
                             <button v-for="view in ['day', 'week', 'month', 'year']" :key="view" type="button" :aria-pressed="clubCalendarView === view" :class="['rounded-md px-3 py-2 text-sm font-bold', clubCalendarView === view ? 'bg-buttonPrimary text-buttonTextPrimary' : 'text-secondary']" @click="clubCalendarView = view">
-                                {{ view === 'day' ? t('Tag') : view === 'week' ? t('Woche') : view === 'month' ? t('Monat') : t('Jahr') }}
+                                {{ t('clubCalendar.' + view) }}
                             </button>
+                            <button type="button" class="min-h-10 rounded-md px-3 text-sm font-bold text-readable-accent hover:bg-inputBg" @click="clubCalendarCursor = new Date()">{{ t('clubCalendar.today') }}</button>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <button v-if="!taskAccessDenied" type="button" class="min-h-10 rounded-lg border border-border bg-card px-3 text-sm font-bold text-primary hover:border-primary" :disabled="clubTasksLoading || clubTasksSaving" @click="openCalendarEditor()">
+                            <i class="las la-plus" aria-hidden="true"></i> {{ t('clubTaskEditor.add') }}
+                        </button>
+                        <div class="flex items-center justify-between gap-2">
                             <button type="button" :aria-label="t('Zurück')" :title="t('Zurück')" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-primary" @click="moveClubCalendar(-1)">
-                                <i class="las la-angle-left"></i>
+                                <i class="las la-angle-left rtl:rotate-180" aria-hidden="true"></i>
                             </button>
-                            <strong class="min-w-0 text-center text-primary">{{ calendarTitle }}</strong>
+                            <strong aria-live="polite" class="min-w-0 text-center text-primary">{{ calendarTitle }}</strong>
                             <button type="button" :aria-label="t('Weiter')" :title="t('Weiter')" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-primary" @click="moveClubCalendar(1)">
-                                <i class="las la-angle-right"></i>
+                                <i class="las la-angle-right rtl:rotate-180" aria-hidden="true"></i>
                             </button>
                         </div>
                     </div>
 
-                    <div :class="['mt-4 grid gap-3', ['month', 'year'].includes(clubCalendarView) ? 'md:grid-cols-2 xl:grid-cols-3' : '']">
+                    <div :class="['mt-4 grid gap-3', ['month', 'year'].includes(clubCalendarView) ? 'grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))]' : 'grid-cols-1']">
                         <article v-for="bucket in calendarBuckets" :key="bucket.key" class="rounded-lg border border-border bg-inputBg/40 p-4">
                             <div class="flex items-center justify-between gap-3">
-                                <h3 class="font-bold text-primary">{{ bucket.label }}</h3>
+                                <h3 class="min-w-0 break-words font-bold text-primary">
+                                    <button v-if="clubCalendarView !== 'day'" type="button" class="min-h-10 max-w-full text-start [overflow-wrap:anywhere] hover:underline" @click="openCalendarBucket(bucket.date)">{{ bucket.label }}</button>
+                                    <template v-else>{{ bucket.label }}</template>
+                                </h3>
                                 <span class="rounded-full bg-card px-2 py-1 text-xs font-bold text-secondary">{{ bucket.items.length }}</span>
                             </div>
                             <div class="mt-3 space-y-2">
-                                <div v-for="item in visibleCalendarItems(bucket)" :key="item.id" class="flex items-start gap-3 rounded-lg bg-card px-3 py-2">
-                                    <i :class="[item.icon, item.type === 'task' ? 'text-readable-emerald' : 'text-readable-accent', 'mt-0.5 text-lg']"></i>
-                                    <div class="min-w-0">
-                                        <p class="truncate text-sm font-bold text-primary">{{ item.title }}</p>
-                                        <p class="text-xs text-secondary">{{ item.label }} · {{ formatDate(item.date) }}</p>
-                                    </div>
-                                </div>
-                                <p v-if="!bucket.items.length" class="rounded-lg border border-dashed border-border p-4 text-center text-sm text-secondary">{{ t('Keine Termine oder Fristen.') }}</p>
+                                <button v-for="item in visibleCalendarItems(bucket)" :key="item.id" type="button" aria-haspopup="dialog"
+                                    class="flex w-full min-w-0 [overflow-wrap:anywhere] scroll-mt-40 scroll-mb-28 items-start gap-3 rounded-lg bg-card px-3 py-3 text-start hover:ring-1 focus-visible:ring-2 focus-visible:ring-primary"
+                                    @click="calendarSelection = item.id">
+                                    <i aria-hidden="true" :class="[item.icon, item.type === 'task' ? 'text-readable-emerald' : 'text-readable-accent', 'mt-0.5 text-lg']"></i>
+                                    <span class="min-w-0 flex-1 break-words">
+                                        <span class="block text-sm font-bold text-primary">{{ item.title }}</span>
+                                        <span class="block text-xs text-secondary">{{ item.label }} · {{ item.type === 'event' ? formatDateTime(item.date) : formatDate(item.date) }}</span>
+                                    </span>
+                                    <i class="las la-angle-right mt-1 text-secondary rtl:rotate-180" aria-hidden="true"></i>
+                                </button>
+                                <p v-if="!bucket.items.length" class="rounded-lg border border-dashed border-border p-4 text-center text-sm text-secondary">{{ t('clubCalendar.empty') }}</p>
                                 <button v-if="bucket.items.length > 8" type="button" class="min-h-10 rounded-lg px-2 text-left text-sm font-bold text-readable-accent hover:bg-card" :aria-expanded="expandedCalendarBuckets.includes(bucket.key)" @click="toggleCalendarBucket(bucket.key)">
-                                    {{ expandedCalendarBuckets.includes(bucket.key) ? t('Weniger anzeigen') : t('{count} weitere anzeigen', { count: bucket.items.length - 8 }) }}
+                                    {{ expandedCalendarBuckets.includes(bucket.key) ? t('clubCalendar.less') : t('clubCalendar.more', { count: bucket.items.length - 8 }) }}
                                 </button>
                             </div>
                         </article>
                     </div>
                 </div>
 
-                <form v-if="activeWorkPanel === 'tasks'" class="mt-5 grid gap-3 rounded-lg border border-border bg-inputBg/40 p-4 lg:grid-cols-12" @submit.prevent="createClubTask">
-                    <label class="lg:col-span-4">
+                <Modal v-if="activeWorkPanel === 'calendar'" :show="Boolean(calendarEntry)" aria-labelledby="calendar-entry-title" max-width="lg" @keydown.tab="cycleCalendarFocus" @close="calendarSelection = null">
+                    <div v-if="calendarEntry" class="space-y-3 [overflow-wrap:anywhere] p-2 text-start text-primary">
+                        <p class="pe-12 text-sm text-secondary">{{ calendarEntry.label }}</p>
+                        <h2 id="calendar-entry-title" class="text-xl font-bold">{{ calendarEntry.title }}</h2>
+                        <template v-if="calendarEntry.type === 'event'">
+                            <p>{{ formatDateTime(calendarEntry.date) }}<span v-if="calendarEntry.record.end_time"> – {{ formatDateTime(calendarEntry.record.end_time) }}</span></p>
+                            <p v-if="calendarEntry.record.location">{{ calendarEntry.record.location }}</p>
+                            <Link :href="route('auth.events.show', calendarEntry.record.id)" class="inline-flex min-h-11 items-center rounded-lg bg-buttonPrimary px-4 font-bold text-buttonTextPrimary">{{ t('clubCalendar.openEvent') }}</Link>
+                        </template>
+                        <template v-else>
+                            <p>{{ formatDate(calendarEntry.date) }}</p>
+                            <p v-if="calendarEntry.record.description" class="whitespace-pre-wrap">{{ calendarEntry.record.description }}</p>
+                            <button v-if="calendarEntry.record.can_update" type="button" class="min-h-11 rounded-lg bg-buttonPrimary px-4 font-bold text-buttonTextPrimary" @click="openCalendarEditor(calendarEntry.record)">{{ t('clubTaskEditor.edit') }}</button>
+                        </template>
+                    </div>
+                </Modal>
+
+                <form v-if="activeWorkPanel === 'tasks' && !taskAccessDenied" :inert="clubTasksSaving || clubTasksLoading"
+                    class="mt-5 grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-border bg-inputBg/40 p-4 lg:grid-cols-12"
+                    novalidate @submit.prevent="saveTask">
+                    <div class="flex flex-wrap items-center justify-between gap-3 lg:col-span-12">
+                        <h3 class="break-words font-bold text-primary">{{ t(editingTask ? 'clubTaskEditor.edit' : 'clubTaskEditor.add') }}</h3>
+                        <div role="group" :aria-label="t('Aufgabe')" class="flex flex-wrap gap-1">
+                            <button v-for="(step, index) in taskSteps" :key="step" type="button" :aria-pressed="taskStep === step"
+                                class="min-h-10 rounded-lg border px-3 py-2 text-sm font-bold"
+                                :class="taskStep === step ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-card text-secondary'"
+                                @click="taskStep = step">{{ index + 1 }} · {{ t('clubTaskEditor.' + step) }}</button>
+                        </div>
+                    </div>
+                    <label v-show="taskStep === 'basic'" class="min-w-0 lg:col-span-6">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Aufgabe') }}</span>
-                        <input v-model="clubTaskDraft.title" required maxlength="255" class="w-full rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('z.B. Sommerfest Helferplan finalisieren')" />
+                        <input ref="taskTitleInput" v-model="clubTaskDraft.title" required maxlength="255" class="w-full rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('z.B. Sommerfest Helferplan finalisieren')" />
                     </label>
-                    <label class="lg:col-span-4">
+                    <label v-show="taskStep === 'basic'" class="min-w-0 lg:col-span-6">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Beschreibung') }}</span>
-                        <input v-model="clubTaskDraft.description" class="w-full rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('Kurznotiz für alle Beteiligten')" />
+                        <textarea rows="2" maxlength="10000" v-model="clubTaskDraft.description" class="w-full rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('Kurznotiz für alle Beteiligten')" />
                     </label>
-                    <label class="lg:col-span-2">
-                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Verantwortliche') }}</span>
-                        <select v-model="clubTaskDraft.participant_ids" multiple class="min-h-24 w-full rounded-lg border-border bg-card text-sm text-primary">
-                            <option v-for="member in clubTaskMeta.members" :key="member.id" :value="member.id">{{ member.name }}</option>
-                        </select>
-                    </label>
-                    <label class="lg:col-span-2">
-                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Fällig') }}</span>
-                        <input v-model="clubTaskDraft.due_at" type="date" class="w-full rounded-lg border-border bg-card text-sm text-primary" />
-                    </label>
-                    <label class="lg:col-span-3">
-                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Art der Zuweisung') }}</span>
-                        <select v-model="clubTaskDraft.assignment_mode" class="w-full rounded-lg border-border bg-card text-sm text-primary">
-                            <option v-for="(label, key) in taskAssignmentModeLabels" :key="key" :value="key">{{ t(label) }}</option>
-                        </select>
-                    </label>
-                    <label class="lg:col-span-2">
+                    <label v-show="taskStep === 'basic'" class="min-w-0 lg:col-span-4">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Priorität') }}</span>
                         <select v-model="clubTaskDraft.priority" class="w-full rounded-lg border-border bg-card text-sm text-primary">
                             <option v-for="(label, key) in taskPriorityLabels" :key="key" :value="key">{{ t(label) }}</option>
                         </select>
                     </label>
-                    <label class="lg:col-span-2">
+                    <label v-show="taskStep === 'basic'" class="min-w-0 lg:col-span-4">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Status') }}</span>
                         <select v-model="clubTaskDraft.status" class="w-full rounded-lg border-border bg-card text-sm text-primary">
                             <option v-for="(label, key) in taskStatusLabels" :key="key" :value="key">{{ t(label) }}</option>
                         </select>
                     </label>
-                    <label class="lg:col-span-2">
-                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Aufgabenbereich') }}</span>
+                    <label v-show="taskStep === 'basic'" class="min-w-0 lg:col-span-4">
+                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('clubTaskEditor.visibility') }}</span>
                         <select v-model="clubTaskDraft.visibility" class="w-full rounded-lg border-border bg-card text-sm text-primary">
-                            <option value="personal">{{ t('Privat') }}</option>
-                            <option value="shared">{{ t('Geteilt') }}</option>
-                            <option value="team">{{ t('Team') }}</option>
-                            <option value="club">{{ t('Verein') }}</option>
+                            <option v-if="clubTaskMeta.visibilities?.includes('personal')" value="personal">{{ t('Privat') }}</option>
+                            <option v-if="clubTaskMeta.visibilities?.includes('shared')" value="shared">{{ t('Geteilt') }}</option>
+                            <option v-if="clubTaskMeta.visibilities?.includes('team')" value="team">{{ t('Team') }}</option>
+                            <option v-if="clubTaskMeta.visibilities?.includes('club')" value="club">{{ t('Verein') }}</option>
                         </select>
                     </label>
-                    <label class="lg:col-span-2">
+                    <label v-show="taskStep === 'planning'" class="min-w-0 lg:col-span-4">
+                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Verantwortliche') }}</span>
+                        <select v-model="clubTaskDraft.participant_ids" multiple class="min-h-24 w-full rounded-lg border-border bg-card text-sm text-primary [&>option]:whitespace-normal [&>option]:py-1">
+                            <option v-for="member in clubTaskMeta.members" :key="member.id" :value="member.id">{{ member.name }}</option>
+                        </select>
+                    </label>
+                    <label v-show="taskStep === 'planning'" class="min-w-0 lg:col-span-4">
+                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Art der Zuweisung') }}</span>
+                        <select v-model="clubTaskDraft.assignment_mode" class="w-full rounded-lg border-border bg-card text-sm text-primary">
+                            <option v-for="(label, key) in taskAssignmentModeLabels" :key="key" :value="key">{{ t(label) }}</option>
+                        </select>
+                    </label>
+                    <label v-show="taskStep === 'planning'" class="min-w-0 lg:col-span-4">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Team') }}</span>
                         <select v-model="clubTaskDraft.team_id" class="w-full rounded-lg border-border bg-card text-sm text-primary">
                             <option value="">{{ t('Kein Team') }}</option>
                             <option v-for="team in clubTaskMeta.teams" :key="team.id" :value="team.id">{{ team.name }}</option>
                         </select>
                     </label>
-                    <label class="lg:col-span-4">
-                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Checkliste') }}</span>
-                        <input v-model="clubTaskDraft.checklist_text" class="w-full rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('[ ] Aufgabe pro Zeile')" />
+                    <label v-show="taskStep === 'planning'" class="min-w-0 lg:col-span-6">
+                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Fällig') }}</span>
+                        <input v-model="clubTaskDraft.due_at" type="date" @change="!clubTaskDraft.due_at && (clubTaskDraft.due_time = '')" class="w-full rounded-lg border-border bg-card text-sm text-primary" />
                     </label>
-                    <label class="lg:col-span-4">
+                    <label v-show="taskStep === 'planning'" class="min-w-0 lg:col-span-6">
+                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('clubTaskEditor.time') }}</span>
+                        <input v-model="clubTaskDraft.due_time" type="time" :disabled="!clubTaskDraft.due_at" class="w-full rounded-lg border-border bg-card text-sm text-primary disabled:opacity-60" />
+                    </label>
+                    <div v-show="taskStep === 'checklist'" class="task-checklist min-w-0 space-y-2 lg:col-span-12">
+                        <div v-for="(item, index) in clubTaskDraft.checklist" :key="index" class="checklist-line flex items-center gap-2">
+                            <label class="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                                <input v-model="item.done" type="checkbox" class="h-5 w-5 rounded border-border text-readable-accent" :aria-label="t('Erledigt') + ' ' + (index + 1)" />
+                            </label>
+                            <input v-model="item.title" :aria-label="t('Checkliste') + ' ' + (index + 1)" maxlength="255" class="min-w-0 flex-1 rounded-lg border-border bg-card text-sm text-primary" />
+                            <button type="button" class="min-h-10 min-w-10 rounded-lg border border-border text-readable-red" :aria-label="t('clubTaskEditor.removeItem') + ' ' + (index + 1)" @click="clubTaskDraft.checklist.splice(index, 1)">
+                                <i class="las la-trash" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <button type="button" class="min-h-10 rounded-lg border border-border bg-card px-3 text-sm font-bold text-primary" :disabled="clubTaskDraft.checklist.length >= 50" @click="clubTaskDraft.checklist.push({ title: '', done: false })">
+                            + {{ t('clubTaskEditor.addItem') }}
+                        </button>
+                    </div>
+                    <label v-show="taskStep === 'checklist'" class="min-w-0 lg:col-span-6">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Links') }}</span>
                         <textarea v-model="clubTaskDraft.attachment_links_text" rows="2" class="w-full rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('Ein Link pro Zeile')" />
                     </label>
-                    <label class="lg:col-span-4">
+                    <label v-show="taskStep === 'checklist'" class="min-w-0 lg:col-span-6">
                         <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Dateien') }}</span>
-                        <input type="file" multiple class="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" @change="updateTaskDraftFiles" />
+                        <span v-if="clubTaskDraftFiles.length" class="block break-all text-sm text-secondary">{{ clubTaskDraftFiles.map(file => file.name).join(', ') }}</span>
+                        <input ref="draftFileInput" :key="selectedClubId" type="file" multiple class="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" @change="updateTaskDraftFiles" />
                     </label>
-                    <div class="flex items-end lg:col-span-2">
-                        <button class="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-buttonPrimary px-4 text-sm font-bold text-buttonTextPrimary disabled:opacity-60" :disabled="clubTasksSaving || !clubTaskDraft.title.trim()">
-                            <i class="las la-plus"></i>
-                            {{ t('Anlegen') }}
+                    <div class="flex flex-wrap justify-end gap-2 border-t border-border pt-3 lg:col-span-12">
+                        <button v-if="editingTask" type="button" class="min-h-10 rounded-lg border border-border px-4 text-sm font-bold text-primary" @click="cancelTaskEdit">{{ t('Abbrechen') }}</button>
+                        <button type="submit" class="min-h-10 rounded-lg bg-buttonPrimary px-4 text-sm font-bold text-buttonTextPrimary disabled:opacity-60"
+                            :disabled="clubTasksSaving || (taskStep === 'basic' && !clubTaskDraft.title.trim())">
+                            {{ t(editingTask ? 'Speichern' : 'Anlegen') }}
                         </button>
                     </div>
                 </form>
@@ -981,7 +1414,7 @@ async function uploadClubTaskAttachments(task, event) {
 
                 <div v-if="activeWorkPanel === 'tasks'" class="mt-5 grid gap-4 xl:grid-cols-2">
                     <label class="xl:col-span-2">
-                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('Aufgabenbereich') }}</span>
+                        <span class="mb-1 block text-xs font-bold uppercase text-secondary">{{ t('clubTaskEditor.filter') }}</span>
                         <select v-model="clubTaskScope" class="w-full rounded-lg border-border bg-inputBg text-sm font-semibold text-primary sm:max-w-sm">
                             <option value="all">{{ t('Alle Bereiche') }}</option>
                             <option value="personal">{{ t('Persönlich & geteilt') }}</option>
@@ -995,9 +1428,12 @@ async function uploadClubTaskAttachments(task, event) {
                             <span class="rounded-full bg-inputBg px-2 py-1 text-xs font-bold text-secondary">{{ openClubTasks.length }}</span>
                         </div>
                         <div class="space-y-3">
-                            <article v-for="task in openClubTasks" :key="task.id" class="rounded-lg border border-border bg-inputBg/40 p-4">
+                            <article v-for="task in openClubTasks" :key="task.id" :id="'club-task-' + task.id"
+                                :aria-current="task === linkedTask ? 'true' : null" tabindex="-1"
+                                class="rounded-lg border border-border bg-inputBg/40 p-4 aria-current:ring-2 aria-current:ring-buttonPrimary">
+                                <ClubTaskNotification v-if="task === linkedTask" :club="selectedClub" :switching="switching" @switch="switchClub(selectedClub.id)" />
                                 <div class="flex items-start gap-3">
-                                    <button v-if="!task.requires_response" type="button" class="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg border border-border text-secondary hover:text-readable-accent" :disabled="clubTasksSaving" @click="updateClubTask(task, { status: 'done' })">
+                                    <button v-if="!task.requires_response && (task.can_update || task.can_update_progress)" type="button" :aria-label="t('Erledigt') + ' – ' + task.title" class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-secondary hover:text-readable-accent" :disabled="clubTasksSaving" @click="updateClubTask(task, { status: 'done' })">
                                         <i class="las la-check"></i>
                                     </button>
                                     <div class="min-w-0 flex-1">
@@ -1014,7 +1450,7 @@ async function uploadClubTaskAttachments(task, event) {
                                         <p v-if="task.description" class="mt-1 text-sm leading-5 text-secondary">{{ task.description }}</p>
                                         <p class="mt-2 text-xs font-semibold text-secondary">
                                             <span v-if="taskResponsibleNames(task)">{{ t('Verantwortlich') }}: {{ taskResponsibleNames(task) }}</span>
-                                            <span v-if="task.due_at" class="ml-2">{{ t('Fällig') }}: {{ formatDate(task.due_at) }}</span>
+                                            <span v-if="task.due_at" class="ml-2">{{ t('Fällig') }}: {{ formatDate(task.due_at) }} {{ task.due_time?.slice(0, 5) }}</span>
                                             <span v-if="task.team" class="ml-2">{{ task.team.name }}</span>
                                         </p>
                                     </div>
@@ -1024,8 +1460,8 @@ async function uploadClubTaskAttachments(task, event) {
                                         <strong class="text-primary">{{ person.name }}</strong>: {{ t(taskStatusLabels[person.status] || person.status) }}
                                     </span>
                                 </div>
-                                <div v-if="task.can_update_progress" class="mt-3 flex flex-wrap gap-2">
-                                    <button v-for="statusKey in ['read', 'in_progress', 'waiting', 'done']" :key="statusKey" type="button" class="rounded-lg border border-border px-2 py-1 text-xs font-bold text-primary disabled:opacity-50" :disabled="clubTasksSaving || task.my_progress === statusKey" @click="updateClubTask(task, { status: statusKey })">
+                                <div v-if="!task.requires_response && (task.can_update_progress || task.can_update)" class="mt-3 flex flex-wrap gap-2">
+                                    <button v-for="statusKey in ['read', 'in_progress', 'waiting']" :key="statusKey" type="button" class="rounded-lg border border-border px-2 py-1 text-xs font-bold text-primary disabled:opacity-50" :disabled="clubTasksSaving || (task.can_update_progress ? task.my_progress : task.status) === statusKey" @click="updateClubTask(task, { status: statusKey })">
                                         {{ t(taskStatusLabels[statusKey]) }}
                                     </button>
                                 </div>
@@ -1041,39 +1477,17 @@ async function uploadClubTaskAttachments(task, event) {
                                         </p>
                                     </div>
                                 </details>
-                                <div v-if="task.checklist?.length" class="mt-3 space-y-1">
-                                    <div v-for="item in task.checklist" :key="item.title" class="flex items-center gap-2 text-xs text-secondary">
-                                        <i :class="item.done ? 'las la-check-square text-readable-emerald' : 'lar la-square'"></i>
-                                        <span>{{ item.title }}</span>
-                                    </div>
-                                </div>
-                                <div class="mt-3 flex flex-wrap gap-2">
-                                    <a v-for="file in task.attachments || []" :key="file.id" :href="file.preview_url || file.url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-bold text-primary">
-                                        <i class="las la-paperclip"></i>
-                                        {{ file.display_name || file.path }}
-                                    </a>
-                                    <a v-for="link in task.attachment_links || []" :key="link.url" :href="link.url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-bold text-primary">
-                                        <i class="las la-link"></i>
-                                        {{ link.title || link.url }}
-                                    </a>
-                                    <label class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-bold text-primary">
-                                        <i class="las la-paperclip"></i>
-                                        {{ t('Anhang') }}
-                                        <input type="file" class="hidden" multiple @change="uploadClubTaskAttachments(task, $event)" />
-                                    </label>
-                                </div>
-                                <div class="mt-3 space-y-2">
-                                    <div v-for="comment in task.comments || []" :key="comment.id" class="rounded-lg bg-card px-3 py-2 text-sm">
-                                        <p class="font-bold text-primary">{{ comment.user?.name || t('Unbekannt') }}</p>
-                                        <p class="mt-1 text-secondary">{{ comment.body }}</p>
-                                    </div>
-                                    <form class="flex gap-2" @submit.prevent="addClubTaskComment(task)">
-                                        <input v-model="clubTaskComments[task.id]" class="min-w-0 flex-1 rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('Kommentar schreiben')" />
-                                        <button class="rounded-lg bg-buttonPrimary px-3 text-sm font-bold text-buttonTextPrimary" :disabled="clubTasksSaving">
-                                            <i class="las la-paper-plane"></i>
-                                        </button>
-                                    </form>
-                                </div>
+                                <ClubTaskControls :task="task" :saving="clubTasksSaving || clubTasksLoading" :active-club-id="Number(selectedClubId)"
+                                    @toggle="selectChecklistItem(task, $event)" @edit="editTask(task)" @delete="deleteTask(task)" />
+                                <ClubTaskDiscussion
+                                    v-model="clubTaskComments[task.id]"
+                                    :task="task"
+                                    :saving="clubTasksSaving"
+                                    :format-date-time="formatDateTime"
+                                    @attach="uploadClubTaskAttachments(task, $event)"
+                                    @detach="detachTaskFile(task, $event)"
+                                    @submit="addClubTaskComment(task)"
+                                />
                             </article>
                             <p v-if="!openClubTasks.length && !clubTasksLoading" class="rounded-lg border border-dashed border-border p-5 text-center text-sm text-secondary">{{ t('Keine offenen Vereinsaufgaben.') }}</p>
                         </div>
@@ -1085,9 +1499,12 @@ async function uploadClubTaskAttachments(task, event) {
                             <span class="rounded-full bg-inputBg px-2 py-1 text-xs font-bold text-secondary">{{ doneClubTasks.length }}</span>
                         </div>
                         <div class="space-y-3">
-                            <article v-for="task in doneClubTasks" :key="task.id" class="rounded-lg border border-border bg-inputBg/30 p-4 opacity-80">
+                            <article v-for="task in doneClubTasks" :key="task.id" :id="'club-task-' + task.id"
+                                :aria-current="task === linkedTask ? 'true' : null" tabindex="-1"
+                                class="rounded-lg border border-border bg-inputBg/30 p-4 opacity-80 aria-current:ring-2 aria-current:ring-buttonPrimary">
+                                <ClubTaskNotification v-if="task === linkedTask" :club="selectedClub" :switching="switching" @switch="switchClub(selectedClub.id)" />
                                 <div class="flex items-start gap-3">
-                                    <button type="button" class="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/50 text-readable-emerald" :disabled="clubTasksSaving" @click="updateClubTask(task, { status: 'open' })">
+                                    <button v-if="!task.requires_response && (task.can_update || task.can_update_progress)" type="button" :aria-label="t('clubTaskEditor.reopen') + ' – ' + task.title" class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-400/50 text-readable-emerald" :disabled="clubTasksSaving" @click="updateClubTask(task, { status: 'open' })">
                                         <i class="las la-undo"></i>
                                     </button>
                                     <div class="min-w-0 flex-1">
@@ -1096,6 +1513,20 @@ async function uploadClubTaskAttachments(task, event) {
                                         <p class="mt-1 text-xs text-secondary">{{ taskResponsibleNames(task) || t('Nicht zugewiesen') }}</p>
                                     </div>
                                 </div>
+                                <ClubTaskControls :task="task" :saving="clubTasksSaving || clubTasksLoading" :active-club-id="Number(selectedClubId)"
+                                    @toggle="selectChecklistItem(task, $event)" @edit="editTask(task)" @delete="deleteTask(task)" />
+                                <details class="mt-2">
+                                    <summary class="cursor-pointer rounded-lg py-2 text-sm font-bold text-primary">{{ t('clubTaskEditor.thread') }} ({{ (task.comments?.length || 0) + (task.attachments?.length || 0) + (task.attachment_links?.length || 0) }})</summary>
+                                    <ClubTaskDiscussion
+                                        v-model="clubTaskComments[task.id]"
+                                        :task="task"
+                                        :saving="clubTasksSaving"
+                                        :format-date-time="formatDateTime"
+                                        @attach="uploadClubTaskAttachments(task, $event)"
+                                        @detach="detachTaskFile(task, $event)"
+                                        @submit="addClubTaskComment(task)"
+                                    />
+                                </details>
                             </article>
                             <p v-if="!doneClubTasks.length && !clubTasksLoading" class="rounded-lg border border-dashed border-border p-5 text-center text-sm text-secondary">{{ t('Noch keine erledigten Aufgaben.') }}</p>
                         </div>
@@ -1105,3 +1536,22 @@ async function uploadClubTaskAttachments(task, event) {
         </template>
     </div>
 </template>
+
+<style scoped>
+.task-checklist {
+    container: task-checklist / inline-size;
+}
+@container task-checklist (max-width: 15rem) {
+    .checklist-line {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .checklist-line > input {
+        grid-row: 1;
+        grid-column: 1 / -1;
+    }
+    .checklist-line > button {
+        justify-self: end;
+    }
+}
+</style>

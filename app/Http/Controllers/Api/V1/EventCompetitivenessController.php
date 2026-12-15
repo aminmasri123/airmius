@@ -224,6 +224,7 @@ class EventCompetitivenessController extends Controller
 
         return response($payload, 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
+            'Cache-Control' => 'private, no-store',
             'Content-Disposition' => 'attachment; filename="event-'.$event->id.'.ics"',
         ]);
     }
@@ -578,7 +579,7 @@ class EventCompetitivenessController extends Controller
         $decisions = EventDecision::query()
             ->where('event_id', $event->id)
             ->with([
-                'options',
+                'options' => fn ($query) => $query->withCount('votes'),
                 'votes' => fn ($query) => $query->where('user_id', $request->user()->id),
             ])
             ->withCount('votes')
@@ -590,14 +591,14 @@ class EventCompetitivenessController extends Controller
                 'id' => $decision->id,
                 'question' => $decision->question,
                 'description' => $decision->description,
-                'status' => $decision->status,
-                'closes_at' => $decision->closes_at?->toDateTimeString(),
+                'status' => $event->status !== 'cancelled' && $decision->isOpen() ? 'open' : 'closed',
+                'closes_at' => $decision->closes_at?->toJSON(),
                 'my_option_id' => $decision->votes->first()?->event_decision_option_id,
                 'options' => $decision->options->map(fn (EventDecisionOption $option) => [
                     'id' => $option->id,
                     'label' => $option->label,
                     'sort_order' => (int) $option->sort_order,
-                    'votes' => $option->votes()->count(),
+                    'votes' => $option->votes_count,
                 ]),
                 'votes' => $decision->votes_count,
             ]),
@@ -611,12 +612,18 @@ class EventCompetitivenessController extends Controller
         $data = $request->validate([
             'question' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'closes_at' => ['nullable', 'date'],
+            'closes_at' => ['nullable', 'date', 'after:now'],
             'options' => ['required', 'array', 'min:2'],
-            'options.*' => ['required', 'string', 'max:255'],
+            'options.*' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
         ]);
 
         $decision = DB::transaction(function () use ($request, $event, $data) {
+            $lockedEvent = Event::query()->lockForUpdate()->findOrFail($event->id);
+            if ($lockedEvent->status === 'cancelled') {
+                throw ValidationException::withMessages([
+                    'decision' => __('event_competitiveness.validation.decision_closed'),
+                ]);
+            }
             $decision = EventDecision::create([
                 'event_id' => $event->id,
                 'user_id' => $request->user()->id,
@@ -632,7 +639,7 @@ class EventCompetitivenessController extends Controller
                 ]);
             }
 
-            return $decision->load('options');
+            return $decision->refresh()->load('options');
         });
 
         return response()->json([
@@ -655,30 +662,25 @@ class EventCompetitivenessController extends Controller
         abort_unless((int) $decision->event_id === (int) $event->id, 404);
         $this->authorize('view', $event);
 
-        if (! $decision->isOpen()) {
-            throw ValidationException::withMessages([
-                'decision' => __('event_competitiveness.validation.decision_closed'),
-            ]);
-        }
+        $data = $request->validate(['option_id' => ['required', 'integer']]);
 
-        $data = $request->validate([
-            'option_id' => ['required', 'integer', 'exists:event_decision_options,id'],
-        ]);
+        $vote = DB::transaction(function () use ($request, $event, $decision, $data) {
+            $lockedEvent = Event::query()->lockForUpdate()->findOrFail($event->id);
+            $locked = EventDecision::query()->where('event_id', $lockedEvent->id)
+                ->lockForUpdate()->findOrFail($decision->id);
+            if ($lockedEvent->status === 'cancelled' || ! $locked->isOpen()) {
+                throw ValidationException::withMessages([
+                    'decision' => __('event_competitiveness.validation.decision_closed'),
+                ]);
+            }
 
-        $option = EventDecisionOption::query()
-            ->where('id', $data['option_id'])
-            ->where('event_decision_id', $decision->id)
-            ->firstOrFail();
+            $option = $locked->options()->findOrFail($data['option_id']);
 
-        $vote = EventDecisionVote::updateOrCreate(
-            [
-                'event_decision_id' => $decision->id,
-                'user_id' => $request->user()->id,
-            ],
-            [
-                'event_decision_option_id' => $option->id,
-            ]
-        );
+            return EventDecisionVote::updateOrCreate(
+                ['event_decision_id' => $locked->id, 'user_id' => $request->user()->id],
+                ['event_decision_option_id' => $option->id]
+            );
+        });
 
         return response()->json([
             'message' => __('event_competitiveness.responses.vote_saved'),
@@ -995,10 +997,11 @@ class EventCompetitivenessController extends Controller
             'METHOD:PUBLISH',
             'BEGIN:VEVENT',
             'UID:'.$event->id.'@airmius.local',
-            'DTSTAMP:'.now()->format('Ymd\THis\Z'),
+            'DTSTAMP:'.now('UTC')->format('Ymd\THis\Z'),
             'DTSTART:'.$this->icalDate($event->start_time),
             $event->end_time ? 'DTEND:'.$this->icalDate($event->end_time) : '',
-            'SUMMARY:'.str_replace(["\n", "\r", ','], ['\\n', '', '\,'], (string) $event->title),
+            $event->status === 'cancelled' ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED',
+            'SUMMARY:'.$this->icsEscape((string) $event->title),
             $this->eventLocation($event) !== ''
                 ? 'LOCATION:'.$this->icsEscape($this->eventLocation($event))
                 : '',

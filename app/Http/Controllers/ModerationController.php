@@ -2,36 +2,66 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AccountWarning;
 use App\Models\ContentReport;
 use App\Models\ModerationFlag;
-use App\Models\AccountWarning;
-use App\Models\Post;
-use App\Support\AppNotification;
+use App\Services\ModerationReportService;
+use App\Support\AdminListPages;
 use App\Support\ModerationAuditLog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class ModerationController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $filters = $request->validate([
+            'flags_page' => ['sometimes', 'integer', 'min:1', 'max:10000000'],
+            'reports_page' => ['sometimes', 'integer', 'min:1', 'max:10000000'],
+            'warnings_page' => ['sometimes', 'integer', 'min:1', 'max:10000000'],
+            'flags_status' => ['nullable', Rule::in(['all', 'open', 'dismissed', 'actioned'])],
+            'reports_status' => ['nullable', Rule::in(['all', 'open', 'dismissed', 'actioned'])],
+            'reports_appeal' => ['nullable', Rule::in(['all', 'pending', 'accepted', 'rejected'])],
+            'flags_category' => ['nullable', 'string', 'max:255'],
+            'warnings_category' => ['nullable', 'string', 'max:255'],
+            'flags_severity' => ['nullable', Rule::in(['all', 'low', 'medium', 'high'])],
+            'warnings_severity' => ['nullable', Rule::in(['all', 'low', 'medium', 'high'])],
+            'warnings_search' => ['nullable', 'string', 'max:255'],
+            'warnings_q' => ['nullable', 'string', 'max:255'],
+        ]);
+        $search = trim($filters['warnings_q'] ?? $filters['warnings_search'] ?? '');
+        $filter = static fn ($field) => ($filters[$field] ?? 'all') !== 'all';
+        $flags = ModerationFlag::query()->with(['user:id,name', 'flaggable'])
+            ->when($filter('flags_status'), fn ($q) => $q->where('status', $filters['flags_status']))
+            ->when($filter('flags_severity'), fn ($q) => $q->where('severity', $filters['flags_severity']))
+            ->when($filter('flags_category'), fn ($q) => $q->whereJsonContains('categories', $filters['flags_category']));
+        $reports = ContentReport::query()->with(['reporter:id,name', 'reportable'])
+            ->when($filter('reports_status'), fn ($q) => $q->where('status', $filters['reports_status']))
+            ->when($filter('reports_appeal'), fn ($q) => $q->where('appeal_status', $filters['reports_appeal']));
+        $warnings = AccountWarning::query()->with(['user:id,name,email,account_status,suspended_until', 'flag'])
+            ->when($filter('warnings_severity'), fn ($q) => $q->where('severity', $filters['warnings_severity']))
+            ->when($filter('warnings_category'), fn ($q) => $q->whereHas('flag',
+                fn ($flag) => $flag->whereJsonContains('categories', $filters['warnings_category'])));
+        if ($search !== '') {
+            AdminListPages::search($warnings, ['reason', 'user.name', 'user.email'], $search);
+        }
+        $pages = [];
+        foreach (compact('flags', 'reports', 'warnings') as $key => $query) {
+            $pages[$key] = AdminListPages::paginate($query->latest()->latest('id'), $key.'_page', 25);
+        }
+
         return Inertia::render('Auth/Dashboard/Admin/Moderation/Index', [
-            'flags' => ModerationFlag::query()
-                ->with(['user:id,name', 'flaggable'])
-                ->latest()
-                ->limit(80)
-                ->get()
-                ->map(fn (ModerationFlag $flag) => $this->flagPayload($flag)),
-            'reports' => ContentReport::query()
-                ->with(['reporter:id,name', 'reportable'])
-                ->latest()
-                ->limit(80)
-                ->get()
-                ->map(fn (ContentReport $report) => $this->reportPayload($report)),
+            'tab' => $request->query('tab'),
+            'flags' => $pages['flags']->getCollection()->map(fn (ModerationFlag $flag) => $this->flagPayload($flag)),
+            'reports' => $pages['reports']->getCollection()->map(fn (ContentReport $report) => $this->reportPayload($report)),
             'reportDecisionLabels' => [
+                'post' => __('moderation_report.post'),
+                'remove_post' => __('moderation_report.remove_post'),
+                'confirm_post' => __('moderation_report.confirm_post'),
+                'report_status' => __('moderation_report.report_status'),
+                'report_reason' => __('moderation_report.report_reason'),
                 'reason' => __('moderation_report.reason'),
                 'appeal' => __('moderation_report.appeal'),
                 'decision' => __('moderation_report.decision'),
@@ -39,13 +69,29 @@ class ModerationController extends Controller
                 'reject' => __('moderation_report.reject'),
                 'status' => __('moderation_report.status'),
             ],
-            'warnings' => AccountWarning::query()
-                ->with(['user:id,name,email,account_status,suspended_until', 'flag'])
-                ->latest()
-                ->limit(100)
-                ->get()
-                ->map(fn (AccountWarning $warning) => $this->warningPayload($warning)),
+            'warningCategory' => $filters['warnings_category'] ?? 'all',
+            'warningCategories' => ModerationFlag::availableCategories(true),
+            'flagCategories' => ModerationFlag::availableCategories(false),
+            'warnings' => $pages['warnings']->getCollection()->map(fn (AccountWarning $warning) => $this->warningPayload($warning)),
+            'pagination' => [
+                'flags' => AdminListPages::metadata($pages['flags']) + [
+                    'status' => $filters['flags_status'] ?? 'all',
+                    'category' => $filters['flags_category'] ?? 'all',
+                    'severity' => $filters['flags_severity'] ?? 'all',
+                ],
+                'reports' => AdminListPages::metadata($pages['reports']) + [
+                    'status' => $filters['reports_status'] ?? 'all',
+                    'appeal' => $filters['reports_appeal'] ?? 'all',
+                ],
+                'warnings' => AdminListPages::metadata($pages['warnings']) + [
+                    'search' => $search,
+                    'category' => $filters['warnings_category'] ?? 'all',
+                    'severity' => $filters['warnings_severity'] ?? 'all',
+                ],
+            ],
             'warningSummary' => [
+                'open_reports' => ContentReport::query()->where('status', 'open')->count(),
+                'open_flags' => ModerationFlag::query()->where('status', 'open')->count(),
                 'warnings_90_days' => AccountWarning::query()->where('created_at', '>=', now()->subDays(90))->count(),
                 'users_with_warnings_90_days' => AccountWarning::query()
                     ->where('created_at', '>=', now()->subDays(90))
@@ -68,7 +114,7 @@ class ModerationController extends Controller
         $actionTaken = $data['status'];
 
         if ($data['remove_content'] ?? false) {
-            $this->removeContent($flag->flaggable);
+            ModerationReportService::removeContent($flag->flaggable);
             $data['status'] = 'actioned';
             $actionTaken = 'content_removed';
         }
@@ -97,7 +143,7 @@ class ModerationController extends Controller
         return back()->with('success', 'Moderationsfall wurde aktualisiert.');
     }
 
-    public function updateReport(Request $request, ContentReport $report)
+    public function updateReport(Request $request, ContentReport $report, ModerationReportService $service)
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['open', 'dismissed', 'actioned'])],
@@ -105,142 +151,21 @@ class ModerationController extends Controller
             'decision_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        DB::transaction(function () use ($request, $report, $data) {
-            $report = ContentReport::query()->lockForUpdate()->findOrFail($report->id);
-            $previousStatus = $report->status;
-            $actionTaken = $data['status'];
-
-            if ($data['remove_content'] ?? false) {
-                $this->removeContent($report->reportable);
-                $data['status'] = 'actioned';
-                $actionTaken = 'content_removed';
-            }
-
-            $report->update([
-                'status' => $data['status'],
-                'reviewed_by' => $request->user()->id,
-                'reviewed_at' => now(),
-                'decision_reason' => $data['decision_reason'] ?? null,
-                'action_taken' => $actionTaken,
-            ]);
-
-            ModerationAuditLog::record(
-                $report,
-                'decision',
-                $request->user(),
-                $previousStatus,
-                $report->status,
-                $data['decision_reason'] ?? null,
-                [
-                    ...ModerationAuditLog::contentMetadata($report->reportable),
-                    'action_taken' => $actionTaken,
-                ]
-            );
-
-            if ($data['remove_content'] ?? false) {
-                $this->notifyPostAuthor($report, 'removed');
-            }
-        });
+        $service->decide($report, $request->user(), $data);
 
         return back()->with('success', 'Meldung wurde aktualisiert.');
     }
 
-    public function decideReportAppeal(Request $request, ContentReport $report)
+    public function decideReportAppeal(Request $request, ContentReport $report, ModerationReportService $service)
     {
         $data = $request->validate([
             'appeal_status' => ['required', Rule::in(['accepted', 'rejected'])],
             'appeal_decision' => ['required', 'string', 'min:10', 'max:2000'],
         ]);
 
-        DB::transaction(function () use ($request, $report, $data) {
-            $report = ContentReport::query()->lockForUpdate()->findOrFail($report->id);
-            abort_unless($report->appeal_status === 'pending', 422, 'Zu dieser Meldung ist keine offene Beschwerde vorhanden.');
-            $updates = [
-                'appeal_status' => $data['appeal_status'],
-                'appeal_decision' => $data['appeal_decision'],
-                'appeal_decided_by' => $request->user()->id,
-                'appeal_decided_at' => now(),
-            ];
-
-            if ($data['appeal_status'] === 'accepted' && $report->status === 'dismissed') {
-                $updates['status'] = 'open';
-            }
-
-            $report->forceFill($updates)->save();
-
-            if ($data['appeal_status'] === 'accepted' && $post = $report->removedPost()) {
-                $this->restorePostUnlessOtherwiseRemoved($post, $report);
-            }
-
-            ModerationAuditLog::record(
-                $report,
-                'appeal_decided',
-                $request->user(),
-                'pending',
-                $report->appeal_status,
-                $data['appeal_decision'],
-                [
-                    ...ModerationAuditLog::contentMetadata($report->reportable),
-                    'report_status' => $report->status,
-                ]
-            );
-            $this->notifyPostAuthor($report, 'appeal_decided');
-        });
+        $service->decideAppeal($report, $request->user(), $data);
 
         return back()->with('success', 'Beschwerde wurde entschieden.');
-    }
-
-    private function restorePostUnlessOtherwiseRemoved(Post $post, ContentReport $report): void
-    {
-        $post = Post::query()->lockForUpdate()->findOrFail($post->id);
-        $anotherRemoval = ContentReport::query()
-            ->whereMorphedTo('reportable', $post)
-            ->whereKeyNot($report->id)
-            ->where('action_taken', 'content_removed')
-            ->where(fn ($query) => $query->whereNull('appeal_status')->orWhere('appeal_status', '!=', 'accepted'))
-            ->exists()
-            || ModerationFlag::query()->whereMorphedTo('flaggable', $post)->where('action_taken', 'content_removed')->exists();
-
-        if (! $anotherRemoval && $post->moderation_status === 'removed') {
-            $post->forceFill(['moderation_status' => 'approved'])->save();
-            $report->setRelation('reportable', $post);
-        }
-    }
-
-    private function notifyPostAuthor(ContentReport $report, string $event): void
-    {
-        $post = $report->removedPost();
-        if (! $post) {
-            return;
-        }
-
-        AppNotification::sendLocalized(
-            $post->user_id,
-            'moderation.'.$event,
-            'moderation_report.notifications.'.$event,
-            replace: ['post' => $post->id],
-            data: [
-                'post_id' => $post->id,
-                'report_id' => $report->id,
-                'url' => route('auth.reports.decision', $report, false),
-            ],
-            options: ['after_commit' => true, 'bypass_preferences' => true],
-        );
-    }
-
-    private function removeContent(?Model $model): void
-    {
-        if (! $model) {
-            return;
-        }
-
-        if ($model->isFillable('moderation_status')) {
-            $model->forceFill(['moderation_status' => 'removed'])->save();
-        }
-
-        if (method_exists($model, 'delete') && $model::class === \App\Models\Message::class) {
-            $model->delete();
-        }
     }
 
     private function flagPayload(ModerationFlag $flag): array

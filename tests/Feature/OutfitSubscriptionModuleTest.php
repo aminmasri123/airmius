@@ -118,7 +118,7 @@ class OutfitSubscriptionModuleTest extends TestCase
         Permission::firstOrCreate(['name' => 'outfit-subscriptions.manage']);
         $admin = User::factory()->create();
         $admin->givePermissionTo('outfit-subscriptions.manage');
-        $sponsor = Sponsor::query()->create(['name' => 'Airmius Sponsor']);
+        $sponsor = Sponsor::query()->create(['name' => 'Airmius Sponsor', 'scope' => 'outfit_subscription']);
 
         $this->actingAs($admin)
             ->post(route('admin.outfit-subscription-plans.store'), [

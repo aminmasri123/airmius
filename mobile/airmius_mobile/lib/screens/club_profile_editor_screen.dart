@@ -5,6 +5,7 @@ import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
 import '../core/airmius_date_input.dart';
 import '../core/airmius_l10n.dart';
+import '../core/form_text_limits.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../models/club_summary.dart';
@@ -19,7 +20,7 @@ import 'club_deletion_screen.dart';
 /// This replaces the former illustrative profile wizard with the same API
 /// contract used by the clubs workspace. Only clubs the current user can
 /// manage are offered, and every save is validated by the server.
-class ClubProfileEditorScreen extends StatefulWidget {
+class ClubProfileEditorScreen extends StatelessWidget {
   const ClubProfileEditorScreen({
     super.key,
     this.initialTab = 'Profil',
@@ -30,11 +31,31 @@ class ClubProfileEditorScreen extends StatefulWidget {
   final int? initialClubId;
 
   @override
-  State<ClubProfileEditorScreen> createState() =>
-      _ClubProfileEditorScreenState();
+  Widget build(BuildContext context) {
+    final auth = AirmiusServicesScope.of(context).authState;
+    // Discard all field controllers, including unsaved edits, across sessions.
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (_, _) => KeyedSubtree(
+        key: ObjectKey(auth.session?.token),
+        child: _ClubProfileForm(
+          key: ValueKey((auth.user?.id, initialClubId)),
+          initialClubId: initialClubId,
+        ),
+      ),
+    );
+  }
 }
 
-class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
+class _ClubProfileForm extends StatefulWidget {
+  const _ClubProfileForm({super.key, this.initialClubId});
+  final int? initialClubId;
+
+  @override
+  State<_ClubProfileForm> createState() => _ClubProfileFormState();
+}
+
+class _ClubProfileFormState extends State<_ClubProfileForm> {
   final _name = TextEditingController();
   final _sport = TextEditingController();
   final _city = TextEditingController();
@@ -44,6 +65,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
   final _houseNumber = TextEditingController();
   final _registryAuthority = TextEditingController();
   final _registryNumber = TextEditingController();
+  final _verificationNumber = TextEditingController();
   final _taxAuthority = TextEditingController();
   final _taxNumber = TextEditingController();
   final _vatId = TextEditingController();
@@ -96,23 +118,28 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
     _future ??= _loadClub();
   }
 
-  Future<AirmiusClub> _loadClub() async {
+  Future<AirmiusClub> _loadClub([int? currentId]) async {
     final repository = AirmiusServicesScope.of(context).repositories.clubs;
-    final requestedClubId = widget.initialClubId;
-    if (requestedClubId != null) {
-      final club = await repository.club(requestedClubId);
-      if (!_canOpenClub(club)) {
-        throw StateError(t('clubEditor.noManagedClub'));
-      }
-      _hydrate(club);
-      return club;
+    final denied = t('clubEditor.noManagedClub');
+    var requestedClubId = currentId ?? widget.initialClubId;
+    if (requestedClubId == null) {
+      final page = await repository.searchClubs(mine: true);
+      requestedClubId = page.items.where(_canOpenClub).firstOrNull?.id;
+      if (!mounted || requestedClubId == null) throw StateError(denied);
     }
-    final page = await repository.searchClubs(mine: true);
-    final manageable = page.items.where(_canOpenClub).toList();
-    if (manageable.isEmpty) throw StateError(t('clubEditor.noManagedClub'));
-    final club = await repository.club(manageable.first.id);
-    _hydrate(club);
+    final club = await repository.club(requestedClubId);
+    if (club.id != requestedClubId || !_canOpenClub(club)) {
+      throw StateError(denied);
+    }
     return club;
+  }
+
+  String _currentNumber(AirmiusClub club) {
+    final review = club.verificationDetails;
+    if (club.verificationStatus == 'verified') {
+      return review?.officialNumber ?? review?.requestedNumber ?? '';
+    }
+    return review?.requestedNumber ?? review?.officialNumber ?? '';
   }
 
   bool _canOpenClub(AirmiusClub club) =>
@@ -134,6 +161,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
     _houseNumber.text = club.houseNumber ?? '';
     _registryAuthority.text = club.registryAuthority ?? '';
     _registryNumber.text = club.registryNumber ?? '';
+    _verificationNumber.text = _currentNumber(club);
     _taxAuthority.text = club.taxAuthority ?? '';
     _taxNumber.text = club.taxNumber ?? '';
     _vatId.text = club.vatId ?? '';
@@ -185,9 +213,13 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
   }
 
   Future<void> _save(AirmiusClub club) async {
-    final name = _name.text.trim();
+    final name = trimFormText(_name.text);
     if (club.canEditClubProfile && (name.isEmpty || _country.length != 2)) {
       _showMessage(t('clubEditor.required'));
+      return;
+    }
+    if (club.canEditClubProfile && name.runes.length > 255) {
+      _showMessage(textLimitMessage(AirmiusScope.of(context).language, 255));
       return;
     }
     if (_saving) return;
@@ -213,6 +245,9 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
       }
       if (club.canEditClubLegal) {
         payload.addAll({
+          if (club.verificationDetails != null &&
+              _verificationNumber.text.trim() != _currentNumber(club).trim())
+            'official_club_number': _nullIfBlank(_verificationNumber.text),
           'registry_authority': _nullIfBlank(_registryAuthority.text),
           'registry_number': _nullIfBlank(_registryNumber.text),
           'federation_affiliations': _affiliations
@@ -263,11 +298,17 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
       setState(() {
         _saving = false;
         _hydratedId = null;
-        _future = repository.club(club.id);
+        _future = _loadClub(club.id);
       });
     } on AirmiusApiException catch (error) {
       if (!mounted) return;
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        if (error.statusCode == 403 || error.statusCode == 404) {
+          _hydratedId = null;
+          _future = _loadClub(club.id);
+        }
+      });
       _showMessage(error.userMessage);
     } catch (error) {
       if (!mounted) return;
@@ -312,6 +353,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
     _houseNumber.dispose();
     _registryAuthority.dispose();
     _registryNumber.dispose();
+    _verificationNumber.dispose();
     _taxAuthority.dispose();
     _taxNumber.dispose();
     _vatId.dispose();
@@ -408,6 +450,8 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
               );
             }
             final club = snapshot.data!;
+            // FutureBuilder ignores superseded requests. Hydrate only the current result.
+            _hydrate(club);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -446,11 +490,49 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (club.canEditClubLegal && club.verificationDetails != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: AirmiusPanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            switch (club.verificationStatus) {
+                              'rejected' => t('clubHub.reviewRejected'),
+                              'verified' => t('clubs.verified'),
+                              'pending_verification' ||
+                              'pending' => t('clubHub.reviewPending'),
+                              _ => t('platformAdmin.requestedNumber'),
+                            },
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                          if (club.verificationDetails?.note
+                              case final String note) ...[
+                            const SizedBox(height: 8),
+                            Text(note),
+                          ],
+                          const SizedBox(height: 12),
+                          AirmiusTextField(
+                            key: const ValueKey('club-verification-number'),
+                            controller: _verificationNumber,
+                            enabled: !_saving,
+                            label: t('clubs.wizard.officialNumber'),
+                            hint: t('clubs.wizard.officialNumberHint'),
+                            autocorrect: false,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 if (club.canViewFinance)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 14),
                     child: AirmiusButton(
-                      label: financeWorkspaceLabel(context, 'Kassen & Bankkonten'),
+                      label: financeWorkspaceLabel(
+                        context,
+                        'Kassen & Bankkonten',
+                      ),
                       icon: Icons.account_balance_outlined,
                       secondary: true,
                       onPressed: () => Navigator.of(context).push(

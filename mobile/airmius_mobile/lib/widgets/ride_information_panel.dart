@@ -5,6 +5,24 @@ import '../core/airmius_l10n.dart';
 import 'airmius_widgets.dart';
 import 'ride_pricing.dart';
 
+bool canSeeRideDetails(JsonMap ride) =>
+    ride['is_driver'] == true ||
+    ride['is_joined'] == true ||
+    ride['can_update'] == true;
+
+String? rideBookingBlock(JsonMap ride) {
+  final departure = DateTime.tryParse('${ride['departure_time']}');
+  if (departure != null && departure.isBefore(DateTime.now())) return 'past';
+  final available = int.tryParse('${ride['available_seats']}');
+  final seats = int.tryParse('${ride['seats']}');
+  final used = int.tryParse('${ride['participants_count']}');
+  if ((available != null && available <= 0) ||
+      (seats != null && used != null && used >= seats)) {
+    return 'full';
+  }
+  return null;
+}
+
 /// The notification and ride list use the same current, authorized details.
 class RideInformationPanel extends StatelessWidget {
   const RideInformationPanel({
@@ -16,10 +34,7 @@ class RideInformationPanel extends StatelessWidget {
   final bool showHeader;
 
   String text(String key) => '${ride[key] ?? ''}'.trim();
-  bool get privateDetails =>
-      ride['is_driver'] == true ||
-      ride['is_joined'] == true ||
-      ride['can_update'] == true;
+  bool get privateDetails => canSeeRideDetails(ride);
 
   String address(String prefix) {
     final street = privateDetails

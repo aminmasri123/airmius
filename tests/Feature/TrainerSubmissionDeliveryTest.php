@@ -25,7 +25,8 @@ class TrainerSubmissionDeliveryTest extends TestCase
         Sanctum::actingAs($user);
         $payload = ['type'=>'trainer', 'application_data'=>['experience'=>'Neu im Gebiet']];
         $this->postJson('/api/v1/role-applications', $payload)->assertCreated();
-        $this->assertTrue($user->fresh()->hasRole('coach'));
+        $this->assertFalse($user->fresh()->hasRole('coach'));
+        $this->getJson('/api/v1/trainer-cockpit')->assertForbidden();
         Queue::assertPushed(SendQueuedNotifications::class, function ($job) use ($reviewer) {
             return $job->notification instanceof TrainerRegistrationReviewRequested
                 && $job->connection === 'database'

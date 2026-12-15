@@ -19,7 +19,7 @@ return [
     'steps' => [
         'training' => ['title' => 'Entraînement', 'documented' => 'Entraînement documenté aujourd’hui', 'plan' => 'Planifier une courte séance', 'goal' => 'Objectif : :minutes min', 'completed' => ':minutes min · :distance', 'document' => 'Documenter', 'start' => 'Démarrer'],
         'route' => ['title' => 'Parcours', 'plan' => 'Planifier un nouveau parcours', 'meta' => 'GPX, suivi, carte sportive', 'open' => 'Ouvrir le parcours', 'create' => 'Planifier'],
-        'nutrition' => ['title' => 'Nutrition', 'meals' => ':count repas aujourd’hui', 'meta' => ':current / :target kcal', 'cta' => 'Ajouter'],
+        'nutrition' => ['title' => 'Nutrition', 'one_meal' => 'Un repas aujourd’hui', 'meals' => ':count repas aujourd’hui', 'meta' => ':current / :target kcal', 'cta' => 'Ajouter'],
         'hydration' => ['title' => 'Eau', 'body' => ':current ml consommés', 'meta' => 'Objectif quotidien : :target ml', 'cta' => 'Ajouter de l’eau'],
         'reminders' => ['title' => 'Rappels', 'unread' => ':count notifications non lues', 'none' => 'Aucun rendez-vous ouvert', 'meta' => 'Boîte de réception et calendrier', 'event_cta' => 'Voir le rendez-vous', 'inbox_cta' => 'Ouvrir la boîte'],
     ],

@@ -531,6 +531,16 @@ class MobileClubMembershipParityApiTest extends TestCase
         $entry = ClubFinanceEntry::query()->where('club_id', $club->id)->firstOrFail();
         $this->assertSame('Hallenmiete', $entry->title);
         $this->assertNotNull($entry->receipt_file_id);
+        $this->postJson("/api/v1/clubs/{$club->id}/receipt-uploads/{$uploadId}/confirm", [
+            'type' => 'expense', 'account' => 'bank', 'title' => 'Zweiter Klick',
+            'booked_on' => '2026-09-26', 'amount' => 80,
+        ])->assertOk()->assertJsonPath('data.receipt_upload.finance_entry_id', $entry->id);
+        $this->putJson("/api/v1/clubs/{$club->id}/finance-entries/{$entry->id}", [
+            'type' => 'expense', 'account' => 'bank', 'title' => 'Hallenmiete geprüft',
+            'booked_on' => '2026-09-26', 'amount' => 42.50,
+        ])->assertOk();
+        $this->assertSame($entry->receipt_file_id, $entry->fresh()->receipt_file_id);
+        $this->assertDatabaseCount('club_finance_entries', 1);
 
         $receipt = ClubReceiptUpload::query()->firstOrFail();
         Storage::disk(\App\Support\UploadStorage::disk($receipt->file->path))->assertExists($receipt->file->path);

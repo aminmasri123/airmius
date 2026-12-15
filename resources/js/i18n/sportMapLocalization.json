@@ -1,5 +1,6 @@
 {
     "de": {
+        "interrupted_track": "Aufzeichnung gestoppt. Speichere oder verwirf den Abschnitt, bevor du neu startest.",
         "landing": {
             "eyebrow": "Schritt 1: Sportkarte starten",
             "subtitle": "Wähle, was du als Nächstes tun möchtest. Du kannst jederzeit zwischen den Bereichen wechseln.",
@@ -56,6 +57,7 @@
         }
     },
     "en": {
+        "interrupted_track": "Recording stopped. Save or discard this section before restarting.",
         "landing": {
             "eyebrow": "Step 1: Open the sports map",
             "subtitle": "Choose what you want to do next. You can switch sections at any time.",
@@ -112,6 +114,7 @@
         }
     },
     "fr": {
+        "interrupted_track": "Enregistrement arrêté. Enregistrez ou supprimez ce segment avant de redémarrer.",
         "landing": {
             "eyebrow": "Étape 1 : ouvrir la carte sportive",
             "subtitle": "Choisissez votre prochaine action. Vous pouvez changer de section à tout moment.",
@@ -168,6 +171,7 @@
         }
     },
     "ar": {
+        "interrupted_track": "توقف التسجيل. احفظ هذا الجزء أو احذفه قبل البدء من جديد.",
         "landing": {
             "eyebrow": "الخطوة 1: فتح الخريطة الرياضية",
             "subtitle": "اختر ما تريد فعله بعد ذلك. يمكنك التنقل بين الأقسام في أي وقت.",

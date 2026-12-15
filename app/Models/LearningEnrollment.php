@@ -9,6 +9,10 @@ class LearningEnrollment extends Model
 {
     use HasFactory;
 
+    public const BLOCKED_STATUSES = ['cancelled', 'revoked', 'refunded'];
+
+    protected $hidden = ['public_status_token'];
+
     protected $fillable = [
         'learning_course_id',
         'user_id',

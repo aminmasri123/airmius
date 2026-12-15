@@ -185,6 +185,26 @@ class SportProfileScoutApiTest extends TestCase
             ->assertJsonMissingPath('data.performance_sections');
     }
 
+    public function test_private_sport_and_linked_skills_are_excluded_from_public_discovery_and_cards(): void
+    {
+        [$viewer, $athlete] = $this->seedScoutReadyAthlete();
+        $athlete->sportProfiles()->update(['visibility' => 'private']);
+        $this->actingAs($viewer);
+        $this->getJson("/api/v1/users/{$athlete->id}/sport-cv")
+            ->assertOk()->assertJsonCount(0, 'data.primary_sports')
+            ->assertJsonCount(0, 'data.verified_skills')
+            ->assertJsonPath('data.privacy_matrix.summary.public_metrics', 0);
+        foreach (['sport=running', 'skill=pacing', 'q=running', 'q=pacing'] as $filter) {
+            $this->getJson('/api/v1/sport-profiles/scout-search?'.$filter)
+                ->assertOk()->assertJsonCount(0, 'data.results');
+        }
+        $this->get(route('auth.users.show', ['user' => $athlete, 'tab' => 'skills']))
+            ->assertOk()->assertInertia(fn ($page) => $page->has('profileUser.sport_skills', 0));
+        $this->actingAs($athlete)->getJson('/api/v1/users/me/sport-cv')
+            ->assertOk()->assertJsonCount(1, 'data.primary_sports')
+            ->assertJsonCount(1, 'data.verified_skills');
+    }
+
     private function seedScoutReadyAthlete(): array
     {
         $viewer = User::factory()->create();

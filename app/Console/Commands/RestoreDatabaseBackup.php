@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PDO;
 use Symfony\Component\Process\Process;
 
 class RestoreDatabaseBackup extends Command
@@ -38,6 +39,12 @@ class RestoreDatabaseBackup extends Command
                 return self::FAILURE;
             }
 
+            if (! in_array($manifest['database']['driver'] ?? 'mysql', ['mysql', 'mariadb'], true)) {
+                $this->components->error('The selected backup is not a MySQL dump.');
+
+                return self::FAILURE;
+            }
+
             return $this->restoreMysql($backup, $targetDatabase, $manifest, $encryption);
         }
 
@@ -47,10 +54,14 @@ class RestoreDatabaseBackup extends Command
             return self::FAILURE;
         }
 
-        $absoluteTarget = str_starts_with($target, '/')
-            || (PHP_OS_FAMILY === 'Windows' && (str_starts_with($target, '\\') || preg_match('~^[A-Za-z]:[\\\\/]~', $target)));
-        if (! $absoluteTarget) {
+        if (! $this->isAbsolutePath($target)) {
             $this->components->error('The restore target must be an absolute path.');
+
+            return self::FAILURE;
+        }
+
+        if ($this->isConfiguredSqliteDatabase($target)) {
+            $this->components->error('Refusing to overwrite a configured SQLite application database.');
 
             return self::FAILURE;
         }
@@ -65,6 +76,12 @@ class RestoreDatabaseBackup extends Command
         $manifest = $this->manifestFor($backup, $disk);
         if (! $this->validManifest($manifest)) {
             $this->components->error('Backup manifest or SHA-256 checksum is missing or invalid.');
+
+            return self::FAILURE;
+        }
+
+        if (($manifest['database']['driver'] ?? 'sqlite') !== 'sqlite') {
+            $this->components->error('The selected backup is not a SQLite database.');
 
             return self::FAILURE;
         }
@@ -125,7 +142,21 @@ class RestoreDatabaseBackup extends Command
             }
         }
 
-        File::move($temporaryTarget, $target);
+        try {
+            // Validate the actual snapshot before replacing any existing target.
+            $result = (new PDO('sqlite:'.$temporaryTarget))->query('PRAGMA quick_check')->fetchColumn();
+            if ($result !== 'ok' || ! filesize($temporaryTarget)) {
+                throw new \RuntimeException('SQLite integrity check failed.');
+            }
+            if (! File::move($temporaryTarget, $target)) {
+                throw new \RuntimeException('Could not install the verified snapshot.');
+            }
+        } catch (\Throwable $error) {
+            File::delete($temporaryTarget);
+            $this->components->error('The SQLite snapshot could not be verified or written.');
+
+            return self::FAILURE;
+        }
 
         try {
             app(DeletionRecoveryLedger::class)->verifySqlite($target);
@@ -152,12 +183,12 @@ class RestoreDatabaseBackup extends Command
 
         $connection = (string) ($this->option('connection') ?: config('database.default'));
         $config = (array) config("database.connections.{$connection}");
-        if (($config['driver'] ?? null) !== 'mysql') {
+        if (! in_array($config['driver'] ?? null, ['mysql', 'mariadb'], true)) {
             $this->components->error("Connection {$connection} is not a MySQL connection.");
 
             return self::FAILURE;
         }
-        if (hash_equals((string) ($config['database'] ?? ''), $targetDatabase)) {
+        if (strcasecmp((string) ($config['database'] ?? ''), $targetDatabase) === 0) {
             $this->components->error('Refusing to restore into the currently configured application database.');
 
             return self::FAILURE;
@@ -260,7 +291,8 @@ class RestoreDatabaseBackup extends Command
         foreach (['host', 'port', 'username', 'password', 'unix_socket'] as $key) {
             $value = $config[$key] ?? null;
             if ($value !== null && $value !== '') {
-                $lines[] = ($key === 'username' ? 'user' : $key).'="'.addcslashes((string) $value, '\\"').'"';
+                $name = ['username' => 'user', 'unix_socket' => 'socket'][$key] ?? $key;
+                $lines[] = $name.'="'.addcslashes((string) $value, '\\"').'"';
             }
         }
         file_put_contents($path, implode(PHP_EOL, $lines).PHP_EOL, LOCK_EX);
@@ -269,9 +301,36 @@ class RestoreDatabaseBackup extends Command
         return $path;
     }
 
+    private function isAbsolutePath(string $path): bool
+    {
+        return str_starts_with($path, '/')
+            || (PHP_OS_FAMILY === 'Windows' && (str_starts_with($path, '\\') || preg_match('~^[A-Za-z]:[\\\\/]~', $path)));
+    }
+
+    private function isConfiguredSqliteDatabase(string $target): bool
+    {
+        $resolved = realpath($target);
+        if ($resolved === false) {
+            return false;
+        }
+
+        foreach (config('database.connections', []) as $connection) {
+            if (($connection['driver'] ?? null) !== 'sqlite' || empty($connection['database'])) {
+                continue;
+            }
+
+            $source = realpath($connection['database']);
+            if ($source !== false && (PHP_OS_FAMILY === 'Windows' ? strcasecmp($resolved, $source) === 0 : $resolved === $source)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function openBackupStream(string $backup, string $disk)
     {
-        if (Str::startsWith($backup, DIRECTORY_SEPARATOR)) {
+        if ($this->isAbsolutePath($backup)) {
             return is_file($backup) ? fopen($backup, 'rb') : false;
         }
 
@@ -284,7 +343,7 @@ class RestoreDatabaseBackup extends Command
     {
         $manifestPath = $backup.'.json';
 
-        if (Str::startsWith($backup, DIRECTORY_SEPARATOR)) {
+        if ($this->isAbsolutePath($backup)) {
             if (! is_file($manifestPath)) {
                 return null;
             }

@@ -1,8 +1,9 @@
 ﻿<script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import AdminOutfitSponsorChoice from './AdminOutfitSponsorChoice.vue'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const props = defineProps({
     plans: { type: Array, default: () => [] },
@@ -23,6 +24,20 @@ const props = defineProps({
 
 const emit = defineEmits(['update:editingPlanId'])
 
+const query = ref('')
+const limit = ref(25)
+const filtered = computed(() => {
+    const term = query.value.trim().toLowerCase()
+    return props.plans.filter(plan => !term || [plan.name, plan.id, plan.sponsor?.name, ...props.selectedSports(plan)]
+        .some(value => String(value ?? '').toLowerCase().includes(term)))
+})
+const labels = computed(() => ({
+    de: ['Pläne durchsuchen', 'Mehr anzeigen', 'Keine Treffer'],
+    en: ['Search plans', 'Show more', 'No results'],
+    fr: ['Rechercher une offre', 'Afficher plus', 'Aucun résultat'],
+    ar: ['البحث في الخطط', 'عرض المزيد', 'لا نتائج'],
+}[locale.value] || ['Search plans', 'Show more', 'No results']))
+
 const editingPlanIdModel = computed({
     get: () => props.editingPlanId,
     set: (value) => emit('update:editingPlanId', value),
@@ -36,11 +51,14 @@ const addEditSport = (plan, sport) => {
 
 <template>
     <section class="grid gap-4 xl:grid-cols-2">
-        <article v-for="plan in plans" :key="plan.id" class="rounded-lg border border-border bg-card p-5">
+        <input v-model="query" type="search" :aria-label="labels[0]" :placeholder="labels[0]" :disabled="!!editingPlanId"
+            class="w-full rounded-lg border-border bg-inputBg text-primary xl:col-span-2" @input="limit = 25" />
+        <p v-if="query && !filtered.length" role="status">{{ labels[2] }}</p>
+        <article v-for="plan in filtered.slice(0, limit)" :key="plan.id" class="min-w-0 rounded-lg border border-border bg-card p-5 [overflow-wrap:anywhere]">
             <template v-if="editingPlanIdModel !== plan.id">
-                <div class="flex items-start justify-between gap-4">
+                <div class="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                        <h3 class="text-lg font-bold text-primary">{{ plan.name }}</h3>
+                        <h3 class="text-lg font-bold text-primary">{{ plan.name }} · #{{ plan.id }}</h3>
                         <p class="mt-1 text-sm text-secondary">{{ plan.description }}</p>
                         <p v-if="plan.sponsor" class="mt-2 text-sm font-semibold text-accent">Sponsor: {{ plan.sponsor.name }}</p>
                     </div>
@@ -130,13 +148,7 @@ const addEditSport = (plan, sport) => {
                     <span class="text-sm font-semibold text-primary">{{ t('outfit_admin.ui.discount_eur') }}</span>
                     <input v-model="formFor(plan).sponsor_discount_eur" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
                 </label>
-                <label class="block">
-                    <span class="text-sm font-semibold text-primary">Sponsor</span>
-                    <select v-model="formFor(plan).sponsor_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                        <option value="">Kein Sponsor</option>
-                        <option v-for="sponsor in sponsors" :key="sponsor.id" :value="sponsor.id">{{ sponsor.name }}</option>
-                    </select>
-                </label>
+                <AdminOutfitSponsorChoice v-model="formFor(plan).sponsor_id" :sponsors="sponsors" :original="plan.sponsor" />
                 <label class="block">
                     <span class="text-sm font-semibold text-primary">Branding</span>
                     <select v-model="formFor(plan).branding_type" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
@@ -160,7 +172,7 @@ const addEditSport = (plan, sport) => {
                                 class="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 text-xs font-semibold text-primary"
                             >
                                 {{ sportLabel(sport) }}
-                                <button type="button" class="text-secondary hover:text-readable-red" @click="removeSport(formFor(plan), sport)">
+                                <button type="button" :aria-label="t('commerce.ui.remove') + ' ' + sportLabel(sport)" class="text-secondary hover:text-readable-red" @click="removeSport(formFor(plan), sport)">
                                     <i class="las la-times"></i>
                                 </button>
                             </span>
@@ -203,11 +215,14 @@ const addEditSport = (plan, sport) => {
                     <input v-model="formFor(plan).is_active" type="checkbox" class="rounded border-border bg-card" />
                     <span class="text-sm text-primary">Aktiv</span>
                 </label>
-                <div class="flex gap-2 md:col-span-2">
-                    <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">Speichern</button>
-                    <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm text-primary" @click="editingPlanIdModel = null">Abbrechen</button>
+                <p v-for="error in formFor(plan).errors" :key="error" role="alert" class="text-sm text-readable-red md:col-span-2">{{ error }}</p>
+                <div class="flex flex-wrap gap-2 md:col-span-2">
+                    <button :disabled="formFor(plan).processing" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">Speichern</button>
+                    <button type="button" :disabled="formFor(plan).processing" class="rounded-lg border border-border px-4 py-2 text-sm text-primary" @click="formFor(plan).reset().clearErrors(); editSportQueries[plan.id] = ''; editingPlanIdModel = null">Abbrechen</button>
                 </div>
             </form>
         </article>
+        <button v-if="limit < filtered.length" type="button" class="rounded-lg border border-border px-3 py-2 xl:col-span-2"
+            @click="limit += 25">{{ labels[1] }} · {{ limit }} / {{ filtered.length }}</button>
     </section>
 </template>

@@ -9,6 +9,8 @@ use App\Models\MarketplaceProduct;
 use App\Models\Team;
 use App\Models\TeamBulkOrder;
 use App\Support\ClubPermissions;
+use App\Support\Performance\ResourceReadCache;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,26 +19,91 @@ class TeamBulkOrderController extends Controller
 {
     public function index(Request $request)
     {
+        if ($request->has('choices')) {
+            return $this->choices($request);
+        }
+
         $clubId = $request->integer('club_id');
         $teamId = $request->integer('team_id');
-
+        $viewerId = $request->user()->id;
         $orders = TeamBulkOrder::query()
             ->with([
                 'club:id,name,owner_id',
-                'team:id,name,club_id',
+                'team' => fn ($teams) => $teams->select('id', 'name', 'club_id')
+                    ->withExists(['users as viewer_is_member' => fn ($users) => $users->where('users.id', $viewerId)]),
                 'product:id,title,sku',
-                'items' => fn ($query) => $query->where('user_id', $request->user()->id),
+                'items' => fn ($items) => $items->where('user_id', $viewerId)->with('user:id,name'),
             ])
             ->withCount('items')
-            ->whereHas('club', fn ($query) => $query
-                ->where('owner_id', $request->user()->id)
-                ->orWhereHas('users', fn ($memberQuery) => $memberQuery->where('users.id', $request->user()->id)))
+            ->withSum('items', 'quantity')
+            ->whereIn('club_id', $this->accessibleClubs($request)->select('clubs.id'))
             ->when($clubId, fn ($query) => $query->where('club_id', $clubId))
             ->when($teamId, fn ($query) => $query->where('team_id', $teamId))
             ->latest('order_deadline_at')
+            ->orderByDesc('id')
             ->paginate($this->perPage($request));
 
-        return TeamBulkOrderResource::collection($orders);
+        return ResourceReadCache::render($request, fn () => TeamBulkOrderResource::collection($orders)
+            ->toResponse($request)->header('Cache-Control', 'private, no-store'));
+    }
+
+    private function accessibleClubs(Request $request): Builder
+    {
+        $viewerId = $request->user()->id;
+
+        return Club::query()->where(function ($clubs) use ($request, $viewerId) {
+            $clubs->where('owner_id', $request->user()->id)
+                ->orWhere(function ($club) use ($viewerId) {
+                    $club->whereHas('users', fn ($members) => $members->where('users.id', $viewerId)
+                        ->where(fn ($status) => $status->whereNull('club_user.membership_status')
+                            ->orWhereIn('club_user.membership_status', ['active', 'non_member'])))
+                        ->whereDoesntHave('externalMembers', fn ($members) => $members->where('linked_user_id', $viewerId)
+                            ->whereIn('membership_status', ['removal_pending', 'removal_objected']));
+                });
+        });
+    }
+
+    private function products(int $clubId): Builder
+    {
+        return MarketplaceProduct::query()
+            ->where('club_id', $clubId)
+            ->where('product_type', 'teamwear')
+            ->where('status', 'published')
+            ->where('moderation_status', 'approved');
+    }
+
+    private function choices(Request $request)
+    {
+        $data = $request->validate([
+            'choices' => ['required', 'in:clubs,products'],
+            'club_id' => ['required_if:choices,products', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        if ($data['choices'] === 'clubs') {
+            $page = $this->accessibleClubs($request)->orderBy('name')->orderBy('id')
+                ->paginate($this->perPage($request), ['id', 'name', 'owner_id']);
+            $rows = ResourceReadCache::render($request, fn () => $page->getCollection()->map(fn ($club) => [
+                'id' => $club->id,
+                'name' => $club->name,
+                'can_manage_shop_products' => ClubPermissions::allows($club, $request->user(), ClubPermissions::COMMERCE_PRODUCTS_EDIT),
+            ]));
+        } else {
+            $club = $this->accessibleClubs($request)->findOrFail($data['club_id']);
+            abort_unless(ClubPermissions::allows($club, $request->user(), ClubPermissions::COMMERCE_PRODUCTS_EDIT), 403);
+            $page = $this->products($club->id)->orderBy('title')->orderBy('id')
+                ->paginate($this->perPage($request), ['id', 'title', 'club_id', 'sku']);
+            $rows = $page->getCollection()->map(fn ($product) => $product->only(['id', 'title', 'club_id', 'sku']));
+        }
+
+        return response()->json([
+            'data' => $rows,
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request)
@@ -47,18 +114,17 @@ class TeamBulkOrderController extends Controller
             'marketplace_product_id' => ['required', 'integer', 'exists:marketplace_products,id'],
             'title' => ['nullable', 'string', 'max:160'],
             'order_window_starts_at' => ['nullable', 'date'],
-            'order_deadline_at' => ['required', 'date', 'after:now'],
+            'order_deadline_at' => [
+                'required', 'date', 'after:now',
+                ...($request->filled('order_window_starts_at') ? ['after:order_window_starts_at'] : []),
+            ],
         ]);
 
         $club = Club::query()->findOrFail($data['club_id']);
         $team = Team::query()->where('club_id', $club->id)->findOrFail($data['team_id']);
         abort_unless(ClubPermissions::allows($club, $request->user(), ClubPermissions::COMMERCE_PRODUCTS_EDIT), 403);
 
-        $product = MarketplaceProduct::query()
-            ->where('club_id', $club->id)
-            ->where('status', 'published')
-            ->where('moderation_status', 'approved')
-            ->findOrFail($data['marketplace_product_id']);
+        $product = $this->products($club->id)->findOrFail($data['marketplace_product_id']);
 
         $unitPrice = (int) $product->price_cents;
         $fundedShare = max(0, min($unitPrice, (int) $product->teamwear_funded_share_cents));
@@ -68,6 +134,7 @@ class TeamBulkOrderController extends Controller
             'team_id' => $team->id,
             'marketplace_product_id' => $product->id,
             'created_by' => $request->user()->id,
+            'status' => 'open',
             'title' => $data['title'] ?? $product->title,
             'order_window_starts_at' => $data['order_window_starts_at'] ?? now(),
             'order_deadline_at' => $data['order_deadline_at'],
@@ -99,7 +166,12 @@ class TeamBulkOrderController extends Controller
     {
         $this->authorizeClubAccess($request, $bulkOrder);
 
-        return new TeamBulkOrderResource($bulkOrder->load(['items.user'])->loadCount('items'));
+        $manager = ClubPermissions::allows($bulkOrder->club, $request->user(), ClubPermissions::COMMERCE_PRODUCTS_EDIT);
+        $bulkOrder->load(['items' => fn ($items) => $items
+            ->when(! $manager, fn ($query) => $query->where('user_id', $request->user()->id))
+            ->with('user:id,name')])->loadCount('items')->loadSum('items', 'quantity');
+
+        return (new TeamBulkOrderResource($bulkOrder))->response()->header('Cache-Control', 'private, no-store');
     }
 
     public function order(Request $request, TeamBulkOrder $bulkOrder)
@@ -177,14 +249,7 @@ class TeamBulkOrderController extends Controller
 
     private function authorizeClubAccess(Request $request, TeamBulkOrder $bulkOrder): void
     {
-        abort_unless(
-            $bulkOrder->club()
-                ->where(fn ($query) => $query
-                    ->where('owner_id', $request->user()->id)
-                    ->orWhereHas('users', fn ($memberQuery) => $memberQuery->where('users.id', $request->user()->id)))
-                ->exists(),
-            404
-        );
+        abort_unless($this->accessibleClubs($request)->whereKey($bulkOrder->club_id)->exists(), 404);
     }
 
     private function authorizeTeamMember(Request $request, TeamBulkOrder $bulkOrder): void

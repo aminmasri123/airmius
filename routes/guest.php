@@ -52,7 +52,7 @@ Route::get('/robots.txt', function (Request $request) {
 })->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, ValidateCsrfToken::class])->name('robots');
 
 Route::get('/sitemap.xml', function (Request $request, PublicDiscoveryService $discovery) {
-    $cacheKey = 'public:sitemap:v7:'.sha1(url('/'));
+    $cacheKey = 'public:sitemap:v7:'.sha1(url('/')).':'.BlogPost::publicCacheVersion();
     $xml = Cache::remember($cacheKey, now()->addMinutes(10), function () use ($discovery) {
         $staticRoutes = [
             ['loc' => route('welcome'), 'priority' => '1.0', 'changefreq' => 'weekly'],
@@ -298,7 +298,7 @@ Route::get('/sitemap.xml', function (Request $request, PublicDiscoveryService $d
 
     $response = response($xml, 200, [
         'Content-Type' => 'application/xml',
-        'Cache-Control' => 'public, max-age=300, s-maxage=600',
+        'Cache-Control' => 'public, max-age=0, no-cache, must-revalidate',
     ]);
     $response->setEtag(sha1($xml));
     $response->isNotModified($request);
@@ -323,6 +323,8 @@ Route::redirect('/preise', '/abos', 301);
 Route::get('/abos', [PricingController::class, 'index'])->name('guest.pricing');
 
 Route::get('/jobs', [OrganizationJobController::class, 'publicIndex'])->name('guest.jobs');
+Route::delete('/jobs/applications/{application}', [OrganizationJobController::class, 'withdraw'])
+    ->whereNumber('application')->middleware('auth')->name('guest.jobs.withdraw');
 Route::post('/jobs/{organizationJob}/interest', [OrganizationJobController::class, 'submitInterest'])->name('guest.jobs.interest');
 Route::get('/sponsoren', [PublicSponsorController::class, 'index'])->name('guest.sponsors');
 Route::post('/sponsoren/anfragen', [SponsorInquiryController::class, 'store'])->middleware(['auth', 'throttle:10,1'])->name('guest.sponsors.inquiries.store');

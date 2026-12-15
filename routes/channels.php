@@ -7,8 +7,8 @@ use App\Support\ClubPermissions;
 use App\Support\ClubActiveMembership;
 use Illuminate\Support\Facades\Broadcast;
 
-Broadcast::channel('chat.conversation.{conversation}', function ($user, Conversation $conversation) {
-    return $conversation->users()->where('users.id', $user->id)->exists();
+Broadcast::channel('chat.conversation.{conversation}.user.{userId}', function ($user, Conversation $conversation, int $userId) {
+    return (int) $user->id === $userId && $conversation->users()->where('users.id', $userId)->exists();
 });
 
 Broadcast::channel('chat.user.{userId}', function ($user, int $userId) {

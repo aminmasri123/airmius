@@ -4,81 +4,82 @@ namespace App\Services;
 
 use App\Models\ConnectedSportAccount;
 use App\Models\ConnectedSportActivity;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Validator;
+use UnexpectedValueException;
 
 class SportIntegrationSyncService
 {
     public function sync(ConnectedSportAccount $account): array
     {
-        return match ($account->provider) {
-            'google_fit' => $this->syncGoogleFit($account),
-            'strava' => $this->syncStrava($account),
-            default => $this->markUnsupported($account),
-        };
-    }
-
-    private function markUnsupported(ConnectedSportAccount $account): array
-    {
-        $account->update([
-            'last_synced_at' => now(),
-            'sync_summary' => [
-                'message' => 'Synchronisation vorgemerkt. Wir aktivieren den Anbieter, sobald die Freigabe bereitsteht.',
-            ],
-        ]);
-
-        return ['ok' => true, 'message' => 'Synchronisationsstatus aktualisiert.'];
-    }
-
-    private function syncStrava(ConnectedSportAccount $account): array
-    {
-        $token = $this->validStravaAccessToken($account);
-
-        if (! $token) {
-            $account->update([
-                'status' => 'error',
-                'sync_summary' => [
-                    'message' => 'Strava Token fehlt oder konnte nicht erneuert werden. Bitte Verbindung entfernen und neu verbinden.',
-                ],
-            ]);
-
-            return ['ok' => false, 'message' => 'Strava Token konnte nicht erneuert werden.'];
+        if (! in_array($account->provider, ['strava', 'google_fit'], true)) {
+            return ['ok' => false, 'message' => __('sport_integrations.summary.unsupported')];
         }
 
+        try {
+            $token = $this->validAccessToken($account);
+            if ($token === null) {
+                return $this->failed($account, true);
+            }
+
+            return $account->provider === 'strava'
+                ? $this->syncStrava($account, $token)
+                : $this->syncGoogleFit($account, $token);
+        } catch (ConnectionException|UnexpectedValueException) {
+            return $this->failed($account);
+        }
+    }
+
+    private function failed(ConnectedSportAccount $account, bool $reconnect = false): array
+    {
+        // Only a completed import advances last_synced_at. A temporary outage
+        // must leave connected accounts eligible for the next scheduled run.
+        $reason = $reconnect ? 'reconnect' : 'temporary';
+        $message = __('sport_integrations.summary.'.$reason);
+        $account->update([
+            'status' => $reconnect ? 'error' : $account->status,
+            'sync_summary' => ['sync_error' => $reason, 'message' => $message],
+        ]);
+
+        return ['ok' => false, 'message' => $message];
+    }
+
+    private function syncStrava(ConnectedSportAccount $account, string $token): array
+    {
         $after = $account->last_synced_at
             ? $account->last_synced_at->copy()->subDays(7)->timestamp
             : now()->subDays(90)->timestamp;
 
-        $response = Http::withToken($token)->get('https://www.strava.com/api/v3/athlete/activities', [
+        $response = Http::connectTimeout(3)->timeout(10)->withoutRedirecting()->withToken($token)->get('https://www.strava.com/api/v3/athlete/activities', [
             'after' => $after,
             'per_page' => 100,
             'page' => 1,
         ]);
 
-        if ($response->failed()) {
-            $stravaError = $response->json('message')
-                ?: $response->json('errors.0.code')
-                ?: $response->body();
-
-            $account->update([
-                'last_synced_at' => now(),
-                'sync_summary' => [
-                    'message' => 'Strava Sync fehlgeschlagen: HTTP '.$response->status().'.',
-                    'strava_status' => $response->status(),
-                    'strava_error' => Str::limit((string) $stravaError, 500),
-                ],
-            ]);
-
-            return ['ok' => false, 'message' => 'Strava Sync konnte nicht abgeschlossen werden.'];
+        if (! $response->successful()) {
+            return $this->failed($account, in_array($response->status(), [401, 403], true));
         }
 
         $activities = $response->json();
-        $imported = $this->storeStravaActivities($account, is_array($activities) ? $activities : []);
+        if (! is_array($activities) || ! array_is_list($activities)
+            || ! str_starts_with(ltrim($response->body()), '[')
+            || Validator::make(['rows' => $activities], [
+                'rows.*.id' => ['required', 'integer'],
+                'rows.*.start_date' => ['nullable', 'date'],
+                'rows.*.type' => ['nullable', 'string'],
+                'rows.*.sport_type' => ['nullable', 'string'],
+                'rows.*.name' => ['nullable', 'string'],
+            ])->fails()) {
+            return $this->failed($account);
+        }
+        $imported = DB::transaction(fn () => $this->storeStravaActivities($account, $activities));
 
         $message = $imported > 0
-            ? $imported.' Strava Aktivitäten importiert oder aktualisiert.'
-            : 'Strava hat für diesen Zeitraum keine neuen Aktivitäten geliefert.';
+            ? __('sport_integrations.summary.imported', ['provider' => 'Strava', 'count' => $imported])
+            : __('sport_integrations.summary.empty', ['provider' => 'Strava']);
 
         $account->update([
             'status' => 'connected',
@@ -94,27 +95,14 @@ class SportIntegrationSyncService
         return ['ok' => true, 'message' => $message, 'imported' => $imported];
     }
 
-    private function syncGoogleFit(ConnectedSportAccount $account): array
+    private function syncGoogleFit(ConnectedSportAccount $account, string $token): array
     {
-        $token = $this->validGoogleFitAccessToken($account);
-
-        if (! $token) {
-            $account->update([
-                'status' => 'error',
-                'sync_summary' => [
-                    'message' => 'Google Fit Token fehlt oder konnte nicht erneuert werden. Bitte Verbindung entfernen und neu verbinden.',
-                ],
-            ]);
-
-            return ['ok' => false, 'message' => 'Google Fit Token konnte nicht erneuert werden.'];
-        }
-
         $start = $account->last_synced_at
             ? $account->last_synced_at->copy()->subDays(2)->startOfDay()
             : now()->subDays(30)->startOfDay();
         $end = now()->endOfDay();
 
-        $response = Http::withToken($token)->post('https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate', [
+        $response = Http::connectTimeout(3)->timeout(10)->withoutRedirecting()->withToken($token)->post('https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate', [
             'aggregateBy' => [
                 ['dataTypeName' => 'com.google.activity.segment'],
                 ['dataTypeName' => 'com.google.active_minutes'],
@@ -126,33 +114,28 @@ class SportIntegrationSyncService
             'endTimeMillis' => $end->getTimestampMs(),
         ]);
 
-        if ($response->failed()) {
-            $googleError = $response->json('error.message')
-                ?: $response->json('error_description')
-                ?: $response->body();
-
-            $account->update([
-                'last_synced_at' => now(),
-                'sync_summary' => [
-                    'message' => str_contains((string) $googleError, 'insufficient authentication scopes')
-                        ? 'Google Fit braucht eine neue Zustimmung für Distanzdaten. Bitte Verbindung entfernen und neu verbinden.'
-                        : 'Google Fit Sync fehlgeschlagen: HTTP '.$response->status().'.',
-                    'google_status' => $response->status(),
-                    'google_error' => Str::limit((string) $googleError, 500),
-                ],
-            ]);
-
-            return ['ok' => false, 'message' => 'Google Fit Sync konnte nicht abgeschlossen werden.'];
+        if (! $response->successful()) {
+            return $this->failed($account, in_array($response->status(), [401, 403], true));
         }
 
-        $imported = $this->storeGoogleFitBuckets($account, $response->json('bucket', []));
-        $bucketCount = count($response->json('bucket', []));
+        $buckets = $response->json('bucket');
+        if (! is_array($buckets) || ! array_is_list($buckets)
+            || Validator::make(['rows' => $buckets], [
+                'rows.*.startTimeMillis' => ['required', 'integer', 'min:1'],
+                'rows.*.dataset' => ['sometimes', 'array'],
+                'rows.*.dataset.*.point' => ['sometimes', 'array'],
+                'rows.*.dataset.*.point.*.value' => ['sometimes', 'array'],
+            ])->fails()) {
+            return $this->failed($account);
+        }
+        $imported = DB::transaction(fn () => $this->storeGoogleFitBuckets($account, $buckets));
+        $bucketCount = count($buckets);
 
         $message = $imported > 0
-            ? $imported.' Google Fit Tagesaktivitäten importiert oder aktualisiert.'
+            ? __('sport_integrations.summary.imported', ['provider' => 'Google Fit', 'count' => $imported])
             : ($bucketCount > 0
-                ? 'Google Fit hat '.$bucketCount.' Tagesbereiche geliefert, aber ohne Aktivitätswerte.'
-                : 'Google Fit hat für diesen Zeitraum keine Tagesbereiche geliefert.');
+                ? __('sport_integrations.summary.empty_days', ['count' => $bucketCount])
+                : __('sport_integrations.summary.empty', ['provider' => 'Google Fit']));
 
         $account->update([
             'status' => 'connected',
@@ -169,67 +152,46 @@ class SportIntegrationSyncService
         return ['ok' => true, 'message' => $message, 'imported' => $imported];
     }
 
-    private function validGoogleFitAccessToken(ConnectedSportAccount $account): ?string
+    private function validAccessToken(ConnectedSportAccount $account): ?string
     {
         if ($account->access_token && (! $account->token_expires_at || $account->token_expires_at->isFuture())) {
             return $account->access_token;
         }
-
         if (! $account->refresh_token) {
             return null;
         }
 
-        $response = Http::asForm()->post('https://oauth2.googleapis.com/token', [
-            'client_id' => config('services.google_fit.client_id'),
-            'client_secret' => config('services.google_fit.client_secret'),
+        $provider = $account->provider;
+        $url = $provider === 'strava' ? 'https://www.strava.com/oauth/token' : 'https://oauth2.googleapis.com/token';
+        $response = Http::connectTimeout(3)->timeout(10)->withoutRedirecting()->asForm()->post($url, [
+            'client_id' => config("services.$provider.client_id"),
+            'client_secret' => config("services.$provider.client_secret"),
             'refresh_token' => $account->refresh_token,
             'grant_type' => 'refresh_token',
         ]);
 
-        if ($response->failed()) {
+        if ($response->status() === 401 || ($response->status() === 400 && (
+            $response->json('error') === 'invalid_grant' || $response->json('errors.0.field') === 'refresh_token'
+        ))) {
             return null;
         }
 
         $token = $response->json();
+        if (! $response->successful() || ! is_array($token)
+            || ! is_string($token['access_token'] ?? null) || trim($token['access_token']) === '') {
+            throw new UnexpectedValueException('Sport provider token unavailable.');
+        }
+
         $account->forceFill([
-            'access_token' => $token['access_token'] ?? null,
-            'token_expires_at' => isset($token['expires_in']) ? now()->addSeconds((int) $token['expires_in']) : null,
-        ])->save();
-
-        return $token['access_token'] ?? null;
-    }
-
-    private function validStravaAccessToken(ConnectedSportAccount $account): ?string
-    {
-        if ($account->access_token && (! $account->token_expires_at || $account->token_expires_at->isFuture())) {
-            return $account->access_token;
-        }
-
-        if (! $account->refresh_token) {
-            return null;
-        }
-
-        $response = Http::asForm()->post('https://www.strava.com/oauth/token', [
-            'client_id' => config('services.strava.client_id'),
-            'client_secret' => config('services.strava.client_secret'),
-            'refresh_token' => $account->refresh_token,
-            'grant_type' => 'refresh_token',
-        ]);
-
-        if ($response->failed()) {
-            return null;
-        }
-
-        $token = $response->json();
-        $account->forceFill([
-            'access_token' => $token['access_token'] ?? null,
-            'refresh_token' => $token['refresh_token'] ?? $account->refresh_token,
+            'access_token' => $token['access_token'],
+            'refresh_token' => is_string($token['refresh_token'] ?? null) && trim($token['refresh_token']) !== ''
+                ? $token['refresh_token'] : $account->refresh_token,
             'token_expires_at' => isset($token['expires_at'])
                 ? now()->setTimestamp((int) $token['expires_at'])
                 : (isset($token['expires_in']) ? now()->addSeconds((int) $token['expires_in']) : null),
         ])->save();
 
-        return $token['access_token'] ?? null;
+        return $token['access_token'];
     }
 
     private function storeStravaActivities(ConnectedSportAccount $account, array $activities): int

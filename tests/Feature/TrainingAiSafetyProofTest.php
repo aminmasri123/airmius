@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Club;
 use App\Models\Team;
+use App\Models\TrainingAiGeneration;
 use App\Models\TrainingPlan;
 use App\Models\User;
 use App\Services\Training\TrainingAiPlanService;
@@ -70,6 +71,28 @@ class TrainingAiSafetyProofTest extends TestCase
             ->postJson(route('auth.training.ai.plans.store'), $this->storePayload($foreign))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('plan.safety_token');
+    }
+
+    public function test_confirmed_generation_is_not_restored_or_duplicated_when_the_other_client_already_has_a_preview(): void
+    {
+        $coach = $this->coach();
+        $generation = TrainingAiGeneration::create([
+            'user_id' => $coach->id, 'status' => 'completed', 'context' => [], 'result' => $this->safePlan(),
+        ]);
+        $latest = route('auth.training.ai.generations.show');
+        $web = $this->actingAs($coach)->getJson($latest)->assertOk()->json('plan');
+        Sanctum::actingAs($coach);
+        $mobile = $this->getJson('/api/v1/training/ai/generations/latest')->assertOk()->json('plan');
+
+        $this->postJson(route('auth.training.ai.plans.store'), $this->storePayload($web, false))
+            ->assertUnprocessable();
+        $this->getJson($latest)->assertOk()->assertJsonPath('id', $generation->id);
+        $this->postJson(route('auth.training.ai.plans.store'), $this->storePayload($web))->assertCreated();
+        $this->getJson($latest)->assertOk()->assertJsonPath('status', 'none')->assertJsonMissingPath('plan');
+        $this->getJson('/api/v1/training/ai/generations/latest')->assertOk()->assertJsonPath('status', 'none');
+        $this->postJson('/api/v1/training/ai/plans', $this->storePayload($mobile))
+            ->assertUnprocessable()->assertJsonValidationErrors('plan.safety_token');
+        $this->assertSame(1, TrainingPlan::query()->where('created_by', $coach->id)->count());
     }
 
     private function coach(): User

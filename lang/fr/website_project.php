@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'files_changed' => 'Les pièces jointes ont changé. Vérifiez-les à nouveau avant l’envoi.',
     'draft_saved' => 'Brouillon enregistré.',
     'notification_title' => 'Actualité de votre demande de site web',
     'notification_body' => 'Un nouveau message ou une modification est disponible. Ouvrez le projet pour les détails.',

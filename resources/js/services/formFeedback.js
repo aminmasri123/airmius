@@ -237,7 +237,12 @@ export function installFormFeedback({ router, axios, document: doc = document, w
         remember(event)
         const state = states.get(event.target)
         if (state?.count) { event.preventDefault(); event.stopImmediatePropagation() }
-        else for (const el of controls(event.target)) clearField(el)
+        else {
+            // A valid resubmission replaces the earlier native validation summary,
+            // including forms which handle their own server feedback.
+            if (state?.box.dataset.kind === 'error') state.box.hidden = true
+            for (const el of controls(event.target)) clearField(el)
+        }
     }
     doc.addEventListener('click', remember, true)
     doc.addEventListener('submit', submit, true)

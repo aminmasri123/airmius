@@ -12,9 +12,11 @@ import 'core/airmius_deep_link_inbox.dart';
 import 'core/airmius_external_auth_launcher.dart';
 import 'core/airmius_http_transport.dart';
 import 'core/airmius_preferences.dart';
+import 'core/airmius_push_inbox.dart';
 import 'core/airmius_push_notifications.dart';
 import 'core/airmius_service_container.dart';
 import 'core/airmius_services_scope.dart';
+import 'core/airmius_social_login.dart';
 import 'core/airmius_theme.dart';
 import 'core/airmius_theme_mode_scope.dart';
 import 'core/airmius_web_location.dart';
@@ -33,34 +35,37 @@ bool isAirmiusSocialLoginCallback(Uri uri, {bool web = kIsWeb}) {
     return true;
   }
 
-  if (web &&
-      ['127.0.0.1', 'localhost'].contains(uri.host) &&
-      _callbackToken(uri).isNotEmpty) {
-    return true;
+  final local = ['127.0.0.1', 'localhost'].contains(uri.host);
+  final production =
+      uri.scheme == 'https' &&
+      (uri.host == 'airmius.com' || uri.host == 'app.airmius.com');
+  if (production && uri.path == '/auth/callback') return true;
+  if (!web || !(local || (production && uri.host == 'app.airmius.com'))) {
+    return false;
   }
-
-  return uri.scheme == 'https' &&
-      (uri.host == 'airmius.com' || uri.host == 'app.airmius.com') &&
-      uri.path == '/auth/callback';
-}
-
-String _callbackToken(Uri uri) {
-  final queryToken = uri.queryParameters['token']?.trim();
-  if (queryToken != null && queryToken.isNotEmpty) return queryToken;
-  var fragment = uri.fragment.trim();
-  if (fragment.startsWith('?') || fragment.startsWith('&')) {
-    fragment = fragment.substring(1);
-  }
-  if (fragment.isEmpty) return '';
+  if (!['http', 'https'].contains(uri.scheme)) return false;
   try {
-    return Uri.splitQueryString(fragment)['token']?.trim() ?? '';
-  } catch (_) {
-    return '';
+    final params = Uri.splitQueryString(uri.fragment);
+    return (uri.queryParameters['token'] ?? '').isNotEmpty ||
+        (params['token'] ?? '').isNotEmpty ||
+        ((params.containsKey('code') || params.containsKey('error')) &&
+            params.containsKey('challenge'));
+  } on FormatException {
+    return false;
   }
 }
 
 class AirmiusApp extends StatefulWidget {
-  const AirmiusApp({super.key});
+  const AirmiusApp({
+    super.key,
+    this.services,
+    this.preferences,
+    this.pushEvents,
+  });
+
+  final AirmiusServiceContainer? services;
+  final AirmiusPreferences? preferences;
+  final AirmiusPushEvents? pushEvents;
 
   @override
   State<AirmiusApp> createState() => _AirmiusAppState();
@@ -115,8 +120,19 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
   ThemeMode _themeMode = ThemeMode.dark;
   AirmiusThemePalette _themePalette = AirmiusThemePalette.dark;
   AirmiusTextSize _textSize = AirmiusTextSize.normal;
-  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  final AirmiusPreferences _preferences = AirmiusPreferences();
+  GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+  (int, String)? _activeSession;
+  int? _notificationOwnerId;
+  bool _clearTrayOnSignIn = false;
+  late final _pushInbox = AirmiusPushInbox(
+    services: _services,
+    navigate: _navigateAfterFrame,
+    showAlert: _showPushAlert,
+  );
+  late final AirmiusPreferences _preferences =
+      widget.preferences ?? AirmiusPreferences();
   final AirmiusDeepLinkInbox _deepLinkInbox = AirmiusDeepLinkInbox();
   final AirmiusExternalAuthLauncher _externalAuthLauncher =
       const AirmiusExternalAuthLauncher();
@@ -125,12 +141,17 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
   bool _preferencesRestoreComplete = false;
   bool _permissionOnboardingComplete = false;
   String? _pendingNativeDeepLink;
-  String? _lastHandledSocialLink;
+  final _socialLogin = AirmiusSocialLogin();
   StreamSubscription<String>? _pushTokenRefreshSubscription;
-  late final AirmiusServiceContainer _services = AirmiusServiceContainer(
-    environment: AirmiusAppEnvironment(apiBaseUrl: _apiBaseUrl, locale: 'de'),
-    transport: AirmiusHttpTransport(baseUrl: _apiBaseUrl),
-  );
+  late final AirmiusServiceContainer _services =
+      widget.services ??
+      AirmiusServiceContainer(
+        environment: AirmiusAppEnvironment(
+          apiBaseUrl: _apiBaseUrl,
+          locale: 'de',
+        ),
+        transport: AirmiusHttpTransport(baseUrl: _apiBaseUrl),
+      );
 
   @override
   void initState() {
@@ -140,24 +161,52 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
     _startSessionChecks();
     unawaited(_restorePreferences());
     _deepLinkInbox.start(_receiveNativeDeepLink);
-    if (AirmiusPushNotifications.supported) {
-      FirebaseMessaging.onMessageOpenedApp.listen(_receivePushMessage);
-      unawaited(_restoreInitialPushMessage());
+    if (widget.pushEvents != null) {
+      _pushInbox.listen(widget.pushEvents!);
+    } else if (AirmiusPushNotifications.supported) {
+      _pushInbox.listen(AirmiusPushEvents.firebase());
       _listenForPushTokenRefresh();
     }
     unawaited(_restoreAuth());
   }
 
   void _handleSessionChange() {
-    final phase = _services.authState.phase;
-    if (phase != AirmiusAuthPhase.expired && phase != AirmiusAuthPhase.guest) {
-      return;
+    final auth = _services.authState;
+    final user = auth.user;
+    // A profile refresh also passes through loading. Keep the last confirmed
+    // owner until the session ends or the next identity has been verified.
+    if (auth.isAuthenticated && user != null) {
+      if (_clearTrayOnSignIn ||
+          (_notificationOwnerId != null && _notificationOwnerId != user.id)) {
+        unawaited(AirmiusPushNotifications.clearDelivered());
+      }
+      _clearTrayOnSignIn = false;
+      _notificationOwnerId = user.id;
     }
-    _pendingNativeDeepLink = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _services.authState.isAuthenticated) return;
-      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
-    });
+    final next =
+        auth.isAuthenticated &&
+            user != null &&
+            user.emailVerified &&
+            !user.isProfileIncomplete &&
+            !user.requiresGuardianConsent
+        ? (user.id, auth.session!.token)
+        : null;
+    if (_activeSession != null && _activeSession != next) {
+      // Replacing home alone leaves old routes, dialogs and alerts on top.
+      _navigatorKey = GlobalKey<NavigatorState>();
+      _messengerKey = GlobalKey<ScaffoldMessengerState>();
+      _pushInbox.clear();
+    }
+    _activeSession = next;
+    if (auth.phase == AirmiusAuthPhase.expired ||
+        auth.phase == AirmiusAuthPhase.guest) {
+      _notificationOwnerId = null;
+      // Include delayed deliveries that arrive between sign-out and sign-in.
+      _clearTrayOnSignIn = true;
+      unawaited(AirmiusPushNotifications.clearDelivered());
+      _pendingNativeDeepLink = null;
+      _pushInbox.clear();
+    }
   }
 
   void _startSessionChecks() {
@@ -170,6 +219,12 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      final phase = _services.authState.phase;
+      if (phase == AirmiusAuthPhase.guest ||
+          phase == AirmiusAuthPhase.expired) {
+        // A notification already in transit can arrive after sign-out.
+        unawaited(AirmiusPushNotifications.clearDelivered());
+      }
       unawaited(_services.authState.validateSession());
       _startSessionChecks();
     } else {
@@ -194,23 +249,37 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _restoreInitialPushMessage() async {
-    try {
-      final message = await FirebaseMessaging.instance.getInitialMessage();
-      if (message != null) _receivePushMessage(message);
-    } catch (_) {
-      // Firebase setup errors must not prevent the app from opening.
+  void _resumePushWhenReady() {
+    if (_authRestoreComplete &&
+        _preferencesRestoreComplete &&
+        !_needsPermissionOnboarding) {
+      _pushInbox.resume();
     }
   }
 
-  void _receivePushMessage(RemoteMessage message) {
-    final deepLink = AirmiusPushNotifications.deepLinkFor(message);
-    if (deepLink != null) _receiveNativeDeepLink(deepLink);
+  void _showPushAlert({required bool failed, required VoidCallback action}) {
+    final context = _navigatorKey.currentContext;
+    final messenger = _messengerKey.currentState;
+    if (!mounted || context == null || messenger == null) return;
+    final scope = AirmiusScope.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          scope.t(failed ? 'notifications.error' : 'notifications.newPush'),
+        ),
+        action: SnackBarAction(
+          label: scope.t(failed ? 'common.retry' : 'settings.open'),
+          onPressed: action,
+        ),
+      ),
+    );
   }
 
   Future<void> _restoreAuth() async {
     await _services.authState.restore();
+    if (!mounted) return;
     _authRestoreComplete = true;
+    _resumePushWhenReady();
 
     final pendingLink = _pendingNativeDeepLink;
     _pendingNativeDeepLink = null;
@@ -223,6 +292,7 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
   }
 
   void _receiveNativeDeepLink(String link) {
+    if (!mounted) return;
     if (!_authRestoreComplete) {
       _pendingNativeDeepLink = link;
       return;
@@ -253,6 +323,7 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
       }
       _textSize = textSize;
     });
+    _resumePushWhenReady();
   }
 
   @override
@@ -287,6 +358,7 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
               },
               child: MaterialApp(
                 navigatorKey: _navigatorKey,
+                scaffoldMessengerKey: _messengerKey,
                 title: 'Airmius',
                 debugShowCheckedModeBanner: false,
                 theme: AirmiusTheme.light(_themePalette),
@@ -332,15 +404,14 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
     );
   }
 
+  bool get _needsPermissionOnboarding =>
+      AirmiusPushNotifications.supported && !_permissionOnboardingComplete;
+
   Widget _homeForAuthState() {
     if (!_preferencesRestoreComplete) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final isMobile =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
-    if (isMobile && !_permissionOnboardingComplete) {
+    if (_needsPermissionOnboarding) {
       return PermissionOnboardingScreen(
         onComplete: () async {
           await _preferences.writePermissionOnboardingComplete(true);
@@ -357,6 +428,7 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
           }
           if (!mounted) return;
           setState(() => _permissionOnboardingComplete = true);
+          _resumePushWhenReady();
         },
       );
     }
@@ -375,7 +447,7 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
       if (user?.requiresGuardianConsent == true) {
         return GuardianConsentPendingScreen(authState: authState);
       }
-      return const ShellScreen();
+      return ShellScreen(preferences: _preferences);
     }
 
     return LoginScreen(
@@ -397,6 +469,8 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _services.authState.removeListener(_handleSessionChange);
     _pushTokenRefreshSubscription?.cancel();
+    _pushInbox.dispose();
+    _deepLinkInbox.stop();
     super.dispose();
   }
 
@@ -404,67 +478,51 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
     if (_completeSocialLogin(link)) {
       return;
     }
+    _navigateAfterFrame(link);
+  }
 
+  void _navigateAfterFrame(String link) {
+    final navigator = _navigatorKey;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final context = _navigatorKey.currentContext;
+      if (!mounted || navigator != _navigatorKey) return;
+      final context = navigator.currentContext;
       if (context == null) {
         return;
       }
       AirmiusDeepLinkNavigator.open(context, link);
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  void _openSocialLogin(String provider, {String? accountType}) {
-    final base = Uri.parse(_apiBaseUrl);
-    final path = '/auth/$provider/redirect';
-    final url = base.replace(
-      path:
-          '${base.path.endsWith('/') ? base.path.substring(0, base.path.length - 1) : base.path}$path',
-      queryParameters: {
-        'mobile': '1',
-        'locale': _language.code.toLowerCase(),
-        'return_url': kIsWeb ? _webReturnUrl() : 'airmius://auth/callback',
-        'account_type': ?accountType,
-      },
-    );
+  Future<void> _openSocialLogin(String provider, {String? accountType}) async {
+    try {
+      final challenge = await _socialLogin.begin(provider);
+      if (!mounted) return;
+      final base = Uri.parse(_apiBaseUrl);
+      final path = '/auth/$provider/redirect';
+      final url = base.replace(
+        path:
+            '${base.path.endsWith('/') ? base.path.substring(0, base.path.length - 1) : base.path}$path',
+        queryParameters: {
+          'mobile': '1',
+          'code_challenge': challenge,
+          'locale': _language.code.toLowerCase(),
+          'return_url': kIsWeb ? _webReturnUrl() : 'airmius://auth/callback',
+          'account_type': ?accountType,
+        },
+      );
 
-    unawaited(_externalAuthLauncher.open(url.toString()));
+      await _externalAuthLauncher.open(url.toString());
+    } catch (_) {
+      if (mounted) _services.authState.socialLoginError(null, _language.code);
+    }
   }
 
   bool _completeSocialLogin(String link) {
     final uri = Uri.tryParse(link);
-    if (uri == null || !_isSocialLoginCallback(uri)) {
-      return false;
-    }
-
-    final params = _socialLoginParameters(uri);
-    final token = params['token'] ?? '';
-    if (token.isNotEmpty && _lastHandledSocialLink == link) {
-      return true;
-    }
-    _lastHandledSocialLink = link;
-    final locale = params['locale'] ?? _language.code.toLowerCase();
-    unawaited(
-      _services.authState.signInWithToken(token: token, locale: locale),
-    );
+    if (uri == null || !isAirmiusSocialLoginCallback(uri)) return false;
+    unawaited(_socialLogin.complete(uri, _services.authState, _language.code));
     return true;
-  }
-
-  bool _isSocialLoginCallback(Uri uri) {
-    return isAirmiusSocialLoginCallback(uri);
-  }
-
-  Map<String, String> _socialLoginParameters(Uri uri) {
-    final params = <String, String>{...uri.queryParameters};
-    var fragment = uri.fragment.trim();
-    if (fragment.startsWith('?') || fragment.startsWith('&')) {
-      fragment = fragment.substring(1);
-    }
-    if (fragment.isNotEmpty) {
-      params.addAll(Uri.splitQueryString(fragment));
-    }
-
-    return params;
   }
 
   Future<void> _completeInitialWebSocialLogin() async {
@@ -480,14 +538,12 @@ class _AirmiusAppState extends State<AirmiusApp> with WidgetsBindingObserver {
 
   String _webReturnUrl() {
     final base = Uri.base;
-    return base.replace(queryParameters: const {}, fragment: '').toString();
+    return base.resolve('/').toString();
   }
 
   void _clearWebAuthQuery() {
     if (!kIsWeb) return;
 
-    replaceBrowserUrl(
-      Uri.base.replace(queryParameters: const {}, fragment: '').toString(),
-    );
+    replaceBrowserUrl(_webReturnUrl());
   }
 }

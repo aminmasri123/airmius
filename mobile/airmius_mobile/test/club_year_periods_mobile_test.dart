@@ -112,6 +112,8 @@ void main() {
         'clubYearPeriods.report',
         'clubYearPeriods.unassignedSeparate',
         'clubYearPeriods.entryCount',
+        'clubYearPeriods.visibleTasks',
+        'clubYearPeriods.visibleMeetings',
       ]) {
         expect(scope.t(key), isNot(key), reason: '${language.name}: $key');
       }
@@ -171,6 +173,17 @@ void main() {
       await tester.tap(find.text('Schließen'));
       await tester.pumpAndSettle();
 
+      final sportReport = find.byTooltip('Auswerten').last;
+      await tester.ensureVisible(sportReport);
+      await tester.pumpAndSettle();
+      await tester.tap(sportReport);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Sichtbare Aufgaben'), findsNWidgets(2));
+      expect(find.text('Sichtbare Sitzungen'), findsNWidgets(2));
+      await tester.tap(find.text('Schließen'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byTooltip('Vereinsjahr anlegen'));
       await tester.pumpAndSettle();
       expect(find.text('Vereinsjahr anlegen'), findsOneWidget);
@@ -207,6 +220,13 @@ class _ThrowingTransport implements AirmiusApiTransport {
 class _YearPeriodTransport implements AirmiusApiTransport {
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
+    if (request.path.endsWith('/report') && request.query['type'] == 'sport') {
+      return const AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '''{"data":{"type":"sport","selection":"period","period":{"id":3,"name":"Saison 2026/27"},"summary":{"tasks":{"total_count":3},"meetings":{"total_count":1}},"unassigned":{"tasks":{"total_count":0},"meetings":{"total_count":2}}}}''',
+      );
+    }
     if (request.path.endsWith('/report')) {
       return const AirmiusApiResponse(
         statusCode: 200,

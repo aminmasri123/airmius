@@ -13,6 +13,12 @@ class TrainingPlanResource extends JsonResource
     public function toArray(Request $request): array
     {
         $viewer = $request->user();
+        $access = app(TrainingResourceService::class);
+        $canWrite = $viewer && $access->canWritePlan($viewer, $this->resource);
+        $visibleSessions = $viewer && $this->relationLoaded('items')
+            ? $this->items->filter(fn ($item) => $item->relationLoaded('trainingSession') && $item->trainingSession)
+                ->pluck('trainingSession')->unique('id')->filter(fn ($session) => $session->isVisibleTo($viewer))->keyBy('id')
+            : collect();
 
         return [
             'id' => $this->id,
@@ -37,9 +43,9 @@ class TrainingPlanResource extends JsonResource
             'is_template_copy' => (bool) data_get($this->settings, 'is_template_copy', false),
             'template_source_id' => data_get($this->settings, 'template_source_id'),
             'created_from_template_id' => data_get($this->settings, 'created_from_template_id'),
-            'can_write' => $viewer ? app(TrainingResourceService::class)->canWritePlan($viewer, $this->resource) : false,
-            'can_delete' => $viewer ? app(TrainingResourceService::class)->canDeletePlan($viewer, $this->resource) : false,
-            'can_manage_audience' => $viewer ? app(TrainingResourceService::class)->canManageTrainingPlans($viewer) : false,
+            'can_write' => $canWrite,
+            'can_delete' => $viewer && $access->canDeletePlan($viewer, $this->resource),
+            'can_manage_audience' => $canWrite && $access->canManageTrainingPlans($viewer),
             'creator' => new UserResource($this->whenLoaded('creator')),
             'team' => new TeamResource($this->whenLoaded('team')),
             'training_group' => $this->whenLoaded('trainingGroup', fn () => $this->trainingGroup ? [
@@ -47,7 +53,8 @@ class TrainingPlanResource extends JsonResource
                 'name' => $this->trainingGroup->name,
                 'sport_type' => $this->trainingGroup->sport_type,
             ] : null),
-            'assignments_count' => $this->whenCounted('assignments'),
+            'assignments_count' => $this->relationLoaded('assignments')
+                ? $this->assignments->count() : $this->whenCounted('assignments'),
             'assignments' => $this->whenLoaded('assignments', fn () => $this->assignments->map(fn ($assignment) => [
                 'id' => $assignment->id,
                 'permission' => $assignment->permission,
@@ -67,7 +74,7 @@ class TrainingPlanResource extends JsonResource
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item) => [
                 'id' => $item->id,
                 'source_exercise_id' => $item->source_exercise_id,
-                'training_session_id' => $item->training_session_id,
+                'training_session_id' => $visibleSessions->has($item->training_session_id) ? $item->training_session_id : null,
                 'sport_route_id' => $item->sport_route_id,
                 'title' => $item->title,
                 'sport_type' => $item->sport_type,
@@ -90,14 +97,14 @@ class TrainingPlanResource extends JsonResource
                 'sport_route' => $item->relationLoaded('sportRoute') && $item->sportRoute
                     ? app(TrainingResourceService::class)->routeReference($item->sportRoute)
                     : null,
-                'training_session' => $item->relationLoaded('trainingSession') && $item->trainingSession ? [
+                'training_session' => $visibleSessions->has($item->training_session_id) ? [
                     'id' => $item->trainingSession->id,
                     'title' => $item->trainingSession->title,
                     'revision' => $item->trainingSession->revision,
                     'status' => $item->trainingSession->status,
                 ] : null,
             ])->values()),
-            'handovers' => $this->whenLoaded('handovers', fn () => $this->handovers->map(fn ($handover) => [
+            'handovers' => $this->when($canWrite && $this->relationLoaded('handovers'), fn () => $this->handovers->map(fn ($handover) => [
                 'id' => $handover->id,
                 'from_user' => $handover->fromUser ? ['id' => $handover->fromUser->id, 'name' => $handover->fromUser->name] : null,
                 'to_user' => $handover->toUser ? ['id' => $handover->toUser->id, 'name' => $handover->toUser->name] : null,
@@ -108,7 +115,7 @@ class TrainingPlanResource extends JsonResource
                 'handover_note' => $handover->handover_note,
                 'responsibilities' => $handover->responsibilities ?? [],
             ])->values()),
-            'history' => $this->whenLoaded('historyEntries', fn () => $this->historyEntries->map(fn ($entry) => [
+            'history' => $this->when($canWrite && $this->relationLoaded('historyEntries'), fn () => $this->historyEntries->map(fn ($entry) => [
                 'id' => $entry->id,
                 'training_plan_item_id' => $entry->training_plan_item_id,
                 'event' => $entry->event,

@@ -38,6 +38,7 @@ return [
         'reply_created' => 'Réponse envoyée.',
         'closed' => 'Ce ticket est fermé et ne peut plus recevoir de réponse.',
         'safety_club_required' => 'Sélectionnez le club concerné pour un signalement confidentiel.',
+        'safety_no_reply' => 'Vous ne pouvez pas répondre à ce signalement dans l’application.',
     ],
     'notifications' => [
         'updated_title' => 'Ticket d’assistance mis à jour',
@@ -162,6 +163,7 @@ return [
         'sla_met' => 'SLA respecté',
         'error_generic' => 'L’action n’a pas pu être effectuée.',
         'error_validation' => 'Veuillez vérifier les champs signalés.',
+        'character_range' => 'Saisissez entre :min et :max caractères.',
     ],
     'tenant' => ['unknown' => 'Club sans nom'],
 ];

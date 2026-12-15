@@ -1,3 +1,4 @@
+import '../core/security_code.dart';
 import 'package:flutter/material.dart';
 
 import '../core/airmius_api_client.dart';
@@ -66,7 +67,7 @@ class _SecurityConfirmationScreenState
   Future<void> _confirm() async {
     if (_busy) return;
     if (_email &&
-        (_token == null || !RegExp(r'^\d{6}$').hasMatch(_code.text.trim()))) {
+        (_token == null || !RegExp(r'^\d{6}$').hasMatch(normalizeSecurityCode(_code.text.trim())))) {
       setState(
         () => _error =
             'Bitte fordere einen E-Mail-Code an und gib die sechs Ziffern ein.',
@@ -87,7 +88,7 @@ class _SecurityConfirmationScreenState
     try {
       await widget.onConfirm(
         _email
-            ? {'challenge_token': _token, 'email_code': _code.text.trim()}
+            ? {'challenge_token': _token, 'email_code': normalizeSecurityCode(_code.text.trim())}
             : {'current_password': _password.text},
       );
       if (mounted) Navigator.pop(context);

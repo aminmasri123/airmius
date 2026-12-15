@@ -18,11 +18,11 @@ const props = defineProps({
 
 const { t, locale } = useI18n()
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-const localInput = (value, dateOnly = false) => {
+const localInput = (value) => {
     if (!value) return ''
     const date = new Date(value)
     const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-    return local.toISOString().slice(0, dateOnly ? 10 : 16)
+    return local.toISOString().slice(0, 16)
 }
 
 const form = useForm({
@@ -36,9 +36,6 @@ const form = useForm({
     start_time: localInput(props.event.start_time),
     end_time: localInput(props.event.end_time),
     reminder_at: localInput(props.event.reminder_at),
-    recurring: props.event.recurring || '',
-    recurrence_days: props.event.recurrence_days || [],
-    recurrence_ends_at: localInput(props.event.recurrence_ends_at, true),
     location: props.event.location || '',
     location_name: props.event.location_name || '',
     location_street: props.event.location_street || '',
@@ -55,15 +52,28 @@ const form = useForm({
 
 const typeLabels = { training: 'Training', match: 'Spiel', meeting: 'Meeting', public: 'Öffentliches Event' }
 const visibilityLabels = { private: 'Team-intern', organization: 'Verein/Organisation', public: 'Öffentlich' }
-const recurrenceOptions = [
-    { value: '', label: 'Keine' }, { value: 'daily', label: 'Täglich' },
-    { value: 'weekly', label: 'Wöchentlich' }, { value: 'biweekly', label: 'Alle zwei Wochen' },
-    { value: 'monthly', label: 'Monatlich' },
-]
-const weekdays = [
-    { value: 1, label: 'Mo' }, { value: 2, label: 'Di' }, { value: 3, label: 'Mi' },
-    { value: 4, label: 'Do' }, { value: 5, label: 'Fr' }, { value: 6, label: 'Sa' }, { value: 0, label: 'So' },
-]
+const isSeries = computed(() => Boolean(props.event.recurrence_series_id || props.event.recurring))
+const singleEventHint = {
+    de: 'Du bearbeitest nur diesen Termin. Alle anderen Termine der Serie bleiben unverändert.',
+    en: 'You are editing only this event. All other events in the series will stay the same.',
+    fr: 'Vous modifiez uniquement cet événement. Les autres événements de la série restent inchangés.',
+    ar: 'تعدّل هذا الموعد فقط. ستبقى المواعيد الأخرى في السلسلة دون تغيير.',
+}
+const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const recurrenceSummary = computed(() => {
+    const frequency = props.event.recurring
+    const labels = []
+    if (frequency) labels.push(t(`events.recurrence.${frequency}`))
+    if (['weekly', 'biweekly'].includes(frequency)) {
+        const selected = (props.event.recurrence_days || []).map(day => t(`events.weekdays.${weekdays[day]}`))
+        if (selected.length) labels.push(new Intl.ListFormat(locale.value).format(selected))
+    }
+    if (props.event.recurrence_ends_at) {
+        const end = new Date(props.event.recurrence_ends_at).toLocaleDateString(locale.value, { timeZone: 'UTC' })
+        labels.push(`${t('events.fields.recurrence_end')} ${end}`)
+    }
+    return labels.join(' · ')
+})
 const filteredTeams = computed(() => form.club_id
     ? props.teams.filter((team) => Number(team.club_id) === Number(form.club_id))
     : props.teams)
@@ -93,11 +103,6 @@ watch(() => form.visibility, (value) => {
 })
 watch(() => form.type, (value) => { if (value !== 'training') form.training_session_id = '' })
 
-const toggleWeekday = (day) => {
-    const values = form.recurrence_days.map(Number)
-    form.recurrence_days = values.includes(day) ? values.filter((value) => value !== day) : [...values, day].sort()
-}
-
 const submit = () => {
     form.event_timezone = browserTimeZone()
     form.location = [
@@ -116,11 +121,13 @@ const submit = () => {
             <div>
                 <Link :href="route('auth.events.show', event.id)" class="text-sm font-semibold text-readable-accent hover:underline">← {{ $t('Zurück zum Event') }}</Link>
                 <h1 class="mt-2 text-3xl font-bold text-primary">{{ $t('Event bearbeiten') }}</h1>
-                <p class="mt-2 text-sm text-secondary">{{ $t('Alle Angaben des Events können hier geprüft und geändert werden.') }}</p>
+                <p v-if="isSeries" id="single-event-hint" class="mt-2 font-semibold text-primary">
+                    {{ singleEventHint[locale] || singleEventHint.en }}
+                </p>
             </div>
         </header>
 
-        <form class="space-y-6" @submit.prevent="submit">
+        <form class="space-y-6" :aria-describedby="isSeries ? 'single-event-hint' : undefined" @submit.prevent="submit">
             <section class="rounded-2xl border border-border bg-card p-5 sm:p-6">
                 <h2 class="text-xl font-semibold text-primary">{{ $t('Grunddaten') }}</h2>
                 <div class="mt-5 grid gap-4 md:grid-cols-2">
@@ -133,14 +140,15 @@ const submit = () => {
             </section>
 
             <section class="rounded-2xl border border-border bg-card p-5 sm:p-6">
-                <h2 class="text-xl font-semibold text-primary">{{ $t('Zeit und Wiederholung') }}</h2>
+                <h2 class="text-xl font-semibold text-primary">{{ $t('events.steps.time') }}</h2>
+                <div v-if="isSeries && recurrenceSummary" class="mt-3 rounded-lg bg-muted p-3 text-sm text-primary">
+                    <strong>{{ $t('events.fields.recurrence') }}</strong>
+                    <p class="mt-1">{{ recurrenceSummary }}</p>
+                </div>
                 <div class="mt-5 grid gap-4 md:grid-cols-2">
                     <label><span class="field-label">{{ $t('events.fields.start') }}</span><input v-model="form.start_time" required type="datetime-local" class="field-input" /><span v-if="form.errors.start_time" class="field-error">{{ form.errors.start_time }}</span></label>
                     <label><span class="field-label">{{ $t('events.fields.end') }}</span><input v-model="form.end_time" type="datetime-local" class="field-input" /><span v-if="form.errors.end_time" class="field-error">{{ form.errors.end_time }}</span></label>
                     <label><span class="field-label">{{ $t('events.fields.reminder') }}</span><input v-model="form.reminder_at" type="datetime-local" class="field-input" /><span v-if="form.errors.reminder_at" class="field-error">{{ form.errors.reminder_at }}</span></label>
-                    <label><span class="field-label">{{ $t('events.fields.recurrence') }}</span><select v-model="form.recurring" class="field-input"><option v-for="option in recurrenceOptions" :key="option.value" :value="option.value">{{ $t(option.label) }}</option></select></label>
-                    <label v-if="form.recurring"><span class="field-label">{{ $t('events.fields.recurrence_end') }}</span><input v-model="form.recurrence_ends_at" type="date" class="field-input" /><span v-if="form.errors.recurrence_ends_at" class="field-error">{{ form.errors.recurrence_ends_at }}</span></label>
-                    <div v-if="['weekly', 'biweekly'].includes(form.recurring)" class="md:col-span-2"><span class="field-label">{{ $t('events.fields.recurrence_days') }}</span><div class="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-7"><button v-for="day in weekdays" :key="day.value" type="button" class="rounded-lg border px-3 py-3 font-semibold" :class="form.recurrence_days.map(Number).includes(day.value) ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-inputBg text-primary'" @click="toggleWeekday(day.value)">{{ day.label }}</button></div></div>
                 </div>
             </section>
 

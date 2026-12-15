@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -24,6 +25,38 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let notices = FlutterMethodChannel(
+      name: "com.airmius.app/push_notifications",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    notices.setMethodCallHandler { call, result in
+      guard ["clearDelivered", "deliveredIds", "removeDelivered"].contains(call.method) else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let center = UNUserNotificationCenter.current()
+      let requested = Set((call.arguments as? [NSNumber] ?? []).map { $0.intValue })
+      let clearAll = call.method == "clearDelivered"
+      let listOnly = call.method == "deliveredIds"
+      center.getDeliveredNotifications { notifications in
+        var delivered = Set<Int>()
+        let identifiers = notifications.compactMap { notification -> String? in
+          let request = notification.request
+          guard request.trigger is UNPushNotificationTrigger,
+                let rawId = request.content.userInfo["notification_id"],
+                let id = Int(String(describing: rawId)), id > 0 else {
+            return nil
+          }
+          delivered.insert(id)
+          return clearAll || requested.contains(id) ? request.identifier : nil
+        }
+        if !listOnly && !identifiers.isEmpty {
+          center.removeDeliveredNotifications(withIdentifiers: identifiers)
+        }
+        let ids = Array(delivered)
+        DispatchQueue.main.async { result(listOnly ? ids : nil) }
+      }
+    }
   }
 
   override func application(

@@ -104,6 +104,7 @@ class TrainingFeedbackService
             ->select(['id', 'language'])
             ->whereKey($recipientIds->all())
             ->get()
+            ->filter(fn (User $recipient) => $this->access->canViewProtectedCaseFile($recipient, $log))
             ->each(fn (User $recipient) => AppNotification::sendLocalized(
                 $recipient,
                 'training.feedback',

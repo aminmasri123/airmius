@@ -72,6 +72,9 @@ class ClubMemberQualificationController extends Controller
     {
         $this->authorizeQualification($request, $club, $qualification);
         $data = $this->qualificationData($request, $club);
+        // Updates belong to the same person, including after a club or account switch.
+        abort_unless((int) $qualification->user_id === (int) $data['user_id']
+            && (int) $qualification->club_external_member_id === (int) $data['club_external_member_id'], 422);
         $qualification->update([
             ...$data,
             ...$this->proofReviewData($data, $request),
@@ -108,7 +111,7 @@ class ClubMemberQualificationController extends Controller
             'issuer' => ['nullable', 'string', 'max:160'],
             'license_number' => ['nullable', 'string', 'max:120'],
             'valid_from' => ['nullable', 'date'],
-            'valid_until' => ['nullable', 'date', 'after_or_equal:valid_from'],
+            'valid_until' => ['nullable', 'date', Rule::when($request->filled('valid_from'), 'after_or_equal:valid_from')],
             'proof_status' => ['required', Rule::in(ClubMemberQualification::PROOF_STATUSES)],
             'remind_on' => ['nullable', 'date'],
             'is_sensitive' => ['boolean'],
@@ -169,7 +172,7 @@ class ClubMemberQualificationController extends Controller
             'valid_until' => $qualification->valid_until?->toDateString(),
             'proof_status' => $qualification->proof_status,
             'remind_on' => $qualification->remind_on?->toDateString(),
-            'is_expired' => $qualification->valid_until ? $qualification->valid_until->isPast() : false,
+            'is_expired' => $qualification->valid_until?->lt(today()) ?? false,
             'is_due_for_reminder' => $qualification->remind_on ? $qualification->remind_on->isPast() || $qualification->remind_on->isToday() : false,
         ];
 

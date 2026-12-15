@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\Sponsor;
 use App\Models\Sport;
 use App\Notifications\OutfitDeliveryStatusUpdated;
+use App\Services\AdminOutfitLists;
 use App\Services\CommerceAuditService;
 use App\Services\MediaOptimizer;
 use App\Services\OutfitInvoiceService;
@@ -19,6 +20,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class AdminOutfitSubscriptionPlanController extends Controller
@@ -29,19 +32,26 @@ class AdminOutfitSubscriptionPlanController extends Controller
         private OutfitInvoiceService $outfitInvoices,
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
+        [$subscriptions, $deliveries, $pagination] = AdminOutfitLists::pages($request);
+
         return Inertia::render('Auth/Dashboard/Admin/OutfitSubscriptions/Index', [
+            'pagination' => $pagination,
+            'selectedTab' => in_array($request->query('tab'), ['deliveries', 'plans', 'visuals'], true)
+                ? $request->query('tab') : 'payments',
             'plans' => OutfitSubscriptionPlan::query()
                 ->with('sponsor:id,name,logo,website')
                 ->withCount('subscriptions')
                 ->orderBy('sort_order')
                 ->orderBy('name')
-                ->get(),
+                ->orderBy('id')
+                ->get()->makeHidden(['paypal_payload', 'paypal_product_id', 'paypal_plan_id', 'paypal_plan_signature']),
             'sponsors' => Sponsor::query()
                 ->where('scope', 'outfit_subscription')
                 ->orderBy('name')
-                ->get(['id', 'name', 'email', 'logo', 'website']),
+                ->orderBy('id')
+                ->get(['id', 'name']),
             'sports' => Sport::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order')
@@ -51,25 +61,16 @@ class AdminOutfitSubscriptionPlanController extends Controller
                 'plans' => OutfitSubscriptionPlan::query()->count(),
                 'activePlans' => OutfitSubscriptionPlan::query()->where('is_active', true)->count(),
                 'sponsoredPlans' => OutfitSubscriptionPlan::query()->whereNotNull('sponsor_id')->count(),
-                'subscriptions' => OutfitSubscription::query()->count(),
+                'subscriptions' => $pagination['subscriptions']['total'],
                 'pendingPayments' => OutfitSubscription::query()->where('payment_status', 'pending')->count(),
                 'paidSubscriptions' => OutfitSubscription::query()->where('payment_status', 'paid')->count(),
                 'activeSubscriptions' => OutfitSubscription::query()->where('status', 'active')->count(),
-                'deliveries' => OutfitDelivery::query()->count(),
+                'deliveries' => $pagination['deliveries']['total'],
                 'plannedDeliveries' => OutfitDelivery::query()->whereIn('status', ['planned', 'preparing'])->count(),
             ],
-            'subscriptions' => OutfitSubscription::query()
-                ->with(['user:id,name,email', 'plan:id,name', 'sponsor:id,name', 'latestDelivery'])
-                ->withCount('deliveries')
-                ->latest()
-                ->limit(100)
-                ->get()
+            'subscriptions' => $subscriptions
                 ->map(fn (OutfitSubscription $subscription) => $this->subscriptionPayload($subscription)),
-            'deliveries' => OutfitDelivery::query()
-                ->with(['subscription.user:id,name,email', 'subscription.plan:id,name'])
-                ->latest('id')
-                ->limit(150)
-                ->get()
+            'deliveries' => $deliveries
                 ->map(fn (OutfitDelivery $delivery) => $this->deliveryPayload($delivery)),
             'visuals' => $this->visualPayload(),
         ]);
@@ -87,7 +88,7 @@ class AdminOutfitSubscriptionPlanController extends Controller
 
     public function update(Request $request, OutfitSubscriptionPlan $plan)
     {
-        $data = $this->validatedData($request);
+        $data = $this->validatedData($request, $plan);
         $data['slug'] = $plan->slug ?: $this->uniqueSlug($data['name']);
 
         $plan->update($data);
@@ -251,7 +252,9 @@ class AdminOutfitSubscriptionPlanController extends Controller
     public function remindPayment(OutfitSubscription $subscription, OutfitPaymentReminderService $reminders)
     {
         if (! $reminders->send($subscription)) {
-            return back()->with('success', 'Erinnerung konnte nicht gesendet werden. Die Zahlung ist nicht offen oder das Limit von 3 Erinnerungen ist erreicht.');
+            throw ValidationException::withMessages([
+                'payment_reminder' => __('outfit_subscription.responses.reminder_unavailable'),
+            ]);
         }
 
         $this->audit->log(
@@ -489,10 +492,14 @@ class AdminOutfitSubscriptionPlanController extends Controller
         return back()->with('success', 'Lieferung wurde gelöscht.');
     }
 
-    private function validatedData(Request $request): array
+    private function validatedData(Request $request, ?OutfitSubscriptionPlan $plan = null): array
     {
+        $sponsor = Rule::exists('sponsors', 'id');
+        if (! $plan?->sponsor_id || $request->integer('sponsor_id') !== (int) $plan->sponsor_id) {
+            $sponsor->where('scope', 'outfit_subscription');
+        }
         $data = $request->validate([
-            'sponsor_id' => ['nullable', 'exists:sponsors,id'],
+            'sponsor_id' => ['nullable', 'integer', $sponsor],
             'name' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:2000'],
             'contract_title' => ['nullable', 'string', 'max:160'],
@@ -516,6 +523,19 @@ class AdminOutfitSubscriptionPlanController extends Controller
             'is_active' => ['boolean'],
         ]);
 
+        if (isset($data['sports'])) {
+            $data['sports'] = collect($data['sports'])->filter(fn ($value) => filled($value))
+                ->uniqueStrict()->values()->all();
+            // Existing plans and older clients also carry free-text sport names.
+            // Keep historical values, but do not assign a retired catalog sport anew.
+            $added = array_diff($data['sports'], $plan?->sports ?? []);
+            if ($added && Sport::query()->where('is_active', false)
+                ->where(fn ($query) => $query->whereIn('slug', $added)->orWhereIn('name', $added)
+                    ->orWhereIn('id', array_filter($added, 'is_numeric')))
+                ->exists()) {
+                throw ValidationException::withMessages(['sports' => __('outfit_subscription.responses.inactive_sport')]);
+            }
+        }
         $data['sponsor_discount_cents'] = $data['sponsor_discount_cents'] ?? 0;
         $data['contract_title'] = ($data['contract_title'] ?? null) ?: null;
         $data['contract_terms'] = collect($data['contract_terms'] ?? [])
@@ -878,8 +898,7 @@ class AdminOutfitSubscriptionPlanController extends Controller
         } catch (\Throwable $exception) {
             Log::warning('Admin outfit PayPal subscription cancel failed', [
                 'subscription_id' => $subscription->id,
-                'paypal_subscription_id' => $subscription->provider_subscription_id,
-                'message' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }

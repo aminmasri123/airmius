@@ -43,6 +43,12 @@ return [
         'users' => 'Utilisateurs & membres',
         'roles' => 'Rôles & autorisations',
         'commerce' => 'Commerce & paiements',
+        'rides' => 'Covoiturage',
+        'family_calendar' => 'Calendrier familial',
+        'notifications' => 'Notifications',
+        'exercises' => 'Bibliothèque d’exercices',
+        'availability' => 'Disponibilités pour l’entraînement',
+        'subscriptions' => 'Abonnements et tarifs',
     ],
     'subtitles' => [
         'private_profile' => 'Profil privé',

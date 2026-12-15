@@ -47,7 +47,8 @@ class PublicClubController extends Controller
             ->when($filters['q'] ?? null, fn ($query, string $search) => $query->where('name', 'like', "%{$search}%"))
             ->when($filters['sport'] ?? null, fn ($query, string $sport) => $query->where(function ($nested) use ($sport) {
                 $nested->where('sport_type', 'like', "%{$sport}%")
-                    ->orWhereHas('teams', fn ($teamQuery) => $teamQuery->where('sport_type', 'like', "%{$sport}%"));
+                    ->orWhere(fn ($listed) => $listed->where('teams_are_listed', true)
+                        ->whereHas('teams', fn ($teamQuery) => $teamQuery->where('sport_type', 'like', "%{$sport}%")));
             }))
             ->when($filters['location'] ?? null, fn ($query, string $location) => $query->where(function ($nested) use ($location) {
                 $nested->where('city', 'like', "%{$location}%")
@@ -68,6 +69,7 @@ class PublicClubController extends Controller
                 'is_official',
                 'official_club_number',
                 'membership_requests_enabled',
+                'teams_are_listed',
             ]);
 
         return response()->json([
@@ -84,7 +86,7 @@ class PublicClubController extends Controller
                     'is_official' => (bool) $club->is_official,
                     'official_club_number' => $club->official_club_number,
                     'membership_requests_enabled' => (bool) $club->membership_requests_enabled,
-                    'teams_count' => (int) ($club->teams_count ?? 0),
+                    'teams_count' => $club->teams_are_listed ? (int) ($club->teams_count ?? 0) : 0,
                     'membership_types' => $club->membershipTypes->map(function (ClubMembershipType $type) use ($club) {
                         $rule = $club->contributionRules
                             ->first(fn (ClubContributionRule $rule) => $rule->club_membership_type_id === $type->id)
@@ -124,7 +126,22 @@ class PublicClubController extends Controller
                 ->orderBy('sort_order')
                 ->orderBy('name')
                 ->get(['id', 'name', 'slug', 'category']),
-            'clubs' => fn () => $discovery->clubs($filters),
+            'clubs' => function () use ($discovery, $filters, $request) {
+                $clubs = $discovery->clubs($filters);
+                $viewer = $request->user();
+                if (! $viewer || $clubs->isEmpty()) {
+                    return $clubs;
+                }
+
+                // Keep the public catalogue unchanged. Existing links use the profile's
+                // own membership flow, including a possible application after leaving.
+                $linked = Club::query()->visibleTo($viewer)->linkedToUser($viewer)
+                    ->whereKey($clubs->pluck('id'))->pluck('id')->flip();
+
+                return $clubs->map(fn (array $club) => $club + [
+                    'open_profile' => $linked->has($club['id']),
+                ]);
+            },
         ]);
     }
 }

@@ -115,6 +115,19 @@ void main() {
     await tap(find.text('Erneut senden'));
     expect(requests, hasLength(3));
     await tester.pumpWidget(const SizedBox());
+    now = now.subtract(const Duration(hours: 24));
+    final draft = await store.read(userId: -731, planItemId: -731);
+    for (final field in ['first_attempt', 'request_key']) {
+      await store.write(
+        userId: -731,
+        planItemId: -731,
+        payload: {...draft!, field: null},
+      );
+      await start();
+      expect(requests, hasLength(3));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('live workout fits a phone viewport without layout errors', (

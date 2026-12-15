@@ -41,6 +41,16 @@ const requestMessage = ref('')
 const priceAcknowledged = ref(false)
 const priceReviewTarget = ref(null)
 const priceReviewAcknowledged = ref(false)
+const changingSeats = ref(false)
+const postSeatChange = (url, data = {}, options = {}) => {
+    if (changingSeats.value) return
+    changingSeats.value = true
+    router.post(url, data, {
+        preserveScroll: true,
+        ...options,
+        onFinish: () => { changingSeats.value = false },
+    })
+}
 const priceText = key => ridePricingText(locale.value, key)
 watch(() => requestTarget.value?.pricing?.version, () => { priceAcknowledged.value = false })
 watch(() => priceReviewTarget.value?.pricing?.version, () => { priceReviewAcknowledged.value = false })
@@ -54,7 +64,7 @@ const confirmRidePrice = () => {
 }
 const declineRidePrice = () => {
     if (!priceReviewTarget.value) return
-    router.post(route('auth.rides.leave', priceReviewTarget.value.id), {}, { preserveScroll: true, onSuccess: () => { priceReviewTarget.value = null } })
+    postSeatChange(route('auth.rides.leave', priceReviewTarget.value.id), {}, { onSuccess: () => { priceReviewTarget.value = null } })
 }
 const removeMemberTarget = ref(null)
 const showPastRides = ref(false)
@@ -264,7 +274,19 @@ const closeCreateModal = () => {
     form.clearErrors()
 }
 
-const submit = () => {
+// Match the server's ten-minute lead time at the input's one-minute precision.
+const earliestDeparture = () => toDateTimeLocal((Math.ceil(Date.now() / 60000) + 10) * 60000)
+
+const submit = (event) => {
+    const departure = event.currentTarget.querySelector('#ride-departure')
+    departure.min = earliestDeparture()
+    if (!departure.reportValidity()) return
+
+    // datetime-local carries the browser's wall time. Laravel stores UTC.
+    form.transform(data => ({
+        ...data,
+        departure_time: data.departure_time ? new Date(data.departure_time).toISOString() : '',
+    }))
     const options = {
         preserveScroll: true,
         onSuccess: () => {
@@ -281,9 +303,20 @@ const submit = () => {
     form.post(route('auth.rides.store'), options)
 }
 
-const visibilityLabel = (value) => tx(props.visibilities.find((visibility) => visibility.value === value)?.label || value, value)
+const visibilityLabel = (value) => props.visibilities.find(visibility => visibility.value === value)?.label || value
 const joinBlockLabel = (reason) => joinBlockLabels.value[reason] || tx('Nicht verfügbar.', 'Nicht verfügbar.')
-const rideIsFull = (ride) => Number(ride.participants_count) >= Number(ride.seats)
+const rideIsFull = (ride) => Number(ride.available_seats ?? Infinity) <= 0 || Number(ride.participants_count) >= Number(ride.seats)
+const rideIsPast = (ride) => ride.join_block_reason === 'past' || Date.parse(ride.departure_time) < Date.now()
+const canSeeDetails = (ride) => ride.is_driver || ride.is_joined || ride.can_update
+const passengers = (ride) => canSeeDetails(ride)
+    ? (ride.users || []).filter(member => member.id !== ride.driver_id)
+    : []
+const approvalBlock = (ride, request) => {
+    if (rideIsPast(ride)) return joinBlockLabel('past')
+    if (rideIsFull(ride)) return joinBlockLabel('full')
+    if (request.price_confirmation_required) return priceText('awaiting_confirmation')
+    return ''
+}
 const joinStatusMeta = (ride) => {
     if (ride.can_join) {
         return null
@@ -341,14 +374,16 @@ const rideActionHint = (ride) => {
         return tx('rides.hints.pending', 'Deine Anfrage wartet auf Rückmeldung. Du kannst sie jederzeit zurückziehen.')
     }
 
-    if (ride.is_joined) {
-        return tx('rides.hints.joined', 'Du bist dabei und siehst die freigegebenen Treffpunkt- und Kontaktdaten.')
-    }
-
     if (ride.is_driver) {
+        if (rideIsPast(ride)) return joinBlockLabel('past')
+        if (rideIsFull(ride)) return joinBlockLabel('full')
         return ride.pending_requests?.length
             ? tx('rides.hints.driver_pending', 'Prüfe offene Anfragen und halte die Sitzplätze aktuell.')
             : tx('rides.hints.driver', 'Du verwaltest diese Fahrt.')
+    }
+
+    if (ride.is_joined) {
+        return tx('rides.hints.joined', 'Du bist dabei und siehst die freigegebenen Treffpunkt- und Kontaktdaten.')
     }
 
     return joinBlockLabel(ride.join_block_reason)
@@ -364,12 +399,12 @@ const seatBadgeMeta = (ride) => {
         }
     }
 
-    if (ride.join_block_reason === 'past') {
+    if (rideIsPast(ride)) {
         return {
             icon: 'la-calendar-times',
             label: `${ride.participants_count}/${ride.seats} ${tx('rides.seats', 'Plätze')} - ${tx('rides.states.past_short', 'Vergangen')}`,
             className: 'border border-border bg-muted text-secondary',
-            hint: joinBlockLabel(ride.join_block_reason),
+            hint: joinBlockLabel('past'),
         }
     }
 
@@ -395,7 +430,7 @@ const closeRequestModal = () => {
 const sendRideRequest = () => {
     if (!requestTarget.value || !priceAcknowledged.value) return
 
-    router.post(route('auth.rides.join', requestTarget.value.id), {
+    postSeatChange(route('auth.rides.join', requestTarget.value.id), {
         message: requestMessage.value,
         price_version: requestTarget.value.pricing?.version ?? 0, price_acknowledged: true,
     }, {
@@ -409,15 +444,16 @@ const sendRideRequest = () => {
 }
 
 const leaveRide = (ride) => {
-    router.post(route('auth.rides.leave', ride.id), {}, { preserveScroll: true })
+    postSeatChange(route('auth.rides.leave', ride.id))
 }
 
 const approveRequest = (ride, request) => {
-    router.post(route('auth.rides.requests.approve', [ride.id, request.id]), {}, { preserveScroll: true })
+    if (approvalBlock(ride, request)) return
+    postSeatChange(route('auth.rides.requests.approve', [ride.id, request.id]))
 }
 
 const rejectRequest = (ride, request) => {
-    router.post(route('auth.rides.requests.reject', [ride.id, request.id]), {}, { preserveScroll: true })
+    postSeatChange(route('auth.rides.requests.reject', [ride.id, request.id]))
 }
 
 const openRemoveMemberModal = (ride, member) => {
@@ -477,7 +513,7 @@ const confirmDeleteRide = () => {
                     {{ tx('Termin filtern', 'Termin filtern') }}
                     <select v-model="eventFilter" class="rounded-lg border-border bg-card text-sm text-primary">
                         <option value="">{{ tx('Alle Termine', 'Alle Termine') }}</option>
-                        <option v-for="event in eligibleEvents" :key="event.id" :value="event.id">
+                        <option v-for="event in events" :key="event.id" :value="event.id">
                             {{ event.title }} · {{ formatDateTime(event.start_time) }}
                         </option>
                     </select>
@@ -492,8 +528,8 @@ const confirmDeleteRide = () => {
                     class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-buttonPrimary px-4 py-3 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover sm:w-auto"
                     @click="openCreateModal"
                 >
-                    <i class="las la-plus text-lg"></i>
-                    {{ tx('Fahrt anbieten', 'Fahrt anbieten') }}
+                    <i class="las la-plus text-lg" aria-hidden="true"></i>
+                    {{ lc('offer') }}
                 </button>
             </div>
         </div>
@@ -520,31 +556,24 @@ const confirmDeleteRide = () => {
             </ul>
         </div>
 
-        <Modal :show="showCreateModal" max-width="2xl" @close="closeCreateModal">
-            <form class="max-h-[calc(100dvh-3.5rem)] overflow-y-auto p-1 pr-2" @submit.prevent="submit">
-                <div class="sticky top-0 z-10 border-b border-border bg-card pb-4 pr-8">
+        <Modal :show="showCreateModal" max-width="2xl" aria-labelledby="ride-form-title" @close="closeCreateModal">
+            <form class="max-h-[calc(100dvh-3.5rem)] overflow-y-auto p-1 pe-2" @submit.prevent="submit">
+                <div class="sticky top-0 z-10 border-b border-border bg-card pb-4 pe-8">
                     <div class="flex items-start justify-between gap-4">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('Fahrgemeinschaft', 'Fahrgemeinschaft') }}</p>
-                            <h2 class="mt-1 text-lg font-semibold text-primary">{{ editTarget ? tx('Fahrt bearbeiten', 'Fahrt bearbeiten') : tx('Neue Fahrt anbieten', 'Neue Fahrt anbieten') }}</h2>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('carpool') }}</p>
+                            <h2 id="ride-form-title" class="mt-1 text-lg font-semibold text-primary">{{ editTarget ? lc('editRide') : lc('newRide') }}</h2>
                             <p class="mt-1 text-sm text-secondary">
-                                {{ tx('Erstelle eine datenschutzfreundliche Fahrt mit öffentlichem Treffpunkt statt privater Adresse.', 'Erstelle eine datenschutzfreundliche Fahrt mit öffentlichem Treffpunkt statt privater Adresse.') }}
+                                {{ lc('intro') }}
                             </p>
                         </div>
-                        <button
-                            type="button"
-                            class="rounded-lg p-2 text-secondary hover:bg-muted hover:text-primary"
-                            @click="closeCreateModal"
-                        >
-                            <i class="las la-times text-xl"></i>
-                        </button>
                     </div>
                 </div>
 
                 <div class="mt-4 grid gap-3 md:grid-cols-2">
                 <div>
-                    <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Sichtbarkeit</label>
-                    <select v-model="form.visibility" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required @change="form.event_id = ''">
+                    <label for="ride-visibility" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('visibility') }}</label>
+                    <select id="ride-visibility" v-model="form.visibility" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required @change="form.club_id = ''; form.team_id = ''; form.event_id = ''">
                         <option v-for="visibility in visibilities" :key="visibility.value" :value="visibility.value">
                             {{ visibility.label }}
                         </option>
@@ -556,18 +585,18 @@ const confirmDeleteRide = () => {
                 </div>
 
                 <div v-if="form.visibility === 'club'">
-                    <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Verein</label>
-                    <select v-model="form.club_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required @change="form.event_id = ''">
-                        <option value="">Bitte wählen</option>
+                    <label for="ride-club_id" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('club') }}</label>
+                    <select id="ride-club_id" v-model="form.club_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required @change="form.event_id = ''">
+                        <option value="">{{ lc('select') }}</option>
                         <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
                     </select>
                     <p v-if="form.errors.club_id" class="mt-1 text-xs text-readable-red">{{ form.errors.club_id }}</p>
                 </div>
 
                 <div v-if="form.visibility === 'team'">
-                    <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Team</label>
-                    <select v-model="form.team_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required @change="form.event_id = ''">
-                        <option value="">Bitte wählen</option>
+                    <label for="ride-team_id" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('team') }}</label>
+                    <select id="ride-team_id" v-model="form.team_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required @change="form.event_id = ''">
+                        <option value="">{{ lc('select') }}</option>
                         <option v-for="team in teams" :key="team.id" :value="team.id">{{ team.name }}</option>
                     </select>
                     <p v-if="form.errors.team_id" class="mt-1 text-xs text-readable-red">{{ form.errors.team_id }}</p>
@@ -575,16 +604,18 @@ const confirmDeleteRide = () => {
 
                 <RidePriceFields :form="form" :catalog="pricingCatalog" :editing="Boolean(editTarget)" />
                 <div>
-                    <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Plätze</label>
-                    <input v-model="form.seats" type="number" min="1" max="20" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
+                    <label for="ride-seats" class="text-xs font-semibold uppercase tracking-wide text-secondary">
+                        {{ lc('seats') }}
+                    </label>
+                    <input id="ride-seats" v-model="form.seats" type="number" :min="editTarget?.participants_count || 1" max="20" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
                     <p v-if="form.errors.seats" class="mt-1 text-xs text-readable-red">{{ form.errors.seats }}</p>
                 </div>
 
                 <div>
-                    <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Termin optional</label>
-                    <select v-model="form.event_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                        <option value="">Kein Termin verknüpft</option>
-                        <option v-for="event in events" :key="event.id" :value="event.id">
+                    <label for="ride-event" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('event') }}</label>
+                    <select id="ride-event" v-model="form.event_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
+                        <option value="">{{ lc('noEvent') }}</option>
+                        <option v-for="event in eligibleEvents" :key="event.id" :value="event.id">
                             {{ event.title }} · {{ formatDateTime(event.start_time) }}
                         </option>
                     </select>
@@ -592,103 +623,101 @@ const confirmDeleteRide = () => {
                 </div>
 
                 <div>
-                    <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Von</label>
-                    <RideLocationField v-model="form.from" :label="lc('address')" required @select="chooseAddress('pickup', $event)" />
+                    <RideLocationField v-model="form.from" :label="lc('from') + ' · ' + lc('address')" required @select="chooseAddress('pickup', $event)" />
                     <p v-if="form.errors.from" class="mt-1 text-xs text-readable-red">{{ form.errors.from }}</p>
                 </div>
 
                 <div>
-                    <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Nach</label>
-                    <RideLocationField v-model="form.to" :label="lc('address')" required @select="chooseAddress('destination', $event)" />
+                    <RideLocationField v-model="form.to" :label="lc('to') + ' · ' + lc('address')" required @select="chooseAddress('destination', $event)" />
                     <p v-if="form.errors.to" class="mt-1 text-xs text-readable-red">{{ form.errors.to }}</p>
                 </div>
 
                 <div>
-                    <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Abfahrt</label>
-                    <input v-model="form.departure_time" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
+                    <label for="ride-departure" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('departure') }}</label>
+                    <input id="ride-departure" v-model="form.departure_time" type="datetime-local" :min="earliestDeparture()" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
                     <p v-if="form.errors.departure_time" class="mt-1 text-xs text-readable-red">{{ form.errors.departure_time }}</p>
                 </div>
 
                 <div class="md:col-span-2 rounded-lg border border-border bg-bg p-4">
-                    <h3 class="text-sm font-semibold text-primary">Start / Treffpunkt</h3>
+                    <h3 class="text-sm font-semibold text-primary">{{ lc('pickup') }}</h3>
                     <p class="mt-1 text-xs text-secondary">
-                        Bitte möglichst einen öffentlichen Treffpunkt angeben, keine private Wohnadresse.
+                        {{ lc('pickupHint') }}
                     </p>
 
                     <div class="mt-3 grid gap-3 md:grid-cols-2">
                         <div>
-                            <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Treffpunkt / Ort</label>
+                            <label for="ride-pickup_name" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('pickupName') }}</label>
                             <input
-                                v-model="form.pickup_name"
+                                id="ride-pickup_name" v-model="form.pickup_name"
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
-                                placeholder="z. B. Vereinsheim, Parkplatz Sporthalle"
+                                :placeholder="lc('pickupExample')"
                             />
                             <p v-if="form.errors.pickup_name" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_name }}</p>
                         </div>
 
                         <div>
-                            <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Stadt</label>
-                            <input v-model="form.pickup_city" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Stadt" />
+                            <label for="ride-pickup_city" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('city') }}</label>
+                            <input id="ride-pickup_city" v-model="form.pickup_city" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="lc('city')" />
                             <p v-if="form.errors.pickup_city" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_city }}</p>
                         </div>
 
                         <div>
-                            <label class="text-xs font-semibold uppercase tracking-wide text-secondary">PLZ</label>
-                            <input v-model="form.pickup_postal_code" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="PLZ" />
+                            <label for="ride-pickup_postal_code" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('postcode') }}</label>
+                            <input id="ride-pickup_postal_code" v-model="form.pickup_postal_code" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="lc('postcode')" />
                             <p v-if="form.errors.pickup_postal_code" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_postal_code }}</p>
                         </div>
 
                         <div>
-                            <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Land</label>
-                            <CountrySelect v-model="form.pickup_country" required />
+                            <label class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('country') }}</label>
+                            <CountrySelect v-model="form.pickup_country" :label="lc('country')" required />
                             <p v-if="form.errors.pickup_country" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_country }}</p>
                         </div>
 
                         <div>
-                            <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Straße optional</label>
-                            <input v-model="form.pickup_street" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Straße" />
+                            <label for="ride-pickup_street" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('streetOptional') }}</label>
+                            <input id="ride-pickup_street" v-model="form.pickup_street" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="lc('street')" />
                             <p v-if="form.errors.pickup_street" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_street }}</p>
                         </div>
 
                         <div>
-                            <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Hausnummer optional</label>
-                            <input v-model="form.pickup_house_number" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" placeholder="Nr." />
+                            <label for="ride-pickup_house_number" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('numberOptional') }}</label>
+                            <input id="ride-pickup_house_number" v-model="form.pickup_house_number" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="lc('number')" />
                             <p v-if="form.errors.pickup_house_number" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_house_number }}</p>
                         </div>
 
                         <div class="md:col-span-2">
-                            <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Hinweis optional</label>
+                            <label for="ride-pickup_note" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('pickupNote') }}</label>
                             <input
-                                v-model="form.pickup_note"
+                                id="ride-pickup_note" v-model="form.pickup_note"
                                 class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
-                                placeholder="z. B. Eingang Nord, bei den Fahrradständern"
+                                :placeholder="lc('pickupNoteExample')"
                             />
                             <p v-if="form.errors.pickup_note" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_note }}</p>
                         </div>
                     </div>
                 </div>
 
-                <fieldset class="md:col-span-2 space-y-3 rounded-xl border border-border bg-bg p-4"><legend class="px-2 font-semibold text-primary">Zieladresse</legend><p class="text-sm text-secondary">PLZ, Stadt und Land sind sichtbar. Straße und Hausnummer erst nach bestätigter Mitfahrt.</p><div class="grid gap-4 md:grid-cols-2">
-<label class="text-sm text-primary">PLZ *<input v-model="form.destination_postal_code" required maxlength="30" class="mt-2 w-full rounded-xl border-border bg-inputBg" /><span v-if="form.errors.destination_postal_code" class="text-readable-red">{{ form.errors.destination_postal_code }}</span></label>
-<label class="text-sm text-primary">Stadt *<input v-model="form.destination_city" required maxlength="255" class="mt-2 w-full rounded-xl border-border bg-inputBg" /><span v-if="form.errors.destination_city" class="text-readable-red">{{ form.errors.destination_city }}</span></label>
-<div><CountrySelect v-model="form.destination_country" label="Land *" required /><p v-if="form.errors.destination_country" class="text-readable-red">{{ form.errors.destination_country }}</p></div>
-<label class="text-sm text-primary">Straße (optional)<input v-model="form.destination_street"  maxlength="255" class="mt-2 w-full rounded-xl border-border bg-inputBg" /><span v-if="form.errors.destination_street" class="text-readable-red">{{ form.errors.destination_street }}</span></label>
-<label class="text-sm text-primary">Hausnummer (optional)<input v-model="form.destination_house_number"  maxlength="40" class="mt-2 w-full rounded-xl border-border bg-inputBg" /><span v-if="form.errors.destination_house_number" class="text-readable-red">{{ form.errors.destination_house_number }}</span></label></div></fieldset>
+                <fieldset class="md:col-span-2 space-y-3 rounded-xl border border-border bg-bg p-4"><legend class="px-2 font-semibold text-primary">{{ lc('destination') }}</legend><p class="text-sm text-secondary">{{ lc('destinationHint') }}</p><div class="grid gap-4 md:grid-cols-2">
+<label class="text-sm text-primary">{{ lc('postcode') }} *<input v-model="form.destination_postal_code" required maxlength="30" class="mt-2 w-full rounded-xl border-border bg-inputBg" /><span v-if="form.errors.destination_postal_code" class="text-readable-red">{{ form.errors.destination_postal_code }}</span></label>
+<label class="text-sm text-primary">{{ lc('city') }} *<input v-model="form.destination_city" required maxlength="255" class="mt-2 w-full rounded-xl border-border bg-inputBg" /><span v-if="form.errors.destination_city" class="text-readable-red">{{ form.errors.destination_city }}</span></label>
+<div><CountrySelect v-model="form.destination_country" :label="lc('country') + ' *'" required /><p v-if="form.errors.destination_country" class="text-readable-red">{{ form.errors.destination_country }}</p></div>
+<label class="text-sm text-primary">{{ lc('streetOptional') }}<input v-model="form.destination_street"  maxlength="255" class="mt-2 w-full rounded-xl border-border bg-inputBg" /><span v-if="form.errors.destination_street" class="text-readable-red">{{ form.errors.destination_street }}</span></label>
+<label class="text-sm text-primary">{{ lc('numberOptional') }}<input v-model="form.destination_house_number"  maxlength="40" class="mt-2 w-full rounded-xl border-border bg-inputBg" /><span v-if="form.errors.destination_house_number" class="text-readable-red">{{ form.errors.destination_house_number }}</span></label></div></fieldset>
                 <div class="md:col-span-2">
-                    <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Kontakt / Treffpunkt nach Beitritt</label>
+                    <label for="ride-contact_details" class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ lc('contact') }}</label>
                     <textarea
-                        v-model="form.contact_details"
+                        id="ride-contact_details" v-model="form.contact_details"
                         rows="3"
                         class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"
-                        placeholder="Optional, z. B. genauer Treffpunkt oder Kontaktinfo. Wird erst nach Beitritt angezeigt."
+                        :placeholder="lc('contactExample')"
                     ></textarea>
-                    <p class="mt-1 text-xs text-secondary">Datenschutz: Diese Info sehen nur Fahrer und beigetretene Mitfahrer.</p>
+                    <p class="mt-1 text-xs text-secondary">{{ lc('contactPrivacy') }}</p>
                     <p v-if="form.errors.contact_details" class="mt-1 text-xs text-readable-red">{{ form.errors.contact_details }}</p>
                 </div>
 
                 <div class="md:col-span-2">
                     <button class="w-full rounded-lg bg-buttonPrimary px-4 py-3 font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:opacity-60" :disabled="form.processing">
-                        {{ form.processing ? 'Speichern...' : (editTarget ? 'Änderungen speichern' : 'Fahrt anbieten') }}
+                        {{ form.processing ? lc('savingRide') : (editTarget ? lc('saveRide') : lc('offer')) }}
                     </button>
                 </div>
                 </div>
@@ -750,7 +779,7 @@ const confirmDeleteRide = () => {
                 <label class="flex items-start gap-2"><input v-model="priceReviewAcknowledged" type="checkbox" /><span>{{ priceText('acknowledge') }}</span></label>
                 <button type="button" :disabled="!priceReviewAcknowledged" class="rounded-lg bg-buttonPrimary px-4 py-2 text-buttonTextPrimary disabled:opacity-50" @click="confirmRidePrice">{{ priceText('confirm') }}</button>
                 <p class="text-sm text-secondary">{{ priceText('decline_hint') }}</p>
-                <button type="button" class="rounded-lg border border-error p-3 text-readable-red" @click="declineRidePrice">{{ priceText('decline') }}</button>
+                <button type="button" :disabled="changingSeats" class="rounded-lg border border-error p-3 text-readable-red" @click="declineRidePrice">{{ priceText('decline') }}</button>
             </div>
         </Modal>
 
@@ -790,7 +819,7 @@ const confirmDeleteRide = () => {
                     <button
                         type="button"
                         class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary"
-                        :disabled="!priceAcknowledged"
+                        :disabled="!priceAcknowledged || changingSeats"
                         @click="sendRideRequest"
                     >
                         Anfrage senden
@@ -833,13 +862,13 @@ const confirmDeleteRide = () => {
         </Modal>
 
         <section class="grid gap-4 md:grid-cols-2">
-            <article v-for="ride in visibleRides" :key="ride.id" class="rounded-lg border bg-card p-5" :class="rideCardClass(ride)">
-                <div class="flex items-start justify-between gap-3">
+            <article v-for="ride in visibleRides" :key="ride.id" class="min-w-0 rounded-lg border bg-card p-5 [overflow-wrap:anywhere]" :class="rideCardClass(ride)">
+                <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 class="text-lg font-semibold text-primary">{{ ride.from }} -> {{ ride.to }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ [ride.pickup_postal_code, ride.pickup_city, ride.pickup_country].filter(Boolean).join(" ") }} → {{ [ride.destination_postal_code, ride.destination_city, ride.destination_country].filter(Boolean).join(" ") }}</p>
                     <p v-if="ride.is_driver && !ride.area_search_ready" class="mt-1 text-sm text-secondary">{{ lc('unmapped') }}</p>
-                    <p v-if="ride.destination_private_label" class="mt-1 text-sm text-secondary">{{ ride.destination_private_label }}</p>
+                    <p v-if="canSeeDetails(ride) && ride.destination_private_label" class="mt-1 text-sm text-secondary">{{ ride.destination_private_label }}</p>
                         <p class="mt-1 text-sm text-secondary">{{ formatDateTime(ride.departure_time) }}</p>
                     </div>
                     <span
@@ -880,15 +909,14 @@ const confirmDeleteRide = () => {
                         Fahrer:
                         <span class="font-semibold text-primary">{{ ride.driver?.name || 'Unbekannt' }}</span>
                     </p>
-                    <p class="text-secondary">
-                        Mitfahrer:
-                        <span v-if="!ride.users?.length" class="font-semibold text-primary">
-                            Noch niemand
-                        </span>
+                    <p role="status" class="text-secondary">
+                        {{ tx('team_home.free_seats', 'Freie Plätze') }}
+                        <strong class="text-primary">{{ ride.available_seats ?? Math.max(0, ride.seats - ride.participants_count) }}</strong>
                     </p>
-                    <div v-if="ride.users?.length" class="flex flex-wrap gap-2">
+                    <div v-if="passengers(ride).length" class="flex flex-wrap gap-2">
+                        {{ tx('Mitfahrer:', 'Mitfahrer:') }}
                         <span
-                            v-for="member in ride.users"
+                            v-for="member in passengers(ride)"
                             :key="member.id"
                             class="inline-flex items-center gap-2 rounded-full border border-border bg-inputBg px-3 py-1 text-xs font-semibold text-primary"
                         >
@@ -907,13 +935,13 @@ const confirmDeleteRide = () => {
                     <p class="text-secondary">
                         Treffpunkt:
                         <span class="font-semibold text-primary">
-                            {{ ride.pickup_private_label || ride.pickup_public_label || 'Keine Angabe' }}
+                            {{ (canSeeDetails(ride) && ride.pickup_private_label) || ride.pickup_public_label || 'Keine Angabe' }}
                         </span>
                     </p>
                     <p class="text-secondary">
                         Kontakt:
                         <span class="font-semibold text-primary">
-                            {{ ride.contact_details || (ride.is_joined ? 'Keine Angabe' : 'Nach Beitritt sichtbar') }}
+                            {{ canSeeDetails(ride) ? (ride.contact_details || 'Keine Angabe') : 'Nach Beitritt sichtbar' }}
                         </span>
                     </p>
                 </div>
@@ -924,26 +952,26 @@ const confirmDeleteRide = () => {
                     <h3 class="text-sm font-semibold text-primary">Offene Anfragen</h3>
                     <div class="mt-3 space-y-3">
                         <div v-for="request in ride.pending_requests" :key="request.id" class="rounded-lg border border-border bg-card p-3">
-                            <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                            <div class="flex flex-col flex-wrap gap-2 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
                                     <p class="font-semibold text-primary">{{ request.name }}</p>
                                     <p v-if="request.message" class="mt-1 text-sm text-secondary">{{ request.message }}</p>
                                     <p v-else class="mt-1 text-xs text-secondary">Keine Nachricht angegeben.</p>
                                     <p v-if="request.price_confirmation_required" class="mt-1 text-sm text-readable-amber">{{ priceText("awaiting_confirmation") }}</p>
                                 </div>
-                                <div class="flex gap-2">
+                                <div class="flex flex-wrap gap-2">
                                     <button
                                         class="inline-flex items-center gap-1 rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-50"
-                                        :disabled="rideIsFull(ride) || request.price_confirmation_required"
-                                        :title="rideIsFull(ride) ? 'Keine freien Plätze mehr.' : 'Mitfahranfrage annehmen.'"
+                                        :disabled="changingSeats || Boolean(approvalBlock(ride, request))"
+                                        :title="approvalBlock(ride, request) || tx('Annehmen', 'Annehmen')"
                                         @click="approveRequest(ride, request)"
                                     >
                                         <i class="las la-check" aria-hidden="true"></i>
-                                        Annehmen
+                                        {{ tx('Annehmen', 'Annehmen') }}
                                     </button>
-                                    <button class="inline-flex items-center gap-1 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-readable-red" @click="rejectRequest(ride, request)">
+                                    <button :disabled="changingSeats" class="inline-flex items-center gap-1 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-readable-red disabled:opacity-50" @click="rejectRequest(ride, request)">
                                         <i class="las la-times" aria-hidden="true"></i>
-                                        Ablehnen
+                                        {{ tx('Ablehnen', 'Ablehnen') }}
                                     </button>
                                 </div>
                             </div>
@@ -972,6 +1000,7 @@ const confirmDeleteRide = () => {
                     </button>
                     <button
                         v-else-if="ride.has_pending_request"
+                        :disabled="changingSeats"
                         class="inline-flex items-center gap-2 rounded-lg border border-air-blue/40 px-4 py-2 text-sm font-semibold text-readable-accent"
                         type="button"
                         @click="leaveRide(ride)"
@@ -992,6 +1021,7 @@ const confirmDeleteRide = () => {
                     </span>
                     <button
                         v-else-if="!ride.is_driver"
+                        :disabled="changingSeats"
                         class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted"
                         @click="leaveRide(ride)"
                     >

@@ -1,20 +1,28 @@
 {
   "de": {
+    "account": "Kasse / Konto", "unassigned": "Nicht zugeordnet",
+    "loadingAccounts": "Konten werden geladen …", "accountsFailed": "Konten konnten nicht geladen werden.", "retry": "Erneut versuchen",
     "failed": "Zahlung fehlgeschlagen", "pending": "Zahlung ausstehend",
     "returned": "Zahlung zurückgegeben", "credited": "Als Guthaben übernommen",
     "creditApplied": "Guthaben verrechnet"
   },
   "en": {
+    "account": "Cash or bank account", "unassigned": "Unassigned",
+    "loadingAccounts": "Loading accounts …", "accountsFailed": "Could not load accounts.", "retry": "Try again",
     "failed": "Payment failed", "pending": "Payment pending",
     "returned": "Payment returned", "credited": "Converted to member credit",
     "creditApplied": "Credit applied"
   },
   "fr": {
+    "account": "Caisse ou compte bancaire", "unassigned": "Non attribué",
+    "loadingAccounts": "Chargement des comptes …", "accountsFailed": "Impossible de charger les comptes.", "retry": "Réessayer",
     "failed": "Paiement échoué", "pending": "Paiement en attente",
     "returned": "Paiement retourné", "credited": "Converti en avoir",
     "creditApplied": "Avoir utilisé"
   },
   "ar": {
+    "account": "الصندوق أو الحساب المصرفي", "unassigned": "غير مخصص",
+    "loadingAccounts": "جارٍ تحميل الحسابات …", "accountsFailed": "تعذّر تحميل الحسابات.", "retry": "إعادة المحاولة",
     "failed": "فشل الدفع", "pending": "الدفع معلق",
     "returned": "تم إرجاع الدفعة", "credited": "تم تحويل الدفعة إلى رصيد",
     "creditApplied": "تم استخدام الرصيد"

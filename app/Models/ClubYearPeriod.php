@@ -103,7 +103,18 @@ class ClubYearPeriod extends Model
             || $this->bankTransactions()->exists()
             || $this->financeEntries()->exists()
             || $this->sportEvents()->exists()
+            || (ClubTask::supportsSportYears() && ClubTask::query()->where('sport_year_period_id', $this->id)->exists())
             || $this->teams()->exists()
-            || SeasonPlan::query()->where('sport_year_period_id', $this->id)->exists();
+            || SeasonPlan::query()->where('sport_year_period_id', $this->id)->exists()
+            || ClubTrainingGroup::query()->where('sport_year_period_id', $this->id)->exists()
+            || TeamMemberAssignment::query()->where('sport_year_period_id', $this->id)->exists()
+            || ClubGovernanceMeeting::query()->where('club_year_period_id', $this->id)->exists()
+            || ClubBudget::query()->where('club_year_period_id', $this->id)->exists()
+            || ClubFinanceAssignment::query()->where('club_year_period_id', $this->id)->exists()
+            || ClubFundingProgram::query()->where('club_year_period_id', $this->id)->exists()
+            || ClubServiceHourRequirement::query()->where('club_year_period_id', $this->id)->exists()
+            || ClubServiceHourRecord::query()->where('club_year_period_id', $this->id)->exists()
+            || ClubServiceHourCorrection::query()->where('club_year_period_id', $this->id)->exists()
+            || ClubServiceHourExemption::query()->where('club_year_period_id', $this->id)->exists();
     }
 }

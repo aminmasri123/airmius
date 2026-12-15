@@ -525,9 +525,7 @@ class _CarpoolCenterScreenState extends State<CarpoolCenterScreen> {
                         },
                         child: Text(t('rides.resetSearch')),
                       ),
-                      Text(
-                        '${filtered.length} ${t('rides.results')}',
-                      ),
+                      Text('${filtered.length} ${t('rides.results')}'),
                     ],
                   ),
                 ),
@@ -661,12 +659,17 @@ class _RideCard extends StatelessWidget {
     final departure = _rideDate(ride['departure_time']);
     final participants = _rideInt(ride['participants_count']);
     final seats = _rideInt(ride['seats']);
+    final bookingBlock = rideBookingBlock(ride);
     final status = ride['is_driver'] == true
         ? t('rides.driver')
         : ride['is_joined'] == true
         ? t('rides.joined')
         : ride['has_pending_request'] == true
         ? t('rides.pending')
+        : bookingBlock == 'past'
+        ? t('rides.past')
+        : bookingBlock == 'full'
+        ? '${t('rides.freeSeats')}: 0'
         : t('rides.available');
     final statusColor = ride['is_driver'] == true
         ? airmiusAccentColor(context)
@@ -700,19 +703,7 @@ class _RideCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${[
-                            ride['pickup_postal_code'],
-                            ride['pickup_city'],
-                            ride['pickup_country'],
-                          ]
-                          .where((v) => v != null && v.toString().isNotEmpty)
-                          .join(' ')} → ${[
-                            ride['destination_postal_code'],
-                            ride['destination_city'],
-                            ride['destination_country'],
-                          ]
-                          .where((v) => v != null && v.toString().isNotEmpty)
-                          .join(' ')}',
+                  '${[ride['pickup_postal_code'], ride['pickup_city'], ride['pickup_country']].where((v) => v != null && v.toString().isNotEmpty).join(' ')} → ${[ride['destination_postal_code'], ride['destination_city'], ride['destination_country']].where((v) => v != null && v.toString().isNotEmpty).join(' ')}',
                 ),
                 if (ride['is_driver'] == true &&
                     ride['area_search_ready'] != true)
@@ -800,8 +791,13 @@ class _RideDetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
-    final members = _rideList(ride['users']);
-    final requests = _rideList(ride['pending_requests']);
+    final members = canSeeRideDetails(ride)
+        ? _rideList(ride['users'])
+        : <JsonMap>[];
+    final requests = ride['is_driver'] == true
+        ? _rideList(ride['pending_requests'])
+        : <JsonMap>[];
+    final bookingBlock = rideBookingBlock(ride);
     final reason = _rideText(ride['join_block_reason']);
 
     return DraggableScrollableSheet(
@@ -923,6 +919,8 @@ class _RideDetailsSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Eyebrow(t('rides.pendingRequests')),
+                    if (bookingBlock != null)
+                      Text(t('rides.block.$bookingBlock')),
                     const SizedBox(height: 8),
                     ...requests.map(
                       (request) => Padding(
@@ -967,6 +965,7 @@ class _RideDetailsSheet extends StatelessWidget {
                                   icon: Icons.check_outlined,
                                   onPressed:
                                       busy ||
+                                          bookingBlock != null ||
                                           request['price_confirmation_required'] ==
                                               true
                                       ? null
@@ -996,7 +995,7 @@ class _RideDetailsSheet extends StatelessWidget {
               spacing: 10,
               runSpacing: 10,
               children: [
-                if (ride['can_join'] == true)
+                if (ride['can_join'] == true && bookingBlock == null)
                   AirmiusButton(
                     label: t('rides.requestSeat'),
                     icon: Icons.person_add_alt_1_outlined,

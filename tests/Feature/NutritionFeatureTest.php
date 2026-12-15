@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Club;
 use App\Models\NutritionMeal;
+use App\Models\Team;
 use App\Models\TrainingLog;
 use App\Models\User;
+use App\Services\NutritionFoodLookupService;
+use App\Support\TeamRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -14,6 +18,37 @@ use Tests\TestCase;
 class NutritionFeatureTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_web_diary_and_mobile_edits_share_the_local_calendar_day(): void
+    {
+        $this->travelTo(now('UTC')->setDate(2026, 3, 29)->setTime(22, 30));
+        $user = User::factory()->create(['timezone' => 'Europe/Paris']);
+        $day = '2026-03-29';
+        $this->actingAs($user)->get(route('auth.nutrition.index', ['date' => $day]))
+            ->assertInertia(fn (Assert $page) => $page->where('todayDate', '2026-03-30')->where('selectedDate', $day));
+        $this->get(route('auth.nutrition.index', ['date' => '2026-02-30']))->assertSessionHasErrors('date');
+        $this->post(route('auth.nutrition.meals.store'), [
+            'eaten_on' => $day, 'meal_type' => 'lunch', 'title' => 'Reis',
+            'calories' => 240, 'protein_g' => 6.5,
+        ])->assertSessionHasNoErrors();
+        $this->post(route('auth.nutrition.water.store'), [
+            'eaten_on' => $day, 'amount_ml' => 350,
+        ])->assertSessionHasNoErrors();
+
+        Sanctum::actingAs($user);
+        $this->getJson('/api/v1/nutrition')->assertJsonPath('data.selected_date', '2026-03-30')
+            ->assertJsonCount(0, 'data.meals');
+        $this->getJson("/api/v1/nutrition?date={$day}")->assertJsonPath('data.summary.protein_g', 6.5)
+            ->assertJsonPath('data.summary.water_ml', 350);
+        $id = NutritionMeal::where('user_id', $user->id)->where('title', 'Reis')->sole()->id;
+        $this->patchJson("/api/v1/nutrition/meals/{$id}", ['calories' => 300])->assertOk();
+        $this->get(route('auth.nutrition.index', ['date' => $day]))
+            ->assertInertia(fn (Assert $page) => $page->where('todaySummary.calories', 300)
+                ->where('todaySummary.protein_g', 6.5));
+        $this->deleteJson("/api/v1/nutrition/meals/{$id}")->assertOk();
+        $this->getJson("/api/v1/nutrition?date={$day}")->assertJsonPath('data.summary.calories', 0)
+            ->assertJsonPath('data.summary.water_ml', 350);
+    }
 
     public function test_training_suggestions_follow_the_request_locale(): void
     {
@@ -195,6 +230,36 @@ class NutritionFeatureTest extends TestCase
         $this->assertDatabaseHas('nutrition_meals', ['id' => $id, 'user_id' => $owner->id, 'water_ml' => 250]);
     }
 
+    public function test_teammate_cannot_read_or_change_a_private_meal_by_submitting_the_owners_id(): void
+    {
+        [$owner, $other, $admin] = User::factory()->count(3)->create();
+        $club = Club::create(['name' => 'QA Verein', 'owner_id' => $admin->id]);
+        $team = Team::create(['name' => 'QA Team', 'sport_type' => 'fussball', 'club_id' => $club->id]);
+        foreach ([$owner, $other] as $user) {
+            $club->users()->attach($user, ['role' => 'member', 'membership_status' => 'active']);
+            $team->users()->attach($user, ['role' => TeamRoles::PLAYER]);
+        }
+        $date = '2026-03-29';
+        $id = $this->actingAs($owner)->postJson('/api/v1/nutrition/meals', [
+            'eaten_on' => $date, 'meal_type' => 'breakfast', 'title' => 'Privat',
+            'notes' => 'QA Notiz', 'calories' => 360, 'water_ml' => 250,
+        ])->assertCreated()->json('data.id');
+        $query = "?date={$date}&user_id={$owner->id}";
+        $this->actingAs($other)->get('/nutrition'.$query)
+            ->assertInertia(fn (Assert $page) => $page->has('meals', 0)
+                ->where('todaySummary.calories', 0)->where('todaySummary.water_ml', 0));
+        $this->getJson('/api/v1/nutrition'.$query)->assertOk()
+            ->assertJsonCount(0, 'data.meals')->assertJsonPath('data.summary.calories', 0)
+            ->assertJsonPath('data.summary.water_ml', 0);
+        foreach (['/nutrition/meals/', '/api/v1/nutrition/meals/'] as $path) {
+            $this->patchJson($path.$id, ['calories' => 5])->assertForbidden();
+            $this->deleteJson($path.$id)->assertForbidden();
+        }
+        $this->actingAs($owner)->getJson('/api/v1/nutrition'.$query)
+            ->assertOk()->assertJsonPath('data.meals.0.notes', 'QA Notiz')
+            ->assertJsonPath('data.summary.calories', 360)->assertJsonPath('data.summary.water_ml', 250);
+    }
+
     public function test_web_food_search_retries_and_distinguishes_outage_from_no_matches(): void
     {
         Http::fake([
@@ -212,6 +277,57 @@ class NutritionFeatureTest extends TestCase
         $this->getJson($url)->assertOk()->assertExactJson(['data' => []]);
         $this->getJson($url)->assertStatus(503)->assertJsonStructure(['message'])->assertJsonMissingPath('data');
         Http::assertSentCount(5);
+    }
+
+    public function test_lookup_scales_values_to_the_measured_serving_and_never_uses_package_weight_as_serving(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['*' => Http::response(['products' => [
+            [
+                'product_name' => 'Hafer', 'quantity' => '500 g',
+                'nutriments' => ['energy-kcal_100g' => 360, 'proteins_100g' => 12],
+            ],
+            [
+                'product_name' => 'Riegel', 'serving_size' => '1 Stück (50 g)',
+                'nutriments' => ['energy-kcal_serving' => 180, 'proteins_100g' => 12, 'calcium_100g' => 0.1],
+            ],
+            [
+                'product_name' => 'Saft', 'serving_size' => '0,25 l',
+                'nutriments' => ['energy-kcal_100g' => 40, 'sugars_100g' => 7.6],
+            ],
+        ]])]);
+
+        [$oats, $bar, $juice] = app(NutritionFoodLookupService::class)->search('QA');
+        $this->assertSame('100 g', $oats['quantity_label']);
+        $this->assertSame(360, $oats['calories']);
+        $this->assertSame('50 g', $bar['quantity_label']);
+        $this->assertSame(180, $bar['calories']);
+        $this->assertEquals(6, $bar['protein_g']);
+        $this->assertEquals(50, $bar['micronutrients'][0]['amount']);
+        $this->assertSame('250 ml', $juice['quantity_label']);
+        $this->assertSame(100, $juice['calories']);
+        $this->assertEquals(19, $juice['sugar_g']);
+    }
+
+    public function test_web_and_mobile_barcode_reject_mismatch_and_distinguish_absence_from_outage(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/123456.json*' => Http::response(['status' => 1, 'product' => ['product_name' => 'Hafer', 'code' => '123456']]),
+            '*/123457.json*' => Http::response(['status' => 1, 'product' => ['product_name' => 'Falsch', 'code' => '123456']]),
+            '*/123458.json*' => Http::response(['status' => 0], 404),
+            '*/123459.json*' => Http::response([], 503),
+            '*/123450.json*' => Http::failedConnection(),
+        ]);
+        $this->actingAs(User::factory()->create());
+        foreach (['/nutrition/foods/barcode', '/api/v1/nutrition/foods/barcode'] as $path) {
+            $this->getJson($path.'?barcode=1-----')->assertUnprocessable();
+            $this->getJson($path.'?barcode=123-456')->assertOk()->assertJsonPath('data.title', 'Hafer');
+            $this->getJson($path.'?barcode=123457')->assertNotFound()->assertJsonMissing(['title' => 'Falsch']);
+            $this->getJson($path.'?barcode=123458')->assertNotFound();
+            $this->getJson($path.'?barcode=123459')->assertStatus(503);
+            $this->getJson($path.'?barcode=123450')->assertStatus(503);
+        }
     }
 
     public function test_nutrition_food_lookup_uses_open_food_facts_without_api_key(): void

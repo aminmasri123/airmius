@@ -68,8 +68,9 @@ class MobileAccountProfileTest extends TestCase
 
     public function test_user_can_upload_and_remove_profile_photo(): void
     {
-        Storage::fake(config('jetstream.profile_photo_disk', 'public'));
-        $user = User::factory()->create();
+        config(['filesystems.private_uploads_disk' => 'local']);
+        $disk = Storage::fake(\App\Support\UploadStorage::privateDisk());
+        $user = User::factory()->create(['profile_visibility' => 'private']);
         $token = $user->createToken('Phone')->plainTextToken;
 
         $this->withToken($token)
@@ -81,11 +82,23 @@ class MobileAccountProfileTest extends TestCase
 
         $path = $user->refresh()->profile_photo_path;
         $this->assertNotNull($path);
-        Storage::disk(config('jetstream.profile_photo_disk', 'public'))->assertExists($path);
+        $disk->assertExists($user->profilePhotoFiles($path));
+        $url = $user->profile_photo_url;
+        $this->assertStringNotContainsString($path, $url);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($user->profile_photo_thumb)->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->withoutToken()->get($url)->assertNotFound();
+        $other = User::factory()->create();
+        $this->withToken($other->createToken('Other')->plainTextToken)
+            ->get($user->profile_photo_thumb)->assertNotFound();
+        $this->app['auth']->forgetGuards();
 
         $this->withToken($token)->deleteJson('/api/v1/me/profile-photo')->assertOk();
         $this->assertNull($user->refresh()->profile_photo_path);
-        Storage::disk(config('jetstream.profile_photo_disk', 'public'))->assertMissing($path);
+        $disk->assertMissing($user->profilePhotoFiles($path));
+        $this->get($url)->assertNotFound();
     }
 
     public function test_user_can_list_and_end_own_sessions_only(): void

@@ -48,12 +48,13 @@ class DomainEventPublisher
 
         DB::afterCommit(function () use ($event): void {
             try {
-                DomainOutboxEvent::query()
+                $claimed = DomainOutboxEvent::query()
                     ->whereKey($event->id)
-                    ->whereNull('published_at')
-                    ->whereNull('queued_at')
-                    ->update(['queued_at' => now(), 'updated_at' => now()]);
-                PublishDomainOutboxEvent::dispatch($event->id);
+                    ->readyForDispatch()
+                    ->update(['queued_at' => now(), 'processing_at' => null, 'updated_at' => now()]);
+                if ($claimed === 1) {
+                    PublishDomainOutboxEvent::dispatch($event->id);
+                }
             } catch (Throwable $exception) {
                 DomainOutboxEvent::query()
                     ->whereKey($event->id)

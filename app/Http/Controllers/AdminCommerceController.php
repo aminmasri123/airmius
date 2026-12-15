@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdCampaign;
-use App\Models\AdEvent;
-use App\Models\CommerceAuditLog;
 use App\Models\CommerceOrder;
 use App\Models\CommerceOrderItem;
 use App\Models\CommerceReturnRequest;
@@ -20,13 +18,16 @@ use App\Models\MarketplaceProviderProfile;
 use App\Models\MarketplaceSellerApplication;
 use App\Models\PayoutProfile;
 use App\Models\Setting;
+use App\Models\PublicContactRequest;
 use App\Models\SubscriptionAddon;
 use App\Models\SubscriptionCoupon;
 use App\Support\SubscriptionCouponInput;
 use App\Models\User;
 use App\Models\WebsiteRequest;
 use App\Notifications\CommerceReturnStatusUpdated;
+use App\Services\AdminCommerceCatalog;
 use App\Services\AdminCommerceDashboardPayloadService;
+use App\Services\AdminCommerceOrderExport;
 use App\Services\ClubShopProductNumberService;
 use App\Services\CommerceAuditService;
 use App\Services\CommerceDocumentService;
@@ -36,6 +37,8 @@ use App\Services\MarketplacePayoutService;
 use App\Services\MediaOptimizer;
 use App\Services\RevenueTrustService;
 use App\Services\WebsiteRequestService;
+use App\Support\AdminCommerceReports;
+use App\Support\AdminListPages;
 use App\Support\AppNotification;
 use App\Support\CarrierTracking;
 use App\Support\MarketplaceProductInput;
@@ -66,44 +69,50 @@ class AdminCommerceController extends Controller
 
     public function index(Request $request)
     {
+        $lists = new AdminListPages($request);
+        $rules = AdminCommerceCatalog::rules($request, $lists);
         $providerProfile = MarketplaceProviderProfile::query()
             ->where('user_id', $request->user()->id)
+            ->whereNull('club_id')
             ->first();
 
         return Inertia::render('Auth/Dashboard/Admin/Commerce/Index', [
-            'summary' => $this->dashboardPayload->summary(),
-            'coupons' => SubscriptionCoupon::query()->latest('id')->get(),
-            'addons' => SubscriptionAddon::query()->withCount('purchases')->latest('id')->get(),
-            'products' => MarketplaceProduct::query()
-                ->with(['user:id,name,email', 'club:id,name,verification_status', 'inventories.warehouse:id,name,country_code,city,postal_code'])
-                ->latest('id')
-                ->limit(100)
-                ->get()
+            'summary' => $this->dashboardPayload->summary() + [
+                'pending_applications' => MarketplaceSellerApplication::query()->where('status', 'pending')->count(),
+                'draft_products' => MarketplaceProduct::query()->whereIn('status', ['draft', 'pending_review'])->count(),
+                'open_orders' => CommerceOrder::query()->whereNotIn('status', ['completed', 'cancelled', 'refunded'])->count(),
+                'open_returns' => CommerceReturnRequest::query()->whereNotIn('status', ['approved', 'rejected', 'closed'])->count(),
+                'has_tax_rates' => CommerceTaxRate::query()->exists(),
+                'has_shipping_rates' => CommerceShippingRate::query()->exists(),
+                'open_payouts' => MarketplacePayout::query()->where('status', '!=', 'paid')->count(),
+            ],
+            'coupons' => $rules['coupons'],
+            'addons' => $rules['addons'],
+            'products' => $lists->items(MarketplaceProduct::query()
+                ->with(['user:id,name,email', 'club:id,name,verification_status', 'inventories.warehouse:id,name,country_code,city,postal_code']),
+                'products', ['title', 'user.email'], 'status')
                 ->map(fn (MarketplaceProduct $product) => $this->adminProductResource($product))
                 ->values(),
-            'warehouses' => CommerceWarehouse::query()
+            'warehouses' => $lists->items(CommerceWarehouse::query()
                 ->withCount([
                     'inventories',
                     'inventories as active_inventories_count' => fn ($query) => $query->where('is_active', true),
                 ])
                 ->orderBy('country_code')
                 ->orderBy('sort_order')
-                ->orderBy('name')
-                ->limit(100)
-                ->get(),
-            'sellerApplications' => MarketplaceSellerApplication::query()
+                ->orderBy('name'),
+                'warehouses', ['name', 'city', 'country_code']),
+            'sellerApplications' => $lists->items(MarketplaceSellerApplication::query()
                 ->with([
                     'user:id,name,email',
                     'user.marketplaceProviderProfile.locations',
                     'user.payoutProfile',
                     'reviewer:id,name,email',
-                ])
-                ->latest('id')
-                ->limit(100)
-                ->get()
+                ]),
+                'seller_applications', ['business_name', 'user.email'], 'status')
                 ->map(fn (MarketplaceSellerApplication $application) => MarketplaceSellerReadiness::attach($application))
                 ->values(),
-            'campaigns' => AdCampaign::query()
+            'campaigns' => $campaigns = $lists->items(AdCampaign::query()
                 ->with(['creatives', 'stats' => fn ($query) => $query->latest('date')->limit(30)])
                 ->withExists([
                     'commerceOrders as payment_completed' => fn ($query) => $query
@@ -112,56 +121,58 @@ class AdminCommerceController extends Controller
                     'commerceOrders as payment_pending' => fn ($query) => $query
                         ->where('type', 'ads_campaign')
                         ->whereIn('status', ['pending', 'awaiting_transfer']),
-                ])
-                ->latest('id')
-                ->limit(100)
-                ->get(),
+                ]),
+                'campaigns', ['name', 'headline'], 'status'),
             'adReport' => $this->dashboardPayload->adReport(),
             'adPlacementReport' => $this->adPlacementReport(),
-            'adDiagnostics' => $this->adDiagnostics(),
-            'orders' => CommerceOrder::query()
-                ->with(['user:id,name,email', 'club:id,name', 'orderable', 'items', 'returnRequests', 'refunds', 'issueResponder:id,name,email'])
-                ->latest('id')
-                ->limit(50)
-                ->get(),
-            'returnRequests' => CommerceReturnRequest::query()
-                ->with(['order.user:id,name,email', 'order.orderable', 'item.orderable'])
-                ->latest('id')
-                ->limit(50)
-                ->get(),
-            'payoutProfiles' => PayoutProfile::query()
-                ->with('user:id,name,email')
-                ->latest('id')
-                ->limit(50)
-                ->get(),
+            'adDiagnostics' => $this->adDiagnostics($campaigns),
+            'orders' => $lists->items(CommerceOrder::query()
+                ->with(['user:id,name,email', 'club:id,name', 'orderable', 'items', 'returnRequests', 'refunds', 'issueResponder:id,name,email']),
+                'orders', ['invoice_number', 'guest_email', 'user.email', 'tracking_number'], 'status'),
+            'returnRequests' => $lists->items(CommerceReturnRequest::query()
+                ->with(['order.user:id,name,email', 'order.orderable', 'item.orderable']),
+                'return_requests', ['reason'], 'status'),
+            'payoutProfiles' => $lists->items(PayoutProfile::query()
+                ->with('user:id,name,email'),
+                'payout_profiles', ['account_holder', 'user.email'], 'status'),
             'payoutCandidates' => $this->payouts->candidates(),
-            'payouts' => MarketplacePayout::query()
-                ->with(['user:id,name,email'])
-                ->latest('id')
-                ->limit(50)
-                ->get(),
-            'websiteRequests' => WebsiteRequest::query()
+            'payouts' => $lists->items(MarketplacePayout::query()
+                ->with(['user:id,name,email']),
+                'payouts', ['reference', 'user.email'], 'status'),
+            'websiteRequests' => $lists->items(WebsiteRequest::query()
                 ->where('status', '!=', 'draft')
-                ->with(['user:id,name,email', 'club:id,name'])
-                ->latest('id')
-                ->limit(50)
-                ->get(),
+                ->with(['user:id,name,email', 'club:id,name']),
+                'website_requests', ['club_name', 'domain', 'guest_email', 'user.email', 'club.name'], 'status'),
             'marketplaceVisuals' => $this->marketplaceVisualsForAdmin(),
-            'taxRates' => CommerceTaxRate::query()->orderBy('priority')->orderBy('country_code')->get(),
-            'shippingRates' => CommerceShippingRate::query()->orderBy('priority')->orderBy('country_code')->get(),
+            'taxRates' => $rules['tax_rates'],
+            'shippingRates' => $rules['shipping_rates'],
             'marketplaceCategoryCommissions' => $this->marketplaceCategoryCommissionsForAdmin(),
             'shippingCarriers' => CarrierTracking::carriers(),
-            'auditLogs' => CommerceAuditLog::query()
-                ->with('user:id,name,email')
-                ->latest('id')
-                ->limit(80)
-                ->get(),
-            'ossReport' => $this->ossReport(),
-            'sellerReports' => $this->sellerReports(),
+            'auditLogs' => AdminCommerceReports::audit($lists),
+            'ossReport' => $this->dashboardPayload->ossReport(),
+            'sellerReports' => AdminCommerceReports::sellers($lists),
+            'pagination' => $lists->pages,
             'providerProfile' => $this->marketplaceProviderProfileResource($providerProfile, $request->user()),
             'providerLocations' => $this->providerLocationsForProfile($providerProfile),
             'commerceSettings' => $this->dashboardPayload->commerceSettings(),
         ]);
+    }
+
+    public function contacts(Request $request)
+    {
+        $lists = new AdminListPages($request);
+
+        return response()->json([
+            'data' => AdminCommerceCatalog::contacts($request, $lists),
+            'pagination' => $lists->pages['public_contact_requests'],
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function updatePublicContactRequest(Request $request, PublicContactRequest $publicContactRequest)
+    {
+        return response()->json([
+            'data' => AdminCommerceCatalog::updateContact($request, $publicContactRequest, true),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function storeCoupon(Request $request)
@@ -187,14 +198,14 @@ class AdminCommerceController extends Controller
 
     public function storeAddon(Request $request)
     {
-        SubscriptionAddon::create($this->addonData($request));
+        SubscriptionAddon::create(AdminCommerceCatalog::addonData($request));
 
         return back()->with('success', 'Add-on erstellt.');
     }
 
     public function updateAddon(Request $request, SubscriptionAddon $addon)
     {
-        $addon->update($this->addonData($request));
+        $addon->update(AdminCommerceCatalog::addonData($request, $addon));
 
         return back()->with('success', 'Add-on aktualisiert.');
     }
@@ -480,14 +491,15 @@ class AdminCommerceController extends Controller
             ]);
         }
 
+        $previousStatus = $order->status;
         $order->update([
             'issue_status' => $data['issue_status'],
             'issue_note' => $data['issue_note'] ?? $order->issue_note,
-            'status' => $data['order_status'] ?? $order->status,
+            'status' => $data['order_status'] ?? $previousStatus,
         ]);
 
         if (in_array($data['order_status'] ?? null, ['cancelled', 'refunded'], true)) {
-            $this->learningOrders->revokeAccessForOrder($order, $data['order_status']);
+            $this->learningOrders->revokeAccessForOrder($order, $previousStatus, $data['order_status']);
         }
 
         return back()->with('success', 'Bestellproblem wurde aktualisiert.');
@@ -720,37 +732,9 @@ class AdminCommerceController extends Controller
         ]);
     }
 
-    public function exportCsv()
+    public function exportCsv(Request $request)
     {
-        $orders = CommerceOrder::query()->with(['user:id,name,email', 'items'])->latest('id')->get();
-        $rows = [[
-            'order_id', 'invoice_number', 'credit_note_number', 'date', 'customer_email', 'country', 'net_cents', 'tax_cents', 'gross_cents', 'currency', 'status', 'shipping_status', 'tracking_number',
-        ]];
-
-        foreach ($orders as $order) {
-            $rows[] = [
-                $order->id,
-                $order->invoice_number,
-                $order->credit_note_number,
-                $order->created_at?->toDateString(),
-                $order->user?->email ?: $order->guest_email,
-                $order->tax_country,
-                $order->net_cents,
-                $order->tax_cents,
-                $order->amount_cents,
-                $order->currency,
-                $order->status,
-                $order->shipping_status,
-                $order->tracking_number,
-            ];
-        }
-
-        $csv = collect($rows)->map(fn ($row) => collect($row)->map(fn ($value) => '"'.str_replace('"', '""', (string) $value).'"')->implode(';'))->implode("\n");
-
-        return response($csv, 200, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="airmius-commerce-export.csv"',
-        ]);
+        return AdminCommerceOrderExport::csv(AdminCommerceOrderExport::orders($request));
     }
 
     public function storeCampaign(Request $request)
@@ -828,129 +812,14 @@ class AdminCommerceController extends Controller
             ->exists();
     }
 
-    private function adDiagnostics(): array
+    private function adDiagnostics(\Illuminate\Support\Collection $campaigns): array
     {
-        return AdCampaign::query()
-            ->with(['stats' => fn ($query) => $query->where('date', today()->toDateString())])
-            ->latest('id')
-            ->limit(80)
-            ->get()
-            ->map(function (AdCampaign $campaign) {
-                $reasons = [];
-                $todaySpent = (int) ($campaign->stats->first()?->spent_cents ?? 0);
-                $dailyBudget = (int) $campaign->daily_budget_cents;
-                $minutesElapsed = max(1, now()->diffInMinutes(today()));
-                $allowedSpend = $dailyBudget > 0
-                    ? (int) round($dailyBudget * min(1, $minutesElapsed / 1440)) + max(100, (int) round($dailyBudget * 0.12))
-                    : null;
-                $audience = is_array($campaign->audience) ? $campaign->audience : [];
-                $hasAudience = collect($audience)->filter(fn ($value) => filled($value) && $value !== [])->isNotEmpty();
-
-                if ($campaign->status !== 'active') {
-                    $reasons[] = 'Nicht aktiv: '.$campaign->status;
-                }
-
-                if (! $campaign->is_internal && (int) $campaign->spent_cents >= (int) $campaign->budget_cents) {
-                    $reasons[] = 'Gesamtbudget verbraucht';
-                }
-
-                if ($dailyBudget > 0 && $todaySpent > $allowedSpend) {
-                    $reasons[] = 'Pacing bremst: heute '.$this->money($todaySpent).' von erlaubt '.$this->money($allowedSpend);
-                }
-
-                if ($campaign->starts_at && $campaign->starts_at->isFuture()) {
-                    $reasons[] = 'Startet erst am '.$campaign->starts_at->format('d.m.Y H:i');
-                }
-
-                if ($campaign->ends_at && $campaign->ends_at->isPast()) {
-                    $reasons[] = 'Laufzeit beendet';
-                }
-
-                if ($hasAudience) {
-                    $audienceHints = collect([
-                        filled($audience['locations'] ?? []) ? 'Region' : null,
-                        filled($audience['excluded_locations'] ?? []) ? 'Region-Ausschluss' : null,
-                        filled($audience['interests'] ?? []) ? 'Interessen' : null,
-                        filled($audience['excluded_interests'] ?? []) ? 'Interessen-Ausschluss' : null,
-                        filled($audience['age_min'] ?? null) || filled($audience['age_max'] ?? null) ? 'Alter' : null,
-                        filled($audience['devices'] ?? []) ? 'Gerät' : null,
-                        filled($audience['languages'] ?? []) ? 'Sprache' : null,
-                        filled($audience['hours'] ?? []) ? 'Zeitfenster' : null,
-                    ])->filter()->implode(', ');
-                    $reasons[] = 'Audience aktiv: '.$audienceHints.' können Reichweite begrenzen';
-                }
-
-                $recentEvents = AdEvent::query()
-                    ->select('event_type', DB::raw('COUNT(*) as total'))
-                    ->where('ad_campaign_id', $campaign->id)
-                    ->where('occurred_at', '>=', now()->subDays(14))
-                    ->whereIn('event_type', ['click', 'lead', 'sale'])
-                    ->groupBy('event_type')
-                    ->pluck('total', 'event_type');
-                $recentConversions = (int) ($recentEvents['lead'] ?? 0) + (int) ($recentEvents['sale'] ?? 0);
-
-                if (in_array($campaign->objective, ['leads', 'sales'], true)) {
-                    $reasons[] = $recentConversions > 0
-                        ? 'Conversion-Boost aktiv: '.$recentConversions.' Ergebnisse in 14 Tagen'
-                        : 'Noch keine Conversions in 14 Tagen';
-                }
-
-                if ($campaign->is_internal && $campaign->force_priority) {
-                    $reasons[] = 'Interne Priorität aktiv, Frequency Cap gilt trotzdem';
-                }
-
-                if ($reasons === []) {
-                    $reasons[] = 'Auslieferbar';
-                }
-
-                return [
-                    'id' => $campaign->id,
-                    'name' => $campaign->name,
-                    'placement' => $campaign->placement,
-                    'status' => $campaign->status,
-                    'is_internal' => (bool) $campaign->is_internal,
-                    'force_priority' => (bool) $campaign->force_priority,
-                    'today_spent_cents' => $todaySpent,
-                    'daily_budget_cents' => $dailyBudget,
-                    'allowed_spend_cents' => $allowedSpend,
-                    'reasons' => $reasons,
-                ];
-            })
-            ->all();
+        return app(\App\Services\AdminCommerceAdReport::class)->diagnostics($campaigns);
     }
 
     private function adPlacementReport(): array
     {
-        $rows = AdEvent::query()
-            ->select('placement', 'event_type', DB::raw('COUNT(*) as total'), DB::raw('SUM(cost_cents) as cost_cents'), DB::raw('SUM(value_cents) as value_cents'))
-            ->where('occurred_at', '>=', now()->subDays(30))
-            ->groupBy('placement', 'event_type')
-            ->get()
-            ->groupBy(fn ($row) => $row->placement ?: 'unknown');
-
-        return $rows->map(function ($events, string $placement) {
-            $byType = $events->keyBy('event_type');
-            $impressions = (int) ($byType['impression']->total ?? 0);
-            $clicks = (int) ($byType['click']->total ?? 0);
-            $leads = (int) ($byType['lead']->total ?? 0);
-            $sales = (int) ($byType['sale']->total ?? 0);
-
-            return [
-                'placement' => $placement,
-                'impressions' => $impressions,
-                'clicks' => $clicks,
-                'leads' => $leads,
-                'sales' => $sales,
-                'ctr' => $impressions > 0 ? round(($clicks / $impressions) * 100, 2) : 0,
-                'cost_cents' => (int) $events->sum('cost_cents'),
-                'value_cents' => (int) $events->sum('value_cents'),
-            ];
-        })->values()->all();
-    }
-
-    private function money(?int $cents): string
-    {
-        return number_format(((int) $cents) / 100, 2, ',', '.').' EUR';
+        return app(\App\Services\AdminCommerceAdReport::class)->placements();
     }
 
     public function markOrderPaid(CommerceOrder $order)
@@ -1184,20 +1053,6 @@ class AdminCommerceController extends Controller
         $shippingRate->update($this->shippingRateData($request));
 
         return back()->with('success', 'Versandkosten wurden aktualisiert.');
-    }
-
-    private function addonData(Request $request): array
-    {
-        return $request->validate([
-            'slug' => ['required', 'string', 'max:120'],
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'monthly_price_cents' => ['required', 'integer', 'min:0'],
-            'yearly_price_cents' => ['required', 'integer', 'min:0'],
-            'target_actor' => ['required', 'string', 'max:30'],
-            'features' => ['nullable', 'array'],
-            'is_active' => ['boolean'],
-        ]);
     }
 
     private function marketplaceCategoryCommissionsForAdmin(): array
@@ -1589,41 +1444,6 @@ class AdminCommerceController extends Controller
         ];
     }
 
-    private function sellerReports(): array
-    {
-        return MarketplaceProduct::query()
-            ->with(['user:id,name,email', 'inventories.warehouse:id,name,country_code,city'])
-            ->withSum('stockMovements as stock_delta_sum', 'quantity_delta')
-            ->latest('id')
-            ->limit(100)
-            ->get()
-            ->map(function (MarketplaceProduct $product) {
-                $activeInventories = $product->inventories->where('is_active', true);
-
-                return [
-                    'product_id' => $product->id,
-                    'title' => $product->title,
-                    'seller' => $product->user?->name ?: $product->user?->email,
-                    'stock_quantity' => $product->stock_quantity,
-                    'manages_stock' => $product->manages_stock,
-                    'status' => $product->status,
-                    'low_stock' => $product->manages_stock && (
-                        ((int) $product->low_stock_threshold > 0 && (int) $product->stock_quantity <= (int) $product->low_stock_threshold)
-                        || $activeInventories->contains(fn (MarketplaceProductInventory $inventory) => (int) $inventory->low_stock_threshold > 0 && $inventory->availableQuantity() <= (int) $inventory->low_stock_threshold)
-                    ),
-                    'inventories' => $activeInventories->map(fn (MarketplaceProductInventory $inventory) => [
-                        'country_code' => $inventory->country_code,
-                        'stock_quantity' => $inventory->stock_quantity,
-                        'available_quantity' => $inventory->availableQuantity(),
-                        'low_stock_threshold' => $inventory->low_stock_threshold,
-                        'warehouse_name' => $inventory->warehouse?->name,
-                    ])->values()->all(),
-                ];
-            })
-            ->values()
-            ->all();
-    }
-
     private function adminProductResource(MarketplaceProduct $product): array
     {
         $resource = $product->toArray();
@@ -1692,24 +1512,6 @@ class AdminCommerceController extends Controller
         }
 
         return $issues;
-    }
-
-    private function ossReport(): array
-    {
-        return CommerceOrder::query()
-            ->where('status', 'completed')
-            ->whereNotNull('tax_country')
-            ->get()
-            ->groupBy('tax_country')
-            ->map(fn ($orders, string $country) => [
-                'country' => $country,
-                'orders_count' => $orders->count(),
-                'net_cents' => $orders->sum('net_cents'),
-                'tax_cents' => $orders->sum('tax_cents'),
-                'gross_cents' => $orders->sum('amount_cents'),
-            ])
-            ->values()
-            ->all();
     }
 
     private function marketplaceVisualsForAdmin(): array

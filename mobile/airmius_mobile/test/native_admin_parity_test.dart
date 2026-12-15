@@ -71,7 +71,12 @@ void main() {
           .widgetWithText(FilledButton, 'Zahlungseingang bestätigen')
           .last;
       expect(tester.widget<FilledButton>(button).onPressed, isNull);
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(DropdownButtonFormField<String>),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Barzahlung').last);
       await tester.pumpAndSettle();
@@ -129,6 +134,61 @@ void main() {
       expect(transport.requests.last.query['contracts_q'], 'REF-22');
       expect(transport.requests.last.query['contracts_page'], '1');
       expect(find.byIcon(Icons.add_circle_outline), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'role managers can read all permissions and only grant selectable permissions',
+    (tester) async {
+      final transport = _ParityTransport(
+        permission: 'users.assign_roles',
+        roleFixture: true,
+      );
+      await _pump(
+        tester,
+        transport,
+        const PlatformAdminScreen(initialSection: 'roles'),
+        authenticate: true,
+      );
+      final assignment = find.ancestor(
+        of: find.byIcon(Icons.person_add_alt),
+        matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+      );
+      expect(tester.widget<OutlinedButton>(assignment).onPressed, isNull);
+      final details = find.byIcon(Icons.list_alt_outlined);
+      await tester.ensureVisible(details);
+      await tester.pumpAndSettle();
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(find.text('qa.permission_7'), findsOneWidget);
+      expect(find.text('Last assigned permission'), findsOneWidget);
+      await tester.tap(find.byType(CloseButton).last);
+      await tester.pumpAndSettle();
+      final create = find.byIcon(Icons.add_moderator_outlined);
+      await tester.ensureVisible(create);
+      await tester.pumpAndSettle();
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      final group = find.text('QA');
+      await tester.ensureVisible(group);
+      await tester.pumpAndSettle();
+      await tester.tap(group);
+      await tester.pumpAndSettle();
+      final allowed = find.widgetWithText(CheckboxListTile, 'qa.read');
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, 'qa.hidden'),
+            )
+            .onChanged,
+        isNull,
+      );
+      await tester.ensureVisible(allowed);
+      await tester.pumpAndSettle();
+      await tester.tap(allowed);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(allowed).value, isTrue);
       expect(tester.takeException(), isNull);
     },
   );
@@ -276,9 +336,11 @@ class _ParityTransport implements AirmiusApiTransport {
   _ParityTransport({
     this.permission = 'finance.view',
     this.paymentTest = false,
+    this.roleFixture = false,
   });
   final String permission;
   final bool paymentTest;
+  final bool roleFixture;
   final requests = <AirmiusApiRequest>[];
 
   @override
@@ -373,8 +435,34 @@ class _ParityTransport implements AirmiusApiTransport {
             'moderation_manage': permission == 'moderation.manage',
             'system_manage': false,
           },
-          'roles': [],
-          'permission_groups': [],
+          'roles': [
+            if (roleFixture)
+              {
+                'id': 42,
+                'name': 'qa_protected',
+                'is_system': true,
+                'can_edit': false,
+                'can_assign': false,
+                'can_delete': false,
+                'permissions': [
+                  for (var i = 1; i <= 7; i++)
+                    {
+                      'name': 'qa.permission_$i',
+                      if (i == 7) 'description': 'Last assigned permission',
+                    },
+                ],
+              },
+          ],
+          'permission_groups': [
+            if (roleFixture)
+              {
+                'group': 'QA',
+                'items': [
+                  {'name': 'qa.read', 'selectable': true},
+                  {'name': 'qa.hidden', 'selectable': false},
+                ],
+              },
+          ],
           'moderation': {},
         },
       };

@@ -14,37 +14,50 @@ and active-subscription blockers and operational-data purge as scheduled deletio
 The database purge is transactional; upload cleanup runs after commit and failed
 cleanup remains in the retry manifest for the hourly processor.
 
-The ordinary DELETE club endpoint now requires an exact `confirmation` phrase
-and a six-digit email code after password verification (account email for
-social-only login). It returns HTTP 202 with a deletion status rather than
-deleting immediately. German and English confirmation phrases are accepted.
-GET `/api/v1/clubs/{club}/deletion` returns the required phrase, deadline and
-blockers; DELETE on that path cancels the request. The corresponding
-session-authenticated status/cancellation endpoints are also available under
-the web club routes.
+## Request, cancellation and retention
 
-The grace period is 30 days. Duplicate requests keep the original deadline.
-Cancellation remains possible until the processor actually removes the club.
-The club stays usable during the grace period. Changing the owner automatically
-cancels the previous request on the next processor run. Row locks serialize
-processing and cancellation. An additional reminder is sent in the last 7 days.
+Verified against the Laravel service, browser and mobile contract on 15 December
+2026. A password or, for a linked social account, the account email authorizes
+the code request. The latest successful six-digit email code expires after
+15 minutes. A pending request prevents issuing a new code. The owner submits
+the code with the exact German or English confirmation phrase to
+`DELETE /api/v1/clubs/{club}` or the authenticated web form. HTTP 202 records
+a request. The club stays usable until processing completes.
 
-Owners and active governance assignments in board bodies are notified. Registered
-users receive queued in-app notifications and email; external board members with
-an email address receive email. Delivery is dispatched after transaction commit.
-Only the registered owner (or platform administration) can approve deletion; a
-free-text governance position such as president does not grant deletion rights.
+The grace period runs for 30 days. Repeating the request preserves its original
+deadline. The owner can cancel until the processor removes the club.
+`GET /api/v1/clubs/{club}/deletion` returns the owner status, phrase, blockers
+and earliest visible date. A DELETE on that same status path cancels the request,
+clears remaining challenges and revokes any existing financial archive confirmation.
+A later request needs a new code and starts a fresh grace period. Club summaries
+include `deletion_requested_at` for managers. `deletion_scheduled_at` can be null
+while a request is pending. Clients that only check the scheduled field can miss
+a pending request with no date in their overview. The dedicated status endpoint
+continues to expose `requested_at` and `scheduled_at`.
 
-An active payment-provider subscription blocks the request and execution.
-For club accounting and SEPA history, the owner downloads a finance export,
-confirms independent archiving of the required original records, and opens a
-support review. The export is a handover package, not a complete or
-GoBD-compliant long-term archive. The 30-day request can then start; execution
-remains blocked until a platform super-admin records a reasoned approval.
-Changes to financial records or missing linked receipts invalidate the export
-and approval. The application does not decide a club's tax retention periods or
-promise to archive its bookkeeping. Airmius-owned invoices are retained
-separately according to their own applicable duties.
+The processor cancels requests after a change of owner. Processing and
+cancellation lock the club row. The registered owner, active owner roles and
+current board appointees receive notices after commit. Board appointments require
+a current board body in the same club and an active membership there. Registered
+recipients receive in-app notifications and email. Active external board members
+with a distinct address receive email. A governance position grants no deletion
+authority. The processor sends a reminder during the last seven days.
+
+An active payment-provider subscription or outstanding financial review allows
+a pending request but blocks scheduling and execution. For accounting and SEPA
+history, the owner downloads the current financial package and confirms independent
+archiving of the required original records. An incomplete export or changed
+financial records require a fresh complete export and confirmation.
+`ClubDeletionService` checks these conditions automatically. The older support
+review flow described in earlier versions of this document has been retired.
+`ClubDeletionController::requestReview` now returns status for older clients.
+The processor allows at least seven further days when it lifts a recorded block.
+A rescheduling notice then communicates the earliest date.
+
+The ZIP is a handover package. Clubs remain responsible for their independent
+archive. Airmius does not decide a club's tax retention periods or promise to
+archive its bookkeeping. Airmius-owned invoices are retained separately according
+to their applicable duties.
 
 Operational club data and owned uploads are erased. Personal accounts, personal
 sport history, other clubs, retained platform billing and support records are not

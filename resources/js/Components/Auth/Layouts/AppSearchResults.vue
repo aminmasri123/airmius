@@ -30,6 +30,7 @@ const iconFor = (type) => ({
     course: 'las la-graduation-cap',
     product: 'las la-shopping-bag',
     file: 'las la-file-alt',
+    invoice: 'las la-file-invoice',
     module: 'las la-bolt',
 }[type] || 'las la-search')
 
@@ -75,7 +76,10 @@ const imageFor = (result) => result.avatar_url || result.image_url || null
                     <span v-else-if="result.type === 'user'">{{ initialsFor(result.title) }}</span>
                     <i v-else :class="[result.icon || iconFor(result.type), 'text-lg text-secondary']"></i>
                 </div>
-                <Link
+                <component
+                    :is="result.type === 'file' ? 'a' : Link"
+                    :target="result.type === 'file' ? '_blank' : undefined"
+                    :rel="result.type === 'file' ? 'noopener noreferrer' : undefined"
                     :href="result.url"
                     class="min-w-0 flex-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-air-blue"
                     :aria-label="t('search.open_result', { title: result.title, type: typeLabel(result) })"
@@ -87,7 +91,7 @@ const imageFor = (result) => result.avatar_url || result.image_url || null
                     <p class="truncate text-xs text-secondary">
                         {{ result.subtitle }}
                     </p>
-                </Link>
+                </component>
 
                 <span class="hidden shrink-0 rounded-full bg-inputBg px-2 py-1 text-[10px] font-black uppercase tracking-wide text-secondary sm:inline">
                     {{ typeLabel(result) }}

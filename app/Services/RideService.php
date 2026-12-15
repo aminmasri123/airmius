@@ -17,6 +17,10 @@ class RideService
 
     public const RESULT_FULL = 'full';
 
+    public const RESULT_PAST = 'past';
+
+    public const RESULT_NOT_ALLOWED = 'not_allowed';
+
     public const RESULT_REQUESTED = 'requested';
 
     public const RESULT_NOT_FOUND = 'not_found';
@@ -24,7 +28,7 @@ class RideService
     public function create(User $user, array $data): Ride
     {
         return DB::transaction(function () use ($user, $data) {
-            return Ride::create([
+            $ride = Ride::create([
                 ...$data,
                 'price_version' => isset($data['cost_mode']) ? 1 : 0,
                 'club_id' => in_array($data['visibility'], ['club', 'team'], true)
@@ -33,32 +37,37 @@ class RideService
                 'team_id' => $data['visibility'] === 'team' ? ($data['team_id'] ?? null) : null,
                 'driver_id' => $user->id,
             ]);
+            // The advertised seat count includes the driver.
+            $ride->users()->attach($user->id, [
+                'status' => Ride::MEMBER_STATUS_ACCEPTED,
+                'responded_at' => now(),
+            ]);
+
+            return $ride;
         });
     }
 
-    public function join(Ride $ride, User $user): bool
+    /** Return the status under the same lock used for seat assignments. */
+    public function detachParticipant(Ride $ride, User $user, bool $acceptedOnly = false): ?string
     {
-        DB::transaction(function () use ($ride, $user) {
-            Ride::query()->whereKey($ride->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($ride, $user, $acceptedOnly) {
+            $locked = Ride::query()->whereKey($ride->id)->lockForUpdate()->firstOrFail();
+            if ((int) $locked->driver_id === (int) $user->id) {
+                return null;
+            }
 
-            $now = now();
+            $member = DB::table('ride_users')
+                ->where('ride_id', $locked->id)
+                ->where('user_id', $user->id)
+                ->first();
 
-            DB::table('ride_users')->updateOrInsert(
-                [
-                    'ride_id' => $ride->id,
-                    'user_id' => $user->id,
-                ],
-                [
-                    'status' => Ride::MEMBER_STATUS_ACCEPTED,
-                    'message' => null,
-                    'responded_at' => $now,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ],
-            );
+            if ($member?->status === Ride::MEMBER_STATUS_ACCEPTED
+                || (! $acceptedOnly && $member?->status === Ride::MEMBER_STATUS_REQUESTED)) {
+                DB::table('ride_users')->where('id', $member->id)->delete();
+            }
+
+            return $member?->status;
         });
-
-        return true;
     }
 
     public function update(Ride $ride, array $data): void
@@ -117,6 +126,12 @@ class RideService
     {
         return DB::transaction(function () use ($ride, $user, $message, $priceVersion, $acknowledged) {
             $lockedRide = Ride::query()->whereKey($ride->id)->lockForUpdate()->firstOrFail();
+            if ($user->cannot('view', $lockedRide)) {
+                return self::RESULT_NOT_ALLOWED;
+            }
+            if ($lockedRide->departure_time?->isPast()) {
+                return self::RESULT_PAST;
+            }
             $this->assertPrice($lockedRide, $priceVersion, $acknowledged);
 
             $membership = DB::table('ride_users')
@@ -163,7 +178,7 @@ class RideService
             );
 
             return self::RESULT_REQUESTED;
-        });
+        }, attempts: 5);
     }
 
     public function approveRequest(Ride $ride, User $user): string
@@ -178,6 +193,14 @@ class RideService
 
             if (! $membership || $membership->status !== Ride::MEMBER_STATUS_REQUESTED) {
                 return self::RESULT_NOT_FOUND;
+            }
+
+            if ($user->cannot('view', $lockedRide)) {
+                return self::RESULT_NOT_ALLOWED;
+            }
+
+            if ($lockedRide->departure_time?->isPast()) {
+                return self::RESULT_PAST;
             }
 
             if ($membership->price_confirmation_required) {
@@ -197,7 +220,7 @@ class RideService
                 ]);
 
             return self::RESULT_APPROVED;
-        });
+        }, attempts: 5);
     }
 
     public function rejectRequest(Ride $ride, User $user): bool

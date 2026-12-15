@@ -17,6 +17,7 @@ return [
         'portal_unavailable' => 'Le portail du prestataire n’est pas disponible pour cet abonnement.',
         'portal_request_failed' => 'Le portail du prestataire est temporairement indisponible.',
         'portal_start_failed' => 'Le portail du prestataire n’a pas pu démarrer.',
+        'confirmation_failed' => 'La confirmation de :provider est en attente. Vérifiez le statut de votre abonnement plus tard avant de payer à nouveau.',
         'paypal_confirmation_failed' => 'PayPal n’a pas pu confirmer l’abonnement pour le moment. Réessaie ou vérifie tes abonnements plus tard.',
     ],
     'validation' => [
@@ -36,6 +37,8 @@ return [
         'paypal_product_failed' => 'Le produit PayPal n’a pas pu être créé.',
         'paypal_token_failed' => 'Le jeton PayPal n’a pas pu être généré.',
         'coupon_invalid' => 'Le code de réduction est invalide ou expiré.',
+        'coupon_unavailable' => 'Ce code de réduction est actuellement indisponible.',
+        'payment_not_open' => 'Ce paiement n’est plus en attente.',
         'security_origin' => 'Le paiement n’a pas pu démarrer pour des raisons de sécurité.',
         'resume_unavailable' => 'Seule une résiliation programmée qui n’a pas encore pris effet peut être retirée. Sinon, merci de choisir une nouvelle formule.',
     ],

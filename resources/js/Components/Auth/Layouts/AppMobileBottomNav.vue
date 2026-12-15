@@ -23,7 +23,7 @@ const { footerNavigationItems } = useAirmiusShellNavigation()
                 :class="destination.active ? 'bg-muted text-primary' : 'text-secondary hover:bg-muted hover:text-primary'"
             >
                 <span v-if="destination.active" class="absolute inset-x-4 -top-1 h-0.5 rounded-full bg-buttonPrimary"></span>
-                <i :class="[destination.icon, 'text-xl']"></i>
+                <i aria-hidden="true" :class="[destination.icon, 'text-xl']"></i>
                 <span class="w-full truncate text-center leading-none">{{ $t(destination.label) }}</span>
             </Link>
         </div>

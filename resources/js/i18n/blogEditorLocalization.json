@@ -82,7 +82,8 @@
       "image_title": "Bildbeschreibung",
       "image_message": "Der Alt-Text hilft bei Barrierefreiheit und SEO.",
       "alt_text": "Alt-Text",
-      "upload_image": "Bild hochladen"
+      "upload_image": "Bild hochladen",
+      "image_failed": "Das Bild konnte nicht hochgeladen werden. Bitte versuche es erneut."
     },
     "seo": {
       "title": "SEO",
@@ -191,7 +192,8 @@
       "image_title": "Image description",
       "image_message": "Alt text improves accessibility and SEO.",
       "alt_text": "Alt text",
-      "upload_image": "Upload image"
+      "upload_image": "Upload image",
+      "image_failed": "Image upload failed. Please try again."
     },
     "seo": {
       "title": "SEO",
@@ -300,7 +302,8 @@
       "image_title": "Description de l’image",
       "image_message": "Le texte alternatif améliore l’accessibilité et le SEO.",
       "alt_text": "Texte alternatif",
-      "upload_image": "Télécharger l’image"
+      "upload_image": "Télécharger l’image",
+      "image_failed": "L’envoi de l’image a échoué. Veuillez réessayer."
     },
     "seo": {
       "title": "SEO",
@@ -409,7 +412,8 @@
       "image_title": "وصف الصورة",
       "image_message": "يساعد النص البديل في إمكانية الوصول وتحسين SEO.",
       "alt_text": "النص البديل",
-      "upload_image": "رفع الصورة"
+      "upload_image": "رفع الصورة",
+      "image_failed": "تعذّر رفع الصورة. يُرجى إعادة المحاولة."
     },
     "seo": {
       "title": "SEO",

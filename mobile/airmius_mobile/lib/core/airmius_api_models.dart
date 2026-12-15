@@ -100,8 +100,7 @@ class AirmiusUser {
     return age < 16;
   }
 
-  bool get requiresGuardianConsent =>
-      role.toLowerCase() == 'minor_pending_consent';
+  bool get requiresGuardianConsent => hasRole('minor_pending_consent');
 
   factory AirmiusUser.fromJson(JsonMap json) => AirmiusUser(
     id: _int(json['id']),
@@ -989,6 +988,7 @@ class AirmiusClub {
     this.canCloseSurveys = false,
     this.canDeleteSurveys = false,
     this.canDelete = false,
+    this.deletionRequestedAt,
     this.deletionScheduledAt,
     this.management,
     this.membershipStatus,
@@ -1004,6 +1004,7 @@ class AirmiusClub {
     this.memberPauseRequestsEnabled = false,
     this.verified = false,
     this.verificationStatus,
+    this.verificationDetails,
     this.description,
     this.admins = const [],
     this.posts = const [],
@@ -1087,6 +1088,7 @@ class AirmiusClub {
   final bool canCloseSurveys;
   final bool canDeleteSurveys;
   final bool canDelete;
+  final DateTime? deletionRequestedAt;
   final DateTime? deletionScheduledAt;
   final AirmiusClubManagement? management;
   final String? membershipStatus;
@@ -1102,6 +1104,8 @@ class AirmiusClub {
   final bool memberPauseRequestsEnabled;
   final bool verified;
   final String? verificationStatus;
+  final ({String? officialNumber, String? requestedNumber, String? note})?
+  verificationDetails;
   final String? description;
   final List<JsonMap> admins;
   final List<JsonMap> posts;
@@ -1152,6 +1156,15 @@ class AirmiusClub {
         ? json['membership'] as JsonMap
         : const <String, dynamic>{};
     final canManage = _bool(json['can_manage']) || _bool(json['can_update']);
+    // Generic management rights and list summaries do not grant access to
+    // the private review. Only accept the detail payload for this exact club.
+    final canReview =
+        _bool(json['can_edit_club_legal']) &&
+        (!viewer.containsKey('can_edit_club_legal') ||
+            _bool(viewer['can_edit_club_legal'])) &&
+        _int(json['id']) > 0 &&
+        _int(profile['id']) == _int(json['id']) &&
+        profile.containsKey('requested_official_club_number');
     return AirmiusClub(
       id: _int(json['id']),
       ownerId: (json['owner_id'] ?? profile['owner_id']) == null
@@ -1293,6 +1306,9 @@ class AirmiusClub {
           ? _bool(json['can_delete_surveys'])
           : canManage,
       canDelete: _bool(json['can_delete']) || _bool(json['can_destroy']),
+      deletionRequestedAt: DateTime.tryParse(
+        '${json['deletion_requested_at'] ?? ''}',
+      ),
       deletionScheduledAt: DateTime.tryParse(
         '${json['deletion_scheduled_at'] ?? ''}',
       ),
@@ -1316,6 +1332,15 @@ class AirmiusClub {
           _string(json['verification_status']) == 'verified' ||
           _bool(json['is_official']),
       verificationStatus: _nullableString(json['verification_status']),
+      verificationDetails: canReview
+          ? (
+              officialNumber: _nullableString(profile['official_club_number']),
+              requestedNumber: _nullableString(
+                profile['requested_official_club_number'],
+              ),
+              note: _nullableString(profile['verification_notes']),
+            )
+          : null,
       description: _nullableString(source['description']),
       admins: _jsonList(source['admins']),
       posts: _jsonList(json['posts']),
@@ -1447,6 +1472,7 @@ class AirmiusClubSurvey {
     this.teamName,
     this.quorum,
     this.eligibleVoters = 0,
+    this.canVote = true,
     this.quorumReached = true,
     this.closesAt,
     this.myOptionId,
@@ -1468,6 +1494,7 @@ class AirmiusClubSurvey {
   final String? teamName;
   final int? quorum;
   final int eligibleVoters;
+  final bool canVote;
   final bool quorumReached;
   final DateTime? closesAt;
   final int? myOptionId;
@@ -1497,6 +1524,7 @@ class AirmiusClubSurvey {
       teamName: team is JsonMap ? _nullableString(team['name']) : null,
       quorum: json['quorum'] == null ? null : _int(json['quorum']),
       eligibleVoters: _int(json['eligible_voters']),
+      canVote: !json.containsKey('can_vote') || _bool(json['can_vote']),
       quorumReached: _bool(json['quorum_reached']),
       closesAt: _optionalDate(json['closes_at']),
       myOptionId: json['my_option_id'] == null
@@ -1541,6 +1569,7 @@ class AirmiusClubAnnouncement {
     this.canPublish = false,
     this.canDelete = false,
     this.publicationStatus = 'published',
+    this.canAcknowledge = true,
   });
 
   final int id;
@@ -1559,6 +1588,11 @@ class AirmiusClubAnnouncement {
   final bool canPublish;
   final bool canDelete;
   final String publicationStatus;
+  final bool canAcknowledge;
+
+  bool get canRead => publicationStatus == 'published' && canAcknowledge;
+  bool get canRevise =>
+      const {'draft', 'scheduled', 'in_review'}.contains(publicationStatus);
 
   factory AirmiusClubAnnouncement.fromJson(JsonMap json) {
     final team = json['team'];
@@ -1575,6 +1609,9 @@ class AirmiusClubAnnouncement {
       authorName: user is JsonMap ? _nullableString(user['name']) : null,
       publishedAt: _optionalDate(json['published_at']),
       readByMe: _bool(json['read_by_me']),
+      canAcknowledge:
+          !json.containsKey('can_acknowledge') ||
+          _bool(json['can_acknowledge']),
       readCount: _int(json['read_count']),
       canManage: canManage,
       canEdit: json.containsKey('can_edit')
@@ -1621,6 +1658,8 @@ class AirmiusSupportTicket {
     this.resolutionOverdue = false,
     this.isOverdue = false,
     this.canAssign = false,
+    this.canEdit = false,
+    this.canResolve = false,
     this.assigneeId,
     this.withdrawnAt,
     this.requesterHiddenAt,
@@ -1653,6 +1692,12 @@ class AirmiusSupportTicket {
   final bool resolutionOverdue;
   final bool isOverdue;
   final bool canAssign;
+  final bool canEdit;
+  final bool canResolve;
+
+  bool canSetStatus(String target) =>
+      withdrawnAt == null &&
+      (target == 'closed' || target == 'resolved' ? canResolve : canEdit);
   final int? assigneeId;
   final DateTime? withdrawnAt;
   final DateTime? requesterHiddenAt;
@@ -1666,6 +1711,8 @@ class AirmiusSupportTicket {
     return AirmiusSupportTicket(
       id: _int(json['id']),
       canAssign: _bool(json['can_assign']),
+      canEdit: _bool(json['can_edit']),
+      canResolve: _bool(json['can_resolve']),
       withdrawnAt: _optionalDate(json['withdrawn_at']),
       requesterHiddenAt: _optionalDate(json['requester_hidden_at']),
       canWithdraw: _bool(json['can_withdraw']),
@@ -2407,6 +2454,8 @@ class AirmiusClubMembershipRequest {
     required this.status,
     required this.createdAt,
     this.message,
+    this.requestedTerminationOn,
+    this.terminationReason,
     this.informationRequestMessage,
     this.informationRequestedAt,
     this.applicantResponseMessage,
@@ -2444,6 +2493,10 @@ class AirmiusClubMembershipRequest {
       type: _string(json['type'], fallback: 'membership'),
       status: _string(json['status'], fallback: 'pending'),
       message: _nullableString(json['message']),
+      requestedTerminationOn: DateTime.tryParse(
+        '${json['requested_termination_on'] ?? ''}',
+      ),
+      terminationReason: _nullableString(json['termination_reason']),
       informationRequestMessage: _nullableString(
         json['information_request_message'],
       ),
@@ -2506,6 +2559,8 @@ class AirmiusClubMembershipRequest {
   final String type;
   final String status;
   final String? message;
+  final DateTime? requestedTerminationOn;
+  final String? terminationReason;
   final String? informationRequestMessage;
   final DateTime? informationRequestedAt;
   final String? applicantResponseMessage;
@@ -2670,6 +2725,7 @@ class AirmiusEvent {
     required this.noCount,
     this.waitlistCount = 0,
     required this.canJoin,
+    this.participantResponseRequired = false,
     this.canUpdate = false,
     this.canManageMetadata = false,
     this.canDelete = false,
@@ -2724,6 +2780,7 @@ class AirmiusEvent {
   final int waitlistCount;
   final String? myParticipationStatus;
   final bool canJoin;
+  final bool participantResponseRequired;
   final bool canUpdate;
   final bool canManageMetadata;
   final bool canDelete;
@@ -2809,6 +2866,7 @@ class AirmiusEvent {
     waitlistCount: waitlistCount ?? this.waitlistCount,
     myParticipationStatus: myParticipationStatus ?? this.myParticipationStatus,
     canJoin: canJoin ?? this.canJoin,
+    participantResponseRequired: participantResponseRequired,
     canUpdate: canUpdate ?? this.canUpdate,
     canManageMetadata: canManageMetadata ?? this.canManageMetadata,
     canDelete: canDelete ?? this.canDelete,
@@ -2889,6 +2947,7 @@ class AirmiusEvent {
       waitlistCount: _int(json['waitlist_count']),
       myParticipationStatus: _nullableString(json['my_participation_status']),
       canJoin: _bool(json['can_join']),
+      participantResponseRequired: _bool(json['participant_response_required']),
       canUpdate: _bool(json['can_update']),
       canManageMetadata: _bool(json['can_manage_metadata']),
       canDelete: _bool(json['can_delete']),
@@ -3892,6 +3951,7 @@ class AirmiusStory {
     required this.viewsCount,
     required this.reactionsCount,
     this.actorAvatarUrl,
+    this.expiresAt,
     this.caption,
     this.thumbnailUrl,
     this.myReaction,
@@ -3922,6 +3982,7 @@ class AirmiusStory {
       actorAvatarUrl: actor is JsonMap ? _userAvatarUrl(actor) : null,
       visibility: _string(json['visibility'], fallback: 'public'),
       caption: _nullableString(json['caption']),
+      expiresAt: DateTime.tryParse(json['expires_at']?.toString() ?? ''),
       mediaUrl: mediaUrl,
       thumbnailUrl:
           _mediaUrl(json['media_thumbnail_url']) ??
@@ -3946,6 +4007,8 @@ class AirmiusStory {
   final String actorType;
   final String actorName;
   final String? actorAvatarUrl;
+  final DateTime? expiresAt;
+  bool get expired => expiresAt != null && !expiresAt!.isAfter(DateTime.now());
   final String visibility;
   final String? caption;
   final String mediaUrl;
@@ -4040,6 +4103,13 @@ class AirmiusSavedView {
   final String name;
   final JsonMap configuration;
   final bool isFavorite;
+
+  bool appliesToClub(int? clubId) {
+    final filters = configuration['filters'];
+    final savedId = filters is Map ? filters['club_id'] : null;
+    return savedId == null ||
+        (clubId != null && savedId.toString() == clubId.toString());
+  }
 }
 
 class AirmiusPage<T> {
@@ -4346,6 +4416,17 @@ abstract class AirmiusClubRepository {
     int clubId,
     int userId,
     String role,
+  );
+  Future<List<JsonMap>> memberQualifications(int clubId, String field, int id);
+  Future<JsonMap> saveMemberQualification(
+    int clubId,
+    int? recordId,
+    JsonMap payload,
+  );
+  Future<List<JsonMap>> updateClubMemberStatuses(
+    int clubId,
+    String status,
+    List<JsonMap> members,
   );
   Future<AirmiusClubManagement> updateClubMember(
     int clubId,
@@ -4865,7 +4946,7 @@ abstract class AirmiusEventRepository {
   Future<AirmiusEvent> finalizeAttendance(int eventId);
   Future<JsonMap> issueCheckInToken(int eventId, {required int userId});
   Future<JsonMap> checkIn(int eventId, {required String token});
-  Future<AirmiusEvent> respond(int eventId, String status);
+  Future<AirmiusEvent> respond(int eventId, String status, {String? reason});
   Future<AirmiusEvent> leave(int eventId);
   Future<List<AirmiusEventDecision>> decisions(int eventId);
   Future<AirmiusEventDecision> createDecision(int eventId, JsonMap payload);
@@ -4907,8 +4988,12 @@ abstract class AirmiusConversationRepository {
     int conversationId, {
     int page = 1,
   });
-  Future<AirmiusMessage> sendMessage(int conversationId, String message);
-  Future<void> markRead(int conversationId);
+  Future<AirmiusMessage> sendMessage(
+    int conversationId,
+    String message, {
+    String? clientId,
+  });
+  Future<void> markRead(int conversationId, {required int throughMessageId});
   Future<void> sendTyping(int conversationId, bool typing);
   Future<AirmiusConversation> updateConversation(
     int conversationId,
@@ -4992,6 +5077,7 @@ abstract class AirmiusSearchRepository {
     required JsonMap configuration,
     String workspace = 'global_search',
   });
+  Future<AirmiusSavedView> renameSavedView(int savedViewId, String name);
   Future<void> deleteSavedView(int savedViewId);
 }
 

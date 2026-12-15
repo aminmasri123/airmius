@@ -6,7 +6,6 @@ use App\Models\Event;
 use App\Models\File;
 use App\Models\Notification as AppNotification;
 use App\Models\NutritionGoal;
-use App\Models\NutritionMeal;
 use App\Models\SportPlace;
 use App\Models\SportRoute;
 use App\Models\SportRouteTrack;
@@ -16,6 +15,7 @@ use App\Models\TrainingPlanItem;
 use App\Models\User;
 use App\Services\AthleteDailyFlowService;
 use App\Services\DashboardAttentionService;
+use App\Services\NutritionDiary;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -104,7 +104,8 @@ class DashboardController extends Controller
             ->latest()
             ->limit(4)
             ->get(['id', 'type', 'data', 'read', 'created_at']);
-        $nutritionMeals = $this->nutritionMeals($user);
+        $nutritionDay = NutritionDiary::day($user);
+        $nutrition = NutritionDiary::dashboard($user, $nutritionDay);
         $nutritionGoal = NutritionGoal::query()->where('user_id', $user->id)->first();
         $lastRoute = SportRoute::visibleTo($user)
             ->latest('updated_at')
@@ -120,7 +121,9 @@ class DashboardController extends Controller
 
         $dailyFlow = app(AthleteDailyFlowService::class)
             ->fromDashboardData($user, $weekLogs, $upcomingItems, $upcomingEvents, $latestNotifications, $weekItems, [
-                'nutrition_meals' => $nutritionMeals,
+                'training_logs' => $trainingLogs,
+                'nutrition_day' => $nutritionDay,
+                'nutrition_summary' => $nutrition,
                 'nutrition_goal' => $nutritionGoal,
                 'last_route' => $lastRoute,
                 'files' => $fileStats,
@@ -199,7 +202,7 @@ class DashboardController extends Controller
                         ])
                         ->values(),
                 ],
-                'nutrition' => $this->nutritionSummary($nutritionMeals),
+                'nutrition' => $nutrition,
                 'sport_map' => [
                     'routes_count' => SportRoute::visibleTo($user)->count(),
                     'tracks_count' => SportRouteTrack::visibleTo($user)->count(),
@@ -354,45 +357,6 @@ class DashboardController extends Controller
         }
 
         return (int) round((($current - $previous) / $previous) * 100);
-    }
-
-    private function nutritionMeals(User $user): Collection
-    {
-        $weekStart = now()->copy()->subDays(6)->startOfDay();
-        $todayEnd = now()->copy()->endOfDay();
-
-        return NutritionMeal::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('eaten_on', [$weekStart, $todayEnd])
-            ->latest('eaten_on')
-            ->limit(80)
-            ->get();
-    }
-
-    private function nutritionSummary(Collection $meals): array
-    {
-        $today = now()->toDateString();
-        $todayMeals = $meals->filter(fn (NutritionMeal $meal) => $meal->eaten_on?->toDateString() === $today);
-
-        return [
-            'today_calories' => (int) $todayMeals->sum('calories'),
-            'today_protein_g' => (float) $todayMeals->sum('protein_g'),
-            'today_water_ml' => (int) $todayMeals->sum('water_ml'),
-            'week_calories' => (int) $meals->sum('calories'),
-            'meals_today' => $todayMeals->count(),
-            'chart' => collect(range(6, 0))
-                ->map(function (int $offset) use ($meals) {
-                    $day = now()->copy()->subDays($offset)->toDateString();
-                    $dayMeals = $meals->filter(fn (NutritionMeal $meal) => $meal->eaten_on?->toDateString() === $day);
-
-                    return [
-                        'date' => $day,
-                        'label' => now()->copy()->subDays($offset)->format('d.m.'),
-                        'calories' => (int) $dayMeals->sum('calories'),
-                    ];
-                })
-                ->values(),
-        ];
     }
 
     private function focusItems(Collection $weekLogs, Collection $upcomingItems, Collection $upcomingEvents, Collection $notifications): array

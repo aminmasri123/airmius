@@ -15,6 +15,7 @@ class PublicRecruitingController extends Controller
     public function index(Request $request, OrganizationJobDirectoryService $directory): JsonResponse
     {
         $input = $request->validate([
+            'club_id' => ['sometimes', 'integer', 'min:1'],
             'q' => ['nullable', 'string', 'max:120'],
             'type' => ['nullable', Rule::in(['professional', 'volunteer'])],
             'sport_type' => ['nullable', 'string', 'max:120'],
@@ -39,6 +40,13 @@ class PublicRecruitingController extends Controller
                 'total' => $jobs->total(),
             ],
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function withdraw(Request $request, int $application, OrganizationJobInterestService $interests)
+    {
+        $interests->withdraw($request->user(), $application);
+
+        return response()->json(['withdrawn' => true]);
     }
 
     public function submitInterest(

@@ -57,7 +57,7 @@ $catalog['trainer'] = [
     'approved_body' => 'Airmius reviewed and approved your trainer application. Your trainer access remains active.',
     'rejected_body' => 'Airmius rejected your trainer application.', 'disabled_body' => 'Your trainer access was disabled again.',
     'review_subject' => 'New trainer application: :applicant', 'review_body' => ':applicant wants to use the trainer area on Airmius.',
-    'review_pending' => 'Trainer access was activated immediately and is awaiting review by Airmius.',
+    'review_pending' => 'Trainer access starts only after approval.',
 ];
 
 return $catalog;

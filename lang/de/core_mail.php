@@ -128,6 +128,6 @@ return [
         'disabled_body' => 'Die Trainerfunktion wurde wieder deaktiviert.',
         'review_subject' => 'Neuer Trainerantrag: :applicant',
         'review_body' => ':applicant möchte den Trainerbereich auf Airmius nutzen.',
-        'review_pending' => 'Der Trainerzugang wurde sofort aktiviert und wartet auf die Prüfung durch Airmius.',
+        'review_pending' => 'Der Trainerzugang wird erst nach Freigabe aktiviert.',
     ],
 ];

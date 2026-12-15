@@ -40,6 +40,25 @@ class ConnectedSportAccount extends Model
         ];
     }
 
+    /** Existing rows may contain raw provider error bodies from an older synchronization. */
+    public function publicSyncSummary(): array
+    {
+        $summary = $this->sync_summary ?? [];
+        $reason = $summary['sync_error'] ?? null;
+        if ($this->status === 'error' || $reason === 'reconnect') {
+            $reason = 'reconnect';
+        } elseif ($reason === 'temporary' || array_intersect(['strava_error', 'google_error', 'strava_status', 'google_status'], array_keys($summary))) {
+            $reason = 'temporary';
+        }
+        if (in_array($reason, ['temporary', 'reconnect'], true)) {
+            return ['sync_error' => $reason, 'message' => __('sport_integrations.summary.'.$reason)];
+        }
+
+        return array_intersect_key($summary, array_flip([
+            'message', 'imported', 'bucket_count', 'from', 'to', 'created_track', 'contract',
+        ]));
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

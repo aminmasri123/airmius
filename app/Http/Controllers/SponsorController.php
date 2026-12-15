@@ -11,6 +11,8 @@ use App\Services\SponsorContractFileService;
 use App\Services\SponsorPartnershipService;
 use App\Services\SponsorProfileReviewNotifier;
 use App\Services\SponsorProfileReviewService;
+use App\Support\AdminListPages;
+use App\Support\SponsorManagementLists;
 use App\Support\UploadStorage;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,38 +32,12 @@ class SponsorController extends Controller
     {
         abort_unless($this->canManageGlobal($request), 403);
 
-        $scope = (string) $request->input('scope', 'all');
-        $scope = in_array($scope, ['all', 'platform', 'outfit_subscription', 'club'], true) ? $scope : 'all';
-        $query = mb_substr(trim((string) $request->input('q', '')), 0, 120);
-        $clubQuery = mb_substr(trim((string) $request->input('club_query', '')), 0, 120);
-        $targetSponsorId = max(0, (int) $request->input('sponsor_id'));
-
-        $sponsorQuery = Sponsor::query()
-            ->with('club:id,name')
-            ->when($targetSponsorId, fn ($builder) => $builder->whereKey($targetSponsorId))
-            ->when($query, fn ($builder, $search) => $builder->where(function ($builder) use ($search) {
-                $builder->where('name', 'like', "%{$search}%")
-                    ->orWhere('contact_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhereHas('club', fn ($club) => $club->where('name', 'like', "%{$search}%"));
-            }))
-            ->when($scope === 'platform', fn ($query) => $query->where(function ($query) {
-                $query->where('scope', 'platform')
-                    ->orWhere(function ($query) {
-                        $query->whereNull('scope')->whereNull('club_id');
-                    });
-            }))
-            ->when($scope === 'outfit_subscription', fn ($query) => $query->where('scope', 'outfit_subscription'))
-            ->when($scope === 'club', fn ($query) => $query->where(function ($query) {
-                $query->where('scope', 'club')
-                    ->orWhereNotNull('club_id');
-            }));
+        $lists = new SponsorManagementLists($request);
+        $requests = $lists->partnerships(SponsorPartnership::query());
 
         return Inertia::render('Auth/Dashboard/Sponsors/Index', [
             'canReview' => $request->user()->can('system.manage') || $request->user()->hasRole('super_admin'),
-            'sponsors' => $sponsorQuery
-                ->latest('id')
-                ->paginate(25)
+            'sponsors' => fn () => $lists->sponsors(Sponsor::query()->with('club:id,name'))
                 ->withQueryString()
                 ->through(fn (Sponsor $sponsor) => [
                     'id' => $sponsor->id,
@@ -96,51 +72,22 @@ class SponsorController extends Controller
                         'name' => $sponsor->club->name,
                     ] : null,
                 ]),
-            'stats' => fn () => [
-                'total' => Sponsor::query()->count(),
-                'platform' => Sponsor::query()
-                    ->where('scope', 'platform')
-                    ->orWhere(function ($query) {
-                        $query->whereNull('scope')->whereNull('club_id');
-                    })
-                    ->count(),
-                'outfit_subscription' => Sponsor::query()->where('scope', 'outfit_subscription')->count(),
-                'club' => Sponsor::query()
-                    ->where('scope', 'club')
-                    ->orWhereNotNull('club_id')
-                    ->count(),
-            ],
-            'filters' => [
-                'scope' => $scope,
-                'q' => $query,
-                'club_query' => $clubQuery,
-                'sponsor_id' => $targetSponsorId,
-            ],
-            'clubs' => fn () => Club::query()
-                ->with('currentSubscription.plan')
-                ->select(['id', 'name'])
-                ->when($clubQuery, fn ($builder, $search) => $builder->where('name', 'like', "%{$search}%"))
-                ->orderBy('name')
-                ->limit(100)
-                ->get()
-                ->map(fn (Club $club) => [
-                    'id' => $club->id,
-                    'name' => $club->name,
-                    'capabilities' => $this->planFeatures->capabilities($club),
-                ]),
-            'partnershipRequests' => fn () => SponsorPartnership::query()
-                ->with(['sponsor:id,name', 'club:id,name'])
-                ->where('status', SponsorPartnership::STATUS_PENDING)
-                ->latest('id')
-                ->limit(100)
-                ->get()
+            'stats' => fn () => $lists->stats(Sponsor::query()),
+            'filters' => $lists->filters,
+            'partnershipPagination' => AdminListPages::metadata($requests),
+            'partnershipRequests' => fn () => $requests->getCollection()
                 ->map(fn (SponsorPartnership $partnership) => [
                     'id' => $partnership->id,
+                    'can_respond' => $this->partnerships->canRespond($request->user(), $partnership),
                     'sponsor' => $partnership->sponsor?->only(['id', 'name']),
                     'club' => $partnership->club?->only(['id', 'name']),
                     'starts_at' => $partnership->starts_at?->toDateString(),
                     'ends_at' => $partnership->ends_at?->toDateString(),
                     'package_code' => $partnership->package_code,
+                    'contract_version' => $partnership->contract_version,
+                    'renewal_deadline' => $partnership->renewal_deadline?->toDateString(),
+                    'renewal_notice_days' => $partnership->renewal_notice_days,
+                    'budget_cents' => $partnership->budget_cents,
                     'rights_package' => $partnership->rights_package ?? [],
                     'individual_offer_terms' => $partnership->individual_offer_terms,
                 ])->values(),
@@ -185,16 +132,55 @@ class SponsorController extends Controller
     {
         abort_unless($this->canManageGlobal($request), 403);
 
+        $lists = new SponsorManagementLists($request);
+        $clubs = $lists->clubs(Club::query()->with('currentSubscription.plan')->select(['id', 'name']));
+
         return Inertia::render('Auth/Dashboard/Sponsors/Edit', [
             'sponsor' => $sponsor ? array_merge($sponsor->only(['id', 'scope', 'club_id', 'name', 'legal_name', 'country_code', 'registration_number', 'vat_id', 'contact_name', 'email', 'website', 'logo', 'logo_light', 'logo_dark', 'amount', 'contract_file_name']), [
                 'starts_at' => $sponsor->starts_at?->toDateString(),
                 'ends_at' => $sponsor->ends_at?->toDateString(),
             ]) : null,
             'initialScope' => in_array($request->input('scope'), ['platform', 'outfit_subscription', 'club']) ? $request->input('scope') : 'platform',
-            'clubs' => Club::query()->with('currentSubscription.plan')->select(['id', 'name'])->orderBy('name')->get()->map(fn (Club $club) => [
-                'id' => $club->id, 'name' => $club->name, 'capabilities' => $this->planFeatures->capabilities($club),
-            ]),
+            'clubs' => $clubs->getCollection()->map(fn (Club $club) => $this->clubOption($club)),
+            'clubPagination' => AdminListPages::metadata($clubs),
+            'clubQuery' => $lists->filters['club_query'],
+            'listQuery' => $this->listQuery($request),
+            'selectedClub' => fn () => $sponsor?->club ? $this->clubOption($sponsor->club) : null,
         ]);
+    }
+
+    /** Keep the originating filters separate from the sponsor scope in the submitted form. */
+    private function listQuery(Request $request): array
+    {
+        $query = $request->query();
+        $result = [];
+        foreach (['q', 'page', 'scope', 'partnership_query', 'partnerships_page', 'partnership_id', 'sponsor_id'] as $name) {
+            $value = $query[$name] ?? null;
+            if (! is_string($value) || trim($value) === '') {
+                continue;
+            }
+
+            $keep = match ($name) {
+                'q', 'partnership_query' => mb_strlen($value) <= 120,
+                'scope' => in_array($value, ['club', 'platform', 'outfit_subscription'], true),
+                'page', 'partnerships_page' => ctype_digit($value) && (int) $value >= 1 && (int) $value <= 10000000,
+                default => filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false,
+            };
+            if ($keep) {
+                $result[$name] = trim($value);
+            }
+        }
+
+        return $result;
+    }
+
+    private function clubOption(Club $club): array
+    {
+        return [
+            'id' => $club->id,
+            'name' => $club->name,
+            'capabilities' => $this->planFeatures->capabilities($club),
+        ];
     }
 
     public function store(Request $request)
@@ -219,7 +205,7 @@ class SponsorController extends Controller
 
         app(SponsorContractFileService::class)->save(new Sponsor, $data);
 
-        return to_route('sponsors.index')->with('success', __('sponsor.flash.created'));
+        return to_route('sponsors.index', $this->listQuery($request))->with('success', __('sponsor.flash.created'));
     }
 
     public function update(Request $request, Sponsor $sponsor)
@@ -240,6 +226,7 @@ class SponsorController extends Controller
         $data = $this->normalizeLogos($data);
 
         if (($data['verification_status'] ?? null) === 'verified') {
+            $this->profileReviews->ensureIndependentReviewer($sponsor, $request->user());
             $candidate = clone $sponsor;
             $candidate->forceFill($data);
             $this->revenueTrust->ensureSponsorApprovable($candidate);
@@ -258,7 +245,7 @@ class SponsorController extends Controller
             $this->profileReviewNotifier->reviewDecided($sponsor);
         }
 
-        return to_route('sponsors.index')->with('success', __('sponsor.flash.updated'));
+        return to_route('sponsors.index', $this->listQuery($request))->with('success', __('sponsor.flash.updated'));
     }
 
     public function destroy(Request $request, Sponsor $sponsor)

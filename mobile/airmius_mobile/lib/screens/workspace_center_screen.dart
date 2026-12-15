@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../core/airmius_api_models.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
+import '../core/airmius_team_choices.dart';
 import '../core/airmius_theme.dart';
 import '../core/airmius_workspace_snapshot.dart';
 import '../widgets/airmius_widgets.dart';
@@ -27,7 +29,9 @@ class _WorkspaceCenterScreenState extends State<WorkspaceCenterScreen> {
   Future<AirmiusWorkspaceSnapshot> _loadSnapshot() async {
     final services = AirmiusServicesScope.of(context);
     final clubs = await services.repositories.clubs.searchClubs(mine: true);
-    final teams = await services.repositories.clubs.teams();
+    final teams = await services
+        .clientForSession(services.authState.session)
+        .teamChoices();
     final invitations = await services.repositories.clubs.teamInvitations();
     final user = services.authState.user;
     final roles = <String>{
@@ -36,14 +40,16 @@ class _WorkspaceCenterScreenState extends State<WorkspaceCenterScreen> {
     }.toList();
     return AirmiusWorkspaceSnapshot(
       clubs: clubs.items,
-      teams: teams.items,
+      teams: teams.map(AirmiusTeam.fromJson).toList(),
       invitations: invitations,
       roles: roles,
       permissions: user?.permissions ?? const [],
     );
   }
 
-  void _reload() => setState(() => _snapshotFuture = _loadSnapshot());
+  void _reload() => setState(() {
+    _snapshotFuture = _loadSnapshot();
+  });
 
   @override
   Widget build(BuildContext context) {

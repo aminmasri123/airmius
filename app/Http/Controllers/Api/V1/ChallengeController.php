@@ -9,6 +9,7 @@ use App\Models\Club;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\Api\V1\IdempotentCreation;
 use App\Support\AppNotification;
 use App\Support\ClubPermissions;
 use App\Support\Roles;
@@ -26,14 +27,31 @@ class ChallengeController extends Controller
     public function index(Request $request)
     {
         $filters = $request->validate([
+            'section' => ['nullable', Rule::in(['public', 'mine', 'invited', 'club_team'])],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
             'status' => ['nullable', Rule::in(['draft', 'active', 'upcoming', 'finished', 'cancelled'])],
             'visibility' => ['nullable', Rule::in(Challenge::VISIBILITIES)],
             'sport_id' => ['nullable', 'integer', 'exists:sports,id'],
         ]);
 
-        $challenges = Challenge::query()
-            ->visibleTo($request->user())
-            ->with($this->relations())
+        $viewer = $request->user();
+        $participating = fn (Builder $query) => $query->where('user_id', $viewer->id)
+            ->whereIn('status', ['pending', 'accepted']);
+        // Keep the original page size for clients without the section selector.
+        $pageSize = isset($filters['section']) ? 24 : 100;
+        $page = Challenge::query()
+            ->visibleTo($viewer)
+            ->when($filters['section'] ?? null, function (Builder $query, string $section) use ($viewer, $participating) {
+                return match ($section) {
+                    'public' => $query->whereIn('visibility', ['public', 'official'])->where('status', '!=', 'draft'),
+                    'mine' => $query->where('creator_id', $viewer->id),
+                    'invited' => $query->where('creator_id', '!=', $viewer->id)
+                        ->whereHas('participants', $participating),
+                    'club_team' => $query->where('creator_id', '!=', $viewer->id)
+                        ->whereIn('visibility', ['club', 'team'])->whereDoesntHave('participants', $participating),
+                };
+            })
+            ->with($this->relations($viewer))
             ->withCount(['participants as accepted_participants_count' => fn ($query) => $query->where('status', 'accepted'), 'comments'])
             ->when($filters['visibility'] ?? null, fn ($query, $value) => $query->where('visibility', $value))
             ->when($filters['sport_id'] ?? null, fn ($query, $value) => $query->where('sport_id', $value))
@@ -47,21 +65,21 @@ class ChallengeController extends Controller
                 };
             })
             ->orderByRaw("CASE WHEN status = 'published' AND starts_on <= ? AND ends_on >= ? THEN 0 WHEN starts_on > ? THEN 1 ELSE 2 END", [today(), today(), today()])
-            ->orderBy('starts_on')
-            ->limit(100)
-            ->get()
-            ->map(fn (Challenge $challenge) => $this->challengeData($challenge, $request->user()));
+            ->when(($filters['section'] ?? null) === 'mine',
+                fn (Builder $query) => $query->reorder()->orderByDesc('id'),
+                fn (Builder $query) => $query->orderBy('starts_on')->orderByDesc('id'))
+            ->simplePaginate($pageSize);
 
         return response()->json([
-            'data' => $challenges,
-            'meta' => $this->catalogs($request->user()),
+            'data' => $page->getCollection()->map(fn (Challenge $challenge) => $this->challengeData($challenge, $viewer)),
+            'meta' => $this->catalogs($viewer) + ['page' => $page->currentPage(), 'has_more' => $page->hasMorePages()],
         ]);
     }
 
     public function show(Request $request, Challenge $challenge)
     {
         $this->assertVisible($challenge, $request->user());
-        $challenge->load($this->relations())->loadCount([
+        $challenge->load($this->relations($request->user()))->loadCount([
             'participants as accepted_participants_count' => fn ($query) => $query->where('status', 'accepted'),
             'comments',
         ]);
@@ -82,7 +100,7 @@ class ChallengeController extends Controller
         }
 
         $newInvitees = collect();
-        $challenge = DB::transaction(function () use ($data, $user, $recipients, &$newInvitees) {
+        $challenge = IdempotentCreation::run($request, function () use ($data, $user, $recipients, &$newInvitees) {
             $challenge = Challenge::create([
                 ...collect($data)->except('invitee_ids')->all(),
                 'creator_id' => $user->id,
@@ -106,21 +124,24 @@ class ChallengeController extends Controller
             }
 
             return $challenge;
-        });
+        }, fn (int $id) => Challenge::query()->where('creator_id', $user->id)->visibleTo($user)->findOrFail($id));
 
-        if ($data['status'] === 'published') {
+        if ($challenge->wasRecentlyCreated && $data['status'] === 'published') {
             $this->notifyInvitees($challenge, $user, $newInvitees);
         }
 
-        $challenge->load($this->relations())->loadCount('comments');
+        $challenge->load($this->relations($user))->loadCount('comments');
 
-        return response()->json(['data' => $this->challengeData($challenge, $user, true)], 201);
+        $headers = $challenge->wasRecentlyCreated ? [] : ['X-Idempotent-Replay' => 'true'];
+
+        return response()->json(['data' => $this->challengeData($challenge, $user, true)], 201, $headers);
     }
 
     public function update(Request $request, Challenge $challenge)
     {
         abort_unless($this->canEdit($request->user(), $challenge), 403);
 
+        $request->validate(['edit_version' => ['sometimes', 'string', 'size:64']]);
         $data = $this->validatedChallengeData($request);
         $this->authorizeCreationScope($request->user(), $data);
         $invitees = User::query()->whereIn('id', $data['invitee_ids'] ?? [])->get();
@@ -130,7 +151,15 @@ class ChallengeController extends Controller
         }
 
         $newInvitees = collect();
-        DB::transaction(function () use ($challenge, $data, $request, $recipients, &$newInvitees) {
+        $challenge = DB::transaction(function () use ($challenge, $data, $request, $recipients, &$newInvitees) {
+            $challenge = Challenge::query()->lockForUpdate()->findOrFail($challenge->id);
+            abort_unless($this->canEdit($request->user(), $challenge), 403);
+            abort_if($this->isClosed($challenge), 422, __('challenges.errors.not_active'));
+            if ($request->has('edit_version')) {
+                abort_unless(hash_equals($this->editVersion($challenge), $request->input('edit_version')),
+                    409, __('challenges.errors.changed'));
+            }
+
             $challenge->update([
                 ...collect($data)->except('invitee_ids')->all(),
                 'club_id' => $data['visibility'] === 'club' ? $data['club_id'] : null,
@@ -149,13 +178,15 @@ class ChallengeController extends Controller
                     ->where('status', 'pending')
                     ->delete();
             }
+
+            return $challenge;
         });
 
         if ($data['status'] === 'published') {
             $this->notifyInvitees($challenge, $request->user(), $newInvitees);
         }
 
-        $challenge->load($this->relations())->loadCount('comments');
+        $challenge->load($this->relations($request->user()))->loadCount('comments');
 
         return response()->json(['data' => $this->challengeData($challenge, $request->user(), true)]);
     }
@@ -178,7 +209,7 @@ class ChallengeController extends Controller
             'club_id' => ['nullable', 'required_if:visibility,club', 'integer', 'exists:clubs,id'],
             'team_id' => ['nullable', 'required_if:visibility,team', 'integer', 'exists:teams,id'],
             'metric' => ['required', Rule::in(Challenge::METRICS)],
-            'target_value' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'target_value' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999999'],
             'unit' => ['nullable', 'string', 'max:24'],
             'frequency' => ['required', Rule::in(Challenge::FREQUENCIES)],
             'checkin_slots' => ['nullable', 'array', 'min:1', 'max:4'],
@@ -214,7 +245,8 @@ class ChallengeController extends Controller
 
         if ($data['visibility'] === 'club' && ! empty($data['club_id'])) {
             $clubMembers = User::query()
-                ->whereHas('clubs', fn (Builder $query) => $query->whereKey((int) $data['club_id']))
+                ->whereHas('clubs', fn (Builder $query) => $query->whereKey((int) $data['club_id'])
+                    ->where('club_user.membership_status', 'active'))
                 ->get(['id', 'name', 'email', 'language', 'notification_channels', 'notification_quiet_time']);
             $recipients = $recipients->merge($clubMembers);
         }
@@ -264,47 +296,47 @@ class ChallengeController extends Controller
 
     public function join(Request $request, Challenge $challenge)
     {
-        $this->assertVisible($challenge, $request->user());
-        abort_if($challenge->status !== 'published' || $challenge->ends_on->isBefore(today()), 422, __('challenges.errors.not_joinable'));
-        abort_if($challenge->visibility === 'invite_only', 403, __('challenges.errors.invitation_required'));
-
-        $previousStatus = $challenge->participants()->where('user_id', $request->user()->id)->value('status');
-        $participant = $challenge->participants()->updateOrCreate(
-            ['user_id' => $request->user()->id],
-            ['status' => 'accepted', 'responded_at' => now(), 'joined_at' => now()],
-        );
-
-        if ($previousStatus !== 'accepted' && (int) $challenge->creator_id !== (int) $request->user()->id) {
-            AppNotification::sendLocalized(
-                $challenge->creator_id,
-                'challenge.response',
-                'challenges.notifications.accepted_title',
-                'challenges.notifications.accepted_body',
-                ['user' => $request->user()->name, 'challenge' => $challenge->title],
-                ['url' => route('auth.challenges.index'), 'deep_link' => 'airmius://challenges/'.$challenge->id, 'challenge_id' => $challenge->id],
-            );
-        }
-
-        return response()->json(['data' => $this->participantData($participant->load('user'))]);
+        return $this->changeParticipation($request, $challenge, 'accepted', true);
     }
 
     public function respond(Request $request, Challenge $challenge)
     {
         $data = $request->validate(['status' => ['required', Rule::in(['accepted', 'declined'])]]);
-        $participant = $challenge->participants()->where('user_id', $request->user()->id)->firstOrFail();
-        $leaving = $participant->status === 'accepted' && $data['status'] === 'declined';
-        $participant->update([
-            'status' => $data['status'],
-            'responded_at' => now(),
-            'joined_at' => $data['status'] === 'accepted' ? now() : null,
-        ]);
 
-        if (!$leaving && (int) $challenge->creator_id !== (int) $request->user()->id) {
+        return $this->changeParticipation($request, $challenge, $data['status'], false);
+    }
+
+    private function changeParticipation(Request $request, Challenge $challenge, string $status, bool $joining)
+    {
+        $user = $request->user();
+        [$participant, $notify] = DB::transaction(function () use ($challenge, $user, $status, $joining) {
+            $locked = Challenge::query()->lockForUpdate()->findOrFail($challenge->id);
+            $this->assertVisible($locked, $user);
+            abort_if($locked->status !== 'published' || $locked->ends_on->isBefore(today()), 422, __('challenges.errors.not_joinable'));
+            abort_if($joining && $locked->visibility === 'invite_only', 403, __('challenges.errors.invitation_required'));
+
+            $query = $locked->participants()->where('user_id', $user->id);
+            $participant = $joining ? $query->firstOrNew(['user_id' => $user->id]) : $query->firstOrFail();
+            if ($participant->status === $status) {
+                return [$participant, false];
+            }
+
+            $leaving = $participant->status === 'accepted' && $status === 'declined';
+            $participant->fill([
+                'status' => $status,
+                'responded_at' => now(),
+                'joined_at' => $status === 'accepted' ? now() : null,
+            ])->save();
+
+            return [$participant, ! $leaving];
+        });
+
+        if ($notify && (int) $challenge->creator_id !== (int) $user->id) {
             AppNotification::sendLocalized(
                 $challenge->creator_id,
                 'challenge.response',
-                $data['status'] === 'accepted' ? 'challenges.notifications.accepted_title' : 'challenges.notifications.declined_title',
-                $data['status'] === 'accepted' ? 'challenges.notifications.accepted_body' : 'challenges.notifications.declined_body',
+                $status === 'accepted' ? 'challenges.notifications.accepted_title' : 'challenges.notifications.declined_title',
+                $status === 'accepted' ? 'challenges.notifications.accepted_body' : 'challenges.notifications.declined_body',
                 ['user' => $request->user()->name, 'challenge' => $challenge->title],
                 ['url' => route('auth.challenges.index'), 'deep_link' => 'airmius://challenges/'.$challenge->id, 'challenge_id' => $challenge->id],
             );
@@ -315,57 +347,68 @@ class ChallengeController extends Controller
 
     public function checkin(Request $request, Challenge $challenge, string $date)
     {
-        $participant = $challenge->participants()->where('user_id', $request->user()->id)->where('status', 'accepted')->first();
-        abort_unless($participant, 403, __('challenges.errors.participant_required'));
-        abort_if($challenge->status !== 'published', 422, __('challenges.errors.not_active'));
-        abort_if($challenge->verification === 'automatic', 422, __('challenges.errors.automatic_only'));
+        // Serialize corrections with the invitation, editing and cancellation paths.
+        return DB::transaction(function () use ($request, $challenge, $date) {
+            $challenge = Challenge::query()->lockForUpdate()->findOrFail($challenge->id);
+            $this->assertVisible($challenge, $request->user());
+            $participant = $challenge->participants()->where('user_id', $request->user()->id)->where('status', 'accepted')->first();
+            abort_unless($participant, 403, __('challenges.errors.participant_required'));
+            abort_if($challenge->status !== 'published' || $challenge->ends_on->isBefore(today()), 422, __('challenges.errors.not_active'));
+            abort_if($challenge->verification === 'automatic', 422, __('challenges.errors.automatic_only'));
 
-        try {
-            $checkinDate = CarbonImmutable::createFromFormat('Y-m-d', $date)->startOfDay();
-        } catch (\Throwable) {
-            throw ValidationException::withMessages(['date' => __('challenges.errors.invalid_date')]);
-        }
-        if ($checkinDate->format('Y-m-d') !== $date || $checkinDate->isBefore($challenge->starts_on) || $checkinDate->isAfter($challenge->ends_on) || $checkinDate->isAfter(today())) {
-            throw ValidationException::withMessages(['date' => __('challenges.errors.invalid_date')]);
-        }
-        $checkinDate = $this->periodDate($challenge, $checkinDate);
-        $data = $request->validate([
-            'slot' => ['nullable', 'string', Rule::in($challenge->checkinSlots())],
-            'completed' => ['sometimes', 'boolean'],
-            'value' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
-            'note' => ['nullable', 'string', 'max:1000'],
-        ]);
-        if (! isset($data['slot']) && $challenge->checkinSlots() !== ['anytime']) {
-            throw ValidationException::withMessages(['slot' => __('validation.required', ['attribute' => 'slot'])]);
-        }
-        $completed = (bool) ($data['completed'] ?? true);
-        if (array_key_exists('value', $data) && $data['value'] !== null) {
-            $completed = (float) $data['value'] >= (float) $challenge->target_value;
-        }
+            try {
+                $checkinDate = CarbonImmutable::createFromFormat('Y-m-d', $date)->startOfDay();
+            } catch (\Throwable) {
+                throw ValidationException::withMessages(['date' => __('challenges.errors.invalid_date')]);
+            }
+            if ($checkinDate->format('Y-m-d') !== $date || $checkinDate->isBefore($challenge->starts_on) || $checkinDate->isAfter($challenge->ends_on) || $checkinDate->isAfter(today())) {
+                throw ValidationException::withMessages(['date' => __('challenges.errors.invalid_date')]);
+            }
+            $checkinDate = $this->periodDate($challenge, $checkinDate);
+            $data = $request->validate([
+                'slot' => ['nullable', 'string', Rule::in($challenge->checkinSlots())],
+                'completed' => ['sometimes', 'boolean'],
+                'value' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
+                'note' => ['nullable', 'string', 'max:1000'],
+            ]);
+            if (! isset($data['slot']) && $challenge->checkinSlots() !== ['anytime']) {
+                throw ValidationException::withMessages(['slot' => __('validation.required', ['attribute' => 'slot'])]);
+            }
+            $completed = (bool) ($data['completed'] ?? true);
+            if (array_key_exists('value', $data) && $data['value'] !== null) {
+                $completed = (float) $data['value'] >= (float) $challenge->target_value;
+            }
 
-        $slot = $data['slot'] ?? 'anytime';
-        $checkin = $challenge->checkins()
-            ->whereDate('checkin_date', $checkinDate->toDateString())
-            ->updateOrCreate(
-                ['user_id' => $request->user()->id, 'slot' => $slot],
-                [
-                    'checkin_date' => $checkinDate->toDateString(),
-                    'value' => $data['value'] ?? null,
-                    'completed' => $completed,
-                    'source' => 'manual',
-                    ...array_intersect_key($data, ['note' => true]),
-                ],
-            );
+            $slot = $data['slot'] ?? 'anytime';
+            $checkin = $challenge->checkins()
+                ->whereDate('checkin_date', $checkinDate->toDateString())
+                ->updateOrCreate(
+                    ['user_id' => $request->user()->id, 'slot' => $slot],
+                    [
+                        'checkin_date' => $checkinDate->toDateString(),
+                        'value' => $data['value'] ?? null,
+                        'completed' => $completed,
+                        'source' => 'manual',
+                        ...array_intersect_key($data, ['note' => true]),
+                    ],
+                );
 
-        return response()->json(['data' => $this->checkinData($checkin)]);
+            return response()->json(['data' => $this->checkinData($checkin)]);
+        });
     }
 
     public function comments(Request $request, Challenge $challenge)
     {
         $this->assertVisible($challenge, $request->user());
-        $comments = $challenge->comments()->with('user:id,name,profile_photo_path')->oldest()->limit(200)->get();
+        $comments = $this->recentComments($challenge);
 
         return response()->json(['data' => $comments->map(fn ($comment) => $this->commentData($comment))]);
+    }
+
+    private function recentComments(Challenge $challenge): Collection
+    {
+        return $challenge->comments()->with('user:id,name,profile_photo_path')
+            ->latest('id')->limit(200)->get()->reverse()->values();
     }
 
     public function comment(Request $request, Challenge $challenge)
@@ -373,10 +416,26 @@ class ChallengeController extends Controller
         $this->assertVisible($challenge, $request->user());
         abort_unless($challenge->participants()->where('user_id', $request->user()->id)->where('status', 'accepted')->exists(), 403, __('challenges.errors.participant_required'));
         $data = $request->validate(['content' => ['required', 'string', 'max:1500']]);
-        $comment = $challenge->comments()->create(['user_id' => $request->user()->id, 'content' => $data['content']]);
+        $author = $request->user()->id;
+        $comment = IdempotentCreation::run(
+            $request,
+            fn () => $challenge->comments()->create(['user_id' => $author, 'content' => $data['content']]),
+            fn (int $id) => $challenge->comments()->where('user_id', $author)->findOrFail($id),
+        );
         $comment->load('user:id,name,profile_photo_path');
+        if (! $comment->wasRecentlyCreated) {
+            return response()->json(['data' => $this->commentData($comment)], 201, ['X-Idempotent-Replay' => 'true']);
+        }
 
-        $challenge->participants()->where('status', 'accepted')->where('user_id', '!=', $request->user()->id)->pluck('user_id')
+        $recipients = $challenge->participants()->where('status', 'accepted')->where('user_id', '!=', $request->user()->id);
+        if (in_array($challenge->visibility, ['club', 'team'], true)) {
+            $members = $challenge->visibility === 'club'
+                ? $challenge->club->users()->wherePivot('membership_status', 'active')
+                : $challenge->team->users();
+            $recipients->where(fn (Builder $query) => $query->where('user_id', $challenge->creator_id)
+                ->orWhereIn('user_id', $members->select('users.id')->getQuery()));
+        }
+        $recipients->pluck('user_id')
             ->each(fn ($recipient) => AppNotification::sendLocalized(
                 $recipient,
                 'challenge.comment',
@@ -391,19 +450,37 @@ class ChallengeController extends Controller
 
     public function cancel(Request $request, Challenge $challenge)
     {
-        abort_unless($this->canCancel($request->user(), $challenge), 403);
-        $challenge->update(['status' => 'cancelled']);
+        DB::transaction(function () use ($request, $challenge) {
+            $current = Challenge::query()->lockForUpdate()->findOrFail($challenge->id);
+            abort_unless($this->canCancel($request->user(), $current), 403);
+            if ($current->status === 'cancelled') {
+                return;
+            }
+            abort_if($current->status !== 'published' || $this->isClosed($current), 422, __('challenges.errors.not_active'));
+            $current->update(['status' => 'cancelled']);
+        });
 
         return response()->json(['data' => ['id' => $challenge->id, 'status' => 'cancelled']]);
     }
 
-    private function relations(): array
+    private function relations(User $viewer): array
     {
         return [
             'creator:id,name,profile_photo_path', 'sport:id,name,slug', 'club:id,name', 'team:id,name,club_id',
             'participants.user:id,name,profile_photo_path',
-            'checkins' => fn ($query) => $query->orderBy('checkin_date'),
+            'checkins' => fn ($query) => $query->where('user_id', $viewer->id)->orderBy('checkin_date'),
         ];
+    }
+
+    // Include pending invitations, but not unrelated progress or comments. A timestamp
+    // alone misses two edits made during the same second.
+    private function editVersion(Challenge $challenge): string
+    {
+        return hash('sha256', json_encode([
+            $challenge->id,
+            $challenge->only($challenge->getFillable()),
+            $challenge->participants->where('status', 'pending')->pluck('user_id')->sort()->values(),
+        ], JSON_THROW_ON_ERROR));
     }
 
     private function challengeData(Challenge $challenge, User $viewer, bool $includeComments = false): array
@@ -420,8 +497,14 @@ class ChallengeController extends Controller
             $challenge->ends_on->isBefore(today()) => 'finished',
             default => 'active',
         };
+        $editor = $this->canEdit($viewer, $challenge);
+        $canEdit = $editor && ! $this->isClosed($challenge);
+        // Pending invitations and declined responses are private to the editor and recipient.
+        $participants = $challenge->participants->filter(fn ($person) => $editor
+            || $person->status === 'accepted' || (int) $person->user_id === (int) $viewer->id);
         $payload = [
             'id' => $challenge->id,
+            ...($canEdit ? ['edit_version' => $this->editVersion($challenge)] : []),
             'title' => $challenge->title,
             'description' => $challenge->description,
             'visibility' => $challenge->visibility,
@@ -439,24 +522,24 @@ class ChallengeController extends Controller
             'sport' => $challenge->sport,
             'club' => $challenge->club,
             'team' => $challenge->team,
-            'participants' => $challenge->participants->map(fn ($participant) => $this->participantData($participant))->values(),
+            'participants' => $participants->map(fn ($participant) => $this->participantData($participant))->values(),
             'participants_count' => (int) ($challenge->accepted_participants_count ?? $challenge->participants->where('status', 'accepted')->count()),
             'comments_count' => (int) ($challenge->comments_count ?? 0),
             'my_participation' => $mine ? $this->participantData($mine) : null,
             'my_checkins' => $myCheckins->map(fn ($checkin) => $this->checkinData($checkin))->values(),
             'checkin_today' => today()->toDateString(),
-            'week_start' => today()->startOfWeek()->dayOfWeekIso,
+            'week_start' => CarbonImmutable::MONDAY,
             'progress' => ['completed' => $completed, 'total' => $periods, 'percentage' => $periods > 0 ? min(100, (int) round($completed / $periods * 100)) : 0],
             'can_join' => (! $mine || $mine->status === 'declined') && $challenge->visibility !== 'invite_only' && $challenge->status === 'published' && ! $challenge->ends_on->isBefore(today()),
             'can_checkin' => $mine?->status === 'accepted' && $state === 'active' && $challenge->verification !== 'automatic',
             'can_comment' => $mine?->status === 'accepted',
-            'can_cancel' => $this->canCancel($viewer, $challenge),
-            'can_edit' => $this->canEdit($viewer, $challenge),
-            'can_delete' => $this->canDelete($viewer, $challenge),
-            'can_publish' => $this->canEdit($viewer, $challenge) && $challenge->status === 'draft',
+            'can_cancel' => in_array($state, ['active', 'upcoming'], true) && $this->canCancel($viewer, $challenge),
+            'can_edit' => $canEdit,
+            'can_delete' => $editor,
+            'can_publish' => $canEdit && $challenge->status === 'draft',
         ];
         if ($includeComments) {
-            $payload['comments'] = $challenge->comments()->with('user:id,name,profile_photo_path')->oldest()->limit(200)->get()->map(fn ($comment) => $this->commentData($comment));
+            $payload['comments'] = $this->recentComments($challenge)->map(fn ($comment) => $this->commentData($comment));
         }
 
         return $payload;
@@ -515,7 +598,7 @@ class ChallengeController extends Controller
     {
         abort_if($creator->hasBlocked($invitee) || $creator->isBlockedBy($invitee), 422, __('challenges.errors.invitee_forbidden'));
         if ($data['visibility'] === 'club') {
-            abort_unless($invitee->clubs()->whereKey((int) $data['club_id'])->exists(), 422, __('challenges.errors.invitee_forbidden'));
+            abort_unless($invitee->clubs()->whereKey((int) $data['club_id'])->wherePivot('membership_status', 'active')->exists(), 422, __('challenges.errors.invitee_forbidden'));
         }
         if ($data['visibility'] === 'team') {
             abort_unless($invitee->teams()->whereKey((int) $data['team_id'])->exists(), 422, __('challenges.errors.invitee_forbidden'));
@@ -657,7 +740,7 @@ class ChallengeController extends Controller
             return CarbonImmutable::parse($challenge->starts_on);
         }
         if ($challenge->frequency === 'weekly') {
-            $week = $date->startOfWeek();
+            $week = $date->startOfWeek(CarbonImmutable::MONDAY);
 
             return $week->isBefore($challenge->starts_on) ? CarbonImmutable::parse($challenge->starts_on) : $week;
         }
@@ -665,18 +748,31 @@ class ChallengeController extends Controller
         return $date;
     }
 
+    private function isClosed(Challenge $challenge): bool
+    {
+        return $challenge->status === 'cancelled'
+            || ($challenge->status === 'published' && $challenge->ends_on->isBefore(today()));
+    }
+
     private function periodCount(Challenge $challenge): int
     {
-        $last = CarbonImmutable::parse($challenge->ends_on)->min(today());
-        if ($last->isBefore($challenge->starts_on)) {
+        $first = CarbonImmutable::instance($challenge->starts_on);
+        $last = CarbonImmutable::instance($challenge->ends_on)->min(today());
+        // Cancellation is terminal. Do not keep adding missed days to a frozen result.
+        if ($challenge->status === 'cancelled' && $challenge->updated_at) {
+            $last = $last->min($challenge->updated_at->copy()->startOfDay());
+        }
+        if ($last->isBefore($first)) {
             return 0;
         }
-        $days = CarbonImmutable::parse($challenge->starts_on)->diffInDays($last) + 1;
+        if ($challenge->frequency === 'weekly') {
+            // The first partial week and each following Monday are separate periods.
+            $firstWeek = $first->startOfWeek(CarbonImmutable::MONDAY);
+            $lastWeek = $last->startOfWeek(CarbonImmutable::MONDAY);
 
-        return match ($challenge->frequency) {
-            'once' => 1,
-            'weekly' => (int) ceil($days / 7),
-            default => $days,
-        };
+            return 1 + (int) $firstWeek->diffInWeeks($lastWeek);
+        }
+
+        return $challenge->frequency === 'once' ? 1 : (int) $first->diffInDays($last) + 1;
     }
 }

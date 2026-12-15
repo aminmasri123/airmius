@@ -440,7 +440,9 @@ class TeamDailyLifeService
     private function primaryAction(array $tasks, Team $team, ?Event $nextEvent): array
     {
         $task = $tasks[0] ?? $this->task('team_routine_stable', 'low', 'team', 0, null);
-        $eventHref = $nextEvent ? route('auth.events.show', $nextEvent) : route('auth.events.index');
+        // Private team events are scoped by team_id and can have no club_id.
+        $calendar = route('auth.events.index', ['team_id' => $team->id]);
+        $eventHref = $nextEvent ? route('auth.events.show', $nextEvent) : $calendar;
         $routes = [
             'confirm_attendance' => [$eventHref, 'las la-calendar-check', '/api/v1/events/{event}/participation'],
             'remind_missing_responses' => [$eventHref, 'las la-bell', '/api/v1/events/{event}'],
@@ -449,8 +451,8 @@ class TeamDailyLifeService
             'collect_open_fees' => [route('auth.teams.show', $team).'#team-cash-box', 'las la-coins', '/api/v1/teams/{team}/penalties'],
             'review_own_fee' => [route('auth.teams.show', $team).'#team-cash-box', 'las la-receipt', '/api/v1/teams/{team}/penalties'],
             'complete_parent_links' => [route('auth.teams.show', $team).'#team-members', 'las la-user-shield', '/api/v1/teams/{team}'],
-            'extend_season_calendar' => [route('auth.events.index'), 'las la-calendar-plus', '/api/v1/events'],
-            'team_routine_stable' => [route('auth.teams.show', $team), 'las la-check-circle', '/api/v1/teams/{team}/daily-life'],
+            'extend_season_calendar' => [$calendar, 'las la-calendar-plus', '/api/v1/events'],
+            'team_routine_stable' => [route('auth.teams.index', ['club_id' => $team->club_id]), 'las la-check-circle', '/api/v1/teams/{team}/daily-life'],
         ];
         [$href, $icon, $apiTarget] = $routes[$task['key']] ?? $routes['team_routine_stable'];
 

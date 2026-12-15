@@ -1,4 +1,5 @@
 <script setup>
+import { computed, ref } from 'vue'
 import SavedRouteActions from '@/Components/SportMap/SavedRouteActions.vue'
 import AppLayout from "@/Components/Auth/Layouts/AppLayout.vue"
 import { useSportMapWorkspace } from "@/composables/useSportMapWorkspace"
@@ -108,6 +109,7 @@ const {
     trackingError,
     trackingFullscreen,
     trackingLastAccuracyLabel,
+    trackingGap,
     trackingLiveStatusLabel,
     trackingMobileMetrics,
     trackingPoints,
@@ -155,7 +157,7 @@ const {
     mapBoundsPoints,
     bounds,
     routePolyline,
-    trackPolyline,
+    trackPolylines,
     routePlaybackPath,
     routePlaybackTotalDistance,
     activeRouteSportType,
@@ -276,6 +278,20 @@ const tx = (key, fallback, values = {}) => {
     return translated === key ? fallback : translated
 }
 
+const placeSearch = ref('')
+const savedPlaces = computed(() => {
+    const query = placeSearch.value.trim().toLocaleLowerCase()
+    return query ? props.places.filter(place => [
+        place.name, place.location?.address, place.location?.city, place.location?.postal_code, ...(place.sport_types || []),
+    ].some(value => String(value ?? '').toLocaleLowerCase().includes(query))) : props.places
+})
+const placeLabels = computed(() => ({
+    de: { search: 'Gespeicherte Sportplätze suchen', details: 'Details', empty: 'Keine passenden Sportplätze' },
+    en: { search: 'Search saved sports places', details: 'Details', empty: 'No matching places' },
+    fr: { search: 'Rechercher des lieux sportifs enregistrés', details: 'Détails', empty: 'Aucun lieu correspondant' },
+    ar: { search: 'البحث في الأماكن الرياضية المحفوظة', details: 'التفاصيل', empty: 'لا توجد أماكن مطابقة' },
+})[locale.value] || { search: 'Search places', details: 'Details', empty: 'No matching places' })
+
 const generatorLabel = (option) => option?.labelKey ? tx(option.labelKey, option.label || option.key) : (option?.label || option?.key || '')
 const generatorDescription = (option) => option?.descriptionKey ? tx(option.descriptionKey, option.description || '') : (option?.description || '')
 </script>
@@ -291,6 +307,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                 <div class="min-w-0">
                     <p class="text-[11px] font-black uppercase tracking-[0.2em] text-readable-accent">{{ tx('auto.Airmius Track', 'Airmius Track') }}</p>
                     <h2 class="truncate text-xl font-black text-primary">{{ tx('auto.Live-Tracking', 'Live-Tracking') }}</h2>
+                    <p v-if="trackingGap" role="status" class="text-xs text-primary">{{ trackingGap }}</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <span
@@ -362,7 +379,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
 
                         <div class="grid gap-3">
                             <button
-                                v-if="!isTracking"
+                                v-if="!isTracking && !(trackingError && trackingPoints.length)"
                                 type="button"
                                 class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full bg-buttonPrimary px-5 text-base font-black text-buttonTextPrimary shadow-lg"
                                 @click="startTracking"
@@ -371,7 +388,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 {{ trackingPoints.length ? 'Weiter' : 'Starten' }}
                             </button>
                             <button
-                                v-else
+                                v-else-if="isTracking"
                                 type="button"
                                 class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 text-base font-black text-readable-amber"
                                 @click="stopTracking"
@@ -447,7 +464,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             <svg class="absolute inset-0 z-20 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
                                 <polyline v-if="routePolyline" :points="routePolyline" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
                                 <polyline v-if="routePolyline" :points="routePolyline" fill="none" stroke="rgb(59,130,246)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
-                                <polyline v-if="trackPolyline" :points="trackPolyline" fill="none" stroke="rgb(34,197,94)" stroke-width="1.1" stroke-dasharray="2 1" stroke-linecap="round" stroke-linejoin="round" />
+                                <polyline v-for="(line, index) in trackPolylines" :key="`track-${index}`" :points="line" fill="none" stroke="rgb(34,197,94)" stroke-width="1.1" stroke-dasharray="2 1" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                             <div
                                 v-if="currentLocationPoint"
@@ -799,8 +816,9 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 stroke-linejoin="round"
                             />
                             <polyline
-                                v-if="trackPolyline"
-                                :points="trackPolyline"
+                                v-for="(line, index) in trackPolylines"
+                                :key="`track-${index}`"
+                                :points="line"
                                 fill="none"
                                 stroke="rgb(34,197,94)"
                                 stroke-width="1.1"
@@ -1488,6 +1506,11 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
 
                 <div v-else-if="activeTab === 'tracks'" class="grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,0.95fr),minmax(0,1.05fr)]">
                     <div class="space-y-4">
+                        <p v-if="trackingGap" role="status" class="rounded-xl bg-card px-3 py-2 text-sm text-primary">{{ trackingGap }}</p>
+                        <p v-if="trackingError" role="alert" class="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-semibold text-readable-red">
+                            {{ trackingError }}
+                            <span v-if="trackingPoints.length">{{ $t('sport_map.interrupted_track') }}</span>
+                        </p>
                         <div v-if="false" class="fixed inset-0 z-[9999] flex flex-col bg-[#07101c] px-4 py-5 text-primary sm:hidden">
                             <div class="flex items-center justify-between gap-3">
                                 <div>
@@ -1524,11 +1547,11 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                             <p class="mt-4 text-lg font-black text-secondary">{{ trackingElapsedLabel }}</p>
                                         </div>
                                         <div class="grid gap-3">
-                                            <button v-if="!isTracking" type="button" class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full bg-buttonPrimary px-5 text-base font-black text-buttonTextPrimary shadow-lg" @click="startTracking">
+                                            <button v-if="!isTracking && !(trackingError && trackingPoints.length)" type="button" class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full bg-buttonPrimary px-5 text-base font-black text-buttonTextPrimary shadow-lg" @click="startTracking">
                                                 <i class="las la-play text-2xl"></i>
                                                 {{ trackingPoints.length ? 'Weiter' : 'Starten' }}
                                             </button>
-                                            <button v-else type="button" class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 text-base font-black text-readable-amber" @click="stopTracking">
+                                            <button v-else-if="isTracking" type="button" class="inline-flex min-h-16 w-full items-center justify-center gap-3 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 text-base font-black text-readable-amber" @click="stopTracking">
                                                 <i class="las la-pause text-2xl"></i>
                                                 Pause
                                             </button>
@@ -1561,7 +1584,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                             <svg class="absolute inset-0 z-20 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
                                                 <polyline v-if="routePolyline" :points="routePolyline" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
                                                 <polyline v-if="routePolyline" :points="routePolyline" fill="none" stroke="rgb(59,130,246)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
-                                                <polyline v-if="trackPolyline" :points="trackPolyline" fill="none" stroke="rgb(34,197,94)" stroke-width="1.1" stroke-dasharray="2 1" stroke-linecap="round" stroke-linejoin="round" />
+                                                <polyline v-for="(line, index) in trackPolylines" :key="`track-${index}`" :points="line" fill="none" stroke="rgb(34,197,94)" stroke-width="1.1" stroke-dasharray="2 1" stroke-linecap="round" stroke-linejoin="round" />
                                             </svg>
                                             <button type="button" class="absolute left-4 top-4 z-[80] inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/95 text-readable-blue shadow-lg" aria-label="Mein Standort anzeigen" @click.stop.prevent="showCurrentLocationOnMap">
                                                 <i class="las la-location-arrow text-xl"></i>
@@ -1657,11 +1680,11 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                     </div>
                                     </div>
                                     <div class="mt-5 grid gap-2" :class="trackingPoints.length ? 'grid-cols-2' : 'grid-cols-1'">
-                                        <button v-if="!isTracking" type="button" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-buttonPrimary px-4 py-3 text-sm font-black text-buttonTextPrimary shadow-sm" @click="startTrackingFromMobile">
+                                        <button v-if="!isTracking && !(trackingError && trackingPoints.length)" type="button" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-buttonPrimary px-4 py-3 text-sm font-black text-buttonTextPrimary shadow-sm" @click="startTrackingFromMobile">
                                             <i class="las la-play text-xl"></i>
                                             {{ trackingPoints.length ? tx('auto.Weiter', 'Weiter') : tx('auto.Starten', 'Starten') }}
                                         </button>
-                                        <button v-else type="button" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-black text-readable-amber" @click="stopTracking">
+                                        <button v-else-if="isTracking" type="button" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-black text-readable-amber" @click="stopTracking">
                                             <i class="las la-pause text-xl"></i>
                                             {{ tx('auto.Pause', 'Pause') }}
                                         </button>
@@ -1723,7 +1746,7 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                         <svg class="absolute inset-0 z-20 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
                                             <polyline v-if="routePolyline" :points="routePolyline" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
                                             <polyline v-if="routePolyline" :points="routePolyline" fill="none" stroke="rgb(59,130,246)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
-                                            <polyline v-if="trackPolyline" :points="trackPolyline" fill="none" stroke="rgb(34,197,94)" stroke-width="1.1" stroke-dasharray="2 1" stroke-linecap="round" stroke-linejoin="round" />
+                                            <polyline v-for="(line, index) in trackPolylines" :key="`track-${index}`" :points="line" fill="none" stroke="rgb(34,197,94)" stroke-width="1.1" stroke-dasharray="2 1" stroke-linecap="round" stroke-linejoin="round" />
                                         </svg>
                                         <div
                                             v-if="currentLocationPoint"
@@ -1811,16 +1834,13 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                 </div>
                             </div>
 
-                            <p v-if="trackingError" class="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm font-semibold text-readable-red">
-                                {{ trackingError }}
-                            </p>
 
                             <div class="mt-4 hidden gap-2 lg:grid" :class="trackingPoints.length ? 'grid-cols-2' : 'grid-cols-1'">
-                                <button v-if="!isTracking" type="button" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-buttonPrimary px-4 py-3 text-sm font-bold text-buttonTextPrimary shadow-sm" @click="startTracking">
+                                <button v-if="!isTracking && !(trackingError && trackingPoints.length)" type="button" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-buttonPrimary px-4 py-3 text-sm font-bold text-buttonTextPrimary shadow-sm" @click="startTracking">
                                     <i class="las la-play text-lg"></i>
                                     {{ trackingPoints.length ? tx('sport_map_ui.continue_tracking', 'Weiter tracken') : tx('sport_map_ui.start_tracking', 'Tracking starten') }}
                                 </button>
-                                <button v-else type="button" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-readable-amber" @click="stopTracking">
+                                <button v-else-if="isTracking" type="button" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-readable-amber" @click="stopTracking">
                                     <i class="las la-pause text-lg"></i>
                                     {{ tx('auto.Pause', 'Pause') }}
                                 </button>
@@ -1968,11 +1988,11 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                             </label>
                             <label class="space-y-1">
                                 <span class="text-xs font-semibold text-secondary">{{ $t('sport_map.form.latitude') }}</span>
-                                <input v-model="placeForm.latitude" required type="number" step="0.0000001" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm">
+                                <input v-model="placeForm.latitude" required type="number" min="-90" max="90" step="0.0000001" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm">
                             </label>
                             <label class="space-y-1">
                                 <span class="text-xs font-semibold text-secondary">{{ $t('sport_map.form.longitude') }}</span>
-                                <input v-model="placeForm.longitude" required type="number" step="0.0000001" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm">
+                                <input v-model="placeForm.longitude" required type="number" min="-180" max="180" step="0.0000001" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm">
                             </label>
                         </div>
 
@@ -1992,6 +2012,13 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                         <label class="space-y-1">
                             <span class="text-xs font-semibold text-secondary">{{ $t('sport_map.form.description') }}</span>
                             <textarea v-model="placeForm.description" rows="3" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm"></textarea>
+                        </label>
+                        <label class="block space-y-1">
+                            <span class="text-sm font-semibold">{{ $t('sport_map.form.visibility') }}</span>
+                            <select v-model="placeForm.visibility" class="min-h-11 w-full rounded-lg border border-border bg-inputBg px-3 text-sm">
+                                <option value="private">{{ $t('sport_map.visibility.private') }}</option>
+                                <option value="public">{{ $t('sport_map.visibility.public') }}</option>
+                            </select>
                         </label>
 
                         <div class="grid gap-3 sm:grid-cols-2">
@@ -2040,7 +2067,12 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                     <div>
                         <h3 class="text-lg font-bold text-primary">{{ $t('sport_map.places.saved_title') }}</h3>
                         <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                            <article v-for="place in places" :key="place.id" class="rounded-lg border border-border bg-inputBg p-4">
+                            <label class="block text-sm font-semibold sm:col-span-2">
+                                {{ placeLabels.search }}
+                                <input v-model="placeSearch" type="search" class="mt-1 min-h-11 w-full rounded-lg border border-border bg-inputBg px-3">
+                            </label>
+                            <p v-if="placeSearch && !savedPlaces.length" role="status">{{ placeLabels.empty }}</p>
+                            <article v-for="place in savedPlaces" :key="place.id" class="rounded-lg border border-border bg-inputBg p-4">
                                 <img
                                     v-if="place.gallery_images?.length"
                                     :src="place.gallery_images[0]"
@@ -2056,6 +2088,12 @@ const generatorDescription = (option) => option?.descriptionKey ? tx(option.desc
                                         <p class="mt-1 text-xs text-secondary">{{ placeTypeLabel(place.type) }} - {{ place.location?.city || $t('sport_map.places.no_city') }}</p>
                                     </div>
                                 </div>
+                                <p class="mt-2 text-sm text-secondary">{{ visibilityLabel(place.visibility) }}</p>
+                                <details class="mt-1 text-sm">
+                                    <summary class="min-h-11 cursor-pointer py-3 font-semibold">{{ placeLabels.details }}</summary>
+                                    <p class="break-words">{{ [place.location?.address, place.location?.postal_code, place.location?.city, place.location?.country_code].filter(Boolean).join(', ') }}</p>
+                                    <p v-if="place.opening_hours">{{ place.opening_hours }}</p>
+                                </details>
                                 <p v-if="place.description" class="mt-3 line-clamp-2 text-xs text-secondary">{{ place.description }}</p>
                                 <div class="mt-3 flex flex-wrap gap-2">
                                     <span v-for="sport in place.sport_types" :key="sport" class="rounded-full bg-card px-2 py-1 text-[11px] font-semibold text-secondary">{{ sport }}</span>

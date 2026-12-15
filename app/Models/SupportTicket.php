@@ -12,7 +12,11 @@ class SupportTicket extends Model
 {
     use HasFactory;
 
+    protected $hidden = ['submission_id', 'submission_hash'];
+
     protected $fillable = [
+        'submission_id',
+        'submission_hash',
         'user_id',
         'club_id',
         'club_department_id',

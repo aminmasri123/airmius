@@ -310,7 +310,10 @@ class OutfitSubscriptionController extends Controller
         $this->authorizeSubscription($request, $subscription);
 
         if ($subscription->payment_provider === 'paypal' && $subscription->payment_status === 'pending') {
-            $this->syncPayPalSubscription($subscription, $request->query('subscription_id'));
+            if (! $this->syncPayPalSubscription($subscription, $request->query('subscription_id'))) {
+                return redirect()->route('auth.outfit-subscriptions.index')
+                    ->with('error', __('subscription.responses.confirmation_failed', ['provider' => 'PayPal']));
+            }
         }
 
         return redirect()
@@ -910,28 +913,39 @@ class OutfitSubscriptionController extends Controller
         return $plan->paypal_product_id;
     }
 
-    private function syncPayPalSubscription(OutfitSubscription $subscription, ?string $subscriptionId = null): void
+    private function syncPayPalSubscription(OutfitSubscription $subscription, mixed $returnedId): bool
     {
-        $providerSubscriptionId = $subscriptionId ?: $subscription->provider_subscription_id;
-
-        if (! $providerSubscriptionId) {
-            return;
+        $providerSubscriptionId = $subscription->provider_subscription_id ?: $subscription->provider_checkout_id;
+        if (blank($providerSubscriptionId) || ($returnedId !== null && $returnedId !== $providerSubscriptionId)) {
+            return false;
         }
 
-        $response = Http::withToken($this->paypalAccessToken())
-            ->get($this->paypalBaseUrl().'/v1/billing/subscriptions/'.$providerSubscriptionId);
+        try {
+            $response = Http::withToken($this->paypalAccessToken())
+                ->get($this->paypalBaseUrl().'/v1/billing/subscriptions/'.rawurlencode($providerSubscriptionId));
+        } catch (\Illuminate\Http\Client\ConnectionException|ValidationException $exception) {
+            Log::warning('Outfit subscription confirmation unavailable', ['subscription_id' => $subscription->id, 'exception' => $exception::class]);
 
-        if ($response->ok()) {
-            $subscription->forceFill([
-                'provider_subscription_id' => $providerSubscriptionId,
-                'provider_checkout_id' => $providerSubscriptionId,
-                'payment_payload' => array_merge($subscription->payment_payload ?? [], ['paypal_subscription_sync' => $response->json()]),
-            ])->save();
+            return false;
+        }
+        if (! $response->ok() || $response->json('id') !== $providerSubscriptionId
+            || ! in_array($response->json('status'), ['ACTIVE', 'APPROVAL_PENDING'], true)) {
+            Log::warning('Outfit subscription confirmation failed', ['subscription_id' => $subscription->id, 'status' => $response->status()]);
+
+            return false;
         }
 
-        if ($response->ok() && $response->json('status') === 'ACTIVE') {
+        $subscription->forceFill([
+            'provider_subscription_id' => $providerSubscriptionId,
+            'provider_checkout_id' => $providerSubscriptionId,
+            'payment_payload' => array_merge($subscription->payment_payload ?? [], ['paypal_subscription_sync' => $response->json()]),
+        ])->save();
+
+        if ($response->json('status') === 'ACTIVE') {
             $this->activatePaidSubscription($subscription);
         }
+
+        return true;
     }
 
     private function cancelPayPalSubscription(OutfitSubscription $subscription): void
@@ -943,8 +957,7 @@ class OutfitSubscriptionController extends Controller
         } catch (Throwable $exception) {
             Log::warning('Outfit PayPal subscription cancel failed', [
                 'subscription_id' => $subscription->id,
-                'paypal_subscription_id' => $subscription->provider_subscription_id,
-                'message' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }
@@ -958,8 +971,7 @@ class OutfitSubscriptionController extends Controller
         } catch (Throwable $exception) {
             Log::warning('Outfit PayPal subscription suspend failed', [
                 'subscription_id' => $subscription->id,
-                'paypal_subscription_id' => $subscription->provider_subscription_id,
-                'message' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }
@@ -973,8 +985,7 @@ class OutfitSubscriptionController extends Controller
         } catch (Throwable $exception) {
             Log::warning('Outfit PayPal subscription activate failed', [
                 'subscription_id' => $subscription->id,
-                'paypal_subscription_id' => $subscription->provider_subscription_id,
-                'message' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }
@@ -1115,7 +1126,7 @@ class OutfitSubscriptionController extends Controller
             ->withBasicAuth(config('services.paypal.client_id'), config('services.paypal.client_secret'))
             ->post($this->paypalBaseUrl().'/v1/oauth2/token', ['grant_type' => 'client_credentials']);
 
-        if ($response->failed()) {
+        if (! $response->successful() || ! is_string($response->json('access_token')) || blank($response->json('access_token'))) {
             $this->outfitCheckoutError(__('outfit_subscription.validation.paypal_token_failed'));
         }
 

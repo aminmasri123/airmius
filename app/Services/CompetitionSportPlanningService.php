@@ -275,9 +275,9 @@ class CompetitionSportPlanningService
             foreach ($entries as $index => &$entry) {
                 $participant = $roster->get($entry['competition_roster_entry_id']);
                 $registration = $participant?->registration;
-                if (! $participant || ($registration && (int) $registration->team_id !== (int) $game->team_id)
+                if (! $participant || ($registration && ! $registration->allowsGameLineup($game->team_id))
                     || (! $registration && (! $participant->user_id || ! in_array($participant->user_id, $teamUserIds)))) {
-                    throw ValidationException::withMessages(["entries.$index.competition_roster_entry_id" => 'Participant does not belong to this team.']);
+                    throw ValidationException::withMessages(["entries.$index.competition_roster_entry_id" => 'Participant is not eligible for this team.']);
                 }
                 if ($participant->user_id && isset($usedUsers[$participant->user_id])) {
                     throw ValidationException::withMessages(["entries.$index.competition_roster_entry_id" => 'A player cannot appear twice in one lineup.']);

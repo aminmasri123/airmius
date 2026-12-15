@@ -8,11 +8,20 @@ use App\Models\User;
 use App\Models\UserSport;
 use App\Models\UserSportSkill;
 use App\Support\ClubPermissions;
+use App\Support\MinorSafety;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class SportProfileScoutService
 {
+    /** Filter individual sports after the profile-level access check. */
+    public function visibleSports(User $profileUser, ?User $viewer): Collection
+    {
+        return $profileUser->sportProfiles
+            ->filter(fn (UserSport $profile) => $this->viewerCanSeeVisibility($profile->visibility ?? 'private', $profileUser, $viewer))
+            ->values();
+    }
+
     public function sportCv(User $profileUser, ?User $viewer = null): array
     {
         $profileUser->loadMissing([
@@ -26,7 +35,8 @@ class SportProfileScoutService
         $roleLimited = $viewer ? $this->canViewRoleLimitedSportProfile($profileUser, $viewer) : false;
         $profileIsPublic = ($profileUser->profile_visibility ?? 'public') === 'public';
         $visible = $profileUser->isProfileVisibleTo($viewer) || $viewerIsOwner || $roleLimited;
-        $privacyMatrix = $this->privacyMatrix($profileUser, $viewer, $visible);
+        $sportProfiles = $visible ? $this->visibleSports($profileUser, $viewer) : collect();
+        $privacyMatrix = $this->privacyMatrix($profileUser, $viewer, $visible, $sportProfiles);
 
         if (! $visible) {
             return [
@@ -54,12 +64,11 @@ class SportProfileScoutService
             ];
         }
 
-        $sportProfiles = $profileUser->sportProfiles
-            ->filter(fn (UserSport $profile) => $this->viewerCanSeeVisibility($profile->visibility ?? 'private', $profileUser, $viewer))
-            ->values();
         $bestMetrics = $this->bestMetrics($sportProfiles);
         $performanceSections = $this->performanceSections($sportProfiles, $profileUser, $viewer);
-        $skills = $this->verifiedSkills($profileUser->sportSkills->where('is_visible', true)->values());
+        $hiddenSportIds = $profileUser->sportProfiles->pluck('sport_id')->diff($sportProfiles->pluck('sport_id'));
+        $skills = $this->verifiedSkills($profileUser->sportSkills
+            ->where('is_visible', true)->whereNotIn('sport_id', $hiddenSportIds)->values());
         $recommendationsCount = ProfileRecommendation::query()
             ->where('profile_user_id', $profileUser->id)
             ->where('status', 'approved')
@@ -154,26 +163,34 @@ class SportProfileScoutService
         $skill = trim((string) ($filters['skill'] ?? ''));
         $minScore = (int) ($filters['min_score'] ?? 0);
 
+        // Apply visibility before ranking and limiting results, also for text searches.
+        $publicSports = fn (Builder $profiles) => $profiles->where('visibility', 'public');
+        $publicSkills = fn (Builder $skills) => $skills->where('is_visible', true)
+            ->whereNotExists(fn ($sports) => $sports->selectRaw('1')->from('user_sports')
+                ->whereColumn('user_sports.user_id', 'user_sport_skills.user_id')
+                ->whereColumn('user_sports.sport_id', 'user_sport_skills.sport_id')
+                ->where(fn ($visibility) => $visibility->whereNull('visibility')->orWhere('visibility', '!=', 'public')));
+
         $users = User::query()
             ->where('profile_visibility', 'public')
             ->whereKeyNot($viewer->id)
-            ->when($query !== '', function (Builder $builder) use ($query) {
+            ->when($query !== '', function (Builder $builder) use ($query, $publicSports, $publicSkills) {
                 $like = '%'.$query.'%';
 
-                $builder->where(function (Builder $nested) use ($like) {
+                $builder->where(function (Builder $nested) use ($like, $publicSports, $publicSkills) {
                     $nested
                         ->where('name', 'like', $like)
                         ->orWhere('bio', 'like', $like)
-                        ->orWhereHas('sportProfiles.sport', fn (Builder $sports) => $sports->where('name', 'like', $like)->orWhere('slug', 'like', $like))
-                        ->orWhereHas('sportSkills.skill', fn (Builder $skills) => $skills->where('name', 'like', $like)->orWhere('key', 'like', $like));
+                        ->orWhereHas('sportProfiles', fn (Builder $profiles) => $publicSports($profiles)
+                            ->whereHas('sport', fn (Builder $sports) => $sports->where('name', 'like', $like)->orWhere('slug', 'like', $like)))
+                        ->orWhereHas('sportSkills', fn (Builder $links) => $publicSkills($links)
+                            ->whereHas('skill', fn (Builder $skills) => $skills->where('name', 'like', $like)->orWhere('key', 'like', $like)));
                 });
             })
-            ->when($sport !== '', fn (Builder $builder) => $builder->whereHas('sportProfiles.sport', fn (Builder $sports) => $sports
-                ->where('slug', $sport)
-                ->orWhere('name', 'like', '%'.$sport.'%')))
-            ->when($skill !== '', fn (Builder $builder) => $builder->whereHas('sportSkills.skill', fn (Builder $skills) => $skills
-                ->where('key', $skill)
-                ->orWhere('name', 'like', '%'.$skill.'%')))
+            ->when($sport !== '', fn (Builder $builder) => $builder->whereHas('sportProfiles', fn (Builder $profiles) => $publicSports($profiles)
+                ->whereHas('sport', fn (Builder $sports) => $sports->where('slug', $sport)->orWhere('name', 'like', '%'.$sport.'%'))))
+            ->when($skill !== '', fn (Builder $builder) => $builder->whereHas('sportSkills', fn (Builder $links) => $publicSkills($links)
+                ->whereHas('skill', fn (Builder $skills) => $skills->where('key', $skill)->orWhere('name', 'like', '%'.$skill.'%'))))
             ->with([
                 'sportProfiles.sport:id,name,slug,category',
                 'sportSkills.sport:id,name,slug,category',
@@ -306,9 +323,9 @@ class SportProfileScoutService
             ->all();
     }
 
-    private function privacyMatrix(User $profileUser, ?User $viewer, bool $visible): array
+    private function privacyMatrix(User $profileUser, ?User $viewer, bool $visible, Collection $sportProfiles): array
     {
-        $metricVisibility = $profileUser->sportProfiles
+        $metricVisibility = $sportProfiles
             ->flatMap(function (UserSport $profile) {
                 $metrics = collect($profile->displayPerformanceMetrics())->keys();
                 $visibility = $profile->performance_visibility ?? [];
@@ -339,7 +356,21 @@ class SportProfileScoutService
             'sections' => $sections,
         ];
     }
-    private function verifiedSkills(Collection $skills): array
+
+    /** Only the owner's editor needs private notes and skills beyond the public top ten. */
+    public function editableSkills(User $owner): array
+    {
+        $owner->loadMissing(['sportSkills.sport', 'sportSkills.skill', 'sportSkills.endorsements']);
+        $byId = $owner->sportSkills->keyBy('id');
+
+        return array_map(fn (array $skill) => [
+            ...$skill,
+            'notes' => $byId[$skill['id']]->notes,
+            'is_visible' => $byId[$skill['id']]->is_visible,
+        ], $this->verifiedSkills($owner->sportSkills, null));
+    }
+
+    private function verifiedSkills(Collection $skills, ?int $limit = 10): array
     {
         return $skills
             ->map(function (UserSportSkill $userSkill) {
@@ -363,7 +394,7 @@ class SportProfileScoutService
                 ];
             })
             ->sortByDesc(fn (array $skill) => ($skill['verification']['status'] === 'verified' ? 100 : 0) + ($skill['endorsements_count'] * 10) + (int) $skill['self_level'])
-            ->take(10)
+            ->when($limit !== null, fn ($rows) => $rows->take($limit))
             ->values()
             ->all();
     }
@@ -436,6 +467,11 @@ class SportProfileScoutService
     {
         if ((int) $viewer->id === (int) $profileUser->id) {
             return true;
+        }
+
+        if ($profileUser->hasBlocked($viewer) || $viewer->hasBlocked($profileUser)
+            || ! MinorSafety::canViewMinorProfile($profileUser, $viewer)) {
+            return false;
         }
 
         $sharedTeam = $profileUser->teams()
