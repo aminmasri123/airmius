@@ -7,15 +7,22 @@ import { execFileSync, spawnSync } from 'node:child_process'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const tools = path.resolve(root, '..', 'airmius-tools')
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
-const php = process.env.AIRMIUS_PHP || (fs.existsSync(path.join(tools, 'php', 'php.exe'))
-    ? path.join(tools, 'php', 'php.exe') : 'php')
+const phpCandidates = [
+    process.env.AIRMIUS_PHP,
+    path.join(tools, 'php', 'php.exe'),
+    path.join(tools, 'php84', 'php.exe'),
+    path.resolve(root, '..', '..', '..', '..', 'Documents', 'Codex', 'airmius-tools', 'php84', 'php.exe'),
+    'php',
+].filter(Boolean)
+const php = phpCandidates.find(candidate => candidate === 'php' || fs.existsSync(candidate)) || 'php'
+const phpNeedsMbstring = !/php84[\\/]/i.test(php)
 const temporaryRoot = path.resolve(os.tmpdir())
 const environment = { ...process.env, APP_ENV: 'testing', DB_CONNECTION: 'sqlite', CACHE_STORE: 'array', SESSION_DRIVER: 'array', QUEUE_CONNECTION: 'sync', MAIL_MAILER: 'array', BROADCAST_CONNECTION: 'log' }
 
 function run(command, args, cwd = root, env = environment) {
     // Some local PHP distributions ship mbstring but leave it disabled in the
     // CLI configuration. Laravel's Str helpers require mb_split during boot.
-    if (command === php) args = ['-d', 'extension=mbstring', ...args]
+    if (command === php && phpNeedsMbstring) args = ['-d', 'extension=mbstring', ...args]
     const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' })
     if (result.error) throw new Error(`Cannot run ${command}: ${result.error.message}`)
     if (result.status !== 0) throw new Error(`${path.basename(command)} ${args.join(' ')} failed (${result.status ?? result.signal}).`)
