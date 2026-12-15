@@ -87,7 +87,7 @@ try {
         const nodeEnv = { ...env, PATH: `${path.dirname(php)}${path.delimiter}${env.PATH || env.Path || ''}` }
         run(process.execPath, ['--test', 'tests/Deployment/buildManifest.test.mjs'], snapshot, nodeEnv)
         console.log('\nRunning the complete backend test suite…')
-        run(php, ['artisan', 'test'], snapshot, env)
+        run(php, ['vendor/phpunit/phpunit/phpunit', '--do-not-cache-result'], snapshot, env)
         removeSnapshot()
     }
     console.log('\nLocal checks passed. Push may continue.')
