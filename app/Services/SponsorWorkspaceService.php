@@ -579,7 +579,9 @@ class SponsorWorkspaceService
         $reviewRequestedAt = $wasPendingReview && $profile->verification_requested_at
             ? $profile->verification_requested_at
             : now();
-        $stored = $this->mediaOptimizer->store($file, 'sponsors/'.$profile->id.'/profile');
+        // Sponsor logos are public assets. Keep the disk explicit so a private
+        // upload configuration cannot make the returned logo path disappear.
+        $stored = $this->mediaOptimizer->store($file, 'sponsors/'.$profile->id.'/profile', 'public');
         $profile->update([
             $field => $stored['path'],
             'verification_status' => 'pending_review',
