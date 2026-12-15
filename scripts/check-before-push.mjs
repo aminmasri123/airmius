@@ -80,7 +80,7 @@ try {
         const env = { ...environment, DB_DATABASE: database }
         run(php, ['artisan', 'key:generate', '--force'], snapshot, env)
         console.log('\nChecking translations, API paths and accessibility…')
-        run(php, ['artisan', 'test', '--filter=LocalizationIntegrityTest|MobileApiPathSourceTest|Wcag22AccessibilityContractTest'], snapshot, env)
+        run(php, ['vendor/phpunit/phpunit/phpunit', '--do-not-cache-result', '--filter=LocalizationIntegrityTest|MobileApiPathSourceTest|Wcag22AccessibilityContractTest'], snapshot, env)
         console.log('\nBuilding web assets and checking the manifest…')
         run(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], snapshot, env)
         run(php, ['scripts/deploy/verify-build.php', 'public/build/manifest.json'], snapshot, env)
