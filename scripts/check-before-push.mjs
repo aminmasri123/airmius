@@ -22,7 +22,7 @@ const environment = { ...process.env, APP_ENV: 'testing', DB_CONNECTION: 'sqlite
 function run(command, args, cwd = root, env = environment) {
     // Some local PHP distributions ship mbstring but leave it disabled in the
     // CLI configuration. Laravel's Str helpers require mb_split during boot.
-    if (command === php && phpNeedsMbstring) args = ['-d', 'extension=mbstring', ...args]
+    if (command === php) args = ['-d', 'memory_limit=1024M', ...(phpNeedsMbstring ? ['-d', 'extension=mbstring'] : []), ...args]
     const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' })
     if (result.error) throw new Error(`Cannot run ${command}: ${result.error.message}`)
     if (result.status !== 0) throw new Error(`${path.basename(command)} ${args.join(' ')} failed (${result.status ?? result.signal}).`)
