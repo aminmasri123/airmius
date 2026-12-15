@@ -19,7 +19,7 @@ return [
     'steps' => [
         'training' => ['title' => 'Training', 'documented' => 'Training logged today', 'plan' => 'Plan a short session today', 'goal' => ':minutes min goal', 'completed' => ':minutes min · :distance', 'document' => 'Log session', 'start' => 'Start training'],
         'route' => ['title' => 'Route', 'plan' => 'Plan a new route or course', 'meta' => 'GPX, tracking, sports map', 'open' => 'Open route', 'create' => 'Plan route'],
-        'nutrition' => ['title' => 'Nutrition', 'meals' => ':count meals today', 'meta' => ':current / :target kcal', 'cta' => 'Add entry'],
+        'nutrition' => ['title' => 'Nutrition', 'one_meal' => 'One meal today', 'meals' => ':count meals today', 'meta' => ':current / :target kcal', 'cta' => 'Add entry'],
         'hydration' => ['title' => 'Water', 'body' => ':current ml consumed', 'meta' => ':target ml daily goal', 'cta' => 'Log water'],
         'reminders' => ['title' => 'Reminders', 'unread' => ':count unread notifications', 'none' => 'No open events', 'meta' => 'Inbox & calendar', 'event_cta' => 'Open event', 'inbox_cta' => 'Open inbox'],
     ],

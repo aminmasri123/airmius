@@ -37,7 +37,9 @@ class _GuardianChildOverviewScreenState
     return AirmiusGuardianChildOverview.fromJson(response);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   @override
   Widget build(BuildContext context) {

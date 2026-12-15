@@ -1,7 +1,8 @@
 <script setup>
 import PlanEvaluationPanel from '@/Components/Training/PlanEvaluationPanel.vue'
 import evaluationCopy from '@/lang/planEvaluation.json'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { openFeedback } from './openFeedback.mjs'
 import { Head, Link, router, usePage, useForm } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
@@ -133,6 +134,8 @@ const change = (patch) => {
 }
 const replying = ref(null)
 const reply = useForm({body: ''})
+const focusFeedback = id => document.getElementById(`trainer-feedback-${id}`)?.focus()
+const openFeedbackFor = id => openFeedback(id, replying, reply, nextTick, focusFeedback)
 const send = id => reply.post(route('auth.training.logs.feedback.store', id), {
     preserveScroll: true, onSuccess: () => { reply.reset(); replying.value = null },
 })
@@ -168,8 +171,8 @@ const switchTab = (tab) => {
                 <Link class="rounded-xl bg-buttonPrimary px-4 py-2 font-bold text-buttonTextPrimary" :href="route('auth.training.plans.create')">{{ labels[8] }}</Link>
             </div>
             <div aria-live="polite">
-                <strong>{{ coachPeriod.from }} – {{ coachPeriod.to }} · {{ coachPeriod.current.session_count }} {{ t('trainerCockpit.weekSessions') }} · {{ coachPeriod.current.duration_minutes }} {{ t('Minuten') }}</strong>
-                <p class="text-sm text-secondary">{{ labels[10] }} · {{ coachPeriod.previous_from }} – {{ coachPeriod.previous_to }} · {{ coachPeriod.previous.session_count }} · {{ coachPeriod.previous.duration_minutes }} {{ t('Minuten') }}</p>
+                <strong>{{ coachPeriod.from }} – {{ coachPeriod.to }} · {{ t('trainerCockpit.sessionsShort') }} {{ coachPeriod.current.session_count }} · {{ coachPeriod.current.duration_minutes }} {{ t('Minuten') }}</strong>
+                <p class="text-sm text-secondary">{{ labels[10] }} · {{ coachPeriod.previous_from }} – {{ coachPeriod.previous_to }} · {{ t('trainerCockpit.sessionsShort') }} {{ coachPeriod.previous.session_count }} · {{ coachPeriod.previous.duration_minutes }} {{ t('Minuten') }}</p>
             </div>
             <details v-if="coachPeriod.sessions.length">
                 <summary class="cursor-pointer font-semibold">{{ t('trainerCockpit.athlete') }} · {{ coachPeriod.sessions.length }}</summary>
@@ -430,15 +433,17 @@ const switchTab = (tab) => {
             </div>
         </section>
 
-        <section v-if="props.teams.length && activeTab === 'teams'" class="surface-card p-5">
+        <section v-if="props.teams.length && activeTab === 'teams'" class="surface-card min-w-0 [overflow-wrap:anywhere] p-5">
             <p class="text-xs font-bold uppercase text-readable-accent">{{ t('trainerCockpit.teamOverview') }}</p>
             <h2 class="mt-1 text-xl font-bold text-primary">{{ t('trainerCockpit.teams') }}</h2>
 
             <div v-if="teams.length" class="mt-4 grid gap-4 lg:grid-cols-2">
-                <article v-for="team in teams" :key="team.id" class="rounded-lg border border-border bg-inputBg p-4">
+                <article v-for="team in teams" :key="team.id" class="min-w-0 [overflow-wrap:anywhere] rounded-lg border border-border bg-inputBg p-4">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-lg font-bold text-primary">{{ team.name }}</p>
+                            <Link :href="route('auth.teams.show', team.id)" class="flex min-h-11 items-center text-lg font-bold text-readable-accent underline focus-visible:outline">
+                                {{ team.name }}
+                            </Link>
                             <p class="text-sm text-secondary">{{ team.club?.name || t('trainerCockpit.noClub') }}</p>
                         </div>
                         <span
@@ -449,7 +454,7 @@ const switchTab = (tab) => {
                         </span>
                     </div>
 
-                    <div class="mt-4 grid grid-cols-3 gap-2">
+                    <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <div class="rounded bg-bg p-3">
                             <p class="text-xl font-bold text-primary">{{ formatNumber(team.stats?.athletes) }}</p>
                             <p class="text-xs text-secondary">{{ t('trainerCockpit.athletes') }}</p>
@@ -466,9 +471,9 @@ const switchTab = (tab) => {
 
                     <div v-if="team.athletes?.length" class="mt-4 flex flex-wrap gap-2">
                         <span
-                            v-for="athlete in team.athletes.slice(0, 8)"
+                            v-for="athlete in team.athletes"
                             :key="athlete.id"
-                            class="rounded-full bg-bg px-3 py-1 text-xs font-semibold text-secondary"
+                            class="max-w-full [overflow-wrap:anywhere] rounded-full bg-bg px-3 py-1 text-xs font-semibold text-secondary"
                         >
                             {{ athlete.name }}
                         </span>
@@ -496,9 +501,9 @@ const switchTab = (tab) => {
                         </p>
                         <p class="mt-2 text-xs font-semibold text-readable-accent">{{ formatDateTime(log.performed_at) }}</p>
                     </Link>
-                    <button class="p-2 font-bold text-readable-accent" :disabled="reply.processing" @click="reply.reset(); reply.clearErrors(); replying=log.id">{{ t('trainerCockpit.feedback') }}</button>
+                    <button class="p-2 font-bold text-readable-accent" :disabled="reply.processing" :aria-expanded="replying === log.id" @click="openFeedbackFor(log.id)">{{ t('trainerCockpit.feedback') }}</button>
                     <form v-if="replying===log.id" @submit.prevent="send(log.id)">
-                        <textarea v-model.trim="reply.body" class="w-full rounded-xl border-border bg-inputBg" required minlength="2" maxlength="3000" :aria-label="t('trainerCockpit.feedback')"></textarea>
+                        <textarea :id="`trainer-feedback-${log.id}`" v-model.trim="reply.body" :disabled="reply.processing" class="w-full rounded-xl border-border bg-inputBg" required minlength="2" maxlength="3000" :aria-label="t('trainerCockpit.feedback')"></textarea>
                         <p role="alert">{{ reply.errors.body }}</p>
                         <button :disabled="reply.processing" class="rounded-xl bg-buttonPrimary px-4 py-2 text-buttonTextPrimary">{{ labels[9] }}</button>
                     </form>

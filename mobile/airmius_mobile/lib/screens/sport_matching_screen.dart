@@ -12,6 +12,12 @@ import '../widgets/content_report_dialog.dart';
 import '../widgets/airmius_widgets.dart';
 import 'teams_center_screen.dart';
 
+int remainingMatchingPlaces(Map<String, dynamic> matching) {
+  final total = int.tryParse(matching['participants_needed'].toString()) ?? 0;
+  final accepted = int.tryParse(matching['accepted_count'].toString()) ?? 0;
+  return total > accepted ? total - accepted : 0;
+}
+
 class SportMatchingScreen extends StatefulWidget {
   const SportMatchingScreen({super.key, this.initialMatchingId});
 
@@ -835,7 +841,7 @@ class _SportMatchingScreenState extends State<SportMatchingScreen> {
                 Icons.groups_outlined,
                 matching['mode'] == 'team'
                     ? _teamSizeLabel(matching)
-                    : '${matching['participants_needed']} ${_c('gesucht', 'wanted', 'recherchés', 'مطلوب')}',
+                    : '${remainingMatchingPlaces(matching)} ${_c('gesucht', 'wanted', 'recherchés', 'مطلوب')}',
               ),
               _swipeDetail(Icons.speed_outlined, _skillAndDistance(matching)),
               const Divider(height: 22),
@@ -1318,7 +1324,7 @@ class _SportMatchingScreenState extends State<SportMatchingScreen> {
               label: Text(
                 matching['mode'] == 'team'
                     ? _teamSizeLabel(matching)
-                    : '${matching['participants_needed']} ${_c('gesucht', 'wanted', 'recherchés', 'مطلوب')}',
+                    : '${remainingMatchingPlaces(matching)} ${_c('gesucht', 'wanted', 'recherchés', 'مطلوب')}',
               ),
             ),
           ],
@@ -1549,7 +1555,7 @@ class _SportMatchingScreenState extends State<SportMatchingScreen> {
                   children: [
                     IconButton(
                       tooltip: _c('Annehmen', 'Accept', 'Accepter', 'قبول'),
-                      onPressed: _busy
+                      onPressed: _busy || remainingMatchingPlaces(matching) == 0
                           ? null
                           : () => _decide(matching, application, 'accepted'),
                       icon: const Icon(Icons.check, color: Colors.green),
@@ -1768,7 +1774,7 @@ class _SportMatchingScreenState extends State<SportMatchingScreen> {
 
     await _run(
       () => _client.updateSportMatchingAttendance(_int(matching['id']), action),
-      refresh: false,
+      refresh: action == 'cancel',
       onSuccess: (response) {
         final attendance = response['data'];
         if (attendance is JsonMap) {

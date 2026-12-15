@@ -12,9 +12,12 @@ use App\Models\SubscriptionInvoice;
 use App\Models\User;
 use App\Notifications\AdminInvoiceCreated;
 use App\Notifications\AdminInvoiceStatusUpdated;
+use App\Services\AdminAssignmentLookup;
+use App\Services\AdminInvoiceIndex;
 use App\Services\ClubNumberRangeService;
 use App\Support\AppNotification;
 use App\Support\TransactionalMail;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -31,61 +34,57 @@ class InvoiceController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(Request $request): Response
+    public function index(Request $request): Response|JsonResponse
     {
-        $records = collect()
-            ->merge($this->membershipInvoices())
-            ->merge($this->subscriptionInvoices())
-            ->merge($this->commerceInvoices())
-            ->merge($this->outfitInvoices())
-            ->sortByDesc(fn (array $invoice) => $invoice['sort_date'] ?? '')
-            ->values();
+        if ($request->has('lookup')) {
+            abort_unless(in_array($request->input('lookup'), ['users', 'clubs'], true), 422);
 
-        $page = LengthAwarePaginator::resolveCurrentPage();
-        $perPage = 25;
-        $invoices = new LengthAwarePaginator(
-            $records->forPage($page, $perPage)->values(),
-            $records->count(),
-            $perPage,
-            $page,
-            [
-                'path' => $request->url(),
-                'query' => $request->query(),
-            ],
-        );
-
-        $summary = [
-            'count' => $records->count(),
-            'open' => $records->whereIn('status', ['open', 'pending', 'awaiting_transfer', 'overdue'])->count(),
-            'paid' => $records->where('status', 'paid')->count(),
-            'overdue' => $records->where('status', 'overdue')->count(),
-            'revenue' => $this->money($records->where('status', 'paid')->sum('amount_cents')),
-        ];
+            return app(AdminAssignmentLookup::class)->search($request);
+        }
 
         return Inertia::render('Auth/Dashboard/Admin/Invoices/Index', [
-            'invoices' => $invoices,
-            'summary' => $summary,
+            ...$this->invoicePage($request),
             'invoiceTypes' => $this->manualInvoiceTypes(),
-            'clubs' => Club::query()
-                ->select('id', 'name')
-                ->orderBy('name')
-                ->limit(250)
-                ->get(),
-            'users' => User::query()
-                ->select('id', 'name', 'email')
-                ->orderBy('name')
-                ->limit(250)
-                ->get(),
         ]);
     }
 
-    private function membershipInvoices()
+    /** Both clients need the same totals and the same page, including ties. */
+    public function invoicePage(Request $request): array
+    {
+        return DB::transaction(function () use ($request) {
+            $window = app(AdminInvoiceIndex::class)->window(LengthAwarePaginator::resolveCurrentPage());
+            $keys = $window['keys'];
+            $details = collect();
+            foreach ($keys->groupBy('kind') as $kind => $group) {
+                $ids = $group->pluck('id')->all();
+                $details = $details->merge(match ($kind) {
+                    'membership' => $this->membershipInvoices($ids),
+                    'subscription' => $this->subscriptionInvoices($ids),
+                    'commerce' => $this->commerceInvoices($ids),
+                    'outfit' => $this->outfitInvoices($ids),
+                });
+            }
+            $details = $details->keyBy('id');
+            $ordered = $keys->map(fn ($key) => $details->get($key->kind.'-'.$key->id))->filter()->values();
+            $summary = $window['summary'];
+            $invoices = new LengthAwarePaginator(
+                $ordered,
+                $summary['count'],
+                AdminInvoiceIndex::PAGE_SIZE,
+                $window['page'],
+                ['path' => $request->url(), 'query' => $request->query()],
+            );
+
+            return compact('invoices', 'summary');
+        });
+    }
+
+    private function membershipInvoices(array $ids)
     {
         return Invoice::query()
+            ->whereKey($ids)
             ->with(['club:id,name', 'user:id,name,email'])
             ->withSum('settledPayments as paid_amount', 'amount')
-            ->latest('issued_at')
-            ->latest()
             ->get()
             ->map(fn (Invoice $invoice) => [
                 'id' => 'membership-'.$invoice->id,
@@ -122,12 +121,11 @@ class InvoiceController extends Controller
             ]);
     }
 
-    private function subscriptionInvoices()
+    private function subscriptionInvoices(array $ids)
     {
         return SubscriptionInvoice::query()
+            ->whereKey($ids)
             ->with(['user:id,name,email', 'club:id,name', 'plan:id,name'])
-            ->latest('issued_at')
-            ->latest()
             ->get()
             ->map(fn (SubscriptionInvoice $invoice) => [
                 'id' => 'subscription-'.$invoice->id,
@@ -160,12 +158,11 @@ class InvoiceController extends Controller
             ]);
     }
 
-    private function commerceInvoices()
+    private function commerceInvoices(array $ids)
     {
         return CommerceOrder::query()
+            ->whereKey($ids)
             ->with(['user:id,name,email', 'club:id,name', 'orderable', 'items.orderable'])
-            ->latest('completed_at')
-            ->latest()
             ->get()
             ->map(fn (CommerceOrder $order) => [
                 'id' => 'commerce-'.$order->id,
@@ -182,7 +179,7 @@ class InvoiceController extends Controller
                 'amount' => $this->money($order->amount_cents, $order->currency),
                 'amount_cents' => (int) $order->amount_cents,
                 'paid_amount' => $order->status === 'completed' ? $this->money($order->amount_cents, $order->currency) : $this->money(0, $order->currency),
-                'status' => $this->commerceStatus($order->status),
+                'status' => AdminInvoiceIndex::status('commerce', $order->status),
                 'source' => $order->type,
                 'due_date' => $order->due_at?->format('Y-m-d'),
                 'issued_at' => $order->created_at?->format('Y-m-d'),
@@ -206,18 +203,12 @@ class InvoiceController extends Controller
             ]);
     }
 
-    private function outfitInvoices()
+    private function outfitInvoices(array $ids)
     {
-        $invoicedNumbers = Invoice::query()
-            ->where('source', 'outfit_subscription')
-            ->pluck('number')
-            ->all();
-
         return OutfitSubscription::query()
+            ->whereKey($ids)
             ->with(['user:id,name,email', 'plan:id,name', 'sponsor:id,name'])
-            ->latest()
             ->get()
-            ->reject(fn (OutfitSubscription $subscription) => in_array($subscription->payment_reference ?: __('invoices.fallbacks.outfit_number', ['id' => $subscription->id]), $invoicedNumbers, true))
             ->map(function (OutfitSubscription $subscription) {
                 $amountCents = max(0, (int) $subscription->monthly_price_cents);
 
@@ -232,7 +223,7 @@ class InvoiceController extends Controller
                     'amount' => $this->money($amountCents, $subscription->currency),
                     'amount_cents' => $amountCents,
                     'paid_amount' => $subscription->payment_status === 'paid' ? $this->money($amountCents, $subscription->currency) : $this->money(0, $subscription->currency),
-                    'status' => $this->outfitStatus($subscription->payment_status),
+                    'status' => AdminInvoiceIndex::status('outfit', $subscription->payment_status),
                     'source' => 'outfit_subscription',
                     'due_date' => $subscription->payment_due_at?->format('Y-m-d'),
                     'issued_at' => $subscription->created_at?->format('Y-m-d'),
@@ -341,26 +332,6 @@ class InvoiceController extends Controller
         return array_merge(['manual', 'recurring_contribution'], collect($this->manualInvoiceTypes())->pluck('value')->all());
     }
 
-    private function commerceStatus(?string $status): string
-    {
-        return match ($status) {
-            'completed' => 'paid',
-            'awaiting_transfer' => 'awaiting_transfer',
-            'refunded' => 'cancelled',
-            default => $status ?: 'pending',
-        };
-    }
-
-    private function outfitStatus(?string $status): string
-    {
-        return match ($status) {
-            'paid', 'active' => 'paid',
-            'failed' => 'failed',
-            'cancelled' => 'cancelled',
-            default => $status ?: 'pending',
-        };
-    }
-
     private function centsFromDecimal(mixed $amount): int
     {
         return (int) round(((float) $amount) * 100);
@@ -415,8 +386,8 @@ class InvoiceController extends Controller
     {
         $data = $request->validate([
             'source' => ['required', Rule::in(collect($this->manualInvoiceTypes())->pluck('value')->all())],
-            'club_id' => ['nullable', Rule::exists('clubs', 'id')],
-            'user_id' => ['nullable', 'required_without:club_id', Rule::exists('users', 'id')],
+            'club_id' => ['nullable', 'integer', Rule::exists('clubs', 'id')],
+            'user_id' => ['nullable', 'integer', 'required_without:club_id', 'prohibits:club_id', Rule::exists('users', 'id')],
             'number' => ['nullable', 'string', 'max:120', Rule::unique('invoices', 'number')],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -443,8 +414,8 @@ class InvoiceController extends Controller
             $invoice = Invoice::create([
                 'club_id' => $data['club_id'] ?? null,
                 'user_id' => $data['user_id'] ?? null,
-                'number' => $data['number'] ?: ($allocation?->formatted_number
-                    ?? $this->nextManualInvoiceNumber($data['club_id'] ? (int) $data['club_id'] : null, $data['source'])),
+                'number' => ($data['number'] ?? null) ?: ($allocation?->formatted_number
+                    ?? $this->nextManualInvoiceNumber($club?->id, $data['source'])),
                 'title' => $data['title'],
                 'description' => $data['description'] ?? null,
                 'amount' => $data['amount'],
@@ -645,7 +616,7 @@ class InvoiceController extends Controller
                 'mail_type' => 'invoice.status_updated',
                 'invoice_id' => $invoice->id,
                 'recipient_id' => $recipient->id,
-                $oldStatus,
+                'old_status' => $oldStatus,
                 'new_status' => $invoice->status,
             ],
         );

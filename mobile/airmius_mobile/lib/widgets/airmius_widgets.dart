@@ -5,9 +5,10 @@ import '../core/airmius_accessibility_scope.dart';
 import '../core/airmius_date_input.dart';
 import '../core/airmius_external_url.dart';
 import '../core/airmius_l10n.dart';
-import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../core/airmius_theme_mode_scope.dart';
+import 'profile_avatar_image.dart';
+import 'private_context_image.dart';
 import 'airmius_web_image_stub.dart'
     if (dart.library.html) 'airmius_web_image_web.dart';
 
@@ -823,9 +824,22 @@ class AirmiusTopBar extends StatelessWidget implements PreferredSizeWidget {
         child: InkWell(
           onTap: onLogoTap,
           borderRadius: BorderRadius.circular(8),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: AirmiusLogo(compact: true),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 90;
+              return SizedBox(
+                height: 48,
+                width: compact ? 48 : 142,
+                child: Align(
+                  alignment: compact
+                      ? Alignment.center
+                      : AlignmentDirectional.centerStart,
+                  child: ExcludeSemantics(
+                    child: AirmiusLogo(compact: true, markOnly: compact),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -838,7 +852,7 @@ class AirmiusTopBar extends StatelessWidget implements PreferredSizeWidget {
         IconButton(
           tooltip: messagesLabel,
           onPressed: onMessages,
-          icon: _CountBadgeIcon(
+          icon: AirmiusCountBadgeIcon(
             icon: Icons.chat_bubble_outline,
             count: messageCount,
             semanticLabel: messagesLabel,
@@ -847,7 +861,7 @@ class AirmiusTopBar extends StatelessWidget implements PreferredSizeWidget {
         IconButton(
           tooltip: notificationsLabel,
           onPressed: onNotifications,
-          icon: _CountBadgeIcon(
+          icon: AirmiusCountBadgeIcon(
             icon: Icons.notifications_none,
             count: notificationCount,
             semanticLabel: notificationsLabel,
@@ -878,8 +892,9 @@ class AirmiusTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-class _CountBadgeIcon extends StatelessWidget {
-  const _CountBadgeIcon({
+class AirmiusCountBadgeIcon extends StatelessWidget {
+  const AirmiusCountBadgeIcon({
+    super.key,
     required this.icon,
     required this.count,
     required this.semanticLabel,
@@ -966,14 +981,10 @@ class UserBubble extends StatelessWidget {
         border: Border.all(color: accent.withValues(alpha: 0.35)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: imageUrl == null
-          ? Center(child: initials)
-          : Image.network(
-              imageUrl,
-              fit: BoxFit.cover,
-              webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-              errorBuilder: (_, _, _) => Center(child: initials),
-            ),
+      child: ProfileAvatarImage(
+        url: imageUrl,
+        fallback: Center(child: initials),
+      ),
     );
     final semanticName = label.trim().isEmpty
         ? _uiLabel(context, 'nav.user', 'Benutzer')
@@ -1036,6 +1047,13 @@ String? resolveAirmiusImageUrl(String? imageUrl) {
   );
   final base = Uri.tryParse(origin);
   if (base == null || !base.hasScheme || base.host.isEmpty) return null;
+  if (parsed != null && !parsed.hasAuthority && isPrivateContextImage(value)) {
+    return base.replace(
+      path: _withAirmiusBasePath(base, parsed.path),
+      query: parsed.hasQuery ? parsed.query : null,
+      fragment: null,
+    ).toString();
+  }
   if (value.startsWith('/')) {
     return base
         .replace(
@@ -1323,6 +1341,7 @@ class AirmiusTextField extends StatelessWidget {
         labelText: label,
         hintText: hint,
         errorText: errorText,
+        errorMaxLines: 5,
         prefixIcon: icon == null ? null : Icon(icon, color: muted),
         suffixIcon: suffixIcon,
       ),
@@ -1445,32 +1464,19 @@ class AirmiusAvatar extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: resolvedImageUrl == null
-            ? Center(
-                child: Text(
-                  initials,
-                  style: TextStyle(
-                    color: text,
-                    fontSize: large ? 28 : 22,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              )
-            : Image.network(
-                resolvedImageUrl,
-                fit: BoxFit.cover,
-                webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-                errorBuilder: (_, _, _) => Center(
-                  child: Text(
-                    initials,
-                    style: TextStyle(
-                      color: text,
-                      fontSize: large ? 28 : 22,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
+        child: ProfileAvatarImage(
+          url: resolvedImageUrl,
+          fallback: Center(
+            child: Text(
+              initials,
+              style: TextStyle(
+                color: text,
+                fontSize: large ? 28 : 22,
+                fontWeight: FontWeight.w900,
               ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1502,7 +1508,6 @@ class AirmiusMediaImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final token = _tryMediaAuthToken(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: Container(
@@ -1514,7 +1519,6 @@ class AirmiusMediaImage extends StatelessWidget {
                 child: _AirmiusNetworkImageWithFallbacks(
                   url: url,
                   fallbackUrls: fallbackUrls,
-                  authToken: token,
                   semanticLabel: semanticLabel,
                   fallback: fallback,
                 ),
@@ -1524,7 +1528,6 @@ class AirmiusMediaImage extends StatelessWidget {
                 child: _AirmiusNetworkImageWithFallbacks(
                   url: url,
                   fallbackUrls: fallbackUrls,
-                  authToken: token,
                   semanticLabel: semanticLabel,
                   fallback: fallback,
                 ),
@@ -1538,14 +1541,12 @@ class _AirmiusNetworkImageWithFallbacks extends StatefulWidget {
   const _AirmiusNetworkImageWithFallbacks({
     required this.url,
     this.fallbackUrls = const [],
-    this.authToken,
     this.semanticLabel,
     this.fallback,
   });
 
   final String url;
   final List<String> fallbackUrls;
-  final String? authToken;
   final String? semanticLabel;
   final Widget? fallback;
 
@@ -1569,8 +1570,7 @@ class _AirmiusNetworkImageWithFallbacksState
   void didUpdateWidget(_AirmiusNetworkImageWithFallbacks oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url ||
-        oldWidget.fallbackUrls != widget.fallbackUrls ||
-        oldWidget.authToken != widget.authToken) {
+        oldWidget.fallbackUrls != widget.fallbackUrls) {
       _candidates = _imageUrlCandidates(widget.url, widget.fallbackUrls);
       _index = 0;
     }
@@ -1579,26 +1579,28 @@ class _AirmiusNetworkImageWithFallbacksState
   @override
   Widget build(BuildContext context) {
     if (_candidates.isEmpty) return widget.fallback ?? const _MediaFallback();
-    final authHeaders = _authHeaders;
-    if (authHeaders == null) {
-      final htmlImage = airmiusHtmlImage(
-        _candidates,
-        fit: BoxFit.cover,
+    final url = _candidates[_index];
+    if (isPrivateContextImage(url)) {
+      return PrivateContextImage(
+        url: url,
+        fallback: widget.fallback ?? const _MediaFallback(),
         semanticLabel: widget.semanticLabel,
       );
-      if (htmlImage != null) return htmlImage;
     }
+    final htmlImage = airmiusHtmlImage(
+      _candidates.where((candidate) => !isPrivateContextImage(candidate)).toList(),
+      fit: BoxFit.cover,
+      semanticLabel: widget.semanticLabel,
+    );
+    if (htmlImage != null) return htmlImage;
 
     return Image.network(
-      _candidates[_index],
-      headers: authHeaders,
+      url,
       width: double.infinity,
       height: double.infinity,
       fit: BoxFit.cover,
       semanticLabel: widget.semanticLabel,
-      webHtmlElementStrategy: authHeaders == null
-          ? WebHtmlElementStrategy.prefer
-          : WebHtmlElementStrategy.never,
+      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
       errorBuilder: (_, _, _) {
         if (_index + 1 < _candidates.length) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1611,40 +1613,6 @@ class _AirmiusNetworkImageWithFallbacksState
     );
   }
 
-  Map<String, String>? get _authHeaders {
-    final token = widget.authToken;
-    if (token == null || !_isProtectedFeedImageUrl(_candidates[_index])) {
-      return null;
-    }
-    return <String, String>{'Authorization': 'Bearer $token'};
-  }
-}
-
-String? _tryMediaAuthToken(BuildContext context) {
-  try {
-    final token = AirmiusServicesScope.of(context).authState.session?.token;
-    final value = token?.trim();
-    return value == null || value.isEmpty ? null : value;
-  } on Object {
-    return null;
-  }
-}
-
-bool _isProtectedFeedImageUrl(String value) {
-  final normalized = resolveAirmiusImageUrl(value) ?? value;
-  final uri = Uri.tryParse(normalized);
-  if (uri == null || !uri.hasScheme || uri.host.isEmpty) return false;
-
-  const origin = String.fromEnvironment(
-    'AIRMIUS_API_BASE_URL',
-    defaultValue: 'https://airmius.com',
-  );
-  final base = Uri.tryParse(origin);
-  if (base == null || base.host.isEmpty || uri.host != base.host) return false;
-
-  return RegExp(
-    r'^/api/v1/(?:posts/[^/]+/image|files/\d+/preview)/?$',
-  ).hasMatch(uri.path);
 }
 
 List<String> _imageUrlCandidates(
@@ -1743,7 +1711,6 @@ class LanguageChooser extends StatelessWidget {
     final scope = AirmiusScope.of(context);
     final accent = _themeAccent(context);
     final text = _themeText(context);
-    final muted = _themeMuted(context);
     final border = _themeBorder(context);
     return AirmiusPanel(
       child: Column(
@@ -1769,8 +1736,10 @@ class LanguageChooser extends StatelessWidget {
                     color: scope.language == language ? accent : border,
                   ),
                   labelStyle: TextStyle(
-                    color: scope.language == language ? accent : muted,
-                    fontWeight: FontWeight.w900,
+                    color: text,
+                    fontWeight: scope.language == language
+                        ? FontWeight.w900
+                        : FontWeight.w600,
                   ),
                 ),
             ],
@@ -1873,6 +1842,7 @@ class AirmiusThemeChooser extends StatelessWidget {
                     ),
                   }),
                   onSelected: (_) => accessibility.setTextSize(size),
+                  labelStyle: TextStyle(color: text),
                   selectedColor: _themeAccent(context).withValues(alpha: 0.22),
                   backgroundColor: _themeSurfaceSoft(context),
                   side: BorderSide(
@@ -1904,7 +1874,6 @@ class _ThemeChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = AirmiusThemeModeScope.of(context);
     final accent = _themeAccent(context);
-    final muted = _themeMuted(context);
     final border = _themeBorder(context);
     return ChoiceChip(
       selected: active == mode,
@@ -1914,8 +1883,8 @@ class _ThemeChoice extends StatelessWidget {
       backgroundColor: _themeSurfaceSoft(context),
       side: BorderSide(color: active == mode ? accent : border),
       labelStyle: TextStyle(
-        color: active == mode ? accent : muted,
-        fontWeight: FontWeight.w900,
+        color: _themeText(context),
+        fontWeight: active == mode ? FontWeight.w900 : FontWeight.w600,
       ),
     );
   }
@@ -1932,7 +1901,6 @@ class _PaletteChoice extends StatelessWidget {
     final scope = AirmiusThemeModeScope.of(context);
     final translations = AirmiusScope.of(context);
     final selected = active == palette;
-    final muted = _themeMuted(context);
     final border = _themeBorder(context);
     return ChoiceChip(
       selected: selected,
@@ -1943,8 +1911,8 @@ class _PaletteChoice extends StatelessWidget {
       backgroundColor: _themeSurfaceSoft(context),
       side: BorderSide(color: selected ? palette.primary : border),
       labelStyle: TextStyle(
-        color: selected ? palette.primary : muted,
-        fontWeight: FontWeight.w900,
+        color: _themeText(context),
+        fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
       ),
     );
   }

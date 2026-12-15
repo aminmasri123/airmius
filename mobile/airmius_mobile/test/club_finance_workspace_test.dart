@@ -226,7 +226,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(transport.fundingStatus, 'approved');
     expect(find.text('Einreichen'), findsNothing);
+    final approval = transport.requests.lastWhere(
+      (request) => request.path.endsWith('/status'),
+    );
+    expect(approval.body?['approved_amount_cents'], 250000);
     expect(find.text('Eigenanteil bestätigen'), findsOneWidget);
+    await tester.tap(find.text('Eigenanteil bestätigen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(transport.fundingStatus, 'own_contribution_secured');
+    await tester.tap(find.text('Auszahlung erfassen'));
+    await tester.pumpAndSettle();
+    final amount = find.byType(TextFormField).last;
+    expect(find.text('2200.0'), findsOneWidget);
+    await tester.enterText(amount, '2199,999');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(transport.fundingStatus, 'own_contribution_secured');
+    await tester.enterText(amount, '2199,97');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(transport.fundingStatus, 'paid_out');
+    final payout = transport.requests.lastWhere(
+      (request) => request.path.endsWith('/status'),
+    );
+    expect(payout.body?['paid_out_amount_cents'], 219997);
+    expect(find.text('Genehmigen'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -472,7 +498,14 @@ class _FinanceTransport implements AirmiusApiTransport {
             'year_period_name': '2026',
             'responsible_name': 'Grant Lead',
             'requested_amount_cents': 250000,
-            'approved_amount_cents': fundingStatus == 'approved' ? 220000 : 0,
+            'approved_amount_cents':
+                [
+                  'approved',
+                  'own_contribution_secured',
+                  'paid_out',
+                ].contains(fundingStatus)
+                ? 220000
+                : 0,
             'own_contribution_cents': 50000,
             'paid_out_amount_cents': 0,
           },

@@ -6,7 +6,9 @@ import 'planning_widgets.dart';
 import 'volunteer_shift_task_planner_suite_screen.dart';
 
 class FamilyCalendarScreen extends StatefulWidget {
-  const FamilyCalendarScreen({super.key});
+  const FamilyCalendarScreen({super.key, this.shiftMonth, this.shiftId});
+  final DateTime? shiftMonth;
+  final int? shiftId;
   @override
   State<FamilyCalendarScreen> createState() => _FamilyCalendarScreenState();
 }
@@ -24,6 +26,7 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
     super.didChangeDependencies();
     if (initialized) return;
     initialized = true;
+    month = widget.shiftMonth ?? month;
     final services = AirmiusServicesScope.of(context);
     client = services.clientForSession(services.authState.session);
     reload();
@@ -39,7 +42,7 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
     });
     try {
       final loaded = planningData(
-        await client.familyCalendar(DateFormat('yyyy-MM').format(month)),
+        await client.familyCalendar(month.toIso8601String().substring(0, 7)),
       );
       if (!mounted || run != generation) return;
       setState(() {
@@ -250,7 +253,28 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
       person == null ||
       (person == 'self'
           ? e['person_id'] == (data['self'] as Map)['id']
-          : '${e['person_id']}' == person!.split(':').first);
+          : '${e['person_id']}:${e['club_id']}' == person);
+
+  Future<void> openService(AirmiusJson service) async {
+    final id = planningId(service['id']);
+    final clubId = planningId(service['club_id']);
+    if (clubId == null || id == null) return;
+    if (widget.shiftId == id) {
+      Navigator.pop(context);
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VolunteerShiftTaskPlannerSuiteScreen(
+          initialClubId: clubId,
+          initialShiftId: id,
+          shiftMonth: month,
+        ),
+      ),
+    );
+    if (mounted) await reload();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -343,9 +367,11 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: Text('${event['title']}'),
                 subtitle: Text(
-                  '${event['person_name']} · ${planningTime(event['starts_at'])}\n${event['location'] ?? ''}\n${t('${event['response_status'] ?? event['status']}')}',
+                  '${event['person_name']} · ${planningTime(event['starts_at'])}'
+                  '${event['ends_at'] == null ? '' : ' – ${planningTime(event['ends_at'])}'}'
+                  '\n${event['location'] ?? ''}\n${event['status'] == 'cancelled' ? t('cancelled') : t('${event['response_status'] ?? event['status']}')}',
                 ),
-                trailing: event['can_respond'] == true
+                trailing: event['status'] != 'cancelled' && event['can_respond'] == true
                     ? IconButton(
                         tooltip: t('response'),
                         onPressed: busy || blocked
@@ -365,6 +391,8 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
             ).where(visibleService)) ...[
               const Divider(),
               ListTile(
+                selected:
+                    widget.shiftId != null && widget.shiftId == service['id'],
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.volunteer_activism_outlined),
                 title: Text('${service['title']}'),
@@ -374,19 +402,19 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
                 ),
                 trailing: Chip(
                   label: Text(
-                    service['slot_type'] == 'reserve' ? 'Ersatz' : 'Helfer',
+                    service['is_substitute'] == true
+                        ? 'Vertretung'
+                        : service['slot_type'] == 'reserve'
+                        ? 'Ersatz'
+                        : 'Helfer',
                   ),
                 ),
-                onTap: () {
-                  final clubId = planningId(service['club_id']);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => VolunteerShiftTaskPlannerSuiteScreen(
-                        initialClubId: clubId,
-                      ),
-                    ),
-                  );
-                },
+                onTap:
+                    service['person_id'] == data['self']?['id'] &&
+                        service['person_id'] != null &&
+                        !busy
+                    ? () => openService(service)
+                    : null,
               ),
             ],
             const SizedBox(height: 16),

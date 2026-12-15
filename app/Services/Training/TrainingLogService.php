@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class TrainingLogService
 {
@@ -212,13 +213,25 @@ class TrainingLogService
         ?string $createdFrom,
         ?TrainingLog $draft = null,
     ): array {
+        $planTeam = $planItem?->plan?->team_id;
+        $teamId = $data['team_id'] ?? $planTeam;
+        if ($planTeam && (int) $teamId !== (int) $planTeam) {
+            throw ValidationException::withMessages(['team_id' => __('validation.in', ['attribute' => 'Team'])]);
+        }
+        if (($data['privacy_scope'] ?? null) === 'team' && ! $teamId) {
+            throw ValidationException::withMessages(['team_id' => __('validation.required', ['attribute' => 'Team'])]);
+        }
+        if ($teamId && (int) $actor->id !== $athleteId) {
+            abort_unless(app(TrainingLogAccessService::class)->managedTeamIds($actor)->contains((int) $teamId)
+                && User::whereKey($athleteId)->whereHas('teams', fn ($query) => $query->where('teams.id', $teamId))->exists(), 403);
+        }
         $routeLinks = $this->routeLinks->resolveLogLinks($actor, $athleteId, $data, $planItem);
 
         return [
             'user_id' => $athleteId,
             'created_by' => $actor->id,
             'trainer_id' => $athleteId === (int) $actor->id ? null : $actor->id,
-            'team_id' => $data['team_id'] ?? $planItem?->plan?->team_id,
+            'team_id' => $teamId,
             'training_plan_id' => $planItem?->training_plan_id,
             'training_plan_item_id' => $planItem?->id,
             ...$routeLinks,

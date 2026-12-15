@@ -1,4 +1,5 @@
 ﻿<script setup>
+import AdminListControls from '@/Components/Admin/AdminListControls.vue'
 defineProps({
     formatDateTime: { type: Function, required: true },
     sellerApplications: { type: Array, default: () => [] },
@@ -13,6 +14,7 @@ const emit = defineEmits(['update-seller-application'])
         <div class="border-b border-border p-5">
             <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Shop-Zugang</p>
             <h2 class="mt-1 text-lg font-semibold text-primary">Verkäufer-Anträge</h2>
+            <AdminListControls list="seller_applications" tab="marketplace" />
             <p class="mt-1 text-sm text-secondary">Erst freigegebene Nutzer können eigene Marketplace-Produkte erstellen.</p>
         </div>
         <div class="overflow-x-auto">

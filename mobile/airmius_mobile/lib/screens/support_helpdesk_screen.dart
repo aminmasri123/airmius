@@ -1,16 +1,37 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../widgets/airmius_form.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
 import '../core/airmius_l10n.dart';
+import '../core/pending_submission.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
 import '../models/club_summary.dart';
 import 'legal_status_center_screen.dart';
 import 'privacy_consent_center_screen.dart';
+
+// Laravel checks Unicode code points after trimming, not UTF-16 units or
+// grapheme clusters. Keep pasted text intact so it can be corrected.
+String? _lengthError(BuildContext context, String? text, int min, int max) {
+  final length = (text ?? '').trim().runes.length;
+  if (length >= min && length <= max) return null;
+  return AirmiusScope.of(context)
+      .t('support.characterRange')
+      .replaceAll(':min', '$min')
+      .replaceAll(':max', '$max');
+}
+
+InputCounterWidgetBuilder _supportCounter(TextEditingController controller) =>
+    (
+      context, {
+      required currentLength,
+      required isFocused,
+      required maxLength,
+    }) => Text('${controller.text.trim().runes.length} / $maxLength');
 
 class SupportHelpdeskScreen extends StatefulWidget {
   const SupportHelpdeskScreen({super.key});
@@ -32,6 +53,8 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
   bool _privacyAccepted = false;
   bool _sending = false;
   bool _sent = false;
+  final _pendingTicket = PendingSubmission();
+  int _loadVersion = 0;
   bool _ticketsLoading = false;
   bool _ticketsLoaded = false;
   bool _showHidden = false;
@@ -58,6 +81,7 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
   }
 
   Future<void> _loadTickets() async {
+    final version = ++_loadVersion;
     setState(() {
       _ticketsLoading = true;
       _ticketsError = null;
@@ -68,8 +92,10 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
           .clientForSession(services.authState.session)
           .supportTickets(hidden: _showHidden);
       final clubsFuture = services.repositories.clubs.searchClubs(mine: true);
+      await Future.wait<Object?>([ticketsFuture, clubsFuture]);
       final json = await ticketsFuture;
       final clubPage = await clubsFuture;
+      if (!mounted || version != _loadVersion) return;
       final data = json['data'];
       final tickets = data is List
           ? data
@@ -86,7 +112,7 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
         });
       }
     } on AirmiusApiException catch (error) {
-      if (mounted) {
+      if (mounted && version == _loadVersion) {
         setState(() {
           _ticketsError = error.userMessage;
           _ticketsLoaded = true;
@@ -94,7 +120,7 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && version == _loadVersion) {
         setState(() {
           _ticketsError = AirmiusScope.of(
             context,
@@ -111,7 +137,10 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
     final services = AirmiusServicesScope.of(context);
     final user = services.authState.user;
     if (user == null && !_privacyAccepted) return;
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _sent = false;
+    });
     try {
       final payload = {
         'name': user?.name ?? _name.text.trim(),
@@ -127,18 +156,30 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
       if (user == null) {
         await client.sendPublicContact(payload);
       } else {
-        final ticket = await client.createSupportTicket({
+        final fields = {
           'subject': payload['subject'],
           'message': payload['message'],
           'category': payload['category'],
           'priority': payload['priority'],
           'recipient': _selectedClubId == null ? 'airmius' : 'club',
           if (_selectedClubId != null) 'club_id': _selectedClubId,
+        };
+        final ticket = await client.createSupportTicket({
+          ...fields,
+          'submission_id': _pendingTicket.forPayload(fields),
         });
-        final data = ticket['data'];
-        if (data is JsonMap) {
-          _tickets = [AirmiusSupportTicket.fromJson(data), ..._tickets];
+        if (!mounted) return;
+        final data = ticket['data'] as JsonMap;
+        final saved = AirmiusSupportTicket.fromJson(data);
+        _pendingTicket.clear();
+        final hidden = data['requester_hidden_at'] != null;
+        if (_showHidden != hidden || _ticketsLoading) {
+          _showHidden = hidden;
+          _tickets = const [];
+          await _loadTickets();
+          if (!mounted) return;
         }
+        _tickets = [saved, ..._tickets.where((t) => t.id != saved.id)];
       }
       if (!mounted) return;
       _name.clear();
@@ -147,7 +188,13 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
       _message.clear();
       setState(() => _sent = true);
     } on AirmiusApiException catch (error) {
-      if (mounted) _showError(error.userMessage);
+      if (mounted) {
+        _showError(
+          user != null && submissionConfirmationMissing(error)
+              ? submissionRetryHint(AirmiusScope.of(context).language)
+              : error.userMessage,
+        );
+      }
     } catch (_) {
       if (mounted) {
         _showError(AirmiusScope.of(context).t('support.sendFailed'));
@@ -255,7 +302,7 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
                 onRetry: _loadTickets,
                 onOpen: _openTicket,
                 hiddenView: _showHidden,
-                busy: _lifecycleBusy,
+                busy: _lifecycleBusy || _sending,
                 onHiddenChanged: (hidden) {
                   setState(() => _showHidden = hidden);
                   _loadTickets();
@@ -284,6 +331,10 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
                     if (isGuest) ...[
                       TextFormField(
                         controller: _name,
+                        readOnly: _sending,
+                        onChanged: (_) {
+                          if (_sent) setState(() => _sent = false);
+                        },
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: t('support.name'),
@@ -296,6 +347,10 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _email,
+                        readOnly: _sending,
+                        onChanged: (_) {
+                          if (_sent) setState(() => _sent = false);
+                        },
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
@@ -336,8 +391,10 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
                             ),
                           ),
                         ],
-                        onChanged: (value) =>
-                            setState(() => _selectedClubId = value),
+                        onChanged: _sending
+                            ? null
+                            : (value) =>
+                                  setState(() => _selectedClubId = value),
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -363,7 +420,9 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
                                 ),
                               )
                               .toList(),
-                      onChanged: (value) => setState(() => _category = value!),
+                      onChanged: _sending
+                          ? null
+                          : (value) => setState(() => _category = value!),
                     ),
                     const SizedBox(height: 12),
                     if (_category == 'safety') ...[
@@ -387,46 +446,71 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
                             ),
                           )
                           .toList(),
-                      onChanged: (value) => setState(() => _priority = value!),
+                      onChanged: _sending
+                          ? null
+                          : (value) => setState(() => _priority = value!),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _subject,
+                      readOnly: _sending,
+                      onChanged: (_) {
+                        if (_sent) setState(() => _sent = false);
+                      },
                       maxLength: 160,
+                      maxLengthEnforcement: isGuest
+                          ? null
+                          : MaxLengthEnforcement.none,
+                      buildCounter: isGuest ? null : _supportCounter(_subject),
                       decoration: InputDecoration(
                         labelText: t('support.subject'),
                       ),
                       validator: (value) =>
                           value == null || value.trim().isEmpty
                           ? t('support.required')
-                          : null,
+                          : isGuest
+                          ? null
+                          : _lengthError(context, value, 1, 160),
                     ),
                     const SizedBox(height: 4),
                     TextFormField(
                       controller: _message,
+                      readOnly: _sending,
+                      onChanged: (_) {
+                        if (_sent) setState(() => _sent = false);
+                      },
                       minLines: 5,
                       maxLines: 10,
-                      maxLength: 2000,
+                      maxLength: isGuest ? 2000 : 10000,
+                      maxLengthEnforcement: isGuest
+                          ? null
+                          : MaxLengthEnforcement.none,
+                      buildCounter: isGuest ? null : _supportCounter(_message),
                       decoration: InputDecoration(
                         labelText: t('support.message'),
                         alignLabelWithHint: true,
                       ),
                       validator: (value) =>
-                          value == null || value.trim().length < 10
+                          value == null || value.trim().runes.length < 10
                           ? t('support.messageTooShort')
-                          : null,
+                          : isGuest
+                          ? null
+                          : _lengthError(context, value, 10, 10000),
                     ),
-                    Material(
-                      type: MaterialType.transparency,
-                      child: SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        value: _includeDevice,
-                        title: Text(t('support.includeDevice')),
-                        subtitle: Text(t('support.includeDeviceBody')),
-                        onChanged: (value) =>
-                            setState(() => _includeDevice = value),
+                    if (isGuest)
+                      Material(
+                        type: MaterialType.transparency,
+                        child: SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          value: _includeDevice,
+                          title: Text(t('support.includeDevice')),
+                          subtitle: Text(t('support.includeDeviceBody')),
+                          onChanged: _sending
+                              ? null
+                              : (value) =>
+                                    setState(() => _includeDevice = value),
+                        ),
                       ),
-                    ),
                     if (isGuest)
                       Material(
                         type: MaterialType.transparency,
@@ -434,8 +518,10 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
                           contentPadding: EdgeInsets.zero,
                           value: _privacyAccepted,
                           title: Text(t('support.guestPrivacy')),
-                          onChanged: (value) =>
-                              setState(() => _privacyAccepted = value),
+                          onChanged: _sending
+                              ? null
+                              : (value) =>
+                                    setState(() => _privacyAccepted = value),
                         ),
                       ),
                     const SizedBox(height: 10),
@@ -501,6 +587,16 @@ class _SupportHelpdeskScreenState extends State<SupportHelpdeskScreen>
   }
 }
 
+String _ticketStatusLabel(AirmiusScope scope, String status) =>
+    switch (status) {
+      'open' => scope.t('support.ticketStatus.open'),
+      'in_progress' => scope.t('support.ticketStatus.inProgress'),
+      'waiting_user' => scope.t('support.ticketStatus.waiting'),
+      'resolved' => scope.t('support.ticketStatus.resolved'),
+      'closed' => scope.t('support.ticketStatus.closed'),
+      _ => status,
+    };
+
 class _SupportTicketList extends StatelessWidget {
   const _SupportTicketList({
     required this.tickets,
@@ -523,15 +619,6 @@ class _SupportTicketList extends StatelessWidget {
   final bool busy;
   final ValueChanged<bool> onHiddenChanged;
   final void Function(AirmiusSupportTicket, String) onAction;
-
-  String _statusLabel(AirmiusScope scope, String status) => switch (status) {
-    'open' => scope.t('support.ticketStatus.open'),
-    'in_progress' => scope.t('support.ticketStatus.inProgress'),
-    'waiting_user' => scope.t('support.ticketStatus.waiting'),
-    'resolved' => scope.t('support.ticketStatus.resolved'),
-    'closed' => scope.t('support.ticketStatus.closed'),
-    _ => status,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -579,7 +666,7 @@ class _SupportTicketList extends StatelessWidget {
                   [
                     ticket.withdrawnAt != null
                         ? scope.t('support.lifecycle.withdrawn')
-                        : _statusLabel(scope, ticket.status),
+                        : _ticketStatusLabel(scope, ticket.status),
                     ticket.category,
                     if (ticket.clubName?.isNotEmpty == true) ticket.clubName!,
                   ].join(' · '),
@@ -683,10 +770,11 @@ mixin _TicketActions<T extends StatefulWidget> on State<T> {
       );
       return true;
     } on AirmiusApiException catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+      }
       return false;
     } finally {
       if (mounted) setState(() => _lifecycleBusy = false);
@@ -704,6 +792,8 @@ class SupportTicketDetailScreen extends StatefulWidget {
 class _SupportTicketDetailState extends State<SupportTicketDetailScreen>
     with _TicketActions {
   final reply = TextEditingController();
+  final _pendingReply = PendingSubmission();
+  String? _replyError;
   Future<JsonMap>? _detail;
   bool _sending = false;
 
@@ -724,20 +814,47 @@ class _SupportTicketDetailState extends State<SupportTicketDetailScreen>
     super.dispose();
   }
 
+  void _reloadDetail() {
+    final detail = _client.supportTicket(widget.ticketId);
+    setState(() {
+      _detail = detail;
+    });
+  }
+
   Future<void> _send() async {
     final body = reply.text.trim();
-    if (_sending || body.length < 2) return;
+    if (_sending) return;
+    final error = _lengthError(context, body, 2, 10000);
+    if (error != null) {
+      setState(() => _replyError = error);
+      return;
+    }
     setState(() => _sending = true);
     try {
-      await _client.replySupportTicket(widget.ticketId, body);
+      await _client.replySupportTicket(
+        widget.ticketId,
+        body,
+        submissionId: _pendingReply.forPayload({
+          'ticket': widget.ticketId,
+          'body': body,
+        }),
+      );
+      _pendingReply.clear();
       if (!mounted) return;
       reply.clear();
-      setState(() => _detail = _client.supportTicket(widget.ticketId));
+      _reloadDetail();
     } on AirmiusApiException catch (error) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              submissionConfirmationMissing(error)
+                  ? submissionRetryHint(AirmiusScope.of(context).language)
+                  : error.userMessage,
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -769,11 +886,7 @@ class _SupportTicketDetailState extends State<SupportTicketDetailScreen>
                               : t('support.ticketsLoadError'),
                         ),
                         TextButton(
-                          onPressed: () => setState(
-                            () => _detail = _client.supportTicket(
-                              widget.ticketId,
-                            ),
-                          ),
+                          onPressed: _reloadDetail,
                           child: Text(t('support.ticketsRetry')),
                         ),
                       ],
@@ -784,6 +897,15 @@ class _SupportTicketDetailState extends State<SupportTicketDetailScreen>
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
+                      if (data['status'] is String) ...[
+                        Text(
+                          _ticketStatusLabel(
+                            AirmiusScope.of(context),
+                            data['status'] as String,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       Text(
                         t('support.initialMessage'),
                         style: const TextStyle(fontWeight: FontWeight.w800),
@@ -807,11 +929,21 @@ class _SupportTicketDetailState extends State<SupportTicketDetailScreen>
                       if (data['can_reply'] == true) ...[
                         TextField(
                           controller: reply,
+                          enabled: !_sending,
                           minLines: 2,
                           maxLines: 5,
                           maxLength: 10000,
+                          maxLengthEnforcement: MaxLengthEnforcement.none,
+                          buildCounter: _supportCounter(reply),
+                          onChanged: (_) {
+                            if (_replyError != null) {
+                              setState(() => _replyError = null);
+                            }
+                          },
                           decoration: InputDecoration(
                             labelText: t('support.reply'),
+                            errorText: _replyError,
+                            errorMaxLines: 3,
                           ),
                         ),
                         Text(
@@ -844,8 +976,9 @@ class _SupportTicketDetailState extends State<SupportTicketDetailScreen>
                                         widget.ticketId,
                                         action,
                                       ) &&
-                                      context.mounted)
+                                      context.mounted) {
                                     Navigator.pop(context);
+                                  }
                                 },
                           child: Text(t('support.lifecycle.$action')),
                         ),

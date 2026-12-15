@@ -21,6 +21,7 @@ const query = ref(props.filters.q || '')
 const selectedStatus = ref(props.filters.status || '')
 const selectedJob = ref(props.filters.job_id || '')
 const drafts = reactive({})
+const errors = reactive({})
 const savingIds = reactive(new Set())
 const openingChatIds = reactive(new Set())
 const deleteTarget = ref(null)
@@ -56,6 +57,23 @@ const draftFor = (application) => {
     return drafts[application.id]
 }
 
+watch(applicationItems, (items, previous) => {
+    const current = new Map(items.map(item => [item.id, item]))
+    for (const before of previous) {
+        const after = current.get(before.id)
+        const draft = drafts[before.id]
+        if (!after?.can_edit) {
+            delete drafts[before.id]
+            delete errors[before.id]
+        } else if (draft) {
+            // Refresh changed server fields without discarding unrelated edits on other cards.
+            if (before.status !== after.status) draft.status = after.status
+            if (before.internal_note !== after.internal_note) draft.internal_note = after.internal_note || ''
+        }
+    }
+    if (deleteTarget.value && !current.get(deleteTarget.value.id)?.can_delete) deleteTarget.value = null
+})
+
 const reload = ({ resetPage = true } = {}) => {
     router.get(route('auth.recruiting-pipeline.index'), {
         q: query.value || undefined,
@@ -78,17 +96,21 @@ watch([selectedStatus, selectedJob], () => reload())
 onBeforeUnmount(() => clearTimeout(searchTimer))
 
 const save = (application) => {
-    if (savingIds.has(application.id)) return
+    if (!application.can_edit || savingIds.has(application.id)) return
+    delete errors[application.id]
     savingIds.add(application.id)
-    router.put(route('auth.recruiting-pipeline.applications.update', application.id), draftFor(application), {
-        only: ['applications', 'stats'],
+    router.put(route('auth.recruiting-pipeline.applications.update', application.id), { ...draftFor(application) }, {
+        only: ['applications', 'stats', 'jobs'],
         preserveScroll: true,
+        onSuccess: () => { delete drafts[application.id] },
+        onError: (messages) => { errors[application.id] = messages.status || messages.internal_note },
         onFinish: () => savingIds.delete(application.id),
     })
 }
 
 const openChat = (application) => {
-    if (openingChatIds.has(application.id)) return
+    if (!application.can_open_chat || openingChatIds.has(application.id)) return
+    delete errors[application.id]
     if (application.conversation_id) {
         router.visit(route('auth.conversations.index', { conversation: application.conversation_id }))
         return
@@ -96,6 +118,7 @@ const openChat = (application) => {
 
     openingChatIds.add(application.id)
     router.post(route('auth.recruiting-pipeline.applications.chat', application.id), {}, {
+        onError: (messages) => { errors[application.id] = messages.conversation },
         onFinish: () => openingChatIds.delete(application.id),
     })
 }
@@ -124,7 +147,7 @@ const openPage = (link) => {
 <template>
     <Head :title="t('recruiting_pipeline.page_title')" />
 
-    <div class="space-y-5">
+    <div class="min-w-0 space-y-5 [overflow-wrap:anywhere]">
         <section class="surface-card overflow-hidden">
             <div class="grid gap-5 p-5 lg:grid-cols-[1fr_auto] lg:items-end">
                 <div>
@@ -164,7 +187,7 @@ const openPage = (link) => {
             <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(180px,.45fr)_minmax(220px,.6fr)]">
                 <label>
                     <span class="text-xs font-bold uppercase text-secondary">{{ t('recruiting_pipeline.filters.search') }}</span>
-                    <input v-model="query" type="search" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('recruiting_pipeline.filters.search_placeholder')">
+                    <input v-model="query" type="search" maxlength="120" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('recruiting_pipeline.filters.search_placeholder')">
                 </label>
                 <label>
                     <span class="text-xs font-bold uppercase text-secondary">{{ t('recruiting_pipeline.filters.status') }}</span>
@@ -185,7 +208,7 @@ const openPage = (link) => {
         </section>
 
         <section v-if="applicationItems.length" class="grid gap-4 xl:grid-cols-2">
-            <article v-for="application in applicationItems" :key="application.id" class="surface-card flex flex-col p-5">
+            <article v-for="application in applicationItems" :key="application.id" class="surface-card flex min-w-0 flex-col p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                         <p class="truncate text-lg font-bold text-primary">{{ application.name }}</p>
@@ -240,22 +263,23 @@ const openPage = (link) => {
                 <div v-if="application.can_edit" class="mt-4 grid gap-3 sm:grid-cols-[180px_1fr]">
                     <label>
                         <span class="text-xs font-bold uppercase text-secondary">{{ t('recruiting_pipeline.field_status') }}</span>
-                        <select v-model="draftFor(application).status" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
+                        <select v-model="draftFor(application).status" :disabled="savingIds.has(application.id)" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
                             <option v-for="status in (application.allowed_statuses || statuses)" :key="status" :value="status">{{ statusLabel(status) }}</option>
                         </select>
                     </label>
                     <label>
                         <span class="text-xs font-bold uppercase text-secondary">{{ t('recruiting_pipeline.field_note') }}</span>
-                        <textarea v-model="draftFor(application).internal_note" rows="2" maxlength="2000" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('recruiting_pipeline.note_placeholder')"></textarea>
+                        <textarea v-model="draftFor(application).internal_note" :disabled="savingIds.has(application.id)" rows="2" maxlength="2000" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('recruiting_pipeline.note_placeholder')"></textarea>
                     </label>
                 </div>
+                <p v-if="errors[application.id]" role="alert" class="mt-2 text-sm text-readable-red">{{ errors[application.id] }}</p>
 
                 <div v-if="application.can_open_chat || application.membership_handoff" class="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
                     <button
                         v-if="application.can_open_chat"
                         type="button"
                         class="rounded-lg border border-air-blue/40 px-3 py-2 text-sm font-bold text-readable-accent hover:bg-air-blue/10 disabled:opacity-60"
-                        :disabled="openingChatIds.has(application.id)"
+                        :disabled="openingChatIds.has(application.id) || savingIds.has(application.id)"
                         @click="openChat(application)"
                     >
                         {{ application.conversation_id ? t('recruiting_pipeline.actions.open_chat') : t('recruiting_pipeline.actions.start_chat') }}
@@ -269,10 +293,10 @@ const openPage = (link) => {
                 </div>
 
                 <div v-if="application.can_edit || application.can_delete" class="mt-auto flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-between">
-                    <button v-if="application.can_delete" type="button" class="rounded-lg border border-error/40 px-3 py-2 text-sm font-bold text-readable-red hover:bg-error/10" @click="deleteTarget = application">
+                    <button v-if="application.can_delete" type="button" class="rounded-lg border border-error/40 px-3 py-2 text-sm font-bold text-readable-red hover:bg-error/10" :disabled="savingIds.has(application.id) || openingChatIds.has(application.id)" @click="deleteTarget = application">
                         {{ t('recruiting_pipeline.erase') }}
                     </button>
-                    <button v-if="application.can_edit" type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary disabled:opacity-60" :disabled="savingIds.has(application.id)" @click="save(application)">
+                    <button v-if="application.can_edit" type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary disabled:opacity-60" :disabled="savingIds.has(application.id) || openingChatIds.has(application.id)" @click="save(application)">
                         {{ savingIds.has(application.id) ? t('recruiting_pipeline.saving') : t('recruiting_pipeline.save') }}
                     </button>
                 </div>
@@ -297,8 +321,8 @@ const openPage = (link) => {
         :confirm-label="t('recruiting_pipeline.erase_confirm')"
         :cancel-label="t('recruiting_pipeline.cancel')"
         :processing="deleting"
-        tone="danger"
-        @close="deleteTarget = null"
+        danger
+        @cancel="!deleting && (deleteTarget = null)"
         @confirm="confirmErase"
     />
 </template>

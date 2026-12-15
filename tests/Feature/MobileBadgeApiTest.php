@@ -13,6 +13,22 @@ class MobileBadgeApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_award_labels_use_the_viewer_language_without_changing_event_keys(): void
+    {
+        $award = new UserBadge(['reason' => 'training_completed']);
+        $award->setRelation('badge', new Badge(['actor_type' => 'sportler']));
+        foreach ([
+            'de' => ['Training abgeschlossen', 'Sportler'],
+            'en' => ['Training completed', 'Athlete'],
+            'fr' => ['Entraînement terminé', 'Sportif'],
+            'ar' => ['إكمال التدريب', 'رياضي'],
+        ] as $locale => [$reason, $actor]) {
+            app()->setLocale($locale);
+            $this->assertSame(['reason_label' => $reason, 'actor_label' => $actor], $award->displayLabels());
+            $this->assertSame('training_completed', $award->reason);
+        }
+    }
+
     public function test_user_can_list_and_open_only_their_real_badge_awards(): void
     {
         $user = User::factory()->create();
@@ -46,6 +62,7 @@ class MobileBadgeApiTest extends TestCase
             ->assertJsonPath('data.0.id', $award->id)
             ->assertJsonPath('data.0.badge.name', 'Trainingsstart')
             ->assertJsonPath('data.0.reason', 'Erstes Training')
+            ->assertJsonPath('data.0.reason_label', 'Erstes Training')
             ->assertJsonPath('data.0.meta.xp', 25)
             ->assertJsonPath('meta.total', 1);
 

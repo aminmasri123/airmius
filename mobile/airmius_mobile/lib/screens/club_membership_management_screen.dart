@@ -6,7 +6,11 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'member_qualifications_screen.dart';
 import '../widgets/airmius_form.dart';
+import '../widgets/media_picker_error.dart';
+import '../widgets/bank_preview_row.dart';
+import '../widgets/member_import_rows.dart';
 import '../widgets/country_field.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -23,6 +27,8 @@ import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../models/club_summary.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/saved_view_chip.dart';
+import '../widgets/search_session_route.dart';
 import '../widgets/club_money_accounts_overview.dart';
 import 'club_request_inbox_screen.dart';
 import 'club_access_management_screen.dart';
@@ -38,10 +44,12 @@ class ClubMembershipManagementScreen extends StatefulWidget {
   const ClubMembershipManagementScreen({
     super.key,
     this.initialClubId,
+    this.initialInvoiceId,
     this.initialSection = 'members',
   });
 
   final int? initialClubId;
+  final int? initialInvoiceId;
   final String initialSection;
 
   @override
@@ -60,10 +68,12 @@ class _ClubMembershipManagementScreenState
   String _section = 'members';
   DateTime? _treasuryDay;
   bool _showAllInvoices = false;
+  bool _openedSearchInvoice = false;
   bool _showAllFinanceEntries = false;
   bool _showAllPayments = false;
   final TextEditingController _memberQueryController = TextEditingController();
   int? _selectedClubId;
+  int _clubLoad = 0;
   Future<_ManagedMembershipData?>? _clubFuture;
   _ManagedMembershipData? _currentData;
   final _inviteNameController = TextEditingController();
@@ -609,72 +619,6 @@ class _ClubMembershipManagementScreenState
         _selectedMemberKeys.add(_memberSelectionKey(member));
       }
     });
-  }
-
-  JsonMap _memberStatusPayload(_MemberEntry member, String status) {
-    final membership = member.membership;
-    final role = _clubRoleKeys.contains(member.role) ? member.role : 'member';
-    final payload = <String, dynamic>{
-      'role': role,
-      'roles': [role],
-      'membership_status': status,
-      'club_membership_type_id': _nullableInt(
-        membership['club_membership_type_id'],
-      ),
-      'family_group_key': _emptyToNull(membership['family_group_key']),
-      'contribution_payer_user_id': _nullableInt(
-        membership['contribution_payer_user_id'],
-      ),
-      'member_number': _emptyToNull(membership['member_number']),
-      'athlete_license_number': _emptyToNull(
-        membership['athlete_license_number'],
-      ),
-      'athlete_license_valid_until': _emptyToNull(
-        membership['athlete_license_valid_until'],
-      ),
-      'contribution_amount': membership['contribution_amount'],
-      'contribution_interval':
-          _emptyToNull(membership['contribution_interval']) ?? 'none',
-      'payment_method': _emptyToNull(membership['payment_method']),
-      'contribution_next_invoice_on': _emptyToNull(
-        membership['contribution_next_invoice_on'],
-      ),
-      'sepa_iban': _emptyToNull(membership['sepa_iban']),
-      'sepa_bic': _emptyToNull(membership['sepa_bic']),
-      'sepa_mandate_reference': _emptyToNull(
-        membership['sepa_mandate_reference'],
-      ),
-      'sepa_mandate_signed_on': _emptyToNull(
-        membership['sepa_mandate_signed_on'],
-      ),
-      'sepa_mandate_active': _boolFromAny(membership['sepa_mandate_active']),
-      'joined_on': _emptyToNull(membership['joined_on']),
-      'membership_ends_on': _emptyToNull(membership['membership_ends_on']),
-      'membership_notes': _emptyToNull(membership['membership_notes']),
-    };
-    if (member.isExternal) {
-      payload.addAll({
-        'name': _emptyToNull(membership['name']) ?? member.name,
-        'email': member.email,
-        'phone': _emptyToNull(membership['phone']),
-        'country': _emptyToNull(membership['country'])?.toUpperCase(),
-        'street': _emptyToNull(membership['street']),
-        'house_number': _emptyToNull(membership['house_number']),
-        'postal_code': _emptyToNull(membership['postal_code']),
-        'city': _emptyToNull(membership['city']),
-      });
-    }
-    return payload;
-  }
-
-  int? _nullableInt(Object? value) {
-    final parsed = _intFromAny(value);
-    return parsed == 0 ? null : parsed;
-  }
-
-  String? _emptyToNull(Object? value) {
-    final string = value?.toString().trim() ?? '';
-    return string.isEmpty ? null : string;
   }
 
   List<_InvoiceEntry> _invoicesFromManagement(
@@ -1305,10 +1249,8 @@ class _ClubMembershipManagementScreenState
   void _applyWorkspaceView(AirmiusSavedView view) {
     final filters = view.configuration['filters'];
     final values = filters is JsonMap ? filters : const <String, dynamic>{};
-    final clubId = _intFromAny(values['club_id']);
-    final changesClub = clubId > 0 && clubId != _selectedClubId;
+    if (!view.appliesToClub(_selectedClubId)) return;
     setState(() {
-      if (clubId > 0) _selectedClubId = clubId;
       if (view.workspace == 'members') {
         _section = 'members';
         final memberType = values['member_type']?.toString() ?? 'Alle';
@@ -1332,7 +1274,6 @@ class _ClubMembershipManagementScreenState
             ? period
             : 'all';
       }
-      if (changesClub) _clubFuture = _loadManagedClub();
     });
   }
 
@@ -1356,7 +1297,8 @@ class _ClubMembershipManagementScreenState
     }
   }
 
-  Widget _savedViewBar(String workspace, List<AirmiusSavedView> views) {
+  Widget _savedViewBar(String workspace, List<AirmiusSavedView> allViews) {
+    final views = allViews.where((view) => view.appliesToClub(_selectedClubId));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1389,10 +1331,17 @@ class _ClubMembershipManagementScreenState
             runSpacing: 8,
             children: views
                 .map(
-                  (view) => InputChip(
-                    avatar: const Icon(Icons.star, size: 16),
-                    label: Text(view.name),
+                  (view) => SavedViewChip(
+                    view: view,
                     onPressed: () => _applyWorkspaceView(view),
+                    onRenamed: (changed) => setState(() {
+                      _memberSavedViews = _memberSavedViews
+                          .map((item) => item.id == changed.id ? changed : item)
+                          .toList();
+                      _invoiceSavedViews = _invoiceSavedViews
+                          .map((item) => item.id == changed.id ? changed : item)
+                          .toList();
+                    }),
                     onDeleted: () => _deleteWorkspaceView(view),
                   ),
                 )
@@ -1496,20 +1445,39 @@ class _ClubMembershipManagementScreenState
     });
   }
 
+  void _clearClubSelection() {
+    _clearInvitationForm();
+    _selectedMemberKeys.clear();
+    _memberQuery = '';
+    _memberQueryController.clear();
+    _currentData = null;
+  }
+
   Future<_ManagedMembershipData?> _loadManagedClub() async {
     final services = AirmiusServicesScope.of(context);
+    final request = ++_clubLoad;
+    final token = services.authState.session?.token;
+    final requestedClubId = _selectedClubId;
+    bool current() =>
+        mounted &&
+        request == _clubLoad &&
+        token == services.authState.session?.token;
     final page = await services.repositories.clubs.searchClubs(mine: true);
+    if (!current()) return null;
     final managed = page.items
         .map(ClubSummary.fromAirmiusClub)
         .where((club) => club.canAccessMembershipWorkspace)
         .toList();
-    final requestedClubId = _selectedClubId;
     if (requestedClubId != null &&
         !managed.any((club) => club.id == requestedClubId)) {
       final requested = ClubSummary.fromAirmiusClub(
         await services.repositories.clubs.club(requestedClubId),
       );
-      if (!requested.canAccessMembershipWorkspace) return null;
+      if (!current() ||
+          requested.id != requestedClubId ||
+          !requested.canAccessMembershipWorkspace) {
+        return null;
+      }
       managed.insert(0, requested);
     }
     if (managed.isEmpty) return null;
@@ -1522,9 +1490,12 @@ class _ClubMembershipManagementScreenState
     }
     _selectedClubId = selected.id;
     final detail = await services.repositories.clubs.club(selected.id);
+    if (!current() || detail.id != selected.id) return null;
+    final selectedClub = ClubSummary.fromAirmiusClub(detail);
+    if (!selectedClub.canAccessMembershipWorkspace) return null;
     final data = _ManagedMembershipData(
       clubs: managed,
-      selectedClub: ClubSummary.fromAirmiusClub(detail),
+      selectedClub: selectedClub,
     );
     _currentData = data;
     return data;
@@ -1537,15 +1508,16 @@ class _ClubMembershipManagementScreenState
   }
 
   Future<void> _refreshClubAfterInvoiceMutation() async {
+    final request = _clubLoad + 1;
     try {
       final refreshed = await _loadManagedClub();
-      if (!mounted || refreshed == null) return;
+      if (!mounted || request != _clubLoad) return;
       setState(() {
         _currentData = refreshed;
         _clubFuture = Future.value(refreshed);
       });
     } catch (error) {
-      if (mounted) {
+      if (mounted && request == _clubLoad) {
         _toast(
           _tr(
             'membership.invoiceSavedRefreshFailed',
@@ -1555,9 +1527,14 @@ class _ClubMembershipManagementScreenState
     }
   }
 
-  void _applyManagement(AirmiusClubManagement management) {
+  void _applyManagement(int clubId, AirmiusClubManagement management) {
     final current = _currentData;
-    if (current == null) return;
+    if (!mounted ||
+        current == null ||
+        current.selectedClub.id != clubId ||
+        _selectedClubId != clubId) {
+      return;
+    }
 
     final updatedClub = current.selectedClub.copyWith(management: management);
     final updatedData = _ManagedMembershipData(
@@ -1595,8 +1572,8 @@ class _ClubMembershipManagementScreenState
           .clubs
           .inviteClubMember(club.id, _invitationPayload(sendInvitation: true));
 
-      if (!mounted) return;
-      _applyManagement(management);
+      if (!mounted || _selectedClubId != club.id) return;
+      _applyManagement(club.id, management);
       _clearInvitationForm();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1636,8 +1613,8 @@ class _ClubMembershipManagementScreenState
           .repositories
           .clubs
           .inviteClubMember(club.id, _invitationPayload(sendInvitation: false));
-      if (!mounted) return;
-      _applyManagement(management);
+      if (!mounted || _selectedClubId != club.id) return;
+      _applyManagement(club.id, management);
       _clearInvitationForm();
       _toast(_tr('membership.externalSaved'));
     } catch (error) {
@@ -1651,13 +1628,14 @@ class _ClubMembershipManagementScreenState
     Future<AirmiusClubManagement> Function() action, {
     required String success,
   }) async {
+    final selection = _selectedClubId;
     try {
       final management = await action();
-      if (!mounted) return;
-      _applyManagement(management);
+      if (!mounted || selection == null || selection != _selectedClubId) return;
+      _applyManagement(selection, management);
       _toast(success);
     } catch (error) {
-      if (mounted) _toast(_errorText(error));
+      if (mounted && selection == _selectedClubId) _toast(_errorText(error));
     }
   }
 
@@ -1667,12 +1645,14 @@ class _ClubMembershipManagementScreenState
     required String success,
   }) async {
     if (members.isEmpty || _bulkActionRunning) return;
+    final selection = _selectedClubId;
     setState(() => _bulkActionRunning = true);
     var completed = 0;
     var failed = 0;
     AirmiusClubManagement? latestManagement;
 
     for (final member in members) {
+      if (!mounted || selection != _selectedClubId) break;
       try {
         latestManagement = await action(member);
         completed += 1;
@@ -1682,8 +1662,12 @@ class _ClubMembershipManagementScreenState
     }
 
     if (!mounted) return;
+    if (selection == null || selection != _selectedClubId) {
+      setState(() => _bulkActionRunning = false);
+      return;
+    }
     if (latestManagement != null) {
-      _applyManagement(latestManagement);
+      _applyManagement(selection, latestManagement);
     }
     setState(() {
       _bulkActionRunning = false;
@@ -1724,31 +1708,67 @@ class _ClubMembershipManagementScreenState
     ClubSummary club,
     List<_MemberEntry> members,
   ) async {
+    if (_bulkActionRunning || members.isEmpty) return;
+    if (members.length > 100) {
+      _toast(_tr('membership.bulkStatus.limit'));
+      return;
+    }
     final status = await _pickBulkStatus();
-    if (status == null || !mounted) return;
+    if (status == null || !mounted || club.id != _selectedClubId) return;
     final confirmed = await _confirmBulkAction(
-      title: 'Status ändern?',
-      body:
-          '${members.length} Mitglieder werden auf „${_membershipStatusLabel(status)}“ gesetzt.',
-      confirm: 'Ändern',
+      title: _tr('membership.bulkStatus.edit'),
+      body: members
+          .map(
+            (m) =>
+                '${m.name} · ${_membershipStatusLabel(m.status)} → ${_membershipStatusLabel(status)}',
+          )
+          .join('\n'),
+      confirm: _tr('membership.bulkStatus.change'),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || club.id != _selectedClubId) return;
     final repo = AirmiusServicesScope.of(context).repositories.clubs;
-    await _runBulkAction(
-      members,
-      (member) => member.isExternal && member.externalId != null
-          ? repo.updateClubExternalMember(
-              club.id,
-              member.externalId!,
-              _memberStatusPayload(member, status),
-            )
-          : repo.updateClubMember(
-              club.id,
-              member.id,
-              _memberStatusPayload(member, status),
+    setState(() => _bulkActionRunning = true);
+    try {
+      final results = await repo.updateClubMemberStatuses(club.id, status, [
+        for (final m in members)
+          {
+            'type': m.isExternal ? 'external_member' : 'member',
+            'id': m.isExternal ? m.externalId : m.id,
+            'previous_status': m.status,
+          },
+      ]);
+      if (!mounted || club.id != _selectedClubId) return;
+      _selectedMemberKeys.clear();
+      _reloadClub();
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(_tr('membership.bulkStatus.result')),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (index, row) in results.indexed)
+                Text(
+                  '${members[index].name} · ${_tr("membership.bulkStatus.${row['result']}")}',
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(_tr('membership.bulkStatus.done')),
             ),
-      success: '{count} Statusänderungen gespeichert.',
-    );
+          ],
+        ),
+      );
+    } catch (_) {
+      if (mounted && club.id == _selectedClubId) {
+        _toast(_tr('membership.bulkStatus.failed'));
+      }
+    } finally {
+      if (mounted) setState(() => _bulkActionRunning = false);
+    }
   }
 
   Future<void> _bulkRemoveMembers(
@@ -1788,6 +1808,7 @@ class _ClubMembershipManagementScreenState
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(title),
         content: Text(body),
         actions: [
@@ -1872,7 +1893,8 @@ class _ClubMembershipManagementScreenState
     final prefix = base.path.endsWith('/') ? base.path : '${base.path}/';
     final resource = Uri.parse(path);
     return base.replace(
-      path: '$prefix${resource.path.startsWith('/') ? resource.path.substring(1) : resource.path}',
+      path:
+          '$prefix${resource.path.startsWith('/') ? resource.path.substring(1) : resource.path}',
       query: resource.hasQuery ? resource.query : null,
       fragment: null,
     );
@@ -1951,7 +1973,7 @@ class _ClubMembershipManagementScreenState
         withData: true,
       );
 
-      return result?.files.single;
+      return result?.files.firstOrNull;
     }
 
     final picked = await ImagePicker().pickImage(
@@ -2032,11 +2054,11 @@ class _ClubMembershipManagementScreenState
   Future<void> _uploadImport(ClubSummary club, {required bool bank}) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: bank ? const ['csv'] : const ['csv', 'xlsx', 'xls'],
+      allowedExtensions: bank ? const ['csv'] : const ['csv', 'xlsx', 'txt'],
       withData: true,
     );
     final file = result?.files.single;
-    if (file == null || !mounted) return;
+    if (file == null || !mounted || club.id != _selectedClubId) return;
 
     Map<String, dynamic>? importMapping;
     Map<String, int>? bankMapping;
@@ -2074,18 +2096,21 @@ class _ClubMembershipManagementScreenState
         if (!mounted || !await _confirmBankImport(preview)) return;
       } else {
         var preview = await _previewMembershipImport(club, file);
+        if (!mounted || club.id != _selectedClubId) return;
         if (preview['needs_mapping'] == true) {
           importMapping = await _chooseMembershipImportMapping(preview);
-          if (importMapping == null) return;
+          if (importMapping == null || !mounted || club.id != _selectedClubId) {
+            return;
+          }
           preview = await _previewMembershipImport(
             club,
             file,
             mapping: importMapping,
           );
         }
-        if (!mounted) return;
+        if (!mounted || club.id != _selectedClubId) return;
         final decision = await _confirmMembershipImport(preview);
-        if (decision == null) return;
+        if (decision == null || !mounted || club.id != _selectedClubId) return;
         requestInvitationForImportedMembers =
             decision['send_invitation'] == true;
       }
@@ -2135,23 +2160,28 @@ class _ClubMembershipManagementScreenState
           path: path,
         );
       }
-      if (!mounted) return;
+      if (!mounted || club.id != _selectedClubId) return;
       final decoded = jsonDecode(response.body);
       final responseData = decoded is Map ? decoded['data'] : null;
       if (responseData is Map) {
         _applyManagement(
+          club.id,
           AirmiusClubManagement.fromJson(
             Map<String, dynamic>.from(responseData),
           ),
         );
       }
+      final report = decoded is Map ? decoded['import_report'] : null;
+      final summary = report is Map ? report['summary'] : null;
       _toast(
         bank
             ? _tr('membership.bankImportComplete')
+            : summary is String
+            ? summary
             : _tr('membership.membersImported'),
       );
     } catch (error) {
-      if (mounted) _toast(_errorText(error));
+      if (mounted && club.id == _selectedClubId) _toast(_errorText(error));
     }
   }
 
@@ -2374,14 +2404,9 @@ class _ClubMembershipManagementScreenState
                   for (final row in rows)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        _tr('membership.bankPreviewRow')
-                            .replaceFirst('{row}', '${row['row'] ?? '?'}')
-                            .replaceFirst('{amount}', '${row['amount'] ?? '-'}')
-                            .replaceFirst(
-                              '{assignment}',
-                              '${(row['invoice'] as Map?)?['number'] ?? row['status'] ?? '-'}',
-                            ),
+                      child: BankPreviewRow(
+                        row: row,
+                        template: _tr('membership.bankPreviewRow'),
                       ),
                     ),
                 ],
@@ -2480,6 +2505,7 @@ class _ClubMembershipManagementScreenState
                 const SizedBox(height: 14),
                 for (final field in fields) ...[
                   DropdownButtonFormField<int>(
+                    isExpanded: true,
                     initialValue:
                         selected[field['key']]! >= 0 &&
                             selected[field['key']]! < columns.length
@@ -2516,7 +2542,7 @@ class _ClubMembershipManagementScreenState
                   ? null
                   : () => Navigator.pop(dialogContext, {
                       for (final entry in selected.entries)
-                        if (entry.value >= 0) entry.key: entry.value,
+                        entry.key: entry.value < 0 ? null : entry.value,
                     }),
               child: Text(_tr('membership.importPreviewContinue')),
             ),
@@ -2535,10 +2561,10 @@ class _ClubMembershipManagementScreenState
     final errors = preview['error_count']?.toString() ?? '0';
     final rawRows = preview['rows'];
     final rows = rawRows is List
-        ? rawRows.whereType<Map>().take(8).toList()
+        ? rawRows.whereType<Map>().toList()
         : const <Map>[];
     final errorItems = preview['errors'] is List
-        ? (preview['errors'] as List).whereType<Map>().take(5).toList()
+        ? (preview['errors'] as List).whereType<Map>().toList()
         : const <Map>[];
     final summary = _tr('membership.importPreviewSummary')
         .replaceFirst('{valid}', valid)
@@ -2572,8 +2598,10 @@ class _ClubMembershipManagementScreenState
                         ),
                       ),
                       const SizedBox(height: 8),
-                      for (final row in rows)
-                        Container(
+                      MemberImportRows(
+                        items: rows,
+                        pageSize: 8,
+                        itemBuilder: (row) => Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -2586,20 +2614,17 @@ class _ClubMembershipManagementScreenState
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${row['name'] ?? _tr('membership.member')}',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: text,
-                                        fontWeight: FontWeight.w900,
-                                      ),
+                                  Text(
+                                    '${row['row'] ?? '?'} · ${row['name'] ?? _tr('membership.member')}',
+                                    style: TextStyle(
+                                      color: text,
+                                      fontWeight: FontWeight.w900,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
                                   StatusPill(
                                     _membershipImportActionLabel(
                                       '${row['action'] ?? ''}',
@@ -2628,6 +2653,7 @@ class _ClubMembershipManagementScreenState
                             ],
                           ),
                         ),
+                      ),
                     ],
                     if (errorItems.isNotEmpty) ...[
                       const SizedBox(height: 14),
@@ -2639,8 +2665,10 @@ class _ClubMembershipManagementScreenState
                         ),
                       ),
                       const SizedBox(height: 6),
-                      for (final error in errorItems)
-                        Padding(
+                      MemberImportRows(
+                        items: errorItems,
+                        pageSize: 5,
+                        itemBuilder: (error) => Padding(
                           padding: const EdgeInsets.only(bottom: 5),
                           child: Text(
                             _tr('membership.importPreviewRow')
@@ -2652,6 +2680,7 @@ class _ClubMembershipManagementScreenState
                             style: TextStyle(color: muted, height: 1.3),
                           ),
                         ),
+                      ),
                     ],
                     if (!canImport) ...[
                       const SizedBox(height: 12),
@@ -2719,22 +2748,28 @@ class _ClubMembershipManagementScreenState
     }
 
     DateTime addInvoicePeriod(DateTime start, String interval) {
-      final next = switch (interval) {
-        'monthly' => DateTime(start.year, start.month + 1, start.day),
-        'quarterly' => DateTime(start.year, start.month + 3, start.day),
-        'four_monthly' => DateTime(start.year, start.month + 4, start.day),
-        'semi_yearly' => DateTime(start.year, start.month + 6, start.day),
-        'yearly' => DateTime(start.year + 1, start.month, start.day),
-        _ => start,
+      final months = switch (interval) {
+        'monthly' => 1,
+        'quarterly' => 3,
+        'four_monthly' => 4,
+        'semi_yearly' => 6,
+        'yearly' => 12,
+        _ => 0,
       };
-
-      return interval == 'none' || interval == 'once'
-          ? start
-          : next.subtract(const Duration(days: 1));
+      if (months == 0) return start;
+      final target = start.month + months;
+      final limit = DateTime(start.year, target + 1, 0).day;
+      final day = start.day > limit ? limit : start.day;
+      return DateTime(start.year, target, day - 1);
     }
 
     int inclusiveDays(DateTime start, DateTime end) =>
-        end.difference(start).inDays + 1;
+        DateTime.utc(
+          end.year,
+          end.month,
+          end.day,
+        ).difference(DateTime.utc(start.year, start.month, start.day)).inDays +
+        1;
 
     String ruleDateOnly(Object? value) {
       final text = '$value'.trim();
@@ -2824,16 +2859,28 @@ class _ClubMembershipManagementScreenState
       var invoiceAmount = fullAmount;
       var description = '';
 
-      if (joined != null && joined.isAfter(start) && !joined.isAfter(end)) {
+      if (policy == 'prorate_days') {
+        final exit = _dateOnlyFromValue(
+          member.membership['membership_ends_on'],
+        );
+        final first = joined != null && joined.isAfter(start) ? joined : start;
+        final last = exit != null && !exit.isAfter(end)
+            ? DateTime(exit.year, exit.month, exit.day - 1)
+            : end;
+        if (first.isAfter(start) || last.isBefore(end)) {
+          final days = last.isBefore(first) ? 0 : inclusiveDays(first, last);
+          invoiceAmount =
+              ((fullAmount * 100).round() * days / inclusiveDays(start, end))
+                  .round() /
+              100;
+          description = _tr('membership.proration.prorateDays');
+        }
+      } else if (joined != null &&
+          joined.isAfter(start) &&
+          !joined.isAfter(end)) {
         if (policy == 'next_period') {
           invoiceAmount = 0;
           description = _tr('membership.proration.nextPeriod');
-        } else if (policy == 'prorate_days') {
-          final periodDays = inclusiveDays(start, end);
-          final billableDays = inclusiveDays(joined, end);
-          invoiceAmount =
-              (fullAmount * 100 * billableDays / periodDays).round() / 100;
-          description = _tr('membership.proration.prorateDays');
         } else if (policy == 'full_amount') {
           description = _tr('membership.proration.fullAmount');
         }
@@ -2943,6 +2990,12 @@ class _ClubMembershipManagementScreenState
                               periodEnd.text = suggestion.end;
                               dueDate.text = suggestion.due;
                               description.text = suggestion.description;
+                              waived = false;
+                              markPaid = false;
+                              paymentMethod = 'cash';
+                              paidAt.text = _dateDisplay(DateTime.now());
+                              paymentReference.clear();
+                              paymentNotes.clear();
                             }),
                           ),
                           const SizedBox(height: 12),
@@ -3069,7 +3122,9 @@ class _ClubMembershipManagementScreenState
                                           ? Icons.check_circle
                                           : Icons.payments_outlined,
                                       color: markPaid
-                                          ? Theme.of(context).colorScheme.primary
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.primary
                                           : airmiusMutedColor(context),
                                       size: 30,
                                     ),
@@ -3097,9 +3152,8 @@ class _ClubMembershipManagementScreenState
                                       ),
                                     ),
                                     thumbColor: WidgetStateProperty.resolveWith(
-                                      (states) => states.contains(
-                                        WidgetState.disabled,
-                                      )
+                                      (states) =>
+                                          states.contains(WidgetState.disabled)
                                           ? airmiusMutedColor(context)
                                           : Colors.white,
                                     ),
@@ -3125,9 +3179,10 @@ class _ClubMembershipManagementScreenState
                                     ),
                                     trackOutlineColor:
                                         WidgetStateProperty.resolveWith(
-                                          (states) => states.contains(
-                                            WidgetState.selected,
-                                          )
+                                          (states) =>
+                                              states.contains(
+                                                WidgetState.selected,
+                                              )
                                               ? Theme.of(
                                                   context,
                                                 ).colorScheme.primary
@@ -3160,7 +3215,6 @@ class _ClubMembershipManagementScreenState
                                               'cash',
                                               'bank_transfer',
                                               'sepa_debit',
-                                              'manual',
                                             ]
                                             .map(
                                               (item) =>
@@ -3216,7 +3270,7 @@ class _ClubMembershipManagementScreenState
                           periodStart.text,
                         ),
                         'billing_period_end': _dateInputForApi(periodEnd.text),
-                        'due_date': dueDate.text.trim(),
+                        'due_date': _dateInputForApi(dueDate.text),
                         'description': description.text.trim().isEmpty
                             ? null
                             : description.text.trim(),
@@ -3249,100 +3303,6 @@ class _ClubMembershipManagementScreenState
       ),
     );
 
-    if (payload != null && mounted) {
-      try {
-        final selectedMember = members.firstWhere(
-          (entry) => entry.id == _intFromAny(payload['member_id']),
-          orElse: () => members.first,
-        );
-        final invoicePayload = {
-          'title': payload['title'],
-          'amount': payload['amount'],
-          'billing_period_start': payload['billing_period_start'],
-          'billing_period_end': payload['billing_period_end'],
-          'due_date': payload['due_date'],
-          'description': payload['description'],
-          'waived': payload['waived'],
-          'waiver_reason': payload['waiver_reason'],
-          'compact_response': true,
-        };
-        JsonMap response;
-        try {
-          final services = AirmiusServicesScope.of(context);
-          final client = services.clientForSession(services.authState.session);
-          response = selectedMember.isExternal
-              ? await client.createClubExternalMemberInvoice(
-                  club.id,
-                  selectedMember.externalId!,
-                  invoicePayload,
-                )
-              : await client.createClubMemberInvoice(
-                  club.id,
-                  selectedMember.id,
-                  invoicePayload,
-                );
-        } catch (error) {
-          if (mounted) {
-            await _showInvoiceError(
-              title: _tr('membership.invoiceCreateFailed'),
-              message: _errorText(error),
-            );
-          }
-          return;
-        }
-
-        final responseData = response['data'];
-        final invoiceData = responseData is JsonMap
-            ? responseData['invoice']
-            : null;
-        final invoiceId = invoiceData is JsonMap
-            ? _intFromAny(invoiceData['id'])
-            : 0;
-
-        if (payload['mark_paid'] == true) {
-          if (invoiceId > 0) {
-            try {
-              final services = AirmiusServicesScope.of(context);
-              await services
-                  .clientForSession(services.authState.session)
-                  .recordClubMembershipPayment(club.id, invoiceId, {
-                    'invoice_id': invoiceId,
-                    'amount': payload['amount'],
-                    'method': payload['payment_method'],
-                    'paid_at': payload['paid_at'],
-                    'reference': payload['payment_reference'],
-                    'notes': payload['payment_notes'],
-                    'compact_response': true,
-                  });
-            } catch (error) {
-              if (!mounted) return;
-              unawaited(_refreshClubAfterInvoiceMutation());
-              await _showInvoiceError(
-                title: _tr('membership.invoiceCreatedPaymentFailed'),
-                message: _tr(
-                  'membership.invoiceCreatedPaymentFailedBody',
-                ).replaceAll('{error}', _errorText(error)),
-              );
-              return;
-            }
-          } else {
-            if (!mounted) return;
-            unawaited(_refreshClubAfterInvoiceMutation());
-            await _showInvoiceError(
-              title: _tr('membership.invoiceCreatedPaymentFailed'),
-              message: _tr('membership.invoiceCreatedPaymentMissing'),
-            );
-            return;
-          }
-        }
-
-        if (!mounted) return;
-        _toast(_tr('membership.invoiceCreated'));
-        unawaited(_refreshClubAfterInvoiceMutation());
-      } catch (error) {
-        if (mounted) _toast(_errorText(error));
-      }
-    }
     unawaited(
       Future<void>.delayed(const Duration(milliseconds: 350), () {
         title.dispose();
@@ -3356,6 +3316,83 @@ class _ClubMembershipManagementScreenState
         paymentNotes.dispose();
       }),
     );
+
+    if (payload != null && mounted && club.id == _selectedClubId) {
+      try {
+        final selectedMember = members.firstWhere(
+          (entry) => entry.id == _intFromAny(payload['member_id']),
+        );
+        final invoicePayload = {
+          'title': payload['title'],
+          'amount': payload['amount'],
+          'billing_period_start': payload['billing_period_start'],
+          'billing_period_end': payload['billing_period_end'],
+          'due_date': payload['due_date'],
+          'description': payload['description'],
+          'waived': payload['waived'],
+          'waiver_reason': payload['waiver_reason'],
+          if (payload['mark_paid'] == true) ...{
+            'mark_paid': true,
+            'payment_method': payload['payment_method'],
+            'paid_at': payload['paid_at'],
+            'payment_reference': payload['payment_reference'],
+            'payment_notes': payload['payment_notes'],
+          },
+          'compact_response': true,
+        };
+        final services = AirmiusServicesScope.of(context);
+        final session = services.authState.session;
+        final client = services.clientForSession(session);
+        bool current() =>
+            mounted &&
+            club.id == _selectedClubId &&
+            services.authState.session?.token == session?.token;
+        JsonMap response;
+        try {
+          response = selectedMember.isExternal
+              ? await client.createClubExternalMemberInvoice(
+                  club.id,
+                  selectedMember.externalId!,
+                  invoicePayload,
+                )
+              : await client.createClubMemberInvoice(
+                  club.id,
+                  selectedMember.id,
+                  invoicePayload,
+                );
+        } catch (error) {
+          if (current()) {
+            await _showInvoiceError(
+              title: _tr('membership.invoiceCreateFailed'),
+              message: _errorText(error),
+            );
+          }
+          return;
+        }
+
+        if (!current()) return;
+        final responseData = response['data'];
+        final invoiceData = responseData is JsonMap
+            ? responseData['invoice']
+            : null;
+        // Older servers can ignore mark_paid. Never create a second payment on retry.
+        if (payload['mark_paid'] == true &&
+            (invoiceData is! JsonMap || invoiceData['status'] != 'paid')) {
+          unawaited(_refreshClubAfterInvoiceMutation());
+          await _showInvoiceError(
+            title: _tr('membership.invoiceCreatedPaymentFailed'),
+            message: _tr('membership.invoiceCreatedPaymentMissing'),
+          );
+          return;
+        }
+
+        if (!current()) return;
+        _toast(_tr('membership.invoiceCreated'));
+        unawaited(_refreshClubAfterInvoiceMutation());
+      } catch (error) {
+        if (mounted) _toast(_errorText(error));
+      }
+    }
   }
 
   Future<void> _runInvoiceBatch(ClubSummary club) async {
@@ -3611,7 +3648,7 @@ class _ClubMembershipManagementScreenState
                                           },
                                         );
                                 if (!mounted || !sheetContext.mounted) return;
-                                _applyManagement(management);
+                                _applyManagement(club.id, management);
                                 Navigator.pop(sheetContext, true);
                               } catch (exception) {
                                 if (!sheetContext.mounted) return;
@@ -3794,11 +3831,60 @@ class _ClubMembershipManagementScreenState
     );
   }
 
+  void _openInvoiceFromSearch(ClubSummary club) {
+    final id = widget.initialInvoiceId;
+    if (_openedSearchInvoice || id == null || widget.initialClubId != club.id) {
+      return;
+    }
+    _openedSearchInvoice = true;
+    final revision = _clubLoad;
+    final services = AirmiusServicesScope.of(context);
+    final token = services.authState.session?.token;
+    bool current() =>
+        mounted &&
+        revision == _clubLoad &&
+        _selectedClubId == club.id &&
+        services.authState.session?.token == token &&
+        ModalRoute.of(context)?.isCurrent == true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!current()) return;
+      try {
+        final response = await services
+            .clientForSession(services.authState.session)
+            .clubInvoice(club.id, id);
+        if (!current()) return;
+        final row = response['data'];
+        if (row is JsonMap &&
+            _intFromAny(row['id']) == id &&
+            _intFromAny(row['club_id']) == club.id) {
+          final invoice = _invoicesFromManagement(
+            AirmiusClubManagement(canManage: false, invoices: [row]),
+          ).single;
+          await _openReceiptDetails(
+            club,
+            const [],
+            invoice: invoice,
+            fromSearch: true,
+          );
+          return;
+        }
+      } on AirmiusApiException catch (error) {
+        if (!current()) return;
+        if (error.statusCode != 403 && error.statusCode != 404) {
+          _toast(error.userMessage);
+          return;
+        }
+      }
+      _toast(_tr('search.invoiceUnavailable'));
+    });
+  }
+
   Future<void> _openReceiptDetails(
     ClubSummary club,
     List<_PaymentEntry> payments, {
     _InvoiceEntry? invoice,
     _PaymentEntry? payment,
+    bool fromSearch = false,
   }) async {
     final linkedInvoices = payment?.invoiceJson == null
         ? <_InvoiceEntry>[]
@@ -3827,16 +3913,19 @@ class _ClubMembershipManagementScreenState
                 )
           ..sort((a, b) => b.id.compareTo(a.id));
 
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => _ReceiptDetailPage(
-          clubName: club.name,
-          invoice: receiptInvoice,
-          payments: relatedPayments,
-          highlightedPaymentId: payment?.id,
-        ),
+    final route = MaterialPageRoute<void>(
+      builder: (_) => _ReceiptDetailPage(
+        clubName: club.name,
+        invoice: receiptInvoice,
+        payments: relatedPayments,
+        highlightedPaymentId: payment?.id,
       ),
     );
+    if (fromSearch) {
+      await pushSearchRoute(context, route);
+    } else {
+      await Navigator.of(context).push(route);
+    }
   }
 
   Future<String?> _chooseInvoiceCancellationAction(_InvoiceEntry invoice) =>
@@ -3936,6 +4025,12 @@ class _ClubMembershipManagementScreenState
               title: Text(_tr('membership.editMemberData')),
               onTap: () => Navigator.pop(context, 'edit'),
             ),
+            if (club.management?.canManageMembers ?? false)
+              ListTile(
+                leading: const Icon(Icons.school_outlined),
+                title: Text(_tr('membership.qualifications.heading')),
+                onTap: () => Navigator.pop(context, 'qualifications'),
+              ),
             ListTile(
               leading: Icon(Icons.history_outlined),
               title: Text(_tr('membership.timeline.title')),
@@ -4003,6 +4098,22 @@ class _ClubMembershipManagementScreenState
     );
     if (!mounted || action == null) return;
     final repo = AirmiusServicesScope.of(context).repositories.clubs;
+    if (action == 'qualifications' && club.id == _selectedClubId) {
+      final strings = AirmiusScope.of(context);
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MemberQualificationsScreen(
+            repository: repo,
+            clubId: club.id,
+            memberId: member.externalId ?? member.id,
+            external: member.isExternal,
+            name: member.name,
+            translate: strings.t,
+          ),
+        ),
+      );
+      return;
+    }
     if (action == 'invite' && member.externalId != null) {
       await _runManagementAction(
         () => repo.inviteClubExternalMember(club.id, member.externalId!),
@@ -4108,11 +4219,16 @@ class _ClubMembershipManagementScreenState
                   itemBuilder: (context, index) {
                     final entry = entries[index];
                     final type = _stringFromJson(entry, ['type']);
+                    final creator = entry['created_by'];
+                    final author = creator is Map
+                        ? creator['name']?.toString().trim()
+                        : null;
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(_stringFromJson(entry, ['title'])),
                       subtitle: Text(
                         '${_stringFromJson(entry, ['occurred_on'])} · ${_tr('membership.timeline.type.$type')}'
+                        '${author == null || author.isEmpty ? '' : ' · $author'}'
                         '${_stringFromJson(entry, ['description']).isEmpty ? '' : '\n${_stringFromJson(entry, ['description'])}'}',
                       ),
                       trailing:
@@ -4345,8 +4461,8 @@ class _ClubMembershipManagementScreenState
             'resolution': resolution,
             'confirm_email': email.text.trim(),
           });
-      if (!mounted) return;
-      _applyManagement(management);
+      if (!mounted || _selectedClubId != club.id) return;
+      _applyManagement(club.id, management);
       _toast(_tr('membership.duplicate.merged'));
     } catch (error) {
       if (!mounted) return;
@@ -5519,7 +5635,7 @@ class _ClubMembershipManagementScreenState
                                   'sepa_bic': fourth.text.trim(),
                                 });
                         if (!mounted || !context.mounted) return;
-                        _applyManagement(management);
+                        _applyManagement(club.id, management);
                         _toast('SEPA ${_tr('membership.settingsSavedAfter')}');
                         Navigator.pop(context, false);
                       } catch (error) {
@@ -5642,6 +5758,8 @@ class _ClubMembershipManagementScreenState
 
   String _membershipImportFieldLabel(String key) {
     return switch (key) {
+      'member_number' => _tr('membership.memberNumber'),
+      'joined_on' => _tr('membership.joinedOn'),
       'membership_status' => _tr('membership.status'),
       'family_group_key' => _tr('membership.familyGroupKey'),
       'contribution_amount' => _tr('membership.contributionEurShort'),
@@ -6454,8 +6572,8 @@ class _ClubMembershipManagementScreenState
       final management = await AirmiusServicesScope.of(
         context,
       ).repositories.clubs.recordMembershipPayment(club.id, invoiceId, payload);
-      if (!mounted) return;
-      _applyManagement(management);
+      if (!mounted || _selectedClubId != club.id) return;
+      _applyManagement(club.id, management);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -6776,8 +6894,8 @@ class _ClubMembershipManagementScreenState
       final management = await AirmiusServicesScope.of(
         context,
       ).repositories.clubs.recordDonation(club.id, payload);
-      if (!mounted) return;
-      _applyManagement(management);
+      if (!mounted || _selectedClubId != club.id) return;
+      _applyManagement(club.id, management);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -6987,8 +7105,8 @@ class _ClubMembershipManagementScreenState
       final management = await AirmiusServicesScope.of(
         context,
       ).repositories.clubs.recordPrepayment(club.id, payload);
-      if (!mounted) return;
-      _applyManagement(management);
+      if (!mounted || _selectedClubId != club.id) return;
+      _applyManagement(club.id, management);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -7195,8 +7313,8 @@ class _ClubMembershipManagementScreenState
       final management = await AirmiusServicesScope.of(
         context,
       ).repositories.clubs.updatePayment(club.id, payment.id, payload);
-      if (!mounted) return;
-      _applyManagement(management);
+      if (!mounted || _selectedClubId != club.id) return;
+      _applyManagement(club.id, management);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(_tr('membership.paymentUpdated'))));
@@ -7288,6 +7406,7 @@ class _ClubMembershipManagementScreenState
     var receiptFileId = entry?.receiptFileId ?? 0;
     var receiptFileName = entry?.receiptFileName ?? '';
     var uploadingReceipt = false;
+    var pickingReceipt = false;
     var financeScope = Map<String, dynamic>.from(entry?.scope ?? {});
 
     final payload = await Navigator.of(context).push<JsonMap>(
@@ -7295,7 +7414,47 @@ class _ClubMembershipManagementScreenState
         fullscreenDialog: true,
         builder: (routeContext) => StatefulBuilder(
           builder: (context, setEditorState) {
+            bool editorActive() =>
+                mounted &&
+                context.mounted &&
+                _selectedClubId == club.id &&
+                ModalRoute.of(context)?.isCurrent == true;
+
+            Future<void> selectReceipt({required bool camera}) async {
+              if (pickingReceipt || uploadingReceipt || !editorActive()) return;
+              setEditorState(() => pickingReceipt = true);
+              try {
+                final file = await pickMediaWithRecovery<PlatformFile>(
+                  context,
+                  camera: camera
+                      ? () => _pickFinanceReceipt(
+                          source: _FinanceReceiptSource.camera,
+                        )
+                      : null,
+                  files: () =>
+                      _pickFinanceReceipt(source: _FinanceReceiptSource.file),
+                  fileLabel: _tr('membership.chooseFile'),
+                  stillCurrent: editorActive,
+                );
+                if (file == null || !editorActive()) return;
+                if (file.size <= 0 ||
+                    ((file.bytes?.isEmpty ?? true) &&
+                        (file.path?.trim().isEmpty ?? true))) {
+                  _toast(_tr('membership.fileUnreadable'));
+                  return;
+                }
+                pickedReceipt = file;
+                receiptFileId = 0;
+                receiptFileName = file.name;
+              } finally {
+                if (context.mounted) {
+                  setEditorState(() => pickingReceipt = false);
+                }
+              }
+            }
+
             Future<void> submit() async {
+              if (pickingReceipt || uploadingReceipt || !editorActive()) return;
               if (title.text.trim().isEmpty || amount.text.trim().isEmpty) {
                 showFormFeedback(context, formMessage(context, 'required'));
                 return;
@@ -7307,17 +7466,20 @@ class _ClubMembershipManagementScreenState
                     club,
                     pickedReceipt!,
                   );
+                  if (!editorActive()) return;
                   receiptFileId = _intFromAny(uploaded['id']);
                   receiptFileName = _stringFromJson(uploaded, [
                     'display_name',
                     'name',
                   ], fallback: pickedReceipt!.name);
                 } catch (error) {
-                  if (mounted) _toast(_errorText(error));
-                  setEditorState(() => uploadingReceipt = false);
+                  if (editorActive()) _toast(_errorText(error));
                   return;
+                } finally {
+                  if (context.mounted) {
+                    setEditorState(() => uploadingReceipt = false);
+                  }
                 }
-                setEditorState(() => uploadingReceipt = false);
               }
               if (!mounted || !routeContext.mounted) return;
               Navigator.pop(routeContext, {
@@ -7416,6 +7578,7 @@ class _ClubMembershipManagementScreenState
             Widget receiptField() {
               final label = pickedReceipt?.name ?? receiptFileName;
               final hasReceipt = label.trim().isNotEmpty;
+              final busy = uploadingReceipt || pickingReceipt;
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -7423,7 +7586,7 @@ class _ClubMembershipManagementScreenState
                   Padding(
                     padding: const EdgeInsets.only(left: 4, bottom: 8),
                     child: Text(
-                      'Beleg',
+                      _tr('membership.receipt'),
                       style: TextStyle(
                         color: airmiusTextColor(context),
                         fontSize: 13,
@@ -7456,9 +7619,7 @@ class _ClubMembershipManagementScreenState
                               child: Text(
                                 hasReceipt
                                     ? label
-                                    : 'Foto oder Datei als Beleg anhängen',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                    : _tr('membership.noFileSelected'),
                                 style: TextStyle(
                                   color: hasReceipt
                                       ? airmiusTextColor(context)
@@ -7475,42 +7636,22 @@ class _ClubMembershipManagementScreenState
                           runSpacing: 8,
                           children: [
                             OutlinedButton.icon(
-                              onPressed: uploadingReceipt
+                              onPressed: busy
                                   ? null
-                                  : () async {
-                                      final file = await _pickFinanceReceipt(
-                                        source: _FinanceReceiptSource.camera,
-                                      );
-                                      if (file == null) return;
-                                      setEditorState(() {
-                                        pickedReceipt = file;
-                                        receiptFileId = 0;
-                                        receiptFileName = file.name;
-                                      });
-                                    },
+                                  : () => selectReceipt(camera: true),
                               icon: Icon(Icons.photo_camera_outlined),
-                              label: const Text('Fotografieren'),
+                              label: Text(_tr('inventory.image.camera')),
                             ),
                             OutlinedButton.icon(
-                              onPressed: uploadingReceipt
+                              onPressed: busy
                                   ? null
-                                  : () async {
-                                      final file = await _pickFinanceReceipt(
-                                        source: _FinanceReceiptSource.file,
-                                      );
-                                      if (file == null) return;
-                                      setEditorState(() {
-                                        pickedReceipt = file;
-                                        receiptFileId = 0;
-                                        receiptFileName = file.name;
-                                      });
-                                    },
+                                  : () => selectReceipt(camera: false),
                               icon: Icon(Icons.upload_file_outlined),
-                              label: const Text('Hochladen'),
+                              label: Text(_tr('membership.chooseFile')),
                             ),
                             if (hasReceipt)
                               TextButton.icon(
-                                onPressed: uploadingReceipt
+                                onPressed: busy
                                     ? null
                                     : () => setEditorState(() {
                                         pickedReceipt = null;
@@ -7518,14 +7659,14 @@ class _ClubMembershipManagementScreenState
                                         receiptFileName = '';
                                       }),
                                 icon: Icon(Icons.close_outlined),
-                                label: const Text('Entfernen'),
+                                label: Text(_tr('membership.remove')),
                               ),
                           ],
                         ),
                         if (pickedReceipt != null && receiptFileId <= 0) ...[
                           const SizedBox(height: 10),
                           FilledButton.icon(
-                            onPressed: uploadingReceipt
+                            onPressed: busy
                                 ? null
                                 : () async {
                                     setEditorState(
@@ -7537,6 +7678,7 @@ class _ClubMembershipManagementScreenState
                                             club,
                                             pickedReceipt!,
                                           );
+                                      if (!editorActive()) return;
                                       setEditorState(() {
                                         receiptFileId = _intFromAny(
                                           uploaded['id'],
@@ -7548,11 +7690,15 @@ class _ClubMembershipManagementScreenState
                                         );
                                       });
                                     } catch (error) {
-                                      if (mounted) _toast(_errorText(error));
+                                      if (editorActive()) {
+                                        _toast(_errorText(error));
+                                      }
                                     } finally {
-                                      setEditorState(
-                                        () => uploadingReceipt = false,
-                                      );
+                                      if (context.mounted) {
+                                        setEditorState(
+                                          () => uploadingReceipt = false,
+                                        );
+                                      }
                                     }
                                   },
                             icon: uploadingReceipt
@@ -7735,7 +7881,9 @@ class _ClubMembershipManagementScreenState
                         Expanded(
                           flex: 2,
                           child: FilledButton.icon(
-                            onPressed: uploadingReceipt ? null : submit,
+                            onPressed: uploadingReceipt || pickingReceipt
+                                ? null
+                                : submit,
                             icon: Icon(Icons.save_outlined),
                             label: Text(_tr('membership.save')),
                           ),
@@ -7766,8 +7914,8 @@ class _ClubMembershipManagementScreenState
       final management = isEdit
           ? await repositories.updateFinanceEntry(club.id, entry.id, payload)
           : await repositories.createFinanceEntry(club.id, payload);
-      if (!mounted) return;
-      _applyManagement(management);
+      if (!mounted || _selectedClubId != club.id) return;
+      _applyManagement(club.id, management);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -7797,7 +7945,8 @@ class _ClubMembershipManagementScreenState
       initialData: _currentData,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
-            snapshot.data == null) {
+            (snapshot.data == null ||
+                snapshot.data!.selectedClub.id != _selectedClubId)) {
           return Scaffold(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             body: PageFrame(
@@ -7877,6 +8026,7 @@ class _ClubMembershipManagementScreenState
 
         final data = snapshot.data!;
         final club = data.selectedClub;
+        _openInvoiceFromSearch(club);
         final management = club.management;
         final invoices = _invoicesFromManagement(management);
         final members = _membersWithInvoiceBalances(
@@ -7903,7 +8053,7 @@ class _ClubMembershipManagementScreenState
                   .contains(query);
           return matchesFilter && matchesQuery;
         }).toList();
-        final selectedMembers = _selectedMembersFrom(members);
+        final selectedMembers = _selectedMembersFrom(visibleMembers);
         final visibleInvoices = invoices
             .where((invoice) => _invoiceMatchesPeriod(invoice, DateTime.now()))
             .toList();
@@ -7986,6 +8136,7 @@ class _ClubMembershipManagementScreenState
                   (sum, entry) => sum + _signedEntryCents(entry),
                 ),
               );
+        final periodReceipts = management?.summary['payment_period_cents'];
         final treasuryIncomeTotal = _treasuryDay == null
             ? null
             : _formatEuro(
@@ -8065,6 +8216,8 @@ class _ClubMembershipManagementScreenState
                   clubs: data.clubs,
                   selectedClubId: club.id,
                   onChanged: (clubId) {
+                    if (clubId == _selectedClubId) return;
+                    _clearClubSelection();
                     setState(() {
                       _selectedClubId = clubId;
                       _filter = 'Alle';
@@ -8306,7 +8459,9 @@ class _ClubMembershipManagementScreenState
                                       icon: const Icon(
                                         Icons.pause_circle_outline,
                                       ),
-                                      label: const Text('Status ändern'),
+                                      label: Text(
+                                        _tr('membership.bulkStatus.edit'),
+                                      ),
                                     ),
                                     OutlinedButton.icon(
                                       onPressed:
@@ -9211,6 +9366,32 @@ class _ClubMembershipManagementScreenState
                               ),
                             ],
                           ),
+                          if (_treasuryDay == null &&
+                              periodReceipts is Map) ...[
+                            const SizedBox(height: 14),
+                            Text(
+                              '${t('membership.receiptsByKind')} · $financePeriodLabel',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 16,
+                              runSpacing: 6,
+                              children: [
+                                for (final kind in [
+                                  'membership_invoice',
+                                  'donation',
+                                  'prepayment',
+                                ])
+                                  if (periodReceipts[kind] is num)
+                                    Text(
+                                      '${_paymentPurposeLabel(kind)} · ${_formatEuro((periodReceipts[kind] as num).toInt())}',
+                                    ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),

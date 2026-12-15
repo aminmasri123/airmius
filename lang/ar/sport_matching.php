@@ -7,6 +7,7 @@ return [
         'deleted' => 'تم حذف عرض المطابقة.',
         'application_sent' => 'تم إرسال الطلب.',
         'dismissed' => 'تم إخفاء العرض.',
+        'withdrawn' => 'تم سحب الطلب.',
         'accepted_chat_opened' => 'تم تأكيد المطابقة وفتح الدردشة.',
         'application_processed' => 'تمت معالجة الطلب.',
         'closed' => 'تم إغلاق عرض المطابقة.',
@@ -38,6 +39,9 @@ return [
         'accepted' => 'تم تأكيد المطابقة. يمكنكم الآن تنسيق تفاصيل النشاط الرياضي المشترك.',
     ],
     'notifications' => [
+        'closed_title' => 'تم إغلاق العرض الرياضي',
+        'accepted_no_chat_body' => 'تم قبول طلبك للمشاركة في «:matching».',
+        'closed_body' => 'تم إغلاق العرض الرياضي «:matching».',
         'application_title' => 'طلب مطابقة جديد',
         'application_body' => ':user مهتم بالعرض :matching.',
         'accepted_title' => 'تم تأكيد المطابقة',

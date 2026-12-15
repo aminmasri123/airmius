@@ -17,26 +17,17 @@ class PruneClubAuditLogs extends Command
     public function handle(): int
     {
         $limit = min(max((int) $this->option('limit'), 1), 50_000);
+        $expired = Activity::query()
+            ->whereNotNull('club_id')
+            ->where('created_at', '<', now()->subDays(ClubAuditLog::RETENTION_DAYS));
+        $ids = (clone $expired)->oldest('created_at')->oldest('id')->limit($limit)->pluck('id');
         if ($this->option('dry-run')) {
-            $count = Activity::query()
-                ->whereNotNull('club_id')
-                ->where('created_at', '<', now()->subDays(ClubAuditLog::RETENTION_DAYS))
-                ->count();
-            $this->info("Would prune {$count} club audit entries older than ".ClubAuditLog::RETENTION_DAYS.' days.');
+            $this->info("Would prune {$ids->count()} club audit entries older than ".ClubAuditLog::RETENTION_DAYS.' days.');
+
             return self::SUCCESS;
         }
 
-        $deleted = 0;
-        do {
-            $ids = Activity::query()
-                ->whereNotNull('club_id')
-                ->where('created_at', '<', now()->subDays(ClubAuditLog::RETENTION_DAYS))
-                ->oldest('id')
-                ->limit($limit)
-                ->pluck('id');
-            $batchDeleted = $ids->isEmpty() ? 0 : Activity::query()->whereIn('id', $ids)->delete();
-            $deleted += $batchDeleted;
-        } while ($batchDeleted === $limit);
+        $deleted = $ids->isEmpty() ? 0 : $expired->whereIntegerInRaw('id', $ids)->delete();
 
         $this->info("Deleted {$deleted} club audit entries older than ".ClubAuditLog::RETENTION_DAYS.' days.');
 

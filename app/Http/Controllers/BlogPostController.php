@@ -6,11 +6,15 @@ use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\BlogPostRevision;
 use App\Services\BlogTranslationService;
+use App\Services\EditorialPostList;
 use App\Services\MediaOptimizer;
+use App\Support\AdminListPages;
+use App\Support\BlogContentSanitizer;
 use App\Support\SupportedLocale;
 use App\Support\UploadStorage;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -27,40 +31,30 @@ class BlogPostController extends Controller
     {
         $this->authorizeBlog($request, 'blog.view');
 
-        $status = $request->query('status');
-        $search = $request->query('search');
+        $filters = $request->validate([
+            'status' => ['nullable', 'string'],
+            'search' => ['nullable', 'string'],
+        ]);
+        $status = $filters['status'] ?? 'all';
+        $search = $filters['search'] ?? '';
         $contentLocale = SupportedLocale::normalize($request->query('content_locale'));
 
         return Inertia::render('Auth/Dashboard/Blogs/Index', [
-            'posts' => fn () => BlogPost::query()
-                ->with([
-                    'author:id,name',
-                    'publisher:id,name',
-                    'blogCategory:id,name,slug',
-                    'translationVariants:id,translation_group,title,slug,content_locale,status,published_at',
-                ])
-                ->withCount('revisions')
-                ->with(['latestRevision' => fn ($query) => $query->select([
-                    'blog_post_revisions.id',
-                    'blog_post_revisions.blog_post_id',
-                    'blog_post_revisions.user_id',
-                    'blog_post_revisions.seo_score',
-                    'blog_post_revisions.created_at',
-                ])])
-                ->when($status && $status !== 'all', fn ($query) => $query->where('status', $status))
-                ->when($contentLocale, fn ($query) => $query->where('content_locale', $contentLocale))
-                ->when($search, fn ($query) => $query->where(function ($query) use ($search) {
-                    $query->where('title', 'like', "%{$search}%")
-                        ->orWhere('excerpt', 'like', "%{$search}%")
-                        ->orWhere('category', 'like', "%{$search}%")
-                        ->orWhereHas('blogCategory', fn ($query) => $query->where('name', 'like', "%{$search}%"));
-                }))
-                ->latest('updated_at')
-                ->paginate(12)
-                ->withQueryString(),
+            'posts' => fn () => AdminListPages::paginate(
+                EditorialPostList::query($status, $contentLocale, $search)
+                    ->with(['latestRevision' => fn ($query) => $query->select([
+                        'blog_post_revisions.id',
+                        'blog_post_revisions.blog_post_id',
+                        'blog_post_revisions.user_id',
+                        'blog_post_revisions.seo_score',
+                        'blog_post_revisions.created_at',
+                    ])]),
+                'page',
+                12,
+            )->withQueryString(),
             'filters' => [
-                'status' => $status ?: 'all',
-                'search' => $search ?: '',
+                'status' => $status,
+                'search' => $search,
                 'content_locale' => $contentLocale ?: 'all',
             ],
             'supportedLocales' => $this->translations->locales(),
@@ -82,6 +76,9 @@ class BlogPostController extends Controller
     public function store(Request $request)
     {
         $this->authorizeBlog($request, 'blog.create');
+        if ($request->input('status') === 'published') {
+            $this->authorizeBlog($request, 'blog.publish');
+        }
 
         $data = $this->validated($request);
         $data = $this->translations->prepareForCreate($data, $data['translation_of_id'] ?? null);
@@ -123,22 +120,29 @@ class BlogPostController extends Controller
     {
         $this->authorizeBlog($request, 'blog.update');
 
-        $original = $this->revisionSnapshot($blogPost);
-        $data = $this->validated($request, $blogPost);
-        $data = $this->translations->prepareForUpdate($blogPost, $data);
-        $data = $this->prepareCoverImage($request, $data);
-        $data = $this->preparePublishingData($request, $data, $blogPost);
+        DB::transaction(function () use ($request, $blogPost) {
+            $blogPost = BlogPost::query()->lockForUpdate()->findOrFail($blogPost->id);
+            if ($blogPost->status === 'published' || $request->input('status') === 'published') {
+                $this->authorizeBlog($request, 'blog.publish');
+            }
 
-        try {
-            $blogPost->update($data);
-        } catch (UniqueConstraintViolationException $exception) {
-            $this->translations->rethrowWriteConflict($exception);
-        }
-        $changedFields = $this->changedRevisionFields($original, $this->revisionSnapshot($blogPost->fresh()));
+            $original = $this->revisionSnapshot($blogPost);
+            $data = $this->validated($request, $blogPost);
+            $data = $this->translations->prepareForUpdate($blogPost, $data);
+            $data = $this->prepareCoverImage($request, $data);
+            $data = $this->preparePublishingData($request, $data, $blogPost);
 
-        if ($changedFields !== []) {
-            $this->recordRevision($blogPost->fresh(), $request, $changedFields);
-        }
+            try {
+                $blogPost->update($data);
+            } catch (UniqueConstraintViolationException $exception) {
+                $this->translations->rethrowWriteConflict($exception);
+            }
+            $changedFields = $this->changedRevisionFields($original, $this->revisionSnapshot($blogPost->fresh()));
+
+            if ($changedFields !== []) {
+                $this->recordRevision($blogPost->fresh(), $request, $changedFields);
+            }
+        });
 
         return back()->with('success', __('editorial.responses.blog_post_updated'));
     }
@@ -236,7 +240,8 @@ class BlogPostController extends Controller
             $this->translations->requestedLocale(),
         );
         if ($localizedVariant) {
-            return redirect()->to($this->translations->canonicalUrl($localizedVariant), 301);
+            return redirect()->to($this->translations->canonicalUrl($localizedVariant), 301)
+                ->header('Cache-Control', 'private, no-store');
         }
 
         $post = $blogPost->load(['author:id,name', 'blogCategory:id,name,slug']);
@@ -272,7 +277,7 @@ class BlogPostController extends Controller
             'canLogin' => Route::has('login'),
             'canRegister' => Route::has('register'),
             'post' => $post,
-            'translations' => $this->translations->variants($post),
+            'translations' => $this->translations->variants($post, preview: true),
             'relatedPosts' => $relatedPosts,
             'isPreview' => true,
             'seo' => [
@@ -295,14 +300,14 @@ class BlogPostController extends Controller
                 Rule::unique('blog_posts', 'slug')->ignore($blogPost),
             ],
             'content_locale' => ['sometimes', Rule::in(SupportedLocale::ALL)],
-            'translation_of_id' => [
-                $blogPost ? 'prohibited' : 'nullable',
+            'translation_of_id' => $blogPost ? ['prohibited'] : [
+                'nullable',
                 'integer',
                 Rule::exists('blog_posts', 'id'),
             ],
             'excerpt' => ['nullable', 'string', 'max:500'],
             'content' => ['required', 'string'],
-            'cover_image' => ['nullable', 'url', 'max:2048'],
+            'cover_image' => ['nullable', 'url:http,https', 'max:2048'],
             'cover_image_upload' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
             'category' => ['nullable', 'string', 'max:120', Rule::exists('blog_categories', 'name')],
             'blog_category_id' => ['nullable', 'integer', Rule::exists('blog_categories', 'id')->where('is_active', true)],
@@ -313,9 +318,15 @@ class BlogPostController extends Controller
             'published_at' => ['nullable', 'date'],
         ]);
 
-        $data['slug'] = $data['slug'] ?: BlogPost::uniqueSlug($data['title'], $blogPost?->id);
+        if ($blogPost) {
+            unset($data['translation_of_id']);
+        }
+        $data['slug'] = ($data['slug'] ?? null) ?: BlogPost::uniqueSlug($data['title'], $blogPost?->id);
         $data = $this->prepareCategoryData($data);
         $data['content'] = $this->sanitizeContent($data['content']);
+        if (! app(BlogContentSanitizer::class)->hasContent($data['content'])) {
+            throw ValidationException::withMessages(['content' => __('editorial.errors.content_required')]);
+        }
         $data['tags'] = collect(explode(',', $data['tags'] ?? ''))
             ->map(fn ($tag) => trim($tag))
             ->filter()
@@ -367,7 +378,7 @@ class BlogPostController extends Controller
 
     private function sanitizeContent(string $content): string
     {
-        return app(\App\Support\BlogContentSanitizer::class)->sanitize($content);
+        return app(BlogContentSanitizer::class)->sanitize($content);
     }
 
     private function prepareCoverImage(Request $request, array $data): array
@@ -387,10 +398,8 @@ class BlogPostController extends Controller
     private function preparePublishingData(Request $request, array $data, ?BlogPost $blogPost = null): array
     {
         if (($data['status'] ?? null) !== 'published') {
-            if ($blogPost?->status !== 'published') {
-                $data['published_at'] = null;
-                $data['published_by'] = null;
-            }
+            $data['published_at'] = null;
+            $data['published_by'] = null;
 
             return $data;
         }

@@ -27,7 +27,13 @@ final class ClubInvoicePaymentService
     /** Call only after authorizing finance access to the invoice's club. */
     public function record(Invoice $invoice, array $data, ?User $actor = null, bool $allowOverpayment = false): Payment
     {
-        return DB::transaction(function () use ($invoice, $data, $actor, $allowOverpayment) {
+        $attempt = 0;
+        return DB::transaction(function () use ($invoice, $data, $actor, $allowOverpayment, &$attempt) {
+            // SQLite DEFERRED readers cannot both upgrade to a writer. Give the
+            // winning transaction time to commit before taking a new snapshot.
+            if ($attempt++ > 0 && DB::getDriverName() === 'sqlite') {
+                usleep($attempt * 50_000);
+            }
             ClubInvoiceCreditService::lockClub((int) $invoice->club_id);
             $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
             $idempotencyKey = trim((string) ($data['idempotency_key'] ?? ''));
@@ -40,7 +46,8 @@ final class ClubInvoicePaymentService
                     ->first();
 
                 if ($existing) {
-                    abort_if((int) $existing->invoice_id !== (int) $locked->id, 422, __('organization.club.payment_idempotency_conflict'));
+                    $this->assertSameBooking($locked, $existing, $data);
+                    $invoice->refresh();
 
                     return $existing;
                 }
@@ -81,7 +88,7 @@ final class ClubInvoicePaymentService
                 'reference' => $data['reference'] ?? null,
                 'paid_at' => $paymentStatus === PaymentStatusMachine::PAYMENT_PAID ? ($data['paid_at'] ?? now()) : null,
                 'notes' => $data['notes'] ?? null,
-                'idempotency_key' => $idempotencyKey ?: null,
+                'idempotency_key' => $idempotencyKey === '' ? null : $idempotencyKey,
                 'club_money_account_id' => $data['club_money_account_id'] ?? null,
             ], $actor);
             $afterStatus = $this->synchronize($locked, $method, $paymentStatus);
@@ -105,7 +112,7 @@ final class ClubInvoicePaymentService
             $invoice->refresh();
 
             return $payment;
-        });
+        }, attempts: 3);
     }
 
     public function correct(Payment $payment, array $attributes, ?User $actor = null): void
@@ -199,6 +206,42 @@ final class ClubInvoicePaymentService
         ]);
 
         return $nextStatus;
+    }
+
+    // A replay of a full payment must be verified against its original receipt.
+    // The current invoice balance may be zero or reflect other payments by now.
+    private function assertSameBooking(Invoice $invoice, Payment $existing, array $data): void
+    {
+        // A key belonging to another invoice is a booking conflict, regardless of the submitted fields.
+        abort_if((int) $existing->invoice_id !== (int) $invoice->id, 422, __('organization.club.payment_idempotency_conflict'));
+
+        if (isset($data['amount'])) {
+            $this->validateAmount($data['amount']);
+        }
+        $this->validatePaidAt($data['paid_at'] ?? null);
+        $receipt = PaymentBookingReceipt::query()
+            ->where('payment_id', $existing->id)
+            ->where('action', PaymentBookingReceipt::ACTION_RECORDED)
+            ->first();
+
+        $matches = ! in_array($invoice->status, ['cancelled', 'waived'], true)
+            && $existing->status === PaymentStatusMachine::PAYMENT_PAID
+            && $existing->method === $this->statusMachine->normalizeMethod($data['method'] ?? 'manual')
+            && ($data['reference'] ?? null) === $existing->reference
+            && ($data['notes'] ?? null) === $existing->notes
+            && (! isset($data['club_money_account_id']) || (int) $existing->club_money_account_id === (int) $data['club_money_account_id'])
+            && (! isset($data['paid_at']) || $existing->paid_at?->toDateString() === Carbon::parse($data['paid_at'])->toDateString())
+            && (isset($data['amount'])
+                ? (int) round((float) $data['amount'] * 100) === (int) round((float) $existing->amount * 100)
+                : $receipt?->claim_status_after === PaymentStatusMachine::CLAIM_PAID)
+            && (! ($data['partial_payment'] ?? false) || in_array($receipt?->claim_status_after, [
+                PaymentStatusMachine::CLAIM_PARTIALLY_PAID,
+                PaymentStatusMachine::CLAIM_OVERDUE,
+            ], true));
+
+        if (! $matches) {
+            throw ValidationException::withMessages(['idempotency_key' => __('organization.club.payment_idempotency_conflict')]);
+        }
     }
 
     private function validateAmount(mixed $amount): void

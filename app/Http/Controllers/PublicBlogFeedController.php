@@ -19,7 +19,7 @@ class PublicBlogFeedController extends Controller
     public function __invoke(Request $request): Response
     {
         $locale = SupportedLocale::normalize(app()->getLocale()) ?? SupportedLocale::DEFAULT;
-        $cacheKey = 'public:blog-rss:v5:'.$locale.':'.sha1(url('/'));
+        $cacheKey = 'public:blog-rss:v5:'.$locale.':'.sha1(url('/')).':'.BlogPost::publicCacheVersion();
 
         /** @var array{xml: string, etag: string, last_modified: string|null} $feed */
         $feed = Cache::remember(
@@ -30,7 +30,7 @@ class PublicBlogFeedController extends Controller
 
         $response = response($feed['xml'], 200, [
             'Content-Type' => 'application/rss+xml; charset=UTF-8',
-            'Cache-Control' => 'public, max-age=300, s-maxage=600',
+            'Cache-Control' => 'public, max-age=0, no-cache, must-revalidate',
         ]);
         $response->setEtag($feed['etag']);
 
@@ -38,7 +38,10 @@ class PublicBlogFeedController extends Controller
             $response->setLastModified(Carbon::parse($feed['last_modified']));
         }
 
-        $response->isNotModified($request);
+        // The newest publication date can move backwards after a withdrawal.
+        if ($request->headers->has('If-None-Match')) {
+            $response->isNotModified($request);
+        }
 
         return $response;
     }

@@ -6,6 +6,7 @@ use App\Models\Club;
 use App\Models\User;
 use App\Services\DeletionRecoveryLedger;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Laravel\Jetstream\Contracts\DeletesUsers;
 
@@ -30,6 +31,14 @@ class DeleteUser implements DeletesUsers
                 DB::afterCommit(fn () => $ledger->complete($operationId));
             }
 
+            // Password reset links are keyed by email, which a later account may reuse.
+            Password::deleteToken($lockedUser);
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))
+                    ->table(config('session.table', 'sessions'))
+                    ->where('user_id', $lockedUser->getAuthIdentifier())
+                    ->delete();
+            }
             $lockedUser->tokens()->delete();
             $lockedUser->delete();
         });

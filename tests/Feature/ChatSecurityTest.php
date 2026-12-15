@@ -8,9 +8,11 @@ use App\Models\File;
 use App\Models\Friendship;
 use App\Models\Message;
 use App\Models\MessageAttachment;
+use App\Models\MessageHide;
 use App\Models\MessageReceipt;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -18,6 +20,76 @@ use Tests\TestCase;
 class ChatSecurityTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_web_retry_uses_the_same_visible_message_and_checks_content_and_membership(): void
+    {
+        Storage::fake('local');
+        [$author, $peer] = User::factory()->count(2)->create(['birth_date' => '1990-01-01'])->all();
+        $chat = Conversation::create(['type' => 'group', 'owner_id' => $peer->id]);
+        $chat->users()->attach([$author->id, $peer->id], ['joined_at' => now()]);
+        $payload = [
+            'conversation_id' => $chat->id,
+            'client_id' => bin2hex(random_bytes(16)),
+            'message' => 'Trainingsplan',
+        ];
+        $send = fn ($content) => $this->actingAs($author)->postJson('/messages', $payload + [
+            'attachments' => [UploadedFile::fake()->createWithContent('plan.txt', $content)],
+        ]);
+        $id = $send('Montag')->assertOk()->json('message.id');
+        $send('Montag')->assertOk()->assertJsonPath('message.id', $id);
+        $send('Dienstag')->assertConflict();
+        $this->assertSame(1, $chat->messages()->count());
+        $this->assertSame(1, MessageAttachment::where('message_id', $id)->count());
+        $this->assertSame(1, $peer->appNotifications()->where('type', 'chat.message')->count());
+        $this->deleteJson('/messages/'.$id.'/hide')->assertSuccessful();
+        $send('Montag')->assertNotFound();
+        $chat->users()->detach($author->id);
+        $send('Montag')->assertForbidden();
+        $this->assertSame(1, $chat->messages()->count());
+    }
+
+    public function test_app_retries_one_message_and_checks_current_direct_chat_permissions(): void
+    {
+        [$author, $peer] = User::factory()->count(2)->create(['birth_date' => '1990-01-01'])->all();
+        $chat = Conversation::create(['type' => 'direct']);
+        $chat->users()->attach([$author->id, $peer->id], ['joined_at' => now()]);
+        $endpoint = '/api/v1/chat/conversations/'.$chat->id;
+        $payload = ['message' => 'Mittwoch', 'client_id' => bin2hex(random_bytes(16))];
+        $this->actingAs($author)->getJson($endpoint)->assertJsonPath('data.can_send_messages', true);
+        $id = $this->postJson($endpoint.'/messages', $payload)->assertCreated()->json('data.id');
+        $this->postJson($endpoint.'/messages', $payload)->assertCreated()->assertJsonPath('data.id', $id);
+        $this->postJson($endpoint.'/messages', ['message' => 'Montag'] + $payload)->assertConflict();
+        $this->assertSame(1, $chat->messages()->count());
+        $this->assertSame(1, $peer->appNotifications()->where('type', 'chat.message')->count());
+        $this->postJson($endpoint.'/messages', ['client_id' => bin2hex(random_bytes(16))] + $payload)->assertCreated();
+        $this->assertSame(2, $chat->messages()->count());
+        $peer->blockedUsers()->create(['blocked_user_id' => $author->id]);
+        $this->getJson($endpoint)->assertJsonPath('data.can_send_messages', false);
+        $this->postJson($endpoint.'/messages', $payload)->assertForbidden();
+        $this->actingAs($peer)->getJson($endpoint)->assertJsonPath('data.can_send_messages', false);
+    }
+
+    public function test_leave_preserves_the_other_members_history_even_with_the_legacy_delete_flag(): void
+    {
+        [$owner, $member] = User::factory()->count(2)->create(['birth_date' => '1990-01-01'])->all();
+        foreach (['web', 'api'] as $client) {
+            $conversation = Conversation::create(['type' => 'group', 'owner_id' => $owner->id]);
+            $conversation->users()->attach([$owner->id, $member->id], ['joined_at' => now()]);
+            $message = $conversation->messages()->create(['sender_id' => $owner->id, 'message' => 'Training', 'status' => 'sent']);
+            if ($client === 'web') {
+                $this->actingAs($member)->delete(route('auth.conversations.leave', $conversation), ['delete_conversation' => true])->assertRedirect();
+            } else {
+                $this->actingAs($member)->deleteJson('/api/v1/chat/conversations/'.$conversation->id.'/leave', ['delete_conversation' => true])->assertOk();
+            }
+            $this->assertSame([$owner->id], $conversation->users()->pluck('users.id')->all());
+            $this->assertDatabaseHas('messages', ['id' => $message->id]);
+            $this->actingAs($member)->deleteJson('/api/v1/chat/conversations/'.$conversation->id.'/leave')->assertForbidden();
+            $this->actingAs($owner)->delete(route('auth.conversations.leave', $conversation))->assertRedirect();
+            $this->assertDatabaseMissing('conversations', ['id' => $conversation->id]);
+            $this->assertDatabaseMissing('messages', ['id' => $message->id]);
+            $this->assertDatabaseMissing('conversation_users', ['conversation_id' => $conversation->id]);
+        }
+    }
 
     public function test_chat_contact_picker_does_not_expose_friend_email(): void
     {
@@ -27,10 +99,15 @@ class ChatSecurityTest extends TestCase
 
         $this->actingAs($viewer)->get(route('auth.conversations.index'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('users.0.id', $friend->id)
-                ->where('users.0.name', $friend->name)
-                ->missing('users.0.email'));
+            ->assertInertia(fn (Assert $page) => $page->missing('users'))
+            ->assertDontSee($friend->email);
+
+        $this->getJson(route('auth.friends.index', ['choices' => 'chat']))
+            ->assertOk()
+            ->assertJsonPath('data.friends.0.id', $friend->id)
+            ->assertJsonPath('data.friends.0.name', $friend->name)
+            ->assertJsonMissingPath('data.friends.0.email')
+            ->assertDontSee($friend->email);
     }
 
     public function test_group_supports_multiple_owners_and_moderators(): void
@@ -347,7 +424,26 @@ class ChatSecurityTest extends TestCase
             ->get(route('auth.files.preview', $file))
             ->assertOk();
 
+        $preview = "/api/v1/files/$file->id/preview";
+        $this->get($preview)->assertOk();
+        $hide = MessageHide::create(['message_id' => $message->id, 'user_id' => $recipient->id]);
+        $this->get($preview)->assertForbidden();
+        $this->get(route('auth.files.preview', $file))->assertForbidden();
+        $hide->delete();
+        $message->update(['moderation_status' => 'removed']);
+        $this->get($preview)->assertForbidden();
+        $message->update(['moderation_status' => 'approved']);
+        $this->get($preview)->assertOk();
         $this->delete(route('auth.conversations.clear', $conversation))->assertRedirect();
+        $this->get(route('auth.files.preview', $file))->assertForbidden();
+
+        $group = Conversation::create(['type' => 'group', 'owner_id' => $sender->id]);
+        $group->users()->attach([$sender->id, $recipient->id], ['joined_at' => now()->subMinute()]);
+        $shared = Message::create(['conversation_id' => $group->id, 'sender_id' => $sender->id, 'status' => 'sent']);
+        MessageAttachment::create(['message_id' => $shared->id, 'file_id' => $file->id]);
+        $this->get($preview)->assertOk();
+        $this->deleteJson("/api/v1/chat/conversations/$group->id/leave")->assertOk();
+        $this->get($preview)->assertForbidden();
         $this->get(route('auth.files.preview', $file))->assertForbidden();
 
         $this->actingAs($sender)

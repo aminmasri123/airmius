@@ -64,9 +64,12 @@ class CommercePaymentGatewayService
         return $current->ok() && in_array($current->json('status'), ['CREATED', 'PAYER_ACTION_REQUIRED', 'VOIDED'], true);
     }
 
-    public function syncStripeOrder(CommerceOrder $order, ?string $sessionId, callable $activate): void
+    public function syncStripeOrder(CommerceOrder $order, mixed $sessionId, callable $activate): void
     {
-        $sessionId = $sessionId ?: $order->provider_checkout_id;
+        if ($sessionId !== null && $sessionId !== $order->provider_checkout_id) {
+            return;
+        }
+        $sessionId = $order->provider_checkout_id;
 
         if (! $sessionId || blank(config('services.stripe.secret'))) {
             return;
@@ -75,7 +78,7 @@ class CommercePaymentGatewayService
         $response = Http::withToken(config('services.stripe.secret'))
             ->get('https://api.stripe.com/v1/checkout/sessions/'.$sessionId);
 
-        if ($response->ok() && $response->json('payment_status') === 'paid') {
+        if ($response->ok() && $response->json('id') === $sessionId && $response->json('payment_status') === 'paid') {
             $order->update(['payload' => [...($order->payload ?: []), ...$response->json()]]);
             $activate($order);
         }

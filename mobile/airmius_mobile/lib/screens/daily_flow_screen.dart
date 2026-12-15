@@ -50,7 +50,9 @@ class _DailyFlowScreenState extends State<DailyFlowScreen> {
     return data is JsonMap ? data : <String, dynamic>{};
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   @override
   Widget build(BuildContext context) {

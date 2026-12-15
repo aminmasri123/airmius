@@ -72,8 +72,10 @@ class CommerceOrderResource extends JsonResource
             'support' => [
                 ...$support,
                 'can_cancel' => in_array($this->type, ['marketplace_product', 'marketplace_cart'], true)
+                    && ! $this->refunded_cents
                     && in_array($this->status, ['pending', 'awaiting_transfer', 'completed'], true)
-                    && ! in_array($this->shipping_status, ['shipped', 'delivered'], true),
+                    && ! in_array($this->shipping_status, ['shipped', 'delivered'], true)
+                    && ! $this->items->contains(fn ($item) => in_array($item->shipping_status, ['shipped', 'delivered'], true)),
             ],
             'documents' => [
                 'invoice' => [

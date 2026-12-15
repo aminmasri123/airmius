@@ -1,4 +1,5 @@
 ﻿<script setup>
+import AdminListControls from '@/Components/Admin/AdminListControls.vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -52,6 +53,7 @@ const emit = defineEmits(['create-payout', 'update-payout-profile', 'mark-payout
 
             <div>
                 <h3 class="font-semibold text-primary">Auszahlungsdaten prüfen</h3>
+                <AdminListControls list="payout_profiles" tab="payouts" />
                 <div class="mt-3 overflow-x-auto rounded-lg border border-border">
                     <table class="min-w-full text-start text-sm">
                         <tbody class="divide-y divide-border">
@@ -77,6 +79,7 @@ const emit = defineEmits(['create-payout', 'update-payout-profile', 'mark-payout
 
         <div class="border-t border-border p-5">
             <h3 class="font-semibold text-primary">Auszahlungshistorie</h3>
+            <AdminListControls list="payouts" tab="payouts" />
             <div class="mt-3 overflow-x-auto rounded-lg border border-border">
                 <table class="min-w-full text-start text-sm">
                     <tbody class="divide-y divide-border">

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'contact_changed' => 'This request has changed. Reload it before editing.',
     'flash' => [
         'payout_profile_saved' => 'Payout details were saved and are being reviewed.',
         'provider_profile_saved' => 'Provider profile was saved.',
@@ -40,6 +41,7 @@ return [
         'refund_documented' => 'The manual refund was recorded with a complete audit trail.',
     ],
     'validation' => [
+        'provider_account_conflict' => 'This seller profile is linked to a club. Please ask support to review the account assignment.',
         'club_unauthorized' => 'You cannot create offers, add-ons, website requests, or ads for this club.',
         'payout_method_required' => 'Enter an IBAN or PayPal email address.',
         'payout_profile_required' => 'Add payout details first and wait for approval.',
@@ -51,6 +53,7 @@ return [
         'payout_concurrent_change' => 'The eligible sales have just changed. Refresh the page and try again.',
         'addon_club_required' => 'This add-on is available only to clubs. Select a club.',
         'addon_personal_only' => 'This add-on is for your personal account. Select Private / no club.',
+        'quote_changed' => 'Your cart changed. Review the items and the new total before ordering again.',
         'stock_unavailable' => 'That quantity is currently not in stock.',
         'product_unavailable' => ':product is no longer available.',
         'cart_empty' => 'Your cart is empty.',

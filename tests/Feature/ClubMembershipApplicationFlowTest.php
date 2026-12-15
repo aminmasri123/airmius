@@ -459,6 +459,24 @@ class ClubMembershipApplicationFlowTest extends TestCase
             ->has('clubs.0.invoices', 0));
         $this->get(route('auth.billing.invoices.download', ['kind' => 'club_invoice', 'invoice' => $invoice->id]))
             ->assertNotFound();
+
+        Sanctum::actingAs($applicant);
+        $this->getJson("/api/v1/clubs/{$club->id}/member-card")
+            ->assertOk()
+            ->assertJsonPath('data.member.membership_status', 'active')
+            ->assertJsonMissingPath('data.member.email')
+            ->assertJsonMissingPath('data.member.address');
+        $this->getJson("/api/v1/clubs/{$otherClub->id}/member-card")->assertForbidden();
+        $this->getJson('/api/v1/billing/invoices')->assertOk()
+            ->assertJsonPath('meta.summary.open_amount', 70);
+        $this->getJson('/api/v1/settings')->assertOk()
+            ->assertJsonCount(1, 'data.billing_history.invoices')
+            ->assertJsonPath('data.billing_history.invoices.0.id', $invoice->id)
+            ->assertJsonPath('data.billing_history.invoices.0.outstanding_amount', '70.00');
+
+        Sanctum::actingAs($otherOwner);
+        $this->getJson('/api/v1/settings')->assertOk()
+            ->assertJsonCount(0, 'data.billing_history.invoices');
     }
 
     private function clubWithApplicationForm(User $owner): Club

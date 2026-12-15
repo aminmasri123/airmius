@@ -1,4 +1,5 @@
-﻿<script setup>
+<script setup>
+import ReportReasonOptions from '@/Components/ReportReasonOptions.vue'
 import { computed, ref, watch } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
@@ -179,10 +180,32 @@ const sportForm = useForm({
     sport_id: '',
     status: 'active',
     experience_level: 'beginner',
+    visibility: 'private',
+})
+const sportEditor = ref(null)
+const sportSearchPending = ref(false)
+const sportReady = computed(() => Boolean(sportForm.sport_id) && !sportSearchPending.value && !sportForm.processing)
+const selectedSport = computed(() => props.profileUser.sport_profiles.find(
+    profile => String(profile.sport?.id) === String(sportForm.sport_id),
+))
+const visibilityChanged = ref(false)
+
+watch(() => sportForm.sport_id, () => {
+    const current = selectedSport.value
+    sportForm.status = current?.status ?? 'active'
+    sportForm.experience_level = current?.experience_level ?? 'beginner'
+    sportForm.visibility = current?.visibility ?? 'private'
+    visibilityChanged.value = false
+    sportForm.clearErrors()
 })
 
+const editSport = profile => {
+    sportForm.sport_id = profile.sport.id
+    sportEditor.value?.querySelector('#profile-sport')?.focus()
+}
+
 const recommendationForm = useForm({
-    relationship: 'team_member',
+    relationship: 'visitor',
     body: '',
 })
 
@@ -230,23 +253,9 @@ const sportLabel = (sport) => {
     return te(key) ? t(key) : sport.name
 }
 
-const statusLabel = (status) => ({
-    active: 'Betreibe ich',
-    wants_to_learn: 'Möchte ich lernen',
-    coach: 'Trainiere ich',
-    interested: 'Interessiert mich',
-}[status] || status)
+const statusLabel = (status) => te(`web_profile.statuses.${status}`) ? t(`web_profile.statuses.${status}`) : status
 
-const levelLabel = (level) => ({
-    beginner: 'Einsteiger',
-    intermediate: 'Fortgeschritten',
-    advanced: 'Erfahren',
-    expert: 'Experte',
-    learning: 'Lerne ich',
-    developing: 'In Entwicklung',
-    solid: 'Solide',
-    strong: 'Stark',
-}[level] || level)
+const levelLabel = (level) => te(`web_profile.levels.${level}`) ? t(`web_profile.levels.${level}`) : level
 
 const relationshipLabel = (relationship) => ({
     visitor: 'Besucher',
@@ -266,8 +275,8 @@ const trustTone = computed(() => {
 })
 
 const profileStats = computed(() => [
-    { label: 'Follower', value: props.profileUser.followers_count },
-    { label: 'Folgt', value: props.profileUser.following_count },
+    { label: t('web_profile.followers'), value: props.profileUser.followers_count },
+    { label: t('web_profile.following'), value: props.profileUser.following_count },
     { label: 'Beiträge', value: props.profileUser.posts_count },
     { label: 'Level', value: props.profileUser.gamification.level },
     { label: 'Heute XP', value: props.profileUser.gamification.earned_today },
@@ -279,12 +288,12 @@ const visibleBadges = computed(() => props.profileUser.badges.slice(0, 6))
 
 const membershipCount = computed(() => props.profileUser.clubs.length + props.profileUser.teams.length)
 
-const privacyLabel = computed(() => props.profileUser.profile_visibility === 'friends' ? 'Nur Freunde' : props.profileUser.profile_visibility === 'private' ? 'Privates Profil' : 'Öffentliches Profil')
+const privacyLabel = computed(() => t(`web_profile.${props.profileUser.profile_visibility === 'friends' ? 'friends' : props.profileUser.profile_visibility === 'private' ? 'private' : 'public'}`))
 
 const tabs = computed(() => [
     { key: 'overview', label: 'Übersicht', icon: 'las la-id-card' },
     { key: 'sports', label: 'Sportarten', icon: 'las la-running' },
-    { key: 'skills', label: 'Skills', icon: 'las la-medal' },
+    { key: 'skills', label: t('web_profile.skills'), icon: 'las la-medal' },
     { key: 'posts', label: 'Beiträge', icon: 'las la-stream' },
     { key: 'network', label: 'Netzwerk', icon: 'las la-users' },
     { key: 'recommendations', label: 'Empfehlungen', icon: 'las la-star' },
@@ -294,7 +303,7 @@ const selectProfileTab = (tab) => {
     router.get(route('auth.users.show', props.profileUser.id), { tab }, {
         preserveScroll: true,
         preserveState: true,
-        only: ['profileUser', 'posts', 'viewer', 'activeTab'],
+        only: ['profileUser', 'posts', 'viewer', 'activeTab', 'sports'],
     })
 }
 
@@ -314,9 +323,9 @@ const groupedSkills = computed(() => {
 const skillFormFor = (skill) => {
     skillForms.value[skill.id] ??= useForm({
         self_level: skill.self_level || 'learning',
-        is_visible: true,
+        is_visible: skill.is_visible ?? true,
         notes: skill.notes || '',
-        relationship: 'team_member',
+        relationship: 'visitor',
         level: 'confirmed',
         comment: '',
     })
@@ -325,15 +334,34 @@ const skillFormFor = (skill) => {
 }
 
 const addSport = () => {
+    if (!sportReady.value) return
+    sportForm.transform(fields => ({ ...fields, change_visibility: visibilityChanged.value }))
     sportForm.post(route('auth.profile.sports.store'), {
         preserveScroll: true,
-        onSuccess: () => sportForm.reset('sport_id'),
+        onSuccess: () => sportForm.reset(),
     })
 }
+
+const feedbackChoices = computed(() => props.viewer.feedback_relationships || [])
+const feedbackText = (de, en, fr, ar) => ({ de, en, fr, ar }[locale.value] || en)
+const feedbackLength = (text) => [...text.trim()].length
+const limitHint = (limit) => feedbackText(`Maximal ${limit} Zeichen.`, `Up to ${limit} characters.`, `${limit} caractères au maximum.`, `حتى ${limit} حرفًا.`)
+const recommendationHint = computed(() => feedbackText('20 bis 1000 Zeichen.', '20 to 1000 characters.', '20 à 1000 caractères.', 'من 20 إلى 1000 حرف.'))
+const discardFeedback = (form) => {
+    form.reset()
+    form.clearErrors()
+}
+watch(() => props.profileUser.id, () => {
+    skillForms.value = {}
+    discardFeedback(recommendationForm)
+})
 
 const updateSkill = (skill) => {
     const form = skillFormFor(skill)
 
+    if (form.processing) return
+    if (feedbackLength(form.notes) > 500) return form.setError('notes', limitHint(500))
+    form.transform(({ self_level, is_visible, notes }) => ({ self_level, is_visible, notes: notes.trim() }))
     form.put(route('auth.profile.skills.update', skill.id), {
         preserveScroll: true,
     })
@@ -342,6 +370,9 @@ const updateSkill = (skill) => {
 const endorseSkill = (skill) => {
     const form = skillFormFor(skill)
 
+    if (form.processing || skill.viewer_has_endorsed) return
+    if (feedbackLength(form.comment) > 400) return form.setError('comment', limitHint(400))
+    form.transform(({ relationship, level, comment }) => ({ relationship, level, comment: comment.trim() }))
     form.post(route('auth.users.skills.endorse', [props.profileUser.id, skill.id]), {
         preserveScroll: true,
         onSuccess: () => form.reset('comment'),
@@ -349,18 +380,24 @@ const endorseSkill = (skill) => {
 }
 
 const sendRecommendation = () => {
+    if (recommendationForm.processing) return
+    const length = feedbackLength(recommendationForm.body)
+    if (length < 20 || length > 1000) return recommendationForm.setError('body', recommendationHint.value)
+    recommendationForm.transform(({ relationship, body }) => ({ relationship, body: body.trim() }))
     recommendationForm.post(route('auth.users.recommendations.store', props.profileUser.id), {
         preserveScroll: true,
         onSuccess: () => recommendationForm.reset('body'),
     })
 }
 
-const approveRecommendation = (recommendation) => {
-    router.put(route('auth.profile.recommendations.approve', recommendation.id), {}, { preserveScroll: true })
-}
-
-const rejectRecommendation = (recommendation) => {
-    router.put(route('auth.profile.recommendations.reject', recommendation.id), {}, { preserveScroll: true })
+const deciding = ref(false)
+const decideRecommendation = (recommendation, approve) => {
+    if (deciding.value || recommendation.status !== 'pending') return
+    deciding.value = true
+    router.put(route(approve ? 'auth.profile.recommendations.approve' : 'auth.profile.recommendations.reject', recommendation.id), {}, {
+        preserveScroll: true,
+        onFinish: () => { deciding.value = false },
+    })
 }
 </script>
 
@@ -421,7 +458,7 @@ const rejectRecommendation = (recommendation) => {
                                     </span>
                                     <span class="inline-flex items-center gap-1.5">
                                         <i class="las la-users text-base"></i>
-                                        {{ membershipCount }} Bereiche
+                                        {{ membershipCount }} {{ t('settings.modules.tab') }}
                                     </span>
                                 </div>
 
@@ -596,7 +633,7 @@ const rejectRecommendation = (recommendation) => {
                 </section>
 
                 <nav class="rounded-xl border border-border bg-card p-2 shadow-sm">
-                    <div class="grid grid-cols-2 gap-2 sm:flex sm:min-w-max">
+                    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                         <button
                             v-for="tab in tabs"
                             :key="tab.key"
@@ -693,51 +730,74 @@ const rejectRecommendation = (recommendation) => {
                         <section v-if="activeProfileTab === 'sports'" class="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
-                                    <h2 class="text-lg font-bold text-primary">Sportliches Profil</h2>
-                                    <p class="mt-1 text-sm text-secondary">Sportarten, Ziele und Erfahrungslevel.</p>
+                                    <h2 class="text-lg font-bold text-primary">{{ t('web_profile.title') }}</h2>
+                                    <p class="mt-1 text-sm text-secondary">{{ t('web_profile.intro') }}</p>
                                 </div>
                                 <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-semibold text-secondary">
-                                    {{ profileUser.sport_profiles.length }} Sportarten
+                                    {{ t('web_profile.sport_count', { count: profileUser.sport_profiles.length }) }}
                                 </span>
                             </div>
 
                             <form
                                 v-if="viewer.is_self"
-                                class="mt-5 grid gap-3 rounded-xl border border-border bg-bg p-4 md:grid-cols-[1fr_170px_170px_auto]"
+                                ref="sportEditor"
+                                class="mt-5 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 rounded-xl border border-border bg-bg p-4"
                                 @submit.prevent="addSport"
                             >
-                                <SearchableSelect
-                                    v-model="sportForm.sport_id"
-                                    :options="sports"
-                                    value-key="id"
-                                    translation-prefix="sports"
-                                    category-translation-prefix="sport_categories"
-                                    placeholder="Sportart suchen"
-                                />
-                                <select v-model="sportForm.status" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                    <option value="active">Betreibe ich</option>
-                                    <option value="wants_to_learn">Möchte ich lernen</option>
-                                    <option value="coach">Trainiere ich</option>
-                                    <option value="interested">Interessiert mich</option>
-                                </select>
-                                <select v-model="sportForm.experience_level" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                    <option value="beginner">Einsteiger</option>
-                                    <option value="intermediate">Fortgeschritten</option>
-                                    <option value="advanced">Erfahren</option>
-                                    <option value="expert">Experte</option>
-                                </select>
-                                <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover">
-                                    Hinzufügen
-                                </button>
+                                <div class="col-span-full text-sm font-semibold text-primary">
+                                    {{ t(selectedSport ? 'web_profile.edit_heading' : 'web_profile.add_heading') }}
+                                </div>
+                                <div class="min-w-0 space-y-1">
+                                    <label for="profile-sport" class="block text-sm text-secondary">{{ t('web_profile.sport') }}</label>
+                                    <SearchableSelect
+                                        input-id="profile-sport"
+                                        v-model="sportForm.sport_id"
+                                        :options="sports"
+                                        value-key="id"
+                                        translation-prefix="sports"
+                                        category-translation-prefix="sport_categories"
+                                        :placeholder="t('Sportart suchen')"
+                                        :empty-text="t('settings.sport_profile.no_sport_found')"
+                                        :allow-custom="false"
+                                        @input="sportSearchPending = true"
+                                        @update:model-value="sportSearchPending = false"
+                                        @keydown.esc="sportSearchPending = false"
+                                        @focusout="sportSearchPending = false"
+                                    />
+                                </div>
+                                <label class="flex min-w-0 flex-col gap-1 text-sm text-secondary">
+                                    {{ t('web_profile.status') }}
+                                    <select v-model="sportForm.status" :disabled="!sportReady" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                        <option v-for="status in ['active', 'wants_to_learn', 'coach', 'interested']" :key="status" :value="status">{{ statusLabel(status) }}</option>
+                                    </select>
+                                </label>
+                                <label class="flex min-w-0 flex-col gap-1 text-sm text-secondary">
+                                    {{ t('web_profile.experience') }}
+                                    <select v-model="sportForm.experience_level" :disabled="!sportReady" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                        <option v-for="level in ['beginner', 'intermediate', 'advanced', 'expert', 'elite']" :key="level" :value="level">{{ levelLabel(level) }}</option>
+                                    </select>
+                                </label>
+                                <label class="flex min-w-0 flex-col gap-1 text-sm text-secondary">
+                                    {{ t('web_profile.visibility.label') }}
+                                    <select v-model="sportForm.visibility" :disabled="!sportReady" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" @change="visibilityChanged = true">
+                                        <option v-for="scope in ['private', 'trainer', 'public']" :key="scope" :value="scope">{{ t('web_profile.visibility.' + scope) }}</option>
+                                    </select>
+                                </label>
+                                <p v-if="sportForm.hasErrors" role="alert" class="col-span-full text-sm text-danger">{{ Object.values(sportForm.errors)[0] }}</p>
+                                <div class="col-span-full flex justify-end">
+                                    <button type="submit" :disabled="!sportReady" class="min-h-11 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:opacity-60">
+                                        {{ t(selectedSport ? 'web_profile.save' : 'web_profile.add') }}
+                                    </button>
+                                </div>
                             </form>
 
                             <div class="mt-5 grid gap-3 sm:grid-cols-2">
                                 <article
                                     v-for="profile in profileUser.sport_profiles"
                                     :key="profile.id"
-                                    class="rounded-xl border border-border bg-bg p-4"
+                                    class="min-w-0 rounded-xl border border-border bg-bg p-4 [overflow-wrap:anywhere]"
                                 >
-                                    <div class="flex items-start justify-between gap-3">
+                                    <div class="flex flex-wrap items-start justify-between gap-3">
                                         <div>
                                             <h3 class="font-semibold text-primary">{{ sportLabel(profile.sport) }}</h3>
                                             <p class="mt-1 text-sm text-secondary">{{ statusLabel(profile.status) }}</p>
@@ -745,6 +805,12 @@ const rejectRecommendation = (recommendation) => {
                                         <span class="rounded-full bg-inputBg px-3 py-1 text-xs font-semibold text-primary">
                                             {{ levelLabel(profile.experience_level) }}
                                         </span>
+                                    </div>
+                                    <div v-if="viewer.is_self && profile.sport" class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                        <span class="text-sm text-secondary">{{ t('web_profile.visibility.' + (profile.visibility || 'private')) }}</span>
+                                        <button type="button" class="min-h-11 rounded-lg border border-border px-3 text-sm text-primary hover:bg-inputBg" @click="editSport(profile)">
+                                            {{ t('web_profile.edit') }}<span class="sr-only"> {{ sportLabel(profile.sport) }}</span>
+                                        </button>
                                     </div>
                                     <div v-if="profile.performance_metrics?.length" class="mt-4 grid gap-2">
                                         <div
@@ -761,11 +827,11 @@ const rejectRecommendation = (recommendation) => {
                                         </div>
                                     </div>
                                 </article>
-                                <p v-if="!profileUser.sport_profiles.length" class="text-sm text-secondary">Noch keine Sportarten hinterlegt.</p>
+                                <p v-if="!profileUser.sport_profiles.length" class="text-sm text-secondary">{{ t('web_profile.empty') }}</p>
                             </div>
                         </section>
 
-                        <section v-if="activeProfileTab === 'skills'" class="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+                        <section v-if="activeProfileTab === 'skills'" class="profile-feedback rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
                             <div>
                                 <h2 class="text-lg font-bold text-primary">Skills & Bestätigungen</h2>
                                 <p class="mt-1 text-sm text-secondary">Skills entstehen aus den gewählten Sportarten und können bestätigt werden.</p>
@@ -795,10 +861,10 @@ const rejectRecommendation = (recommendation) => {
                                                 </div>
 
                                                 <button
-                                                    v-if="!viewer.is_self"
+                                                    v-if="!viewer.is_self && feedbackChoices.length"
                                                     type="button"
                                                     class="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-inputBg disabled:opacity-60"
-                                                    :disabled="skill.viewer_has_endorsed"
+                                                    :disabled="skill.viewer_has_endorsed || skillFormFor(skill).processing"
                                                     @click="endorseSkill(skill)"
                                                 >
                                                     {{ skill.viewer_has_endorsed ? 'Bestätigt' : 'Bestätigen' }}
@@ -813,17 +879,17 @@ const rejectRecommendation = (recommendation) => {
                                                     <option value="strong">Stark</option>
                                                     <option value="expert">Experte</option>
                                                 </select>
-                                                <input v-model="skillFormFor(skill).notes" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="Kurze Notiz, optional" />
-                                                <button class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary">Speichern</button>
+                                                <input v-model="skillFormFor(skill).notes" :aria-invalid="!!skillFormFor(skill).errors.notes" @input="skillFormFor(skill).clearErrors('notes')" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="Kurze Notiz, optional" />
+                                                <button class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary" :disabled="skillFormFor(skill).processing">Speichern</button>
+                                                <label class="col-span-full flex gap-2 text-sm text-primary">
+                                                    <input type="checkbox" v-model="skillFormFor(skill).is_visible">
+                                                    {{ feedbackText('Skill im Sportprofil zeigen', 'Show skill in sports profile', 'Afficher la compétence sur le profil sportif', 'إظهار المهارة في الملف الرياضي') }}
+                                                </label>
                                             </form>
 
-                                            <form v-else-if="!skill.viewer_has_endorsed" class="mt-3 grid gap-2 sm:grid-cols-[150px_150px_1fr]" @submit.prevent="endorseSkill(skill)">
+                                            <form v-else-if="!skill.viewer_has_endorsed && feedbackChoices.length" class="mt-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]" @submit.prevent="endorseSkill(skill)">
                                                 <select v-model="skillFormFor(skill).relationship" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                                    <option value="visitor">Besucher</option>
-                                                    <option value="friend">Freund</option>
-                                                    <option value="team_member">Teamkollege</option>
-                                                    <option value="trainer">Trainer</option>
-                                                    <option value="club_admin">Verein</option>
+                                                    <option v-for="choice in feedbackChoices" :key="choice" :value="choice">{{ relationshipLabel(choice) }}</option>
                                                 </select>
                                                 <select v-model="skillFormFor(skill).level" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
                                                     <option value="confirmed">Kann ich bestätigen</option>
@@ -831,9 +897,10 @@ const rejectRecommendation = (recommendation) => {
                                                     <option value="strong">Stark</option>
                                                     <option value="exceptional">Außergewöhnlich</option>
                                                 </select>
-                                                <input v-model="skillFormFor(skill).comment" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="Kommentar, optional" />
+                                                <input v-model="skillFormFor(skill).comment" :aria-invalid="!!skillFormFor(skill).errors.comment" @input="skillFormFor(skill).clearErrors('comment')" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="Kommentar, optional" />
                                             </form>
 
+                                            <button v-if="skillFormFor(skill).isDirty && !skillFormFor(skill).processing" type="button" class="mt-2 min-h-11 text-sm text-primary underline" @click="discardFeedback(skillFormFor(skill))">{{ feedbackText('Abbrechen', 'Cancel', 'Annuler', 'إلغاء') }}</button>
                                             <div v-if="skill.endorsements.length" class="mt-3 flex flex-wrap gap-2">
                                                 <span v-for="endorsement in skill.endorsements" :key="endorsement.id" class="rounded-full bg-inputBg px-3 py-1 text-xs text-secondary">
                                                     {{ endorsement.endorser.name }} - {{ relationshipLabel(endorsement.relationship) }}
@@ -927,25 +994,20 @@ const rejectRecommendation = (recommendation) => {
                             </div>
                         </section>
 
-                        <section v-if="activeProfileTab === 'recommendations'" class="rounded-xl border border-border bg-card p-5 shadow-sm">
+                        <section v-if="activeProfileTab === 'recommendations'" class="profile-feedback rounded-xl border border-border bg-card p-5 shadow-sm">
                             <h2 class="text-sm font-bold uppercase tracking-wide text-secondary">Empfehlungen</h2>
 
-                            <form v-if="!viewer.is_self" class="mt-4 space-y-3 rounded-xl border border-border bg-bg p-4" @submit.prevent="sendRecommendation">
+                            <form v-if="feedbackChoices.length" class="mt-4 space-y-3 rounded-xl border border-border bg-bg p-4" @submit.prevent="sendRecommendation">
                                 <div>
                                     <select v-model="recommendationForm.relationship" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                                        <option value="visitor">Besucher</option>
-                                        <option value="friend">Freund</option>
-                                        <option value="team_member">Teamkollege</option>
-                                        <option value="trainer">Trainer</option>
-                                        <option value="club_admin">Verein</option>
+                                        <option v-for="choice in feedbackChoices" :key="choice" :value="choice">{{ relationshipLabel(choice) }}</option>
                                     </select>
-                                    <p v-if="recommendationForm.errors.relationship" class="mt-1 text-xs text-readable-red">{{ recommendationForm.errors.relationship }}</p>
                                 </div>
 
                                 <div>
-                                    <textarea v-model="recommendationForm.body" rows="4" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="Empfehlung schreiben"></textarea>
-                                    <p class="mt-1 text-xs" :class="recommendationForm.errors.body ? 'text-readable-red' : 'text-secondary'">
-                                        {{ recommendationForm.errors.body || 'Mindestens 20 Zeichen.' }}
+                                    <textarea v-model="recommendationForm.body" @input="recommendationForm.clearErrors('body')" rows="4" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="Empfehlung schreiben"></textarea>
+                                    <p v-if="!recommendationForm.errors.body" class="mt-1 text-xs text-secondary">
+                                        {{ recommendationHint }}
                                     </p>
                                 </div>
 
@@ -955,6 +1017,7 @@ const rejectRecommendation = (recommendation) => {
                                 >
                                     {{ recommendationForm.processing ? 'Wird gesendet...' : 'Senden' }}
                                 </button>
+                                <button v-if="recommendationForm.isDirty && !recommendationForm.processing" type="button" class="min-h-11 text-sm text-primary underline" @click="discardFeedback(recommendationForm)">{{ feedbackText('Abbrechen', 'Cancel', 'Annuler', 'إلغاء') }}</button>
                             </form>
 
                             <div class="mt-4 space-y-3">
@@ -963,9 +1026,9 @@ const rejectRecommendation = (recommendation) => {
                                     <p class="mt-3 text-xs text-secondary">
                                         {{ recommendation.author.name }} - {{ relationshipLabel(recommendation.relationship) }} - {{ recommendation.status === 'pending' ? 'wartet auf Freigabe' : 'veröffentlicht' }}
                                     </p>
-                                    <div v-if="viewer.is_self && recommendation.status === 'pending'" class="mt-3 flex gap-2">
-                                        <button class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm text-buttonTextPrimary" @click="approveRecommendation(recommendation)">Freigeben</button>
-                                        <button class="rounded-lg border border-border px-3 py-2 text-sm text-primary" @click="rejectRecommendation(recommendation)">Ablehnen</button>
+                                    <div v-if="viewer.is_self && recommendation.status === 'pending'" class="mt-3 flex flex-wrap gap-2">
+                                        <button class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm text-buttonTextPrimary" :disabled="deciding" @click="decideRecommendation(recommendation, true)">Freigeben</button>
+                                        <button class="rounded-lg border border-border px-3 py-2 text-sm text-primary" :disabled="deciding" @click="decideRecommendation(recommendation, false)">Ablehnen</button>
                                     </div>
                                 </article>
                                 <p v-if="!profileUser.recommendations.length" class="text-sm text-secondary">Noch keine Empfehlungen sichtbar.</p>
@@ -1019,15 +1082,7 @@ const rejectRecommendation = (recommendation) => {
 
                     <div class="mt-4 space-y-4">
                         <select v-model="reportForm.reason" class="w-full rounded-lg border-border bg-inputBg text-primary">
-                            <option value="insult">Beleidigung</option>
-                            <option value="bullying">Mobbing</option>
-                            <option value="hate">Hassrede</option>
-                            <option value="sexual">Sexueller Inhalt</option>
-                            <option value="violence">Gewalt</option>
-                            <option value="threat">Drohung</option>
-                            <option value="image_rights">Bild ohne Zustimmung</option>
-                            <option value="spam">Spam</option>
-                            <option value="other">Sonstiges</option>
+                            <ReportReasonOptions />
                         </select>
                         <p v-if="reportForm.errors.reason" class="text-sm text-readable-red">{{ reportForm.errors.reason }}</p>
 
@@ -1051,3 +1106,14 @@ const rejectRecommendation = (recommendation) => {
         </div>
     </AppLayout>
 </template>
+
+<style scoped>
+.profile-feedback {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.profile-feedback :is(form, div, article, input, select) {
+    min-width: 0;
+    max-width: 100%;
+}
+</style>

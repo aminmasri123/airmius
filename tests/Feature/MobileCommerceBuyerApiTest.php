@@ -19,6 +19,50 @@ class MobileCommerceBuyerApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_direct_inventory_is_reserved_until_cancel_or_payment_without_double_restock(): void
+    {
+        Notification::fake();
+        Setting::setValue('billing_iban', 'DE00000000000000000000');
+        $seller = User::factory()->create();
+        $buyer = User::factory()->create(['country' => 'DE']);
+        $other = User::factory()->create(['country' => 'DE']);
+        $product = $this->publishedProduct($seller, ['manages_stock' => true, 'stock_quantity' => 1]);
+        $checkout = function (User $account, MarketplaceProduct $item) {
+            $this->actingAs($account, 'web');
+            Sanctum::actingAs($account);
+            return $this->postJson('/commerce/products/'.$item->id, [
+                'provider' => 'bank_transfer', 'accepted_terms' => true, 'quantity' => 1,
+                'shipping_country' => 'DE', 'shipping_city' => 'Berlin', 'shipping_postal_code' => '10115',
+                'shipping_street' => 'Testweg', 'shipping_house_number' => '4',
+            ]);
+        };
+        $firstId = $checkout($buyer, $product)->assertCreated()->json('data.id');
+        $this->assertSame($buyer->id, CommerceOrder::findOrFail($firstId)->user_id);
+        $this->assertSame(1, (int) $product->fresh()->stock_quantity);
+        $this->assertSame(0, $product->fresh()->sellableStockForCountry('DE'));
+        $checkout($other, $product)->assertUnprocessable();
+        $this->assertDatabaseCount('commerce_orders', 1);
+        Sanctum::actingAs($buyer);
+        $this->postJson('/api/v1/commerce/orders/'.$firstId.'/cancel')->assertOk();
+        $this->assertSame(1, $product->fresh()->sellableStockForCountry('DE'));
+        $secondId = $checkout($other, $product)->assertCreated()->json('data.id');
+        $order = CommerceOrder::findOrFail($secondId);
+        $this->assertSame($other->id, $order->user_id);
+        $controller = app(\App\Http\Controllers\CommerceCheckoutController::class);
+        $controller->activate($order);
+        $controller->activate($order->fresh());
+        $this->assertFalse($order->items()->sole()->stock_reserved);
+        $this->assertSame(0, (int) $product->fresh()->stock_quantity);
+        $this->postJson('/api/v1/commerce/orders/'.$secondId.'/cancel')->assertOk();
+        $this->postJson('/api/v1/commerce/orders/'.$secondId.'/cancel')->assertUnprocessable();
+        $this->assertSame(1, (int) $product->fresh()->stock_quantity);
+        $empty = $this->publishedProduct($seller, ['manages_stock' => true, 'stock_quantity' => 0]);
+        $checkout($other, $empty)->assertUnprocessable();
+        $unlimited = $this->publishedProduct($seller, ['manages_stock' => false, 'stock_quantity' => null]);
+        $open = $checkout($other, $unlimited)->assertCreated()->json('data.id');
+        $this->assertFalse(CommerceOrder::findOrFail($open)->items()->sole()->stock_reserved);
+    }
+
     public function test_buyer_can_manage_only_their_cart_and_unapproved_products_are_rejected(): void
     {
         $seller = User::factory()->create();
@@ -68,6 +112,23 @@ class MobileCommerceBuyerApiTest extends TestCase
 
         $this->deleteJson("/api/v1/commerce/cart/items/{$itemId}")
             ->assertOk()
+            ->assertJsonPath('data.items_count', 0);
+    }
+
+    public function test_unavailable_cart_item_remains_removable_and_excluded_from_total(): void
+    {
+        Sanctum::actingAs(User::factory()->create(['country' => 'DE']));
+        $product = $this->publishedProduct(User::factory()->create(), [
+            'manages_stock' => true, 'stock_quantity' => 3,
+        ]);
+        $id = $this->postJson("/api/v1/commerce/cart/items/{$product->id}", ['quantity' => 2])
+            ->assertCreated()->json('data.items.0.id');
+        $product->update(['stock_quantity' => 1]);
+        $this->getJson('/api/v1/commerce/cart')->assertOk()
+            ->assertJsonPath('data.cart.items.0.id', $id)
+            ->assertJsonPath('data.cart.items.0.available', false)
+            ->assertJsonPath('data.cart.summary.amount_cents', 0);
+        $this->deleteJson("/api/v1/commerce/cart/items/{$id}")->assertOk()
             ->assertJsonPath('data.items_count', 0);
     }
 

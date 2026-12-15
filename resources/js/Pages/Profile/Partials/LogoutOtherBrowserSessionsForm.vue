@@ -1,7 +1,6 @@
 <script setup>
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import ActionMessage from '@/Components/ActionMessage.vue';
 import ActionSection from '@/Components/ActionSection.vue';
 import DialogModal from '@/Components/DialogModal.vue';
 import InputError from '@/Components/InputError.vue';
@@ -25,14 +24,14 @@ const form = useForm({
 const confirmLogout = () => {
     confirmingLogout.value = true;
 
-    setTimeout(() => passwordInput.value.focus(), 250);
+    setTimeout(() => passwordInput.value?.focus(), 250);
 };
 
 const logoutOtherBrowserSessions = () => {
     form.delete(route('other-browser-sessions.destroy'), {
         preserveScroll: true,
         onSuccess: () => closeModal(),
-        onError: () => passwordInput.value.focus(),
+        onError: () => passwordInput.value?.focus(),
     });
 };
 
@@ -94,14 +93,14 @@ const closeModal = () => {
                 </div>
             </div>
 
-            <div class="flex items-center mt-5">
+            <div class="mt-5 flex flex-wrap items-center gap-3">
                 <PrimaryButton @click="confirmLogout">
                     {{ t('settings.sessions.logout_button') }}
                 </PrimaryButton>
 
-                <ActionMessage :on="form.recentlySuccessful" class="ms-3">
+                <p v-if="form.wasSuccessful" role="status" class="text-sm text-secondary">
                     {{ t('settings.sessions.done') }}
-                </ActionMessage>
+                </p>
             </div>
 
             <!-- Log Out Other Devices Confirmation Modal -->

@@ -64,7 +64,7 @@ class _ClubSurveyScreenState extends State<ClubSurveyScreen> {
   }
 
   Future<void> _vote(AirmiusClubSurvey survey, int optionId) async {
-    if (!survey.isOpen || _votingSurveyId != null) return;
+    if (!survey.isOpen || !survey.canVote || _votingSurveyId != null) return;
     setState(() => _votingSurveyId = survey.id);
     try {
       await AirmiusServicesScope.of(
@@ -140,11 +140,9 @@ class _ClubSurveyScreenState extends State<ClubSurveyScreen> {
           context,
         ).repositories.clubs.createSurvey(widget.club.id, payload);
       } else {
-        await AirmiusServicesScope.of(context).repositories.clubs.updateSurvey(
-          widget.club.id,
-          existing.id,
-          payload,
-        );
+        await AirmiusServicesScope.of(
+          context,
+        ).repositories.clubs.updateSurvey(widget.club.id, existing.id, payload);
       }
       await _reloadAfterAction();
       if (mounted) {
@@ -426,7 +424,7 @@ class _ClubSurveyCard extends StatelessWidget {
               // ignore: deprecated_member_use
               groupValue: survey.myOptionId,
               // ignore: deprecated_member_use
-              onChanged: open && !voting
+              onChanged: open && survey.canVote && !voting
                   ? (value) {
                       if (value != null) onVote(value);
                     }

@@ -19,6 +19,65 @@ class GuardianAccessFlowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_consent_link_stops_working_at_sixteen_before_the_next_sign_in(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(23)->addMinutes(55));
+        $child = User::factory()->create([
+            'birth_date' => now()->addDay()->subYears(16)->toDateString(),
+            'guardian_email' => 'parent@example.test',
+            'guardian_consent_requested_at' => now(),
+            'guardian_consent_token' => Str::random(64),
+        ]);
+        $url = route('guardian-consent.show', $child->guardian_consent_token);
+        $this->get($url)->assertOk();
+        $this->travel(10)->minutes();
+        $this->get($url)->assertNotFound();
+        $this->post($url, ['guardian_confirmation' => '1'])->assertNotFound();
+        $this->delete($url)->assertNotFound();
+        $this->assertNull($child->fresh()->guardian_consent_at);
+        $this->assertNull($child->fresh()->guardian_consent_rejected_at);
+    }
+
+    public function test_consent_link_cannot_be_used_to_attach_another_signed_in_account(): void
+    {
+        $this->seed(RolesPermissionsSeeder::class);
+        $other = User::factory()->create(['birth_date' => now()->subYears(35)->toDateString()]);
+        $child = User::factory()->create([
+            'birth_date' => now()->subYears(11)->toDateString(),
+            'guardian_email' => 'parent@example.test',
+            'guardian_consent_requested_at' => now(),
+            'guardian_consent_token' => Str::random(64),
+        ]);
+        $url = route('guardian-consent.show', $child->guardian_consent_token);
+        $this->actingAs($other)->get($url)->assertForbidden();
+        $this->post($url, ['guardian_confirmation' => '1'])->assertRedirect()->assertSessionHasErrors('authorization');
+        $this->delete($url)->assertRedirect()->assertSessionHasErrors('authorization');
+        $this->postJson($url, ['guardian_confirmation' => '1'])->assertForbidden();
+        $this->deleteJson($url)->assertForbidden();
+        $this->assertNull($child->fresh()->guardian_user_id);
+        $this->assertNull($child->fresh()->guardian_consent_at);
+        $this->assertNull($child->fresh()->guardian_consent_rejected_at);
+    }
+
+    public function test_matching_guardian_can_use_the_link_once_and_only_for_the_invited_child(): void
+    {
+        $this->seed(RolesPermissionsSeeder::class);
+        $parent = User::factory()->create(['email' => 'parent@example.test', 'birth_date' => today()->subYears(36)]);
+        $child = User::factory()->create([
+            'birth_date' => today()->subYears(12),
+            'guardian_email' => 'Parent@example.test',
+            'guardian_consent_requested_at' => now(),
+            'guardian_consent_token' => Str::random(64),
+        ]);
+        $url = route('guardian-consent.show', $child->guardian_consent_token);
+        $this->actingAs($parent)->get($url)->assertOk();
+        $this->post($url, ['guardian_confirmation' => '1'])->assertRedirect();
+        $this->assertSame($parent->id, $child->fresh()->guardian_user_id);
+        $this->assertNotNull($child->fresh()->guardian_consent_at);
+        $this->delete($url)->assertNotFound();
+        $this->assertNull($child->fresh()->guardian_consent_rejected_at);
+    }
+
     public function test_parent_can_reject_pending_child_in_web_area(): void
     {
         $this->seed(RolesPermissionsSeeder::class);

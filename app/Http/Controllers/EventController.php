@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Club;
-use App\Models\Conversation;
 use App\Models\Event;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\TeamPenaltyRule;
 use App\Models\User;
 use App\Services\EventNotificationService;
+use App\Services\EventParticipationLifecycleService;
+use App\Services\EventResponseService;
 use App\Services\EventService;
 use App\Services\GamificationService;
 use App\Services\Training\TrainingRouteLinkService;
@@ -19,6 +20,7 @@ use App\Support\ClubPermissions;
 use App\Support\EventAttendance;
 use App\Support\EventCreationPermissions;
 use App\Support\EventFileContext;
+use App\Support\LocalDateTime;
 use App\Support\TeamRoles;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -35,7 +37,9 @@ class EventController extends Controller
 
     public function __construct(
         private EventService $service,
+        private EventResponseService $responses,
         private EventNotificationService $eventNotifications,
+        private EventParticipationLifecycleService $participationLifecycle,
         private GamificationService $gamification,
         private TrainingRouteLinkService $routeLinks,
         private TrainingSessionEventLinkService $trainingSessionLinks,
@@ -74,7 +78,6 @@ class EventController extends Controller
                 'team:id,name,club_id,sport_type',
                 'team.club:id,name,sport_type,country,street,house_number,postal_code,city,state',
                 'club:id,name,sport_type,country,street,house_number,postal_code,city,state',
-                'conversation:id',
                 'sportRoute' => fn ($query) => $query->select($this->routeLinks->routeColumns()),
                 'participants' => fn ($query) => $query
                     ->where('users.id', $request->user()->id)
@@ -109,17 +112,16 @@ class EventController extends Controller
         $this->applyEventSportFilter($baseEventsQuery, $filters['sport_ids'] ?? []);
         $this->applyEventLocationFilter($baseEventsQuery, $request->user(), $filters['radius_km'] ?? null);
 
+        $today = LocalDateTime::startOfTodayFor($request->user(), $request);
         $eventsQuery = (clone $baseEventsQuery)
-            ->when(($filters['period'] ?? 'upcoming') === 'upcoming', fn ($query) => $query->where('start_time', '>=', now()->startOfDay()))
-            ->when(($filters['period'] ?? 'upcoming') === 'past', fn ($query) => $query->where('start_time', '<', now()->startOfDay()))
+            ->forEventPeriod($filters['period'] ?? 'upcoming', $today->utc())
             ->when(
                 ($filters['period'] ?? 'upcoming') === 'past',
                 fn ($query) => $query->orderByDesc('start_time'),
                 fn ($query) => $query->orderBy('start_time'),
             );
 
-        $calendarMonth = CarbonImmutable::createFromFormat('Y-m-d', ($filters['calendar_month'] ?? now()->format('Y-m')).'-01')
-            ?: CarbonImmutable::now();
+        $calendarMonth = CarbonImmutable::createFromFormat('!Y-m-d', ($filters['calendar_month'] ?? $today->format('Y-m')).'-01', $today->timezone);
         $calendarStart = $calendarMonth->startOfMonth()->startOfWeek(1);
         $calendarEnd = $calendarStart->addDays(41)->endOfDay();
 
@@ -129,7 +131,7 @@ class EventController extends Controller
             ->through(fn (Event $event) => $this->decorateEventForIndex($event, $request));
 
         $calendarEvents = (clone $baseEventsQuery)
-            ->whereBetween('start_time', [$calendarStart, $calendarEnd])
+            ->inCalendarWindow($calendarStart->utc(), $calendarEnd->utc())
             ->orderBy('start_time')
             ->limit(500)
             ->get()
@@ -150,7 +152,7 @@ class EventController extends Controller
                     ->where('status', '!=', 'cancelled')
                     ->count(),
                 'today' => (clone $baseEventsQuery)
-                    ->whereBetween('start_time', [now()->startOfDay(), now()->endOfDay()])
+                    ->inCalendarWindow($today->utc(), $today->endOfDay()->utc())
                     ->count(),
                 'cancelled' => (clone $baseEventsQuery)
                     ->where('status', 'cancelled')
@@ -218,6 +220,7 @@ class EventController extends Controller
 
     private function decorateEventForIndex(Event $event, Request $request): Event
     {
+        $event->makeHidden('conversation_id');
         $event->setAttribute(
             'sport_route_reference',
             $event->relationLoaded('sportRoute') && $event->sportRoute
@@ -225,7 +228,7 @@ class EventController extends Controller
                 : null,
         );
         $event->unsetRelation('sportRoute');
-        $event->setAttribute('current_participant_status', $event->participants->first()?->pivot?->status);
+        $event->setAttribute('current_participant_status', $event->status === 'cancelled' ? null : $event->participants->first()?->pivot?->status);
         $event->setAttribute('can_update', $request->user()->can('update', $event));
         $event->setAttribute('can_delete', $request->user()->can('delete', $event));
         $event->setAttribute('can_cancel', $request->user()->can('cancel', $event));
@@ -236,17 +239,20 @@ class EventController extends Controller
     public function show(Event $event)
     {
         $this->authorize('view', $event);
+        if (request()->boolean('edit') && auth()->user()->can('update', $event)) {
+            return redirect()->route('auth.events.edit', $event);
+        }
+        $this->responses->expireOffers($event);
 
         $event->load([
             'user:id,name',
             'team:id,name,club_id,sport_type',
-            'team.users:id,name,email,profile_photo_path',
+            'team.users:id,name,profile_photo_path',
             'club:id,name',
             'sportYearPeriod:id,name,starts_on,ends_on',
-            'conversation:id',
             'sportRoute' => fn ($query) => $query->select($this->routeLinks->routeColumns()),
             'cancelledBy:id,name',
-            'participants:id,name,email,profile_photo_path',
+            'participants:id,name,profile_photo_path',
             'comments' => fn ($query) => $query->with('user:id,name')->latest(),
             'penaltyFees' => fn ($query) => $query
                 ->with(['member:id,name,email,profile_photo_path', 'collector:id,name,email', 'penaltyRule'])
@@ -260,29 +266,25 @@ class EventController extends Controller
             $event->sportRoute ? $this->routeLinks->routeSummary($event->sportRoute) : null,
         );
         $event->unsetRelation('sportRoute');
+        $event->setAttribute('can_open_chat', $this->visibleChatId($event) !== null);
+        $event->makeHidden('conversation_id');
+        $event->makeHidden('penaltyFees');
+        $canManageFees = $event->team && $this->canManageTeamCashbox(auth()->user(), $event->team);
+        $canManageAttendance = EventAttendance::canManage(auth()->user(), $event);
+        foreach ($event->participants as $participant) {
+            $participant->pivot->setVisible($canManageAttendance
+                ? ['status', 'rsvp_status', 'attendance_status', 'check_in_method', 'checked_in_at']
+                : ['status']);
+        }
         $currentParticipant = $event->participants->firstWhere('id', auth()->id());
         $responseDeadlineExpired = $event->participant_response_deadline_at?->isPast() ?? false;
         $metadataClub = $event->club ?: ($event->team?->club_id ? Club::query()->find($event->team->club_id) : null);
 
         return Inertia::render('Auth/Dashboard/Events/Show', [
             'event' => $event,
-            'clubs' => Club::query()
-                ->whereHas('users', fn ($query) => $query->where('users.id', auth()->id()))
-                ->select(['id', 'name'])
-                ->orderBy('name')
-                ->get(),
-            'teams' => Team::query()
-                ->whereHas('users', fn ($query) => $query->where('users.id', auth()->id()))
-                ->select(['id', 'club_id', 'name'])
-                ->orderBy('name')
-                ->get(),
-            'eventTypes' => Event::TYPES,
-            'visibilities' => Event::VISIBILITIES,
             'participantStatuses' => Event::PARTICIPANT_STATUSES,
-            'sportRoutes' => fn () => $this->routeLinks->selectableRoutes(auth()->user()),
-            'trainingSessions' => fn () => $this->trainingSessionLinks->selectable(auth()->user()),
             'fileContext' => $this->eventFiles->forWeb($event, auth()->user()),
-            'currentParticipantStatus' => $currentParticipant?->pivot?->status,
+            'currentParticipantStatus' => $event->status === 'cancelled' ? null : $currentParticipant?->pivot?->status,
             'currentParticipantResponse' => [
                 'reason' => $currentParticipant?->pivot?->response_reason,
                 'response_mode' => $currentParticipant?->pivot?->response_mode ?: 'self',
@@ -292,19 +294,26 @@ class EventController extends Controller
                 'response_required' => (bool) $event->participant_response_required,
                 'response_deadline_at' => $event->participant_response_deadline_at?->toIso8601String(),
                 'deadline_expired' => $responseDeadlineExpired,
+                'closed' => (bool) $currentParticipant?->pivot?->cancelled_at,
+                'transferred' => $currentParticipant?->pivot?->lifecycle_status === 'replacement_assigned',
+                'can_substitute' => $currentParticipant?->pivot?->status === 'yes'
+                    && ! $currentParticipant->pivot->cancelled_at && ! $currentParticipant->pivot->checked_in_at
+                    && ! $currentParticipant->pivot->attendance_status && ! $responseDeadlineExpired
+                    && $event->status === 'scheduled' && ! $event->participation_consent_required
+                    && empty($event->participation_requirements) && empty($event->camp_groups)
+                    && ! $event->camp_privacy_notice_version && ! $event->camp_travel_consent_required
+                    && ! $event->camp_emergency_contacts,
             ],
             'can' => [
                 'update' => auth()->user()->can('update', $event),
                 'delete' => auth()->user()->can('delete', $event),
                 'cancel' => auth()->user()->can('cancel', $event),
-                'manage_attendance' => EventAttendance::canManage(auth()->user(), $event),
-                'manage_penalties' => $event->team
-                    ? $this->canManageTeamCashbox(auth()->user(), $event->team)
-                    : false,
+                'manage_attendance' => $event->status !== 'cancelled' && $canManageAttendance,
+                'manage_penalties' => $canManageFees,
                 'manage_metadata' => $metadataClub ? auth()->user()->can('update', $metadataClub) : false,
             ],
             'penaltyCatalog' => $event->team ? [
-                'can_manage' => $this->canManageTeamCashbox(auth()->user(), $event->team),
+                'can_manage' => $canManageFees,
                 'rules' => $event->team->penaltyRules()
                     ->where('is_active', true)
                     ->orderBy('sort_order')
@@ -324,6 +333,7 @@ class EventController extends Controller
                     ])
                     ->values(),
                 'fees' => $event->penaltyFees
+                    ->filter(fn ($fee) => $canManageFees || (int) $fee->user_id === (int) auth()->id())
                     ->map(fn ($fee) => [
                         'id' => $fee->id,
                         'team_id' => $fee->team_id,
@@ -419,7 +429,7 @@ class EventController extends Controller
     {
         $this->authorize('delete', $event);
 
-        $this->notifyEventCancellationRecipients($event, 'deleted');
+        $this->notifyEventDeletionRecipients($event);
 
         $this->service->delete($event);
 
@@ -438,14 +448,7 @@ class EventController extends Controller
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $event->forceFill([
-            'status' => 'cancelled',
-            'cancelled_at' => now(),
-            'cancelled_by' => $request->user()->id,
-            'cancellation_reason' => $data['reason'] ?? null,
-        ])->save();
-
-        $this->notifyEventCancellationRecipients($event, 'cancelled', $data['reason'] ?? null);
+        $this->participationLifecycle->cancelEvent($event, $request->user(), $data['reason'] ?? null);
 
         return back()->with('success', __('server.events.cancelled'));
     }
@@ -460,76 +463,38 @@ class EventController extends Controller
             'response_mode' => ['nullable', Rule::in(['self', 'guardian', 'trainer', 'coach', 'system'])],
         ]);
 
-        $currentStatus = $event->participants()
-            ->whereKey($request->user()->id)
-            ->first()
-            ?->pivot
-            ?->status;
-
-        if ($currentStatus === $data['status']) {
-            $detached = $event->participants()->detach($request->user()->id);
-
-            if ($detached > 0) {
-                $this->eventNotifications->notifyParticipationWithdrawn($event, $request->user());
-            }
+        $response = $this->responses->respond($event, $request->user(), $data, toggleExisting: true);
+        if (! $response) {
+            $this->eventNotifications->notifyParticipationWithdrawn($event, $request->user());
 
             return back()->with('success', __('server.events.response_removed'));
         }
 
-        $responseDeadlineExpired = $event->participant_response_deadline_at?->isPast() ?? false;
-
-        if ((bool) $event->participant_response_required
-            && ! $responseDeadlineExpired
-            && $data['status'] === 'no'
-            && blank($data['response_reason'] ?? null)) {
-            throw ValidationException::withMessages([
-                'response_reason' => __('server.events.response_reason_required'),
-            ]);
+        if ($response->wasRecentlyCreated || $response->wasChanged(['status', 'response_reason'])) {
+            $this->eventNotifications->notifyParticipationResponse(
+                $event,
+                $request->user(),
+                $response->status,
+                $data['response_reason'] ?? null,
+            );
         }
 
-        if ($data['status'] === 'yes' && $currentStatus !== 'yes' && $event->max_participants) {
-            $acceptedCount = $event->participantRecords()
-                ->where('status', 'yes')
-                ->count();
-
-            if ($acceptedCount >= $event->max_participants) {
-                throw ValidationException::withMessages([
-                    'status' => __('server.events.full'),
-                ]);
-            }
-        }
-
-        $event->participants()->syncWithoutDetaching([
-            $request->user()->id => [
-                'status' => $data['status'],
-                'response_reason' => $data['response_reason'] ?? null,
-                'response_mode' => $data['response_mode'] ?? 'self',
-                'responded_at' => now(),
-            ],
-        ]);
-
-        $this->eventNotifications->notifyParticipationResponse(
-            $event,
-            $request->user(),
-            $data['status'],
-            $data['response_reason'] ?? null,
-        );
-
-        if ($data['status'] === 'yes') {
+        if ($response->status === 'yes') {
             $this->gamification->grant($request->user(), 'training_accepted', $event, [
                 'event_id' => $event->id,
                 'event_type' => $event->type,
             ]);
         }
 
-        return back()->with('success', __('server.events.response_saved'));
+        return back()->with('success', $response->status === 'waitlist'
+            ? __('server.events.waitlisted')
+            : __('server.events.response_saved'));
     }
 
     public function leave(Request $request, Event $event)
     {
-        $detached = $event->participants()->detach($request->user()->id);
-
-        if ($detached > 0) {
+        $this->authorize('join', $event);
+        if ($this->responses->withdraw($event, $request->user())) {
             $this->eventNotifications->notifyParticipationWithdrawn($event, $request->user());
         }
 
@@ -580,7 +545,7 @@ class EventController extends Controller
 
         EventAttendance::finalize($event, $request->user());
 
-        return back()->with('success', 'Training wurde abgeschlossen und für die Statistik freigegeben.');
+        return back()->with('success', __('server.events.attendance_finalized'));
     }
 
     public function comment(Request $request, Event $event)
@@ -596,19 +561,21 @@ class EventController extends Controller
             'content' => $data['content'],
         ]);
 
-        $this->notifyEventCommentRecipients($event, $comment, $request->user());
+        $this->eventNotifications->notifyComment($event, $comment, $request->user());
 
         return back()->with('success', __('server.events.comment_created'));
+    }
+
+    private function visibleChatId(Event $event): ?int
+    {
+        return Event::query()->whereKey($event->id)->withVisibleChat(auth()->user())->first()?->visible_chat_id;
     }
 
     public function chat(Event $event)
     {
         $this->authorize('view', $event);
 
-        $conversationId = $event->conversation_id ?: Conversation::query()
-            ->where('type', 'team')
-            ->where('team_id', $event->team_id)
-            ->value('conversations.id');
+        $conversationId = $this->visibleChatId($event);
 
         abort_unless($conversationId, 404);
 
@@ -1008,71 +975,28 @@ class EventController extends Controller
             ->get(['id', 'name', 'slug', 'category']);
     }
 
-    private function notifyEventCommentRecipients(Event $event, $comment, User $actor): void
+    private function notifyEventDeletionRecipients(Event $event): void
     {
-        $event->loadMissing(['team.users:id', 'club.users:id', 'team.club.users:id', 'participants:id']);
-
-        $recipientIds = collect([$event->user_id])
-            ->merge($event->participants->pluck('id'));
-
-        if ($event->team_id && $event->team) {
-            $recipientIds = $recipientIds->merge($event->team->users->pluck('id'));
-        } elseif ($event->club_id && $event->club) {
-            $recipientIds = $recipientIds->merge($event->club->users->pluck('id'));
-        } elseif ($event->team?->club) {
-            $recipientIds = $recipientIds->merge($event->team->club->users->pluck('id'));
-        }
-
-        $recipientIds
-            ->filter()
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->reject(fn ($id) => $id === (int) $actor->id)
-            ->each(fn ($recipientId) => AppNotification::send($recipientId, 'event.comment', [
-                'title' => $actor->name.' hat ein Event kommentiert',
-                'body' => str($comment->content)->limit(120)->toString(),
-                'url' => route('auth.events.show', $event->id),
-                'actor_id' => $actor->id,
-                'actor_name' => $actor->name,
-                'event_id' => $event->id,
-                'event_title' => $event->title,
-                'comment_id' => $comment->id,
-                'team_id' => $event->team_id,
-                'club_id' => $event->club_id ?: $event->team?->club_id,
-            ]));
-    }
-
-    private function notifyEventCancellationRecipients(Event $event, string $action, ?string $reason = null): void
-    {
-        $event->loadMissing(['participants' => fn ($query) => $query->select('users.id', 'name')]);
-
-        $recipientIds = $event->participants
-            ->filter(fn ($participant) => $participant->pivot?->status === 'yes')
-            ->pluck('id')
-            ->filter()
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->reject(fn ($id) => $id === (int) auth()->id());
-
-        $title = $action === 'deleted'
-            ? 'Event wurde gelöscht'
-            : 'Event wurde abgesagt';
-
-        $body = $reason
-            ? $event->title.' wurde abgesagt. Grund: '.$reason
-            : $event->title.' wurde abgesagt oder entfernt.';
-
-        $recipientIds->each(fn ($recipientId) => AppNotification::send($recipientId, 'event.cancelled', [
-            'title' => $title,
-            'body' => str($body)->limit(180)->toString(),
-            'url' => $action === 'deleted' ? route('auth.events.index') : route('auth.events.show', $event->id),
-            'event_id' => $event->id,
-            'event_title' => $event->title,
-            'action' => $action,
-            'reason' => $reason,
-            'team_id' => $event->team_id,
-            'club_id' => $event->club_id ?: $event->team?->club_id,
-        ]));
+        $event->participants()->wherePivotIn('status', ['yes', 'late', 'waitlist'])
+            ->when($event->visibility === 'organization', fn ($query) => $query
+                ->whereHas('clubs', fn ($clubs) => $clubs->where('clubs.id', $event->club_id)
+                    ->where('club_user.membership_status', 'active')))
+            ->where('users.id', '!=', auth()->id())
+            ->each(fn (User $recipient) => AppNotification::sendLocalized(
+                $recipient,
+                'event.cancelled',
+                'server.events.notifications.deleted_title',
+                'server.events.notifications.deleted_body',
+                ['event' => str($event->title)->limit(130)->toString()],
+                [
+                    'url' => route('auth.events.index'),
+                    'event_id' => $event->id,
+                    'event_title' => $event->title,
+                    'action' => 'deleted',
+                    'team_id' => $event->team_id,
+                    'club_id' => $event->club_id ?: $event->team?->club_id,
+                ],
+            ));
     }
 
     private function grantGamificationForEvent(Request $request, Event $event): void

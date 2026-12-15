@@ -14,6 +14,7 @@ use App\Support\ClubAuditLog;
 use App\Support\ClubPermissions;
 use App\Support\ClubRoles;
 use App\Support\EventAttendance;
+use App\Support\MinorSafety;
 use App\Support\UploadStorage;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -42,7 +43,10 @@ class ClubMemberCardController extends Controller
 
     public function rotate(Request $request, Club $club)
     {
-        return $this->show($request, $club);
+        $member = $this->activeMember($request, $club);
+        $token = $this->rotateToken($club, (int) $request->user()->id, $request->boolean('revoke_previous'));
+
+        return response()->json(['data' => $this->cardPayload($club, $member, $token)]);
     }
 
     public function updateDesign(Request $request, Club $club): JsonResponse
@@ -112,6 +116,7 @@ class ClubMemberCardController extends Controller
 
         $member = $this->activeMemberForUser($club, (int) $cardToken->user_id);
         abort_unless($member, 422, 'Die Mitgliedschaft ist nicht aktiv.');
+        abort_unless(MinorSafety::hasResolvedGuardianConsent($member), 422, __('guardian.validation.consent_required'));
 
         $checkIn = null;
         if ($event) {
@@ -244,14 +249,25 @@ class ClubMemberCardController extends Controller
         return $member;
     }
 
-    private function rotateToken(Club $club, int $userId): ClubMemberCardToken
+    private function rotateToken(Club $club, int $userId, bool $revokePrevious = false): ClubMemberCardToken
     {
-        return DB::transaction(function () use ($club, $userId): ClubMemberCardToken {
+        return DB::transaction(function () use ($club, $userId, $revokePrevious): ClubMemberCardToken {
+            // Keep overlapping scans during automatic refresh. An explicit replacement
+            // also invalidates tokens still inside the previous refresh window.
+            $user = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail([
+                'id', 'birth_date', 'guardian_consent_at', 'guardian_consent_rejected_at', 'guardian_consent_revoked_at',
+            ]);
+            abort_unless(MinorSafety::hasResolvedGuardianConsent($user), 403, __('guardian.validation.consent_required'));
             ClubMemberCardToken::query()
                 ->where('club_id', $club->id)
                 ->where('user_id', $userId)
-                ->whereNull('revoked_at')
-                ->update(['revoked_at' => now()->addSeconds(self::ROTATION_GRACE_SECONDS)]);
+                ->where(function ($query) use ($revokePrevious) {
+                    $query->whereNull('revoked_at');
+                    if ($revokePrevious) {
+                        $query->orWhere('revoked_at', '>', now());
+                    }
+                })
+                ->update(['revoked_at' => $revokePrevious ? now() : now()->addSeconds(self::ROTATION_GRACE_SECONDS)]);
 
             return ClubMemberCardToken::query()->create([
                 'club_id' => $club->id,

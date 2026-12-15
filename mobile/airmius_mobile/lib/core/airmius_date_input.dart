@@ -33,6 +33,9 @@ class AirmiusDateInputFormatter extends TextInputFormatter {
   }
 }
 
+/// Serialize an instant for drafts and API writes. Calendar-only inputs stay local.
+String airmiusUtcInstant(DateTime value) => value.toUtc().toIso8601String();
+
 DateTime? parseAirmiusDate(String? value) {
   final text = value?.trim() ?? '';
   if (text.isEmpty) return null;

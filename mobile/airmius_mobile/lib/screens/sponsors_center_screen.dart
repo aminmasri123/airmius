@@ -257,113 +257,116 @@ class _SponsorsCenterScreenState extends State<SponsorsCenterScreen> {
                 if (countries.isNotEmpty ||
                     regions.isNotEmpty ||
                     clubs.any((club) => _sponsorText(club['city']).isNotEmpty))
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: Text(t('sponsors.locationFilters')),
-                    leading: const Icon(Icons.tune),
-                    subtitle:
-                        _country != 'all' ||
-                            _region != 'all' ||
-                            nearClub != null
-                        ? Text(
-                            [
-                              if (_country != 'all') _country,
-                              if (_region != 'all') _region,
-                              if (nearClub != null)
-                                _sponsorText(nearClub['city']),
-                            ].join(' · '),
-                          )
-                        : null,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _country,
-                              decoration: InputDecoration(
-                                labelText: _tx('Land', 'Country'),
-                              ),
-                              items: ['all', ...countries]
-                                  .map(
-                                    (value) => DropdownMenuItem(
-                                      value: value,
-                                      child: Text(
-                                        value == 'all'
-                                            ? _tx('Alle', 'All')
-                                            : value,
+                  Material(
+                    type: MaterialType.transparency,
+                    child: ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(t('sponsors.locationFilters')),
+                      leading: const Icon(Icons.tune),
+                      subtitle:
+                          _country != 'all' ||
+                              _region != 'all' ||
+                              nearClub != null
+                          ? Text(
+                              [
+                                if (_country != 'all') _country,
+                                if (_region != 'all') _region,
+                                if (nearClub != null)
+                                  _sponsorText(nearClub['city']),
+                              ].join(' · '),
+                            )
+                          : null,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                initialValue: _country,
+                                decoration: InputDecoration(
+                                  labelText: _tx('Land', 'Country'),
+                                ),
+                                items: ['all', ...countries]
+                                    .map(
+                                      (value) => DropdownMenuItem(
+                                        value: value,
+                                        child: Text(
+                                          value == 'all'
+                                              ? _tx('Alle', 'All')
+                                              : value,
+                                        ),
                                       ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) => setState(() {
-                                _country = value ?? 'all';
-                                _region = 'all';
-                              }),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              key: ValueKey(_country),
-                              initialValue: regions.contains(_region)
-                                  ? _region
-                                  : 'all',
-                              decoration: InputDecoration(
-                                labelText: _tx('Region', 'Region'),
+                                    )
+                                    .toList(),
+                                onChanged: (value) => setState(() {
+                                  _country = value ?? 'all';
+                                  _region = 'all';
+                                }),
                               ),
-                              items: ['all', ...regions]
-                                  .map(
-                                    (value) => DropdownMenuItem(
-                                      value: value,
-                                      child: Text(
-                                        value == 'all'
-                                            ? _tx('Alle', 'All')
-                                            : value,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                key: ValueKey(_country),
+                                initialValue: regions.contains(_region)
+                                    ? _region
+                                    : 'all',
+                                decoration: InputDecoration(
+                                  labelText: _tx('Region', 'Region'),
+                                ),
+                                items: ['all', ...regions]
+                                    .map(
+                                      (value) => DropdownMenuItem(
+                                        value: value,
+                                        child: Text(
+                                          value == 'all'
+                                              ? _tx('Alle', 'All')
+                                              : value,
+                                        ),
                                       ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) =>
-                                  setState(() => _region = value ?? 'all'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (clubs.any(
-                        (club) => _sponsorText(club['city']).isNotEmpty,
-                      )) ...[
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<int?>(
-                          initialValue: _nearbyClubId,
-                          decoration: InputDecoration(
-                            labelText: _tx('In meinem Ort', 'In my city'),
-                          ),
-                          items: [
-                            DropdownMenuItem<int?>(
-                              value: null,
-                              child: Text(
-                                _tx('Überall suchen', 'Search everywhere'),
+                                    )
+                                    .toList(),
+                                onChanged: (value) =>
+                                    setState(() => _region = value ?? 'all'),
                               ),
                             ),
-                            ...clubs
-                                .where(
-                                  (club) =>
-                                      _sponsorText(club['city']).isNotEmpty,
-                                )
-                                .map(
-                                  (club) => DropdownMenuItem<int?>(
-                                    value: _sponsorInt(club['id']),
-                                    child: Text(
-                                      '${_sponsorText(club['name'])} · ${_sponsorText(club['city'])}',
+                          ],
+                        ),
+                        if (clubs.any(
+                          (club) => _sponsorText(club['city']).isNotEmpty,
+                        )) ...[
+                          const SizedBox(height: 10),
+                          DropdownButtonFormField<int?>(
+                            initialValue: _nearbyClubId,
+                            decoration: InputDecoration(
+                              labelText: _tx('In meinem Ort', 'In my city'),
+                            ),
+                            items: [
+                              DropdownMenuItem<int?>(
+                                value: null,
+                                child: Text(
+                                  _tx('Überall suchen', 'Search everywhere'),
+                                ),
+                              ),
+                              ...clubs
+                                  .where(
+                                    (club) =>
+                                        _sponsorText(club['city']).isNotEmpty,
+                                  )
+                                  .map(
+                                    (club) => DropdownMenuItem<int?>(
+                                      value: _sponsorInt(club['id']),
+                                      child: Text(
+                                        '${_sponsorText(club['name'])} · ${_sponsorText(club['city'])}',
+                                      ),
                                     ),
                                   ),
-                                ),
-                          ],
-                          onChanged: (value) =>
-                              setState(() => _nearbyClubId = value),
-                        ),
+                            ],
+                            onChanged: (value) =>
+                                setState(() => _nearbyClubId = value),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 const SizedBox(height: 12),
                 if (visible.isEmpty)
@@ -622,7 +625,7 @@ class _SponsorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
-    final logo = resolveAirmiusImageUrl(_sponsorText(sponsor['logo_url']));
+    final logo = sponsorLogoUrl(context, sponsor);
     final club = _sponsorText(_sponsorMap(sponsor['club'])['name']);
     final scope = _sponsorText(sponsor['scope'], fallback: 'platform');
     return AirmiusPanel(

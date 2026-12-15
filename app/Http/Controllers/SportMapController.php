@@ -50,7 +50,10 @@ class SportMapController extends Controller
 
         $tracks = SportRouteTrack::query()
             ->visibleTo($user)
-            ->with(['route:id,title,distance_meters', 'sport:id,name,slug,category'])
+            ->with([
+                'route' => fn ($query) => $query->visibleTo($request->user())->select('id', 'title', 'distance_meters'),
+                'sport:id,name,slug,category',
+            ])
             ->latest('started_at')
             ->latest('id')
             ->limit(30)

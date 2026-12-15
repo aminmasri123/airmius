@@ -17,6 +17,7 @@ use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Models\UserSubscription;
 use App\Services\Subscriptions\SubscriptionCheckoutActivationService;
+use App\Services\Subscriptions\SubscriptionCheckoutDiscount;
 use App\Services\Subscriptions\SubscriptionLifecycleService;
 use App\Support\AppNotification;
 use App\Support\ClubPermissions;
@@ -102,6 +103,7 @@ class SubscriptionController extends Controller
             'provider' => ['required', Rule::in(['bank_transfer', 'stripe', 'paypal'])],
             'billing_interval' => ['required', Rule::in($subscriptionPlan->slug === 'verein-komplett' ? ['monthly'] : ['monthly', 'yearly'])],
             'club_id' => ['nullable', 'integer', 'min:1'],
+            'coupon_code' => ['nullable', 'string', 'max:80'],
             'accepted_terms' => ['accepted'],
         ], [
             'provider.in' => __('subscription.validation.provider_mobile_unsupported'),
@@ -137,16 +139,18 @@ class SubscriptionController extends Controller
         $this->ensureProviderIsConfigured($data['provider']);
 
         $checkout = DB::transaction(function () use ($request, $subscriptionPlan, $club, $data, $price, $amountCents) {
-            \App\Services\Subscriptions\SubscriptionCheckoutActivationService::guardClubPlanChange($club, $subscriptionPlan);
+            [$coupon, $discountCents, $payableCents] = SubscriptionCheckoutDiscount::calculate($data['coupon_code'] ?? null, $amountCents);
+            SubscriptionCheckoutActivationService::guardClubPlanChange($club, $subscriptionPlan);
             $checkout = PaymentCheckout::query()->create([
                 'user_id' => $request->user()->id,
                 'club_id' => $club?->id,
                 'subscription_plan_id' => $subscriptionPlan->id,
+                'subscription_coupon_id' => $coupon?->id,
                 'provider' => $data['provider'],
                 'billing_interval' => $data['billing_interval'],
                 'original_amount_cents' => $amountCents,
-                'discount_cents' => 0,
-                'amount_cents' => $amountCents,
+                'discount_cents' => $discountCents,
+                'amount_cents' => $payableCents,
                 'currency' => $price['currency'] ?: 'EUR',
                 'status' => 'pending',
                 'payload' => [
@@ -252,14 +256,7 @@ class SubscriptionController extends Controller
         abort_unless($this->canAdminSubscriptions($request), 403);
         abort_unless($checkout->provider === 'bank_transfer', 404);
 
-        $checkout->update([
-            'payload' => array_merge($checkout->payload ?? [], [
-                'marked_paid_by' => $request->user()->id,
-                'marked_paid_at' => now()->toISOString(),
-            ]),
-        ]);
-
-        $this->checkoutActivator->activate($checkout);
+        $this->checkoutActivator->activate($checkout, $request->user()->id);
 
         return new PaymentCheckoutResource($checkout->fresh(['plan.countryPrices', 'club', 'invoice']));
     }
@@ -663,7 +660,7 @@ class SubscriptionController extends Controller
 
     private function createSubscriptionInvoice(PaymentCheckout $checkout): SubscriptionInvoice
     {
-        $checkout->loadMissing(['plan', 'user:id,language']);
+        $checkout->loadMissing(['plan', 'user:id,language', 'coupon']);
         $locale = SupportedLocale::normalize($checkout->user?->language) ?? SupportedLocale::DEFAULT;
         $periodStart = now()->toDateString();
         $periodEnd = $checkout->billing_interval === 'yearly'
@@ -700,6 +697,7 @@ class SubscriptionController extends Controller
                     'billing_interval' => $checkout->billing_interval,
                     'original_amount_cents' => $checkout->original_amount_cents,
                     'discount_cents' => $checkout->discount_cents,
+                    'coupon_code' => $checkout->coupon?->code,
                     'pricing_country' => $checkout->payload['pricing_country'] ?? null,
                     'pricing_country_source' => $checkout->payload['pricing_country_source'] ?? null,
                     'localized_price' => $checkout->payload['localized_price'] ?? false,

@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import RoleAssignmentManager from '@/Components/Auth/RoleAssignmentManager.vue'
 import DeleteConfirmModal from '@/Components/Auth/DeleteConfirmModal.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t, locale } = useI18n()
@@ -19,6 +19,8 @@ const tx = (key, fallback, values = {}) => {
 
 const props = defineProps({
     canAssignRoles: Boolean,
+    listAlias: { type: String, default: 'members' },
+    canCreateUsers: Boolean,
     canManageSubscriptions: Boolean,
     users: {
         type: Object,
@@ -62,6 +64,8 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    warningsMeta: { type: Object, default: () => ({}) },
+    warningCategories: { type: Array, default: () => [] },
     warnings: {
         type: Array,
         default: () => [],
@@ -73,13 +77,38 @@ const statusFilter = ref(props.filters.status || 'all')
 const activeTab = ref(props.filters.tab || 'users')
 const inactiveSearch = ref(props.filters.inactive_search || '')
 const inactiveStage = ref(props.filters.inactive_stage || 'all')
-const warningCategoryFilter = ref('all')
+const warningCategoryFilter = ref(props.filters.warnings_category || 'all')
+const warningSearch = ref(props.filters.warnings_q || '')
+const editMember = (user) => {
+    if (!user?.can_edit) return
+    clearTimeout(searchTimeout)
+    const filters = props.filters
+    const context = activeTab.value === 'warnings'
+        ? { warnings_page: props.warningsMeta.current_page, warnings_q: filters.warnings_q, warnings_category: filters.warnings_category }
+        : activeTab.value === 'inactivity'
+            ? { inactive_page: props.inactiveUsers.current_page, inactive_search: filters.inactive_search, inactive_stage: filters.inactive_stage }
+            : { page: props.users.current_page, search: filters.search, status: filters.status }
+    router.visit(route(props.listAlias + '.edit', { user: user.id, tab: activeTab.value, ...context }))
+}
+const showWarnings = (page = 1) => {
+    clearTimeout(searchTimeout)
+    router.get(route(props.listAlias + '.index'), {
+        tab: 'warnings',
+        warnings_page: page,
+        warnings_q: warningSearch.value.trim() || undefined,
+        warnings_category: warningCategoryFilter.value !== 'all' ? warningCategoryFilter.value : undefined,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    })
+}
 const showDeleteModal = ref(false)
 const userToDelete = ref(null)
 const sendingNoticeId = ref(null)
 
 const createUser = () => {
-    router.visit(route('members.create'))
+    router.visit(route(props.listAlias + '.create'))
 }
 
 const clearSearch = () => {
@@ -93,24 +122,26 @@ const clearInactiveFilters = () => {
 }
 
 let searchTimeout = null
+onBeforeUnmount(() => clearTimeout(searchTimeout))
 watch([searchQuery, statusFilter], ([search, status]) => {
     clearTimeout(searchTimeout)
 
     searchTimeout = setTimeout(() => {
-        router.get(route('members.index'), {
+        router.get(route(props.listAlias + '.index'), {
             search: search || undefined,
             status: status !== 'all' ? status : undefined,
             tab: activeTab.value,
         }, {
             preserveState: true,
             replace: true,
-            only: ['users', 'filters'],
         })
     }, 300)
 })
 
 watch(activeTab, (tab) => {
-    router.get(route('members.index'), {
+    clearTimeout(searchTimeout)
+    if (tab === 'warnings') return showWarnings()
+    router.get(route(props.listAlias + '.index'), {
         tab,
         search: searchQuery.value || undefined,
         status: statusFilter.value !== 'all' ? statusFilter.value : undefined,
@@ -120,7 +151,6 @@ watch(activeTab, (tab) => {
         preserveState: true,
         preserveScroll: true,
         replace: true,
-        only: ['filters'],
     })
 })
 
@@ -128,14 +158,13 @@ watch([inactiveSearch, inactiveStage], ([search, stage]) => {
     clearTimeout(searchTimeout)
 
     searchTimeout = setTimeout(() => {
-        router.get(route('members.index'), {
+        router.get(route(props.listAlias + '.index'), {
             tab: 'inactivity',
             inactive_search: search || undefined,
             inactive_stage: stage !== 'all' ? stage : undefined,
         }, {
             preserveState: true,
             replace: true,
-            only: ['inactiveUsers', 'inactiveSummary', 'filters'],
         })
     }, 300)
 })
@@ -146,18 +175,29 @@ const visitPage = (url) => {
     router.visit(url, {
         preserveState: true,
         preserveScroll: true,
-        only: ['users', 'filters'],
     })
 }
 
 const openDeleteModal = (user) => {
+    if (!user.can_delete) return
     userToDelete.value = user
     showDeleteModal.value = true
 }
 
+const deletionPrompt = computed(() => {
+    const user = userToDelete.value
+    const target = user ? `\u2068${user.name}\u2069 (\u2066#${user.id} · ${user.email}\u2069)` : ''
+    return ({
+        de: ['Nutzer löschen', `${target} endgültig löschen? Diese Aktion kann nicht rückgängig gemacht werden.`],
+        en: ['Delete user', `Permanently delete ${target}? This cannot be undone.`],
+        fr: ['Supprimer le compte', `Supprimer définitivement ${target} ? Cette action est irréversible.`],
+        ar: ['حذف المستخدم', `هل تريد حذف ${target} نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.`],
+    })[locale.value] || ['Delete user', `Permanently delete ${target}? This cannot be undone.`]
+})
+
 const handleDeleteConfirm = () => {
     if (userToDelete.value) {
-        router.delete(route('members.destroy', userToDelete.value.id))
+        router.delete(route(props.listAlias + '.destroy', userToDelete.value.id))
         showDeleteModal.value = false
         userToDelete.value = null
     }
@@ -187,25 +227,6 @@ const statusLabel = (user) => {
     return tx('users_admin.status.active', 'Aktiv')
 }
 
-const warningCategories = computed(() => {
-    const categories = new Set()
-
-    props.warnings.forEach((warning) => {
-        ;(warning.flag?.categories || []).forEach((category) => categories.add(category))
-    })
-
-    return Array.from(categories).sort()
-})
-
-const filteredWarnings = computed(() => {
-    if (warningCategoryFilter.value === 'all') {
-        return props.warnings
-    }
-
-    return props.warnings.filter((warning) =>
-        (warning.flag?.categories || []).includes(warningCategoryFilter.value),
-    )
-})
 
 const badgeClass = (severity) => {
     if (severity === 'high') return 'bg-error/10 text-readable-red'
@@ -244,6 +265,7 @@ const mailBadgeClass = (status) => {
 }
 
 const sendInactivityNotice = (user, stage) => {
+    if (sendingNoticeId.value) return
     sendingNoticeId.value = `${user.id}-${stage}`
 
     router.post(route('admin.members.inactivity-notice', user.id), {
@@ -272,7 +294,6 @@ const sendInactivityNotice = (user, stage) => {
 
             <div class="flex flex-wrap gap-2 rounded-lg border border-border bg-card p-3">
                 <button
-                    v-if="canManageInactivity"
                     type="button"
                     @click="activeTab = 'users'"
                     class="rounded-md px-4 py-2 text-sm font-semibold transition"
@@ -288,10 +309,11 @@ const sendInactivityNotice = (user, stage) => {
                     :class="activeTab === 'warnings' ? 'bg-buttonPrimary text-buttonTextPrimary' : 'text-secondary hover:bg-secondary/10 hover:text-primary'"
                 >
                     {{ tx('users_admin.tabs.warnings', 'Warnungen') }}
-                    <span class="ml-2 rounded-full bg-secondary/20 px-2 py-0.5 text-xs">{{ warnings.length }}</span>
+                    <span class="ml-2 rounded-full bg-secondary/20 px-2 py-0.5 text-xs">{{ warningsMeta.total ?? warnings.length }}</span>
                 </button>
                 <button
                     type="button"
+                    v-if="canManageInactivity"
                     @click="activeTab = 'inactivity'"
                     class="rounded-md px-4 py-2 text-sm font-semibold transition"
                     :class="activeTab === 'inactivity' ? 'bg-buttonPrimary text-buttonTextPrimary' : 'text-secondary hover:bg-secondary/10 hover:text-primary'"
@@ -302,19 +324,19 @@ const sendInactivityNotice = (user, stage) => {
             </div>
 
             <!-- Suchfeld und Aktionen -->
-            <div v-if="activeTab === 'users'" class="flex mb-4 ">
-                <button @click="createUser"
+            <div v-if="activeTab === 'users'" class="mb-4 flex flex-wrap gap-y-2">
+                <button v-if="canCreateUsers" :aria-label="tx('users_admin.actions.create', 'Nutzer anlegen')" @click="createUser"
                     class="inline-flex items-center justify-center px-4 py-2 bg-buttonPrimary text-buttonTextPrimary rounded-l-lg hover:bg-primary/90 transition">
                     <i class="las la-plus "></i>
 
                 </button>
 
                 <div class="relative flex-1">
-                    <input v-model="searchQuery" type="text" :placeholder="tx('users_admin.search', 'Suche nach Name oder E-Mail...')"
+                    <input data-member-search v-model="searchQuery" type="text" :placeholder="tx('users_admin.search', 'Suche nach Name oder E-Mail...')"
                         class="w-full px-4 py-2 border border-border bg-card text-primary placeholder-secondary focus:ring-1 focus:ring-bg " />
                     
                 </div>
-                    <select v-model="statusFilter" class="border border-border bg-card px-4 py-2 text-primary focus:ring-1 focus:ring-bg">
+                    <select data-member-status v-model="statusFilter" class="border border-border bg-card px-4 py-2 text-primary focus:ring-1 focus:ring-bg">
                         <option value="all">{{ tx('users_admin.filters.all', 'Alle Status') }}</option>
                         <option value="active">{{ tx('users_admin.status.active', 'Aktiv') }}</option>
                         <option value="suspended">{{ tx('users_admin.status.suspended', 'Gesperrt') }}</option>
@@ -379,11 +401,11 @@ const sendInactivityNotice = (user, stage) => {
                                         class="rounded border border-border px-3 py-1 text-primary hover:bg-muted">
                                         {{ tx('users_admin.actions.manage_subscriptions', 'Abos verwalten') }}
                                     </Link>
-                                    <button @click="router.visit(route('members.edit', user.id))"
+                                    <button v-if="user.can_edit" @click="editMember(user)"
                                         class="px-3 py-1 bg-primary text-buttonTextPrimary rounded hover:bg-primary/80 transition-colors">
                                         {{ tx('users_admin.actions.edit', 'Bearbeiten') }}
                                     </button>
-                                    <button @click="openDeleteModal(user)"
+                                    <button v-if="user.can_delete" @click="openDeleteModal(user)"
                                         class="px-3 py-1 bg-error text-buttonTextSecondary rounded hover:bg-error/80 transition-colors">
                                         {{ tx('users_admin.actions.delete', 'Löschen') }}
                                     </button>
@@ -434,8 +456,17 @@ const sendInactivityNotice = (user, stage) => {
                         </p>
                     </div>
 
+                    <form class="flex min-w-0 flex-wrap gap-2" @submit.prevent="showWarnings()">
+                        <input v-model="warningSearch" type="search" class="min-w-0 flex-1 rounded-md border-border bg-card text-primary"
+                            :aria-label="tx('users_admin.search', 'Suche')" :placeholder="tx('users_admin.search', 'Suche')" />
+                        <button type="submit" class="rounded-md border border-border px-3 text-primary" :aria-label="tx('users_admin.search', 'Suche')">
+                            <i class="las la-search" aria-hidden="true"></i>
+                        </button>
+                    </form>
                     <select
                         v-model="warningCategoryFilter"
+                        :aria-label="tx('users_admin_ui.category', 'Kategorie')"
+                        @change="showWarnings()"
                         class="rounded-md border border-border bg-card px-3 py-2 text-sm text-primary focus:ring-1 focus:ring-bg"
                     >
                         <option value="all">{{ tx('users_admin_ui.all_categories', 'Alle Kategorien') }}</option>
@@ -459,7 +490,7 @@ const sendInactivityNotice = (user, stage) => {
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border bg-table">
-                            <tr v-for="warning in filteredWarnings" :key="warning.id">
+                            <tr v-for="warning in warnings" :key="warning.id">
                                 <td class="px-4 py-4 text-sm text-primary">
                                     <div class="font-semibold">{{ warning.user?.name || 'Unbekannt' }}</div>
                                     <div class="text-xs text-secondary">{{ warning.user?.email || '-' }}</div>
@@ -495,9 +526,9 @@ const sendInactivityNotice = (user, stage) => {
                                 <td class="px-4 py-4 text-sm text-primary">{{ formatDate(warning.created_at) }}</td>
                                 <td class="px-4 py-4 text-sm">
                                     <button
-                                        v-if="warning.user?.id"
+                                        v-if="warning.user?.can_edit"
                                         type="button"
-                                        @click="router.visit(route('members.edit', warning.user.id))"
+                                        @click="editMember(warning.user)"
                                         class="rounded bg-primary px-3 py-1 text-buttonTextPrimary transition-colors hover:bg-primary/80"
                                     >
                                         Bearbeiten
@@ -505,7 +536,7 @@ const sendInactivityNotice = (user, stage) => {
                                 </td>
                             </tr>
 
-                            <tr v-if="filteredWarnings.length === 0">
+                            <tr v-if="warnings.length === 0">
                                 <td colspan="7" class="px-4 py-8 text-center text-sm text-secondary">
                                     Keine Warnungen gefunden.
                                 </td>
@@ -513,9 +544,18 @@ const sendInactivityNotice = (user, stage) => {
                         </tbody>
                     </table>
                 </div>
+                <div v-if="warningsMeta.last_page > 1" class="flex flex-wrap items-center justify-center gap-3 p-3 text-primary">
+                    <button type="button" class="min-h-11 min-w-11 rounded border border-border disabled:opacity-50"
+                        :disabled="warningsMeta.current_page <= 1" :aria-label="String(warningsMeta.current_page - 1)"
+                        @click="showWarnings(warningsMeta.current_page - 1)">‹</button>
+                    <span>{{ warningsMeta.current_page }} / {{ warningsMeta.last_page }} · {{ warningsMeta.total }}</span>
+                    <button type="button" class="min-h-11 min-w-11 rounded border border-border disabled:opacity-50"
+                        :disabled="warningsMeta.current_page >= warningsMeta.last_page" :aria-label="String(warningsMeta.current_page + 1)"
+                        @click="showWarnings(warningsMeta.current_page + 1)">›</button>
+                </div>
             </section>
 
-            <section v-if="activeTab === 'inactivity'" class="space-y-4">
+            <section v-if="activeTab === 'inactivity' && canManageInactivity" class="space-y-4">
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                     <article
                         v-for="card in inactiveCards"
@@ -562,7 +602,7 @@ const sendInactivityNotice = (user, stage) => {
                         <div class="relative">
                             <i class="las la-search absolute left-3 top-1/2 -translate-y-1/2 text-lg text-secondary"></i>
                             <input
-                                v-model="inactiveSearch"
+                                v-model="inactiveSearch" data-inactive-search
                                 type="search"
                                 class="w-full rounded-md border border-border bg-inputBg py-2 pl-10 pr-3 text-sm text-primary placeholder-secondary focus:border-buttonPrimary focus:ring-1 focus:ring-buttonPrimary"
                                 :placeholder="tx('users_admin_ui.inactive_search', 'Name oder E-Mail suchen')"
@@ -570,7 +610,7 @@ const sendInactivityNotice = (user, stage) => {
                         </div>
 
                         <select
-                            v-model="inactiveStage"
+                            v-model="inactiveStage" data-inactive-stage
                             class="rounded-md border border-border bg-inputBg px-3 py-2 text-sm text-primary focus:border-buttonPrimary focus:ring-1 focus:ring-buttonPrimary"
                         >
                             <option value="all">{{ tx('users_admin_ui.all_users', 'Alle Nutzer') }}</option>
@@ -666,15 +706,20 @@ const sendInactivityNotice = (user, stage) => {
                                             <button
                                                 type="button"
                                                 class="rounded-md border border-border bg-inputBg px-3 py-2 text-xs font-semibold text-primary transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
-                                                :disabled="sendingNoticeId === `${user.id}-first`"
+                                                :disabled="!!sendingNoticeId"
                                                 @click="sendInactivityNotice(user, 'first')"
                                             >
                                                 12M-Mail
                                             </button>
+                                            <button v-if="user.can_edit" type="button"
+                                                class="rounded-md border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-muted"
+                                                @click="editMember(user)">
+                                                {{ tx('users_admin.actions.edit', 'Bearbeiten') }}
+                                            </button>
                                             <button
                                                 type="button"
                                                 class="rounded-md border border-border bg-inputBg px-3 py-2 text-xs font-semibold text-primary transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
-                                                :disabled="sendingNoticeId === `${user.id}-second`"
+                                                :disabled="!!sendingNoticeId"
                                                 @click="sendInactivityNotice(user, 'second')"
                                             >
                                                 18M-Mail
@@ -682,7 +727,7 @@ const sendInactivityNotice = (user, stage) => {
                                             <button
                                                 type="button"
                                                 class="rounded-md border border-error/40 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red transition hover:bg-error/20 disabled:cursor-not-allowed disabled:opacity-60"
-                                                :disabled="sendingNoticeId === `${user.id}-scheduled`"
+                                                :disabled="!!sendingNoticeId"
                                                 @click="sendInactivityNotice(user, 'scheduled')"
                                             >
                                                 24M-Hinweis
@@ -730,8 +775,8 @@ const sendInactivityNotice = (user, stage) => {
 
         <DeleteConfirmModal
             :show="showDeleteModal"
-            title="Nutzer löschen"
-            :message="`Sind Sie sicher, dass Sie ${userToDelete?.name} löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.`"
+            :title="deletionPrompt[0]"
+            :message="deletionPrompt[1]"
             confirm-text="delete"
             @confirm="handleDeleteConfirm"
             @cancel="handleDeleteCancel"

@@ -16,7 +16,7 @@ class StoryPolicy extends BasePolicy
 
     public function view(User $user, Story $story): bool
     {
-        if ($story->moderation_status === 'removed' || $story->expires_at?->isPast()) {
+        if ($story->moderation_status === 'removed' || ! $story->expires_at?->isFuture()) {
             return false;
         }
 

@@ -70,9 +70,27 @@ class StoryController extends Controller
             ->latest('id')
             ->limit(min(max((int) $request->integer('limit', 30), 1), 60))
             ->get()
+            ->filter(fn (Story $story) => $user->can('view', $story))
+            ->values()
             ->map(fn (Story $story) => $this->decorateStory($story, $user, $request));
 
         return StoryResource::collection($stories);
+    }
+
+    public function media(Request $request, Story $story)
+    {
+        abort_unless($story->expires_at?->isFuture() && $story->moderation_status !== 'removed', 404);
+        $this->authorize('view', $story);
+
+        $path = $request->boolean('thumbnail') ? $story->media_thumbnail_path : $story->media_path;
+        abort_unless($path, 404);
+        $disk = Storage::disk(UploadStorage::disk($path));
+        abort_unless($disk->exists($path), 404);
+
+        return $disk->response($path, null, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function store(Request $request)
@@ -107,7 +125,12 @@ class StoryController extends Controller
         $publisher = $this->publisherFor($data);
         $this->authorizePublisher($user, $publisher);
 
-        $media = $this->mediaOptimizer->store($request->file('media'), $this->directoryFor($data, $user->id));
+        $media = $this->mediaOptimizer->store(
+            $request->file('media'),
+            UploadStorage::privatePath($this->directoryFor($data, $user->id)),
+            UploadStorage::privateDisk(),
+            'private'
+        );
 
         $story = Story::query()->create([
             'user_id' => $user->id,
@@ -142,10 +165,12 @@ class StoryController extends Controller
     {
         $this->authorize('view', $story);
 
-        $story->views()->updateOrCreate(
-            ['user_id' => $request->user()->id],
-            ['viewed_at' => now()],
-        );
+        if ($story->user_id !== $request->user()->id) {
+            $story->views()->updateOrCreate(
+                ['user_id' => $request->user()->id],
+                ['viewed_at' => now()],
+            );
+        }
 
         return new StoryResource($this->freshDecoratedStory($story, $request));
     }
@@ -174,7 +199,7 @@ class StoryController extends Controller
 
         $shouldReturnPayload = $story->media_type !== 'image/jpeg' || str_ends_with((string) $story->media_path, '.webp');
 
-        Storage::disk(UploadStorage::disk())->delete(array_filter([
+        Storage::disk(UploadStorage::disk($story->media_path))->delete(array_filter([
             $story->media_path,
             $story->media_thumbnail_path,
         ]));

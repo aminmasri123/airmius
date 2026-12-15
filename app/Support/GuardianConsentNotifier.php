@@ -32,7 +32,7 @@ class GuardianConsentNotifier
                     'body' => $minor->name.' hat ein Airmius-Konto erstellt und bittet um deine Zustimmung.',
                     'minor_id' => $minor->id,
                     'minor_name' => $minor->name,
-                    'url' => route('guardian-consent.show', $minor->guardian_consent_token),
+                    'url' => GuardianConsentRequested::reviewUrl($minor),
                 ]);
             } catch (\Throwable $exception) {
                 self::logFailure($minor, $guardianEmail, $guardian, 'app', $exception);

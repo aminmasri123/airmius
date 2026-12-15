@@ -45,6 +45,9 @@ class SponsorDeliverableManagementTest extends TestCase
             'club_id' => $club->id, 'title' => 'Logo on club website',
             'status' => 'fulfilled', 'evidence_images' => [$image],
         ])->assertOk()->assertJsonPath('data.evidence_images.0', $image);
+        $audit = Activity::query()->where('type', 'club.sponsor.deliverable.fulfilled')->sole();
+        $this->assertTrue($audit->data['has_evidence']);
+        $this->assertArrayNotHasKey('evidence_images', $audit->data);
         $messages = $recipient->appNotifications()->where('type', 'sponsor.deliverable_update');
         $this->assertSame(0, $messages->count());
         $notify = route('auth.sponsor-workspace.deliverables.notify', [$sponsor, $deliverable]);

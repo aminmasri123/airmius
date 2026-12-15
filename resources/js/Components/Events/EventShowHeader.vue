@@ -34,7 +34,7 @@ defineEmits(['edit', 'cancel', 'delete'])
 
         <div class="flex flex-wrap gap-2">
             <Link
-                v-if="event.conversation_id || event.team_id"
+                v-if="event.can_open_chat"
                 :href="route('auth.events.chat', event.id)"
                 class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted"
             >

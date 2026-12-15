@@ -18,6 +18,7 @@ class AssistedSportLocation extends StatefulWidget {
 
 class _AssistedSportLocationState extends State<AssistedSportLocation> {
   bool _busy = false;
+  int _manualRevision = 0;
   String? _error;
   LatLng? get _point {
     final lat = double.tryParse(widget.latitude.text.replaceAll(',', '.'));
@@ -30,16 +31,21 @@ class _AssistedSportLocationState extends State<AssistedSportLocation> {
     _error = null;
   });
   Future<void> _locate() async {
+    final revision = _manualRevision;
+    bool current() => mounted && revision == _manualRevision;
     setState(() { _busy = true; _error = null; });
     try {
       if (!await Geolocator.isLocationServiceEnabled()) throw StateError('location');
+      if (!current()) return;
       var permission = await Geolocator.checkPermission();
+      if (!current()) return;
       if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (!current()) return;
       if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) throw StateError('permission');
       final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(timeLimit: Duration(seconds: 15)));
-      if (mounted) _select(LatLng(position.latitude, position.longitude));
+      if (current()) _select(LatLng(position.latitude, position.longitude));
     } catch (_) {
-      if (mounted) setState(() => _error = AirmiusScope.of(context).t('sportMap.locationUnavailable'));
+      if (current()) setState(() => _error = AirmiusScope.of(context).t('sportMap.locationUnavailable'));
     } finally { if (mounted) setState(() => _busy = false); }
   }
   @override
@@ -75,7 +81,11 @@ class _AssistedSportLocationState extends State<AssistedSportLocation> {
         children: [
           for (final entry in [MapEntry('sportMap.latitude', widget.latitude), MapEntry('sportMap.longitude', widget.longitude)])
             Padding(padding: const EdgeInsets.only(bottom: 20), child: TextField(controller: entry.value,
-              onChanged: (_) => setState(() {}), keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+              onChanged: (_) => setState(() {
+                _manualRevision++;
+                _error = null;
+              }),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
               decoration: InputDecoration(labelText: t(entry.key)))),
         ]),
     ])));

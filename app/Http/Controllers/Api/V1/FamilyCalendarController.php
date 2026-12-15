@@ -32,7 +32,7 @@ class FamilyCalendarController extends Controller
         $append = function (User $person, ?int $clubId = null) use ($calendar, $start, $end, &$events): void {
             $rows = $calendar->participantEvents($person)
                 ->when($clubId, fn ($q) => $q->where(fn ($q) => $q->where('club_id', $clubId)->orWhereHas('team', fn ($t) => $t->where('club_id', $clubId))))
-                ->whereBetween('start_time', [$start, $end])
+                ->inCalendarWindow($start, $end)
                 ->with(['participantRecords' => fn ($q) => $q->where('user_id', $person->id)])
                 ->orderBy('start_time')->get()
                 ->map(fn (Event $event) => [
@@ -59,15 +59,18 @@ class FamilyCalendarController extends Controller
         $append($request->user());
         $appendServices = function (User $person, ?int $clubId = null) use ($start, $end, &$services): void {
             $rows = ClubStaffAssignment::query()
-                ->with('club:id,name')
-                ->where('user_id', $person->id)
+                ->with(['club:id,name', 'latestAcceptedChange'])
+                ->where(fn ($query) => $query->where('user_id', $person->id)
+                    ->orWhere('substitute_user_id', $person->id))
                 ->whereIn('status', ['planned', 'confirmed', 'swap_requested'])
                 ->when($clubId, fn ($query) => $query->where('club_id', $clubId))
                 ->where('starts_at', '<=', $end)
-                ->where('ends_at', '>=', $start)
+                ->where(fn ($q) => $q->where('starts_at', '>=', $start)->orWhere('ends_at', '>', $start))
                 ->orderBy('starts_at')
                 ->get()
+                ->filter(fn (ClubStaffAssignment $assignment) => $assignment->servingUserId() === (int) $person->id)
                 ->map(fn (ClubStaffAssignment $assignment) => [
+                    'is_substitute' => (int) $assignment->user_id !== (int) $person->id,
                     'id' => $assignment->id,
                     'club_id' => $assignment->club_id,
                     'club_name' => $assignment->club?->name,
@@ -89,7 +92,9 @@ class FamilyCalendarController extends Controller
             $appendServices($relationship->child, $relationship->club_id);
         }
         $entries = FamilyCalendarEntry::where('user_id', $request->user()->id)
-            ->where('starts_at', '<=', $end)->where('ends_at', '>=', $start)->orderBy('starts_at')->get()
+            ->where('starts_at', '<=', $end)
+            ->where(fn ($q) => $q->where('starts_at', '>=', $start)->orWhere('ends_at', '>', $start))
+            ->orderBy('starts_at')->get()
             ->filter(fn ($entry) => ! $entry->child_user_id || $relationships->contains(fn ($row) => $row->child_user_id === $entry->child_user_id && $row->club_id === $entry->club_id))->values();
 
         return response()->json(['data' => [

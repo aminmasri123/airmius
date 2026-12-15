@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 
@@ -11,10 +12,66 @@ import '../core/airmius_theme.dart';
 import '../widgets/airmius_inline_video.dart';
 import '../widgets/airmius_ad_slot.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/feed_team_field.dart';
+import '../widgets/media_picker_error.dart';
 import '../widgets/content_report_dialog.dart';
 import 'feed_post_detail_screen.dart';
+import 'story_media_preview.dart';
 import 'daily_flow_screen.dart';
 import 'commerce_center_screen.dart';
+
+Future<List<PlatformFile>?> _pickPostFiles(
+  BuildContext dialogContext, {
+  required bool imageOnly,
+}) async {
+  try {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowMultiple: !imageOnly,
+      allowedExtensions: [
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'gif',
+        if (!imageOnly) ...[
+          'mp4',
+          'mov',
+          'webm',
+          'ogg',
+          'pdf',
+          'doc',
+          'docx',
+          'xls',
+          'xlsx',
+          'txt',
+          'zip',
+        ],
+      ],
+      withData: true,
+    );
+    if (result == null ||
+        !dialogContext.mounted ||
+        ModalRoute.isCurrentOf(dialogContext) != true) {
+      return null;
+    }
+    if (result.files.isEmpty ||
+        (imageOnly && result.files.length != 1) ||
+        result.files.any(
+          (file) =>
+              file.bytes?.isNotEmpty != true &&
+              file.path?.trim().isNotEmpty != true,
+        )) {
+      throw const FormatException();
+    }
+    return result.files;
+  } on Exception {
+    if (dialogContext.mounted && ModalRoute.isCurrentOf(dialogContext) == true) {
+      await showMediaPickerError(dialogContext, MediaPickerFailure.files);
+    }
+    return null;
+  }
+}
 
 class FeedCommunitySocialSuiteScreen extends StatefulWidget {
   const FeedCommunitySocialSuiteScreen({super.key});
@@ -35,7 +92,6 @@ class _FeedCommunitySocialSuiteScreenState
   late Future<AirmiusPage<AirmiusPost>> _feedFuture;
   late Future<List<AirmiusStory>> _storiesFuture;
   late Future<AirmiusPage<AirmiusClub>> _clubsFuture;
-  late Future<AirmiusPage<AirmiusTeam>> _teamsFuture;
   late Future<AirmiusPage<AirmiusSport>> _sportsFuture;
   late Future<JsonMap> _dailyFlowFuture;
   String _visibility = 'public';
@@ -64,7 +120,6 @@ class _FeedCommunitySocialSuiteScreenState
     _feedFuture = _loadFeed();
     _storiesFuture = _loadStories();
     _clubsFuture = _loadClubs();
-    _teamsFuture = _loadTeams();
     _sportsFuture = _loadSports();
     _dailyFlowFuture = _loadDailyFlow();
     _loaded = true;
@@ -86,29 +141,32 @@ class _FeedCommunitySocialSuiteScreenState
 
   Future<void> _loadMore() async {
     if (_loadingMore) return;
+    final request = _feedFuture;
     setState(() => _loadingMore = true);
     try {
-      final current = await _feedFuture;
-      if (!mounted) return;
+      final current = await request;
+      if (!mounted || request != _feedFuture) return;
       final next = await AirmiusServicesScope.of(
         context,
       ).repositories.feed.feed(page: current.currentPage + 1);
-      if (!mounted) return;
+      if (!mounted || request != _feedFuture) return;
       final ids = current.items.map((post) => post.id).toSet();
-      setState(
-        () => _feedFuture = Future.value(
+      setState(() {
+        // The merged page is already available. A loading frame would dispose
+        // open comment threads and their drafts.
+        _feedFuture = SynchronousFuture(
           AirmiusPage<AirmiusPost>(
             items: [
               ...current.items,
-              ...next.items.where((post) => !ids.contains(post.id)),
+              ...next.items.where((post) => ids.add(post.id)),
             ],
             currentPage: next.currentPage,
             lastPage: next.lastPage,
           ),
-        ),
-      );
+        );
+      });
     } catch (_) {
-      if (mounted) {
+      if (mounted && request == _feedFuture) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Weitere Beiträge konnten nicht geladen werden.'),
@@ -122,10 +180,6 @@ class _FeedCommunitySocialSuiteScreenState
 
   Future<AirmiusPage<AirmiusClub>> _loadClubs() {
     return AirmiusServicesScope.of(context).repositories.clubs.searchClubs();
-  }
-
-  Future<AirmiusPage<AirmiusTeam>> _loadTeams() {
-    return AirmiusServicesScope.of(context).repositories.clubs.teams();
   }
 
   Future<AirmiusPage<AirmiusSport>> _loadSports() {
@@ -150,7 +204,6 @@ class _FeedCommunitySocialSuiteScreenState
       _feedFuture = _loadFeed();
       _storiesFuture = _loadStories();
       _clubsFuture = _loadClubs();
-      _teamsFuture = _loadTeams();
       _sportsFuture = _loadSports();
       _dailyFlowFuture = _loadDailyFlow();
     });
@@ -183,45 +236,6 @@ class _FeedCommunitySocialSuiteScreenState
       _localPosts.removeWhere((item) => item.id == post.id);
       _localPosts.insert(0, post);
     });
-  }
-
-  Future<void> _pickImage() async {
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-      withData: true,
-    );
-    final file = picked?.files.single;
-    if (file == null) return;
-    setState(() => _imageFile = file);
-  }
-
-  Future<void> _pickAttachments() async {
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowMultiple: true,
-      allowedExtensions: [
-        'jpg',
-        'jpeg',
-        'png',
-        'webp',
-        'gif',
-        'mp4',
-        'mov',
-        'webm',
-        'ogg',
-        'pdf',
-        'doc',
-        'docx',
-        'xls',
-        'xlsx',
-        'txt',
-        'zip',
-      ],
-      withData: true,
-    );
-    if (picked == null) return;
-    setState(() => _attachments = picked.files);
   }
 
   void _setVisibility(String value) {
@@ -373,13 +387,11 @@ class _FeedCommunitySocialSuiteScreenState
           }
 
           final loadedPosts = snapshot.data?.items ?? const <AirmiusPost>[];
-          final localPostIds = _localPosts.map((post) => post.id).toSet();
+          final seenPostIds = _localPosts.map((post) => post.id).toSet();
           final posts =
               [
                     ..._localPosts,
-                    ...loadedPosts.where(
-                      (post) => !localPostIds.contains(post.id),
-                    ),
+                    ...loadedPosts.where((post) => seenPostIds.add(post.id)),
                   ]
                   .where((post) => !_removedPostIds.contains(post.id))
                   .map((post) => _postOverrides[post.id] ?? post)
@@ -404,6 +416,7 @@ class _FeedCommunitySocialSuiteScreenState
                             index++
                           ) ...[
                             _PostCard(
+                              key: ValueKey(posts[index].id),
                               post: posts[index],
                               onChanged: _reload,
                               onDeleted: _removePostLocally,
@@ -421,6 +434,7 @@ class _FeedCommunitySocialSuiteScreenState
                                     .map((post) => post.id)
                                     .toList(),
                                 promotedPostBuilder: (post) => _PostCard(
+                                  key: ValueKey(post.id),
                                   post: _postOverrides[post.id] ?? post,
                                   onChanged: _reload,
                                   onDeleted: _removePostLocally,
@@ -497,7 +511,6 @@ class _FeedCommunitySocialSuiteScreenState
               attachmentCount: _attachments.length,
               advanced: _advanced,
               clubsFuture: _clubsFuture,
-              teamsFuture: _teamsFuture,
               sportsFuture: _sportsFuture,
               sending: _sending,
               onVisibilityChanged: (value) {
@@ -540,7 +553,9 @@ class _FeedCommunitySocialSuiteScreenState
                 refreshDialog();
               },
               onPickImage: () async {
-                await _pickImage();
+                final files = await _pickPostFiles(dialogContext, imageOnly: true);
+                if (files == null || !mounted || !dialogContext.mounted) return;
+                setState(() => _imageFile = files.single);
                 refreshDialog();
               },
               onClearImage: () {
@@ -548,7 +563,9 @@ class _FeedCommunitySocialSuiteScreenState
                 refreshDialog();
               },
               onPickAttachments: () async {
-                await _pickAttachments();
+                final files = await _pickPostFiles(dialogContext, imageOnly: false);
+                if (files == null || !mounted || !dialogContext.mounted) return;
+                setState(() => _attachments = files);
                 refreshDialog();
               },
               onClearAttachments: () {
@@ -556,93 +573,99 @@ class _FeedCommunitySocialSuiteScreenState
                 refreshDialog();
               },
               onPublish: () async {
-                final success = await _publish();
-                if (!success) refreshDialog();
+                final publication = _publish();
+                refreshDialog();
+                final success = await publication;
+                if (!success && dialogContext.mounted) refreshDialog();
               },
             );
 
-            return Dialog.fullscreen(
-              backgroundColor: Colors.black.withValues(alpha: 0.62),
-              child: SafeArea(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return Align(
-                      alignment: constraints.maxWidth < 700
-                          ? Alignment.bottomCenter
-                          : Alignment.center,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: 672,
-                          maxHeight: constraints.maxHeight - 24,
-                        ),
-                        child: Container(
-                          margin: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: airmiusSurfaceColor(context),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color: airmiusBorderColor(context),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.34),
-                                blurRadius: 30,
-                                offset: const Offset(0, 18),
-                              ),
-                            ],
+            return PopScope(
+              canPop: !_sending,
+              child: Dialog.fullscreen(
+                backgroundColor: Colors.black.withValues(alpha: 0.62),
+                child: SafeArea(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return Align(
+                        alignment: constraints.maxWidth < 700
+                            ? Alignment.bottomCenter
+                            : Alignment.center,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: 672,
+                            maxHeight: constraints.maxHeight - 24,
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  14,
-                                  10,
-                                  8,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        scope.t('feed.compose'),
-                                        style: TextStyle(
-                                          color: airmiusTextColor(context),
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                    ),
-                                    IconButton(
-                                      tooltip: scope.t('common.close'),
-                                      onPressed: _sending
-                                          ? null
-                                          : () => Navigator.pop(dialogContext),
-                                      icon: Icon(
-                                        Icons.close,
-                                        color: airmiusMutedColor(context),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                          child: Container(
+                            margin: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: airmiusSurfaceColor(context),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: airmiusBorderColor(context),
                               ),
-                              Expanded(
-                                child: SingleChildScrollView(
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.34),
+                                  blurRadius: 30,
+                                  offset: const Offset(0, 18),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
                                   padding: const EdgeInsets.fromLTRB(
                                     16,
-                                    6,
-                                    16,
-                                    18,
+                                    14,
+                                    10,
+                                    8,
                                   ),
-                                  child: composer,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          scope.t('feed.compose'),
+                                          style: TextStyle(
+                                            color: airmiusTextColor(context),
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: scope.t('common.close'),
+                                        onPressed: _sending
+                                            ? null
+                                            : () =>
+                                                  Navigator.pop(dialogContext),
+                                        icon: Icon(
+                                          Icons.close,
+                                          color: airmiusMutedColor(context),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      6,
+                                      16,
+                                      18,
+                                    ),
+                                    child: composer,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             );
@@ -650,6 +673,7 @@ class _FeedCommunitySocialSuiteScreenState
         );
       },
     );
+    if (mounted && !_sending) setState(_resetComposer);
   }
 }
 
@@ -1007,7 +1031,9 @@ class _StoriesRail extends StatelessWidget {
     return FutureBuilder<List<AirmiusStory>>(
       future: storiesFuture,
       builder: (context, snapshot) {
-        final stories = snapshot.data ?? const <AirmiusStory>[];
+        final stories = (snapshot.data ?? const <AirmiusStory>[])
+            .where((story) => !story.expired)
+            .toList();
         if (snapshot.connectionState == ConnectionState.waiting) {
           return AirmiusPanel(
             child: Text(
@@ -1223,9 +1249,13 @@ class _StoryChip extends StatelessWidget {
   Future<void> _openStory(BuildContext context) async {
     final scope = AirmiusScope.of(context);
     final rootContext = context;
-    var currentIndex = group.stories.indexWhere((story) => !story.viewedByMe);
+    final stories = group.stories.where((story) => !story.expired).toList();
+    if (stories.isEmpty) {
+      onChanged();
+      return;
+    }
+    var currentIndex = stories.indexWhere((story) => !story.viewedByMe);
     if (currentIndex < 0) currentIndex = 0;
-    final stories = List<AirmiusStory>.from(group.stories);
     final pageController = PageController(initialPage: currentIndex);
     var storyMuted = true;
     try {
@@ -1311,8 +1341,20 @@ class _StoryChip extends StatelessWidget {
                                 itemBuilder: (context, index) {
                                   final pageStory = stories[index];
                                   return pageStory.mediaUrl.isNotEmpty
-                                      ? _StoryMediaPreview(
+                                      ? StoryMediaPreview(
+                                          key: ValueKey(pageStory.id),
                                           story: pageStory,
+                                          onExpired: () {
+                                            storyChanged = true;
+                                            if (index == currentIndex &&
+                                                sheetContext.mounted &&
+                                                ModalRoute.of(
+                                                      sheetContext,
+                                                    )?.isCurrent ==
+                                                    true) {
+                                              Navigator.of(sheetContext).pop();
+                                            }
+                                          },
                                           height: mediaHeight,
                                           muted: storyMuted,
                                           onMutedChanged: (muted) =>
@@ -1512,78 +1554,6 @@ class _StoryChip extends StatelessWidget {
   }
 }
 
-class _StoryMediaPreview extends StatelessWidget {
-  const _StoryMediaPreview({
-    required this.story,
-    required this.height,
-    required this.muted,
-    required this.onMutedChanged,
-    this.onEnded,
-  });
-
-  final AirmiusStory story;
-  final double height;
-  final bool muted;
-  final ValueChanged<bool> onMutedChanged;
-  final VoidCallback? onEnded;
-
-  @override
-  Widget build(BuildContext context) {
-    final isVideo = story.mediaKind.toLowerCase().contains('video');
-    if (isVideo) {
-      return AirmiusInlineVideo(
-        key: ValueKey(story.mediaUrl),
-        url: story.mediaUrl,
-        thumbnailUrl: story.thumbnailUrl,
-        height: height,
-        borderRadius: 18,
-        title: story.caption ?? 'Story Video',
-        autoPlay: true,
-        muted: muted,
-        onMutedChanged: onMutedChanged,
-        onEnded: onEnded,
-      );
-    }
-    final imageUrl = isVideo ? story.thumbnailUrl : story.mediaUrl;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (imageUrl != null)
-              AirmiusMediaImage(url: imageUrl, borderRadius: 0, height: height)
-            else
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      airmiusAccentColor(context).withValues(alpha: 0.34),
-                      airmiusSurfaceSoftColor(context),
-                      AirmiusColors.pink.withValues(alpha: 0.22),
-                    ],
-                  ),
-                ),
-              ),
-            if (isVideo) Container(color: Colors.black.withValues(alpha: 0.24)),
-            if (isVideo)
-              const Center(
-                child: Icon(
-                  Icons.play_circle_fill,
-                  color: Colors.white,
-                  size: 64,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Composer extends StatelessWidget {
   const _Composer({
     required this.contentController,
@@ -1600,7 +1570,6 @@ class _Composer extends StatelessWidget {
     required this.attachmentCount,
     required this.advanced,
     required this.clubsFuture,
-    required this.teamsFuture,
     required this.sportsFuture,
     required this.sending,
     required this.onVisibilityChanged,
@@ -1632,7 +1601,6 @@ class _Composer extends StatelessWidget {
   final int attachmentCount;
   final bool advanced;
   final Future<AirmiusPage<AirmiusClub>> clubsFuture;
-  final Future<AirmiusPage<AirmiusTeam>> teamsFuture;
   final Future<AirmiusPage<AirmiusSport>> sportsFuture;
   final bool sending;
   final ValueChanged<String> onVisibilityChanged;
@@ -1722,7 +1690,6 @@ class _Composer extends StatelessWidget {
             sportId: sportId,
             sportSkillIds: sportSkillIds,
             clubsFuture: clubsFuture,
-            teamsFuture: teamsFuture,
             sportsFuture: sportsFuture,
             sending: sending,
             onVisibilityChanged: onVisibilityChanged,
@@ -1825,7 +1792,6 @@ class _ComposerAdvanced extends StatelessWidget {
     required this.sportId,
     required this.sportSkillIds,
     required this.clubsFuture,
-    required this.teamsFuture,
     required this.sportsFuture,
     required this.sending,
     required this.onVisibilityChanged,
@@ -1845,7 +1811,6 @@ class _ComposerAdvanced extends StatelessWidget {
   final int? sportId;
   final List<int> sportSkillIds;
   final Future<AirmiusPage<AirmiusClub>> clubsFuture;
-  final Future<AirmiusPage<AirmiusTeam>> teamsFuture;
   final Future<AirmiusPage<AirmiusSport>> sportsFuture;
   final bool sending;
   final ValueChanged<String> onVisibilityChanged;
@@ -1999,43 +1964,9 @@ class _ComposerAdvanced extends StatelessWidget {
             ),
           const SizedBox(height: 10),
           if (visibility == 'team')
-            FutureBuilder<AirmiusPage<AirmiusTeam>>(
-              future: teamsFuture,
-              builder: (context, snapshot) {
-                final teams = snapshot.data?.items ?? const <AirmiusTeam>[];
-                return DropdownButtonFormField<int?>(
-                  isExpanded: true,
-                  initialValue: teamId,
-                  decoration: InputDecoration(
-                    labelText: scope.t('teamsCenter.teams'),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: visibility == 'team' && teamId == null
-                            ? Theme.of(context).colorScheme.error
-                            : airmiusBorderColor(context),
-                      ),
-                    ),
-                  ),
-                  dropdownColor: airmiusSurfaceColor(context),
-                  items: [
-                    DropdownMenuItem<int?>(
-                      value: null,
-                      child: Text(scope.t('feed.noTeam')),
-                    ),
-                    for (final team in teams)
-                      DropdownMenuItem<int?>(
-                        value: team.id,
-                        child: Text(
-                          team.clubName == null
-                              ? team.name
-                              : '${team.name} - ${team.clubName}',
-                        ),
-                      ),
-                  ],
-                  onChanged: sending ? null : onTeamChanged,
-                );
-              },
+            FeedTeamField(
+              teamId: teamId,
+              onChanged: sending ? null : onTeamChanged,
             ),
           const SizedBox(height: 10),
           FutureBuilder<AirmiusPage<AirmiusSport>>(
@@ -2241,6 +2172,7 @@ class _SelectedFileCard extends StatelessWidget {
 
 class _PostCard extends StatefulWidget {
   const _PostCard({
+    super.key,
     required this.post,
     required this.onChanged,
     required this.onDeleted,
@@ -2263,11 +2195,15 @@ class _PostCardState extends State<_PostCard> {
   final List<AirmiusComment> _localComments = [];
   final Map<int, AirmiusComment> _updatedComments = {};
   final Set<int> _deletedCommentIds = {};
-  Future<AirmiusPage<AirmiusComment>>? _commentsFuture;
+  final Map<int, AirmiusComment> _loadedComments = {};
+  int _commentsPage = 0;
+  bool _hasMoreComments = true;
+  bool _loadingComments = false;
+  bool _commentsFailed = false;
   bool _commentsOpen = false;
   bool _sendingComment = false;
   bool _savingEdit = false;
-  int _commentsPerPage = 20;
+  bool _expandedComments = false;
 
   @override
   void dispose() {
@@ -2276,23 +2212,41 @@ class _PostCardState extends State<_PostCard> {
   }
 
   void _toggleComments() {
-    setState(() {
-      _commentsOpen = !_commentsOpen;
-      _commentsFuture ??= _loadComments();
-    });
+    setState(() => _commentsOpen = !_commentsOpen);
+    if (_commentsOpen && _commentsPage == 0) _loadComments();
   }
 
-  Future<AirmiusPage<AirmiusComment>> _loadComments() {
-    return AirmiusServicesScope.of(
-      context,
-    ).repositories.feed.comments(widget.post.id, perPage: _commentsPerPage);
+  Future<void> _loadComments() async {
+    if (_loadingComments || !_hasMoreComments) return;
+    setState(() {
+      _loadingComments = true;
+      _commentsFailed = false;
+    });
+    try {
+      final next = await AirmiusServicesScope.of(
+        context,
+      ).repositories.feed.comments(widget.post.id, page: _commentsPage + 1);
+      if (!mounted) return;
+      if (next.currentPage != _commentsPage + 1) {
+        throw StateError('Unexpected comment page');
+      }
+      setState(() {
+        for (final comment in next.items) {
+          _loadedComments[comment.id] = comment;
+        }
+        _commentsPage = next.currentPage;
+        _hasMoreComments = next.currentPage < next.lastPage;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _commentsFailed = true);
+    } finally {
+      if (mounted) setState(() => _loadingComments = false);
+    }
   }
 
   void _showAllCommentsInline() {
-    setState(() {
-      _commentsPerPage = 50;
-      _commentsFuture = _loadComments();
-    });
+    setState(() => _expandedComments = true);
+    if (_hasMoreComments) _loadComments();
   }
 
   Future<void> _sendComment() async {
@@ -2392,7 +2346,6 @@ class _PostCardState extends State<_PostCard> {
     List<PlatformFile> attachments = const [];
     final repositories = AirmiusServicesScope.of(context).repositories;
     final clubsFuture = repositories.clubs.searchClubs();
-    final teamsFuture = repositories.clubs.teams();
     final sportsFuture = repositories.sports.sports();
 
     final updated = await showDialog<AirmiusPost>(
@@ -2402,42 +2355,15 @@ class _PostCardState extends State<_PostCard> {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
             Future<void> pickEditImage() async {
-              final picked = await FilePicker.platform.pickFiles(
-                type: FileType.custom,
-                allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-                withData: true,
-              );
-              final file = picked?.files.single;
-              if (file == null) return;
-              setDialogState(() => imageFile = file);
+              final files = await _pickPostFiles(dialogContext, imageOnly: true);
+              if (files == null || !mounted || !dialogContext.mounted) return;
+              setDialogState(() => imageFile = files.single);
             }
 
             Future<void> pickEditAttachments() async {
-              final picked = await FilePicker.platform.pickFiles(
-                type: FileType.custom,
-                allowMultiple: true,
-                allowedExtensions: [
-                  'jpg',
-                  'jpeg',
-                  'png',
-                  'webp',
-                  'gif',
-                  'mp4',
-                  'mov',
-                  'webm',
-                  'ogg',
-                  'pdf',
-                  'doc',
-                  'docx',
-                  'xls',
-                  'xlsx',
-                  'txt',
-                  'zip',
-                ],
-                withData: true,
-              );
-              if (picked == null) return;
-              setDialogState(() => attachments = picked.files);
+              final files = await _pickPostFiles(dialogContext, imageOnly: false);
+              if (files == null || !mounted || !dialogContext.mounted) return;
+              setDialogState(() => attachments = files);
             }
 
             Future<void> save() async {
@@ -2601,7 +2527,6 @@ class _PostCardState extends State<_PostCard> {
                                         sportId: sportId,
                                         sportSkillIds: sportSkillIds,
                                         clubsFuture: clubsFuture,
-                                        teamsFuture: teamsFuture,
                                         sportsFuture: sportsFuture,
                                         sending: _savingEdit,
                                         onVisibilityChanged: (value) =>
@@ -2967,7 +2892,10 @@ class _PostCardState extends State<_PostCard> {
             const SizedBox(height: 10),
             _InlineComments(
               post: post,
-              commentsFuture: _commentsFuture ??= _loadComments(),
+              loadedComments: _loadedComments.values,
+              loading: _loadingComments,
+              failed: _commentsFailed,
+              hasMore: _hasMoreComments,
               localComments: _localComments,
               updatedComments: _updatedComments,
               deletedCommentIds: _deletedCommentIds,
@@ -2976,11 +2904,9 @@ class _PostCardState extends State<_PostCard> {
               },
               controller: _commentController,
               sending: _sendingComment,
-              showAll: _commentsPerPage > 20,
+              showAll: _expandedComments,
               onSend: _sendComment,
-              onReload: () {
-                setState(() => _commentsFuture = _loadComments());
-              },
+              onReload: _loadComments,
               onDeleted: (id) {
                 if (_deletedCommentIds.contains(id)) return;
                 setState(() {
@@ -3129,7 +3055,10 @@ class _PostBadgeData {
 class _InlineComments extends StatelessWidget {
   const _InlineComments({
     required this.post,
-    required this.commentsFuture,
+    required this.loadedComments,
+    required this.loading,
+    required this.failed,
+    required this.hasMore,
     required this.localComments,
     required this.updatedComments,
     required this.deletedCommentIds,
@@ -3144,7 +3073,10 @@ class _InlineComments extends StatelessWidget {
   });
 
   final AirmiusPost post;
-  final Future<AirmiusPage<AirmiusComment>> commentsFuture;
+  final Iterable<AirmiusComment> loadedComments;
+  final bool loading;
+  final bool failed;
+  final bool hasMore;
   final List<AirmiusComment> localComments;
   final Map<int, AirmiusComment> updatedComments;
   final Set<int> deletedCommentIds;
@@ -3160,6 +3092,12 @@ class _InlineComments extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = AirmiusScope.of(context);
+    final ids = <int>{};
+    final comments = [
+      ...localComments,
+      ...loadedComments,
+    ].where((c) => !deletedCommentIds.contains(c.id) && ids.add(c.id)).toList();
+    final visibleComments = showAll ? comments : comments.take(4).toList();
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -3170,111 +3108,62 @@ class _InlineComments extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FutureBuilder<AirmiusPage<AirmiusComment>>(
-            future: commentsFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting &&
-                  localComments.isEmpty) {
-                return Text(
-                  scope.t('status.loading'),
-                  style: TextStyle(
-                    color: airmiusMutedColor(context),
-                    fontWeight: FontWeight.w800,
-                  ),
-                );
-              }
-              if (snapshot.hasError && localComments.isEmpty) {
-                return Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        scope.t('feed.commentsError'),
-                        style: TextStyle(
-                          color: airmiusMutedColor(context),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: onReload,
-                      child: Text(scope.t('feed.retry')),
-                    ),
-                  ],
-                );
-              }
-
-              final loadedComments =
-                  snapshot.data?.items ?? const <AirmiusComment>[];
-              final localCommentIds = localComments
-                  .map((comment) => comment.id)
-                  .toSet();
-              final comments = [
-                ...localComments,
-                ...loadedComments.where(
-                  (comment) =>
-                      !localCommentIds.contains(comment.id) &&
-                      !deletedCommentIds.contains(comment.id),
+          for (final comment in visibleComments) ...[
+            _InlineCommentBubble(
+              comment: updatedComments[comment.id] ?? comment,
+              onDeleted: onDeleted,
+              onUpdated: onUpdated,
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (loading)
+            Text(scope.t('status.loading'))
+          else if (failed)
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(scope.t('feed.commentsError')),
+                TextButton(
+                  onPressed: onReload,
+                  child: Text(scope.t('common.retry')),
                 ),
-              ];
-              if (comments.isEmpty) {
-                return Text(
-                  scope.t('feed.noComments'),
-                  style: TextStyle(
-                    color: airmiusMutedColor(context),
-                    fontWeight: FontWeight.w700,
-                  ),
-                );
-              }
-
-              final visibleComments = showAll
-                  ? comments
-                  : comments.take(4).toList();
-              return Column(
+              ],
+            )
+          else if (hasMore || comments.length > visibleComments.length)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(
+                color: airmiusInputColor(context),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: airmiusBorderColor(context)),
+              ),
+              child: Row(
                 children: [
-                  for (final comment in visibleComments) ...[
-                    _InlineCommentBubble(
-                      comment: updatedComments[comment.id] ?? comment,
-                      onDeleted: onDeleted,
-                      onUpdated: onUpdated,
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (post.commentsCount > visibleComments.length)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: airmiusInputColor(context),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: airmiusBorderColor(context)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${visibleComments.length} / ${post.commentsCount} ${scope.t('feed.commentsShown')}',
-                              style: TextStyle(
-                                color: airmiusMutedColor(context),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: onShowAll,
-                            icon: Icon(Icons.forum_outlined, size: 16),
-                            label: Text(scope.t('feed.allComments')),
-                          ),
-                        ],
+                  Expanded(
+                    child: Text(
+                      '${visibleComments.length} / ${post.commentsCount} ${scope.t('feed.commentsShown')}',
+                      style: TextStyle(
+                        color: airmiusMutedColor(context),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                  ),
+                  TextButton.icon(
+                    onPressed: onShowAll,
+                    icon: Icon(Icons.forum_outlined, size: 16),
+                    label: Text(
+                      scope.t(
+                        hasMore ? 'feed.moreComments' : 'feed.allComments',
+                      ),
+                    ),
+                  ),
                 ],
-              );
-            },
-          ),
+              ),
+            )
+          else if (comments.isEmpty)
+            Text(scope.t('feed.noComments')),
           const SizedBox(height: 10),
           Row(
             children: [

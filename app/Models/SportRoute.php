@@ -100,11 +100,13 @@ class SportRoute extends Model
                 ->orWhere('visibility', 'public')
                 ->orWhereHas('trainingPlanItems.plan', function (Builder $planQuery) use ($user, $teamIds) {
                     $planQuery
-                        ->where('created_by', $user->id)
-                        ->orWhereHas('assignments', function (Builder $assignmentQuery) use ($user, $teamIds) {
-                            $assignmentQuery
-                                ->where('user_id', $user->id)
-                                ->when($teamIds !== [], fn (Builder $teamAssignmentQuery) => $teamAssignmentQuery->orWhereIn('team_id', $teamIds));
+                        ->releasedTo($user)
+                        ->where(function (Builder $access) use ($user, $teamIds) {
+                            $access->where('created_by', $user->id)
+                                ->orWhereHas('assignments', function (Builder $assignmentQuery) use ($user, $teamIds) {
+                                    $assignmentQuery->where('user_id', $user->id)
+                                        ->when($teamIds !== [], fn (Builder $teams) => $teams->orWhereIn('team_id', $teamIds));
+                                });
                         });
                 })
                 ->orWhereHas('events', fn (Builder $eventQuery) => $eventQuery->visibleTo($user))

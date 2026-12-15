@@ -228,7 +228,7 @@ final class ClubSepaReturnImportService
             $first = fgets($handle) ?: '';
             $delimiter = str_contains($first, ';') ? ';' : (str_contains($first, "\t") ? "\t" : ',');
             rewind($handle);
-            $headers = fgetcsv($handle, 0, $delimiter);
+            $headers = fgetcsv($handle, 0, $delimiter, '"', '\\');
             abort_unless(is_array($headers), 422, __('sepa.import_file'));
             $headers = array_map(fn ($header) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', $header ?? ''))), $headers);
             abort_unless(count($headers) <= 50 && count($headers) === count(array_unique($headers)), 422, __('sepa.import_file'));
@@ -236,7 +236,7 @@ final class ClubSepaReturnImportService
                 abort_unless($header !== '' && mb_check_encoding($header, 'UTF-8') && mb_strlen($header) <= 180, 422, __('sepa.import_file'));
             }
             $rows = [];
-            while (($values = fgetcsv($handle, 0, $delimiter)) !== false) {
+            while (($values = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
                 if ($values === [null]) {
                     continue;
                 }

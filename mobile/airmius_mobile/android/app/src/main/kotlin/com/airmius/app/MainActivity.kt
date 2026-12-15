@@ -25,7 +25,7 @@ class MainActivity : FlutterActivity() {
             ).apply {
                 description = getString(R.string.airmius_push_channel_description)
                 enableVibration(true)
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             }
             getSystemService(NotificationManager::class.java)
                 ?.createNotificationChannel(channel)
@@ -34,6 +34,21 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.airmius.app/push_notifications")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "deliveredIds" -> result.success(deliveredPushes(emptySet()))
+                    "clearDelivered", "removeDelivered" -> {
+                        val ids = if (call.method == "clearDelivered") null else {
+                            (call.arguments as? List<*>)?.mapNotNull { (it as? Number)?.toLong() }
+                                ?.toSet().orEmpty()
+                        }
+                        deliveredPushes(ids)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         initialLink = intent?.dataString
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).also { channel ->
             channel.setMethodCallHandler { call, result ->
@@ -61,6 +76,25 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // null clears all tagged pushes on sign-out, an empty set is read-only.
+    private fun deliveredPushes(remove: Set<Long>?): List<Long> {
+        val manager = getSystemService(NotificationManager::class.java) ?: return emptyList()
+        val ids = mutableSetOf<Long>()
+        // MobilePushDeliveryService uses airmius-{notification_id} as the FCM
+        // tag. Leave local reminders and foreground service notices alone.
+        val tagPattern = Regex("airmius-[1-9][0-9]*")
+        for (notice in manager.activeNotifications) {
+            val tag = notice.tag ?: continue
+            if (!tagPattern.matches(tag)) continue
+            val id = tag.removePrefix("airmius-").toLongOrNull() ?: continue
+            ids.add(id)
+            if (remove == null || id in remove) {
+                manager.cancel(tag, notice.id)
+            }
+        }
+        return ids.toList()
     }
 
     override fun onNewIntent(intent: Intent) {

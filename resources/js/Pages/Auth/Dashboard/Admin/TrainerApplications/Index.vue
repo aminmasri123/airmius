@@ -1,26 +1,40 @@
 <script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import ReviewNavigation from '../ReviewNavigation.vue'
 import { useI18n } from 'vue-i18n'
 
 defineOptions({ layout: AppLayout })
 
 const props = defineProps({
-    applications: {
-        type: Array,
-        default: () => [],
-    },
+    applications: Object,
+    query: String,
+    filter: String,
+    counts: Object,
     applicationType: { type: String, default: 'trainer' },
 })
 
 const page = usePage()
 const { t, te, locale, messages } = useI18n({ useScope: 'global' })
+const { t: reviewLabel } = useI18n({
+    useScope: 'local',
+    messages: {
+        de: { trainerReview: 'Der Trainerzugang wird erst nach Freigabe aktiviert.', experience: 'Erfahrung', certification: 'Qualifikation', interests: 'Interessen', goals: 'Ziele', approved: 'Freigegeben', rejected: 'Abgelehnt', withdrawn: 'Zurückgezogen' },
+        en: { trainerReview: 'Trainer access starts only after approval.', experience: 'Experience', certification: 'Qualifications', interests: 'Interests', goals: 'Goals', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' },
+        fr: { trainerReview: 'L’accès entraîneur est activé après approbation.', experience: 'Expérience', certification: 'Qualifications', interests: 'Intérêts', goals: 'Objectifs', approved: 'Approuvé', rejected: 'Refusé', withdrawn: 'Retiré' },
+        ar: { trainerReview: 'يُفعّل وصول المدرب بعد الموافقة فقط.', experience: 'الخبرة', certification: 'المؤهلات', interests: 'الاهتمامات', goals: 'الأهداف', approved: 'مقبول', rejected: 'مرفوض', withdrawn: 'مسحوب' },
+    },
+})
+const detailFields = computed(() => props.applicationType === 'sponsor' ? ['interests', 'goals'] : ['experience', 'certification'])
+const detailValue = value => Array.isArray(value) ? value.join(', ') : value
 const notice = ref(null)
-const forms = reactive(Object.fromEntries(props.applications.map((application) => [application.id, {
-    review_notes: application.review_notes || '',
-    processing: false,
-}])))
+const forms = reactive({})
+watch(() => props.applications.data, applications => {
+    for (const application of applications) {
+        forms[application.id] ??= { review_notes: application.review_notes || '', processing: false }
+    }
+}, { immediate: true })
 
 const tAuto = (value) => {
     const source = String(value || '').trim()
@@ -32,23 +46,26 @@ const tAuto = (value) => {
     return te(source) ? t(source) : source
 }
 
-const pendingCount = computed(() => props.applications.filter((application) => application.status === 'pending').length)
+const pendingCount = computed(() => props.counts.pending)
 const focusedId = computed(() => new URLSearchParams(page.url.split('?')[1] || '').get('application_id'))
-const filter = ref(focusedId.value || !pendingCount.value ? 'all' : 'pending')
 const filters = computed(() => [
-    { key: 'all', label: tAuto('Alle'), count: props.applications.length },
+    { key: 'all', label: tAuto('Alle'), count: props.counts.all },
     { key: 'pending', label: tAuto('Offen'), count: pendingCount.value },
-    { key: 'reviewed', label: tAuto('Bearbeitet'), count: props.applications.length - pendingCount.value },
+    { key: 'reviewed', label: tAuto('Bearbeitet'), count: props.counts.reviewed },
+    ...['approved', 'rejected', ...(props.applicationType === 'sponsor' ? ['withdrawn'] : [])]
+        .map(key => ({ key, label: reviewLabel(key), count: props.counts[key] })),
 ])
-const visibleApplications = computed(() => props.applications.filter((application) =>
-    filter.value === 'all' || (filter.value === 'pending' ? application.status === 'pending' : application.status !== 'pending'),
-))
+const apply = (query, status = props.filter) => router.get(
+    route(`admin.${props.applicationType === 'sponsor' ? 'sponsor' : 'trainer'}-applications.index`),
+    { query: query || undefined, status: query === null ? undefined : status },
+)
+const visibleApplications = computed(() => props.applications.data)
 
 const statusLabel = (status) => ({
     pending: tAuto('Wartet auf Prüfung'),
-    approved: tAuto('Freigegeben'),
-    rejected: tAuto('Abgelehnt'),
-    withdrawn: tAuto('Zurückgezogen'),
+    approved: reviewLabel('approved'),
+    rejected: reviewLabel('rejected'),
+    withdrawn: reviewLabel('withdrawn'),
 }[status] || status)
 
 const statusClass = (status) => ({
@@ -88,13 +105,13 @@ const submit = (application, action) => {
 <template>
     <Head :title="applicationType === 'sponsor' ? tAuto('Sponsor-Anträge') : tAuto('Traineranträge')" />
 
-    <div class="mx-auto w-full min-w-0 max-w-7xl space-y-5">
+    <div :data-role-list="applicationType" class="mx-auto w-full min-w-0 max-w-7xl space-y-5">
         <section class="surface-card p-5">
             <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                 <div>
                     <h1 class="text-2xl font-semibold text-primary">{{ applicationType === 'sponsor' ? tAuto('Sponsor-Anträge') : tAuto('Traineranträge') }}</h1>
                     <p class="mt-1 text-sm text-secondary">
-                        {{ applicationType === 'sponsor' ? tAuto('Sponsorzugänge werden erst nach erfolgreicher Prüfung freigeschaltet.') : tAuto('Trainerzugänge sind sofort aktiv und werden hier nachträglich geprüft.') }}
+                        {{ applicationType === 'sponsor' ? tAuto('Sponsorzugänge werden erst nach erfolgreicher Prüfung freigeschaltet.') : reviewLabel('trainerReview') }}
                     </p>
                 </div>
                 <span class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-semibold text-primary">
@@ -103,11 +120,12 @@ const submit = (application, action) => {
             </div>
         </section>
 
-        <div v-if="applications.length" class="flex flex-wrap gap-2">
+        <ReviewNavigation :items="applications" :query="query" @search="apply" />
+        <div class="flex flex-wrap gap-2">
             <button v-for="option in filters" :key="option.key" type="button" :aria-pressed="filter === option.key"
                 class="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold"
                 :class="filter === option.key ? 'border-air-blue bg-air-blue/10 text-primary' : 'border-border bg-card text-secondary'"
-                @click="filter = option.key">
+                @click="apply(query, option.key)">
                 {{ option.label }} <span class="rounded-full bg-muted px-2 py-0.5 tabular-nums">{{ option.count }}</span>
             </button>
         </div>
@@ -123,7 +141,8 @@ const submit = (application, action) => {
 
         <section v-if="visibleApplications.length" class="space-y-4">
             <article v-for="application in visibleApplications" :key="application.id"
-                class="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5"
+                :data-application-id="application.id"
+                class="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5 [overflow-wrap:anywhere]"
                 :class="{ 'ring-2 ring-air-blue/60': String(application.id) === focusedId }">
                 <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
                     <div class="min-w-0 break-words">
@@ -149,15 +168,21 @@ const submit = (application, action) => {
                             <div class="sm:col-span-2">
                                 <dt class="text-secondary">{{ applicationType === 'sponsor' ? tAuto('Unternehmen & Interesse') : tAuto('Sportarten & Schwerpunkte') }}</dt>
                                 <dd class="whitespace-pre-wrap text-primary">
-                                    {{ applicationType === 'sponsor' ? (application.application_data?.company_name || '-') : (application.application_data?.sports || '-') }}
+                                    {{ applicationType === 'sponsor' ? (application.application_data?.company_name || '-') : (detailValue(application.application_data?.sports) || '-') }}
                                     <span v-if="applicationType === 'sponsor' && application.application_data?.website">
                                         · {{ application.application_data.website }}
                                     </span>
                                     <span v-else-if="application.application_data?.specialties">
-                                        · {{ application.application_data.specialties }}
+                                        · {{ detailValue(application.application_data.specialties) }}
                                     </span>
                                 </dd>
                             </div>
+                            <template v-for="field in detailFields" :key="field">
+                                <div v-if="detailValue(application.application_data?.[field])">
+                                    <dt class="text-secondary">{{ reviewLabel(field) }}</dt>
+                                    <dd class="whitespace-pre-wrap text-primary">{{ detailValue(application.application_data[field]) }}</dd>
+                                </div>
+                            </template>
                         </dl>
                     </div>
 
@@ -184,7 +209,7 @@ const submit = (application, action) => {
         </section>
 
         <section v-else class="surface-card p-8 text-center text-sm text-secondary">
-            {{ applications.length ? tAuto('Keine Einträge') : applicationType === 'sponsor' ? tAuto('Keine Sponsor-Anträge vorhanden.') : tAuto('Keine Traineranträge vorhanden.') }}
+            {{ counts.all ? tAuto('Keine Einträge') : applicationType === 'sponsor' ? tAuto('Keine Sponsor-Anträge vorhanden.') : tAuto('Keine Traineranträge vorhanden.') }}
         </section>
     </div>
 </template>

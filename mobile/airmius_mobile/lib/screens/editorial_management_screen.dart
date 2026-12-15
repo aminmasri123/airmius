@@ -11,6 +11,7 @@ import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../core/editorial_quality.dart';
 import '../core/editorial_image_upload.dart';
+import '../core/form_text_limits.dart';
 import '../widgets/airmius_widgets.dart';
 import '../widgets/editorial_rich_editor.dart';
 import '../widgets/editorial_labels.dart';
@@ -27,6 +28,7 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
   Future<JsonMap>? _future;
   String _status = 'all';
   String _contentLocale = 'all';
+  String _query = '';
   final _search = TextEditingController();
   int _page = 1;
   bool _busy = false;
@@ -45,7 +47,7 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
       status: _status,
       contentLocale: _contentLocale,
       page: _page,
-      query: _search.text,
+      query: _query,
     );
   }
 
@@ -61,9 +63,30 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
         status: _status,
         contentLocale: _contentLocale,
         page: _page,
-        query: _search.text,
+        query: _query,
       );
     });
+  }
+
+  bool get _filtered =>
+      _query.isNotEmpty || _status != 'all' || _contentLocale != 'all';
+
+  void _applyFilters({String? status, String? locale, int page = 1}) {
+    final query = trimFormText(_search.text);
+    if (query.runes.length > 120) {
+      _toast(textLimitMessage(AirmiusScope.of(context).language, 120));
+      return;
+    }
+    _status = status ?? _status;
+    _contentLocale = locale ?? _contentLocale;
+    _page = query == _query ? page : 1;
+    _query = query;
+    _reload();
+  }
+
+  void _resetFilters() {
+    _search.clear();
+    _applyFilters(status: 'all', locale: 'all');
   }
 
   Future<void> _run(
@@ -190,12 +213,17 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return _EditorialError(onRetry: _reload);
+            return _EditorialError(
+              onRetry: _reload,
+              onReset: _filtered ? _resetFilters : null,
+            );
           }
           final posts = _editorList(snapshot.data?['data']);
           final categories = _editorList(snapshot.data?['categories']);
           final can = _editorMap(snapshot.data?['can']);
           final meta = _editorMap(snapshot.data?['meta']);
+          final current = _editorNullableInt(meta['current_page']) ?? 1;
+          final last = _editorNullableInt(meta['last_page']) ?? 1;
 
           return PageFrame(
             title: t('editorial.title'),
@@ -255,28 +283,25 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
                 ),
                 const SizedBox(height: 14),
                 TextField(
+                  key: const ValueKey('editorial-search'),
                   controller: _search,
                   maxLength: 120,
                   textInputAction: TextInputAction.search,
-                  onSubmitted: (_) {
-                    _page = 1;
-                    _reload();
-                  },
+                  onSubmitted: (_) => _applyFilters(),
                   decoration: InputDecoration(
                     labelText: t('adminNative.search'),
                     suffixIcon: IconButton(
                       tooltip: t('adminNative.search'),
                       icon: const Icon(Icons.search),
-                      onPressed: () {
-                        _page = 1;
-                        _reload();
-                      },
+                      onPressed: () => _applyFilters(),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
+                  key: const ValueKey('editorial-language'),
                   initialValue: _contentLocale,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: editorialLabel(context, 'language'),
                   ),
@@ -292,11 +317,7 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
                         ),
                       )
                       .toList(),
-                  onChanged: (value) {
-                    _contentLocale = value ?? 'all';
-                    _page = 1;
-                    _reload();
-                  },
+                  onChanged: (value) => _applyFilters(locale: value),
                 ),
                 const SizedBox(height: 14),
                 AirmiusPanel(
@@ -310,11 +331,7 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
                             return ChoiceChip(
                               selected: selected,
                               label: Text(t('editorial.status.$status')),
-                              onSelected: (_) {
-                                _status = status;
-                                _page = 1;
-                                _reload();
-                              },
+                              onSelected: (_) => _applyFilters(status: status),
                               selectedColor: airmiusAccentColor(
                                 context,
                               ).withValues(alpha: 0.22),
@@ -330,29 +347,38 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (meta['total'] != null)
+                      Text(
+                        "${editorialLabel(context, 'total')} · ${meta['total']}",
+                      ),
+                    if (_filtered)
+                      TextButton.icon(
+                        key: const ValueKey('editorial-reset'),
+                        onPressed: _resetFilters,
+                        icon: const Icon(Icons.filter_alt_off_outlined),
+                        label: Text(t('events.resetFilters')),
+                      ),
+                  ],
+                ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
                       tooltip: t('adminNative.previous'),
-                      onPressed: _page > 1
-                          ? () {
-                              _page--;
-                              _reload();
-                            }
+                      onPressed: current > 1
+                          ? () => _applyFilters(page: current - 1)
                           : null,
                       icon: const Icon(Icons.chevron_left),
                     ),
-                    Text(
-                      '${_editorInt(meta['current_page'])} / ${_editorInt(meta['last_page'])}',
-                    ),
+                    Text('$current / $last', textDirection: TextDirection.ltr),
                     IconButton(
                       tooltip: t('adminNative.next'),
-                      onPressed: _page < _editorInt(meta['last_page'])
-                          ? () {
-                              _page++;
-                              _reload();
-                            }
+                      onPressed: current < last
+                          ? () => _applyFilters(page: current + 1)
                           : null,
                       icon: const Icon(Icons.chevron_right),
                     ),
@@ -361,7 +387,11 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
                 if (posts.isEmpty)
                   AirmiusPanel(
                     child: Text(
-                      t('editorial.empty'),
+                      t(
+                        _filtered
+                            ? 'search.directory.noResults'
+                            : 'editorial.empty',
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: airmiusMutedColor(context)),
                     ),
@@ -380,7 +410,10 @@ class _EditorialManagementScreenState extends State<EditorialManagementScreen> {
                                 translationLocale: locale,
                               )
                             : null,
-                        canEdit: can['update'] == true,
+                        canEdit:
+                            can['update'] == true &&
+                            (post['status'] != 'published' ||
+                                can['publish'] == true),
                         canDelete: can['delete'] == true,
                         onEdit: () => _editPost(categories, can, post: post),
                         onDelete: () => _deletePost(post),
@@ -1159,6 +1192,10 @@ class _CategoryManager extends StatefulWidget {
 
 class _CategoryManagerState extends State<_CategoryManager> {
   late List<JsonMap> _categories;
+  int _page = 1;
+  static const _size = 20;
+  int get _lastPage =>
+      _categories.isEmpty ? 1 : (_categories.length / _size).ceil();
   bool _busy = false;
 
   String t(String key) => AirmiusScope.of(context).t(key);
@@ -1170,65 +1207,119 @@ class _CategoryManagerState extends State<_CategoryManager> {
   }
 
   Future<void> _edit({JsonMap? category}) async {
-    final name = TextEditingController(text: _editorText(category?['name']));
-    final description = TextEditingController(
-      text: _editorText(category?['description']),
-    );
+    final form = GlobalKey<FormState>();
+    var name = _editorText(category?['name']);
+    var slug = _editorText(category?['slug']);
+    var description = _editorText(category?['description']);
+    var order = _editorInt(category?['sort_order']).toString();
+    var active = category?['is_active'] != false;
+    String? limit(String? value, int max) =>
+        trimFormText(value ?? '').runes.length > max
+        ? textLimitMessage(AirmiusScope.of(context).language, max)
+        : null;
     final result = await showDialog<JsonMap>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          t(
-            category == null
-                ? 'editorial.categoryCreate'
-                : 'editorial.categoryEdit',
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: InputDecoration(
-                labelText: t('editorial.categoryName'),
-              ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, change) => AlertDialog(
+          scrollable: true,
+          title: Text(
+            t(
+              category == null
+                  ? 'editorial.categoryCreate'
+                  : 'editorial.categoryEdit',
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: description,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: t('editorial.categoryDescription'),
-              ),
+          ),
+          content: AirmiusForm(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  key: const ValueKey('category-name'),
+                  initialValue: name,
+                  onChanged: (value) => name = value,
+                  validator: (value) => trimFormText(value ?? '').isEmpty
+                      ? formMessage(context, 'required')
+                      : limit(value, 120),
+                  decoration: InputDecoration(
+                    labelText: t('editorial.categoryName'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const ValueKey('category-slug'),
+                  initialValue: slug,
+                  onChanged: (value) => slug = value,
+                  autocorrect: false,
+                  validator: (value) {
+                    final clean = trimFormText(value ?? '');
+                    return clean.isNotEmpty &&
+                            !RegExp(r'^[a-z0-9-]+$').hasMatch(clean)
+                        ? t('editorial.slugFormat')
+                        : limit(clean, 140);
+                  },
+                  decoration: InputDecoration(
+                    labelText: t('editorial.categorySlug'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  initialValue: description,
+                  onChanged: (value) => description = value,
+                  validator: (value) => limit(value, 1000),
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: t('editorial.categoryDescription'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const ValueKey('category-order'),
+                  initialValue: order,
+                  keyboardType: TextInputType.number,
+                  onChanged: (value) => order = value,
+                  validator: (value) {
+                    final n = int.tryParse(value?.trim() ?? '', radix: 10);
+                    return n == null || n < 0 || n > 999999
+                        ? t('editorial.orderRange')
+                        : null;
+                  },
+                  decoration: InputDecoration(
+                    labelText: t('editorial.categoryOrder'),
+                  ),
+                ),
+                SwitchListTile.adaptive(
+                  key: const ValueKey('category-active'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t('editorial.categoryActive')),
+                  value: active,
+                  onChanged: (value) => change(() => active = value),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(t('cancel')),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!form.currentState!.validate()) return;
+                Navigator.pop(context, {
+                  'name': trimFormText(name),
+                  'slug': _emptyNull(trimFormText(slug)),
+                  'description': _emptyNull(trimFormText(description)),
+                  'sort_order': int.parse(order.trim(), radix: 10),
+                  'is_active': active,
+                });
+              },
+              child: Text(t('save')),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (name.text.trim().isEmpty) {
-                showFormFeedback(context, formMessage(context, 'required'));
-                return;
-              }
-              Navigator.pop(context, {
-                'name': name.text.trim(),
-                'slug': category == null ? null : _editorText(category['slug']),
-                'description': _emptyNull(description.text),
-                'sort_order': _editorInt(category?['sort_order']),
-                'is_active': category?['is_active'] != false,
-              });
-            },
-            child: Text(t('save')),
-          ),
-        ],
       ),
     );
-    name.dispose();
-    description.dispose();
     if (result == null || !mounted) return;
     setState(() => _busy = true);
     try {
@@ -1239,6 +1330,7 @@ class _CategoryManagerState extends State<_CategoryManager> {
               result,
             );
       final saved = _editorMap(response['data']);
+      if (!mounted) return;
       setState(() {
         if (category == null) {
           _categories.add(saved);
@@ -1248,6 +1340,15 @@ class _CategoryManagerState extends State<_CategoryManager> {
           );
           if (index >= 0) _categories[index] = saved;
         }
+        _categories.sort((a, b) {
+          final rank = _editorInt(
+            a['sort_order'],
+          ).compareTo(_editorInt(b['sort_order']));
+          return rank == 0
+              ? _editorText(a['name']).compareTo(_editorText(b['name']))
+              : rank;
+        });
+        _page = 1 + _categories.indexOf(saved) ~/ _size;
       });
       widget.onChanged();
     } catch (error) {
@@ -1266,14 +1367,34 @@ class _CategoryManagerState extends State<_CategoryManager> {
   }
 
   Future<void> _delete(JsonMap category) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t('delete')),
+        content: Text(_editorText(category['name'])),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(t('delete')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
     setState(() => _busy = true);
     try {
       await widget.client.deleteEditorialCategory(_editorInt(category['id']));
-      setState(
-        () => _categories.removeWhere(
+      if (!mounted) return;
+      setState(() {
+        _categories.removeWhere(
           (item) => _editorInt(item['id']) == _editorInt(category['id']),
-        ),
-      );
+        );
+        if (_page > _lastPage) _page = _lastPage;
+      });
       widget.onChanged();
     } catch (error) {
       if (mounted) {
@@ -1326,39 +1447,67 @@ class _CategoryManagerState extends State<_CategoryManager> {
             onPressed: _busy ? null : () => _edit(),
           ),
           const SizedBox(height: 14),
-          ..._categories.map(
-            (category) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AirmiusPanel(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _editorText(category['name']),
-                        style: TextStyle(
-                          color: airmiusTextColor(context),
-                          fontWeight: FontWeight.w900,
+          if (_lastPage > 1)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: t('adminNative.previous'),
+                  onPressed: _busy || _page == 1
+                      ? null
+                      : () => setState(() => _page--),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Flexible(child: Text('$_page / $_lastPage')),
+                IconButton(
+                  tooltip: t('adminNative.next'),
+                  key: const ValueKey('category-next'),
+                  onPressed: _busy || _page == _lastPage
+                      ? null
+                      : () => setState(() => _page++),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+          ..._categories
+              .skip((_page - 1) * _size)
+              .take(_size)
+              .map(
+                (category) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: AirmiusPanel(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            "${_editorText(category['name'])}\n${category['is_active'] == true ? t('editorial.categoryActive') : t('editorial.categoryInactive')} · ${_editorInt(category['sort_order'])}",
+                            style: TextStyle(
+                              color: airmiusTextColor(context),
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
-                      ),
+                        IconButton(
+                          tooltip: t('edit'),
+                          key: ValueKey("edit-category-${category['id']}"),
+                          onPressed: _busy
+                              ? null
+                              : () => _edit(category: category),
+                          icon: const Icon(Icons.edit_outlined),
+                        ),
+                        IconButton(
+                          tooltip: t('delete'),
+                          onPressed: _busy ? null : () => _delete(category),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: AirmiusColors.red,
+                          ),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      tooltip: t('edit'),
-                      onPressed: _busy ? null : () => _edit(category: category),
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
-                    IconButton(
-                      tooltip: t('delete'),
-                      onPressed: _busy ? null : () => _delete(category),
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: AirmiusColors.red,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
         ],
       ),
     );
@@ -1401,9 +1550,10 @@ class _EditorField extends StatelessWidget {
 }
 
 class _EditorialError extends StatelessWidget {
-  const _EditorialError({required this.onRetry});
+  const _EditorialError({required this.onRetry, this.onReset});
 
   final VoidCallback onRetry;
+  final VoidCallback? onReset;
 
   @override
   Widget build(BuildContext context) {
@@ -1419,6 +1569,11 @@ class _EditorialError extends StatelessWidget {
             icon: Icons.refresh_outlined,
             onPressed: onRetry,
           ),
+          if (onReset != null)
+            TextButton(
+              onPressed: onReset,
+              child: Text(t('events.resetFilters')),
+            ),
         ],
       ),
     );

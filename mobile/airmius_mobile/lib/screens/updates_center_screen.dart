@@ -57,7 +57,9 @@ class _UpdatesCenterScreenState extends State<UpdatesCenterScreen> {
       ).repositories.memberships.withdrawClubRequest(club.id);
       widget.onWithdrawClub?.call(club);
       if (!mounted) return;
-      setState(() => _requestsFuture = _loadRequests());
+      setState(() {
+        _requestsFuture = _loadRequests();
+      });
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(t('updates.withdrawSuccess'))));

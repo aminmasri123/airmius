@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'water_source' => [
+        'automatic' => 'Calculé selon le poids et l’entraînement',
+        'manual' => 'Défini manuellement',
+    ],
     'notifications' => [
         'water_title' => 'Une pause pour boire ?',
         'water_body' => 'Souhaites-tu boire quelque chose ou noter une boisson ?',

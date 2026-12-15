@@ -6,8 +6,10 @@ import 'operations_hub_screen.dart';
 
 import '../core/airmius_l10n.dart';
 import '../core/airmius_api_models.dart';
+import '../core/airmius_auth_state.dart';
 import '../core/airmius_module_access.dart';
 import '../core/airmius_mvp_surface.dart';
+import '../core/airmius_notification_sync.dart';
 import '../core/airmius_persona.dart';
 import '../core/airmius_preferences.dart';
 import '../core/airmius_theme.dart';
@@ -53,23 +55,34 @@ class ShellScreen extends StatefulWidget {
   State<ShellScreen> createState() => _ShellScreenState();
 }
 
-class _ShellScreenState extends State<ShellScreen> {
+typedef _ShellLocation = ({
+  AppTab tab,
+  ModuleDefinition? module,
+  NutritionSection nutrition,
+});
+
+class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   final _sidebarStorage = PageStorageBucket();
   late final AirmiusPreferences _preferences;
-  AppTab _tab = AppTab.feed;
-  NutritionSection _nutritionSection = NutritionSection.overview;
-  ModuleDefinition? _openedModule;
-  final List<AppTab> _tabHistory = [];
+  _ShellLocation _location = (
+    tab: AppTab.feed,
+    module: null,
+    nutrition: NutritionSection.overview,
+  );
+  final List<_ShellLocation> _history = [];
+  AppTab get _tab => _location.tab;
+  ModuleDefinition? get _openedModule => _location.module;
+  NutritionSection get _nutritionSection => _location.nutrition;
   final Set<int> _requestedClubIds = {};
   int _messageCount = 0;
   int _notificationCount = 0;
   Timer? _badgeTimer;
   bool _refreshingBadges = false;
-  int? _footerLoadedForUserId;
+  AirmiusAuthState? _menuAuth;
+  AirmiusUser? _menuAccount;
   int? _meetingAccessUserId;
   Set<int> _meetingClubIds = {};
   bool _refreshingMeetingAccess = false;
-  int? _roleExperienceLoadedForUserId;
   String? _roleHomeModuleTitle;
   List<FooterNavigationDestination> _footerDestinations =
       FooterNavigationDestination.defaultDestinations;
@@ -77,6 +90,7 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _preferences = widget.preferences ?? AirmiusPreferences();
     WidgetsBinding.instance.addPostFrameCallback((_) => _refreshBadgeCounts());
     _badgeTimer = Timer.periodic(
@@ -86,64 +100,122 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_refreshBadgeCounts());
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final user = AirmiusServicesScope.of(context).authState.user;
+    final auth = AirmiusServicesScope.of(context).authState;
+    if (!identical(_menuAuth, auth)) {
+      _menuAuth?.removeListener(_syncMenu);
+      _menuAuth = auth..addListener(_syncMenu);
+    }
+    final user = auth.user;
     final userId = user?.id;
     if (_meetingAccessUserId != userId) {
       _meetingAccessUserId = userId;
       _meetingClubIds = {};
       if (userId != null) unawaited(_refreshMeetingAccess());
     }
-    if (user != null && _roleExperienceLoadedForUserId != user.id) {
-      _roleExperienceLoadedForUserId = user.id;
-      _roleHomeModuleTitle = AirmiusPersonaResolver.homeModuleTitle(user);
-      _footerDestinations = FooterNavigationDestination.defaultsFor(user);
-      _openedModule = _moduleByTitle(_roleHomeModuleTitle);
-      _tab = AppTab.feed;
-      _tabHistory.clear();
+    _syncMenu();
+  }
+
+  void _syncMenu() {
+    final user = _menuAuth?.user;
+    if (identical(user, _menuAccount)) return;
+    final changedAccount = _menuAccount?.id != user?.id;
+    _menuAccount = user;
+    final home = user == null
+        ? null
+        : AirmiusPersonaResolver.homeModuleTitle(user);
+    if (changedAccount ||
+        _roleHomeModuleTitle != home ||
+        !_canReturnTo(_location)) {
+      setState(() {
+        _roleHomeModuleTitle = home;
+        _footerDestinations = FooterNavigationDestination.defaultsFor(user);
+        _resetHome();
+        if (changedAccount) {
+          _requestedClubIds.clear();
+          _messageCount = 0;
+          _notificationCount = 0;
+        }
+      });
+    } else {
+      _history.removeWhere((location) => !_canReturnTo(location));
     }
-    if (userId == null || _footerLoadedForUserId == userId) return;
-    _footerLoadedForUserId = userId;
-    unawaited(_loadFooterNavigation());
+    if (user != null) unawaited(_loadFooterNavigation());
+  }
+
+  bool _canReturnTo(_ShellLocation location) {
+    final module = location.module;
+    if (module != null) {
+      return AirmiusMvpSurface.isModuleVisible(module) &&
+          AirmiusModuleAccess.canOpen(_menuAccount, module.title);
+    }
+    return switch (location.tab) {
+      AppTab.training => FooterNavigationDestination.training.isAvailableTo(
+        _menuAccount,
+      ),
+      AppTab.clubs => FooterNavigationDestination.teams.isAvailableTo(
+        _menuAccount,
+      ),
+      AppTab.nutrition => FooterNavigationDestination.nutrition.isAvailableTo(
+        _menuAccount,
+      ),
+      AppTab.feed || AppTab.profile => true,
+    };
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _menuAuth?.removeListener(_syncMenu);
     _badgeTimer?.cancel();
     super.dispose();
   }
 
   Future<void> _refreshBadgeCounts() async {
-    if (_refreshingBadges ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+    if (!mounted ||
+        _refreshingBadges ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
+    }
     _refreshingBadges = true;
     try {
-      final repositories = AirmiusServicesScope.of(context).repositories;
+      final services = AirmiusServicesScope.of(context);
+      final sync = AirmiusNotificationSync.of(services);
+      final revision = sync.revision;
+      final repositories = services.repositories;
       // Await each best-effort request as soon as it starts. Starting both
       // futures before attaching an error handler allows a fast conversation
       // failure to reach the root zone while notifications are still loading.
       final notifications = await repositories.notifications.notifications();
-      final conversations = await repositories.conversations.conversations();
-      if (!mounted) return;
+      if (!mounted || sync != AirmiusNotificationSync.of(services)) return;
+      sync.publish(notifications, revision);
+      if (sync.revision == revision) {
+        unawaited(sync.reconcileDelivered(services));
+      }
       final nextNotificationCount =
           notifications.unreadCount ??
           notifications.items.where((item) => item.unread).length;
+      if (sync.revision == revision &&
+          _notificationCount != nextNotificationCount) {
+        setState(() => _notificationCount = nextNotificationCount);
+      }
+      final conversations = await repositories.conversations.conversations();
+      if (!mounted || sync != AirmiusNotificationSync.of(services)) return;
       final nextMessageCount =
           conversations.unreadCount ??
           conversations.items.fold<int>(
             0,
             (sum, conversation) => sum + conversation.unreadCount,
           );
-      if (_notificationCount == nextNotificationCount &&
-          _messageCount == nextMessageCount) {
-        return;
+      if (_messageCount != nextMessageCount) {
+        setState(() => _messageCount = nextMessageCount);
       }
-      setState(() {
-        _notificationCount = nextNotificationCount;
-        _messageCount = nextMessageCount;
-      });
     } catch (_) {
       // Badge refresh is best-effort; both centers retain their own error state.
     } finally {
@@ -187,13 +259,12 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   Future<void> _loadFooterNavigation() async {
-    final user = AirmiusServicesScope.of(context).authState.user;
+    final user = _menuAuth?.user;
     if (user == null) return;
-    final stored = await _preferences.readFooterNavigation(user.id);
-    if (!mounted ||
-        AirmiusServicesScope.of(context).authState.user?.id != user.id) {
-      return;
-    }
+    final stored = user.appFooterNavigation.isEmpty
+        ? await _preferences.readFooterNavigation(user.id)
+        : null;
+    if (!mounted || !identical(_menuAuth?.user, user)) return;
     final destinations = sanitizeFooterNavigation(
       destinations: user.appFooterNavigation.isNotEmpty
           ? user.appFooterNavigation
@@ -205,15 +276,27 @@ class _ShellScreenState extends State<ShellScreen> {
     setState(() => _footerDestinations = destinations);
   }
 
-  void _openTab(AppTab tab, {bool remember = true}) {
-    if (_openedModule == null && _tab == tab) return;
+  void _visit(_ShellLocation next) {
+    if (_location == next) return;
     setState(() {
-      if (remember) {
-        _tabHistory.add(_tab);
-      }
-      _tab = tab;
-      _openedModule = null;
+      _history.add(_location);
+      _location = next;
     });
+  }
+
+  void _openTab(
+    AppTab tab, {
+    NutritionSection section = NutritionSection.overview,
+  }) {
+    _visit((tab: tab, module: null, nutrition: section));
+  }
+
+  void _showModule(ModuleDefinition module) {
+    _visit((
+      tab: AppTab.feed,
+      module: module,
+      nutrition: NutritionSection.overview,
+    ));
   }
 
   Future<void> _chooseNutritionTab() async {
@@ -257,29 +340,21 @@ class _ShellScreenState extends State<ShellScreen> {
       ),
     );
     if (selected == null || !mounted) return;
-    setState(() => _nutritionSection = selected);
-    _openTab(AppTab.nutrition);
+    _openTab(AppTab.nutrition, section: selected);
   }
 
-  bool _handleBackNavigation() {
-    if (_openedModule != null) {
-      if (_openedModule!.title == _roleHomeModuleTitle) return false;
-      setState(() => _openedModule = _moduleByTitle(_roleHomeModuleTitle));
-      return true;
-    }
-
-    if (_tabHistory.isNotEmpty) {
-      final previousTab = _tabHistory.removeLast();
-      _openTab(previousTab, remember: false);
-      return true;
-    }
-
-    if (_tab != AppTab.feed) {
-      _openTab(AppTab.feed, remember: false);
-      return true;
-    }
-
-    return false;
+  void _handleBackNavigation() {
+    if (_isAtRoleHome) return;
+    setState(() {
+      while (_history.isNotEmpty) {
+        final previous = _history.removeLast();
+        if (_canReturnTo(previous)) {
+          _location = previous;
+          return;
+        }
+      }
+      _resetHome();
+    });
   }
 
   ModuleDefinition? _moduleByTitle(String? title) {
@@ -290,24 +365,21 @@ class _ShellScreenState extends State<ShellScreen> {
     return null;
   }
 
-  void _openRoleHome() {
-    final module = _moduleByTitle(_roleHomeModuleTitle);
-    if (module == null) {
-      _openTab(AppTab.feed, remember: false);
-      return;
-    }
-    setState(() {
-      _openedModule = module;
-      _tabHistory.clear();
-    });
+  void _resetHome() {
+    _history.clear();
+    _location = (
+      tab: AppTab.feed,
+      module: _moduleByTitle(_roleHomeModuleTitle),
+      nutrition: NutritionSection.overview,
+    );
   }
 
+  void _openRoleHome() => setState(_resetHome);
+
   bool get _isAtRoleHome =>
-      _tabHistory.isEmpty &&
-      ((_roleHomeModuleTitle == null &&
-              _openedModule == null &&
-              _tab == AppTab.feed) ||
-          (_openedModule?.title == _roleHomeModuleTitle));
+      _history.isEmpty &&
+      _openedModule?.title == _roleHomeModuleTitle &&
+      _tab == AppTab.feed;
 
   void _openModule(ModuleDefinition module) {
     if (!AirmiusMvpSurface.isModuleVisible(module)) {
@@ -351,7 +423,7 @@ class _ShellScreenState extends State<ShellScreen> {
     // Marketplace uses the real shell so the shared app bar, drawer,
     // messages, notifications and profile actions remain available.
     if (module.title == 'Marketplace') {
-      setState(() => _openedModule = module);
+      _showModule(module);
       return;
     }
     if (module.title == 'Eltern & Jugendschutz' &&
@@ -455,7 +527,7 @@ class _ShellScreenState extends State<ShellScreen> {
       return;
     }
 
-    setState(() => _openedModule = module);
+    _showModule(module);
   }
 
   Future<void> _openSettings() async {
@@ -493,13 +565,11 @@ class _ShellScreenState extends State<ShellScreen> {
       case FooterNavigationDestination.feed:
         _openTab(AppTab.feed);
       case FooterNavigationDestination.nutrition:
-        setState(() => _nutritionSection = NutritionSection.overview);
         _openTab(AppTab.nutrition);
       case FooterNavigationDestination.profile:
         _openTab(AppTab.profile);
       case FooterNavigationDestination.drink:
-        setState(() => _nutritionSection = NutritionSection.drink);
-        _openTab(AppTab.nutrition);
+        _openTab(AppTab.nutrition, section: NutritionSection.drink);
       case FooterNavigationDestination.settings:
         unawaited(_openSettings());
       case FooterNavigationDestination.messages:
@@ -544,10 +614,17 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   FooterNavigationDestination? get _activeFooterDestination {
-    if (_openedModule?.title == 'Sponsoren') {
-      return FooterNavigationDestination.sponsors;
+    final module = _openedModule;
+    if (module != null) {
+      return switch (module.title) {
+        'Vereins-Cockpit' => FooterNavigationDestination.clubCockpit,
+        'Trainer-Cockpit' => FooterNavigationDestination.coachCockpit,
+        'Arbeitsbereiche' => FooterNavigationDestination.workspaces,
+        'Sponsoren' => FooterNavigationDestination.sponsors,
+        'Marketplace' => FooterNavigationDestination.marketplace,
+        _ => null,
+      };
     }
-    if (_openedModule != null) return null;
     return switch (_tab) {
       AppTab.training => FooterNavigationDestination.training,
       AppTab.clubs => FooterNavigationDestination.teams,
@@ -574,14 +651,8 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   void _requestClub(ClubSummary club) {
-    setState(() {
-      _requestedClubIds.add(club.id);
-      if (_tab != AppTab.clubs) {
-        _tabHistory.add(_tab);
-      }
-      _tab = AppTab.clubs;
-      _openedModule = null;
-    });
+    setState(() => _requestedClubIds.add(club.id));
+    _openTab(AppTab.clubs);
     _refreshBadgeCounts();
   }
 
@@ -623,6 +694,8 @@ class _ShellScreenState extends State<ShellScreen> {
             AppTab.feed => const FeedCenterScreen(),
             AppTab.nutrition => NutritionCenterScreen(
               initialSection: _nutritionSection,
+              onSectionChanged: (section) =>
+                  _openTab(AppTab.nutrition, section: section),
             ),
             AppTab.profile => const ProfileScreen(),
           };
@@ -702,11 +775,13 @@ class _ShellScreenState extends State<ShellScreen> {
               ),
             ],
           ),
-          child: _PersonalizedBottomNavigation(
-            destinations: _footerDestinations,
-            activeDestination: _activeFooterDestination,
-            messageCount: _messageCount,
-            onSelected: _openFooterDestination,
+          child: IntrinsicHeight(
+            child: _PersonalizedBottomNavigation(
+              destinations: _footerDestinations,
+              activeDestination: _activeFooterDestination,
+              messageCount: _messageCount,
+              onSelected: _openFooterDestination,
+            ),
           ),
         ),
       ),
@@ -738,12 +813,24 @@ class _PersonalizedBottomNavigation extends StatelessWidget {
 
     return SafeArea(
       top: false,
-      child: SizedBox(
-        height: 72,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final destination in destinations)
               Expanded(
+                // Reserve extra room for longer labels with large system text.
+                // Keep short destinations at least as wide as six characters.
+                flex:
+                    MediaQuery.textScalerOf(context).scale(10) >= 13 &&
+                        MediaQuery.sizeOf(context).width >= 360
+                    ? scope
+                          .t(destination.labelKeyFor(user))
+                          .characters
+                          .length
+                          .clamp(6, 9)
+                    : 1,
                 child: Semantics(
                   button: true,
                   selected: activeDestination == destination,

@@ -36,6 +36,13 @@ class _NotificationPreferencesScreenState
   bool _savingPush = false;
   bool _savingPreferences = false;
   bool _preferencesLoaded = false;
+  Map<String, bool>? _savedChannels;
+  String? _savedQuietTime;
+  int? _loadedFor;
+  bool get _controlsDisabled =>
+      _savedChannels == null || _savingPreferences || _savingPush;
+
+  String _cacheKey(String key) => _loadedFor == null ? key : '$key.$_loadedFor';
   String? _pushStatus;
   AirmiusPushDeviceRegistration? _pushRegistration;
 
@@ -54,9 +61,13 @@ class _NotificationPreferencesScreenState
     if (_preferencesLoaded) return;
     _preferencesLoaded = true;
     final services = AirmiusServicesScope.of(context);
+    _loadedFor = services.authState.user?.id;
+    final client = _client;
     final store = services.pushDevices.store;
-    final rawChannels = await store.readString(_channelsStorageKey);
-    final rawQuietTime = await store.readString(_quietTimeStorageKey);
+    final rawChannels = await store.readString(_cacheKey(_channelsStorageKey));
+    final rawQuietTime = await store.readString(
+      _cacheKey(_quietTimeStorageKey),
+    );
     if (rawChannels != null && rawChannels.trim().isNotEmpty) {
       try {
         final decoded = jsonDecode(rawChannels);
@@ -76,7 +87,7 @@ class _NotificationPreferencesScreenState
       _quietTime = rawQuietTime;
     }
     try {
-      final payload = await _client.settings();
+      final payload = await client.settings();
       final data = payload['data'];
       final preferences = data is Map ? data['notification_preferences'] : null;
       if (preferences is Map) {
@@ -101,9 +112,12 @@ class _NotificationPreferencesScreenState
     final registry = services.pushDevices;
     final enabled = await registry.optInEnabled();
     final registration = await registry.lastRegistration();
-    if (!mounted) return;
+    if (!mounted || services.authState.user?.id != _loadedFor) return;
     setState(() {
-      _channels[_pushChannel] = enabled;
+      _channels[_pushChannel] =
+          enabled && registration != null && _channels[_pushChannel] == true;
+      _savedChannels = Map.of(_channels);
+      _savedQuietTime = _quietTime;
       _pushRegistration = registration;
       _pushStatus = registration == null
           ? null
@@ -114,6 +128,7 @@ class _NotificationPreferencesScreenState
   Future<void> _setPushEnabled(bool enabled) async {
     final services = AirmiusServicesScope.of(context);
     final session = services.authState.session;
+    if (services.authState.user?.id != _loadedFor) return;
     if (session == null || !session.isAuthenticated) {
       setState(() {
         _channels[_pushChannel] = false;
@@ -136,10 +151,12 @@ class _NotificationPreferencesScreenState
       );
       final registration =
           result.registration ?? await services.pushDevices.lastRegistration();
-      if (!mounted) return;
+      if (!mounted || services.authState.session?.token != session.token) {
+        return;
+      }
       setState(() {
-        _channels[_pushChannel] = enabled;
-        _pushRegistration = registration;
+        _channels[_pushChannel] = enabled && result.isRegistered;
+        _pushRegistration = result.isRegistered ? registration : null;
         _pushStatus = _pushStatusFor(result, registration);
       });
     } on AirmiusApiException catch (error) {
@@ -179,39 +196,54 @@ class _NotificationPreferencesScreenState
   String _quietTimeLabel(String key) => _t('notificationSettings.quiet.$key');
 
   Future<void> _savePreferences() async {
-    if (_savingPreferences) return;
+    if (_controlsDisabled) return;
+    final services = AirmiusServicesScope.of(context);
+    final session = services.authState.session;
+    if (services.authState.user?.id != _loadedFor) return;
     setState(() => _savingPreferences = true);
+    final channels = Map.of(_channels);
+    final quietTime = _quietTime;
+    final changed = Map.of(channels)
+      ..removeWhere((key, value) => _savedChannels?[key] == value);
     try {
-      final services = AirmiusServicesScope.of(context);
-      final store = services.pushDevices.store;
-      await store.writeString(_channelsStorageKey, jsonEncode(_channels));
-      await store.writeString(_quietTimeStorageKey, _quietTime);
-      final session = services.authState.session;
-      if (session?.isAuthenticated == true) {
-        try {
-          await _client.updateSettings({
-            'notification_channels': Map<String, bool>.from(_channels),
-            'notification_quiet_time': _quietTime,
-          });
-        } on AirmiusApiException catch (error) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(
-                  '${_t('notificationSettings.serverSaveFailed')}: ${error.userMessage}',
-                ),
-              ),
-            );
-          return;
-        }
+      if (session?.isAuthenticated == true &&
+          (changed.isNotEmpty || quietTime != _savedQuietTime)) {
+        await _client.updateSettings({
+          if (changed.isNotEmpty) 'notification_channels': changed,
+          if (quietTime != _savedQuietTime)
+            'notification_quiet_time': quietTime,
+        });
       }
+      if (services.authState.session?.token != session?.token) return;
+      final store = services.pushDevices.store;
+      await store.writeString(
+        _cacheKey(_channelsStorageKey),
+        jsonEncode(channels),
+      );
+      await store.writeString(_cacheKey(_quietTimeStorageKey), quietTime);
+      _savedChannels = channels;
+      _savedQuietTime = quietTime;
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(content: Text(_t('notificationSettings.saved'))),
+        );
+    } catch (error) {
+      if (!mounted || services.authState.session?.token != session?.token) {
+        return;
+      }
+      final message = error is AirmiusApiException
+          ? error.userMessage
+          : _t('common.errorDetails');
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '${_t('notificationSettings.serverSaveFailed')}: $message',
+            ),
+          ),
         );
     } finally {
       if (mounted) setState(() => _savingPreferences = false);
@@ -238,7 +270,7 @@ class _NotificationPreferencesScreenState
         actions: [
           IconButton(
             tooltip: t('notificationSettings.save'),
-            onPressed: _savingPreferences ? null : _savePreferences,
+            onPressed: _controlsDisabled ? null : _savePreferences,
             icon: const Icon(Icons.save_outlined),
           ),
         ],
@@ -312,7 +344,7 @@ class _NotificationPreferencesScreenState
                       color: Colors.transparent,
                       child: SwitchListTile(
                         value: entry.value,
-                        onChanged: _savingPush && entry.key == _pushChannel
+                        onChanged: _controlsDisabled
                             ? null
                             : (value) {
                                 if (entry.key == _pushChannel) {
@@ -360,8 +392,10 @@ class _NotificationPreferencesScreenState
                           ),
                         )
                         .toList(),
-                    onChanged: (value) =>
-                        setState(() => _quietTime = value ?? _quietTime),
+                    onChanged: _controlsDisabled
+                        ? null
+                        : (value) =>
+                              setState(() => _quietTime = value ?? _quietTime),
                   ),
                   const SizedBox(height: 12),
                   _PriorityLine(
@@ -385,7 +419,7 @@ class _NotificationPreferencesScreenState
                   ? t('notificationSettings.saving')
                   : t('notificationSettings.save'),
               icon: Icons.save_outlined,
-              onPressed: _savingPreferences ? null : _savePreferences,
+              onPressed: _controlsDisabled ? null : _savePreferences,
             ),
           ],
         ),

@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class NutritionFoodLookupService
 {
@@ -41,15 +42,28 @@ class NutritionFoodLookupService
     {
         $cleanBarcode = preg_replace('/\D+/', '', $barcode);
 
-        if (! $cleanBarcode) {
-            return null;
+        if (strlen($cleanBarcode) < 6) {
+            throw ValidationException::withMessages([
+                'barcode' => __('validation.min.string', ['attribute' => 'Barcode', 'min' => 6]),
+            ]);
         }
 
-        $response = $this->client()->get($this->baseUrl()."/api/v2/product/{$cleanBarcode}.json", [
-            'fields' => implode(',', $this->fields()),
-        ]);
+        try {
+            $response = $this->client()->get($this->baseUrl()."/api/v2/product/{$cleanBarcode}.json", [
+                'fields' => implode(',', $this->fields()),
+            ]);
+        } catch (ConnectionException) {
+            abort(503, __('nutrition.responses.food_search_unavailable'));
+        }
 
-        if (! $response->ok() || (int) $response->json('status', 0) !== 1) {
+        if ($response->notFound() || ($response->ok() && in_array($response->json('status'), [0, '0'], true))) {
+            return null;
+        }
+        abort_unless($response->ok() && (int) $response->json('status') === 1 && is_array($response->json('product')),
+            503, __('nutrition.responses.food_search_unavailable'));
+
+        $code = (string) $response->json('product.code', $response->json('code', ''));
+        if (! ctype_digit($code) || ltrim($code, '0') !== ltrim($cleanBarcode, '0')) {
             return null;
         }
 
@@ -58,12 +72,13 @@ class NutritionFoodLookupService
 
     private function normalizeProduct(array $product): ?array
     {
-        $nutriments = (array) ($product['nutriments'] ?? []);
         $title = trim((string) ($product['product_name'] ?? $product['generic_name'] ?? ''));
 
         if ($title === '') {
             return null;
         }
+
+        [$quantity, $nutriments] = $this->servingValues($product);
 
         return [
             'source' => 'open_food_facts',
@@ -81,7 +96,7 @@ class NutritionFoodLookupService
             'fiber_g' => $this->nutrimentValue($nutriments, 'fiber'),
             'sugar_g' => $this->nutrimentValue($nutriments, 'sugars'),
             'micronutrients' => $this->micronutrients($nutriments),
-            'quantity_label' => $this->quantityLabel($product),
+            'quantity_label' => $quantity,
             'attribution' => 'Open Food Facts',
         ];
     }
@@ -136,17 +151,37 @@ class NutritionFoodLookupService
             ->all();
     }
 
-    private function quantityLabel(array $product): string
+    private function servingValues(array $product): array
     {
         $serving = trim((string) ($product['serving_size'] ?? ''));
+        $nutriments = (array) ($product['nutriments'] ?? []);
+        $hasMeasure = preg_match('/(\d+(?:[.,]\d+)?)\s*(ml|cl|l|kg|g)\b/i', $serving, $match);
+        $amount = $hasMeasure ? (float) str_replace(',', '.', $match[1]) : 0;
+        if ($amount > 0) {
+            $unit = strtolower($match[2]);
+            $amount *= match ($unit) {
+                'kg', 'l' => 1000,
+                'cl' => 10,
+                default => 1,
+            };
+            foreach ($nutriments as $name => $value) {
+                if (str_ends_with($name, '_100g') && is_numeric($value)) {
+                    $nutriments[substr($name, 0, -5).'_serving'] ??= $value * $amount / 100;
+                }
+            }
 
-        if ($serving !== '') {
-            return $serving;
+            return [$amount.(in_array($unit, ['kg', 'g'], true) ? ' g' : ' ml'), $nutriments];
         }
 
-        $quantity = trim((string) ($product['quantity'] ?? ''));
+        // Packaging can hint at the unit but never defines the reference amount.
+        $perHundred = array_filter($nutriments, fn ($name) => str_ends_with($name, '_100g'), ARRAY_FILTER_USE_KEY);
+        if ($perHundred !== []) {
+            $liquid = preg_match('/\d\s*(?:ml|cl|l)\b/i', (string) ($product['quantity'] ?? ''));
 
-        return $quantity !== '' ? $quantity : '1 Portion / 100 g';
+            return [$liquid ? '100 ml' : '100 g', $perHundred];
+        }
+
+        return [$serving !== '' ? $serving : '1 Portion', $nutriments];
     }
 
     private function client()

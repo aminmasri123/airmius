@@ -8,6 +8,7 @@ import '../core/airmius_api_models.dart';
 import '../core/airmius_auth_state.dart';
 import '../core/airmius_date_input.dart';
 import '../core/airmius_l10n.dart';
+import 'guardian_email_validation.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
@@ -304,15 +305,16 @@ class _ProfileCompletionGateScreenState
       );
       return;
     }
-    if (birthDate != null &&
-        _isMinor(birthDate) &&
-        _guardianEmailController.text.trim().isEmpty) {
-      setState(
-        () => _localError = AirmiusScope.of(
-          context,
-        ).t('profileGate.minorValidation'),
+    if (birthDate != null && _isMinor(birthDate)) {
+      final error = guardianEmailError(
+        AirmiusScope.of(context),
+        widget.authState.user?.email,
+        _guardianEmailController.text,
       );
-      return;
+      if (error != null) {
+        setState(() => _localError = error);
+        return;
+      }
     }
 
     setState(() => _localError = null);
@@ -342,7 +344,8 @@ class GuardianConsentPendingScreen extends StatefulWidget {
 }
 
 class _GuardianConsentPendingScreenState
-    extends State<GuardianConsentPendingScreen> with WidgetsBindingObserver {
+    extends State<GuardianConsentPendingScreen>
+    with WidgetsBindingObserver {
   AirmiusApiClient? _client;
   AirmiusGuardianConsentStatus? _status;
   Timer? _timer;
@@ -421,15 +424,23 @@ class _GuardianConsentPendingScreenState
                       ),
                       const SizedBox(height: 18),
                       Text(
-                        scope.t(rejected ? 'guardian.rejectedTitle' : revoked ? 'guardian.revokedTitle' : 'guardian.pendingTitle'),
+                        scope.t(
+                          rejected
+                              ? 'guardian.rejectedTitle'
+                              : revoked
+                              ? 'guardian.revokedTitle'
+                              : 'guardian.pendingTitle',
+                        ),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w900),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        rejected ? scope.t('guardian.rejectedBody')
-                            : revoked ? scope.t('guardian.revokedBody')
+                        rejected
+                            ? scope.t('guardian.rejectedBody')
+                            : revoked
+                            ? scope.t('guardian.revokedBody')
                             : email == null || email.isEmpty
                             ? scope.t('guardian.pendingBody')
                             : scope
@@ -473,18 +484,19 @@ class _GuardianConsentPendingScreenState
                         onPressed: _loading ? null : _refresh,
                       ),
                       const SizedBox(height: 10),
-                      if (pending) AirmiusButton(
-                        label: _seconds > 0
-                            ? scope
-                                  .t('guardian.resendOwnIn')
-                                  .replaceFirst('{seconds}', '$_seconds')
-                            : scope.t('guardian.resendOwn'),
-                        icon: Icons.outgoing_mail,
-                        secondary: true,
-                        onPressed: _loading || _sending || _seconds > 0
-                            ? null
-                            : _resend,
-                      ),
+                      if (pending)
+                        AirmiusButton(
+                          label: _seconds > 0
+                              ? scope
+                                    .t('guardian.resendOwnIn')
+                                    .replaceFirst('{seconds}', '$_seconds')
+                              : scope.t('guardian.resendOwn'),
+                          icon: Icons.outgoing_mail,
+                          secondary: true,
+                          onPressed: _loading || _sending || _seconds > 0
+                              ? null
+                              : _resend,
+                        ),
                       const SizedBox(height: 10),
                       AirmiusButton(
                         label: scope.t('guardian.signOut'),

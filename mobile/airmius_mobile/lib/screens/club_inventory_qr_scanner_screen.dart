@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
@@ -25,7 +28,8 @@ class ClubInventoryQrScannerScreen extends StatefulWidget {
 }
 
 class _ClubInventoryQrScannerScreenState
-    extends State<ClubInventoryQrScannerScreen> {
+    extends State<ClubInventoryQrScannerScreen>
+    with WidgetsBindingObserver {
   final MobileScannerController _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
@@ -42,7 +46,42 @@ class _ClubInventoryQrScannerScreenState
   }
 
   @override
+  void initState() {
+    super.initState();
+    // With an external controller mobile_scanner leaves lifecycle handling to us.
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_controller.value.isStarting || _processing) return;
+    if (state == AppLifecycleState.inactive && _controller.value.isRunning) {
+      unawaited(_controller.stop());
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(_resumeCamera());
+    }
+  }
+
+  Future<void> _resumeCamera() async {
+    // Returning without granting access must not prompt the user again.
+    if (_controller.value.error?.errorCode ==
+            MobileScannerErrorCode.permissionDenied &&
+        !await Permission.camera.isGranted) {
+      return;
+    }
+    if (!mounted ||
+        _processing ||
+        _controller.value.isRunning ||
+        _controller.value.isStarting ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    await _controller.start();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _statusGeneration++;
     _controller.dispose();
     super.dispose();
@@ -80,9 +119,9 @@ class _ClubInventoryQrScannerScreenState
       _status = _InventoryScanStatus.checking;
       _detail = null;
     });
-    await _controller.stop();
-
     try {
+      await _controller.stop();
+      if (!mounted || generation != _statusGeneration) return;
       final response = await _client.scanClubInventoryItem(
         widget.clubId,
         payload,
@@ -109,17 +148,13 @@ class _ClubInventoryQrScannerScreenState
           410 => t('inventory.scannerRevoked'),
           _ => error.userMessage,
         };
-        _processing = false;
       });
-      await _controller.start();
     } catch (_) {
       if (!mounted || generation != _statusGeneration) return;
       setState(() {
         _status = _InventoryScanStatus.error;
         _detail = t('inventory.scannerCheckFailed');
-        _processing = false;
       });
-      await _controller.start();
     }
   }
 
@@ -142,6 +177,7 @@ class _ClubInventoryQrScannerScreenState
       _detail = null;
       _processing = false;
     });
+    unawaited(_resumeCamera());
   }
 
   String get _statusText => switch (_status) {
@@ -149,8 +185,7 @@ class _ClubInventoryQrScannerScreenState
     _InventoryScanStatus.wrongCode => t('inventory.scannerWrongCode'),
     _InventoryScanStatus.checking => t('inventory.scannerChecking'),
     _InventoryScanStatus.valid => t('inventory.scannerValid'),
-    _InventoryScanStatus.error =>
-      _detail ?? t('inventory.scannerCheckFailed'),
+    _InventoryScanStatus.error => _detail ?? t('inventory.scannerCheckFailed'),
   };
 
   IconData get _statusIcon => switch (_status) {
@@ -179,98 +214,148 @@ class _ClubInventoryQrScannerScreenState
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          MobileScanner(
-            controller: _controller,
-            onDetect: _onDetect,
-            errorBuilder: (_, _) => Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  t('inventory.scannerCameraFailed'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white),
+      body: MobileScanner(
+        controller: _controller,
+        onDetect: _onDetect,
+        errorBuilder: (_, error) => InventoryCameraError(
+          denied: error.errorCode == MobileScannerErrorCode.permissionDenied,
+          retry: _controller.start,
+        ),
+        overlayBuilder: (_, _) => Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 250,
+                  height: 250,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: statusColor, width: 4),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
                 ),
               ),
             ),
-          ),
-          IgnorePointer(
-            child: Center(
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 250,
-                height: 250,
-                decoration: BoxDecoration(
-                  border: Border.all(color: statusColor, width: 4),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 24,
-            child: SafeArea(
-              top: false,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.82),
-                  border: Border.all(color: statusColor, width: 1.5),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  children: [
-                    if (_status == _InventoryScanStatus.checking)
-                      SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: statusColor,
-                        ),
-                      )
-                    else
-                      Icon(_statusIcon, color: statusColor, size: 28),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _statusText,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 24,
+              child: SafeArea(
+                top: false,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.82),
+                    border: Border.all(color: statusColor, width: 1.5),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      if (_status == _InventoryScanStatus.checking)
+                        SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: statusColor,
                           ),
-                          if (_status == _InventoryScanStatus.searching) ...[
-                            const SizedBox(height: 4),
+                        )
+                      else
+                        Icon(_statusIcon, color: statusColor, size: 28),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              t('inventory.scannerHint'),
-                              style: const TextStyle(color: Colors.white70),
+                              _statusText,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
+                            if (_status == _InventoryScanStatus.searching) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                t('inventory.scannerHint'),
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    if (_status == _InventoryScanStatus.wrongCode ||
-                        _status == _InventoryScanStatus.error)
-                      TextButton(
-                        onPressed: _continueScanning,
-                        child: Text(t('inventory.scannerContinue')),
-                      ),
-                  ],
+                      if (_status == _InventoryScanStatus.wrongCode ||
+                          _status == _InventoryScanStatus.error)
+                        TextButton(
+                          onPressed: _continueScanning,
+                          child: Text(t('inventory.scannerContinue')),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class InventoryCameraError extends StatelessWidget {
+  const InventoryCameraError({
+    required this.denied,
+    required this.retry,
+    super.key,
+  });
+
+  final bool denied;
+  final VoidCallback retry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AirmiusScope.of(context).t;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.no_photography_outlined,
+              color: Colors.white,
+              size: 40,
+            ),
+            const SizedBox(height: 16),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                t(
+                  denied
+                      ? 'inventory.scannerPermissionDenied'
+                      : 'inventory.scannerCameraFailed',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (denied)
+              FilledButton.icon(
+                onPressed: openAppSettings,
+                icon: const Icon(Icons.settings_outlined),
+                label: Text(t('permissions.settings')),
+              ),
+            TextButton(
+              onPressed: retry,
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              child: Text(t('common.retry')),
+            ),
+          ],
+        ),
       ),
     );
   }

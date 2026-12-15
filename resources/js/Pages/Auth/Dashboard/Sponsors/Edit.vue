@@ -1,13 +1,14 @@
 <script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import SponsorListPager from './SponsorListPager.vue'
 import { useTheme } from '@/services/useTheme'
 import { useI18n } from 'vue-i18n'
 import sponsorsAdminLocalization from '@/i18n/sponsorsAdminLocalization.json'
 import CountrySelect from '@/Components/CountrySelect.vue'
 defineOptions({ layout: AppLayout })
-const props = defineProps({ sponsor: Object, clubs: Array, initialScope: String })
+const props = defineProps({ sponsor: Object, clubs: Array, initialScope: String, selectedClub: Object, clubQuery: String, clubPagination: Object, listQuery: Object })
 const { t, mergeLocaleMessage } = useI18n({ useScope: 'global' })
 Object.entries(sponsorsAdminLocalization).forEach(([language, messages]) => mergeLocaleMessage(language, { sponsors_admin: messages }))
 const { isDark } = useTheme()
@@ -33,11 +34,38 @@ const defaults = {
 }
 const editingSponsor = props.sponsor
 const form = useForm({ ...defaults, scope: props.initialScope, ...(props.sponsor || {}), contract_file: null })
-const clubSearch = ref('')
-const filteredClubs = computed(() => props.clubs.filter(club => club.id === Number(form.club_id) || club.name.toLowerCase().includes(clubSearch.value.toLowerCase())))
-const selectedClub = computed(() => props.clubs.find(club => Number(club.id) === Number(form.club_id)))
+const clubSearch = ref(props.clubQuery || '')
+const selectedClub = ref(props.selectedClub)
+const filtering = ref(false)
+const filteredClubs = computed(() => {
+    const active = selectedClub.value
+    return active && !props.clubs.some(club => club.id === active.id) ? [active, ...props.clubs] : props.clubs
+})
+watch(() => form.club_id, id => {
+    selectedClub.value = filteredClubs.value.find(club => club.id === Number(id))
+})
+let clubTimer
+const visitClubs = page => {
+    clearTimeout(clubTimer)
+    if (form.processing) return
+    filtering.value = true
+    router.get(window.location.pathname, {
+        ...props.listQuery, club_query: clubSearch.value.trim() || undefined, clubs_page: page > 1 ? page : undefined,
+    }, {
+        only: ['clubs', 'clubPagination', 'clubQuery'], preserveState: true, preserveScroll: true, replace: true,
+        onFinish: () => { filtering.value = false },
+    })
+}
+watch(clubSearch, () => {
+    clearTimeout(clubTimer)
+    clubTimer = setTimeout(() => visitClubs(1), 350)
+})
+onBeforeUnmount(() => clearTimeout(clubTimer))
 const canManageSponsors = computed(() => form.scope !== 'club' || selectedClub.value?.capabilities?.sponsors !== false)
-const cancel = () => { if (!form.processing) router.get(route('sponsors.index')) }
+const cancel = () => {
+    clearTimeout(clubTimer)
+    if (!form.processing) router.get(route('sponsors.index'), props.listQuery || {})
+}
 const previewUrl = source => !source ? '' : /^(https?:\/\/|\/)/.test(source) ? source : '/storage/' + source
 const submit = () => {
     if (form.processing) return
@@ -45,7 +73,11 @@ const submit = () => {
         ...data, club_id: data.scope === 'club' ? data.club_id : null,
         ...(editingSponsor ? { _method: 'PUT' } : { verification_status, verification_note }),
     }))
-    form.post(route(editingSponsor ? 'sponsors.update' : 'sponsors.store', editingSponsor ? editingSponsor.id : undefined), {
+    clearTimeout(clubTimer)
+    const target = editingSponsor
+        ? route('sponsors.update', { sponsor: editingSponsor.id, ...props.listQuery })
+        : route('sponsors.store', props.listQuery || {})
+    form.post(target, {
         forceFormData: true, preserveState: true, preserveScroll: true,
     })
 }
@@ -89,15 +121,16 @@ const submit = () => {
                                 <div v-if="form.errors.scope" class="mt-1 text-sm text-readable-red">{{ form.errors.scope }}</div>
                             </label>
 
-                            <label v-if="form.scope === 'club'" class="block">
-                                <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_club') }}</span>
-                                <input v-model="clubSearch" type="search" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.club_search_placeholder')">
-                                <select v-model="form.club_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required>
+                            <div v-if="form.scope === 'club'" class="min-w-0">
+                                <label for="sponsor-club" class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_club') }}</label>
+                                <input v-model="clubSearch" type="search" maxlength="120" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="t('sponsors_admin.club_search_placeholder')" :aria-label="t('sponsors_admin.club_search_placeholder')" @keydown.enter.prevent="visitClubs(1)">
+                                <SponsorListPager :page="clubPagination" :busy="filtering || form.processing" :label="t('sponsors_admin.stats_clubs')" @change="visitClubs" />
+                                <select id="sponsor-club" v-model="form.club_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required>
                                     <option value="">{{ t('sponsors_admin.club_placeholder') }}</option>
-                                    <option v-for="club in filteredClubs" :key="club.id" :value="club.id">{{ club.name }}</option>
+                                    <option v-for="club in filteredClubs" :key="club.id" :value="club.id">#{{ club.id }} · {{ club.name }}</option>
                                 </select>
                                 <div v-if="form.errors.club_id" class="mt-1 text-sm text-readable-red">{{ form.errors.club_id }}</div>
-                            </label>
+                            </div>
 
                             <label class="block">
                                 <span class="text-sm font-semibold text-primary">{{ t('sponsors_admin.field_name') }}</span>

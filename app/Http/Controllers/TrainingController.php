@@ -60,7 +60,7 @@ class TrainingController extends Controller
                 ->with([
                     'creator:id,name,first_name,last_name,email',
                     'team:id,name',
-                    'items.logs',
+                    'items.logs' => $this->visiblePlanReports($user),
                     'items.sportRoute',
                     'assignments.user:id,name,first_name,last_name,email',
                     'assignments.team:id,name',
@@ -103,10 +103,9 @@ class TrainingController extends Controller
                     ...$activity->toArray(),
                     'image_url' => $activity->image_path ? Storage::disk('public')->url($activity->image_path) : null,
                 ]),
-            'logs' => function () use ($user, $resolveManageableAthletes) {
-                $manageableAthleteIds = $resolveManageableAthletes()->pluck('id');
-
-                return TrainingLog::query()
+            'logs' => function () use ($user) {
+                return $this->logAccess->visibleQuery($user)
+                    ->where('status', '!=', 'draft')
                     ->with([
                         'athlete:id,name,first_name,last_name,email',
                         'creator:id,name,first_name,last_name,email',
@@ -117,13 +116,6 @@ class TrainingController extends Controller
                         'entries',
                         ...$this->logRouteRelations($user),
                     ])
-                    ->where(function ($query) use ($user, $manageableAthleteIds) {
-                        $query->where('user_id', $user->id);
-
-                        if ($manageableAthleteIds->isNotEmpty()) {
-                            $query->orWhereIn('user_id', $manageableAthleteIds);
-                        }
-                    })
                     ->latest('performed_at')
                     ->latest('id')
                     ->limit(60)
@@ -143,7 +135,7 @@ class TrainingController extends Controller
                     'category' => $sport->category,
                 ]),
             'teams' => fn () => Team::query()
-                ->whereIn('teams.id', $teamIds)
+                ->whereIn('teams.id', $this->resources->trainingPlanTeamIds($user, forEditing: true))
                 ->with('users:id,name,first_name,last_name,email')
                 ->orderBy('name')
                 ->get(['teams.id', 'teams.name', 'teams.club_id'])
@@ -271,7 +263,8 @@ class TrainingController extends Controller
 
     private function canManageSavedLog(Request $request, TrainingLog $log): bool
     {
-        return $log->status !== 'draft' && (int) $log->created_by === (int) $request->user()->id;
+        return $log->status !== 'draft' && (int) $log->created_by === (int) $request->user()->id
+            && $this->logAccess->canViewProtectedCaseFile($request->user(), $log);
     }
 
     public function updateLog(Request $request, TrainingLog $log)
@@ -358,6 +351,12 @@ class TrainingController extends Controller
         ]);
     }
 
+    private function visiblePlanReports(User $viewer): \Closure
+    {
+        return fn ($logs) => $logs->where('status', '!=', 'draft')
+            ->whereIn('training_logs.id', $this->logAccess->visibleQuery($viewer)->select('training_logs.id'));
+    }
+
     public function showPlanItem(Request $request, TrainingPlan $plan, TrainingPlanItem $item)
     {
         abort_unless((int) $item->training_plan_id === (int) $plan->id, 404);
@@ -366,7 +365,7 @@ class TrainingController extends Controller
         $plan->load([
             'creator:id,name,first_name,last_name,email',
             'team:id,name',
-            'items.logs',
+            'items.logs' => $this->visiblePlanReports($request->user()),
             'items.sportRoute',
             'assignments.user:id,name,first_name,last_name,email',
             'assignments.team:id,name',
@@ -374,6 +373,7 @@ class TrainingController extends Controller
 
         $item->load([
             'sportRoute',
+            'logs' => $this->visiblePlanReports($request->user()),
             'logs.athlete:id,name,first_name,last_name,email',
             'logs.creator:id,name,first_name,last_name,email',
             'logs.trainer:id,name,first_name,last_name,email',
@@ -560,6 +560,7 @@ class TrainingController extends Controller
             'plan.provider_label' => ['nullable', 'string', 'max:120'],
             'plan.model' => ['nullable', 'string', 'max:160'],
             'plan.settings' => ['nullable', 'array'],
+            'plan.settings.starts_on' => ['nullable', 'date_format:Y-m-d'],
             'plan.settings.goal' => ['nullable', 'string', 'max:200'],
             'plan.settings.phase' => ['nullable', Rule::in(['base', 'build', 'peak', 'recovery', 'rehab'])],
             'plan.settings.level' => ['nullable', Rule::in(['beginner', 'intermediate', 'advanced', 'elite'])],
@@ -598,7 +599,7 @@ class TrainingController extends Controller
         $plan->load([
             'creator:id,name,first_name,last_name,email',
             'team:id,name',
-            'items.logs',
+            'items.logs' => $this->visiblePlanReports($user),
             'assignments.user:id,name,first_name,last_name,email',
             'assignments.team:id,name',
         ]);
@@ -953,7 +954,7 @@ class TrainingController extends Controller
                 ]);
             }
 
-            if (! empty($data['team_id'])) {
+            if (! empty($data['team_id']) && $data['team_mode'] === 'all') {
                 $plan->assignments()->create([
                     'team_id' => $data['team_id'],
                     'permission' => $data['share_permission'],
@@ -1142,9 +1143,9 @@ class TrainingController extends Controller
                 ],
             ]);
 
-            $plan->assignments()->delete();
+            $plan->clearAssignmentsForReplacement();
 
-            if (! empty($data['team_id'])) {
+            if (! empty($data['team_id']) && $data['team_mode'] === 'all') {
                 $plan->assignments()->create([
                     'team_id' => $data['team_id'],
                     'permission' => $data['share_permission'],
@@ -1196,7 +1197,9 @@ class TrainingController extends Controller
     public function duplicatePlan(Request $request, TrainingPlan $plan)
     {
         $canUseTemplate = (bool) data_get($plan->settings, 'is_template', false)
-            && $this->resources->canManageTrainingPlans($request->user());
+            && $this->resources->canManageTrainingPlans($request->user())
+            && $this->resources->canManagePlanScope($request->user(), $plan)
+            && $this->canViewPlan($request->user(), $plan);
 
         abort_unless($this->resources->canWritePlan($request->user(), $plan) || $canUseTemplate, 403);
 
@@ -1330,7 +1333,7 @@ class TrainingController extends Controller
         $manageableAthletes = $this->logAccess->manageableAthletes($user);
 
         $plans = TrainingPlan::query()->releasedTo($user)
-            ->with(['team:id,name', 'items.logs', 'items.sportRoute', 'assignments.user:id,name,first_name,last_name,email', 'assignments.team:id,name'])
+            ->with(['team:id,name', 'items.logs' => $this->visiblePlanReports($user), 'items.sportRoute', 'assignments.user:id,name,first_name,last_name,email', 'assignments.team:id,name'])
             ->where(function ($query) use ($user, $teamIds) {
                 $query
                     ->where('created_by', $user->id)
@@ -1359,15 +1362,7 @@ class TrainingController extends Controller
                     'slug' => $sport->slug,
                     'category' => $sport->category,
                 ]),
-            'teams' => $user
-                ->teams()
-                ->orderBy('name')
-                ->get(['teams.id', 'teams.name', 'teams.club_id'])
-                ->map(fn (Team $team) => [
-                    'id' => $team->id,
-                    'name' => $team->name,
-                    'club_id' => $team->club_id,
-                ]),
+            'teams' => $this->resources->logTeams($user),
             'recentExercises' => $this->recentExerciseSuggestions($user, $manageableAthletes),
             'recentSports' => $this->recentSportSuggestions($user, $manageableAthletes),
             'sportRoutes' => $this->routeLinks->selectableRoutes($user),
@@ -1438,6 +1433,7 @@ class TrainingController extends Controller
             ->select(['id', 'language'])
             ->whereKey($recipientIds->all())
             ->get()
+            ->filter(fn (User $recipient) => $this->logAccess->canViewProtectedCaseFile($recipient, $log))
             ->each(fn (User $recipient) => AppNotification::sendLocalized(
                 $recipient,
                 'training.log.saved',
@@ -1460,7 +1456,7 @@ class TrainingController extends Controller
 
         $suggestions = [];
 
-        TrainingLog::query()
+        $this->logAccess->visibleQuery($user)
             ->with('entries')
             ->whereIn('user_id', $visibleAthleteIds)
             ->where('sport_type', 'gym')
@@ -1516,7 +1512,7 @@ class TrainingController extends Controller
 
         $suggestions = [];
 
-        TrainingLog::query()
+        $this->logAccess->visibleQuery($user)
             ->whereIn('user_id', $visibleAthleteIds)
             ->whereNotNull('sport_type')
             ->where('status', '!=', 'draft')

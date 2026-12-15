@@ -71,7 +71,9 @@ class _GuestLearningCertificateScreenState
     return _PublicLearningBundle(items: items, categories: categories);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   void _verifyCertificate() {
     final code = _certificateCode.text.trim();

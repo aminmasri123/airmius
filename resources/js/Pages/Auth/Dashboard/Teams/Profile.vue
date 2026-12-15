@@ -76,12 +76,44 @@ const imageForm = useForm({
     cover_image: null,
 })
 
-const viewerCanManage = computed(() => Boolean(props.viewer?.can_manage))
 const activePenaltyRules = computed(() => penalties.value.rules.filter((rule) => rule.is_active !== false))
-const canManagePenalties = computed(() => penalties.value.can_manage || viewerCanManage.value)
+const canManagePenalties = computed(() => penalties.value.can_manage === true)
 const selectedPenaltyRule = computed(() => activePenaltyRules.value.find((rule) => Number(rule.id) === Number(feeForm.value.penalty_rule_id)))
 const ruleNeedsMinuteThreshold = computed(() => ruleForm.value.calculation_type === 'threshold_fixed')
-const attendanceStats = computed(() => props.teamProfile.attendance_stats || null)
+const attendanceStats = ref(props.teamProfile.attendance_stats)
+const attendanceDays = ref('')
+const attendanceLoading = ref(false)
+const attendanceError = ref('')
+const profileLabels = {
+    de: { period: 'Zeitraum', all: 'Gesamt', days: 'Tage', logo: 'Teamlogo ändern', error: 'Trainingsbeteiligung konnte nicht geladen werden.' },
+    en: { period: 'Period', all: 'All time', days: 'days', logo: 'Change team logo', error: 'Could not load training attendance.' },
+    fr: { period: 'Période', all: 'Tout', days: 'jours', logo: 'Modifier le logo de l’équipe', error: 'Impossible de charger les présences.' },
+    ar: { period: 'الفترة', all: 'الكل', days: 'أيام', logo: 'تغيير شعار الفريق', error: 'تعذّر تحميل الحضور.' },
+}
+const profileText = computed(() => profileLabels[locale.value] || profileLabels.en)
+
+watch(() => props.teamProfile, (profile) => {
+    attendanceStats.value = profile.attendance_stats
+    attendanceDays.value = ''
+    attendanceError.value = ''
+})
+const loadAttendance = async () => {
+    const profile = props.teamProfile
+    attendanceError.value = ''
+    attendanceLoading.value = true
+    try {
+        const { data } = await window.axios.get(route('auth.teams.attendance-stats', profile.id), {
+            params: attendanceDays.value ? { days: attendanceDays.value } : {},
+        })
+        if (profile === props.teamProfile) attendanceStats.value = data.data
+    } catch {
+        if (profile !== props.teamProfile) return
+        attendanceStats.value = null
+        attendanceError.value = profileText.value.error
+    } finally {
+        attendanceLoading.value = false
+    }
+}
 
 const triggerLabels = computed(() => ({
     late: tAuto('Zu spät'),
@@ -243,7 +275,10 @@ const deactivateRule = async (rule) => {
     }
 }
 
+const savingFee = ref(false)
 const submitFee = async () => {
+    if (savingFee.value) return
+    savingFee.value = true
     penaltiesError.value = ''
     const payload = {
         user_id: Number(feeForm.value.user_id),
@@ -260,6 +295,8 @@ const submitFee = async () => {
         await loadPenalties()
     } catch (error) {
         penaltiesError.value = error.response?.data?.message || tAuto('Strafe konnte nicht gebucht werden.')
+    } finally {
+        savingFee.value = false
     }
 }
 
@@ -341,7 +378,7 @@ const uploadImage = (field, event) => {
                     <button
                         v-if="viewer.can_manage"
                         type="button"
-                        class="absolute bottom-3 right-3 rounded-lg bg-card/90 px-3 py-2 text-sm font-semibold text-primary shadow hover:bg-card"
+                        class="absolute top-3 end-3 min-h-11 rounded-lg bg-card/90 px-3 py-2 text-sm font-semibold text-primary shadow hover:bg-card"
                         @click="coverInput?.click()"
                     >
                         <i class="las la-camera"></i> {{ tAuto('Titelbild') }}
@@ -357,7 +394,8 @@ const uploadImage = (field, event) => {
                                 <button
                                     v-if="viewer.can_manage"
                                     type="button"
-                                    class="absolute inset-0 flex items-center justify-center bg-black/50 text-sm font-semibold text-white opacity-0 transition group-hover:opacity-100"
+                                    :aria-label="profileText.logo"
+                                    class="absolute bottom-0 end-0 flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-white hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
                                     @click="logoInput?.click()"
                                 >
                                     <i class="las la-camera text-xl"></i>
@@ -377,7 +415,7 @@ const uploadImage = (field, event) => {
                         </div>
 
                         <div class="flex gap-2">
-                            <Link :href="route('auth.teams.index')" class="rounded-lg border border-border px-4 py-2 text-sm text-primary hover:bg-inputBg">
+                            <Link :href="route('auth.teams.index', teamProfile.club && (viewer.is_member || viewer.can_manage) ? { club_id: teamProfile.club.id } : {})" class="rounded-lg border border-border px-4 py-2 text-sm text-primary hover:bg-inputBg">
                                 {{ tAuto('Teams') }}
                             </Link>
                             <button
@@ -417,8 +455,8 @@ const uploadImage = (field, event) => {
                 <Link :href="`${route('auth.planning.index')}?club_id=${teamProfile.club.id}&team_id=${teamProfile.id}`" class="text-link"><i class="las la-trophy" /> {{ locale === 'de' ? 'Wettkampfplanung' : 'Competition Planning' }}</Link>
             </nav>
 
-            <section v-if="attendanceStats" class="rounded-lg border border-border bg-card p-5">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <section v-if="teamProfile.attendance_stats" :aria-busy="attendanceLoading" class="rounded-lg border border-border bg-card p-5">
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Training') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ tAuto('Trainingsbeteiligung') }}</h2>
@@ -426,7 +464,14 @@ const uploadImage = (field, event) => {
                             {{ tAuto('Gezählt werden nur abgeschlossene Trainingseinheiten mit bestätigter Anwesenheit. Anwesend und Verspätet zählen als Teilnahme.') }}
                         </p>
                     </div>
-                    <div class="grid grid-cols-2 gap-3 text-sm sm:min-w-72">
+                    <label class="shrink-0 text-sm font-medium text-primary">
+                        {{ profileText.period }}
+                        <select v-model="attendanceDays" :disabled="attendanceLoading" class="mt-1 block min-h-11 rounded-lg border border-border bg-inputBg px-3" @change="loadAttendance">
+                            <option value="">{{ profileText.all }}</option>
+                            <option v-for="days in [7, 30, 90]" :key="days" :value="days">{{ days }} {{ profileText.days }}</option>
+                        </select>
+                    </label>
+                    <div v-if="attendanceStats && !attendanceLoading" class="grid grid-cols-2 gap-3 text-sm lg:min-w-72">
                         <div class="rounded-lg border border-border bg-inputBg p-3">
                             <p class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Trainings') }}</p>
                             <p class="mt-1 text-2xl font-bold text-primary">{{ attendanceStats.trainings_total }}</p>
@@ -438,7 +483,8 @@ const uploadImage = (field, event) => {
                     </div>
                 </div>
 
-                <div class="mt-5 overflow-hidden rounded-lg border border-border">
+                <p v-if="attendanceError" role="alert" class="mt-3 text-sm text-error">{{ attendanceError }}</p>
+                <div v-else-if="attendanceStats && !attendanceLoading" class="mt-5 overflow-hidden rounded-lg border border-border">
                     <div class="hidden grid-cols-[1.4fr_repeat(6,minmax(72px,1fr))] gap-3 bg-inputBg px-4 py-3 text-xs font-bold uppercase tracking-wide text-secondary lg:grid">
                         <span>{{ tAuto('Spieler') }}</span>
                         <span>{{ tAuto('Dabei') }}</span>
@@ -617,7 +663,7 @@ const uploadImage = (field, event) => {
                                     <input v-model="feeForm.note" class="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" placeholder="z.B. Training Dienstag">
                                 </label>
                             </div>
-                            <button type="submit" class="mt-4 w-full rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary hover:bg-buttonPrimaryHover">
+                            <button type="submit" :disabled="savingFee" class="mt-4 w-full rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:opacity-50">
                                 {{ tAuto('Strafe buchen') }}
                             </button>
                         </form>
@@ -730,10 +776,10 @@ const uploadImage = (field, event) => {
                 <aside id="team-members" class="scroll-mt-24 rounded-lg border border-border bg-card p-4">
                     <h2 class="text-sm font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Mitglieder') }}</h2>
                     <div class="mt-4 space-y-3">
-                        <Link v-for="member in teamProfile.members" :key="member.id" :href="route('auth.users.show', member.id)" class="flex items-center gap-3 rounded-lg p-2 hover:bg-inputBg">
+                        <Link v-for="member in teamProfile.members" :key="member.id" :href="route('auth.users.show', member.id)" class="flex min-w-0 items-center gap-3 rounded-lg p-2 hover:bg-inputBg focus-visible:ring-2">
                             <img :src="member.profile_photo_url" :alt="member.name" width="36" height="36" loading="lazy" decoding="async" class="h-9 w-9 rounded-full object-cover">
                             <div class="min-w-0">
-                                <p class="truncate text-sm font-medium text-primary">{{ member.name }}</p>
+                                <p class="text-sm font-medium text-primary [overflow-wrap:anywhere]" dir="auto">{{ member.name }}</p>
                                 <p class="text-xs text-secondary">{{ tAuto(member.pivot?.role || 'Mitglied') }}</p>
                             </div>
                         </Link>

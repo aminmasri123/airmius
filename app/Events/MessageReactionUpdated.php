@@ -3,8 +3,8 @@
 namespace App\Events;
 
 use App\Models\Message;
+use App\Support\ChatBroadcastAudience;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -22,9 +22,7 @@ class MessageReactionUpdated implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        return [
-            new PrivateChannel('chat.conversation.'.$this->message->conversation_id),
-        ];
+        return ChatBroadcastAudience::channels($this->message->conversation_id);
     }
 
     public function broadcastAs(): string

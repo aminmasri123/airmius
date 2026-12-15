@@ -142,6 +142,51 @@ class ClubDonationSeparationTest extends TestCase
         $this->assertSame(0, Payment::query()->count());
     }
 
+    public function test_period_totals_preserve_purpose_and_do_not_mix_members_or_unpaid_receipts(): void
+    {
+        [$club, $owner, $member] = $this->clubWithFinanceMember();
+        Sanctum::actingAs($owner);
+        $payments = "/api/v1/clubs/{$club->id}";
+        $data = ['user_id' => $member->id, 'method' => 'cash'];
+        $this->postJson($payments.'/prepayments', $data + ['amount' => '9.999'])->assertUnprocessable();
+        $this->postJson($payments.'/prepayments', $data + ['amount' => 10, 'paid_at' => now()->addDays(2)->toDateString()])->assertUnprocessable();
+        $this->postJson($payments.'/prepayments', ['user_id' => User::factory()->create()->id, 'amount' => 100])->assertNotFound();
+        foreach (['paid', 'pending'] as $status) {
+            Payment::create($data + ['amount' => 12.35, 'purpose' => 'membership_invoice', 'club_id' => $club->id, 'status' => $status, 'paid_at' => now()]);
+        }
+        $this->postJson($payments.'/donations', $data + ['amount' => '4.35'])->assertSuccessful();
+        $this->postJson($payments.'/prepayments', $data + ['amount' => '8.30'])->assertSuccessful()
+            ->assertJsonPath('data.summary.payment_period_cents.membership_invoice', 1235)
+            ->assertJsonPath('data.summary.payment_period_cents.donation', 435)
+            ->assertJsonPath('data.summary.payment_period_cents.prepayment', 830);
+    }
+
+    public function test_member_manager_without_finance_access_does_not_receive_ledger_or_receipts_in_web(): void
+    {
+        [$club, $owner, $member] = $this->clubWithFinanceMember();
+        $club->users()->updateExistingPivot($member->id, [
+            'role' => 'manager', 'roles' => ['manager'],
+            'permission_overrides' => ['members.manage' => true, 'finance.view' => false],
+        ]);
+        Payment::create(['user_id' => $owner->id, 'method' => 'cash', 'amount' => 99, 'purpose' => 'donation',
+            'club_id' => $club->id, 'status' => 'paid', 'paid_at' => now()]);
+        \App\Support\ClubAuditLog::record($club, $owner, 'club.donation.recorded', data: ['amount' => 99]);
+        $this->actingAs($member)->get(route('auth.club-memberships.index'))
+            ->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->where('clubs.0.can_view_finance', false)
+                ->has('clubs.0.payments', 0)
+                ->has('clubs.0.finance_entries', 0)
+                ->has('clubs.0.bank_transactions', 0)
+                ->missing('clubs.0.payment_period_cents')
+                ->where('clubs.0.audit_logs', fn ($logs) => ! collect($logs)->contains('type', 'club.donation.recorded')));
+
+        Sanctum::actingAs($member);
+        $response = $this->getJson("/api/v1/clubs/{$club->id}")->assertOk()
+            ->assertJsonPath('data.can_view_finance', false)
+            ->assertJsonCount(0, 'data.management.payments');
+        $this->assertFalse(collect($response->json('data.management.audit_logs'))->contains('type', 'club.donation.recorded'));
+    }
+
     private function clubWithFinanceMember(): array
     {
         $owner = User::factory()->create();

@@ -63,6 +63,16 @@ class _ClubSepaReturnImportState extends State<ClubSepaReturnImport> {
     _unlinked = false;
   }
 
+  void _clearFile() {
+    _clearPreview();
+    _columns = null;
+    _format = null;
+    _mapping.clear();
+    _ignoreConfirmed = false;
+    _bytes = null;
+    _name = null;
+  }
+
   Future<void> _pick() async {
     setState(() {
       _busy = true;
@@ -77,24 +87,26 @@ class _ClubSepaReturnImportState extends State<ClubSepaReturnImport> {
       if (!mounted || result == null) return;
       final file = result.files.single;
       setState(() {
-        _clearPreview();
-        _columns = null;
-        _format = null;
-        _mapping.clear();
-        _ignoreConfirmed = false;
-        _bytes = null;
-        _name = null;
-        if (file.bytes == null ||
-            file.size == 0 ||
-            file.size > 2 * 1024 * 1024) {
-          _error = c('help');
+        _clearFile();
+        final bytes = file.bytes;
+        const maxFileSize = 2 * 1024 * 1024;
+        if (file.size > maxFileSize || (bytes?.length ?? 0) > maxFileSize) {
+          _error = c('largeFile');
+        } else if (file.size == 0 || (bytes != null && bytes.isEmpty)) {
+          _error = c('emptyFile');
+        } else if (bytes == null) {
+          _error = c('error');
         } else {
-          _bytes = Uint8List.fromList(file.bytes!);
+          _bytes = Uint8List.fromList(bytes);
           _name = file.name;
         }
       });
     } catch (_) {
-      if (mounted) setState(() => _error = c('error'));
+      if (!mounted) return;
+      setState(() {
+        _clearFile();
+        _error = c('error');
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }

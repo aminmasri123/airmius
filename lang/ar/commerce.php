@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'contact_changed' => 'تغيّر هذا الطلب. أعد تحميله قبل التعديل.',
     'flash' => [
         'payout_profile_saved' => 'حُفظت بيانات التحويل وهي قيد المراجعة.',
         'provider_profile_saved' => 'حُفظ ملف البائع.',
@@ -40,6 +41,7 @@ return [
         'refund_documented' => 'تم توثيق الاسترداد اليدوي مع سجل تدقيق كامل.',
     ],
     'validation' => [
+        'provider_account_conflict' => 'ملف البائع هذا مرتبط بنادٍ. يرجى طلب مراجعة ربط الحساب من فريق الدعم.',
         'club_unauthorized' => 'لا يمكنك إنشاء عروض أو إضافات أو طلبات مواقع أو إعلانات لهذا النادي.',
         'payout_method_required' => 'أدخل رقم IBAN أو بريد PayPal.',
         'payout_profile_required' => 'أضف بيانات التحويل أولًا وانتظر الموافقة.',
@@ -51,6 +53,7 @@ return [
         'payout_concurrent_change' => 'تغيّرت المبيعات القابلة للتحويل للتو. حدّث الصفحة وحاول مجددًا.',
         'addon_club_required' => 'هذه الإضافة متاحة للأندية فقط. اختر ناديًا.',
         'addon_personal_only' => 'هذه الإضافة لحسابك الشخصي. اختر خاص / بلا نادٍ.',
+        'quote_changed' => 'تغيّرت سلة التسوق. راجع المنتجات والمجموع الجديد قبل تأكيد الطلب مجددًا.',
         'stock_unavailable' => 'هذه الكمية غير متوفرة حاليًا.',
         'product_unavailable' => 'لم يعد :product متوفرًا.',
         'cart_empty' => 'سلة التسوق فارغة.',

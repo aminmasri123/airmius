@@ -172,7 +172,7 @@ class ClubContributionCalculator
         return mb_strtolower($value);
     }
 
-    public function prorateForPeriod(float|string $amount, Carbon|string $periodStart, Carbon|string $periodEnd, Carbon|string|null $activeFrom): array
+    public function prorateForPeriod(float|string $amount, Carbon|string $periodStart, Carbon|string $periodEnd, Carbon|string|null $activeFrom, Carbon|string|null $activeUntil = null): array
     {
         $start = $periodStart instanceof Carbon ? $periodStart->copy()->startOfDay() : Carbon::parse($periodStart)->startOfDay();
         $end = $periodEnd instanceof Carbon ? $periodEnd->copy()->startOfDay() : Carbon::parse($periodEnd)->startOfDay();
@@ -182,7 +182,8 @@ class ClubContributionCalculator
             $active = $start->copy();
         }
 
-        if ($active->greaterThan($end)) {
+        $lastDay = $activeUntil ? Carbon::parse($activeUntil)->startOfDay()->min($end) : $end;
+        if ($active->greaterThan($lastDay)) {
             return [
                 'amount' => '0.00',
                 'full_amount' => number_format(round((float) $amount, 2), 2, '.', ''),
@@ -194,7 +195,7 @@ class ClubContributionCalculator
         }
 
         $periodDays = $start->diffInDays($end) + 1;
-        $billableDays = $active->diffInDays($end) + 1;
+        $billableDays = $active->diffInDays($lastDay) + 1;
         $fullCents = (int) round((float) $amount * 100);
         $proratedCents = (int) round($fullCents * ($billableDays / $periodDays));
 

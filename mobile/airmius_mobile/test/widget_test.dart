@@ -91,6 +91,7 @@ import 'package:airmius/screens/session_security_token_parity_suite_screen.dart'
 import 'package:airmius/screens/state_feedback_parity_suite_screen.dart';
 import 'package:airmius/screens/badges_center_screen.dart';
 import 'package:airmius/screens/blog_media_center_screen.dart';
+import 'package:airmius/screens/public_top_content_screen.dart';
 import 'package:airmius/screens/carpool_center_screen.dart';
 import 'package:airmius/screens/certificate_verification_screen.dart';
 import 'package:airmius/screens/chat_detail_screen.dart';
@@ -171,6 +172,7 @@ import 'package:airmius/screens/privacy_consent_center_screen.dart';
 import 'package:airmius/screens/profile_screen.dart';
 import 'package:airmius/screens/member_card_screen.dart';
 import 'package:airmius/screens/exercise_library_screen.dart';
+import 'package:airmius/screens/family_calendar_screen.dart';
 import 'package:airmius/screens/free_run_screen.dart';
 import 'package:airmius/screens/training_progress_screen.dart';
 import 'package:airmius/screens/training_availability_screen.dart';
@@ -210,9 +212,13 @@ import 'package:airmius/screens/workspace_center_screen.dart';
 import 'package:airmius/screens/role_workspace_switcher_suite_screen.dart';
 import 'package:airmius/widgets/airmius_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 
+part 'community_actions.dart';
+
 void main() {
+  _communityActions();
   testWidgets('Airmius app starts', (WidgetTester tester) async {
     await tester.pumpWidget(const AirmiusApp());
     expect(find.byType(AirmiusApp), findsOneWidget);
@@ -396,6 +402,50 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Bitte gib dein Passwort ein.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('login focuses the first error and supports keyboard correction', (
+    WidgetTester tester,
+  ) async {
+    final container = _widgetTestContainer();
+    final submissions = <String>[];
+    await _pumpAirmiusWidget(
+      tester,
+      container,
+      LoginScreen(
+        authState: container.authState,
+        onLogin: (email, _) => submissions.add(email),
+        onSocialLogin: (_) {},
+      ),
+    );
+    final email = find.byType(TextField).first;
+    final password = find.byType(TextField).last;
+    TextField field(Finder target) => tester.widget<TextField>(target);
+
+    await tester.tap(find.text('Einloggen'));
+    await tester.pumpAndSettle();
+    expect(field(email).focusNode!.hasFocus, isTrue);
+    expect(field(email).decoration!.errorText, 'Bitte gib eine gültige E-Mail-Adresse ein.');
+    expect(field(password).decoration!.errorText, 'Bitte gib dein Passwort ein.');
+    await tester.enterText(email, 'sportler@example.test');
+    await tester.pump();
+    expect(field(email).decoration!.errorText, isNull);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(field(password).focusNode!.hasFocus, isTrue);
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(field(password).focusNode!.hasFocus, isTrue);
+    expect(submissions, isEmpty);
+    await tester.enterText(password, 'test-input');
+    await tester.pump();
+    expect(field(password).obscureText, isTrue);
+    expect(field(password).decoration!.errorText, isNull);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(submissions, ['sportler@example.test']);
     expect(tester.takeException(), isNull);
   });
 
@@ -1396,6 +1446,60 @@ void main() {
     expect(find.text('Kommend'), findsOneWidget);
     expect(find.text('Vergangen'), findsOneWidget);
     expect(find.text('Alle Typen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('event asks for a required reason only when declining', (
+    tester,
+  ) async {
+    _setTestViewport(tester, const Size(390, 844));
+    final payload = {
+      'id': 9,
+      'title': 'Training',
+      'can_join': true,
+      'participant_response_required': true,
+      'start_time': '2037-01-18T16:05:00Z',
+    };
+    final transport = _SequencedTransport([
+      AirmiusApiResponse(statusCode: 200, body: jsonEncode({'data': payload})),
+      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
+      AirmiusApiResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'data': {...payload, 'my_participation_status': 'no'},
+        }),
+      ),
+    ]);
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      TrainingEventDetailScreen(
+        event: AirmiusEvent.fromJson(payload),
+        fallbackBody: '',
+      ),
+    );
+    await tester.pumpAndSettle();
+    final decline = find.text('Absagen').first;
+    await tester.ensureVisible(decline);
+    await tester.pumpAndSettle();
+    await tester.tap(decline);
+    await tester.pumpAndSettle();
+    final submit = find.widgetWithText(FilledButton, 'Absagen');
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '  Terminkollision  ',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(transport.requests.last.body, {
+      'status': 'no',
+      'response_reason': 'Terminkollision',
+    });
     expect(tester.takeException(), isNull);
   });
 
@@ -2484,11 +2588,20 @@ void main() {
     expect(find.text('Land'), findsOneWidget);
     expect(find.text('Land (ISO)'), findsNothing);
     final partners = find.byWidgetPredicate(
-      (widget) => widget is TextField && widget.decoration?.labelText == 'Gesuchte Personen',
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'Gesuchte Personen',
     );
-    final sheet = find.ancestor(of: find.text('Stadt / Ort'), matching: find.byType(ListView)).first;
-    await tester.scrollUntilVisible(partners, 180,
-        scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)).first);
+    final sheet = find
+        .ancestor(of: find.text('Stadt / Ort'), matching: find.byType(ListView))
+        .first;
+    await tester.scrollUntilVisible(
+      partners,
+      180,
+      scrollable: find
+          .descendant(of: sheet, matching: find.byType(Scrollable))
+          .first,
+    );
     await tester.enterText(partners, '8');
     expect(tester.widget<TextField>(partners).controller!.text, '8');
     expect(find.text('Deutschland'), findsOneWidget);
@@ -2953,7 +3066,10 @@ void main() {
       '/api/v1/admin/support/tickets',
       '/api/v1/admin/support/tickets/12',
     ]);
-    expect(transport.requests.first.query, {'inbox': 'general', 'overdue': '1'});
+    expect(transport.requests.first.query, {
+      'inbox': 'general',
+      'overdue': '1',
+    });
     expect(transport.requests.last.method, 'PATCH');
     expect(transport.requests.last.body, containsPair('escalated', true));
   });
@@ -3627,11 +3743,12 @@ void main() {
         expect(find.text('Weiter'), findsNothing);
         final save = find.widgetWithText(FilledButton, 'Sicher speichern');
         expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
-        if (customTitle.isNotEmpty)
+        if (customTitle.isNotEmpty) {
           await tester.enterText(
             find.widgetWithText(TextField, 'Titel der Planeinheit'),
             customTitle,
           );
+        }
         await tester.pumpAndSettle();
         expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
 
@@ -3769,7 +3886,12 @@ void main() {
           baseUrl: 'https://airmius.test',
           token: 'free-run-token',
         );
-        final container = await _authenticatedWidgetTestContainer(user);
+        final pushStore = _MemoryPreferencesStore();
+        await pushStore.writeString(AirmiusPushDeviceRegistry.optInStorageKey, 'false');
+        final container = await _authenticatedWidgetTestContainer(
+          user,
+          pushDeviceStore: pushStore,
+        );
         final location = _FakeFreeRunLocationSource(
           supportsBackgroundTracking: true,
         );
@@ -3830,12 +3952,43 @@ void main() {
         expect(location.backgroundPreparationCount, 1);
         expect(location.notificationTitle, 'Airmius · Freier Lauf');
 
+        void fix(int seconds, double lat) {
+          location._controller.add(FreeRunLocationSample(
+            latitude: lat,
+            longitude: location.sample.longitude,
+            recordedAt: location.sample.recordedAt.add(Duration(seconds: seconds)),
+          ));
+        }
+        fix(5, 52.5201);
+        fix(4, 52.5202); // a delayed fix must not overwrite the current one
+        await tester.pumpAndSettle();
+
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
         await tester.pump();
         expect(find.text('Pause'), findsOneWidget);
         expect(find.text('Lauf pausiert'), findsNothing);
+        fix(35, 52.6201);
+        fix(40, 52.6202);
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('GPS-Lücken'), findsOneWidget);
+        await tester.tap(find.text('Pause'));
+        await tester.pumpAndSettle();
+        // StreamController.cancel can complete in the outer zone.
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pumpAndSettle();
+        expect(find.text('Pause'), findsNothing);
+        final sent = transport.requests
+            .where((request) => request.path.endsWith('/points'))
+            .expand((r) => r.body!['track_points'] as List)
+            .cast<Map>();
+        expect(sent.length, 3);
+        expect(sent.elementAt(1)['segment_start'], true);
+        expect(sent.last.containsKey('segment_start'), false);
+        expect(
+          FreeRunLocationSample.fromJson(sent.elementAt(1))!.segmentStart, isTrue,
         );
         expect(tester.takeException(), isNull);
       },
@@ -4020,19 +4173,19 @@ void main() {
       ),
       const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
       const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
-      const AirmiusApiResponse(
-        statusCode: 200,
-        body:
-            '{"data":[{"id":7,"name":"الجري","slug":"running","skills":[{"id":8,"name":"السرعة"}]}]}',
-      ),
       const AirmiusApiResponse(statusCode: 200, body: '{"data":{}}'),
       const AirmiusApiResponse(
         statusCode: 200,
         body:
             '{"data":{"privacy_settings":{"default_post_visibility":"public"}}}',
       ),
-    ]);
+    ], responsesByPath: {
+      '/api/v1/sports': const AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"data":[{"id":7,"name":"الجري","slug":"running","skills":[{"id":8,"name":"السرعة"}]}]}',
+      ),
+    });
 
     await _pumpAirmiusWidget(
       tester,
@@ -4053,6 +4206,7 @@ void main() {
     await tester.tap(find.byType(DropdownButtonFormField<int?>).last);
     await tester.pumpAndSettle();
     expect(find.text('الجري'), findsOneWidget);
+    expect(transport.requests.where((r) => r.path == '/api/v1/teams'), isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -4469,6 +4623,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('Vorheriger Tag'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Heute'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, 'Heute'), findsNothing);
+    expect(
+      transport.paths.where((p) => p == '/api/v1/nutrition'),
+      hasLength(3),
+    );
+
     expect(
       find.text('Für diesen Tag gibt es noch keine Mahlzeiten oder Getränke.'),
       findsOneWidget,
@@ -4547,6 +4711,58 @@ void main() {
           .length,
       1,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('retry water after a lost response and undo only on the entry day', (
+    WidgetTester tester,
+  ) async {
+    _setTestViewport(tester, const Size(900, 1200));
+    const day = AirmiusApiResponse(
+      statusCode: 200,
+      body:
+          '{"data":{"goal":{"water_target_ml":2500,"water_target_mode":"manual"},"summary":{"water_ml":400},"water_recommendation":{"target_ml":2500},"meals":[]}}',
+    );
+    final transport = _SequencedTransport([
+      day,
+      const AirmiusApiResponse(statusCode: 599, body: '{"message":"Offline"}'),
+      const AirmiusApiResponse(
+        statusCode: 201,
+        body:
+            '{"data":{"id":91,"title":"Wasser","water_ml":250,"water_total_ml":650}}',
+      ),
+      const AirmiusApiResponse(
+        statusCode: 201,
+        body:
+            '{"data":{"id":92,"title":"Wasser","water_ml":250,"water_total_ml":900}}',
+      ),
+      day,
+    ]);
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      const NutritionCenterScreen(initialSection: NutritionSection.drink),
+    );
+    await tester.pumpAndSettle();
+    for (final total in [400, 650, 900]) {
+      await tester.tap(find.text('250 ml'));
+      await tester.pumpAndSettle();
+      expect(find.text('$total von 2500 ml getrunken'), findsOneWidget);
+      if (total > 400) expect(find.text('Rückgängig'), findsOneWidget);
+    }
+    final drinks = transport.requests
+        .where((r) => r.path == '/api/v1/nutrition/water')
+        .map((r) => r.body!)
+        .toList();
+    expect(drinks, hasLength(3));
+    expect(drinks.first['submission_id'], matches(RegExp(r'^[a-f0-9]{32}$')));
+    expect(drinks[1], equals(drinks[0]));
+    expect(drinks[2]['submission_id'], isNot(drinks[1]['submission_id']));
+    expect(find.text('Rückgängig'), findsOneWidget);
+    await tester.tap(find.byTooltip('Vorheriger Tag'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rückgängig'), findsNothing);
+    expect(find.text('400 von 2500 ml getrunken'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -4656,7 +4872,8 @@ void main() {
 
     expect(find.text('Meine Badges'), findsWidgets);
     expect(find.text('Trainingsstart'), findsOneWidget);
-    expect(find.text('+25 XP'), findsOneWidget);
+    expect(find.text('XP bei Vergabe · 25'), findsOneWidget);
+    expect(find.text('+25 XP'), findsNothing);
     expect(transport.paths, contains('/api/v1/badges'));
   });
 
@@ -4740,7 +4957,11 @@ void main() {
       await _pumpAirmiusWidget(tester, container, const LearningScreen());
       await tester.pumpAndSettle();
       expect(
-        find.byTooltip('Course quality review'),
+        find.byTooltip('Kursqualität prüfen'),
+        canReview ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byIcon(Icons.fact_check_outlined),
         canReview ? findsOneWidget : findsNothing,
       );
       expect(find.byType(AlertDialog), findsNothing);
@@ -4920,6 +5141,104 @@ void main() {
     });
   }
 
+  testWidgets('club cockpit switches clubs without automation permission', (
+    WidgetTester tester,
+  ) async {
+    _setTestViewport(tester, const Size(390, 1000));
+    const list = AirmiusApiResponse(
+      statusCode: 200,
+      body:
+          '{"data":[{"id":4,"name":"Alpha","can_manage":true},{"id":7,"name":"Beta","can_manage":true}]}',
+    );
+    final transport = _SequencedTransport(
+      [
+        list,
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{"data":{"id":4,"name":"Alpha","can_manage":true}}',
+        ),
+        list,
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{"data":{"id":7,"name":"Beta","can_manage":true}}',
+        ),
+      ],
+      responsesByPath: const {
+        '/api/v1/work-automation-clubs': AirmiusApiResponse(
+          statusCode: 403,
+          body: '{"message":"No access to automation"}',
+        ),
+      },
+    );
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      const ClubCockpitScreen(initialClubId: 4),
+    );
+    await tester.pumpAndSettle();
+    final a = find.widgetWithText(ChoiceChip, 'Alpha');
+    final b = find.widgetWithText(ChoiceChip, 'Beta');
+    expect(tester.widget<ChoiceChip>(a).selected, isTrue);
+    await tester.tap(b);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(a).selected, isFalse);
+    expect(tester.widget<ChoiceChip>(b).selected, isTrue);
+    expect(transport.requests.last.path, '/api/v1/clubs/7');
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final status in [200, 503]) {
+    testWidgets('club cockpit blocks unverified task details ($status)', (
+      WidgetTester tester,
+    ) async {
+      final transport = _SequencedTransport([
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{"data":[{"id":7,"name":"Beta","can_manage":true}]}',
+        ),
+        AirmiusApiResponse(
+          statusCode: status,
+          body: status == 200
+              ? '{"data":{"id":4,"name":"Wrong club","can_manage":true}}'
+              : '{"message":"Unavailable"}',
+        ),
+      ], responsesByPath: _clubCockpitAuxiliaryResponses);
+      await _pumpAirmiusWidget(
+        tester,
+        _widgetTestContainer(transport: transport),
+        const ClubCockpitScreen(initialClubId: 7, initialAction: 'todos'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ClubTasksScreen), findsNothing);
+      expect(find.text('Wrong club'), findsNothing);
+      expect(find.byIcon(Icons.lock_person_outlined), findsOneWidget);
+      expect(transport.requests.last.path, '/api/v1/clubs/7');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('club cockpit requires a choice for a revoked calendar club', (
+    WidgetTester tester,
+  ) async {
+    _setTestViewport(tester, const Size(320, 640));
+    final transport = _SequencedTransport([
+      const AirmiusApiResponse(
+        statusCode: 200,
+        body: '{"data":[{"id":4,"name":"Other Club","can_manage":true}]}',
+      ),
+    ], responsesByPath: _clubCockpitAuxiliaryResponses);
+
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      const ClubCockpitScreen(initialClubId: 9, initialAction: 'calendar'),
+      textScaler: const TextScaler.linear(1.6),
+    );
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ChoiceChip, 'Other Club'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('club cockpit renders real management data accessibly', (
     WidgetTester tester,
   ) async {
@@ -5035,7 +5354,9 @@ void main() {
             'can_manage_advertising': allowed,
             'management': {
               'can_manage': true,
-              'permissions': {'effective': {'advertising.edit': allowed}},
+              'permissions': {
+                'effective': {'advertising.edit': allowed},
+              },
             },
           };
           final transport = _SequencedTransport(
@@ -5062,7 +5383,8 @@ void main() {
               ),
               '/api/v1/commerce/seller': const AirmiusApiResponse(
                 statusCode: 200,
-                body: '{"data":{"campaigns":[],"clubs":[{"id":4,"name":"Werbeverein","can_manage_advertising":true}]}}',
+                body:
+                    '{"data":{"campaigns":[],"clubs":[{"id":4,"name":"Werbeverein","can_manage_advertising":true}]}}',
               ),
             },
           );
@@ -5103,7 +5425,9 @@ void main() {
             expect(
               transport.requests.map((request) => request.path),
               contains(
-                profile ? '/api/v1/clubs/4/advertising' : '/api/v1/commerce/seller',
+                profile
+                    ? '/api/v1/clubs/4/advertising'
+                    : '/api/v1/commerce/seller',
               ),
             );
             expect(find.byType(CommerceCenterScreen), findsOneWidget);
@@ -5111,7 +5435,9 @@ void main() {
               find.byType(CommerceCenterScreen),
             );
             expect(
-              profile ? workspace.advertisingClubId : workspace.preferredWebsiteClubId,
+              profile
+                  ? workspace.advertisingClubId
+                  : workspace.preferredWebsiteClubId,
               4,
             );
             await tester.tap(find.text('Kampagne erstellen'));
@@ -5240,7 +5566,10 @@ void main() {
       contains('/api/v1/commerce/seller'),
     );
     expect(find.text('Eine professionelle Website anfragen'), findsOneWidget);
-    await _tapVisible(tester, find.widgetWithText(AirmiusButton, 'Website anfragen'));
+    await _tapVisible(
+      tester,
+      find.widgetWithText(AirmiusButton, 'Website anfragen'),
+    );
     expect(find.text('Ziele und gewünschte Inhalte'), findsOneWidget);
     expect(
       tester
@@ -5398,6 +5727,68 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final returnedClub in [4, 9]) {
+    testWidgets('search invoice details verify club $returnedClub', (
+      WidgetTester tester,
+    ) async {
+      _setTestViewport(tester, const Size(390, 1200));
+      final transport = _SequencedTransport(
+        const [
+          AirmiusApiResponse(
+            statusCode: 200,
+            body: '{"data":[{"id":4,"name":"Alpha","can_manage":true}]}',
+          ),
+          AirmiusApiResponse(
+            statusCode: 200,
+            body:
+                '{"data":{"id":4,"name":"Alpha","can_manage":true,'
+                '"management":{"can_manage":true,"invoices":[]}}}',
+          ),
+        ],
+        responsesByPath: {
+          '/api/v1/saved-views': const AirmiusApiResponse(
+            statusCode: 200,
+            body: '{"data":[]}',
+          ),
+          '/api/v1/clubs/4/billing/invoices/82': AirmiusApiResponse(
+            statusCode: 200,
+            body:
+                '{"data":{"id":82,"club_id":$returnedClub,"number":"QA-82",'
+                '"title":"Alte Rechnung","amount":42,"status":"open",'
+                '"member":{"id":2,"name":"Testperson"},"payments":[]}}',
+          ),
+        },
+      );
+      await _pumpAirmiusWidget(
+        tester,
+        _widgetTestContainer(transport: transport),
+        const ClubMembershipManagementScreen(
+          initialClubId: 4,
+          initialSection: 'payments',
+          initialInvoiceId: 82,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        transport.requests.where((r) => r.path.endsWith('/invoices/82')),
+        hasLength(1),
+      );
+      if (returnedClub == 4) {
+        expect(find.text('QA-82'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('QA-82'), findsNothing);
+      } else {
+        expect(find.text('QA-82'), findsNothing);
+        expect(
+          find.textContaining('Diese Rechnung ist nicht mehr'),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('club membership finance stays usable at 390px and large text', (
     WidgetTester tester,
   ) async {
@@ -5514,6 +5905,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'club switch hides the previous membership workspace while loading and after denial',
+    (tester) async {
+      final transport = _ClubSwitchTransport();
+      await _pumpAirmiusWidget(
+        tester,
+        _widgetTestContainer(transport: transport),
+        const ClubMembershipManagementScreen(initialClubId: 4),
+      );
+      await tester.pumpAndSettle();
+      final selector = find.byType(DropdownButtonFormField<int>).first;
+      await tester.ensureVisible(selector);
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Club West').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump();
+      expect(transport.loadingWest, isTrue);
+      expect(find.text('Club Ost'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      transport.pending.complete(
+        const AirmiusApiResponse(
+          statusCode: 403,
+          body: '{"message":"Forbidden"}',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Club Ost'), findsNothing);
+      expect(find.byType(DropdownButtonFormField<int>), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('club invoice period actually filters dated invoices', (
     WidgetTester tester,
   ) async {
@@ -5570,7 +5996,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await _tapVisible(tester, find.byKey(const ValueKey('finance-view-invoices')));
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('finance-view-invoices')),
+    );
     expect(find.text('Aktueller Beitrag'), findsOneWidget);
     expect(find.text('Alter Beitrag'), findsOneWidget);
     expect(find.text('Rechnung erstellen'), findsOneWidget);
@@ -5666,7 +6095,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await _tapVisible(tester, find.byKey(const ValueKey('finance-view-invoices')));
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('finance-view-invoices')),
+      );
       expect(find.textContaining('Restbetrag: 80,00'), findsOneWidget);
       await _tapVisible(tester, find.byTooltip('Rechnung verwalten'));
       await _tapVisible(tester, find.text('Zahlung erfassen').last);
@@ -5683,6 +6115,108 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('club T20-02 paid invoice with active days uses one request', (
+    WidgetTester tester,
+  ) async {
+    _setTestViewport(tester, const Size(390, 1800));
+    final transport = _SequencedTransport(
+      [
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":{"id":4,"owner_id":1,"name":"UC25 Testverein","city":"Berlin","can_manage":true,"management":{"can_manage":true,"permissions":{"can_manage_finances":true},"summary":{"active_members_count":1,"linked_people_count":1,"open_invoices_count":0,"open_invoice_amount":0},"members":[{"id":25,"name":"UC25 Sportler","email":"sportler.uc25@airmius.test","membership":{"role":"member","status":"active","contribution_amount":"29.99","contribution_interval":"monthly","joined_on":"2026-04-04","membership_ends_on":"2026-04-16","contribution_next_invoice_on":"2026-04-01"}}],"invoices":[],"payments":[]}}}',
+        ),
+        const AirmiusApiResponse(
+          statusCode: 201,
+          body:
+              '{"message":"Rechnung erstellt und versendet.","data":{"invoice":{"id":125,"status":"paid"}}}',
+        ),
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":{"id":4,"owner_id":1,"name":"UC25 Testverein","city":"Berlin","can_manage":true,"management":{"can_manage":true,"permissions":{"can_manage_finances":true},"summary":{"active_members_count":1,"linked_people_count":1,"open_invoices_count":0,"open_invoice_amount":0},"members":[{"id":25,"name":"UC25 Sportler","email":"sportler.uc25@airmius.test","membership":{"role":"member","status":"active","contribution_amount":"29.99","contribution_interval":"monthly","joined_on":"2026-04-04","membership_ends_on":"2026-04-16","contribution_next_invoice_on":"2026-04-01"}}],"invoices":[],"payments":[]}}}',
+        ),
+      ],
+      responsesByPath: {
+        '/api/v1/clubs': const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":[{"id":4,"owner_id":1,"name":"UC25 Testverein","city":"Berlin","can_manage":true}]}',
+        ),
+        '/api/v1/clubs/4/finance-workspace': const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{"data":{"available":false,"accounts":[]}}',
+        ),
+        '/api/v1/saved-views': const AirmiusApiResponse(
+          statusCode: 200,
+          body: '{"data":[]}',
+        ),
+      },
+    );
+
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      const ClubMembershipManagementScreen(initialClubId: 4),
+    );
+    await tester.pumpAndSettle();
+
+    await _selectMembershipSection(tester, 'Finanzen');
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('finance-view-invoices')),
+    );
+    final createButton = find.text('Rechnung erstellen').last;
+    await tester.ensureVisible(createButton);
+    await tester.tap(createButton);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final markPaid = find.byType(SwitchListTile).last;
+    await tester.ensureVisible(markPaid);
+    await tester.pumpAndSettle();
+    await tester.tap(markPaid);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(markPaid).value, isTrue);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(DropdownButtonFormField<String>),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    final fields = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(TextField),
+    );
+    expect(fields, findsNWidgets(9));
+    String fieldValue(int index) =>
+        tester.widget<TextField>(fields.at(index)).controller!.text;
+    expect(fieldValue(1), '12.00');
+    await tester.enterText(fields.at(0), 'Monatsbeitrag');
+    await tester.enterText(fields.at(4), '30.04.2026');
+    await tester.enterText(fields.at(6), '15.04.2026');
+    await tester.enterText(fields.at(7), 'Bar-42');
+    await tester.enterText(fields.at(8), 'Trainingskasse');
+    await _tapVisible(tester, find.widgetWithText(FilledButton, 'Erstellen'));
+    final request = transport.requests.singleWhere(
+      (r) => r.path == '/api/v1/clubs/4/members/25/invoices',
+    );
+    expect(request.body, containsPair('amount', '12.00'));
+    expect(request.body, containsPair('due_date', '2026-04-30'));
+    expect(request.body, containsPair('mark_paid', true));
+    expect(request.body, containsPair('payment_method', 'cash'));
+    expect(request.body, containsPair('payment_reference', 'Bar-42'));
+    expect(request.body, containsPair('payment_notes', 'Trainingskasse'));
+    expect(request.body, containsPair('paid_at', '2026-04-15'));
+    expect(
+      transport.requests.where((r) => r.path.endsWith('/payments')),
+      isEmpty,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('club UC25 invoice and payment update inline with full values', (
     WidgetTester tester,
@@ -5736,7 +6270,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await _selectMembershipSection(tester, 'Finanzen');
-    await _tapVisible(tester, find.byKey(const ValueKey('finance-view-invoices')));
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('finance-view-invoices')),
+    );
     final createButton = find.text('Rechnung erstellen').last;
     await tester.ensureVisible(createButton);
     await tester.tap(createButton);
@@ -5833,7 +6370,8 @@ void main() {
       const AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
       const AirmiusApiResponse(
         statusCode: 201,
-        body: '{"data":{"id":9,"title":"Halle buchen","can_update":true,"completed_at":null}}',
+        body:
+            '{"data":{"id":9,"title":"Halle buchen","can_update":true,"completed_at":null}}',
       ),
       const AirmiusApiResponse(
         statusCode: 200,
@@ -6204,7 +6742,10 @@ void main() {
     );
     await _tapVisible(tester, find.widgetWithText(Tab, 'Beitrag'));
     expect(
-      tester.widget<TextField>(field('Nächstes Rechnungsdatum')).controller?.text,
+      tester
+          .widget<TextField>(field('Nächstes Rechnungsdatum'))
+          .controller
+          ?.text,
       '15.09.2026',
     );
     expect(tester.takeException(), isNull);
@@ -6393,10 +6934,17 @@ void main() {
       _widgetTestContainer(transport: transport),
       const LessonDetailScreen(
         courseId: 4,
-        initialTitle: 'Sicher im Sportverein',
+        initialTitle: '',
       ),
     );
     await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Sicher im Sportverein'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Einwilligungen'));
     await tester.pumpAndSettle();
 
@@ -6492,6 +7040,31 @@ void main() {
     expect(find.textContaining('1 von 3'), findsOneWidget);
     expect(find.textContaining('Trainingsweg'), findsNothing);
     expect(transport.paths, contains('/api/v1/rides'));
+  });
+
+  testWidgets('public top content retries failed loads and shows empty state', (
+    WidgetTester tester,
+  ) async {
+    _setTestViewport(tester, const Size(360, 800));
+    final transport = _SequencedTransport(const [
+      AirmiusApiResponse(statusCode: 403, body: '{}'),
+      AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
+    ]);
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      const PublicTopContentScreen(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Neu laden'), findsOneWidget);
+    await tester.tap(find.text('Neu laden'));
+    await tester.pumpAndSettle();
+    expect(transport.requests, hasLength(4));
+    expect(
+      find.text('Noch sind keine öffentlichen Inhalte verfügbar.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('blog screen renders only API-provided published articles', (
@@ -6788,7 +7361,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Anfragen (0)'), findsOneWidget);
-    expect(transport.paths, contains('/api/v1/friends'));
+    await tester.tap(find.byIcon(Icons.refresh_outlined));
+    await tester.pumpAndSettle();
+    expect(
+      transport.paths.where((path) => path == '/api/v1/friends'),
+      hasLength(2),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('friend acceptance updates the tabs inline without reloading', (
@@ -7775,6 +8354,118 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('saved member and invoice filters cannot select another club', () {
+    for (final workspace in ['members', 'invoices']) {
+      final view = AirmiusSavedView.fromJson({
+        'id': 5,
+        'workspace': workspace,
+        'configuration': {
+          'filters': {'club_id': '4'},
+        },
+      });
+      expect(view.appliesToClub(4), isTrue);
+      expect(view.appliesToClub(7), isFalse);
+      expect(view.appliesToClub(null), isFalse);
+      expect(AirmiusSavedView.fromJson({}).appliesToClub(7), isTrue);
+    }
+  });
+
+  testWidgets('global search renames a view without replacing its query', (
+    WidgetTester tester,
+  ) async {
+    _setTestViewport(tester, const Size(360, 960));
+    final transport = _SequencedTransport(const [
+      AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"data":[{"id":7,"workspace":"global_search","name":"Laufen",'
+            '"configuration":{"query":"Sprint","types":[]}}]}',
+      ),
+      AirmiusApiResponse(
+        statusCode: 422,
+        body: '{"message":"Dieser Name ist vergeben."}',
+      ),
+      AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"data":{"id":7,"workspace":"global_search","name":"Training",'
+            '"configuration":{"query":"Sprint","types":[]}}}',
+      ),
+      AirmiusApiResponse(statusCode: 200, body: '{"data":[]}'),
+    ]);
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      const GlobalSearchScreen(),
+      textScaler: const TextScaler.linear(1.3),
+    );
+    await tester.pumpAndSettle();
+    final edit = find.byTooltip('Ansicht umbenennen · Laufen');
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    expect(transport.requests, hasLength(1));
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    final field = find.byType(TextFormField);
+    await tester.enterText(field, 'Belegt');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Belegt'), findsOneWidget);
+    await tester.enterText(field, '  Training  ');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(transport.requests.last.method, 'PUT');
+    expect(transport.requests.last.path, '/api/v1/saved-views/7');
+    expect(transport.requests.last.body, {'name': 'Training'});
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Laufen'), findsNothing);
+    await tester.tap(find.text('Training'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sprint'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('global search retries failed saved views without submitting', (
+    WidgetTester tester,
+  ) async {
+    _setTestViewport(tester, const Size(360, 960));
+    final transport = _SequencedTransport(const [
+      AirmiusApiResponse(statusCode: 500, body: '{"message":"Offline"}'),
+      AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"data":[{"id":7,"workspace":"global_search","name":"Training",'
+            '"configuration":{"query":"Sprint","types":[]}}]}',
+      ),
+    ]);
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      const GlobalSearchScreen(),
+      language: AirmiusLanguage.ar,
+      textScaler: const TextScaler.linear(1.5),
+    );
+    await tester.pumpAndSettle();
+    final save = find.widgetWithIcon(TextButton, Icons.bookmark_add_outlined);
+    expect(tester.widget<TextButton>(save).onPressed, isNull);
+    final retry = find.byIcon(Icons.refresh_outlined).first;
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(find.text('Training'), findsOneWidget);
+    expect(tester.widget<TextButton>(save).onPressed, isNotNull);
+    expect(
+      transport.requests.where((r) => r.path == '/api/v1/saved-views'),
+      hasLength(2),
+    );
+    expect(transport.requests.every((r) => r.method == 'GET'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('global search uses the active palette and Arabic RTL layout', (
     WidgetTester tester,
   ) async {
@@ -7831,6 +8522,50 @@ void main() {
     await tester.tap(find.text('التدريب والتوثيق'));
     await tester.pumpAndSettle();
     expect(find.byType(TrainingPlansLogsScreen), findsOneWidget);
+  });
+
+  testWidgets('extended search resolves the web links to native screens', (
+    WidgetTester tester,
+  ) async {
+    final transport = _RecordingTransport(
+      const AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"results":[{"id":100029,"type":"module","module_key":"family_calendar","title":"Familienkalender"}]}',
+      ),
+    );
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      const GlobalSearchScreen(),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(GlobalSearchScreen));
+    for (final entry in <String, Type>{
+      'rides': CarpoolCenterScreen,
+      'notifications': NotificationsCenterScreen,
+      'exercises': ExerciseLibraryScreen,
+      'availability': TrainingAvailabilityScreen,
+      'subscriptions': SubscriptionCenterScreen,
+    }.entries) {
+      expect(
+        AirmiusModuleDestination.resolveKey(context, entry.key).runtimeType,
+        entry.value,
+        reason: entry.key,
+      );
+    }
+
+    await tester.enterText(find.byType(TextField).first, 'Familie');
+    await tester.pump(const Duration(milliseconds: 320));
+    await tester.pumpAndSettle();
+    final search = transport.requests.singleWhere(
+      (request) => request.path == '/api/v1/search',
+    );
+    expect(search.query['module_links'], '2');
+    await tester.tap(find.text('Familienkalender').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FamilyCalendarScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('global product search opens the selected product detail', (
@@ -9352,6 +10087,56 @@ void main() {
     expect(find.text('Arbeitsbereiche öffnen'), findsOneWidget);
   });
 
+  testWidgets(
+    'inbox keeps global counts and search on the request and event tabs',
+    (tester) async {
+      _setTestViewport(tester, const Size(390, 844));
+      const inbox = AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"data":[],"meta":{"last_page":3,"unread_count":17,"filter_counts":{"all":53,"unread":7,"requests":2,"direct":46,"event":6,"team":1}}}',
+      );
+      final transport = _SequencedTransport(
+        [inbox],
+        responsesByPath: {
+          '/api/v1/chat/conversation-invitations': const AirmiusApiResponse(
+            statusCode: 200,
+            body: '{"data":[]}',
+          ),
+        },
+      );
+      await _pumpAirmiusWidget(
+        tester,
+        _widgetTestContainer(transport: transport),
+        const ConversationsCenterScreen(),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Lauf');
+      for (final entry in {
+        'Nachrichtenanfragen': 'requests',
+        'Event': 'event',
+      }.entries) {
+        final tab = find.text(entry.key);
+        await tester.ensureVisible(tab);
+        await tester.pumpAndSettle();
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+        final calls = transport.requests.where(
+          (r) => r.path == '/api/v1/chat/conversations',
+        );
+        expect(calls.last.query['inbox_filter'], entry.value);
+        expect(find.text('53'), findsOneWidget);
+        expect(find.text('7'), findsOneWidget);
+        expect(
+          find.descendant(of: find.byType(AppBar), matching: find.text('17')),
+          findsOneWidget,
+        );
+        expect(find.text('Lauf'), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('messages action opens the chat inbox instead of notifications', (
     WidgetTester tester,
   ) async {
@@ -9523,6 +10308,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'challenge sections and pages stay in sync with the status filter',
+    (tester) async {
+      _setTestViewport(tester, const Size(360, 900));
+      const first = AirmiusApiResponse(
+        statusCode: 200,
+        body: '{"data":[],"meta":{"page":1,"has_more":true}}',
+      );
+      const last = AirmiusApiResponse(
+        statusCode: 200,
+        body: '{"data":[],"meta":{"page":2,"has_more":false}}',
+      );
+      final transport = _SequencedTransport([first, first, last, first, first]);
+      await _pumpAirmiusWidget(
+        tester,
+        _widgetTestContainer(transport: transport),
+        const ChallengesScreen(),
+      );
+      await tester.pumpAndSettle();
+      expect(transport.requests.last.query['section'], 'public');
+      await tester.tap(find.text('Teilnahme & Einladungen'));
+      await tester.pumpAndSettle();
+      expect(transport.requests.last.query['section'], 'invited');
+      final forward = find.byTooltip('Nächste Seite');
+      await tester.ensureVisible(forward);
+      await tester.tap(forward);
+      await tester.pumpAndSettle();
+      expect(transport.requests.last.query, {
+        'section': 'invited',
+        'page': '2',
+      });
+      expect(find.text('Seite 2'), findsOneWidget);
+      final nextButton = find.ancestor(
+        of: forward,
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(nextButton).onPressed, isNull);
+      await tester.tap(find.text('Aktiv'));
+      await tester.pumpAndSettle();
+      expect(transport.requests.last.query, {
+        'section': 'invited',
+        'status': 'active',
+      });
+      await tester.tap(find.text('Meine'));
+      await tester.pumpAndSettle();
+      expect(transport.requests.last.query, {'section': 'mine'});
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('challenge filters all fit a narrow phone viewport', (
     WidgetTester tester,
   ) async {
@@ -9554,6 +10389,114 @@ void main() {
     expect(segmented.selected, contains('finished'));
     expect(tester.takeException(), isNull);
   });
+
+  for (final club in [false, true]) {
+    testWidgets('shell back restores a module, its tab and home for club=$club', (
+      WidgetTester tester,
+    ) async {
+      final user = AirmiusUser(
+        id: club ? 41 : 42,
+        name: 'Clara Test',
+        email: 'navigation@example.test',
+        role: club ? 'club_owner' : 'player',
+        roles: [club ? 'club_owner' : 'player'],
+        permissions: [if (club) 'club-cockpit.view', 'training.view'],
+      );
+      final preferences = AirmiusPreferences(store: _MemoryPreferencesStore());
+      await preferences.writeFooterNavigation(user.id, const [
+        FooterNavigationDestination.drink,
+        FooterNavigationDestination.marketplace,
+        FooterNavigationDestination.nutrition,
+      ]);
+      final container = await _authenticatedWidgetTestContainer(user);
+      await _pumpAirmiusWidget(
+        tester,
+        container,
+        ShellScreen(preferences: preferences),
+      );
+      await tester.pumpAndSettle();
+      final home = club ? ClubCockpitScreen : FeedCenterScreen;
+      expect(find.byType(home), findsOneWidget);
+
+      Future<void> tapFooter(FooterNavigationDestination destination) async {
+        await tester.tap(find.byIcon(destination.icon).last);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> back() async {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+
+      await tapFooter(FooterNavigationDestination.drink);
+      expect(find.byType(NutritionCenterScreen), findsOneWidget);
+      await tapFooter(FooterNavigationDestination.marketplace);
+      expect(find.byType(MarketplaceScreen), findsOneWidget);
+      expect(
+        find.byIcon(FooterNavigationDestination.marketplace.selectedIcon),
+        findsWidgets,
+      );
+      await tapFooter(FooterNavigationDestination.nutrition);
+      expect(
+        tester
+            .widget<NutritionCenterScreen>(find.byType(NutritionCenterScreen))
+            .initialSection,
+        NutritionSection.overview,
+      );
+      await back();
+      expect(find.byType(MarketplaceScreen), findsOneWidget);
+      await back();
+      expect(
+        tester
+            .widget<NutritionCenterScreen>(find.byType(NutritionCenterScreen))
+            .initialSection,
+        NutritionSection.drink,
+      );
+      await back();
+      expect(find.byType(home), findsOneWidget);
+
+      // Changing the active section must also update the existing diary widget.
+      await tapFooter(FooterNavigationDestination.drink);
+      final tabs = find.byType(SegmentedButton<NutritionSection>);
+      Set<NutritionSection> selected() =>
+          tester.widget<SegmentedButton<NutritionSection>>(tabs).selected;
+      expect(selected(), {NutritionSection.drink});
+      await tapFooter(FooterNavigationDestination.nutrition);
+      expect(selected(), {NutritionSection.overview});
+      await back();
+      expect(selected(), {NutritionSection.drink});
+      await tester.tap(
+        find.descendant(of: tabs, matching: find.text('Ernährung')),
+      );
+      await tester.pumpAndSettle();
+      expect(selected(), {NutritionSection.overview});
+      expect(
+        find.byIcon(FooterNavigationDestination.nutrition.selectedIcon),
+        findsWidgets,
+      );
+
+      final logoButton = find
+          .ancestor(
+            of: find.byType(AirmiusLogo).first,
+            matching: find.byType(InkWell),
+          )
+          .first;
+      expect(tester.getSize(logoButton).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(logoButton).height, greaterThanOrEqualTo(48));
+      await tester.tap(logoButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(home), findsOneWidget);
+      expect(
+        tester
+            .widget<PopScope>(
+              find.byWidgetPredicate((widget) => widget is PopScope).first,
+            )
+            .canPop,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('app shell loads a personal three-item footer navigation', (
     WidgetTester tester,
@@ -9943,15 +10886,14 @@ void main() {
     await firstTransport.send(
       const AirmiusApiRequest(
         method: 'POST',
-        path: '/api/v1/mobile/sync',
-        body: {'action': 'create_event'},
+        path: '/api/v1/notifications/7/read',
       ),
     );
 
     expect(firstTransport.queue, hasLength(1));
     expect(
       await store.readString(AirmiusQueuedTransport.defaultStorageKey),
-      contains('/api/v1/mobile/sync'),
+      contains('/api/v1/notifications/7/read'),
     );
 
     final replayTransport = _RecordingTransport(
@@ -9967,11 +10909,8 @@ void main() {
 
     expect(responses.single.statusCode, 200);
     expect(replayTransport.requests.single.method, 'POST');
-    expect(replayTransport.requests.single.path, '/api/v1/mobile/sync');
-    expect(
-      replayTransport.requests.single.body,
-      containsPair('action', 'create_event'),
-    );
+    expect(replayTransport.requests.single.path, '/api/v1/notifications/7/read');
+    expect(replayTransport.requests.single.body, isNull);
     expect(restoredTransport.queue, isEmpty);
     expect(
       await store.readString(AirmiusQueuedTransport.defaultStorageKey),
@@ -10007,7 +10946,7 @@ void main() {
       await transport.send(
         const AirmiusApiRequest(
           method: 'POST',
-          path: '/api/v1/mobile/sync',
+          path: '/api/v1/notifications/7/read',
           headers: {
             'Authorization': 'Bearer account-a-token',
             'Cookie': 'airmius_session=private',
@@ -10073,7 +11012,7 @@ void main() {
       await firstTransport.send(
         const AirmiusApiRequest(
           method: 'POST',
-          path: '/api/v1/mobile/sync',
+          path: '/api/v1/notifications/7/read',
           headers: {'Authorization': 'Bearer expired-token'},
         ),
       );
@@ -10147,7 +11086,7 @@ void main() {
     expect(transport.queue, isEmpty);
   });
 
-  test('api client queues offline mobile sync and flushes later', () async {
+  test('api client queues offline notification read and flushes later', () async {
     final store = _MemoryPreferencesStore();
     final replayTransport = _RecordingTransport(
       const AirmiusApiResponse(statusCode: 200, body: '{"synced":true}'),
@@ -10163,13 +11102,7 @@ void main() {
       token: 'auth-token',
     );
 
-    final queuedResponse = await client.mobileSync(
-      body: {
-        'actions': [
-          {'type': 'post.create', 'client_id': 'offline-1'},
-        ],
-      },
-    );
+    final queuedResponse = await client.markNotificationAsRead(7);
 
     expect(queuedResponse, containsPair('queued', true));
     expect(replayTransport.requests, isEmpty);
@@ -10180,11 +11113,8 @@ void main() {
 
     expect(responses.single.statusCode, 200);
     expect(replayTransport.requests.single.method, 'POST');
-    expect(replayTransport.requests.single.path, '/api/v1/mobile/sync');
-    expect(
-      replayTransport.requests.single.body?['actions'],
-      contains(containsPair('client_id', 'offline-1')),
-    );
+    expect(replayTransport.requests.single.path, '/api/v1/notifications/7/read');
+    expect(replayTransport.requests.single.headers['Idempotency-Key'], isNotEmpty);
     expect(
       await store.readString(AirmiusQueuedTransport.defaultStorageKey),
       '[]',
@@ -11024,12 +11954,13 @@ void main() {
       token: 'auth-token',
     );
 
-    await client.markConversationRead(42);
+    await client.markConversationRead(42, throughMessageId: 73);
     await client.sendConversationTyping(42, true);
     await client.sendConversationTyping(42, false);
 
     expect(transport.requests[0].method, 'POST');
     expect(transport.requests[0].path, '/api/v1/chat/conversations/42/read');
+    expect(transport.requests[0].body, containsPair('through_message_id', 73));
     expect(transport.requests[1].path, '/api/v1/chat/conversations/42/typing');
     expect(transport.requests[1].body, containsPair('typing', true));
     expect(transport.requests[2].path, '/api/v1/chat/conversations/42/typing');
@@ -12420,6 +13351,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'T37-07 athlete can distinguish long club names and reach the card at 200 percent',
+    (tester) async {
+      _setTestViewport(tester, const Size(390, 844));
+      const stem = 'Leichtathletik und Laufsportgemeinschaft Bonn';
+      final transport = _SequencedTransport([
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":[{"id":4,"name":"$stem Nord","city":"Bonn","is_member":true},{"id":5,"name":"$stem Süd","city":"Bonn","is_member":true}]}',
+        ),
+        const AirmiusApiResponse(
+          statusCode: 200,
+          body:
+              '{"data":{"id":4,"name":"$stem Nord","city":"Bonn","is_member":true,"teams":[]}}',
+        ),
+      ]);
+      await _pumpAirmiusWidget(
+        tester,
+        _widgetTestContainer(transport: transport),
+        ClubsScreen(
+          requestedClubIds: const {},
+          onRequestClub: (_) {},
+          onWithdrawClub: (_) {},
+        ),
+        textScaler: const TextScaler.linear(2),
+      );
+      await tester.pumpAndSettle();
+      for (final suffix in ['Nord', 'Süd']) {
+        final name = find.text('$stem $suffix');
+        await tester.ensureVisible(name);
+        await tester.pumpAndSettle();
+        expect(tester.widget<Text>(name).maxLines, isNull);
+        expect(name.hitTestable(), findsOneWidget);
+      }
+      await _tapVisible(tester, find.text('$stem Nord'));
+      final scope = AirmiusScope.of(tester.element(find.byType(ClubsScreen)));
+      final card = find.text(scope.t('profile.memberCard')).first;
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      expect(card.hitTestable(), findsOneWidget);
+    },
+  );
+
   testWidgets('member manager sees a direct club management action', (
     WidgetTester tester,
   ) async {
@@ -12495,7 +13470,10 @@ void main() {
       await _tapVisible(tester, find.text('Meine Mitgliedschaft').last);
 
       expect(find.text('Pause beantragen'), findsOneWidget);
-      expect(find.widgetWithText(AirmiusButton, 'Austritt beantragen'), findsWidgets);
+      expect(
+        find.widgetWithText(AirmiusButton, 'Austritt beantragen'),
+        findsWidgets,
+      );
       expect(
         transport.requests.map((request) => request.path),
         contains('/api/v1/clubs/4'),
@@ -12514,10 +13492,10 @@ void main() {
         body:
             '{"data":[{"id":4,"name":"Airmius Club","city":"Berlin","is_member":true,"can_manage":false}]}',
       ),
-      const AirmiusApiResponse(
+      AirmiusApiResponse(
         statusCode: 200,
         body:
-            '{"data":{"club":{"id":4,"name":"Airmius Club"},"member":{"id":8,"name":"Mira Member","role":"member","membership_status":"active"},"token":{"value":"a1b2c3d4e5f6","expires_at":"2026-08-01T12:00:00Z","expires_in_seconds":600},"visible_claims":["name","club","role","membership_status","expires_at"],"hidden_claims":["email","address","payment_status"]}}',
+            '{"data":{"club":{"id":4,"name":"Airmius Club"},"member":{"id":8,"name":"Mira Member","role":"member","membership_status":"active"},"token":{"value":"a1b2c3d4e5f6","expires_at":"${DateTime.now().toUtc().add(const Duration(minutes: 5)).toIso8601String()}","expires_in_seconds":600},"visible_claims":["name","club","role","membership_status","expires_at"],"hidden_claims":["email","address","payment_status"]}}',
       ),
     ]);
 
@@ -13226,6 +14204,96 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'file manager rejects empty uploads and shows a manual link when clipboard access fails',
+    (tester) async {
+      _setTestViewport(tester, const Size(390, 844));
+      const link = 'https://airmius.test/share/demo';
+      const sharePath = '/api/v1/uploads/31/public-share';
+      final transport = _SequencedTransport(
+        [
+          for (final shared in [false, true])
+            AirmiusApiResponse(
+              statusCode: 200,
+              body: jsonEncode({
+                'data': {
+                  'scope': {'type': 'team', 'team_id': 9},
+                  'capabilities': {'upload': true, 'create_folder': true},
+                  'folders': [],
+                  'files': [
+                    {
+                      'id': 31,
+                      'display_name': 'Notiz.txt',
+                      'type': 'text/plain',
+                      'size': 42,
+                      'has_public_shares': shared,
+                    },
+                  ],
+                },
+              }),
+            ),
+        ],
+        responsesByPath: {
+          '/api/v1/saved-views': const AirmiusApiResponse(
+            statusCode: 200,
+            body: '{"data":[]}',
+          ),
+          sharePath: const AirmiusApiResponse(
+            statusCode: 201,
+            body: '{"data":{"url":"$link"}}',
+          ),
+        },
+      );
+      await _pumpAirmiusWidget(
+        tester,
+        _widgetTestContainer(transport: transport),
+        FileManagerScreen(
+          initialScope: 'team',
+          initialTeamId: 9,
+          pickFile: () async => PlatformFile(name: 'Leer.txt', size: 0),
+          uploadFile: (file, {required scope, clubId, teamId, eventId}) async =>
+              fail('Unexpected empty upload'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Datei oder Ordner hinzufügen'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Datei ist leer'), findsOneWidget);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'clipboard-denied');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.ensureVisible(find.byTooltip('Dateiaktionen'));
+      await tester.tap(find.byTooltip('Dateiaktionen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Öffentlichen Link kopieren'));
+      // The upload action remains locked while its copy dialog is open.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester.widget<SelectableText>(find.byType(SelectableText)).data,
+        link,
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Schließen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Dateiaktionen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Öffentliche Links widerrufen'), findsOneWidget);
+      expect(
+        transport.requests.where((r) => r.path == sharePath),
+        hasLength(1),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('UC31 team upload refreshes the selected team files', (
     WidgetTester tester,
   ) async {
@@ -13565,14 +14633,17 @@ void main() {
     expect(find.byType(ChoiceChip), findsNothing);
     expect(find.text('الإشعارات الفورية'), findsOneWidget);
     expect(find.text('طلب عضوية'), findsOneWidget);
-    expect(transport.paths, contains('/api/v1/notifications/read-all'));
+    expect(transport.paths, isNot(contains('/api/v1/notifications/read-all')));
+    await _tapVisible(tester, find.byTooltip('الإجراءات').first);
+    await _tapVisible(tester, find.text('تحديد كمقروء'));
+    expect(transport.paths, contains('/api/v1/notifications/1/read'));
     await _tapVisible(tester, find.byTooltip('الإجراءات').first);
     await _tapVisible(tester, find.text('تحديد كغير مقروء'));
     expect(transport.paths, contains('/api/v1/notifications/1/unread'));
     await _tapVisible(tester, find.text('تحديد الكل كمقروء'));
     expect(
       transport.paths.where((path) => path == '/api/v1/notifications/read-all'),
-      hasLength(2),
+      hasLength(1),
     );
     expect(tester.takeException(), isNull);
   });
@@ -13634,7 +14705,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(transport.paths, contains('/api/v1/events/31'));
-    expect(transport.paths, contains('/api/v1/notifications/read-all'));
+    expect(transport.paths, contains('/api/v1/notifications/41/read'));
+    expect(transport.paths, isNot(contains('/api/v1/notifications/read-all')));
     expect(find.text('Dieses Event ist nicht verfügbar.'), findsOneWidget);
     expect(find.text('UC28 Testevent'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -13746,6 +14818,7 @@ AirmiusServiceContainer _widgetTestContainer({
 Future<AirmiusServiceContainer> _authenticatedWidgetTestContainer(
   AirmiusUser user, {
   AirmiusApiTransport? transport,
+  AirmiusPreferencesStore? pushDeviceStore,
 }) async {
   final tokenStore = AirmiusMemoryTokenStore();
   await tokenStore.write(
@@ -13753,6 +14826,7 @@ Future<AirmiusServiceContainer> _authenticatedWidgetTestContainer(
   );
   final container = _widgetTestContainer(
     tokenStore: tokenStore,
+    pushDeviceStore: pushDeviceStore,
     transport: _AuthenticatedShellTransport(user, delegate: transport),
   );
   await container.authState.restore();
@@ -13945,6 +15019,31 @@ class _AuthenticatedShellTransport implements AirmiusApiTransport {
     return const AirmiusApiResponse(
       statusCode: 200,
       body: '{"data":[],"meta":{"unread_count":0}}',
+    );
+  }
+}
+
+class _ClubSwitchTransport implements AirmiusApiTransport {
+  final pending = Completer<AirmiusApiResponse>();
+  bool loadingWest = false;
+
+  @override
+  Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
+    if (request.path.endsWith('/clubs/5')) {
+      loadingWest = true;
+      return pending.future;
+    }
+    if (request.path.endsWith('/clubs/4')) {
+      return const AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"data":{"id":4,"name":"Club Ost","can_manage":true,"management":{"can_manage":true,"members":[]}}}',
+      );
+    }
+    return const AirmiusApiResponse(
+      statusCode: 200,
+      body:
+          '{"data":[{"id":4,"name":"Club Ost","can_manage":true},{"id":5,"name":"Club West","can_manage":true}]}',
     );
   }
 }

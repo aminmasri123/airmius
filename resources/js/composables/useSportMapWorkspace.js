@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSportMapFormatters } from '@/composables/useSportMapFormatters'
 import { useSportMapRoutePlanner } from '@/composables/useSportMapRoutePlanner'
 import { useSportMapRoutePlayback } from '@/composables/useSportMapRoutePlayback'
-import { useSportMapTrackingSession } from '@/composables/useSportMapTrackingSession'
+import { trackSegments, useSportMapTrackingSession } from '@/composables/useSportMapTrackingSession'
 import { createSportMapTileGrid } from '@/composables/useSportMapTileGrid'
 import {
     clamp,
@@ -133,6 +133,7 @@ export function useSportMapWorkspace(props) {
         trackingError,
         trackingFullscreen,
         trackingLastAccuracyLabel,
+        trackingGap,
         trackingLiveStatusLabel,
         trackingMobileMetrics,
         trackingPoints,
@@ -200,7 +201,7 @@ export function useSportMapWorkspace(props) {
         postal_code: '',
         city: '',
         country_code: 'DE',
-        visibility: 'public',
+        visibility: 'private',
         team_id: null,
         sport_types: [],
         amenities: [],
@@ -223,6 +224,7 @@ export function useSportMapWorkspace(props) {
     }
 
     const isValidMapCoordinate = (point) => {
+        if ([point?.latitude, point?.longitude].some(value => value == null || String(value).trim() === '')) return false
         const latitude = Number(point?.latitude)
         const longitude = Number(point?.longitude)
 
@@ -254,10 +256,9 @@ export function useSportMapWorkspace(props) {
     })
 
     const draftPlacePoint = computed(() => {
+        if (!isValidMapCoordinate(placeForm)) return null
         const latitude = Number(placeForm.latitude)
         const longitude = Number(placeForm.longitude)
-
-        if (!isValidMapCoordinate({ latitude, longitude })) return null
 
         return {
             latitude,
@@ -434,7 +435,7 @@ export function useSportMapWorkspace(props) {
         }
     })
     const routePolyline = computed(() => polylinePoints(routeLinePoints.value))
-    const trackPolyline = computed(() => polylinePoints(visibleTrackPoints.value))
+    const trackPolylines = computed(() => trackSegments(visibleTrackPoints.value).map(segment => polylinePoints(segment)))
     const routePlaybackPath = computed(() => routeLinePoints.value.filter(isValidMapCoordinate))
     const routePlaybackTotalDistance = computed(() => distanceMeters(routePlaybackPath.value))
     const activeRouteSportType = computed(() => {
@@ -1212,7 +1213,7 @@ export function useSportMapWorkspace(props) {
                 placeForm.reset()
                 placeForm.type = 'football_pitch'
                 placeForm.country_code = 'DE'
-                placeForm.visibility = 'public'
+                placeForm.visibility = 'private'
                 placeSportTypesText.value = ''
                 placeAmenitiesText.value = ''
                 placeSurfacesText.value = ''
@@ -1706,6 +1707,7 @@ export function useSportMapWorkspace(props) {
         trackingError,
         trackingFullscreen,
         trackingLastAccuracyLabel,
+        trackingGap,
         trackingLiveStatusLabel,
         trackingMobileMetrics,
         trackingPoints,
@@ -1753,7 +1755,7 @@ export function useSportMapWorkspace(props) {
         mapBoundsPoints,
         bounds,
         routePolyline,
-        trackPolyline,
+        trackPolylines,
         routePlaybackPath,
         routePlaybackTotalDistance,
         activeRouteSportType,

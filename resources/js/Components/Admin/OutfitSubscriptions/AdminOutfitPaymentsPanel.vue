@@ -5,6 +5,7 @@ const { t } = useI18n()
 
 defineProps({
     subscriptions: { type: Array, default: () => [] },
+    total: { type: Number, default: null },
     paymentModal: { type: Object, required: true },
     shippingAddressModal: { type: Object, required: true },
     cancelSubscriptionModal: { type: Object, required: true },
@@ -47,7 +48,7 @@ defineProps({
                     </p>
                 </div>
                 <span class="rounded-full bg-inputBg px-3 py-1 text-sm font-semibold text-secondary">
-                    {{ subscriptions.length }} letzte Einträge
+                    {{ t('Gesamt') }} · {{ total ?? subscriptions.length }}
                 </span>
             </div>
 

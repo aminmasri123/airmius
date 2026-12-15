@@ -63,7 +63,9 @@ class _SportMapCenterScreenState extends State<SportMapCenterScreen> {
   }
 
   void _reload() {
-    setState(() => _bundleFuture = _loadBundle());
+    setState(() {
+      _bundleFuture = _loadBundle();
+    });
   }
 
   @override
@@ -1027,7 +1029,6 @@ class _RouteEditorPageState extends State<_RouteEditorPage> {
     _surface = TextEditingController(text: _smText(route['surface']));
     _sportType = _smText(route['sport_type'], fallback: 'running');
     _visibility = _smText(route['visibility'], fallback: 'private');
-    if (_visibility == 'team') _visibility = 'private';
     _difficulty = _smText(route['difficulty'], fallback: 'moderate');
   }
 
@@ -1097,7 +1098,11 @@ class _RouteEditorPageState extends State<_RouteEditorPage> {
                     child: _SmDropdown(
                       value: _visibility,
                       label: t('sportMap.visibilityLabel'),
-                      values: const ['private', 'public'],
+                      values: [
+                        'private',
+                        'public',
+                        if (widget.route?['visibility'] == 'team') 'team',
+                      ],
                       prefix: 'sportMap.visibility',
                       onChanged: (value) => setState(() => _visibility = value),
                     ),
@@ -1184,12 +1189,24 @@ class _RouteEditorPageState extends State<_RouteEditorPage> {
       return;
     }
     final existingWaypoints = _smMaps(widget.route?['waypoints']);
+    final start = _smMap(widget.route?['start']);
+    final end = _smMap(widget.route?['end']);
+    final changedPoints =
+        widget.route == null ||
+        _startName.text.trim() != _smText(start['name']) ||
+        _endName.text.trim() != _smText(end['name']) ||
+        startLat != _smDoubleOrNull(_smInput(start['latitude'])) ||
+        startLng != _smDoubleOrNull(_smInput(start['longitude'])) ||
+        endLat != _smDoubleOrNull(_smInput(end['latitude'])) ||
+        endLng != _smDoubleOrNull(_smInput(end['longitude']));
     final startPoint = <String, dynamic>{
+      if (existingWaypoints.isNotEmpty) ...existingWaypoints.first,
       'name': _smNullable(_startName.text),
       'latitude': startLat,
       'longitude': startLng,
     };
     final endPoint = <String, dynamic>{
+      if (existingWaypoints.isNotEmpty) ...existingWaypoints.last,
       'name': _smNullable(_endName.text),
       'latitude': endLat,
       'longitude': endLng,
@@ -1209,7 +1226,7 @@ class _RouteEditorPageState extends State<_RouteEditorPage> {
       'status': _smText(widget.route?['status'], fallback: 'planned'),
       'difficulty': _difficulty,
       'surface': _smNullable(_surface.text),
-      'waypoints': waypoints,
+      if (changedPoints) 'waypoints': waypoints,
     });
   }
 }
@@ -1610,8 +1627,7 @@ class _PlaceEditorPageState extends State<_PlaceEditorPage> {
       ),
     );
     _type = _smText(place['type'], fallback: 'other');
-    _visibility = _smText(place['visibility'], fallback: 'public');
-    if (_visibility == 'team') _visibility = 'private';
+    _visibility = _smText(place['visibility'], fallback: 'private');
   }
 
   @override
@@ -1717,7 +1733,11 @@ class _PlaceEditorPageState extends State<_PlaceEditorPage> {
               _SmDropdown(
                 value: _visibility,
                 label: t('sportMap.visibilityLabel'),
-                values: const ['private', 'public'],
+                values: [
+                  'private',
+                  'public',
+                  if (widget.place?['visibility'] == 'team') 'team',
+                ],
                 prefix: 'sportMap.visibility',
                 onChanged: (value) => setState(() => _visibility = value),
               ),
@@ -1819,6 +1839,7 @@ class _SmDropdown extends StatelessWidget {
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
       initialValue: value,
+      isExpanded: true,
       decoration: InputDecoration(labelText: label),
       items: values
           .map(

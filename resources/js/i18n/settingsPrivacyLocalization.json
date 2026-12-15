@@ -1,6 +1,41 @@
 {
   "de": {
+    "invoiceLink": {
+      "unavailable": "Diese Rechnung ist für dieses Konto nicht verfügbar.",
+      "recent": "Die Übersicht zeigt die letzten 30 Rechnungen je Art. Beim Öffnen einer älteren Rechnung bleiben die Summen gleich.",
+      "contact": "Verein schreiben",
+      "prompt": "Verein schreiben oder Fehler melden",
+      "invoice": "Rechnung",
+      "message": "Nachricht",
+      "send": "Nachricht senden",
+      "sent": "Nachricht an den Verein gesendet.",
+      "failed": "Nachricht konnte nicht gesendet werden."
+    },
+    "design": {
+      "save_failed": "Design konnte nicht gespeichert werden. Bitte erneut versuchen."
+    },
+    "footer_navigation": {
+      "title": "Mobiles Footer-Menü",
+      "description": "Wähle drei bis fünf Ziele für die App und das mobile Web. Du kannst die Reihenfolge mit den Pfeilen ändern.",
+      "move_up": "Nach oben",
+      "move_down": "Nach unten",
+      "remove": "Entfernen",
+      "save": "Footer-Menü speichern",
+      "saving": "Speichert …",
+      "saved": "Footer-Menü gespeichert.",
+      "save_failed": "Speichern fehlgeschlagen. Bitte erneut versuchen."
+    },
     "privacy": {
+      "withdraw_button": "Alle Einwilligungen widerrufen",
+      "withdraw_confirm": "Werbepersonalisierung, Werbemessung und Produktanalyse deaktivieren und alle Profilfreigaben im Recruiting widerrufen? Erforderliche Konto- und Sicherheitsverarbeitung bleibt aktiv.",
+      "withdraw_success": "Einwilligungen widerrufen.",
+      "withdraw_failed": "Widerruf fehlgeschlagen. Bitte erneut versuchen.",
+      "rights_description": "Hier kannst du deine Daten exportieren, berichtigen oder löschen und Einwilligungen widerrufen.",
+      "rights_title": "Datenschutzrechte",
+      "export_button": "Daten exportieren",
+      "include_nutrition": "Ernährungstagebuch einbeziehen",
+      "include_nutrition_hint": "Die Datei enthält dann auch deine persönlichen Mahlzeiten, Getränke und Notizen. Diese Auswahl gilt nur für den nächsten Download.",
+      "erase_data_button": "Daten löschen, Konto behalten",
       "title": "Privatsphäre",
       "description": "Lege fest, wer dein Profil sehen, dich direkt kontaktieren oder dir Freundschaftsanfragen senden darf.",
       "profile_visibility": "Profil-Sichtbarkeit",
@@ -27,7 +62,42 @@
     }
   },
   "en": {
+    "invoiceLink": {
+      "unavailable": "This invoice is unavailable for this account.",
+      "recent": "The summary covers the latest 30 invoices of each type. It stays the same when you open an earlier invoice.",
+      "contact": "Contact club",
+      "prompt": "Contact club or report an error",
+      "invoice": "Invoice",
+      "message": "Message",
+      "send": "Send message",
+      "sent": "Message sent to the club.",
+      "failed": "The message could not be sent."
+    },
+    "design": {
+      "save_failed": "Could not save the theme. Please try again."
+    },
+    "footer_navigation": {
+      "title": "Mobile navigation",
+      "description": "Choose three to five destinations for the app and mobile web. Use the arrows to change the order.",
+      "move_up": "Move up",
+      "move_down": "Move down",
+      "remove": "Remove",
+      "save": "Save navigation",
+      "saving": "Saving …",
+      "saved": "Navigation saved.",
+      "save_failed": "Could not save. Please try again."
+    },
     "privacy": {
+      "withdraw_button": "Withdraw all consents",
+      "withdraw_confirm": "Disable ad personalization, ad measurement and product analytics and revoke all recruiting profile shares? Required account and security processing stays active.",
+      "withdraw_success": "Consents withdrawn.",
+      "withdraw_failed": "Withdrawal failed. Please try again.",
+      "rights_description": "Export, correct or delete your data and withdraw consent here.",
+      "rights_title": "Privacy rights",
+      "export_button": "Export data",
+      "include_nutrition": "Include nutrition diary",
+      "include_nutrition_hint": "The file will also include your personal meals, drinks and notes. This choice applies only to the next download.",
+      "erase_data_button": "Delete data and keep account",
       "title": "Privacy",
       "description": "Choose who can see your profile, contact you directly or send you friend requests.",
       "profile_visibility": "Profile visibility",
@@ -54,7 +124,42 @@
     }
   },
   "fr": {
+    "invoiceLink": {
+      "unavailable": "Cette facture est indisponible pour ce compte.",
+      "recent": "Le récapitulatif porte sur les 30 dernières factures de chaque type. Ouvrir une facture antérieure ne modifie pas les totaux.",
+      "contact": "Contacter le club",
+      "prompt": "Contacter le club ou signaler une erreur",
+      "invoice": "Facture",
+      "message": "Message",
+      "send": "Envoyer le message",
+      "sent": "Message envoyé au club.",
+      "failed": "Impossible d’envoyer le message."
+    },
+    "design": {
+      "save_failed": "Impossible d’enregistrer le thème. Réessaie."
+    },
+    "footer_navigation": {
+      "title": "Navigation mobile",
+      "description": "Choisis trois à cinq destinations pour l’application et le site mobile. Modifie leur ordre avec les flèches.",
+      "move_up": "Monter",
+      "move_down": "Descendre",
+      "remove": "Retirer",
+      "save": "Enregistrer le menu",
+      "saving": "Enregistrement…",
+      "saved": "Menu enregistré.",
+      "save_failed": "Échec de l’enregistrement. Réessaie."
+    },
     "privacy": {
+      "withdraw_button": "Retirer tous les consentements",
+      "withdraw_confirm": "Désactiver la personnalisation et la mesure publicitaires et l’analyse du produit et révoquer tous les partages de profil pour le recrutement ? Les traitements nécessaires au compte et à la sécurité restent actifs.",
+      "withdraw_success": "Consentements retirés.",
+      "withdraw_failed": "Échec du retrait. Veuillez réessayer.",
+      "rights_description": "Vous pouvez exporter, rectifier ou supprimer vos données et retirer vos consentements.",
+      "rights_title": "Droits de confidentialité",
+      "export_button": "Exporter les données",
+      "include_nutrition": "Inclure le journal alimentaire",
+      "include_nutrition_hint": "Le fichier contiendra aussi tes repas, tes boissons et tes notes personnelles. Ce choix vaut uniquement pour le prochain téléchargement.",
+      "erase_data_button": "Supprimer les données et garder le compte",
       "title": "Confidentialité",
       "description": "Définis qui peut voir ton profil, te contacter directement ou t'envoyer des demandes d'ami.",
       "profile_visibility": "Visibilité du profil",
@@ -81,7 +186,42 @@
     }
   },
   "ar": {
+    "invoiceLink": {
+      "unavailable": "هذه الفاتورة غير متاحة لهذا الحساب.",
+      "recent": "يشمل الملخص آخر 30 فاتورة من كل نوع. لا تتغير المجاميع عند فتح فاتورة أقدم.",
+      "contact": "مراسلة النادي",
+      "prompt": "مراسلة النادي أو الإبلاغ عن خطأ",
+      "invoice": "الفاتورة",
+      "message": "الرسالة",
+      "send": "إرسال الرسالة",
+      "sent": "أُرسلت الرسالة إلى النادي.",
+      "failed": "تعذّر إرسال الرسالة."
+    },
+    "design": {
+      "save_failed": "تعذّر حفظ المظهر. حاول مرة أخرى."
+    },
+    "footer_navigation": {
+      "title": "التنقل على الهاتف",
+      "description": "اختر من ثلاث إلى خمس وجهات للتطبيق والموقع على الهاتف. استخدم الأسهم لتغيير الترتيب.",
+      "move_up": "تحريك لأعلى",
+      "move_down": "تحريك لأسفل",
+      "remove": "إزالة",
+      "save": "حفظ القائمة",
+      "saving": "جارٍ الحفظ…",
+      "saved": "تم حفظ القائمة.",
+      "save_failed": "تعذّر الحفظ. حاول مرة أخرى."
+    },
     "privacy": {
+      "withdraw_button": "سحب جميع الموافقات",
+      "withdraw_confirm": "هل تريد تعطيل تخصيص الإعلانات وقياس أدائها وتحليل استخدام المنتج وإلغاء جميع أذونات مشاركة الملف الشخصي للتوظيف؟ تستمر المعالجة الضرورية للحساب والأمان.",
+      "withdraw_success": "تم سحب الموافقات.",
+      "withdraw_failed": "تعذّر سحب الموافقات. حاول مرة أخرى.",
+      "rights_description": "يمكنك هنا تصدير بياناتك أو تصحيحها أو حذفها وسحب موافقاتك.",
+      "rights_title": "حقوق الخصوصية",
+      "export_button": "تصدير البيانات",
+      "include_nutrition": "تضمين يوميات التغذية",
+      "include_nutrition_hint": "سيتضمن الملف أيضًا وجباتك ومشروباتك وملاحظاتك الشخصية. ينطبق هذا الاختيار على التنزيل التالي فقط.",
+      "erase_data_button": "حذف البيانات والاحتفاظ بالحساب",
       "title": "الخصوصية",
       "description": "حدد من يمكنه رؤية ملفك الشخصي أو مراسلتك مباشرة أو إرسال طلبات صداقة.",
       "profile_visibility": "ظهور الملف الشخصي",

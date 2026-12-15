@@ -42,7 +42,7 @@ class TrainerApplicationStatusUpdated extends Notification implements ShouldQueu
         $approved = $this->decision === UserRoleApplication::STATUS_APPROVED;
         $actionUrl = $approved
             ? route('auth.trainer-cockpit.index')
-            : route('auth.settings', ['tab' => 'roles']);
+            : route('auth.trainer-applications.create');
         $mail = LocalizedMail::for($notifiable);
 
         $message = (new MailMessage)
@@ -52,9 +52,7 @@ class TrainerApplicationStatusUpdated extends Notification implements ShouldQueu
         if ($approved) {
             $message->line($mail->text('trainer.approved_body'));
         } else {
-            $message
-                ->line($mail->text('trainer.rejected_body'))
-                ->line($mail->text('trainer.disabled_body'));
+            $message->line($mail->text('trainer.rejected_body'));
         }
 
         if ($this->reviewNotes) {

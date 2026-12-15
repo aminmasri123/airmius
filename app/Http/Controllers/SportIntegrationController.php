@@ -6,6 +6,7 @@ use App\Models\ConnectedSportAccount;
 use App\Models\ConnectedSportActivity;
 use App\Services\SportIntegrationSyncService;
 use App\Support\SportIntegrationProviderRegistry;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -44,45 +45,24 @@ class SportIntegrationController extends Controller
                 : __('sport_integrations.flash.requested', ['provider' => $definition['label']]));
         }
 
-        $state = Str::random(40);
-        $validSince = now()->subMinutes(15)->timestamp;
-        $states = array_filter(
-            $request->session()->get('sport_oauth_states', []),
-            fn ($timestamp) => (int) $timestamp >= $validSince,
-        );
-        $states[$state] = now()->timestamp;
-
-        if (count($states) > 5) {
-            $states = array_slice($states, -5, null, true);
-        }
-
-        $request->session()->put('sport_oauth_provider', $provider);
-        $request->session()->put('sport_oauth_state', $state);
-        $request->session()->put('sport_oauth_states', $states);
-        Cache::put('sport_oauth_state:'.$state, [
-            'user_id' => $request->user()->id,
-            'provider' => $provider,
-        ], now()->addMinutes(15));
-
         if (! $this->clientId($provider) || ! $this->clientSecret($provider)) {
             return back()->with('error', __('sport_integrations.flash.not_configured', ['provider' => $definition['label']]));
         }
 
-        $targetUrl = $this->authorizeUrl($provider, $definition, $state);
+        $state = Str::random(40);
+        $states = array_filter(
+            $request->session()->get('sport_oauth_states', []),
+            fn ($entry) => is_array($entry) && ($entry['issued_at'] ?? 0) > now()->subMinutes(15)->timestamp,
+        );
+        $states[$state] = [
+            'user_id' => $request->user()->id,
+            'provider' => $provider,
+            'issued_at' => now()->timestamp,
+        ];
+        $request->session()->put('sport_oauth_states', array_slice($states, -5, null, true));
+        Cache::put('sport_oauth_state:'.$state, $states[$state], now()->addMinutes(15));
 
-        if ($request->boolean('debug')) {
-            parse_str(parse_url($targetUrl, PHP_URL_QUERY) ?: '', $query);
-
-            return response()->json([
-                'provider' => $provider,
-                'client_id' => $query['client_id'] ?? null,
-                'redirect_uri' => $query['redirect_uri'] ?? null,
-                'scope' => $query['scope'] ?? null,
-                'target_url' => $targetUrl,
-            ]);
-        }
-
-        return redirect()->away($targetUrl);
+        return redirect()->away($this->authorizeUrl($provider, $definition, $state));
     }
 
     public function callback(Request $request, string $provider)
@@ -91,73 +71,57 @@ class SportIntegrationController extends Controller
         $definition = $this->definition($provider);
         abort_unless($definition['status'] === 'live_oauth', 404);
 
-        abort_if($request->query('error'), 400, (string) $request->query('error'));
-
-        $state = (string) $request->query('state');
+        $state = $request->query('state');
+        $state = is_string($state) && preg_match('/^[a-zA-Z0-9]{40}$/D', $state) ? $state : '';
         $states = $request->session()->get('sport_oauth_states', []);
-        $legacyState = (string) $request->session()->get('sport_oauth_state', '');
-        $cachedState = Cache::pull('sport_oauth_state:'.$state);
-        $cachedStateIsValid = is_array($cachedState)
-            && (int) ($cachedState['user_id'] ?? 0) === (int) $request->user()->id
-            && ($cachedState['provider'] ?? null) === $provider;
-        $stateIsValid = $state !== ''
-            && (array_key_exists($state, $states) || hash_equals($legacyState, $state) || $cachedStateIsValid);
-
-        if (! $stateIsValid) {
-            Log::warning('Sport OAuth state mismatch.', [
-                'provider' => $provider,
-                'user_id' => $request->user()?->id,
-                'has_state' => $state !== '',
-                'session_states' => array_keys($states),
-                'legacy_state_present' => $legacyState !== '',
-                'cached_state_present' => is_array($cachedState),
-            ]);
-
-            return redirect()
-                ->route('auth.settings')
-                ->with('error', __('sport_integrations.flash.expired', ['provider' => $definition['label']]));
-        }
-
+        $cached = $state !== '' ? Cache::pull('sport_oauth_state:'.$state) : null;
+        $entry = $states[$state] ?? $cached;
         unset($states[$state]);
         $request->session()->put('sport_oauth_states', $states);
+        $settings = redirect()->route('auth.settings', ['tab' => 'integrations']);
+        if (! is_array($entry) || ($entry['user_id'] ?? null) !== $request->user()->id
+            || ($entry['provider'] ?? null) !== $provider
+            || ($entry['issued_at'] ?? 0) <= now()->subMinutes(15)->timestamp) {
+            Log::warning('Sport OAuth state invalid.', ['provider' => $provider]);
 
-        if (hash_equals($legacyState, $state)) {
-            $request->session()->forget('sport_oauth_state');
+            return $settings->with('error', __('sport_integrations.flash.expired', ['provider' => $definition['label']]));
         }
 
-        $tokenResponse = Http::asForm()->post($this->tokenUrl($provider), $this->tokenPayload($provider, (string) $request->query('code')));
-
-        if ($tokenResponse->failed()) {
-            Log::warning('Sport OAuth token exchange failed.', [
-                'provider' => $provider,
-                'status' => $tokenResponse->status(),
-                'body' => Str::limit($tokenResponse->body(), 1000),
-                'redirect_uri' => $this->redirectUrl($provider),
-                'user_id' => $request->user()?->id,
-            ]);
-
-            $googleError = $tokenResponse->json('error_description')
-                ?: $tokenResponse->json('error')
-                ?: __('sport_integrations.errors.unknown_provider');
-
-            return redirect()
-                ->route('auth.settings')
-                ->with('error', __('sport_integrations.flash.token_exchange_failed', [
-                    'provider' => $definition['label'],
-                    'error' => $googleError,
-                ]));
+        $code = $request->query('code');
+        $failure = __('sport_integrations.flash.token_exchange_failed', ['provider' => $definition['label']]);
+        if ($request->has('error') || ! is_string($code) || trim($code) === '') {
+            return $settings->with('error', $failure);
         }
 
-        $token = $tokenResponse->json();
-        $profile = $this->profileFromToken($provider, $token);
+        try {
+            $tokenResponse = Http::connectTimeout(3)->timeout(10)->withoutRedirecting()->asForm()
+                ->post($this->tokenUrl($provider), $this->tokenPayload($provider, $code));
+            $token = $tokenResponse->json();
+            if (! $tokenResponse->successful() || ! is_array($token)
+                || ! is_string($token['access_token'] ?? null) || trim($token['access_token']) === '') {
+                Log::warning('Sport OAuth token exchange failed.', [
+                    'provider' => $provider, 'status' => $tokenResponse->status(),
+                ]);
+
+                return $settings->with('error', $failure);
+            }
+            $profile = $this->profileFromToken($provider, $token);
+        } catch (ConnectionException) {
+            return $settings->with('error', $failure);
+        }
+
+        $profileId = $profile['id'] ?? $profile['sub'] ?? $profile['email'] ?? null;
+        if (! is_scalar($profileId) || trim((string) $profileId) === '') {
+            return $settings->with('error', $failure);
+        }
 
         ConnectedSportAccount::updateOrCreate(
             ['user_id' => $request->user()->id, 'provider' => $provider],
             [
-                'provider_user_id' => $profile['id'] ?? $profile['sub'] ?? $profile['email'] ?? null,
+                'provider_user_id' => (string) $profileId,
                 'display_name' => $definition['label'],
                 'status' => 'connected',
-                'scopes' => isset($token['scope']) ? explode(' ', $token['scope']) : $definition['scopes'],
+                'scopes' => is_string($token['scope'] ?? null) ? explode(' ', $token['scope']) : $definition['scopes'],
                 'access_token' => $token['access_token'] ?? null,
                 'refresh_token' => $token['refresh_token'] ?? null,
                 'token_expires_at' => $this->tokenExpiresAt($provider, $token),
@@ -165,7 +129,7 @@ class SportIntegrationController extends Controller
             ],
         );
 
-        return redirect()->route('auth.settings')->with('success', __('sport_integrations.flash.connected', ['provider' => $definition['label']]));
+        return $settings->with('success', __('sport_integrations.flash.connected', ['provider' => $definition['label']]));
     }
 
     public function sync(Request $request, ConnectedSportAccount $account, SportIntegrationSyncService $syncService)
@@ -408,17 +372,13 @@ class SportIntegrationController extends Controller
     private function profileFromToken(string $provider, array $token): array
     {
         if ($provider === 'strava') {
-            $athlete = $token['athlete'] ?? [];
-
-            return [
-                'id' => isset($athlete['id']) ? (string) $athlete['id'] : null,
-                'name' => trim(($athlete['firstname'] ?? '').' '.($athlete['lastname'] ?? '')),
-            ];
+            return is_array($token['athlete'] ?? null) ? $token['athlete'] : [];
         }
 
-        $profileResponse = Http::withToken($token['access_token'] ?? '')->get('https://www.googleapis.com/oauth2/v3/userinfo');
+        $profileResponse = Http::connectTimeout(3)->timeout(10)->withoutRedirecting()
+            ->withToken($token['access_token'])->get('https://www.googleapis.com/oauth2/v3/userinfo');
 
-        return $profileResponse->successful() ? $profileResponse->json() : [];
+        return $profileResponse->successful() && is_array($profileResponse->json()) ? $profileResponse->json() : [];
     }
 
     private function tokenExpiresAt(string $provider, array $token)

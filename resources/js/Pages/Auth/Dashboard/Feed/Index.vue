@@ -1,7 +1,9 @@
 ﻿<script setup>
+import ReportReasonOptions from '@/Components/ReportReasonOptions.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import FeedComments from '@/Components/Auth/Feed/FeedComments.vue'
 import FeedComposer from '@/Components/Auth/Feed/FeedComposer.vue'
+import { postCount } from '@/Components/Auth/Feed/postCount.mjs'
 import FeedStories from '@/Components/Auth/Feed/FeedStories.vue'
 import AdSlot from '@/Components/Ads/AdSlot.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
@@ -63,17 +65,6 @@ const feedTabs = [
 ]
 const activeFeedFilterLabel = computed(() => feedTabs.find((tab) => tab.key === activeFeedFilter.value)?.label || 'Alle')
 const dailySteps = computed(() => (props.dailyFlow?.steps || []).slice(0, 3))
-const reportReasons = [
-    { value: 'insult', label: 'Beleidigung' },
-    { value: 'bullying', label: 'Mobbing' },
-    { value: 'hate', label: 'Hassrede' },
-    { value: 'sexual', label: 'Sexueller Inhalt' },
-    { value: 'violence', label: 'Gewalt' },
-    { value: 'threat', label: 'Drohung' },
-    { value: 'image_rights', label: 'Bild ohne Zustimmung' },
-    { value: 'spam', label: 'Spam' },
-    { value: 'other', label: 'Sonstiges' },
-]
 
 const initials = (name) => (name || '?').split(' ').slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase()
 const localeCode = computed(() => ({ ar: 'ar-EG', fr: 'fr-FR', en: 'en-US', de: 'de-DE' })[locale.value] || 'de-DE')
@@ -138,6 +129,14 @@ const editFormFor = (post) => {
     return editForms[post.id]
 }
 
+const toggleEdit = (post) => {
+    const form = editFormFor(post)
+    if (form.processing) return
+    const open = !form.editing
+    delete editForms[post.id]
+    if (open) editFormFor(post).editing = true
+}
+
 const updatePost = (post) => {
     const form = editFormFor(post)
     form.post(route('auth.posts.update', post.id), {
@@ -193,33 +192,14 @@ const submitReport = () => {
     })
 }
 
-const toggleLike = (post) => {
-    const wasLiked = post.liked_by_me
-    post.liked_by_me = !wasLiked
-    post.likes_count += post.liked_by_me ? 1 : -1
-
-    router.post(route('auth.posts.like', post.id), {}, {
+const pendingReactions = reactive(new Set())
+const toggleReaction = (post, type) => {
+    if (pendingReactions.has(post.id)) return
+    pendingReactions.add(post.id)
+    router.post(route('auth.posts.' + type, post.id), {}, {
         preserveScroll: true,
         only: ['posts', 'notificationCenter', 'auth'],
-        onError: () => {
-            post.liked_by_me = wasLiked
-            post.likes_count += wasLiked ? 1 : -1
-        },
-    })
-}
-
-const toggleHelpful = (post) => {
-    const wasHelpful = post.helpful_by_me
-    post.helpful_by_me = !wasHelpful
-    post.helpfuls_count += post.helpful_by_me ? 1 : -1
-
-    router.post(route('auth.posts.helpful', post.id), {}, {
-        preserveScroll: true,
-        only: ['posts', 'notificationCenter', 'auth'],
-        onError: () => {
-            post.helpful_by_me = wasHelpful
-            post.helpfuls_count += wasHelpful ? 1 : -1
-        },
+        onFinish: () => pendingReactions.delete(post.id),
     })
 }
 
@@ -398,9 +378,8 @@ const visitPage = (url) => url && router.visit(url, {
                                     {{ post.club.name }}
                                 </Link>
 
-                                <span v-else>Public</span>
-
-                                · {{ visibilityLabel(post.visibility) }} · {{ formatDate(post.created_at) }}
+                                <span v-if="post.team || post.club"> · </span>
+                                {{ visibilityLabel(post.visibility) }} · {{ formatDate(post.created_at) }}
                                 <span v-if="post.was_edited" :title="formatDate(post.updated_at)"> · {{ t('Bearbeitet') }}</span>
                             </p>
                         </div>
@@ -423,7 +402,8 @@ const visitPage = (url) => url && router.visit(url, {
                             class="rounded p-2 text-secondary hover:bg-muted hover:text-primary"
                             :title="t('Beitrag bearbeiten')"
                             :aria-label="t('Beitrag bearbeiten')"
-                            @click="editFormFor(post).editing = !editFormFor(post).editing"
+                            :disabled="editFormFor(post).processing"
+                            @click="toggleEdit(post)"
                         >
                             <i class="las la-edit" aria-hidden="true"></i>
                         </button>
@@ -625,7 +605,7 @@ const visitPage = (url) => url && router.visit(url, {
                         <button
                             type="button"
                             class="w-full rounded-lg border border-border px-4 py-3 text-sm text-primary sm:w-auto"
-                            @click="editFormFor(post).editing = false"
+                            @click="toggleEdit(post)"
                         >
                             Abbrechen
                         </button>
@@ -685,7 +665,7 @@ const visitPage = (url) => url && router.visit(url, {
                         height="900"
                         loading="lazy"
                         decoding="async"
-                        class="mt-4 max-h-[70vh] w-full rounded-xl border border-border object-cover"
+                        class="mt-4 max-h-[70vh] w-full rounded-xl border border-border object-contain"
                     />
 
                     <div v-if="post.attachments?.length" class="mt-4 space-y-3">
@@ -696,8 +676,10 @@ const visitPage = (url) => url && router.visit(url, {
                             <video
                                 v-if="attachment.file && isVideoMime(attachment.file.type)"
                                 :src="storageUrl(attachment.file.path)"
+                                :aria-label="fileName(attachment.file)"
                                 :poster="attachment.file.thumbnail_url || (attachment.file.thumbnail_path ? storageUrl(attachment.file.thumbnail_path) : null)"
                                 controls
+                                playsinline
                                 preload="metadata"
                                 class="max-h-[70vh] w-full rounded-xl border border-border bg-black"
                             ></video>
@@ -710,7 +692,7 @@ const visitPage = (url) => url && router.visit(url, {
                                 height="900"
                                 loading="lazy"
                                 decoding="async"
-                                class="max-h-[70vh] w-full rounded-xl border border-border object-cover"
+                                class="max-h-[70vh] w-full rounded-xl border border-border object-contain"
                             />
 
                             <a
@@ -735,8 +717,8 @@ const visitPage = (url) => url && router.visit(url, {
                 </div>
 
                 <div class="flex flex-col gap-1 border-y border-border px-4 py-2 text-xs text-secondary sm:flex-row sm:items-center sm:justify-between sm:text-sm">
-                    <span>{{ post.likes_count }} {{ tx('Likes', 'Likes') }}</span>
-                    <span>{{ post.helpfuls_count }} {{ tx('hilfreich', 'hilfreich') }} · {{ post.comments_count }} {{ tx('Kommentare', 'Kommentare') }}</span>
+                    <span>{{ postCount(locale, 'likes', post.likes_count) }}</span>
+                    <span>{{ postCount(locale, 'helpful', post.helpfuls_count) }} · {{ postCount(locale, 'comments', post.comments_count) }}</span>
                 </div>
 
                 <div class="grid grid-cols-3 border-b border-border text-xs sm:text-sm">
@@ -744,19 +726,23 @@ const visitPage = (url) => url && router.visit(url, {
                         type="button"
                         class="flex flex-col items-center justify-center gap-1 px-2 py-3 font-medium hover:bg-muted sm:flex-row sm:gap-2 sm:px-4"
                         :class="post.liked_by_me ? 'text-readable-red' : 'text-primary'"
-                        @click="toggleLike(post)"
+                        :aria-pressed="Boolean(post.liked_by_me)"
+                        :disabled="pendingReactions.has(post.id)"
+                        @click="toggleReaction(post, 'like')"
                     >
-                        <i :class="post.liked_by_me ? 'las la-heart' : 'lar la-heart'"></i>
+                        <i aria-hidden="true" :class="post.liked_by_me ? 'las la-heart' : 'lar la-heart'"></i>
                         Like
                     </button>
 
                     <button
                         type="button"
                         class="flex flex-col items-center justify-center gap-1 px-2 py-3 font-medium hover:bg-muted sm:flex-row sm:gap-2 sm:px-4"
-                        :class="post.helpful_by_me ? 'text-readable-emerald' : 'text-primary'"
-                        @click="toggleHelpful(post)"
+                        :class="post.helpful_by_me ? 'bg-muted text-readable-emerald ring-2 ring-inset ring-current' : 'text-primary'"
+                        :aria-pressed="Boolean(post.helpful_by_me)"
+                        :disabled="pendingReactions.has(post.id)"
+                        @click="toggleReaction(post, 'helpful')"
                     >
-                        <i :class="post.helpful_by_me ? 'las la-check-circle' : 'lar la-check-circle'"></i>
+                        <i aria-hidden="true" :class="post.helpful_by_me ? 'las la-check-double' : 'lar la-check-circle'"></i>
                         {{ tx('Hilfreich', 'Hilfreich') }}
                     </button>
 
@@ -939,9 +925,7 @@ const visitPage = (url) => url && router.visit(url, {
                     <div>
                         <label class="text-sm font-semibold text-primary">Grund</label>
                         <select v-model="reportForm.reason" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                            <option v-for="reason in reportReasons" :key="reason.value" :value="reason.value">
-                                {{ reason.label }}
-                            </option>
+                            <ReportReasonOptions />
                         </select>
                         <p v-if="reportForm.errors.reason" class="mt-1 text-sm text-readable-red">{{ reportForm.errors.reason }}</p>
                     </div>

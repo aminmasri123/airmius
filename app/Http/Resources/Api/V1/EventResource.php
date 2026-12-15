@@ -13,13 +13,18 @@ class EventResource extends JsonResource
     public function toArray(Request $request): array
     {
         $fileContext = $this->resource->getAttribute('event_file_context');
+        $viewer = $request->user();
+        $ownResponse = $viewer && $this->resource->relationLoaded('participants')
+            ? $this->participants->firstWhere('id', $viewer->id)?->pivot
+            : null;
+        $managesAttendance = $viewer && EventAttendance::canManage($viewer, $this->resource);
 
         return [
             'id' => $this->id,
             'club_id' => $this->club_id ?? $this->team?->club_id,
             'team_id' => $this->team_id,
             'user_id' => $this->user_id,
-            'conversation_id' => $this->conversation_id,
+            'conversation_id' => $this->visible_chat_id,
             'sport_route_id' => $this->sport_route_id,
             'training_session_id' => $this->training_session_id,
             'training_session_snapshot' => $this->training_session_snapshot,
@@ -92,9 +97,12 @@ class EventResource extends JsonResource
                 ->map(fn ($participant) => [
                     'id' => $participant->id,
                     'name' => $participant->name,
-                    'email' => $participant->email,
+                    ...($participant->is($viewer) ? ['email' => $participant->email] : []),
                     'profile_photo_url' => $participant->profile_photo_url,
-                    'pivot' => [
+                    // Keep the shared roster separate from personal registration details.
+                    'pivot' => ! $managesAttendance && ! $participant->is($viewer) ? [
+                        'status' => $participant->pivot?->status,
+                    ] : [
                         'status' => $participant->pivot?->status,
                         'lifecycle_status' => $participant->pivot?->lifecycle_status,
                         'payment_id' => $participant->pivot?->payment_id,
@@ -133,8 +141,9 @@ class EventResource extends JsonResource
             'comments_count' => $this->whenCounted('comments'),
             'files_count' => $this->when(is_array($fileContext), (int) ($fileContext['count'] ?? 0)),
             'file_context' => $this->when(is_array($fileContext), $fileContext),
-            'my_participation_status' => $this->my_participation_status,
-            'can_join' => (bool) ($request->user()?->can('join', $this->resource) ?? false),
+            'my_participation_status' => $this->status === 'cancelled' ? null : $this->my_participation_status,
+            'can_join' => ! $ownResponse?->cancelled_at && ! $this->participant_response_deadline_at?->isPast()
+                && (bool) ($viewer?->can('join', $this->resource) ?? false),
             'can_update' => (bool) ($request->user()?->can('update', $this->resource) ?? false),
             'can_manage_metadata' => (bool) ($request->user()
                 && ($this->club ?? $this->team?->club)
@@ -144,10 +153,8 @@ class EventResource extends JsonResource
                     ClubPermissions::METADATA_EDIT
                 )),
             'can_delete' => (bool) ($request->user()?->can('delete', $this->resource) ?? false),
-            'can_cancel' => (bool) ($request->user()?->can('cancel', $this->resource) ?? false),
-            'can_manage_attendance' => (bool) ($request->user()
-                ? EventAttendance::canManage($request->user(), $this->resource)
-                : false),
+            'can_cancel' => $this->status !== 'cancelled' && (bool) ($request->user()?->can('cancel', $this->resource) ?? false),
+            'can_manage_attendance' => $this->status !== 'cancelled' && $managesAttendance,
             'created_at' => $this->created_at?->toJSON(),
             'updated_at' => $this->updated_at?->toJSON(),
         ];

@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\SubscriptionInvoice;
 use App\Services\AirmiusLegalProfile;
 use App\Services\AirmiusPdfDocument;
-use App\Services\UserSubscriptionActivationService;
+use App\Services\Subscriptions\SubscriptionCheckoutActivationService;
+use Illuminate\Support\Facades\DB;
 use App\Support\AppNotification;
+use App\Support\AdminListPages;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -16,11 +18,20 @@ class SubscriptionInvoiceController extends Controller
     {
         abort_unless($request->user()->can('subscriptions.manage') || $request->user()->can('billing.manage'), 403);
 
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+            'status' => ['nullable', 'in:open,awaiting_transfer,overdue,paid,cancelled'],
+        ]);
+        $search = trim($filters['search'] ?? '');
+        $status = $filters['status'] ?? '';
+
         return Inertia::render('Auth/Dashboard/Admin/SubscriptionInvoices/Index', [
-            'invoices' => SubscriptionInvoice::query()
+            'filters' => compact('search', 'status'),
+            'invoices' => AdminListPages::paginate(SubscriptionInvoice::query()
                 ->with(['user:id,name,email', 'club:id,name', 'plan:id,name', 'checkout:id,status,provider_checkout_id,payment_reference'])
-                ->latest('id')
-                ->paginate(50)
+                ->adminSearch($search, $status)
+                ->latest('id'), 'page', 50)
+                ->appends(array_filter(compact('search', 'status'), fn ($value) => $value !== ''))
                 ->through(fn (SubscriptionInvoice $invoice) => $this->resource($invoice)),
             'summary' => [
                 'open' => SubscriptionInvoice::query()->whereIn('status', ['open', 'awaiting_transfer'])->count(),
@@ -40,6 +51,7 @@ class SubscriptionInvoiceController extends Controller
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'private, no-store',
             'Content-Disposition' => 'attachment; filename="'.$subscriptionInvoice->number.'.pdf"',
         ]);
     }
@@ -48,91 +60,57 @@ class SubscriptionInvoiceController extends Controller
     {
         abort_unless($request->user()->can('subscriptions.manage') || $request->user()->can('billing.manage'), 403);
 
-        $invoice = $subscriptionInvoice->load(['checkout.user', 'checkout.club', 'checkout.plan', 'user', 'club', 'plan']);
-        $checkout = $invoice->checkout;
-        $periodEndsAt = $invoice->billing_period_end
-            ?: ($checkout?->billing_interval === 'yearly' ? now()->addYear() : now()->addMonth());
+        if ($subscriptionInvoice->payment_checkout_id) {
+            app(SubscriptionCheckoutActivationService::class)->activate(
+                $subscriptionInvoice->checkout()->firstOrFail(),
+                $request->user()->id,
+                $subscriptionInvoice->id,
+            );
 
-        if ($checkout) {
-            if ($checkout->club_id) {
-                $subscription = $checkout->club->currentSubscription()->updateOrCreate(
-                    ['club_id' => $checkout->club_id],
-                    [
-                        'subscription_plan_id' => $checkout->subscription_plan_id,
-                        'status' => 'active',
-                        'payment_provider' => $checkout->provider,
-                        'billing_interval' => $checkout->billing_interval,
-                        'provider_subscription_id' => $checkout->provider_subscription_id,
-                        'provider_customer_id' => $checkout->provider_customer_id,
-                        'trial_ends_at' => null,
-                        'current_period_ends_at' => $periodEndsAt,
-                        'next_invoice_at' => $periodEndsAt,
-                        'grace_period_ends_at' => null,
-                        'access_restricted_at' => null,
-                    ],
-                );
-            } else {
-                $subscription = $checkout->user->subscriptions()->updateOrCreate(
-                    ['subscription_plan_id' => $checkout->subscription_plan_id],
-                    [
-                        'status' => 'active',
-                        'payment_provider' => $checkout->provider,
-                        'billing_interval' => $checkout->billing_interval,
-                        'provider_subscription_id' => $checkout->provider_subscription_id,
-                        'provider_customer_id' => $checkout->provider_customer_id,
-                        'trial_ends_at' => null,
-                        'current_period_ends_at' => $periodEndsAt,
-                        'next_invoice_at' => $periodEndsAt,
-                        'grace_period_ends_at' => null,
-                        'access_restricted_at' => null,
-                    ],
-                );
+            return back()->with('success', __('subscription.responses.bank_transfer_paid'));
+        }
 
-                app(UserSubscriptionActivationService::class)->retireOtherUserSubscriptions($subscription->fresh('plan'));
+        $invoice = DB::transaction(function () use ($request, $subscriptionInvoice) {
+            $invoice = SubscriptionInvoice::query()->lockForUpdate()->findOrFail($subscriptionInvoice->id);
+            abort_unless(in_array($invoice->status, ['open', 'awaiting_transfer', 'overdue'], true)
+                && ! $invoice->payment_checkout_id, 422, __('subscription.validation.payment_not_open'));
+
+            if ($invoice->subscription_id) {
+                $query = match ($invoice->subscription_type) {
+                    'club' => \App\Models\ClubSubscription::query()->where('club_id', $invoice->club_id),
+                    'user' => \App\Models\UserSubscription::query()->where('user_id', $invoice->user_id),
+                    default => null,
+                };
+                $subscription = $query?->where('subscription_plan_id', $invoice->subscription_plan_id)
+                    ->lockForUpdate()->find($invoice->subscription_id);
+                abort_unless($subscription && in_array($subscription->status, ['active', 'past_due', 'restricted', 'cancels_at_period_end'], true),
+                    422, __('subscription.validation.payment_not_open'));
+
+                $changes = [
+                    'grace_period_ends_at' => null, 'access_restricted_at' => null,
+                    'payment_issue_email_sent_at' => null,
+                ];
+                if (! $subscription->cancel_at_period_end && $subscription->status !== 'cancels_at_period_end') {
+                    $changes['status'] = 'active';
+                    if ($invoice->billing_period_end && (! $subscription->current_period_ends_at
+                        || $invoice->billing_period_end->gt($subscription->current_period_ends_at))) {
+                        $changes['current_period_ends_at'] = $invoice->billing_period_end;
+                        $changes['next_invoice_at'] = $invoice->billing_period_end;
+                    }
+                }
+                $subscription->forceFill($changes)->save();
             }
 
-            $checkout->forceFill([
-                'status' => 'completed',
-                'completed_at' => now(),
-                'payload' => array_merge($checkout->payload ?? [], [
+            $invoice->forceFill([
+                'status' => 'paid', 'paid_at' => now(),
+                'meta' => array_merge($invoice->meta ?? [], [
                     'manually_marked_paid_at' => now()->toIso8601String(),
                     'manually_marked_paid_by' => $request->user()->id,
                 ]),
             ])->save();
-        }
 
-        if (! $checkout && $invoice->subscription_type && $invoice->subscription_id) {
-            $subscription = match ($invoice->subscription_type) {
-                'club' => \App\Models\ClubSubscription::query()->find($invoice->subscription_id),
-                'user' => \App\Models\UserSubscription::query()->find($invoice->subscription_id),
-                default => null,
-            };
-
-            if ($subscription) {
-                $subscription->forceFill([
-                    'status' => 'active',
-                    'grace_period_ends_at' => null,
-                    'access_restricted_at' => null,
-                    'payment_issue_email_sent_at' => null,
-                ])->save();
-
-                if ($subscription instanceof \App\Models\UserSubscription) {
-                    app(UserSubscriptionActivationService::class)->retireOtherUserSubscriptions($subscription->fresh('plan'));
-                }
-            }
-        }
-
-        $invoice->forceFill([
-            'status' => 'paid',
-            'paid_at' => now(),
-            'payment_reference' => $invoice->payment_reference ?: $checkout?->payment_reference ?: $checkout?->provider_checkout_id,
-            'subscription_type' => $invoice->subscription_type ?: ($checkout?->club_id ? 'club' : ($checkout ? 'user' : null)),
-            'subscription_id' => $invoice->subscription_id ?: ($subscription->id ?? null),
-            'meta' => array_merge($invoice->meta ?? [], [
-                'manually_marked_paid_at' => now()->toIso8601String(),
-                'manually_marked_paid_by' => $request->user()->id,
-            ]),
-        ])->save();
+            return $invoice;
+        });
 
         if ($invoice->user_id) {
             AppNotification::sendLocalized(

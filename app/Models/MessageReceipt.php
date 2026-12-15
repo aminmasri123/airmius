@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -22,6 +23,14 @@ class MessageReceipt extends Model
             'delivered_at' => 'datetime',
             'read_at' => 'datetime',
         ];
+    }
+
+    public function scopeVisibleUnreadFor(Builder $query, int $userId): Builder
+    {
+        return $query->where('user_id', $userId)
+            ->whereNull('read_at')
+            ->whereHas('message', fn ($messages) => $messages->visibleInChat($userId)
+                ->whereHas('conversation', fn ($chats) => $chats->visibleToUser($userId)));
     }
 
     public function message()

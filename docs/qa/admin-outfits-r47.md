@@ -1,0 +1,28 @@
+# T33-21 · Outfitverwaltung
+
+15.12.2026 · Runde 47 · Ergänzung zur [Listenprüfung](admin-lists-r45.md) und zu [Runde 31](pagination-parity-followup.md). Die folgenden Nachweise betreffen die fünf Outfit-Zeilen.
+
+| Prüfbereich | Ergebnis |
+| --- | --- |
+| Outfitabos | Bei 101 Abos erreichten Web und API die letzte Seite 5. Für dasselbe Abo wurde die zweite Erinnerung im Web und die dritte über die API ausgelöst. Die vierte blieb in beiden Wegen gesperrt. Genau zwei Empfängerbenachrichtigungen im lokalen Testdouble, unveränderter Nachbardatensatz. Edge und Flutter prüften die Aktion auf Seite 5. |
+| Lieferungen | Bei 151 Lieferungen auf Seite 7 zunächst im Web den ältesten Fall auf „in Prüfung“ setzen, per API lesen und lösen, im Web erneut lesen. Status und Antwort stimmten überein. Die Nachbarlieferung blieb offen. Die UI-Tests prüften das richtige Ziel, die Rückkehr zur Seite und die erneut geöffnete Antwort. |
+| Outfitpläne | Web und App durchsuchen den geladenen Katalog und zeigen zunächst 25 Treffer. Im Test mit 102 Plänen erreichten beide Oberflächen den letzten außerhalb dieser ersten Ansicht, änderten dessen Zuordnung und öffneten ihn erneut. Preis und Plan-ID wurden geprüft. |
+| Sponsorenwahl | Je 501 auswählbare Einträge. Web und Flutter suchten den letzten Sponsor und speicherten seine ID. Eine weitere Suche im Web behielt die aktuelle Wahl. Beim Entfernen ging ausdrücklich `sponsor_id: null` an den Server. Der Test bestätigte den Datenbankstand. Das neue Auswahlfeld zeigt Name und ID. Im Katalog der Auswahl werden nur diese beiden Felder übertragen. |
+| Sportartenwahl | 501 neue Sportarten. Der letzte Treffer wurde per Slug zugeordnet. Eine vorhandene, inzwischen deaktivierte Sportart blieb bei einer Bearbeitung erhalten und konnte entfernt werden. Danach war eine neue Zuordnung derselben inaktiven Sportart gesperrt. Die App kennzeichnet vorhandene Werte außerhalb des aktiven Katalogs und lässt sie einzeln entfernen. |
+
+## Bestätigte Befunde und Entscheidungen
+
+- Bisher übernahm Flutter den Sponsor unverändert und verwendete für Sportarten ein Textfeld mit Kommatrennung. Die neuen Auswahlfelder durchsuchen die gelieferten Kataloge. Das Web ergänzt eine Sponsorensuche und priorisiert exakte Treffer im Sportartenfilter.
+- Beide Lesepfade filtern auf `outfit_subscription`. Beim Speichern genügte früher ein beliebiger Eintrag in `sponsors`. Jetzt erfordern neue Zuordnungen den Outfit-Bereich. Ein vorhandener Fremdwert darf unverändert erhalten oder entfernt werden. Eine neue fremde Zuordnung wird abgewiesen. Das bestehende Recht `outfit-subscriptions.manage` gilt unverändert.
+- Abweichung vom 15.12.2026 zwischen `OutfitSubscriptionModuleTest::test_admin_can_manage_outfit_plans_with_sponsor` und dem Produktkatalog. Die Testdaten verwendeten implizit `platform`. Die Migration `2026_05_14_000002_add_scope_to_sponsors_table.php` ordnet vorhandene Outfit-Sponsoren dem Outfit-Bereich zu. Der positive Test erzeugt nun ausdrücklich diesen Bereich. Neue Gegenproben decken fremde Werte und die Behandlung alter Zuordnungen ab.
+- Die alte API meldete eine abgelehnte Erinnerung als Erfolg. Web und API geben beim bereits erreichten Limit nun einen Validierungsfehler zurück. Die Webansicht verhindert eine weitere Auslösung während der laufenden Anfrage. Die vier Sprachkataloge der Outfitmeldungen enthalten die neuen Fehlertexte.
+- In Flutter wurden Eingabecontroller nach dem Speichern vor Ende der Schließanimation freigegeben. Der Test reproduzierte Zugriffe auf bereits freigegebene Controller. Beide Dialoghelfer verwenden nun vom Eingabefeld verwaltete Werte. Ein Überlauf von 13 Pixeln bei der Statusauswahl entfällt durch den verfügbaren Platz und variable Zeilenhöhen.
+- Der Text für `issue_admin_note` war teilweise als intern beschriftet. `OutfitSubscriptionsActivityPanel.vue` zeigt ihn der Kundschaft. Web und App kennzeichnen diese Antwort jetzt als sichtbar. Die Sichtbarkeitsregeln bleiben unverändert.
+
+## Testläufe
+
+- Isolierter Prüfstand `r41-konten`, PHP 8.4.27, SQLite `:memory:`, eigene Kennung `qa47outfit`, Mail und Benachrichtigungen für Erinnerungen als Testdoubles. Nach Erreichen des lokalen 128-MB-CLI-Limits bestand `php -d memory_limit=512M vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/AdminOutfitSelectionTest.php tests/Feature/AdminOutfitPaginationTest.php tests/Feature/OutfitSubscriptionModuleTest.php tests/Feature/MobileAdminOutfitApiTest.php tests/Feature/OutfitSubscriptionLocalizationContractTest.php tests/Feature/MobileOutfitSubscriptionApiTest.php` mit **31 Tests, 439 Assertions**. PHP meldete zwei veraltete session.sid-Einstellungen.
+- `node node_modules/@playwright/test/cli.js test -c tmp/qa47outfit/playwright.config.cjs admin-outfit-pagination.spec.cjs` mit lokalem Edge, Breiten 1440, 768 und 390. **6/6** mit echten kompilierten Vue-Komponenten und synthetischer Inertia-Anbindung.
+- `flutter test --no-pub --concurrency=1 --reporter=expanded test/admin_outfit_pagination_test.dart test/admin_outfit_selection_test.dart` mit **3/3** bei 390 × 844. `dart analyze lib/screens/outfit_operations_screen.dart test/admin_outfit_selection_test.dart` ohne Beanstandungen.
+
+Die Prüfungen verbinden Web und API über denselben synthetischen Datenbestand im Laravel-Test. Die Oberflächentests verwendeten einen lokalen Transportersatz. Kein externer Versand, keine Zahlung, kein physisches Gerät und kein gemeinsamer Browser-App-Lauf. Die Plan-, Sponsoren- und Sportartenkataloge werden weiterhin vollständig übertragen. Die Suche und die Begrenzung der gerenderten Plankarten arbeiten lokal. Historische Freitext-Sportnamen bleiben kompatibel. Gleichzeitige Erinnerungen aus mehreren Sitzungen waren nicht Gegenstand der Prüfung.

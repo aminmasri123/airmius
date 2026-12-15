@@ -57,6 +57,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(ApplySecurityHeaders::class);
 
         $middleware->statefulApi();
+        $middleware->trimStrings(except: ['new_password']);
 
         // Mobile/API clients can send X-Locale, X-App-Locale, or Accept-Language.
         $middleware->api(prepend: [
@@ -108,6 +109,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['new_password']);
         // Exception responses are created after the middleware stack unwinds.
         // Apply the negotiated locale headers here as well so clients can
         // reliably render validation and authorization failures in LTR/RTL.
@@ -154,7 +156,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (TokenMismatchException $exception, Request $request) {
             Log::warning('CSRF token mismatch', [
                 'method' => $request->method(),
-                'path' => $request->path(),
+                'path' => $request->route()?->uri(),
                 'route' => $request->route()?->getName(),
                 'user_id' => $request->user()?->id,
                 'host' => $request->getHost(),
@@ -195,6 +197,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            if ($request->isMethod('head')) {
+                return response('', 403, ['Cache-Control' => 'no-store']);
+            }
+
             $rawMessage = trim((string) $exception->getMessage());
             $message = PermissionDeniedMessage::normalize($rawMessage);
             $payload = $upgradePayload($message);
@@ -213,6 +219,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) use ($upgradePayload) {
             if ($exception->getStatusCode() !== 403 || $request->expectsJson()) {
                 return null;
+            }
+
+            if ($request->isMethod('head')) {
+                return response('', 403, ['Cache-Control' => 'no-store']);
             }
 
             $rawMessage = trim((string) $exception->getMessage());

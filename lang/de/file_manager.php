@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'link_expired' => 'Dieser Freigabelink ist abgelaufen.',
+    'link_unavailable' => 'Dieser Freigabelink ist ungültig oder wurde widerrufen.',
+    'link_request' => 'Bitte die Person, die die Datei geteilt hat, um einen neuen Link.',
+    'blocked_type' => 'Dieser Dateityp ist aus Sicherheitsgründen nicht erlaubt.',
     'folder_scope_mismatch' => 'Dieser Ordner gehört nicht zum ausgewählten Bereich. Bitte wähle einen anderen Zielordner.',
     'folder_created' => 'Ordner erstellt.',
     'folder_renamed' => 'Ordner umbenannt.',

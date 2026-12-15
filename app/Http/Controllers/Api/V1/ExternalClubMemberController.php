@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\ExternalClubMemberResource;
 use App\Models\Club;
+use App\Support\ClubMemberKey;
+use Laravel\Sanctum\PersonalAccessToken;
 use App\Models\ClubExternalMember;
 use App\Support\Api\V1\ApiContract;
 use App\Support\Api\V1\ApiPagination;
@@ -61,7 +63,6 @@ class ExternalClubMemberController extends Controller
         $data = $this->validated($request, $club);
         $member = $club->externalMembers()->create(array_merge($data, [
             'created_by' => $request->user()->id,
-            'email' => strtolower(trim($data['email'])),
             'country' => isset($data['country']) ? strtoupper(trim($data['country'])) : null,
             'role' => $data['role'] ?? 'member',
             'membership_status' => $data['membership_status'] ?? 'active',
@@ -74,7 +75,8 @@ class ExternalClubMemberController extends Controller
         ]);
 
         return response()->json([
-            'data' => (new ExternalClubMemberResource($member))->resolve($request),
+            'data' => $this->personalClub($request) !== null ? ['id' => $member->id]
+                : (new ExternalClubMemberResource($member))->resolve($request),
             'meta' => ApiContract::meta($request, [
                 'tenant' => [
                     'type' => 'club',
@@ -92,9 +94,6 @@ class ExternalClubMemberController extends Controller
         $data = $this->validated($request, $club, $externalMember);
         $before = $externalMember->only(array_keys($data));
 
-        if (array_key_exists('email', $data)) {
-            $data['email'] = strtolower(trim($data['email']));
-        }
         if (array_key_exists('country', $data)) {
             $data['country'] = $data['country'] ? strtoupper(trim($data['country'])) : null;
         }
@@ -117,7 +116,8 @@ class ExternalClubMemberController extends Controller
         }
 
         return response()->json([
-            'data' => (new ExternalClubMemberResource($externalMember))->resolve($request),
+            'data' => $this->personalClub($request) !== null ? ['id' => $externalMember->id]
+                : (new ExternalClubMemberResource($externalMember))->resolve($request),
             'meta' => ApiContract::meta($request, [
                 'tenant' => [
                     'type' => 'club',
@@ -130,11 +130,33 @@ class ExternalClubMemberController extends Controller
     private function authorizeExternal(Request $request, Club $club, string $ability): void
     {
         abort_unless($request->user()?->tokenCan($ability), 403);
+        if ($this->personalClub($request) !== null) {
+            abort_unless($this->personalClub($request) === (int) $club->id
+                && in_array(array_search($ability, ClubMemberKey::ACCESS, true), ClubMemberKey::access($club, $request->user()), true), 403);
+        }
         abort_unless(ClubPermissions::allows($club, $request->user(), ClubPermissions::MEMBERS_MANAGE), 403);
+    }
+
+    private function personalClub(Request $request): ?int
+    {
+        $token = $request->user()->currentAccessToken();
+
+        return $token instanceof PersonalAccessToken ? ClubMemberKey::clubId($token) : null;
     }
 
     private function validated(Request $request, Club $club, ?ClubExternalMember $externalMember = null): array
     {
+        // Personal sync keys cannot change privileges, invitations or a linked account.
+        if ($this->personalClub($request) !== null) {
+            abort_if($externalMember && ($externalMember->linked_user_id || $externalMember->invitation_token
+                || $externalMember->role !== 'member' || in_array($externalMember->membership_status, ['removal_pending', 'removal_objected'], true)), 403);
+            $request->validate(['role' => ['sometimes', Rule::in(['member'])]]);
+        }
+        $email = $request->input('email');
+        if (is_string($email)) {
+            $request->merge(['email' => strtolower(trim($email))]);
+        }
+
         return $request->validate([
             'name' => ['nullable', 'string', 'max:255'],
             'email' => [

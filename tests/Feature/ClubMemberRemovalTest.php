@@ -6,6 +6,9 @@ use App\Models\Club;
 use App\Models\ClubExternalMember;
 use App\Models\ClubMemberRemoval;
 use App\Models\ClubMembershipRequest;
+use App\Models\File;
+use App\Models\Invoice;
+use App\Models\Team;
 use App\Models\User;
 use App\Services\ClubMemberRemovalService;
 use App\Services\ClubMembershipLifecycleService;
@@ -76,6 +79,46 @@ class ClubMemberRemovalTest extends TestCase
         $this->assertTrue($club->users()->whereKey($member->id)->exists());
         $this->assertDatabaseCount('club_member_removals', 1);
         $this->assertDatabaseHas('club_membership_requests', ['user_id' => $member->id, 'type' => 'removal_objection', 'status' => 'pending']);
+    }
+
+    public function test_confirmation_ends_only_the_selected_roster_and_keeps_documents_billing_and_history(): void
+    {
+        [$club, $owner, $member] = $this->fixture();
+        $other = Club::factory()->create(['owner_id' => $owner->id]);
+        $other->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $otherTeam = Team::factory()->create(['club_id' => $other->id]);
+        foreach ([$team, $otherTeam] as $entry) {
+            $entry->users()->attach($member->id, ['role' => 'member']);
+        }
+        $file = File::create([
+            'user_id' => $owner->id, 'club_id' => $club->id, 'team_id' => $team->id,
+            'path' => 'private-files/qa-removal.txt', 'display_name' => 'Plan', 'size' => 42, 'type' => 'text/plain',
+        ]);
+        $bill = Invoice::create([
+            'club_id' => $club->id, 'user_id' => $member->id, 'number' => 'QA-18-14',
+            'title' => 'Beitrag', 'amount' => 20, 'source' => 'manual', 'status' => 'open',
+            'issued_at' => now(), 'due_date' => now()->addWeek(),
+        ]);
+
+        $service = app(ClubMemberRemovalService::class);
+        $url = '/api/v1/files?scope=team&team_id='.$team->id;
+        $this->actingAs($member)->getJson($url)->assertOk()->assertJsonFragment(['id' => $file->id]);
+        $removal = $service->request($club, $member, $owner, 'Test');
+        $this->getJson($url)->assertNotFound();
+        $this->assertTrue($team->users()->whereKey($member)->exists());
+        $service->respond($removal, $member, 'confirm', null);
+        $this->getJson($url)->assertNotFound();
+        $this->assertFalse($team->users()->whereKey($member)->exists());
+        $this->assertTrue($otherTeam->users()->whereKey($member)->exists());
+        $this->assertTrue($other->users()->whereKey($member)->exists());
+        $this->assertSame($team->id, $file->fresh()->team_id);
+        $this->assertSame($member->id, $bill->fresh()->user_id);
+        $this->assertSame('open', $bill->fresh()->status);
+        $this->assertSame(20.0, (float) $bill->fresh()->amount);
+        $this->assertDatabaseHas('activities', [
+            'club_id' => $club->id, 'subject_id' => $member->id, 'type' => 'club.member.removed',
+        ]);
     }
 
     public function test_silence_expires_after_thirty_days_only_once(): void

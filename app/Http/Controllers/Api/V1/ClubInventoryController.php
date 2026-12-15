@@ -310,16 +310,7 @@ class ClubInventoryController extends Controller
             'collateral_description' => ['nullable', 'string', 'max:255'],
             'collateral_amount_cents' => ['nullable', 'integer', 'min:0', 'max:999999999'],
         ]);
-        if (! empty($data['starts_at']) && empty($data['due_at'])) {
-            throw ValidationException::withMessages(['due_at' => __('organization.inventory.booking_window_required')]);
-        }
-        if (! empty($data['starts_at']) && strtotime((string) $data['due_at']) <= strtotime((string) $data['starts_at'])) {
-            throw ValidationException::withMessages(['due_at' => __('organization.inventory.booking_window_invalid')]);
-        }
-        if (! empty($data['starts_at'])) {
-            $data['starts_at'] = Carbon::parse($data['starts_at'])->toDateTimeString();
-            $data['due_at'] = Carbon::parse($data['due_at'])->toDateTimeString();
-        }
+        $data = $this->normalizeBookingWindow($data);
         $borrowerKind = $data['borrower_kind'] ?? (($data['rental_type'] ?? 'internal') === 'external' ? 'guest' : 'registered');
         abort_if($borrowerKind !== 'registered' && ! $canApprove, 403);
         $externalMember = null;
@@ -357,9 +348,7 @@ class ClubInventoryController extends Controller
             $lockedItem = ClubInventoryItem::query()->lockForUpdate()->findOrFail($item->id);
             abort_unless($lockedItem->is_loanable, 422, __('organization.inventory.item_not_loanable'));
             abort_unless($lockedItem->status === 'active', 422, __('organization.inventory.item_unavailable'));
-            if ($this->isBookableResource($lockedItem)) {
-                abort_unless((int) $data['quantity'] === 1, 422, __('organization.inventory.resource_booking_quantity_one'));
-            }
+            $this->requireResourceWindow($lockedItem, $data);
             $pending = $lockedItem->requires_approval;
             $pricing = $this->rentalPricing($lockedItem, $rentalType, (int) $data['quantity'], $data['starts_at'] ?? null, $data['due_at'] ?? null);
             $issueDecision = $this->authorizeFinancialControl(
@@ -468,16 +457,21 @@ class ClubInventoryController extends Controller
             'due_at' => ['nullable', 'date', 'after:now'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
-        if (! empty($data['starts_at']) && empty($data['due_at'])) {
-            throw ValidationException::withMessages(['due_at' => __('organization.inventory.booking_window_required')]);
-        }
-        if (! empty($data['starts_at']) && strtotime((string) $data['due_at']) <= strtotime((string) $data['starts_at'])) {
-            throw ValidationException::withMessages(['due_at' => __('organization.inventory.booking_window_invalid')]);
-        }
+        $data = $this->normalizeBookingWindow($data);
 
         DB::transaction(function () use ($request, $club, $loan, $data): void {
             $lockedLoan = ClubInventoryLoan::query()->lockForUpdate()->findOrFail($loan->id);
             abort_unless($lockedLoan->status === 'pending', 422, __('organization.inventory.only_pending_can_be_updated'));
+            $item = ClubInventoryItem::query()->where('club_id', $club->id)->lockForUpdate()
+                ->findOrFail($lockedLoan->club_inventory_item_id);
+            abort_unless($this->canViewItem($item, $request->user()), 403);
+            $this->ensureActiveMember($club, (int) $request->user()->id);
+            abort_unless($item->is_loanable && $item->status === 'active', 422, __('organization.inventory.item_not_loanable'));
+            $this->requireResourceWindow($item, $data);
+            if (! empty($data['starts_at'])) {
+                $this->reserveWindowCapacity($item, (int) $data['quantity'], $data['starts_at'], $data['due_at'],
+                    $lockedLoan->id, (int) $lockedLoan->booking_priority);
+            }
             $lockedLoan->update([
                 'quantity' => (int) $data['quantity'],
                 'starts_at' => $data['starts_at'] ?? null,
@@ -537,6 +531,11 @@ class ClubInventoryController extends Controller
                 false,
                 false,
             );
+            $this->requireResourceWindow($item, [
+                'quantity' => $lockedLoan->quantity,
+                'starts_at' => $lockedLoan->starts_at,
+                'due_at' => $lockedLoan->due_at,
+            ]);
             if ($lockedLoan->starts_at) {
                 $this->reserveWindowCapacity($item, $lockedLoan->quantity, $lockedLoan->starts_at, $lockedLoan->due_at, $lockedLoan->id, (int) $lockedLoan->booking_priority);
             } else {
@@ -1358,6 +1357,33 @@ class ClubInventoryController extends Controller
         return ClubActiveMembership::allows($club, $userId);
     }
 
+    private function normalizeBookingWindow(array $data): array
+    {
+        foreach (['starts_at', 'due_at'] as $field) {
+            if (! empty($data[$field])) {
+                $data[$field] = Carbon::parse($data[$field])->utc()->toDateTimeString();
+            }
+        }
+        if (! empty($data['starts_at'])) {
+            if (empty($data['due_at'])) {
+                throw ValidationException::withMessages(['due_at' => __('organization.inventory.booking_window_required')]);
+            }
+            if ($data['due_at'] <= $data['starts_at']) {
+                throw ValidationException::withMessages(['due_at' => __('organization.inventory.booking_window_invalid')]);
+            }
+        }
+
+        return $data;
+    }
+
+    private function requireResourceWindow(ClubInventoryItem $item, array $data): void
+    {
+        if ($this->isBookableResource($item)) {
+            abort_unless((int) $data['quantity'] === 1, 422, __('organization.inventory.resource_booking_quantity_one'));
+            abort_if(empty($data['starts_at']) || empty($data['due_at']), 422, __('organization.inventory.booking_window_required'));
+        }
+    }
+
     private function reserveQuantity(ClubInventoryItem $item, int $quantity): void
     {
         abort_if($quantity > $this->reservableQuantity($item), 422, __('organization.inventory.quantity_unavailable'));
@@ -1404,7 +1430,18 @@ class ClubInventoryController extends Controller
             foreach (($resource->booking_rules['blackout_windows'] ?? []) as $blackout) {
                 $blackoutStart = Carbon::parse($blackout['starts_at'] ?? null);
                 $blackoutEnd = Carbon::parse($blackout['ends_at'] ?? null);
-                abort_if($start->lt($blackoutEnd) && $end->gt($blackoutStart), 422, __('organization.inventory.booking_window_blocked'));
+                if ($start->gte($blackoutEnd) || $end->lte($blackoutStart)) {
+                    continue;
+                }
+
+                // Preserve recurring maintenance history, but only enforce locks still in force.
+                if (($blackout['source'] ?? null) === 'inventory_maintenance'
+                    && $resource->maintenanceRecords()->whereKey($blackout['maintenance_id'] ?? 0)
+                        ->where(fn ($query) => $query->where('status', 'completed')->orWhere('blocks_resource', false))
+                        ->exists()) {
+                    continue;
+                }
+                abort(422, __('organization.inventory.booking_window_blocked'));
             }
 
             if (! $resource->opening_hours) {

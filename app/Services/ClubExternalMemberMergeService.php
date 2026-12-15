@@ -6,7 +6,10 @@ use App\Models\Club;
 use App\Models\ClubCategoryAssignment;
 use App\Models\ClubCustomFieldValue;
 use App\Models\ClubExternalMember;
+use App\Models\ClubMemberQualification;
 use App\Models\ClubMemberTimelineEntry;
+use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\User;
 use App\Support\ClubAuditLog;
 use App\Support\ClubMemberDuplicates;
@@ -112,18 +115,7 @@ class ClubExternalMemberMergeService
                 $target->forceFill($profileUpdates)->save();
             }
 
-            $this->moveMetadata($club, $externalMember, $target, $actor, $resolution);
-            $this->moveCategories($club, $externalMember, $target, $actor);
-            ClubMemberTimelineEntry::query()
-                ->where('club_id', $club->id)
-                ->where('subject_type', 'external_member')
-                ->where('subject_id', $externalMember->id)
-                ->update([
-                    'subject_type' => 'member',
-                    'subject_id' => $target->id,
-                    'updated_at' => now(),
-                ]);
-            app(ClubMemberNumberService::class)->linkAllocation($externalMember, $target);
+            $this->transferRecords($externalMember, $target, $actor, $resolution);
             $externalId = $externalMember->id;
             $externalMember->delete();
 
@@ -141,6 +133,66 @@ class ClubExternalMemberMergeService
         });
 
         return $target->fresh();
+    }
+
+    /** Must be called in the same transaction, before removing the external record. */
+    public function transferRecords(ClubExternalMember $externalMember, User $target, User $actor, string $resolution = 'keep_registered'): void
+    {
+        $club = $externalMember->club;
+        $this->moveFinancialRecords($club, $externalMember, $target);
+        $this->moveMetadata($club, $externalMember, $target, $actor, $resolution);
+        $this->moveCategories($club, $externalMember, $target, $actor);
+        ClubMemberTimelineEntry::query()
+            ->where('club_id', $club->id)
+            ->where('subject_type', 'external_member')
+            ->where('subject_id', $externalMember->id)
+            ->update([
+                'subject_type' => 'member',
+                'subject_id' => $target->id,
+                'updated_at' => now(),
+            ]);
+        ClubMemberQualification::query()
+            ->where('club_id', $club->id)
+            ->where('club_external_member_id', $externalMember->id)
+            ->whereNull('user_id')
+            ->update(['user_id' => $target->id, 'club_external_member_id' => null]);
+        app(ClubMemberNumberService::class)->linkAllocation($externalMember, $target);
+    }
+
+    private function moveFinancialRecords(Club $club, ClubExternalMember $external, User $target): void
+    {
+        // Keep the original payer when somebody else is paying for the member.
+        // Model saves retain the existing checks for closed financial years.
+        $invoices = Invoice::query()->where('club_id', $club->id)
+            ->where('club_external_member_id', $external->id)
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        foreach ($invoices as $invoice) {
+            if ($invoice->membership_user_id && (int) $invoice->membership_user_id !== (int) $target->id) {
+                throw ValidationException::withMessages([
+                    'target_user_id' => __('organization.club.duplicate_requires_review'),
+                ]);
+            }
+            $invoice->update([
+                'user_id' => $invoice->user_id ?? $target->id,
+                'membership_user_id' => $target->id,
+                'club_external_member_id' => null,
+            ]);
+        }
+
+        $payments = Payment::query()->where('club_id', $club->id)
+            ->where('club_external_member_id', $external->id)
+            ->orderBy('id')->lockForUpdate()->get();
+        foreach ($payments as $payment) {
+            if ($payment->invoice_id && ! $invoices->has($payment->invoice_id)) {
+                throw ValidationException::withMessages([
+                    'target_user_id' => __('organization.club.duplicate_requires_review'),
+                ]);
+            }
+            $payment->update([
+                'user_id' => $payment->user_id ?? $invoices->get($payment->invoice_id)?->user_id ?? $target->id,
+                'club_external_member_id' => null,
+            ]);
+        }
     }
 
     private function moveMetadata(

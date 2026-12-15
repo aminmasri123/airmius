@@ -1104,6 +1104,16 @@ class LearningStudioTest extends TestCase
         $this->assertSame($enrollment->id, $submission->learning_enrollment_id);
         $this->assertSame('submitted', $submission->status);
 
+        // The old answer must still be graded against its original maximum.
+        $assignment->update(['points' => 120]);
+        $this->actingAs($tutor)
+            ->put(route('auth.learning.studio.assignment-submissions.update', [$course, $submission]), [
+                'status' => 'passed',
+                'score' => 101,
+            ])
+            ->assertSessionHasErrors('score');
+        $this->assertSame('submitted', $submission->fresh()->status);
+
         $this->actingAs($tutor)
             ->put(route('auth.learning.studio.assignment-submissions.update', [$course, $submission]), [
                 'status' => 'passed',

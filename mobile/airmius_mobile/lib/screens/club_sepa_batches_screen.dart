@@ -36,6 +36,7 @@ class ClubSepaBatchesScreen extends StatefulWidget {
 
 class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
   bool _started = false, _busy = false, _more = false;
+  AirmiusJson? _invoiceChoices;
   bool _canManage = false;
   bool _canExport = false;
   Set<int> _reservedInvoiceIds = {};
@@ -169,6 +170,9 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
     final rows = (result['data'] as List).cast<AirmiusJson>();
     if (!mounted) return;
     setState(() {
+      if (!append) {
+        _invoiceChoices = response['invoice_choices'] as AirmiusJson?;
+      }
       _canManage = response['can_manage'] == true;
       _canExport = response['can_export'] == true;
       _reservedInvoiceIds = (response['reserved_invoice_ids'] as List? ?? [])
@@ -229,6 +233,12 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
 
   Future<void> _create() async {
     final selected = <int>{};
+    final invoices = _invoiceChoices == null
+        ? _currentInvoices()
+        : (_invoiceChoices!['data'] as List).cast<AirmiusJson>().toList();
+    int? beforeId = _invoiceChoices?['before_id'] as int?;
+    bool loading = false;
+    String? loadError;
     final date = TextEditingController();
     final days = TextEditingController(text: '14');
     final form = GlobalKey<FormState>();
@@ -236,104 +246,164 @@ class _ClubSepaBatchesScreenState extends State<ClubSepaBatchesScreen> {
       final result = await _showDialog<AirmiusJson>(
         context: context,
         builder: (context) => StatefulBuilder(
-          builder: (context, change) => AlertDialog(
-            title: Text(c('prepare')),
-            content: SizedBox(
-              width: 440,
-              child: SingleChildScrollView(
-                child: AirmiusForm(
-                  key: form,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(c('selectionHelp')),
-                      for (final invoice in _currentInvoices().where(
-                        (i) => _eligibleInvoice(i, date.text),
-                      ))
-                        CheckboxListTile(
-                          value: selected.contains(invoice['id']),
-                          title: Text(
-                            '${invoice['number'] ?? invoice['title']} · ${invoice['outstanding_amount'] ?? invoice['amount']} EUR',
+          builder: (context, change) {
+            final eligible = invoices
+                .where((i) => _eligibleInvoice(i, date.text))
+                .toList();
+            Widget tile(AirmiusJson invoice) => CheckboxListTile(
+              value: selected.contains(invoice['id']),
+              title: Text(
+                '${invoice['number'] ?? invoice['title']} · ${invoice['outstanding_amount'] ?? invoice['amount']} EUR',
+              ),
+              subtitle: Text(
+                '${c('dueDate')}: ${invoice['due_date']?.toString().split('T').first ?? '—'}',
+              ),
+              onChanged:
+                  selected.length >= 200 && !selected.contains(invoice['id'])
+                  ? null
+                  : (value) => change(() {
+                      if (value == true) {
+                        selected.add(invoice['id'] as int);
+                      } else {
+                        selected.remove(invoice['id']);
+                      }
+                    }),
+            );
+            return AlertDialog(
+              title: Text(c('prepare')),
+              content: SizedBox(
+                width: 440,
+                child: SingleChildScrollView(
+                  child: AirmiusForm(
+                    key: form,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(c('selectionHelp')),
+                        if (eligible.length > 4)
+                          SizedBox(
+                            height: 240,
+                            child: ListView.builder(
+                              primary: false,
+                              itemCount: eligible.length,
+                              itemBuilder: (_, index) => tile(eligible[index]),
+                            ),
+                          )
+                        else
+                          ...eligible.map(tile),
+                        if (beforeId != null)
+                          TextButton(
+                            onPressed: loading
+                                ? null
+                                : () async {
+                                    change(() {
+                                      loading = true;
+                                      loadError = null;
+                                    });
+                                    try {
+                                      final response = await _client
+                                          .clubSepaInvoiceChoices(
+                                            widget.clubId,
+                                            beforeId!,
+                                          );
+                                      if (!context.mounted || !mounted) return;
+                                      final next =
+                                          response['invoice_choices']
+                                              as AirmiusJson;
+                                      change(() {
+                                        invoices.addAll(
+                                          (next['data'] as List)
+                                              .cast<AirmiusJson>(),
+                                        );
+                                        beforeId = next['before_id'] as int?;
+                                      });
+                                    } catch (_) {
+                                      if (context.mounted && mounted) {
+                                        change(() => loadError = c('error'));
+                                      }
+                                    } finally {
+                                      if (context.mounted && mounted) {
+                                        change(() => loading = false);
+                                      }
+                                    }
+                                  },
+                            child: loading
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(c('moreInvoices')),
                           ),
-                          subtitle: Text(
-                            '${c('dueDate')}: ${invoice['due_date']?.toString().split('T').first ?? '—'}',
-                          ),
-                          onChanged: (value) => change(() {
-                            if (value == true) {
-                              selected.add(invoice['id'] as int);
-                            } else {
-                              selected.remove(invoice['id']);
-                            }
-                          }),
-                        ),
-                      TextFormField(
-                        controller: date,
-                        onChanged: (_) => change(
-                          () => selected.removeWhere(
-                            (id) => !_currentInvoices().any(
-                              (i) =>
-                                  i['id'] == id &&
-                                  _eligibleInvoice(i, date.text),
+                        if (loadError != null) Text(loadError!),
+                        TextFormField(
+                          controller: date,
+                          onChanged: (_) => change(
+                            () => selected.removeWhere(
+                              (id) => !invoices.any(
+                                (i) =>
+                                    i['id'] == id &&
+                                    _eligibleInvoice(i, date.text),
+                              ),
                             ),
                           ),
+                          keyboardType: TextInputType.datetime,
+                          inputFormatters: const [AirmiusDateInputFormatter()],
+                          decoration: InputDecoration(
+                            labelText: c('date'),
+                            hintText: 'DD.MM.YYYY',
+                          ),
+                          validator: (v) =>
+                              parseAirmiusDate(v) == null ? c('date') : null,
                         ),
-                        keyboardType: TextInputType.datetime,
-                        inputFormatters: const [AirmiusDateInputFormatter()],
-                        decoration: InputDecoration(
-                          labelText: c('date'),
-                          hintText: 'DD.MM.YYYY',
+                        if (eligible.isEmpty && beforeId == null)
+                          Text(c('noEligible')),
+                        Text(
+                          '${c('selectedCount')}: ${selected.length} / 200 · ${c('total')}: ${money(invoices.where((i) => selected.contains(i['id'])).fold<int>(0, (sum, i) => sum + ((num.tryParse('${i['outstanding_amount'] ?? i['amount']}') ?? 0) * 100).round()))}',
                         ),
-                        validator: (v) =>
-                            parseAirmiusDate(v) == null ? c('date') : null,
-                      ),
-                      if (!_currentInvoices().any(
-                        (i) => _eligibleInvoice(i, date.text),
-                      ))
-                        Text(c('noEligible')),
-                      Text(
-                        '${c('selectedCount')}: ${selected.length} / 200 · ${c('total')}: ${money(_currentInvoices().where((i) => selected.contains(i['id'])).fold<int>(0, (sum, i) => sum + ((num.tryParse('${i['outstanding_amount'] ?? i['amount']}') ?? 0) * 100).round()))}',
-                      ),
-                      TextFormField(
-                        controller: days,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: c('days')),
-                        validator: (v) {
-                          final n = int.tryParse(v ?? '');
-                          return n == null || n < 1 || n > 60
-                              ? c('days')
-                              : null;
-                        },
-                      ),
-                    ],
+                        TextFormField(
+                          controller: days,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(labelText: c('days')),
+                          validator: (v) {
+                            final n = int.tryParse(v ?? '');
+                            return n == null || n < 1 || n > 60
+                                ? c('days')
+                                : null;
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(
-                  MaterialLocalizations.of(context).cancelButtonLabel,
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    MaterialLocalizations.of(context).cancelButtonLabel,
+                  ),
                 ),
-              ),
-              FilledButton(
-                onPressed: selected.isEmpty || selected.length > 200
-                    ? null
-                    : () {
-                        if (form.currentState!.validate()) {
-                          Navigator.pop(context, <String, dynamic>{
-                            'invoice_ids': selected.toList(),
-                            'collection_date': formatAirmiusApiDate(
-                              parseAirmiusDate(date.text),
-                            ),
-                            'notice_days': int.parse(days.text),
-                          });
-                        }
-                      },
-                child: Text(c('prepare')),
-              ),
-            ],
-          ),
+                FilledButton(
+                  onPressed: selected.isEmpty || selected.length > 200
+                      ? null
+                      : () {
+                          if (form.currentState!.validate()) {
+                            Navigator.pop(context, <String, dynamic>{
+                              'invoice_ids': selected.toList(),
+                              'collection_date': formatAirmiusApiDate(
+                                parseAirmiusDate(date.text),
+                              ),
+                              'notice_days': int.parse(days.text),
+                            });
+                          }
+                        },
+                  child: Text(c('prepare')),
+                ),
+              ],
+            );
+          },
         ),
       );
       if (result != null && mounted) {

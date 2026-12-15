@@ -17,13 +17,7 @@ class DispatchDomainOutboxEvents extends Command
     {
         $limit = min(max((int) $this->option('limit'), 1), 2000);
         $ids = DomainOutboxEvent::query()
-            ->whereNull('published_at')
-            ->where('available_at', '<=', now())
-            ->where(function ($query) {
-                $query->whereNull('queued_at')
-                    ->orWhere('queued_at', '<', now()->subMinutes(5));
-            })
-            ->whereNull('processing_at')
+            ->readyForDispatch()
             ->orderBy('occurred_at')
             ->limit($limit)
             ->pluck('id');
@@ -32,13 +26,8 @@ class DispatchDomainOutboxEvents extends Command
         foreach ($ids as $id) {
             $claimed = DomainOutboxEvent::query()
                 ->whereKey($id)
-                ->whereNull('published_at')
-                ->whereNull('processing_at')
-                ->where(function ($query) {
-                    $query->whereNull('queued_at')
-                        ->orWhere('queued_at', '<', now()->subMinutes(5));
-                })
-                ->update(['queued_at' => now(), 'updated_at' => now()]);
+                ->readyForDispatch()
+                ->update(['queued_at' => now(), 'processing_at' => null, 'updated_at' => now()]);
 
             if ($claimed === 1) {
                 try {

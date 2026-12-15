@@ -126,7 +126,9 @@ class ClubDataErasureService
         foreach (array_keys($records) as $table) {
             $this->deleteOwned($table, $records, $deleted);
         }
-        app(ClubService::class)->delete($club);
+        if (! app(ClubService::class)->delete($club)) {
+            throw new RuntimeException('Club deletion was declined. Roll back dependent records before retrying.');
+        }
 
         foreach ($paths as $disk => $items) {
             DB::table('club_deletion_file_cleanups')->insert([

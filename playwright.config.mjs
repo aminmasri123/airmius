@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
+const capacity = process.env.AIRMIUS_BROWSER_QA_CAPACITY === '1'
 const baseURL = 'http://127.0.0.1:43211'
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= '0'
 
@@ -11,6 +12,7 @@ export default defineConfig({
     workers: 1,
     use: {
         baseURL,
+        ...(capacity ? { capacityFixture: 'browser-qa' } : {}),
         browserName: 'chromium',
         locale: 'de-DE',
         serviceWorkers: 'block',
@@ -23,7 +25,7 @@ export default defineConfig({
     webServer: {
         command: 'node scripts/browser-qa.mjs serve',
         url: baseURL + '/up',
-        reuseExistingServer: !process.env.CI,
+        reuseExistingServer: !capacity && !process.env.CI,
         timeout: 180_000,
     },
 })

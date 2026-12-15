@@ -459,6 +459,36 @@ class AirmiusApiClubRepository implements AirmiusClubRepository {
   }
 
   @override
+  Future<List<JsonMap>> memberQualifications(int clubId, String field, int id) async {
+    final json = await client.memberQualifications(clubId, field, id);
+    return (json['data']['qualifications'] as List).cast<JsonMap>();
+  }
+
+  @override
+  Future<JsonMap> saveMemberQualification(
+    int clubId,
+    int? recordId,
+    JsonMap payload,
+  ) async {
+    final json = await client.saveMemberQualification(clubId, recordId, payload);
+    return json['data'] as JsonMap;
+  }
+
+  @override
+  Future<List<JsonMap>> updateClubMemberStatuses(
+    int clubId,
+    String status,
+    List<JsonMap> members,
+  ) async {
+    final json = await client.updateClubMemberStatuses(clubId, status, members);
+    final results = json['data'];
+    if (results is! List || results.length != members.length) {
+      throw const FormatException('Invalid status response');
+    }
+    return results.cast<JsonMap>();
+  }
+
+  @override
   Future<AirmiusClubManagement> updateClubMember(
     int clubId,
     int userId,
@@ -1394,8 +1424,12 @@ class AirmiusApiEventRepository implements AirmiusEventRepository {
   }
 
   @override
-  Future<AirmiusEvent> respond(int eventId, String status) async {
-    final json = await client.respondToEvent(eventId, status);
+  Future<AirmiusEvent> respond(
+    int eventId,
+    String status, {
+    String? reason,
+  }) async {
+    final json = await client.respondToEvent(eventId, status, reason: reason);
     final data = json['data'];
     return AirmiusEvent.fromJson(data is JsonMap ? data : json);
   }
@@ -1581,15 +1615,29 @@ class AirmiusApiConversationRepository
   }
 
   @override
-  Future<AirmiusMessage> sendMessage(int conversationId, String message) async {
-    final json = await client.sendConversationMessage(conversationId, message);
+  Future<AirmiusMessage> sendMessage(
+    int conversationId,
+    String message, {
+    String? clientId,
+  }) async {
+    final json = await client.sendConversationMessage(
+      conversationId,
+      message,
+      clientId: clientId,
+    );
     final data = json['data'];
     return AirmiusMessage.fromJson(data is JsonMap ? data : json);
   }
 
   @override
-  Future<void> markRead(int conversationId) async {
-    await client.markConversationRead(conversationId);
+  Future<void> markRead(
+    int conversationId, {
+    required int throughMessageId,
+  }) async {
+    await client.markConversationRead(
+      conversationId,
+      throughMessageId: throughMessageId,
+    );
   }
 
   @override
@@ -1883,6 +1931,13 @@ class AirmiusApiSearchRepository implements AirmiusSearchRepository {
       name: name,
       configuration: configuration,
     );
+    final data = json['data'];
+    return AirmiusSavedView.fromJson(data is JsonMap ? data : json);
+  }
+
+  @override
+  Future<AirmiusSavedView> renameSavedView(int savedViewId, String name) async {
+    final json = await client.renameSavedView(savedViewId, name);
     final data = json['data'];
     return AirmiusSavedView.fromJson(data is JsonMap ? data : json);
   }

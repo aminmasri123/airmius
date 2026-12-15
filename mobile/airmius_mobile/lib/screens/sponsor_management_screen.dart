@@ -1,8 +1,7 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:http/http.dart' as http;
 import '../core/sponsor_contract_client.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../widgets/airmius_form.dart';
 
 import '../core/airmius_api_client.dart';
@@ -34,6 +33,11 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
   bool _busy = false;
   bool _openedInitialReview = false;
   bool _openedInitialPartnership = false;
+  int _sponsorPage = 1;
+  int _partnershipPage = 1;
+  String _search = '';
+  String _partnershipSearch = '';
+  String _scope = 'all';
 
   AirmiusApiClient get _client {
     final services = AirmiusServicesScope.of(context);
@@ -48,10 +52,24 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
     _future ??= _loadManagement();
   }
 
-  Future<JsonMap> _loadManagement() => _client.sponsorManagement(
-    sponsorId: widget.initialSponsorId,
-    partnershipId: widget.initialPartnershipId,
-  );
+  Future<JsonMap> _loadManagement() {
+    if (widget.initialSponsorId != null && !_openedInitialReview) {
+      return _client.sponsorManagement(sponsorId: widget.initialSponsorId);
+    }
+    if (widget.initialPartnershipId != null && !_openedInitialPartnership) {
+      return _client.sponsorManagement(
+        partnershipId: widget.initialPartnershipId,
+      );
+    }
+    return _client.sponsorManagement(
+      page: _sponsorPage,
+      partnershipsPage: _partnershipPage,
+      search: _search,
+      scope: _scope,
+      partnershipSearch: _partnershipSearch,
+      partnershipId: widget.initialPartnershipId,
+    );
+  }
 
   void _reload() {
     setState(() {
@@ -67,7 +85,9 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
             SponsorProfileReviewScreen(sponsor: sponsor, canReview: canReview),
       ),
     );
-    if (changed == true && mounted) _reload();
+    if (mounted && (changed == true || widget.initialSponsorId != null)) {
+      _reload();
+    }
   }
 
   Future<void> _run(
@@ -85,6 +105,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
       _reload();
     } catch (error) {
       if (mounted) {
+        if (error is AirmiusApiException &&
+            [401, 403, 404, 409].contains(error.statusCode)) {
+          _reload();
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -114,8 +138,9 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
         ),
       ),
     );
-    if (saved == true && mounted) {
-      _reload();
+    if (!mounted) return;
+    _reload();
+    if (saved == true) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -158,7 +183,8 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
   }
 
   String _partnershipTitle(JsonMap request) =>
-      '${_adminText(_adminMap(request['sponsor'])['name'])} → ${_adminText(_adminMap(request['club'])['name'])}';
+      '${_adminText(_adminMap(request['sponsor'])['name'])} → ${_adminText(_adminMap(request['club'])['name'])}'
+      '${_adminMap(request['club'])['id'] == null ? '' : " · #${_adminMap(request['club'])['id']}"}';
 
   Future<void> _openPartnership(JsonMap request) async {
     final locale = Localizations.localeOf(context).languageCode;
@@ -218,43 +244,49 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
           ],
         ),
         actions: [
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 10,
+          if (request['can_respond'] == false)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(t('common.close')),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: Text(
+                      t('sponsorAdmin.partnershipReject'),
+                      textAlign: TextAlign.center,
                     ),
                   ),
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(
-                    t('sponsorAdmin.partnershipReject'),
-                    textAlign: TextAlign.center,
-                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 10,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: Text(
+                      t('sponsorAdmin.partnershipApprove'),
+                      textAlign: TextAlign.center,
                     ),
                   ),
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: Text(
-                    t('sponsorAdmin.partnershipApprove'),
-                    textAlign: TextAlign.center,
-                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );
@@ -264,10 +296,11 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
   }
 
   Future<void> _decidePartnership(JsonMap request, bool approve) async {
-    final note = TextEditingController();
+    var responseNote = '';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(
           t(
             approve
@@ -276,7 +309,8 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
           ),
         ),
         content: TextField(
-          controller: note,
+          onChanged: (value) => responseNote = value,
+          maxLength: 2000,
           maxLines: 3,
           decoration: InputDecoration(
             labelText: t('sponsorAdmin.partnershipNote'),
@@ -300,8 +334,6 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
         ],
       ),
     );
-    final responseNote = note.text;
-    note.dispose();
     if (confirmed != true || !mounted) return;
     await _run(
       () => _client.decideSponsorPartnership(
@@ -363,14 +395,10 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
               ),
             );
           }
-          final sponsors = _adminList(snapshot.data?['data'])
-            ..sort((left, right) {
-              final target = widget.initialSponsorId;
-              if (target == null) return 0;
-              if (_adminInt(left['id']) == target) return -1;
-              if (_adminInt(right['id']) == target) return 1;
-              return 0;
-            });
+          final sponsors = _adminList(snapshot.data?['data']);
+          final pagination = _adminMap(snapshot.data?['pagination']);
+          final sponsorMeta = _adminMap(pagination['sponsors']);
+          final requestMeta = _adminMap(pagination['partnership_requests']);
           final clubs = _adminList(snapshot.data?['clubs']);
           final partnershipRequests = _adminList(
             snapshot.data?['partnership_requests'],
@@ -463,7 +491,8 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                if (partnershipRequests.isNotEmpty) ...[
+                if (partnershipRequests.isNotEmpty ||
+                    _partnershipSearch.isNotEmpty) ...[
                   AirmiusPanel(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -505,6 +534,19 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
                           ],
                         ),
                         const SizedBox(height: 10),
+                        if (requestMeta.isNotEmpty)
+                          _SponsorListControls(
+                            key: const ValueKey('partnership-search'),
+                            meta: requestMeta,
+                            busy: _busy,
+                            query: _partnershipSearch,
+                            label: t('sponsorAdmin.partnershipRequests'),
+                            onChange: (page, query) {
+                              _partnershipPage = page;
+                              _partnershipSearch = query;
+                              _reload();
+                            },
+                          ),
                         ...partnershipRequests.map(
                           (request) => Card(
                             color: airmiusSurfaceSoftColor(context),
@@ -556,6 +598,50 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
+                if (sponsorMeta.isNotEmpty) ...[
+                  DropdownButtonFormField<String>(
+                    initialValue: _scope,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: t('sponsorAdmin.scope'),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'all',
+                        child: Text(t('sponsors.all')),
+                      ),
+                      for (final scope in [
+                        'platform',
+                        'outfit_subscription',
+                        'club',
+                      ])
+                        DropdownMenuItem(
+                          value: scope,
+                          child: Text(t('sponsors.scope.$scope')),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (value) {
+                            if (value == null || value == _scope) return;
+                            _sponsorPage = 1;
+                            _scope = value;
+                            _reload();
+                          },
+                  ),
+                  _SponsorListControls(
+                    key: const ValueKey('sponsor-search'),
+                    meta: sponsorMeta,
+                    busy: _busy,
+                    query: _search,
+                    label: t('sponsors.title'),
+                    onChange: (page, query) {
+                      _sponsorPage = page;
+                      _search = query;
+                      _reload();
+                    },
+                  ),
+                ],
                 if (sponsors.isEmpty)
                   AirmiusPanel(
                     child: Text(
@@ -677,6 +763,162 @@ class _SponsorManagementScreenState extends State<SponsorManagementScreen> {
   }
 }
 
+class _SponsorListControls extends StatelessWidget {
+  const _SponsorListControls({
+    super.key,
+    required this.meta,
+    required this.busy,
+    required this.query,
+    required this.label,
+    required this.onChange,
+  });
+
+  final JsonMap meta;
+  final bool busy;
+  final String query;
+  final String label;
+  final void Function(int, String) onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _adminInt(meta['current_page']);
+    final last = _adminInt(meta['last_page']);
+    final labels = MaterialLocalizations.of(context);
+    final search = labels.searchFieldLabel;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        TextFormField(
+          key: ValueKey(query),
+          initialValue: query,
+          enabled: !busy,
+          maxLength: 120,
+          textInputAction: TextInputAction.search,
+          onFieldSubmitted: (value) => onChange(1, value.trim()),
+          decoration: InputDecoration(
+            labelText: '$search · $label',
+            counterText: '',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: labels.clearButtonTooltip,
+                    onPressed: busy ? null : () => onChange(1, ''),
+                    icon: const Icon(Icons.clear),
+                  ),
+          ),
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('$label · ${_adminInt(meta['total'])}'),
+            if (last > 1) ...[
+              IconButton(
+                tooltip: labels.previousPageTooltip,
+                onPressed: busy || current <= 1
+                    ? null
+                    : () => onChange(current - 1, query),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Text('$current / $last', textDirection: TextDirection.ltr),
+              IconButton(
+                tooltip: labels.nextPageTooltip,
+                onPressed: busy || current >= last
+                    ? null
+                    : () => onChange(current + 1, query),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+}
+
+class _SponsorClubPicker extends StatefulWidget {
+  const _SponsorClubPicker({required this.client, this.selected});
+  final AirmiusApiClient client;
+  final int? selected;
+
+  @override
+  State<_SponsorClubPicker> createState() => _SponsorClubPickerState();
+}
+
+class _SponsorClubPickerState extends State<_SponsorClubPicker> {
+  late Future<JsonMap> _future = _load();
+  int _page = 1;
+  String _query = '';
+
+  Future<JsonMap> _load() => widget.client.sponsorManagement(
+    clubsPage: _page,
+    clubSearch: _query,
+    clubPicker: true,
+  );
+  void _search(int page, String query) {
+    setState(() {
+      _page = page;
+      _query = query;
+      _future = _load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AirmiusScope.of(context).t;
+    return Scaffold(
+      appBar: AppBar(title: Text(t('sponsorAdmin.club'))),
+      body: SafeArea(
+        child: FutureBuilder<JsonMap>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: FilledButton(
+                  onPressed: () => _search(_page, _query),
+                  child: Text(t('common.retry')),
+                ),
+              );
+            }
+            final pagination = _adminMap(snapshot.data?['pagination']);
+            final clubs = _adminList(snapshot.data?['clubs']);
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _SponsorListControls(
+                  key: const ValueKey('club-search'),
+                  meta: _adminMap(pagination['clubs']),
+                  busy: false,
+                  query: _query,
+                  label: "${t('sponsors.clubs')} · #ID",
+                  onChange: _search,
+                ),
+                for (final club in clubs)
+                  if (_adminBool(club['can_edit_sponsors']))
+                    ListTile(
+                      title: Text(_adminText(club['name'])),
+                      subtitle: Text(
+                        "#${club['id']}",
+                        textDirection: TextDirection.ltr,
+                      ),
+                      selected: widget.selected == _adminInt(club['id']),
+                      onTap: () => Navigator.pop(context, club),
+                    ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 class _SponsorEditorScreen extends StatefulWidget {
   const _SponsorEditorScreen({
     required this.clubs,
@@ -712,6 +954,7 @@ class _SponsorEditorScreenState extends State<_SponsorEditorScreen> {
   late final TextEditingController _amount;
   late String _scope;
   int? _clubId;
+  String _clubName = '';
   DateTime? _starts;
   DateTime? _ends;
 
@@ -741,6 +984,12 @@ class _SponsorEditorScreenState extends State<_SponsorEditorScreen> {
       fallback: widget.allowGlobalScopes ? 'platform' : 'club',
     );
     _clubId = _adminNullableInt(sponsor['club_id']);
+    final existingClub = widget.clubs
+        .where((c) => _adminInt(c['id']) == _clubId)
+        .firstOrNull;
+    _clubName = _adminText(
+      _adminMap(sponsor['club'])['name'] ?? existingClub?['name'],
+    );
     _starts = DateTime.tryParse(_adminText(sponsor['starts_at']));
     _ends = DateTime.tryParse(_adminText(sponsor['ends_at']));
   }
@@ -809,36 +1058,45 @@ class _SponsorEditorScreenState extends State<_SponsorEditorScreen> {
     }
   }
 
+  bool _lostAccess(Object error) {
+    if (error is! AirmiusApiException ||
+        ![401, 403, 404].contains(error.statusCode)) {
+      return false;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+    Navigator.pop(context, false);
+    return true;
+  }
+
   Future<void> _downloadContract() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
     try {
-      final api = widget.client;
-      final base = Uri.parse(api.baseUrl);
-      var prefix = base.path;
-      while (prefix.endsWith('/')) {
-        prefix = prefix.substring(0, prefix.length - 1);
-      }
-      if (prefix == '/api' || prefix == '/api/v1') prefix = '';
-      final path =
-          '$prefix/api/v1/sponsor-management/${widget.sponsor!['id']}/contract';
-      final response = await http
-          .get(
-            base.replace(path: path, query: '', fragment: ''),
-            headers: {
-              if (api.token != null) 'Authorization': 'Bearer ${api.token}',
-            },
-          )
-          .timeout(const Duration(seconds: 60));
-      if (response.statusCode != 200) throw StateError('Download failed');
-      await FilePicker.platform.saveFile(
-        fileName: widget.sponsor!['contract_file_name'].toString(),
-        bytes: response.bodyBytes,
+      final result = await downloadSponsorContract(
+        widget.client,
+        _adminInt(widget.sponsor!['id']),
       );
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _saveError = 'Vertrag konnte nicht heruntergeladen werden.',
-        );
+      if (!mounted) return;
+      final auth = AirmiusServicesScope.of(context).authState;
+      if (widget.client.token != auth.session?.token) {
+        Navigator.pop(context, false);
+        return;
       }
+      await FilePicker.platform.saveFile(
+        fileName: result.name,
+        bytes: result.bytes,
+      );
+    } catch (error) {
+      if (mounted && !_lostAccess(error)) {
+        setState(() => _saveError = t('sponsorAdmin.actionError'));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -890,7 +1148,7 @@ class _SponsorEditorScreenState extends State<_SponsorEditorScreen> {
       }
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
-      if (mounted) {
+      if (mounted && !_lostAccess(error)) {
         setState(
           () => _saveError = error is AirmiusApiException
               ? error.userMessage
@@ -973,20 +1231,38 @@ class _SponsorEditorScreenState extends State<_SponsorEditorScreen> {
                 ),
                 if (_scope == 'club') ...[
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    initialValue: _clubId,
-                    decoration: InputDecoration(
-                      labelText: t('sponsorAdmin.club'),
+                  OutlinedButton.icon(
+                    key: const ValueKey('sponsor-club-picker'),
+                    icon: const Icon(Icons.search),
+                    label: Column(
+                      children: [
+                        Text(
+                          _clubName.isEmpty
+                              ? t('sponsorCockpit.clubSearch')
+                              : _clubName,
+                        ),
+                        if (_clubId != null)
+                          Text('#$_clubId', textDirection: TextDirection.ltr),
+                      ],
                     ),
-                    items: widget.clubs
-                        .map(
-                          (club) => DropdownMenuItem(
-                            value: _adminInt(club['id']),
-                            child: Text(_adminText(club['name'])),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => setState(() => _clubId = value),
+                    onPressed: _saving
+                        ? null
+                        : () async {
+                            final choice = await Navigator.push<JsonMap>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => _SponsorClubPicker(
+                                  client: widget.client,
+                                  selected: _clubId,
+                                ),
+                              ),
+                            );
+                            if (!mounted || choice == null) return;
+                            setState(() {
+                              _clubId = _adminInt(choice['id']);
+                              _clubName = _adminText(choice['name']);
+                            });
+                          },
                   ),
                 ],
                 const SizedBox(height: 12),

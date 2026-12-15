@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class OrganizationJobController extends Controller
 {
@@ -65,7 +66,8 @@ class OrganizationJobController extends Controller
         return Inertia::render('Guest/Jobs', [
             'canLogin' => Route::has('login'),
             'canRegister' => Route::has('register'),
-            'jobs' => fn () => $directory->paginate($filters, viewer: $request->user())->withQueryString(),
+            'jobs' => fn () => $directory->paginate($filters, viewer: $request->user())
+                ->withQueryString()->through($directory->publicListing(...)),
             'filters' => $filters,
             'sports' => fn () => Sport::query()
                 ->where('is_active', true)
@@ -73,6 +75,22 @@ class OrganizationJobController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name', 'slug', 'category']),
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function withdraw(Request $request, int $application, OrganizationJobInterestService $interests)
+    {
+        try {
+            $interests->withdraw($request->user(), $application);
+        } catch (HttpExceptionInterface $error) {
+            if ($error->getStatusCode() !== 409 || ! $request->header('X-Inertia')) {
+                throw $error;
+            }
+
+            // A closed application is a change of state, not a form validation error.
+            return Inertia::flash('withdrawal', __('recruiting.validation.withdrawal_closed'))->back();
+        }
+
+        return back();
     }
 
     public function submitInterest(

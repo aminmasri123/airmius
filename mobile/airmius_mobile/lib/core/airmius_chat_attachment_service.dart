@@ -23,6 +23,7 @@ class AirmiusChatAttachmentService {
   Future<AirmiusJson> send({
     required int conversationId,
     String? message,
+    String? clientId,
     List<PlatformFile> attachments = const [],
   }) async {
     final origin = Uri.tryParse(baseUrl);
@@ -72,6 +73,7 @@ class AirmiusChatAttachmentService {
     if (request.fields.isEmpty && request.files.isEmpty) {
       throw const FormatException('A chat message or attachment is required');
     }
+    if (clientId != null) request.fields['client_id'] = clientId;
 
     final streamed = await request.send();
     final body = await streamed.stream.bytesToString();

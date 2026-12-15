@@ -53,6 +53,37 @@ class SavedViewTest extends TestCase
         $this->assertDatabaseMissing('saved_views', ['id' => $viewId]);
     }
 
+    public function test_renaming_from_both_clients_keeps_the_latest_private_configuration(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        foreach (\App\Http\Controllers\SavedViewController::WORKSPACES as $workspace) {
+            $data = ['workspace' => $workspace, 'user_id' => $owner->id,
+                'configuration' => ['query' => 'Aktuell', 'filters' => ['status' => 'open']],
+                'is_favorite' => true, 'sort_order' => 3];
+            $view = SavedView::create([...$data, 'name' => 'Alt']);
+            SavedView::create([...$data, 'name' => 'Reserviert']);
+
+            $web = route('auth.saved-views.update', $view);
+            $app = "/api/v1/saved-views/{$view->id}";
+            foreach ([$web => 'Browser', $app => 'Mobil'] as $url => $name) {
+                $this->actingAs($other)->putJson($url, ['name' => 'Fremd'])->assertNotFound();
+                $this->actingAs($owner)->putJson($url, ['name' => 'Reserviert'])
+                    ->assertUnprocessable()->assertJsonValidationErrors('name');
+                $this->putJson($url, ['name' => ' '])->assertUnprocessable();
+                $this->putJson($url, ['name' => str_repeat('a', 81)])->assertUnprocessable();
+                $this->putJson($url, ['name' => $name])
+                    ->assertOk()->assertJsonPath('data.id', $view->id)
+                    ->assertJsonPath('data.name', $name)->assertJsonPath('data.workspace', $workspace)
+                    ->assertJsonPath('data.configuration.query', 'Aktuell')
+                    ->assertJsonPath('data.configuration.filters.status', 'open')
+                    ->assertJsonPath('data.is_favorite', true)->assertJsonPath('data.sort_order', 3);
+            }
+            $this->getJson(route('auth.saved-views.index', ['workspace' => $workspace]))
+                ->assertOk()->assertJsonPath('data.0.name', 'Mobil');
+        }
+    }
+
     public function test_saved_views_are_private_to_their_owner(): void
     {
         $owner = User::factory()->create();

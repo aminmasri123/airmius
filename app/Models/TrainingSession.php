@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ClubPermissions;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -40,6 +41,25 @@ class TrainingSession extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function isVisibleTo(User $user): bool
+    {
+        if ($this->team_id) {
+            return $this->team && self::canViewTeamSessions($this->team, $user);
+        }
+
+        return $this->club_id
+            ? $this->club && ClubPermissions::allows($this->club, $user, ClubPermissions::TRAINING_SESSIONS_VIEW)
+            : (int) $this->created_by === (int) $user->id;
+    }
+
+    public static function canViewTeamSessions(Team $team, User $user): bool
+    {
+        return $team->club && (ClubPermissions::allows($team->club, $user, ClubPermissions::TRAINING_SESSIONS_VIEW)
+            || ClubPermissions::allowsForTeam($team, $user, ClubPermissions::TRAINING_SESSIONS_VIEW)
+            || (! ClubPermissions::explicitlyDenies($team->club, $user, ClubPermissions::TRAINING_SESSIONS_VIEW)
+                && $team->users()->whereKey($user->id)->exists()));
     }
 
     public function club()

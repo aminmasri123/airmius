@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'contact_changed' => 'Cette demande a changé. Rechargez-la avant de la modifier.',
     'flash' => [
         'payout_profile_saved' => 'Les coordonnées de versement ont été enregistrées et sont en cours de vérification.',
         'provider_profile_saved' => 'Le profil vendeur a été enregistré.',
@@ -40,6 +41,7 @@ return [
         'refund_documented' => 'Le remboursement manuel a été documenté avec une piste d’audit complète.',
     ],
     'validation' => [
+        'provider_account_conflict' => 'Ce profil vendeur est lié à un club. Demandez au support de vérifier le rattachement du compte.',
         'club_unauthorized' => 'Vous ne pouvez pas créer d’offres, d’options, de demandes de site ou de publicités pour ce club.',
         'payout_method_required' => 'Saisissez un IBAN ou une adresse e-mail PayPal.',
         'payout_profile_required' => 'Ajoutez d’abord vos coordonnées de versement et attendez leur approbation.',
@@ -51,6 +53,7 @@ return [
         'payout_concurrent_change' => 'Les ventes éligibles viennent de changer. Actualisez la page et réessayez.',
         'addon_club_required' => 'Cette option est réservée aux clubs. Sélectionnez un club.',
         'addon_personal_only' => 'Cette option concerne votre compte personnel. Sélectionnez Privé / aucun club.',
+        'quote_changed' => 'Votre panier a changé. Vérifiez les articles et le nouveau total avant de confirmer à nouveau.',
         'stock_unavailable' => 'Cette quantité n’est actuellement pas disponible.',
         'product_unavailable' => ':product n’est plus disponible.',
         'cart_empty' => 'Votre panier est vide.',

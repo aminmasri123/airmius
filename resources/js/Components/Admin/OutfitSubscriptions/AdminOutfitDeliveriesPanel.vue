@@ -5,6 +5,7 @@ const { t } = useI18n()
 
 defineProps({
     deliveries: { type: Array, default: () => [] },
+    total: { type: Number, default: null },
     deliveryModal: { type: Object, required: true },
     deleteDeliveryModal: { type: Object, required: true },
     shippingAddressLine: { type: Function, required: true },
@@ -38,7 +39,7 @@ defineProps({
                     </p>
                 </div>
                 <span class="rounded-full bg-inputBg px-3 py-1 text-sm font-semibold text-secondary">
-                    {{ deliveries.length }} letzte Lieferungen
+                    {{ t('Gesamt') }} · {{ total ?? deliveries.length }}
                 </span>
             </div>
 
@@ -103,7 +104,7 @@ defineProps({
                                 </select>
                                 <input v-model="formForDelivery(delivery).return_tracking_number" class="rounded-lg border-border bg-card text-sm text-primary" placeholder="Retouren-Trackingnummer">
                                 <input v-model="formForDelivery(delivery).return_tracking_url" class="rounded-lg border-border bg-card text-sm text-primary" placeholder="Retouren-Link https://...">
-                                <textarea v-model="formForDelivery(delivery).issue_admin_note" rows="2" class="rounded-lg border-border bg-card text-sm text-primary" placeholder="Antwort / interne Support-Notiz"></textarea>
+                                <textarea v-model="formForDelivery(delivery).issue_admin_note" rows="2" class="rounded-lg border-border bg-card text-sm text-primary" :placeholder="t('outfit_admin.ui.customer_visible_note')"></textarea>
                             </template>
                         </div>
 

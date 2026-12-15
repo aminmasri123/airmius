@@ -51,7 +51,10 @@ class ClubStaffSchedulingController extends Controller
             ->oldest()
             ->get()
             ->groupBy('shift_key');
-        $calendar['assignments'] = $calendar['assignments']->map(function (array $assignment) use ($comments, $canManage, $request): array {
+        $timezone = in_array($request->user()->timezone, timezone_identifiers_list(), true)
+            ? $request->user()->timezone : config('app.timezone', 'UTC');
+        $calendar['assignments'] = $calendar['assignments']->map(function (array $assignment) use ($comments, $canManage, $request, $timezone): array {
+            $assignment['calendar_month'] = \Carbon\CarbonImmutable::parse($assignment['starts_at'])->setTimezone($timezone)->format('Y-m');
             $assignment['can_edit'] = $canManage
                 || (int) ($assignment['created_by'] ?? 0) === (int) $request->user()?->id;
             $assignment['comments'] = $comments->get($assignment['shift_key'], collect())->map(fn (ClubStaffShiftComment $comment) => [
@@ -391,14 +394,12 @@ class ClubStaffSchedulingController extends Controller
     {
         $this->authorizeView($request, $club);
         $this->assertAssignmentBelongsToClub($assignment, $club);
-        abort_unless($this->canViewAssignment($club, $request->user(), $assignment), 403);
-        abort_if($assignment->signup_deadline?->isPast(), 422, 'Die Anmeldefrist ist abgelaufen.');
         $userId = $request->user()->id;
         $this->assertActiveClubUser($club, $userId);
 
         return DB::transaction(function () use ($request, $club, $assignment, $userId) {
             $assignment = ClubStaffAssignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
-            $this->assertAssignmentBelongsToClub($assignment, $club);
+            $this->authorizeSignup($request, $club, $assignment);
 
             $existing = $this->shiftSlots($club, $assignment)
                 ->where('user_id', $userId)
@@ -487,7 +488,14 @@ class ClubStaffSchedulingController extends Controller
                     ->oldest('id')
                     ->lockForUpdate()
                     ->first();
-                if ($reserve) {
+                if ($reserve && ($reserve->substitute_user_id || $reserve->status === 'swap_requested')) {
+                    // Pending and accepted changes belong to the assignment ID, not to the slot type.
+                    $reserve->update(['slot_type' => 'primary']);
+                    $assignment->update(['slot_type' => 'reserve']);
+                    $promoted = $reserve->refresh();
+                    $this->notifySlotPromotion($club, $promoted, 'Du bist vom Ersatzplatz auf einen regulären Helferplatz nachgerückt.');
+                    $this->promoteNextWaitlisted($club, $assignment);
+                } elseif ($reserve) {
                     $assignment->update([
                         'user_id' => $reserve->user_id,
                         'substitute_user_id' => $reserve->substitute_user_id,
@@ -871,6 +879,7 @@ class ClubStaffSchedulingController extends Controller
         }
 
         return $query
+            ->whereNull('shift_key')
             ->where('role', $assignment->role)
             ->where('starts_at', $assignment->starts_at)
             ->where('ends_at', $assignment->ends_at)
@@ -986,18 +995,21 @@ class ClubStaffSchedulingController extends Controller
         abort_unless($this->canManage($request, $club) || (int) $assignment->user_id === (int) $request->user()?->id, 403);
     }
 
+    private function authorizeSignup(Request $request, Club $club, ClubStaffAssignment $assignment): void
+    {
+        $this->assertAssignmentBelongsToClub($assignment, $club);
+        abort_unless($this->canViewAssignment($club, $request->user(), $assignment), 403);
+        abort_if($assignment->signup_deadline?->isPast(), 422, 'Die Anmeldefrist ist abgelaufen.');
+    }
+
     private function createWaitlistEntry(Request $request, Club $club, ClubStaffAssignment $assignment, int $userId)
     {
         $assignment = ClubStaffAssignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
-        $this->assertAssignmentBelongsToClub($assignment, $club);
+        $this->authorizeSignup($request, $club, $assignment);
 
-        $existing = ClubStaffAssignment::query()
-            ->where('club_id', $club->id)
+        $existing = $this->shiftSlots($club, $assignment)
             ->where('user_id', $userId)
-            ->where('status', 'waitlisted')
-            ->where('starts_at', $assignment->starts_at)
-            ->where('ends_at', $assignment->ends_at)
-            ->where('role', $assignment->role)
+            ->whereIn('status', ['planned', 'confirmed', 'swap_requested', 'waitlisted'])
             ->first();
 
         if ($existing) {
@@ -1036,13 +1048,10 @@ class ClubStaffSchedulingController extends Controller
 
     private function promoteNextWaitlisted(Club $club, ClubStaffAssignment $assignment): ?ClubStaffAssignment
     {
-        $waitlisted = ClubStaffAssignment::query()
-            ->where('club_id', $club->id)
+        $waitlisted = $this->shiftSlots($club, $assignment)
             ->where('status', 'waitlisted')
-            ->where('starts_at', $assignment->starts_at)
-            ->where('ends_at', $assignment->ends_at)
-            ->where('role', $assignment->role)
             ->orderBy('created_at')
+            ->orderBy('id')
             ->lockForUpdate()
             ->get();
 
@@ -1076,10 +1085,11 @@ class ClubStaffSchedulingController extends Controller
 
     private function notifySlotPromotion(Club $club, ClubStaffAssignment $assignment, string $body): void
     {
-        if (! $assignment->user_id) {
+        $recipient = $assignment->servingUserId();
+        if (! $recipient) {
             return;
         }
-        AppNotification::send($assignment->user_id, 'club.staff.slot_promoted', [
+        AppNotification::send($recipient, 'club.staff.slot_promoted', [
             'title' => $assignment->role,
             'body' => $body,
             'club_id' => $club->id,

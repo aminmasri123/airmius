@@ -455,15 +455,21 @@ class LearningStudioController extends Controller
             : ($data['purpose'] === 'cover' ? 'png,jpg,jpeg,webp,gif' : 'png,jpg,jpeg,webp,gif,pdf,doc,docx,ppt,pptx,xls,xlsx,csv,txt,mp4,webm,mov,m4v,mkv,avi,mp3,wav,ogg,m4a');
         $request->validate(['file' => ['mimes:'.$types]]);
 
+        $video = $data['purpose'] === 'lesson_video';
         $stored = $mediaOptimizer->store(
             $data['file'],
-            'learning/courses/'.$course->id.'/'.$data['purpose']
+            'learning/courses/'.$course->id.'/'.$data['purpose'],
+            $video ? 'local' : null,
+            $video ? 'private' : 'public',
         );
+        abort_unless(! empty($stored['path']), 500);
 
         return response()->json([
-            'url' => UploadStorage::url($stored['path']),
+            'url' => $video
+                ? route('api.v1.learning.courses.video', [$course, basename($stored['path'])])
+                : UploadStorage::url($stored['path']),
             'path' => $stored['path'],
-            'thumbnail_url' => UploadStorage::url($stored['thumbnail_path'] ?? null),
+            'thumbnail_url' => $video ? null : UploadStorage::url($stored['thumbnail_path'] ?? null),
             'mime_type' => $stored['type'] ?? $data['file']->getClientMimeType(),
             'size' => $stored['size'] ?? $data['file']->getSize(),
             'name' => $data['file']->getClientOriginalName(),
@@ -554,11 +560,16 @@ class LearningStudioController extends Controller
         $data = $request->validate([
             'code' => ['required', 'string', 'max:40'],
             'discount_type' => ['required', Rule::in(['percent', 'fixed'])],
-            'discount_value' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'discount_value' => ['required', 'integer', 'min:1', $request->input('discount_type') === 'percent' ? 'max:100' : 'max:1000000'],
             'max_redemptions' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'expires_at' => ['nullable', 'date'],
             'is_active' => ['boolean'],
         ]);
+
+        // A date-only “valid through” includes that day. Explicit API times retain their precision.
+        if (is_string($data['expires_at'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $data['expires_at'])) {
+            $data['expires_at'] = $request->date('expires_at')->endOfDay();
+        }
 
         $coupon = $course->coupons()->updateOrCreate(
             ['code' => strtoupper(trim($data['code']))],
@@ -639,10 +650,11 @@ class LearningStudioController extends Controller
     {
         $this->authorizeCourse($request, $course);
         abort_unless($submission->assignment?->learning_course_id === $course->id, 404);
+        $maximum = $submission->grading_snapshot['points'] ?? $submission->assignment->points ?? 10000;
 
         $data = $request->validate([
             'status' => ['required', Rule::in(['passed', 'needs_revision', 'rejected'])],
-            'score' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'score' => ['nullable', 'integer', 'min:0', 'max:'.(int) $maximum],
             'feedback' => ['nullable', 'string', 'max:5000'],
         ]);
 

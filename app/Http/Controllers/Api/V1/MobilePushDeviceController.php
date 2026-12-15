@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\MobileDeviceToken;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class MobilePushDeviceController extends Controller
 {
@@ -27,7 +29,53 @@ class MobilePushDeviceController extends Controller
             'permissions.*' => ['boolean'],
         ]);
 
+        $device = DB::transaction(fn () => $this->register($request, $data), 3);
+
+        return response()->json([
+            'data' => [
+                'status' => $device->wasRecentlyCreated ? 'registered' : 'updated',
+                'device' => $this->devicePayload($device->fresh()),
+                'active_devices_count' => $this->activeDeviceCount($request),
+            ],
+        ], $device->wasRecentlyCreated ? 201 : 200);
+    }
+
+    private function sessionId(Request $request): int
+    {
+        $login = $request->user()->currentAccessToken();
+
+        // Device registrations outlive a web request. Only a revocable app login can own one.
+        abort_unless($login instanceof PersonalAccessToken && $login->exists, 401);
+        abort_unless($login->can('*'), 403);
+
+        return $login->getKey();
+    }
+
+    private function register(Request $request, array $data): MobileDeviceToken
+    {
         $tokenHash = hash('sha256', $data['token']);
+
+        $sessionId = $this->sessionId($request);
+        // Authentication happens before the transaction. Recheck under the same
+        // lock used by logout before touching this or any other account's device.
+        $session = $request->user()->tokens()->lockForUpdate()->find($sessionId);
+        $minutes = config('sanctum.expiration');
+        abort_if(! $session || $session->expires_at?->lte(now())
+            || ($minutes && $session->created_at->lte(now()->subMinutes((int) $minutes))), 401);
+
+        abort_unless($session->can('*'), 403);
+
+        // Sanctum issues increasing numeric ids. A delayed request from a
+        // previous login must not displace a newer active registration.
+        $newer = MobileDeviceToken::query()->activeForPush()
+            ->where('personal_access_token_id', '>', $sessionId)
+            ->where(function ($devices) use ($request, $data, $tokenHash) {
+                $devices->where(fn ($same) => $same->where('user_id', $request->user()->id)
+                    ->where('device_id', $data['device_id']))
+                    ->orWhere(fn ($same) => $same->where('provider', $data['provider'])
+                        ->where('token_hash', $tokenHash));
+            })->lockForUpdate()->first(['id']);
+        abort_if($newer !== null, 409);
 
         $device = MobileDeviceToken::query()->updateOrCreate(
             [
@@ -35,6 +83,7 @@ class MobilePushDeviceController extends Controller
                 'device_id' => $data['device_id'],
             ],
             [
+                'personal_access_token_id' => $sessionId,
                 'platform' => $data['platform'],
                 'provider' => $data['provider'],
                 'token' => $data['token'],
@@ -51,36 +100,31 @@ class MobilePushDeviceController extends Controller
             ]
         );
 
+        // A provider token addresses one installation, even when its signed-in account changes.
         MobileDeviceToken::query()
-            ->where('user_id', $request->user()->id)
             ->where('provider', $data['provider'])
             ->where('token_hash', $tokenHash)
             ->whereKeyNot($device->id)
+            ->whereNull('disabled_at')
             ->update([
                 'disabled_at' => now(),
                 'last_seen_at' => now(),
             ]);
 
-        return response()->json([
-            'data' => [
-                'status' => $device->wasRecentlyCreated ? 'registered' : 'updated',
-                'device' => $this->devicePayload($device->fresh()),
-                'active_devices_count' => $this->activeDeviceCount($request),
-            ],
-        ], $device->wasRecentlyCreated ? 201 : 200);
+        return $device;
     }
 
     public function destroy(Request $request, string $deviceId)
     {
+        // Scope the write itself. A delayed sign-out must not disable a newer login.
+        $sessionId = $this->sessionId($request);
         $device = MobileDeviceToken::query()
             ->where('user_id', $request->user()->id)
             ->where('device_id', $deviceId)
-            ->firstOrFail();
-
-        $device->update([
-            'disabled_at' => now(),
-            'last_seen_at' => now(),
-        ]);
+            ->where(fn ($query) => $query->whereNull('personal_access_token_id')
+                ->orWhere('personal_access_token_id', $sessionId));
+        $changed = $device->update(['disabled_at' => now(), 'last_seen_at' => now()]);
+        abort_unless($changed || $device->exists(), 404);
 
         return response()->json([
             'data' => [
@@ -114,7 +158,7 @@ class MobilePushDeviceController extends Controller
     {
         return MobileDeviceToken::query()
             ->where('user_id', $request->user()->id)
-            ->whereNull('disabled_at')
+            ->activeForPush()
             ->count();
     }
 }

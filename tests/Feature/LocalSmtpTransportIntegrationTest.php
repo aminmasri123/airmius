@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Notifications\MobileVerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -34,8 +35,20 @@ class LocalSmtpTransportIntegrationTest extends TestCase
         if (getenv('RUN_LOCAL_SMTP_TESTS') !== '1') {
             $this->markTestSkipped('Set RUN_LOCAL_SMTP_TESTS=1 to exercise real loopback TCP; no external mail is sent.');
         }
+        // Each in-memory SQLite connection starts empty. Delivery uses a separate
+        // quota connection while RefreshDatabase holds the outer transaction.
+        $db = DB::connection();
+        if ($db->getDriverName() === 'sqlite' && $db->getDatabaseName() === ':memory:' && $db->transactionLevel() > 0) {
+            $quotaConnection = $db->getName().'_mail_quota';
+            config(["database.connections.{$quotaConnection}" => $db->getConfig()]);
+            DB::usingConnection($quotaConnection, static function () {
+                (require database_path('migrations/2026_11_27_000005_create_daily_mail_usage_table.php'))->up();
+            });
+        }
+
         $this->messagePath = tempnam(sys_get_temp_dir(), 'airmius-smtp-');
-        $this->receiver = new Process([PHP_BINARY, base_path('tests/Fixtures/local_smtp_sink.php'), $this->messagePath, $reject ? 'reject' : 'accept']);
+        // The loopback server uses only PHP core. Keep local php.ini startup messages off its address channel.
+        $this->receiver = new Process([PHP_BINARY, '-n', base_path('tests/Fixtures/local_smtp_sink.php'), $this->messagePath, $reject ? 'reject' : 'accept']);
         $this->receiver->setTimeout(20);
         $this->receiver->start();
         $this->assertTrue($this->receiver->waitUntil(fn ($type, $output) => str_contains($output, '127.0.0.1:')), 'Local SMTP receiver did not start.');

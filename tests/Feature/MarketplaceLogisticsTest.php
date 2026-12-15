@@ -6,6 +6,7 @@ use App\Http\Controllers\CommerceCheckoutController;
 use App\Models\CommerceOrder;
 use App\Models\CommerceWarehouse;
 use App\Models\MarketplaceProduct;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\MarketplaceLogisticsService;
 use App\Services\MarketplacePricingService;
@@ -114,6 +115,38 @@ class MarketplaceLogisticsTest extends TestCase
         $this->postJson('/api/v1/commerce/cart/items/'.$product->id)->assertUnprocessable();
     }
 
+    public function test_cart_updates_cannot_borrow_stock_from_another_size(): void
+    {
+        $product = $this->product();
+        $this->configure($product);
+        $key = $product->variants[0]['key'];
+        $product->inventories()->where('variant_key', $key)->update(['stock_quantity' => 1]);
+        Sanctum::actingAs(User::factory()->create(['country' => 'FR']));
+        $id = $this->postJson('/api/v1/commerce/cart/items/'.$product->id, ['variant_key' => $key])
+            ->assertCreated()->assertJsonPath('data.items.0.product.stock_quantity', 1)->json('data.items.0.id');
+        $this->patchJson("/api/v1/commerce/cart/items/{$id}", ['quantity' => 2])
+            ->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->getJson('/api/v1/commerce/cart')->assertOk()->assertJsonPath('data.cart.items.0.quantity', 1);
+    }
+
+    public function test_removed_variant_does_not_break_remaining_cart(): void
+    {
+        $product = $this->product();
+        $this->configure($product);
+        Sanctum::actingAs(User::factory()->create(['country' => 'FR']));
+        foreach ($product->variants as $variant) {
+            $this->postJson('/api/v1/commerce/cart/items/'.$product->id, ['variant_key' => $variant['key']])->assertCreated();
+        }
+        $product->update(['variants' => [$product->variants[1]]]);
+        $cart = $this->getJson('/api/v1/commerce/cart')->assertOk()
+            ->assertJsonPath('data.cart.items.0.product.sku', 'M')
+            ->assertJsonPath('data.cart.items.1.available', false)
+            ->assertJsonPath('data.cart.summary.item_gross_cents', 2500);
+        $id = $cart->json('data.cart.items.1.id');
+        $this->deleteJson("/api/v1/commerce/cart/items/{$id}")->assertOk()
+            ->assertJsonPath('data.items_count', 1);
+    }
+
     public function test_simple_product_accepts_null_variant_from_older_mobile_clients(): void
     {
         $product = MarketplaceProduct::create([
@@ -163,6 +196,94 @@ class MarketplaceLogisticsTest extends TestCase
         $this->assertSame('shipped', $order->fresh()->shipping_status);
         $this->assertStringStartsWith('https://www.dhl.de/', $item->fresh()->tracking_url);
         $this->patchJson($url, [...$data, 'shipping_status' => 'prepared'])->assertUnprocessable();
+    }
+
+    public function test_checkout_reserves_shared_inventory_and_shipments_stay_with_each_paid_variant(): void
+    {
+        Notification::fake();
+        Mail::fake();
+        Setting::setValue('billing_bank_account_holder', 'QA Test');
+        Setting::setValue('billing_bank_name', 'QA Testbank');
+        Setting::setValue('billing_iban', 'DE00000000000000000000');
+        Setting::setValue('billing_bic', 'TESTDE00');
+        $product = $this->product();
+        $this->configure($product);
+        $buyer = User::factory()->create(['country' => 'DE']);
+        Sanctum::actingAs($buyer);
+        foreach ($product->variants as $variant) {
+            $this->postJson('/api/v1/commerce/cart/items/'.$product->id, [
+                'variant_key' => $variant['key'], 'quantity' => $variant['sku'] === 'S' ? 2 : 1,
+            ])->assertCreated();
+        }
+        $this->getJson('/api/v1/commerce/cart?shipping_country=DE')->assertOk()->assertJsonPath('data.cart.summary.shipping_cents', 2400);
+        $fr = $this->getJson('/api/v1/commerce/cart?shipping_country=FR')->assertOk()->assertJsonPath('data.cart.summary.shipping_cents', 1380);
+        $id = $this->postJson('/api/v1/commerce/cart/checkout', [
+            'provider' => 'bank_transfer', 'accepted_terms' => true, 'quote_token' => $fr->json('data.cart.quote_token'),
+            'shipping_country' => 'FR', 'shipping_postal_code' => '57000', 'shipping_city' => 'Metz',
+            'shipping_street' => 'Rue QA', 'shipping_house_number' => '3',
+        ])->assertCreated()->assertJsonPath('data.status', 'awaiting_transfer')->json('data.id');
+        $small = $product->forVariant($product->variants[0]['key']);
+        foreach (['DE', 'FR'] as $country) {
+            $this->assertSame(3, $small->sellableStockForCountry($country));
+        }
+        $order = CommerceOrder::findOrFail($id);
+        $items = $order->items->keyBy('sku');
+        $this->assertSame([690, 690], $items->pluck('shipping_cents')->all());
+        $details = '/api/v1/commerce/orders/'.$id;
+        $sellerUrl = '/api/v1/commerce/seller/products/'.$product->id.'/shipments/';
+        $first = ['shipping_status' => 'delivered', 'shipping_carrier' => 'Lokaler Kurier', 'tracking_number' => 'QA111'];
+        $this->patchJson($sellerUrl.$items['S']->id, $first)->assertForbidden();
+        Sanctum::actingAs($product->user);
+        $this->getJson($details)->assertNotFound();
+        $this->patchJson($sellerUrl.$items['S']->id, $first)->assertUnprocessable();
+        \DB::transaction(fn () => app(CommerceCheckoutController::class)->activate($order));
+        Sanctum::actingAs($buyer);
+        $this->getJson($details)->assertOk()->assertJsonPath('data.support.can_cancel', true);
+        Sanctum::actingAs($product->user);
+        $this->patchJson($sellerUrl.$items['S']->id, $first)->assertOk();
+        Sanctum::actingAs($buyer);
+        $this->getJson($details)->assertOk()->assertJsonPath('data.shipping_status', 'prepared')
+            ->assertJsonPath('data.support.can_cancel', false);
+        $this->postJson($details.'/cancel')->assertUnprocessable();
+        Sanctum::actingAs($product->user);
+        $this->patchJson($sellerUrl.$items['M']->id, [
+            'shipping_status' => 'shipped', 'shipping_carrier' => 'DHL', 'tracking_number' => 'QA222',
+        ])->assertOk();
+        Sanctum::actingAs($buyer);
+        $lines = collect($this->getJson($details)->assertOk()->assertJsonPath('data.shipping_status', 'shipped')
+            ->json('data.items'))->keyBy('sku');
+        $this->assertSame('QA111', $lines['S']['tracking_number']);
+        $this->assertSame('delivered', $lines['S']['shipping_status']);
+        $this->assertNull($lines['S']['tracking_url']);
+        $this->assertSame('QA222', $lines['M']['tracking_number']);
+        $this->assertSame('shipped', $lines['M']['shipping_status']);
+        $this->assertStringContainsString('QA222', $lines['M']['tracking_url']);
+    }
+
+    public function test_two_small_warehouses_cannot_fulfil_one_stale_cart_line(): void
+    {
+        $product = $this->product();
+        $this->configure($product);
+        Sanctum::actingAs(User::factory()->create(['country' => 'DE']));
+        $key = $product->variants[0]['key'];
+        $this->postJson('/api/v1/commerce/cart/items/'.$product->id, ['quantity' => 3, 'variant_key' => $key])->assertCreated();
+        app(MarketplaceLogisticsService::class)->save($product, [
+            'inventories' => array_map(fn ($name) => [
+                'warehouse_name' => $name, 'warehouse_type' => 'warehouse', 'country_code' => 'DE',
+                'delivery_countries' => ['DE', 'FR'], 'variant_key' => $key, 'stock_quantity' => 2,
+            ], ['Grenzlager', 'West']),
+            'shipping_rules' => [],
+        ]);
+        $this->assertSame(2, $product->inventories()->where('is_active', true)->where('variant_key', $key)->count());
+        $this->getJson('/api/v1/commerce/cart')->assertOk()->assertJsonPath('data.cart.items.0.available', false);
+        $this->postJson('/api/v1/commerce/cart/checkout', [
+            'provider' => 'bank_transfer', 'accepted_terms' => true, 'shipping_country' => 'DE',
+            'shipping_postal_code' => '10115', 'shipping_city' => 'Berlin', 'shipping_street' => 'QA', 'shipping_house_number' => '4',
+        ])->assertUnprocessable()->assertJsonPath('message', __('commerce.validation.product_unavailable', [
+            'product' => $product->forVariant($key)->title,
+        ]));
+        $this->assertDatabaseCount('commerce_orders', 0);
+        $this->assertSame(0, $product->inventories()->sum('reserved_quantity'));
     }
 
     public function test_payment_consumes_reserved_variant_once_and_keeps_other_variant_untouched(): void

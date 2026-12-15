@@ -5,9 +5,9 @@ namespace App\Services;
 use App\Http\Controllers\ClubCockpitController;
 use App\Http\Controllers\TrainerCockpitController;
 use App\Models\Club;
+use App\Models\Ride;
 use App\Models\Team;
 use App\Models\User;
-use App\Support\Roles;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -17,12 +17,12 @@ final class SearchModuleCatalog
     public function __construct(private readonly RecruitingPipelineService $recruiting) {}
 
     /** @return Collection<int, array<string, mixed>> */
-    public function search(User $user, string $term, int $limit): Collection
+    public function search(User $user, string $term, int $limit, bool $extendedLinks = true): Collection
     {
         $needle = mb_strtolower(trim($term));
         $asciiNeedle = Str::lower(Str::ascii($needle));
 
-        return collect($this->definitions($user))
+        return collect($this->definitions($user, $extendedLinks))
             ->map(function (array $definition, int $index): array {
                 $title = __('search.modules.'.$definition['key']);
 
@@ -62,20 +62,14 @@ final class SearchModuleCatalog
     }
 
     /** @return array<int, array<string, mixed>> */
-    private function definitions(User $user): array
+    private function definitions(User $user, bool $extendedLinks): array
     {
         $always = static fn (): bool => true;
         $notGuest = fn (): bool => ! $user->hasRole('guest');
-        $canUseRides = fn (): bool => $user->hasAnyRole(array_merge(
-            Roles::FULL_ACCESS,
-            Roles::PLAYER,
-            Roles::PARENT,
-            ['club_owner', 'club_admin', 'club_manager', 'coach', 'trainer'],
-        ));
 
-        return [
+        $modules = [
             $this->definition('workspaces', 'auth.workspaces.index', 'las la-layer-group', 'workspace arbeitsbereich espaces مساحات', $always),
-            $this->definition('training', 'auth.training.index', 'las la-dumbbell', 'training workout plan entraînement تدريب تمارين', $always),
+            $this->definition('training', 'auth.training.index', 'las la-dumbbell', 'training workout plan trainingsplan gym mode krafttraining ki-plan ki plan entraînement تدريب تمارين', $always),
             $this->definition('events', 'auth.events.index', 'las la-calendar-check', 'events termine kalender événements فعاليات تقويم', $always),
             $this->definition('nutrition', 'auth.nutrition.index', 'las la-apple-alt', 'ernährung trinken wasser nutrition hydration alimentation تغذية ماء', $always),
             $this->definition('sport_map', 'auth.sport-map.index', 'las la-route', 'sportkarte route gps map carte خريطة مسار', $always),
@@ -85,8 +79,8 @@ final class SearchModuleCatalog
             $this->definition('feed', 'auth.feed.index', 'las la-newspaper', 'feed story community fil actualités مجتمع قصص', $notGuest),
             $this->definition('messages', 'auth.conversations.index', 'las la-comments', 'chat nachrichten messages conversation رسائل محادثة', $always),
             $this->definition('files', 'auth.files.index', 'las la-folder-open', 'dateien file manager fichiers ملفات', $always),
-            $this->definition('courses', 'auth.learning.my-courses.index', 'las la-graduation-cap', 'lernen kurse elearning courses apprentissage cours تعلم دورات', $always),
-            $this->definition('marketplace', 'guest.marketplace', 'las la-shopping-bag', 'marketplace shop markt boutique متجر سوق', $always),
+            $this->definition('courses', 'auth.learning.my-courses.index', 'las la-graduation-cap', 'lernen kurse elearning e-learning e learning courses apprentissage cours تعلم دورات', $always),
+            $this->definition('marketplace', 'guest.marketplace', 'las la-shopping-bag', 'marketplace shop marktplatz boutique متجر سوق', $always),
             $this->definition('blog', 'guest.blog.index', 'las la-pen-nib', 'blog artikel content articles مدونة مقالات', $always),
             $this->definition('outfit', 'auth.outfit-subscriptions.index', 'las la-tshirt', 'outfit abo kleidung vêtements tenue ملابس اشتراك', $always),
             $this->definition('badges', 'auth.badges.index', 'las la-medal', 'badges leveling xp abzeichen niveaux شارات نقاط', $always),
@@ -102,6 +96,21 @@ final class SearchModuleCatalog
             $this->definition('users', 'members.index', 'las la-users-cog', 'nutzer mitglieder users members utilisateurs مستخدمون أعضاء', fn (): bool => $user->can('users.view')),
             $this->definition('roles', 'roles-permissions.index', 'las la-user-shield', 'rollen rechte permissions roles rôles أدوار صلاحيات', fn (): bool => $user->can('users.assign_roles')),
             $this->definition('commerce', 'admin.commerce.index', 'las la-chart-line', 'commerce bestellungen zahlungen orders payments commandes تجارة طلبات مدفوعات', fn (): bool => $user->can('subscriptions.manage')),
+        ];
+
+        if (! $extendedLinks) {
+            return $modules;
+        }
+
+        // Append destinations to preserve the numeric IDs used by existing clients.
+        return [
+            ...$modules,
+            $this->definition('rides', 'auth.rides.index', 'las la-car', 'mitfahrten mitfahrgelegenheit fahrgemeinschaft carpool rides covoiturage مشاركة الرحلات', fn (): bool => Gate::forUser($user)->allows('viewAny', Ride::class)),
+            $this->definition('family_calendar', 'auth.family-calendar.index', 'las la-calendar-alt', 'familienkalender familien kalender family calendar calendrier familial تقويم العائلة', $always),
+            $this->definition('notifications', 'auth.notifications.index', 'las la-bell', 'benachrichtigungen glocke notifications alerts إشعارات', $always),
+            $this->definition('exercises', 'auth.training.exercises.index', 'las la-dumbbell', 'übungen übungsbibliothek exercise library exercices تمارين مكتبة التمارين', $always),
+            $this->definition('availability', 'auth.training.availability', 'las la-calendar-check', 'verfügbarkeit abwesenheit availability absences disponibilités التوفر الغياب', $always),
+            $this->definition('subscriptions', 'guest.pricing', 'las la-rocket', 'abos abonnement pakete tarife preise subscriptions pricing abonnements tarifs اشتراكات أسعار', $always),
         ];
     }
 

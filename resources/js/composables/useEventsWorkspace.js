@@ -1,6 +1,7 @@
 ﻿import { router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { eventsOnDay } from '@/Components/Events/calendarWindow.js'
 
 export function useEventsWorkspace(props) {
     const { t, locale } = useI18n()
@@ -184,14 +185,6 @@ export function useEventsWorkspace(props) {
         year: 'numeric',
     }).format(calendarCursor.value))
 
-    const calendarEventsByDate = computed(() => calendarEventItems.value.reduce((days, event) => {
-        const key = dateKey(event.start_time)
-        days[key] ||= []
-        days[key].push(event)
-
-        return days
-    }, {}))
-
     const calendarDays = computed(() => {
         const year = calendarCursor.value.getFullYear()
         const month = calendarCursor.value.getMonth()
@@ -211,12 +204,13 @@ export function useEventsWorkspace(props) {
                 day: date.getDate(),
                 isCurrentMonth: date.getMonth() === month,
                 isToday: key === dateKey(new Date()),
-                events: calendarEventsByDate.value[key] || [],
+                events: eventsOnDay(calendarEventItems.value, date),
             }
         })
     })
 
-    const selectedCalendarEvents = computed(() => [...(calendarEventsByDate.value[selectedCalendarDate.value] || [])]
+    const calendarEventsByDate = computed(() => Object.fromEntries(calendarDays.value.map(day => [day.key, day.events])))
+    const selectedCalendarEvents = computed(() => eventsOnDay(calendarEventItems.value, new Date(`${selectedCalendarDate.value}T12:00:00`))
         .sort((a, b) => new Date(a.start_time) - new Date(b.start_time)))
 
     const moveCalendarMonth = (direction) => {

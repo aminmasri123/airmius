@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
+    summary: { type: Object, default: () => ({}) },
     activeTab: {
         type: String,
         required: true,
@@ -71,15 +72,15 @@ const { t } = useI18n()
 
 const tabByKey = computed(() => Object.fromEntries(props.tabs.map((tab) => [tab.key, tab])))
 
-const countPendingApplications = computed(() => props.sellerApplications.filter((item) => item.status === 'pending').length)
-const countDraftProducts = computed(() => props.products.filter((item) => ['draft', 'pending_review'].includes(item.status)).length)
-const countOpenOrders = computed(() => props.orders.filter((item) => !['completed', 'cancelled', 'refunded'].includes(item.status)).length)
-const countOpenReturns = computed(() => props.returnRequests.filter((item) => !['approved', 'rejected', 'closed'].includes(item.status)).length)
-const countOpenPayouts = computed(() => props.payoutCandidates.length + props.payouts.filter((item) => item.status !== 'paid').length)
+const countPendingApplications = computed(() => props.summary.pending_applications ?? props.sellerApplications.filter((item) => item.status === 'pending').length)
+const countDraftProducts = computed(() => props.summary.draft_products ?? props.products.filter((item) => ['draft', 'pending_review'].includes(item.status)).length)
+const countOpenOrders = computed(() => props.summary.open_orders ?? props.orders.filter((item) => !['completed', 'cancelled', 'refunded'].includes(item.status)).length)
+const countOpenReturns = computed(() => props.summary.open_returns ?? props.returnRequests.filter((item) => !['approved', 'rejected', 'closed'].includes(item.status)).length)
+const countOpenPayouts = computed(() => props.payoutCandidates.length + (props.summary.open_payouts ?? props.payouts.filter((item) => item.status !== 'paid').length))
 const countSetupGaps = computed(() => [
     props.providerLocations.length === 0,
-    props.taxRates.length === 0,
-    props.shippingRates.length === 0,
+    !(props.summary.has_tax_rates ?? props.taxRates.length),
+    !(props.summary.has_shipping_rates ?? props.shippingRates.length),
 ].filter(Boolean).length)
 
 const workflowCards = computed(() => [
@@ -103,7 +104,7 @@ const workflowCards = computed(() => [
         icon: 'las la-shipping-fast',
         title: t('adminCommerce.assistant.workflows.fulfillment.title'),
         body: t('adminCommerce.assistant.workflows.fulfillment.body'),
-        count: countOpenOrders.value + countOpenReturns.value + props.websiteRequests.length,
+        count: countOpenOrders.value + countOpenReturns.value,
         tone: 'warning',
         steps: [
             t('adminCommerce.assistant.workflows.fulfillment.steps.confirmPayment'),
@@ -127,11 +128,11 @@ const workflowCards = computed(() => [
     },
     {
         key: 'growth',
-        tab: props.campaigns.length ? 'ads' : 'marketing',
+        tab: (props.summary.campaigns ?? props.campaigns.length) ? 'ads' : 'marketing',
         icon: 'las la-bullhorn',
         title: t('adminCommerce.assistant.workflows.growth.title'),
         body: t('adminCommerce.assistant.workflows.growth.body'),
-        count: props.campaigns.length + props.coupons.length + props.addons.length,
+        count: (props.summary.campaigns ?? props.campaigns.length) + (props.summary.coupons ?? props.coupons.length) + (props.summary.addons ?? props.addons.length),
         tone: 'info',
         steps: [
             t('adminCommerce.assistant.workflows.growth.steps.offer'),

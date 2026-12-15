@@ -12,6 +12,7 @@ use App\Models\ClubSepaFeeRecharge;
 use App\Models\ClubSepaFeeRechargeCredit;
 use App\Models\ClubSepaFeeRechargeVoid;
 use App\Models\ClubSepaSettlement;
+use App\Models\Invoice;
 use App\Services\ClubSepaBatchService;
 use App\Services\ClubSepaFeeRechargeCreditDocumentService;
 use App\Services\ClubSepaFeeRechargeService;
@@ -35,6 +36,13 @@ class ClubSepaBatchController extends Controller
         $this->access($request, $club, false);
 
         $manage = ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_MANAGE);
+        if ($request->has('invoice_before')) {
+            abort_unless($manage, 403);
+            $data = $request->validate(['invoice_before' => ['required', 'integer', 'min:1']]);
+
+            return response()->json(['invoice_choices' => $this->invoiceChoices($club, (int) $data['invoice_before'])])
+                ->header('Cache-Control', 'private, no-store');
+        }
         $noticesAvailable = Schema::hasTable('club_sepa_notices');
         $resultsAvailable = Schema::hasTable('club_sepa_settlements');
         $feesAvailable = $resultsAvailable && Schema::hasColumn('club_sepa_settlements', 'fee_finance_entry_id');
@@ -73,10 +81,46 @@ class ClubSepaBatchController extends Controller
             'can_configure_approval' => (int) $club->owner_id === (int) $request->user()->id,
             'can_approve' => ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_APPROVE),
             'can_export' => ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_EXPORT),
+            ...($manage && $request->integer('page', 1) === 1 ? ['invoice_choices' => $this->invoiceChoices($club)] : []),
             'reserved_invoice_ids' => ClubSepaBatchItem::whereHas('batch', fn ($query) => $query->where('club_id', $club->id))
                 ->whereNotNull('reserved_invoice_id')->pluck('reserved_invoice_id'),
             'data' => ClubSepaBatch::where('club_id', $club->id)->with($relations)->latest('id')
                 ->paginate(25)->through(fn ($batch) => $this->payload($batch, $manage))])->header('Cache-Control', 'private, no-store');
+    }
+
+    // Invoice selection is independent of the latest 60 entries in the member dashboard.
+    // Keyset paging keeps older rows reachable when another invoice is paid or reserved.
+    private function invoiceChoices(Club $club, ?int $before = null): array
+    {
+        $query = Invoice::query()
+            ->select(['id', 'user_id', 'number', 'amount', 'status', 'due_date'])
+            ->where('club_id', $club->id)->whereIn('status', ['open', 'overdue'])
+            ->whereNotNull('due_date')->where('amount', '>', 0)
+            ->when($before, fn ($q) => $q->where('id', '<', $before))
+            ->whereIn('user_id', DB::table('club_user')->select('user_id')
+                ->where('club_id', $club->id)->where('sepa_mandate_active', true)
+                ->where(fn ($q) => $q->whereNull('payment_method')->orWhere('payment_method', 'sepa_debit')))
+            ->whereNotIn('id', ClubSepaBatchItem::query()->select('reserved_invoice_id')
+                ->whereNotNull('reserved_invoice_id'))
+            ->with('user:id,name')->withSum('settledPayments', 'amount');
+        if (Schema::hasTable('club_payment_allocations')) {
+            $query->withSum(['creditAllocations as allocated_credit_cents' => fn ($q) => $q
+                ->whereNull('released_at')->whereHas('payment', fn ($p) => $p->where('status', 'paid'))], 'amount_cents');
+        }
+
+        $invoices = $query->latest('id')->limit(61)->get();
+        $page = $invoices->take(60);
+
+        return [
+            'before_id' => $invoices->count() > 60 ? $page->last()->id : null,
+            'data' => $page->filter(fn ($invoice) => $invoice->outstandingCents() > 0)
+                ->map(fn ($invoice) => [
+                    'id' => $invoice->id, 'number' => $invoice->number, 'status' => $invoice->status,
+                    'due_date' => $invoice->due_date->toDateString(),
+                    'outstanding_amount' => number_format($invoice->outstandingCents() / 100, 2, '.', ''),
+                    'user' => ['name' => $invoice->user?->name],
+                ])->values(),
+        ];
     }
 
     public function store(Request $request, Club $club, ClubSepaBatchService $service)

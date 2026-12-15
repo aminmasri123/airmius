@@ -26,6 +26,17 @@ class NotificationRoutingContractTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_membership_decisions_open_the_club_and_keep_the_application_link_on_mobile(): void
+    {
+        foreach (['club.membership_request_approved', 'club.membership_request_declined'] as $type) {
+            $data = NotificationRouting::normalizeActionData($type, [
+                'request_id' => 28, 'club_id' => 42, 'url' => '/notifications',
+            ]);
+            $this->assertSame('/clubs/42', $data['action_url']);
+            $this->assertSame('airmius://membership-applications/28', $data['mobile_url']);
+        }
+    }
+
     public function test_notification_settings_catalogs_have_key_and_placeholder_parity(): void
     {
         $reference = Arr::dot(require lang_path('de/notification_settings.php'));
@@ -75,7 +86,8 @@ class NotificationRoutingContractTest extends TestCase
             ['training.plan.changed', ['training_plan_id' => 41, 'url' => '/training'], '/training?plan=41', 'airmius://training/plans/41'],
             ['training.log.saved', ['training_log_id' => 42], '/training/logs/42', 'airmius://training/logs/42'],
             ['event.reminder', ['event_id' => 43], '/events/43', 'airmius://events/43'],
-            ['chat.message', ['conversation_id' => 44], '/chat?conversation=44', 'airmius://chat/44'],
+            ['chat.message', ['conversation_id' => 44], '/conversations?conversation=44', 'airmius://chat/44'],
+            ['chat.group.created', ['conversation_id' => 44, 'url' => '/chat?conversation=44'], '/conversations?conversation=44', 'airmius://chat/44'],
             ['team.profile_updated', ['team_id' => 45], '/teams/45', 'airmius://teams/45'],
             ['club.announcement', ['club_id' => 46], '/clubs/46', 'airmius://clubs/46'],
         ];
@@ -97,9 +109,18 @@ class NotificationRoutingContractTest extends TestCase
             'invoice_id' => 34,
         ]);
 
-        $this->assertSame('/settings?tab=billing#billing', $data['action_url']);
-        $this->assertSame('airmius://billing/invoices/34', $data['mobile_url']);
-        $this->assertSame('airmius://billing/invoices/34', $data['deep_link']);
+        $this->assertSame('/settings?invoice=club_invoice-34&tab=billing#billing-club_invoice-34', $data['action_url']);
+        $this->assertSame('airmius://billing/invoices/34?kind=club_invoice', $data['mobile_url']);
+        $this->assertSame('airmius://billing/invoices/34?kind=club_invoice', $data['deep_link']);
+        foreach (['invoice.payment_received', 'invoice.paid', 'invoice.reminder'] as $type) {
+            $legacy = NotificationRouting::normalizeActionData($type, ['invoice_id' => 34]);
+            $this->assertSame('airmius://billing/invoices/34?kind=club_invoice', $legacy['deep_link']);
+            $subscription = NotificationRouting::normalizeActionData($type, [
+                'invoice_id' => 34, 'invoice_kind' => 'subscription_invoice',
+            ]);
+            $this->assertSame('airmius://billing/invoices/34?kind=subscription_invoice', $subscription['deep_link']);
+            $this->assertSame('/settings?invoice=subscription_invoice-34&tab=billing#billing-subscription_invoice-34', $subscription['action_url']);
+        }
     }
 
     public function test_unsupported_web_notification_links_use_native_notification_center_fallback(): void
@@ -222,6 +243,7 @@ class NotificationRoutingContractTest extends TestCase
         $user = User::factory()->create();
         $token = 'fcm-token-shared-between-device-records';
         MobileDeviceToken::query()->create([
+            'personal_access_token_id' => $user->createToken('test-device')->accessToken->id,
             'user_id' => $user->id,
             'device_id' => 'old-device',
             'platform' => 'android',
@@ -233,7 +255,7 @@ class NotificationRoutingContractTest extends TestCase
             'timezone' => 'Europe/Berlin',
         ]);
 
-        Sanctum::actingAs($user);
+        $this->withToken($user->createToken('new-device')->plainTextToken);
         $this->postJson('/api/v1/mobile/push-devices', [
             'device_id' => 'new-device',
             'platform' => 'android',
@@ -326,6 +348,7 @@ class NotificationRoutingContractTest extends TestCase
     private function deviceFor(User $user, string $deviceId, array $channels): MobileDeviceToken
     {
         return MobileDeviceToken::query()->create([
+            'personal_access_token_id' => $user->createToken('test-device')->accessToken->id,
             'user_id' => $user->id,
             'device_id' => $deviceId,
             'platform' => 'android',

@@ -8,9 +8,11 @@ import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/profile_avatar_image.dart';
 import 'email_verification_screen.dart';
 import 'two_factor_security_screen.dart';
 import 'deletion_guide_screen.dart';
+import 'api_token_manager_screen.dart';
 
 class AccountManagementScreen extends StatefulWidget {
   const AccountManagementScreen({super.key, this.initialSection = 'Auth'});
@@ -33,7 +35,8 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
   List<Map> _activity = const [];
   bool _loadingSessions = true;
   bool _busy = false;
-  bool _deletionCodeSent = false;
+  String? _deletionToken;
+  bool get _deletionCodeSent => _deletionToken != null;
   final _securitySectionKey = GlobalKey();
   final _profilePhotoSectionKey = GlobalKey();
   final _passwordSectionKey = GlobalKey();
@@ -179,12 +182,17 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                         children: [
                           CircleAvatar(
                             radius: 34,
-                            backgroundImage: avatarUrl == null
-                                ? null
-                                : NetworkImage(avatarUrl),
-                            child: avatarUrl == null
-                                ? const Icon(Icons.person_outline, size: 34)
-                                : null,
+                            child: ClipOval(
+                              child: SizedBox.expand(
+                                child: ProfileAvatarImage(
+                                  url: avatarUrl,
+                                  fallback: const Icon(
+                                    Icons.person_outline,
+                                    size: 34,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -262,11 +270,21 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                 const SizedBox(height: 14),
                 AirmiusPanel(
                   title: 'Anmeldeaktivitäten',
-                  child: Column(children: [
-                    for (final row in _activity)
-                      ListTile(title: Text(row['success'] == true ? 'Erfolgreiche Anmeldung' : 'Fehlgeschlagene Anmeldung'),
-                        subtitle: Text("${row['device']} · ${DateTime.tryParse(row['at'].toString())?.toLocal() ?? ''}")),
-                  ]),
+                  child: Column(
+                    children: [
+                      for (final row in _activity)
+                        ListTile(
+                          title: Text(
+                            row['success'] == true
+                                ? 'Erfolgreiche Anmeldung'
+                                : 'Fehlgeschlagene Anmeldung',
+                          ),
+                          subtitle: Text(
+                            "${row['device']} · ${DateTime.tryParse(row['at'].toString())?.toLocal() ?? ''}",
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
                 AirmiusPanel(
@@ -341,6 +359,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                     ],
                   ),
                 ),
+                const ClubKeysEntry(),
                 const SizedBox(height: 14),
                 AirmiusPanel(
                   key: _deleteSectionKey,
@@ -352,19 +371,24 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                       Text(t('account.deleteAccountDescription')),
                       TextButton.icon(
                         onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(builder: (_) => const DeletionGuideScreen(kind: DeletionGuideKind.account)),
+                          MaterialPageRoute<void>(
+                            builder: (_) => const DeletionGuideScreen(
+                              kind: DeletionGuideKind.account,
+                            ),
+                          ),
                         ),
                         icon: const Icon(Icons.info_outline),
                         label: Text(t('legalHub.accountDeletionBody')),
                       ),
                       const SizedBox(height: 12),
-                      AirmiusTextField(
-                        label: t('account.identityPassword'),
-                        hint: t('account.identityHint'),
-                        icon: Icons.lock_outline,
-                        controller: _deletionPassword,
-                        obscureText: true,
-                      ),
+                      if (!_deletionCodeSent)
+                        AirmiusTextField(
+                          label: t('account.identityPassword'),
+                          hint: t('account.identityHint'),
+                          icon: Icons.lock_outline,
+                          controller: _deletionPassword,
+                          obscureText: true,
+                        ),
                       if (_deletionCodeSent) ...[
                         const SizedBox(height: 10),
                         AirmiusTextField(
@@ -372,6 +396,10 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                           hint: t('account.confirmationCodeHint'),
                           icon: Icons.pin_outlined,
                           controller: _deletionCode,
+                        ),
+                        TextButton(
+                          onPressed: _busy ? null : _cancelDeletion,
+                          child: Text(t('account.cancel')),
                         ),
                       ],
                       const SizedBox(height: 12),
@@ -412,10 +440,14 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                 )
                 .toList()
           : <_AccountSession>[];
-      if (mounted) setState(() {
-        _sessions = sessions;
-        _activity = (response['login_activity'] as List? ?? []).whereType<Map>().toList();
-      });
+      if (mounted) {
+        setState(() {
+          _sessions = sessions;
+          _activity = (response['login_activity'] as List? ?? [])
+              .whereType<Map>()
+              .toList();
+        });
+      }
     } catch (error) {
       _showError(error);
     } finally {
@@ -544,17 +576,28 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     });
   }
 
+  void _cancelDeletion() {
+    _deletionPassword.clear();
+    _deletionCode.clear();
+    setState(() => _deletionToken = null);
+  }
+
   Future<void> _requestDeletionCode() async {
     final t = AirmiusScope.of(context).t;
     if (_deletionPassword.text.trim().isEmpty) {
       _toast(t('account.deletionPasswordRequired'));
       return;
     }
+    final client = _client;
+    if (client.token == null) return;
     await _run(() async {
-      await _client.requestAccountDeletionCode(
+      await client.requestAccountDeletionCode(
         password: _deletionPassword.text.trim(),
       );
-      if (mounted) setState(() => _deletionCodeSent = true);
+      if (!mounted) return;
+      _deletionPassword.clear();
+      if (_client.token != client.token) return;
+      setState(() => _deletionToken = client.token);
       _toast(t('account.deletionCodeSent'));
     });
   }
@@ -566,13 +609,24 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
       _toast(t('account.deletionCodeRequired'));
       return;
     }
+    final token = _deletionToken;
+    if (token == null || token != authState.session?.token) {
+      _cancelDeletion();
+      return;
+    }
+    final client = _client;
     final confirmed = await _confirm(
       '${t('account.deleteAccountFinal')}?',
-      t('account.deleteWarning'),
+      '${authState.user?.email ?? ''}\n\n${t('account.deleteWarning')}',
     );
-    if (!confirmed) return;
+    if (!confirmed || !mounted) return;
+    if (token != authState.session?.token) {
+      _cancelDeletion();
+      return;
+    }
     await _run(() async {
-      await _client.deleteAccount(code: _deletionCode.text.trim());
+      await client.deleteAccount(code: _deletionCode.text.trim());
+      if (token != authState.session?.token) return;
       await authState.signOut();
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     });
@@ -584,7 +638,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     try {
       await action();
     } catch (error) {
-      _showError(error);
+      if (mounted) _showError(error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

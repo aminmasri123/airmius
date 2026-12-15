@@ -55,7 +55,9 @@ class AirmiusDeepLinkTarget {
 
   bool get requiresAuth => switch (type) {
     AirmiusDeepLinkTargetType.club =>
-      section == 'membership-requests' || section == 'service-hours',
+      section == 'membership-requests' ||
+          section == 'service-hours' ||
+          section == 'tasks',
     AirmiusDeepLinkTargetType.invitation => true,
     AirmiusDeepLinkTargetType.passwordReset => false,
     AirmiusDeepLinkTargetType.emailVerification => false,
@@ -241,6 +243,8 @@ class AirmiusDeepLinkResolver {
         section: section,
         query: {
           ...query,
+          if (section == 'tasks' && pathSegments.length > 3)
+            'task': pathSegments[3],
           if (section == 'announcements' && pathSegments.length > 3)
             'announcement': pathSegments[3],
         },
@@ -394,6 +398,7 @@ class AirmiusDeepLinkResolver {
       return AirmiusDeepLinkTarget(
         type: AirmiusDeepLinkTargetType.adminSponsorApplications,
         path: path,
+        id: int.tryParse(query['application_id'] ?? ''),
         query: query,
       );
     }

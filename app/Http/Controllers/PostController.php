@@ -11,11 +11,11 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\AthleteDailyFlowService;
 use App\Services\GamificationService;
-use App\Services\MediaOptimizer;
 use App\Services\ModerationService;
 use App\Services\PostService;
 use App\Support\ClubPermissions;
 use App\Support\Roles;
+use App\Support\TeamPostAccess;
 use App\Support\UploadStorage;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -30,7 +30,6 @@ class PostController extends Controller
 
     public function __construct(
         private PostService $service,
-        private MediaOptimizer $mediaOptimizer,
         private GamificationService $gamification,
         private ModerationService $moderation,
     ) {}
@@ -268,6 +267,8 @@ class PostController extends Controller
             ->latest('id')
             ->limit(30)
             ->get()
+            ->filter(fn (Story $story) => $user->can('view', $story))
+            ->values()
             ->map(function (Story $story) use ($user) {
                 $story->setAttribute('can_delete', $user->can('delete', $story));
                 $story->setAttribute('actor', $this->storyActor($story));
@@ -364,7 +365,7 @@ class PostController extends Controller
 
         if (! empty($data['team_id'])) {
             $team = Team::findOrFail($data['team_id']);
-            abort_unless($this->canUseTeam($user, $team), 403);
+            TeamPostAccess::authorize($user, $team);
             $data['club_id'] = $team->club_id;
         }
 
@@ -378,7 +379,7 @@ class PostController extends Controller
         $this->service->assertCanPublish($user);
 
         if ($request->hasFile('image')) {
-            $data['image'] = $this->mediaOptimizer->store($request->file('image'), 'posts')['path'];
+            $data['image'] = $this->service->stageImage($user, $request->file('image'))['path'];
         }
 
         $data['attachments'] = $request->file('attachments', []);
@@ -422,12 +423,6 @@ class PostController extends Controller
     {
         $this->authorize('update', $post);
         $user = $request->user();
-        $before = $this->service->revisionSnapshot($post);
-        $engagementAtEdit = [
-            'likes' => $post->likes()->count(),
-            'helpfuls' => $post->helpfuls()->count(),
-            'comments' => $post->comments()->count(),
-        ];
 
         $data = $request->validate([
             'club_id' => ['nullable', 'exists:clubs,id'],
@@ -453,7 +448,7 @@ class PostController extends Controller
 
         if (! empty($data['team_id'])) {
             $team = Team::findOrFail($data['team_id']);
-            abort_unless($this->canUseTeam($user, $team), 403);
+            TeamPostAccess::authorize($user, $team);
             $data['club_id'] = $team->club_id;
         }
 
@@ -465,11 +460,7 @@ class PostController extends Controller
         abort_if($data['visibility'] === 'organization' && empty($data['club_id']), 422, 'Organization posts brauchen eine Organization.');
 
         if ($request->hasFile('image')) {
-            if ($post->image) {
-                Storage::disk(UploadStorage::disk($post->image))->delete($post->image);
-            }
-
-            $data['image'] = $this->mediaOptimizer->store($request->file('image'), 'posts')['path'];
+            $data['image'] = $this->service->stageImage($user, $request->file('image'))['path'];
         } else {
             unset($data['image']);
         }
@@ -482,11 +473,7 @@ class PostController extends Controller
         unset($data['attachments']);
         unset($data['sport_skill_ids']);
 
-        $post->update($data);
-        $this->moderation->flagIfNeeded($post, $post->content, auth()->id());
-        $post->sportSkills()->sync($skillIds);
-        $this->service->attachFiles($post, auth()->user(), $request->file('attachments', []));
-        $this->service->recordRevision($post, auth()->user(), $before, $engagementAtEdit);
+        $this->service->update($post, $user, $data, $skillIds, $request->file('attachments', []));
 
         return back()->with('success', 'Beitrag aktualisiert.');
     }
@@ -547,30 +534,5 @@ class PostController extends Controller
 
         return $club->users()->where('users.id', $user->id)->exists()
             || $club->teams()->whereHas('users', fn ($query) => $query->where('users.id', $user->id))->exists();
-    }
-
-    private function canUseTeam(User $user, Team $team): bool
-    {
-        $team->loadMissing('club');
-
-        if ($user->hasAnyRole(Roles::FULL_ACCESS)) {
-            return true;
-        }
-
-        if (ClubPermissions::allowsForTeam($team, $user, ClubPermissions::CONTENT_MANAGE)) {
-            return true;
-        }
-
-        if ($user->can('update', $team)) {
-            return true;
-        }
-
-        if (! $team->club?->members_can_post_to_teams) {
-            throw ValidationException::withMessages([
-                'team_id' => 'Mitglieder dürfen für Teams dieses Vereins keine Beiträge erstellen.',
-            ]);
-        }
-
-        return $team->users()->where('users.id', $user->id)->exists();
     }
 }

@@ -3,14 +3,17 @@ import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import {computed,ref} from 'vue'
 import LearningParticipationDialog from '@/Components/Learning/LearningParticipationDialog.vue'
+import LearningQualityReview from '@/Components/Learning/LearningQualityReview.vue'
 import { useI18n } from 'vue-i18n'
 import LearningCourseCover from '@/Components/Learning/LearningCourseCover.vue'
 import { learningText } from '@/support/learningExperience'
+import { roomText } from '@/support/learningRoom'
 
 defineOptions({ layout: AppLayout })
 
 const props = defineProps({
     creatorLabel: String,
+    canReviewQuality: Boolean,
     enrollments: { type: Array, default: () => [] },
 })
 
@@ -34,8 +37,10 @@ const tx = (value, params = {}) => t(value, params)
 const statusLabel = (status) => ({
     active: tx('Aktiv'),
     cancelled: tx('guest.learning.status.cancelled'),
-    refunded: tx('Erstattet'),
-}[status] || status)
+    left: roomText(locale.value, 'left'),
+    refunded: roomText(locale.value, 'refunded'),
+    revoked: roomText(locale.value, 'revoked'),
+}[status] || ex('history'))
 
 const formatDate = (value) => value
     ? new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar' : (locale.value === 'fr' ? 'fr-FR' : (locale.value === 'en' ? 'en-US' : 'de-DE')), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value))
@@ -52,13 +57,15 @@ const formatDate = (value) => value
             <Link :href="route('auth.learning.creator.index')" class="mt-3 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold">{{ creatorLabel }}</Link>
             <Link :href="route('guest.e-learning')" class="mt-3 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold">{{ ex('discover') }}</Link>
             <p class="mt-2 text-sm text-secondary">{{ tx('Alle freigeschalteten Kurse, Fortschritte und Zertifikate an einem Ort.') }}</p>
-            <div class="mt-5 grid gap-3 sm:grid-cols-3">
+            <div class="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
                 <div class="rounded-xl border border-border bg-bg p-4"><p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('Aktive Kurse') }}</p><p class="mt-1 text-2xl font-black text-primary">{{ activeCount }}</p></div>
                 <div class="rounded-xl border border-border bg-bg p-4"><p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('Durchschnittlicher Fortschritt') }}</p><p class="mt-1 text-2xl font-black text-primary">{{ averageProgress }}%</p></div>
                 <div class="rounded-xl border border-border bg-bg p-4"><p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('Abgeschlossen') }}</p><p class="mt-1 text-2xl font-black text-primary">{{ completedCount }}</p></div>
             </div>
             <div class="mt-4 flex flex-wrap gap-2"><button v-for="item in ['active','left','hidden','history']" :key="item" type="button" :aria-pressed="view===item" class="rounded-lg border border-border px-3 py-2" :class="view===item?'bg-muted font-bold':''" @click="view=item">{{ ex(item) }}</button></div>
         </section>
+
+        <LearningQualityReview v-if="canReviewQuality" />
 
         <section class="grid gap-4 xl:grid-cols-2">
             <article v-for="enrollment in visibleEnrollments" :key="enrollment.id" class="surface-card overflow-hidden">

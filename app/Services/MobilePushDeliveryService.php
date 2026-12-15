@@ -12,12 +12,16 @@ use Carbon\Carbon;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 class MobilePushDeliveryService
 {
+    // Only the provider grant is shared, never a recipient, device or its permissions.
+    private ?array $batchGrant = null;
+
     public const CONTRACT_VERSION = '2026-06-03';
 
     public function queueForNotification(Notification $notification): array
@@ -43,7 +47,7 @@ class MobilePushDeliveryService
 
         $devices = MobileDeviceToken::query()
             ->where('user_id', $notification->user_id)
-            ->whereNull('disabled_at')
+            ->activeForPush()
             ->get()
             ->filter(fn (MobileDeviceToken $device) => $this->deviceAcceptsChannel($device, $channel))
             // A device can be registered more than once after reinstall or
@@ -52,34 +56,61 @@ class MobilePushDeliveryService
             ->unique(fn (MobileDeviceToken $device) => $device->provider.'|'.$device->token)
             ->values();
 
-        $payload = $this->payloadFor($notification, $channel);
-        $queued = 0;
-
-        foreach ($devices as $device) {
-            $nextAttemptAt = $this->nextAllowedAttemptAt($user, $device, $notification);
-            MobilePushDelivery::query()->create([
-                'notification_id' => $notification->id,
-                'mobile_device_token_id' => $device->id,
-                'user_id' => $notification->user_id,
-                'channel' => $channel,
-                'provider' => $device->provider,
-                'status' => 'queued',
-                'payload' => $payload,
-                'queued_at' => now(),
-                'next_attempt_at' => $nextAttemptAt,
-            ]);
-
-            $queued++;
+        if ($devices->isEmpty()) {
+            return ['queued' => 0, 'channel' => $channel, 'reason' => 'no_active_matching_devices'];
         }
+
+        // Serialize retries for this notification, never the network request itself.
+        $queued = DB::transaction(function () use ($notification, $devices, $channel, $user) {
+            $current = Notification::query()->where('user_id', $notification->user_id)
+                ->lockForUpdate()->find($notification->id);
+            if (! $current || $current->read) {
+                return 0;
+            }
+            $existing = MobilePushDelivery::where('notification_id', $current->id)
+                ->lockForUpdate()->pluck('mobile_device_token_id')->all();
+            $payload = $this->payloadFor($current, $channel);
+            $count = 0;
+            foreach ($devices as $device) {
+                if (in_array($device->id, $existing, true)) {
+                    continue;
+                }
+                MobilePushDelivery::query()->create([
+                    'notification_id' => $current->id,
+                    'mobile_device_token_id' => $device->id,
+                    'personal_access_token_id' => $device->personal_access_token_id,
+                    'user_id' => $current->user_id,
+                    'channel' => $channel,
+                    'provider' => $device->provider,
+                    'status' => 'queued',
+                    'payload' => $payload,
+                    'queued_at' => now(),
+                    'next_attempt_at' => $this->nextAllowedAttemptAt($user, $device, $current),
+                ]);
+                $count++;
+            }
+
+            return $count;
+        }, 3);
 
         return [
             'queued' => $queued,
             'channel' => $channel,
-            'reason' => $queued > 0 ? 'queued' : 'no_active_matching_devices',
+            'reason' => $queued > 0 ? 'queued' : 'already_handled',
         ];
     }
 
     public function dispatchQueued(int $limit = 100): array
+    {
+        $this->batchGrant = [];
+        try {
+            return $this->processBatch($limit);
+        } finally {
+            $this->batchGrant = null;
+        }
+    }
+
+    private function processBatch(int $limit): array
     {
         $summary = [
             'processed' => 0,
@@ -89,19 +120,38 @@ class MobilePushDeliveryService
             'retrying' => 0,
         ];
 
-        MobilePushDelivery::query()
+        $due = MobilePushDelivery::query()
             ->where('status', 'queued')
-            ->where(fn ($query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()))
-            ->oldest('queued_at')
-            ->limit($limit)
-            ->with('device')
-            ->get()
-            ->each(function (MobilePushDelivery $delivery) use (&$summary) {
+            ->where(fn ($query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()));
+
+        (clone $due)->oldest('queued_at')->oldest('id')->limit($limit)
+            ->pluck('id')
+            ->each(function ($id) use (&$summary, $due) {
+                // A short lease survives a worker crash. The condition makes a second worker
+                // skip both claimed and completed rows, even with the same initial batch.
+                $claimed = (clone $due)->whereKey($id)->update(['next_attempt_at' => now()->addMinutes(2)]);
+                if (! $claimed) {
+                    return;
+                }
+                // A preceding network call may have taken seconds. Re-read the current
+                // device, permissions and read state only after claiming this specific row.
+                $delivery = MobilePushDelivery::with([
+                    'device' => fn ($q) => $q->activeForPush()->with('user'),
+                    'notification',
+                ])->find($id);
+                if (! $delivery) {
+                    return;
+                }
                 $summary['processed']++;
 
-                if (! $delivery->device || $delivery->device->disabled_at) {
+                if (! $delivery->device || $delivery->device->disabled_at
+                    || $delivery->personal_access_token_id === null
+                    || $delivery->device->personal_access_token_id !== $delivery->personal_access_token_id
+                    || $delivery->device->user_id !== $delivery->user_id
+                    || $delivery->device->provider !== $delivery->provider) {
                     $delivery->update([
                         'status' => 'skipped',
+                        'next_attempt_at' => null,
                         'error' => 'device_disabled_or_missing',
                         'failed_at' => now(),
                     ]);
@@ -110,9 +160,41 @@ class MobilePushDeliveryService
                     return;
                 }
 
+                $notification = $delivery->notification;
+                $user = $delivery->device->user;
+                if ($notification?->read) {
+                    // This includes items read on the web or a second device
+                    // while the delivery was deferred during quiet hours.
+                    $delivery->update(['status' => 'skipped', 'next_attempt_at' => null, 'error' => 'notification_already_read']);
+                    $summary['skipped']++;
+
+                    return;
+                }
+                if (! $user || ! $notification || $notification->user_id !== $delivery->user_id
+                    || ! $this->deviceAcceptsChannel($delivery->device, $delivery->channel)
+                    || ! $this->userAcceptsNotification($user, $notification, $delivery->channel)) {
+                    $delivery->update([
+                        'status' => 'skipped',
+                        'next_attempt_at' => null,
+                        'error' => 'notification_missing_or_permission_revoked',
+                        'failed_at' => now(),
+                    ]);
+                    $summary['skipped']++;
+
+                    return;
+                }
+
+                if ($deferUntil = $this->nextAllowedAttemptAt($user, $delivery->device, $notification)) {
+                    $delivery->update(['next_attempt_at' => $deferUntil]);
+                    $summary['retrying']++;
+
+                    return;
+                }
+
                 if (! filled($delivery->device->token)) {
                     $delivery->update([
                         'status' => 'failed',
+                        'next_attempt_at' => null,
                         'error' => 'device_token_missing',
                         'failed_at' => now(),
                     ]);
@@ -122,11 +204,17 @@ class MobilePushDeliveryService
                 }
 
                 try {
-                    $delivery->increment('attempts');
-                    $delivery->forceFill(['last_attempt_at' => now(), 'next_attempt_at' => null])->save();
+                    $delivery->increment('attempts', 1, ['last_attempt_at' => now()]);
                     $messageId = $this->sendToProvider($delivery);
+                    if ($messageId === null) {
+                        $delivery->update(['status' => 'skipped', 'next_attempt_at' => null, 'error' => 'recipient_changed_before_send']);
+                        $summary['skipped']++;
+
+                        return;
+                    }
                     $delivery->update([
                         'status' => 'sent',
+                        'next_attempt_at' => null,
                         'provider_message_id' => $messageId,
                         'sent_at' => now(),
                         'failed_at' => null,
@@ -134,15 +222,26 @@ class MobilePushDeliveryService
                     ]);
                     $summary['sent']++;
                 } catch (\Throwable $error) {
-                    if ($this->isPermanentDeviceError($error)) {
-                        $delivery->device->update(['disabled_at' => now()]);
+                    if ($error instanceof RequestException && in_array($error->response->status(), [401, 403], true)) {
+                        $this->batchGrant = [];
+                    }
+                    $permanent = $this->isPermanentDeviceError($error);
+                    if ($permanent) {
+                        // A refreshed provider address or a new login must survive an old response.
+                        MobileDeviceToken::query()->whereKey($delivery->mobile_device_token_id)
+                            ->where('token_hash', $delivery->device->token_hash)
+                            ->where('personal_access_token_id', $delivery->device->personal_access_token_id)
+                            ->where('provider', $delivery->provider)
+                            ->where('user_id', $delivery->user_id)
+                            ->update(['disabled_at' => now()]);
                     }
 
                     $maxAttempts = max(1, (int) config('services.mobile_push.max_attempts', 5));
-                    $willRetry = ! $this->isPermanentDeviceError($error) && $delivery->attempts < $maxAttempts;
+                    $willRetry = ! $permanent && $delivery->attempts < $maxAttempts;
                     $delivery->update([
                         'status' => $willRetry ? 'queued' : 'failed',
-                        'error' => Str::limit($error->getMessage(), 1000, ''),
+                        'error' => $permanent ? 'provider_device_rejected'
+                            : ($error instanceof RequestException ? 'provider_http_'.$error->response->status() : 'provider_delivery_failed'),
                         'next_attempt_at' => $willRetry ? now()->addSeconds($this->retryDelay($delivery->attempts)) : null,
                         'failed_at' => $willRetry ? null : now(),
                     ]);
@@ -175,7 +274,7 @@ class MobilePushDeliveryService
     {
         $permissions = $device->permissions ?? [];
 
-        if (array_key_exists('notifications', $permissions) && $permissions['notifications'] === false) {
+        if (array_key_exists('notifications', $permissions) && ! $permissions['notifications']) {
             return false;
         }
 
@@ -217,7 +316,7 @@ class MobilePushDeliveryService
 
         $localNow = now($timezone);
         if ($quietTime === 'weekend') {
-            if ($localNow->dayOfWeek < 6) {
+            if ($localNow->dayOfWeekIso < 6) {
                 return null;
             }
 
@@ -294,7 +393,15 @@ class MobilePushDeliveryService
             'importance' => $notification->priority === 'critical'
                 ? 'high'
                 : Arr::get($channelContract, 'importance', 'default'),
-            'data' => Arr::except($data, ['token', 'password']),
+            // Only numeric navigation identifiers belong in the extra provider data.
+            // Clients load the full notification using their authenticated session.
+            'data' => array_filter(Arr::only($data, [
+                'application_id', 'assignment_id', 'challenge_id', 'club_id', 'conversation_id',
+                'course_id', 'event_id', 'invoice_id', 'lesson_id', 'membership_request_id',
+                'order_id', 'post_id', 'profile_id', 'request_id', 'ride_id', 'submission_id',
+                'support_ticket_id', 'task_id', 'team_id', 'training_log_id', 'training_plan_id',
+                'website_request_id',
+            ]), static fn ($value) => is_int($value) || (is_string($value) && ctype_digit($value))),
         ];
     }
 
@@ -337,7 +444,7 @@ class MobilePushDeliveryService
         };
     }
 
-    protected function sendToProvider(MobilePushDelivery $delivery): string
+    protected function sendToProvider(MobilePushDelivery $delivery): ?string
     {
         return match ($delivery->provider) {
             'fcm', 'apns' => $this->sendWithFcm($delivery),
@@ -395,7 +502,45 @@ class MobilePushDeliveryService
         }
     }
 
-    protected function sendWithFcm(MobilePushDelivery $delivery): string
+    // OAuth is a separate network round trip. A logout, token change or read on
+    // another device during that wait must also prevent the subsequent send.
+    private function currentRecipient(MobilePushDelivery $delivery): ?Notification
+    {
+        $devices = $delivery->device()->activeForPush()
+            ->where('user_id', $delivery->user_id)
+            ->where('provider', $delivery->provider)
+            ->where('token_hash', $delivery->device->token_hash)
+            ->where('personal_access_token_id', $delivery->device->personal_access_token_id)
+            ->select(['user_id', 'permissions', 'channels']);
+        $users = User::query()->whereKey($delivery->user_id)->select(['id', 'notification_channels']);
+
+        // Check the three current records in one statement. Keep the device scope
+        // inside its subquery so the session checks still refer to the device.
+        $row = $delivery->notification()
+            ->where('notifications.user_id', $delivery->user_id)
+            ->where('notifications.read', false)
+            ->joinSub($devices, 'device', 'device.user_id', '=', 'notifications.user_id')
+            ->joinSub($users, 'recipient', 'recipient.id', '=', 'notifications.user_id')
+            ->select(['notifications.*', 'device.permissions', 'device.channels', 'recipient.notification_channels'])
+            ->toBase()->first();
+        if (! $row) {
+            return null;
+        }
+
+        // Restore the normal model casts without including settings in the payload.
+        $device = (new MobileDeviceToken)->newFromBuilder([
+            'permissions' => $row->permissions, 'channels' => $row->channels,
+        ]);
+        if (! $this->deviceAcceptsChannel($device, $delivery->channel)) {
+            return null;
+        }
+        $user = (new User)->newFromBuilder(['id' => $row->user_id, 'notification_channels' => $row->notification_channels]);
+        $notice = (new Notification)->newFromBuilder(Arr::except((array) $row, ['permissions', 'channels', 'notification_channels']));
+
+        return $this->userAcceptsNotification($user, $notice, $delivery->channel) ? $notice : null;
+    }
+
+    protected function sendWithFcm(MobilePushDelivery $delivery): ?string
     {
         $credentials = $this->firebaseCredentials();
         $projectId = (string) (config('services.mobile_push.fcm.project_id') ?: ($credentials['project_id'] ?? ''));
@@ -405,8 +550,13 @@ class MobilePushDeliveryService
         }
 
         $accessToken = $this->firebaseAccessToken($credentials);
+        $notice = $this->currentRecipient($delivery);
+        if (! $notice) {
+            return null;
+        }
+        $notificationTag = 'airmius-'.$delivery->notification_id;
 
-        $payload = $delivery->payload ?? [];
+        $payload = $this->payloadFor($notice, $delivery->channel);
         $data = collect($payload)->mapWithKeys(function ($value, $key) {
             return [(string) $key => is_scalar($value) || $value === null
                 ? (string) $value
@@ -429,13 +579,15 @@ class MobilePushDeliveryService
                             'channel_id' => 'airmius_notifications',
                             'sound' => 'default',
                             'default_vibrate_timings' => true,
-                            'visibility' => 'PUBLIC',
+                            'visibility' => 'PRIVATE',
+                            'tag' => $notificationTag,
                         ],
                     ],
                     'apns' => [
                         'headers' => [
                             'apns-push-type' => 'alert',
                             'apns-priority' => '10',
+                            'apns-collapse-id' => $notificationTag,
                         ],
                         'payload' => [
                             'aps' => [
@@ -462,6 +614,12 @@ class MobilePushDeliveryService
 
     protected function firebaseAccessToken(array $credentials): string
     {
+        $issued = now()->getTimestamp();
+        $account = hash('sha256', json_encode($credentials, JSON_THROW_ON_ERROR));
+        if (($this->batchGrant['account'] ?? null) === $account && $issued < $this->batchGrant['refresh_at']) {
+            return $this->batchGrant['token'];
+        }
+
         $tokenResponse = Http::asForm()->timeout(10)->post(
             (string) ($credentials['token_uri'] ?? 'https://oauth2.googleapis.com/token'),
             [
@@ -475,12 +633,18 @@ class MobilePushDeliveryService
             throw new RuntimeException('Firebase OAuth response did not contain an access token.');
         }
 
+        // Responses without an explicit lifetime and one-off probes stay single-use.
+        $ttl = min(3600, (int) ($tokenResponse['expires_in'] ?? 0));
+        if ($this->batchGrant !== null && $ttl > 60) {
+            $this->batchGrant = ['account' => $account, 'token' => $accessToken, 'refresh_at' => $issued + $ttl - 60];
+        }
+
         return $accessToken;
     }
 
     protected function sendWithExpo(MobilePushDelivery $delivery): string
     {
-        $payload = $delivery->payload ?? [];
+        $payload = $this->payloadFor($delivery->notification, $delivery->channel);
         $request = Http::acceptJson()->timeout(15);
         if (filled(config('services.mobile_push.expo.access_token'))) {
             $request = $request->withToken((string) config('services.mobile_push.expo.access_token'));

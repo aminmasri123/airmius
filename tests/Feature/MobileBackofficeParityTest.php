@@ -26,6 +26,21 @@ class MobileBackofficeParityTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_web_subscription_navigation_uses_the_specific_management_grant(): void
+    {
+        $middleware = app(HandleInertiaRequests::class);
+        $permissions = new \ReflectionMethod($middleware, 'permissionsFor');
+        foreach (['system.manage', 'subscriptions.manage', 'outfit-subscriptions.manage'] as $grant) {
+            $user = $this->signIn($grant);
+            $shared = $permissions->invoke($middleware, $user);
+            foreach (['admin.commerce.index' => 'subscriptions.manage', 'admin.subscriptions.index' => 'subscriptions.manage',
+                'admin.outfit-subscriptions.index' => 'outfit-subscriptions.manage'] as $name => $required) {
+                $this->assertContains('can:'.$required, app('router')->getRoutes()->getByName($name)->gatherMiddleware());
+                $this->assertSame($required === $grant, $shared[$required], $name.' for '.$grant);
+            }
+        }
+    }
+
     public function test_subscription_search_and_pages_reach_beyond_old_limits_without_changing_totals(): void
     {
         $this->signIn('subscriptions.manage');
@@ -55,6 +70,49 @@ class MobileBackofficeParityTest extends TestCase
         $empty = $this->getJson('/api/v1/admin/backoffice?user_subscriptions_q=absent&club_subscriptions_q=absent')->assertOk()
             ->assertJsonCount(0, 'data.user_subscriptions')->assertJsonCount(0, 'data.club_subscriptions')->json('data.summary');
         $this->assertSame($first['summary'], $empty);
+    }
+
+    public function test_transfer_search_and_user_status_are_independent_and_permission_scoped(): void
+    {
+        $this->signIn('subscriptions.manage');
+        $plan = $this->plan();
+        $club = Club::factory()->create(['name' => 'Verein Ufer']);
+        foreach (range(0, 50) as $index) {
+            $user = User::factory()->create(['email' => "abo-{$index}@example.test", 'first_name' => "Vorname{$index}"]);
+            $user->subscriptions()->create([
+                'subscription_plan_id' => $plan->id, 'status' => $index ? 'active' : 'past_due',
+            ]);
+            PaymentCheckout::create([
+                'user_id' => $user->id, 'club_id' => $index ? null : $club->id, 'subscription_plan_id' => $plan->id,
+                'provider' => 'bank_transfer', 'billing_interval' => 'monthly', 'amount_cents' => 1000, 'currency' => 'EUR',
+                'status' => 'awaiting_transfer', 'payment_reference' => 'BANK-'.sprintf('%02d', $index),
+            ]);
+        }
+
+        $url = '/api/v1/admin/backoffice?';
+        $filter = 'pending_transfers_q=BANK-00&user_subscriptions_status=past_due';
+        $this->getJson($url.$filter.'&pending_transfers_page=3&user_subscriptions_page=3')->assertOk()
+            ->assertJsonPath('data.pagination.pending_transfers.current_page', 1)
+            ->assertJsonPath('data.pagination.pending_transfers.total', 1)
+            ->assertJsonPath('data.pending_transfers.0.payment_reference', 'BANK-00')
+            ->assertJsonPath('data.pagination.user_subscriptions.statuses', ['active', 'past_due'])
+            ->assertJsonPath('data.pagination.user_subscriptions.total', 1)
+            ->assertJsonPath('data.user_subscriptions.0.user.email', 'abo-0@example.test')
+            ->assertJsonPath('data.summary.pending_transfers', 51)
+            ->assertJsonPath('data.summary.active_user_subscriptions', 50);
+        $this->getJson($url.'pending_transfers_q=Ufer&user_subscriptions_page=2')->assertOk()
+            ->assertJsonCount(1, 'data.pending_transfers')->assertJsonPath('data.pagination.user_subscriptions.current_page', 2);
+        $this->getJson($url.'user_subscriptions_q=Vorname0&pending_transfers_page=2')->assertOk()
+            ->assertJsonCount(1, 'data.user_subscriptions')->assertJsonPath('data.pagination.pending_transfers.current_page', 2);
+        $this->getJson($url.'pending_transfers_q=absent&user_subscriptions_q=Vorname0&user_subscriptions_status=active')
+            ->assertOk()->assertJsonCount(0, 'data.pending_transfers')->assertJsonCount(0, 'data.user_subscriptions');
+        $this->getJson($url.'user_subscriptions_status[]=active&pending_transfers_q='.str_repeat('a', 201))
+            ->assertUnprocessable()->assertJsonValidationErrors(['user_subscriptions_status', 'pending_transfers_q']);
+
+        $this->signIn('billing.manage');
+        $this->getJson($url.$filter)->assertOk()
+            ->assertJsonCount(0, 'data.pending_transfers')->assertJsonCount(0, 'data.user_subscriptions')
+            ->assertJsonMissingPath('data.pagination.pending_transfers')->assertJsonMissingPath('data.pagination.user_subscriptions');
     }
 
     public function test_transfers_subscription_invoices_and_payments_page_independently_with_global_sums(): void

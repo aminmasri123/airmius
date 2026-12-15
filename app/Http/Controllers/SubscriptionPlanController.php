@@ -9,8 +9,10 @@ use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPlanPrice;
 use App\Models\User;
 use App\Models\UserSubscription;
+use App\Services\Subscriptions\AdminSubscriptionLists;
 use App\Services\Subscriptions\SubscriptionLifecycleService;
 use App\Services\UserSubscriptionActivationService;
+use App\Support\AdminListPages;
 use App\Support\ClubAuditLog;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -33,6 +35,7 @@ class SubscriptionPlanController extends Controller
         $clubQuery = trim((string) $request->string('club_query'));
         $userQuery = trim((string) $request->string('user_query'));
         $userId = max(0, $request->integer('user_id'));
+        $lists = new AdminListPages($request);
 
         return Inertia::render('Auth/Dashboard/Admin/Subscriptions/Index', [
             'filters' => [
@@ -45,7 +48,7 @@ class SubscriptionPlanController extends Controller
                 ->withCount(['clubSubscriptions', 'userSubscriptions'])
                 ->orderBy('sort_order')
                 ->get(),
-            'clubs' => fn () => Club::query()
+            'clubs' => fn () => $lists->items(Club::query()->select(['id', 'name'])
                 ->with('currentSubscription.plan')
                 ->withCount(['users', 'externalMembers', 'teams'])
                 ->when($clubQuery !== '', function ($query) use ($clubQuery): void {
@@ -55,9 +58,7 @@ class SubscriptionPlanController extends Controller
                                 ->where('name', 'like', '%'.$clubQuery.'%'));
                     });
                 })
-                ->orderBy('name')
-                ->limit(100)
-                ->get(['id', 'name'])
+                ->orderBy('name')->orderBy('id'), 'clubs', size: 25)
                 ->map(fn (Club $club) => [
                     'id' => $club->id,
                     'name' => $club->name,
@@ -68,7 +69,7 @@ class SubscriptionPlanController extends Controller
                     'plan' => $club->subscriptionPlan(),
                     'subscription' => $club->currentSubscription ? $this->subscriptionResource($club->currentSubscription) : null,
                 ]),
-            'users' => fn () => User::query()
+            'users' => fn () => $lists->items(User::query()->select(['id', 'name', 'email', 'first_name', 'last_name'])
                 ->when($userId, fn ($query) => $query->whereKey($userId))
                 ->with(['subscriptions' => fn ($query) => $query
                     ->with('plan:id,name,target_actor')
@@ -83,9 +84,7 @@ class SubscriptionPlanController extends Controller
                                 ->where('name', 'like', '%'.$userQuery.'%'));
                     });
                 })
-                ->orderBy('name')
-                ->limit(100)
-                ->get(['id', 'name', 'email', 'first_name', 'last_name'])
+                ->orderBy('name')->orderBy('id'), 'users', size: 25)
                 ->map(fn (User $user) => [
                     'id' => $user->id,
                     'name' => $user->name,
@@ -99,24 +98,13 @@ class SubscriptionPlanController extends Controller
                         ])
                         ->values(),
                 ]),
-            'userSubscriptions' => fn () => UserSubscription::query()
-                ->with(['user:id,name,email', 'plan:id,name,target_actor'])
-                ->when($userId, fn ($query) => $query->where('user_id', $userId))
-                ->latest('id')
-                ->unless($userId, fn ($query) => $query->limit(100))
-                ->get()
+            'userSubscriptions' => fn () => AdminSubscriptionLists::users($lists, $userId)
                 ->map(fn (UserSubscription $subscription) => [
                     ...$this->subscriptionResource($subscription),
                     'user' => $subscription->user,
                     'plan' => $subscription->plan,
                 ]),
-            'pendingBankTransfers' => fn () => PaymentCheckout::query()
-                ->with(['user:id,name,email', 'club:id,name', 'plan:id,name'])
-                ->where('provider', 'bank_transfer')
-                ->where('status', 'awaiting_transfer')
-                ->latest()
-                ->limit(50)
-                ->get()
+            'pendingBankTransfers' => fn () => AdminSubscriptionLists::pendingTransfers($lists)
                 ->map(fn (PaymentCheckout $checkout) => [
                     'id' => $checkout->id,
                     'payment_reference' => $checkout->payment_reference,
@@ -129,6 +117,7 @@ class SubscriptionPlanController extends Controller
                     'club' => $checkout->club,
                     'plan' => $checkout->plan,
                 ]),
+            'pagination' => fn () => $lists->pages,
         ]);
     }
 
@@ -229,7 +218,11 @@ class SubscriptionPlanController extends Controller
     {
         $data = $request->validate([
             'user_subscription_id' => ['nullable', Rule::exists('user_subscriptions', 'id')],
-            'subscription_plan_id' => ['required', Rule::exists('subscription_plans', 'id')],
+            'subscription_plan_id' => [
+                'required', Rule::exists('subscription_plans', 'id'),
+                Rule::unique('user_subscriptions', 'subscription_plan_id')
+                    ->where('user_id', $user->id)->ignore($request->integer('user_subscription_id')),
+            ],
             'status' => ['required', Rule::in(['trialing', 'active', 'past_due', 'cancelled', 'cancels_at_period_end'])],
             'trial_ends_at' => ['nullable', 'date'],
             'current_period_ends_at' => ['nullable', 'date'],
@@ -338,7 +331,7 @@ class SubscriptionPlanController extends Controller
             Log::warning('Stripe Portal API request failed.', [
                 'user_id' => $request->user()->id,
                 'subscription_id' => $subscription->id,
-                'error' => $e->getMessage(),
+                'exception' => $e::class,
             ]);
 
             return back()->with('error', __('subscription.responses.portal_request_failed'));

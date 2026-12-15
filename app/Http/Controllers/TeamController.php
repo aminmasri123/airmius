@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\VerifiesSearchActor;
 use App\Http\Resources\Api\V1\TeamResource;
 use App\Models\Club;
 use App\Models\Conversation;
-use App\Models\Event;
 use App\Models\Invoice;
 use App\Models\OrganizationJob;
 use App\Models\Post;
@@ -17,15 +17,16 @@ use App\Models\TeamRoleOffer;
 use App\Models\User;
 use App\Models\UserBadge;
 use App\Notifications\ExternalTeamInvitation;
+use App\Services\ClubProfilePayloadService;
 use App\Services\GamificationService;
 use App\Services\MediaOptimizer;
 use App\Services\PlanFeatureService;
 use App\Services\TeamRoleOfferService;
+use App\Services\TeamTrainingAttendance;
 use App\Support\AppNotification;
 use App\Support\ClubActiveMembership;
 use App\Support\ClubAuditLog;
 use App\Support\ClubPermissions;
-use App\Support\Roles;
 use App\Support\TeamRoles;
 use App\Support\UploadStorage;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -43,6 +44,7 @@ use Throwable;
 class TeamController extends Controller
 {
     use AuthorizesRequests;
+    use VerifiesSearchActor;
 
     public const CLUB_MEMBER_ROLES = ['owner', 'admin', 'manager', 'member'];
 
@@ -63,7 +65,7 @@ class TeamController extends Controller
 
         $user = auth()->user();
         $filters = request()->only(['search', 'sport_type', 'location']);
-        $clubs = Club::query()
+        $clubs = Team::restrictWorkspaceClubs(Club::query(), $user)
             ->where(function ($query) use ($user) {
                 $query->whereHas('users', fn ($userQuery) => $userQuery->where('users.id', $user->id))
                     ->orWhereHas('teams.users', fn ($userQuery) => $userQuery->where('users.id', $user->id));
@@ -103,6 +105,13 @@ class TeamController extends Controller
             ->each(function (Club $club) use ($user) {
                 $club->setAttribute('has_member_card', ClubActiveMembership::allows($club, $user));
                 $club->setAttribute('can_manage', $user->can('update', $club));
+                $club->setAttribute('can_view_communication', $club->users->contains(fn (User $member) =>
+                    $member->is($user) && in_array($member->pivot?->membership_status, [null, 'active'], true))
+                    || collect([
+                        ClubPermissions::ANNOUNCEMENTS_EDIT, ClubPermissions::ANNOUNCEMENTS_PUBLISH,
+                        ClubPermissions::ANNOUNCEMENTS_DELETE, ClubPermissions::SURVEYS_EDIT,
+                        ClubPermissions::SURVEYS_CLOSE, ClubPermissions::SURVEYS_DELETE,
+                    ])->contains(fn ($permission) => ClubPermissions::allowsAnyScope($club, $user, $permission)));
                 $club->setAttribute('can_review_sponsor_partnerships', ClubPermissions::allows($club, $user, ClubPermissions::SPONSORS_EDIT));
                 $club->setAttribute('can_view_recruiting', $this->canManageJobsForClub($user, $club));
                 $club->setAttribute('can_manage_jobs', $club->getAttribute('can_view_recruiting'));
@@ -154,10 +163,12 @@ class TeamController extends Controller
                     ? $club->teams
                     : $club->teams->filter(fn (Team $team) => $team->users->contains('id', $user->id))->values();
 
-                $teams->each(function (Team $team) use ($user, $canSeeClubTeams) {
+                $canJoinClubTeams = $canSeeClubTeams && ! ClubActiveMembership::hasPendingRemoval($club, $user->id);
+                $teams->each(function (Team $team) use ($user, $canJoinClubTeams) {
                     $viewerIsMember = $team->users->contains('id', $user->id);
                     $pendingJoinRequest = $team->joinRequests->firstWhere('user_id', $user->id);
-                    $canHandleJoinRequests = $user->can('invite', $team) || $user->can('update', $team);
+                    $canHandleJoinRequests = $user->can('manageMembers', $team);
+                    $team->setAttribute('can_manage_members', $canHandleJoinRequests);
 
                     $team->setAttribute('role_offers', app(TeamRoleOfferService::class)->visible($team, $user));
                     $team->setAttribute('can_update_member_roles', $user->can('updateMemberRole', $team));
@@ -166,7 +177,7 @@ class TeamController extends Controller
                     $team->setAttribute('can_delete', $user->can('delete', $team));
                     $team->setAttribute('viewer_is_member', $viewerIsMember);
                     $team->setAttribute('viewer_pending_join_request_id', $pendingJoinRequest?->id);
-                    $team->setAttribute('can_request_join', $canSeeClubTeams && ! $viewerIsMember && ! $pendingJoinRequest);
+                    $team->setAttribute('can_request_join', $canJoinClubTeams && ! $viewerIsMember && ! $pendingJoinRequest);
                     $team->setAttribute('pending_join_requests', $canHandleJoinRequests
                         ? $team->joinRequests
                             ->map(fn (TeamJoinRequest $joinRequest) => [
@@ -176,8 +187,11 @@ class TeamController extends Controller
                             ])
                             ->values()
                         : collect());
+                    // Send the permission-filtered list only, without the original applicants.
+                    $team->unsetRelation('joinRequests');
                 });
                 $club->setRelation('teams', $teams);
+                ClubProfilePayloadService::limitTeamWorkspace($club, $user);
             });
         $receivedInvitations = TeamInvitation::query()
             ->where('recipient_id', $user->id)
@@ -330,7 +344,7 @@ class TeamController extends Controller
             'club:id,name,logo,cover_image',
             'sportYearPeriod',
             'users' => fn ($query) => $query
-                ->select('users.id', 'name', 'email', 'profile_photo_path')
+                ->select('users.id', 'name', 'profile_photo_path')
                 ->orderBy('name'),
         ]);
 
@@ -372,8 +386,8 @@ class TeamController extends Controller
                 'members' => $team->users,
                 'role_offers' => app(TeamRoleOfferService::class)->visible($team, $viewer),
                 'gamification' => $this->gamification->summaryFor($team, 'team'),
-                'attendance_stats' => $this->canViewTrainingAttendanceStats($viewer, $team)
-                    ? $this->trainingAttendanceStats($team)
+                'attendance_stats' => TeamTrainingAttendance::visibleTo($viewer, $team)
+                    ? TeamTrainingAttendance::summary($team)
                     : null,
                 'badges' => UserBadge::query()
                     ->where('awardable_type', Team::class)
@@ -398,10 +412,12 @@ class TeamController extends Controller
     public function attendanceStats(Request $request, Team $team)
     {
         $this->authorize('view', $team);
-        abort_unless($this->canViewTrainingAttendanceStats($request->user(), $team), 403);
+        abort_unless(TeamTrainingAttendance::visibleTo($request->user(), $team), 403);
+
+        $data = $request->validate(['days' => ['sometimes', 'integer', 'in:7,30,90']]);
 
         return response()->json([
-            'data' => $this->trainingAttendanceStats($team),
+            'data' => TeamTrainingAttendance::summary($team, $data['days'] ?? null),
         ]);
     }
 
@@ -439,100 +455,12 @@ class TeamController extends Controller
         return back()->with('success', __('organization.team.images_updated'));
     }
 
-    private function trainingAttendanceStats(Team $team): array
-    {
-        $trainingEvents = Event::query()
-            ->where('team_id', $team->id)
-            ->where('type', 'training')
-            ->where('status', '!=', 'cancelled')
-            ->whereNotNull('completed_at')
-            ->pluck('id');
-
-        $totalTrainings = $trainingEvents->count();
-        $statusCounts = DB::table('event_participants')
-            ->select('user_id', 'attendance_status', DB::raw('COUNT(*) as total'))
-            ->whereIn('event_id', $trainingEvents)
-            ->whereNotNull('eligible_at')
-            ->whereNotNull('attendance_verified_at')
-            ->groupBy('user_id', 'attendance_status')
-            ->get()
-            ->groupBy('user_id');
-
-        $eligibleCounts = DB::table('event_participants')
-            ->whereIn('event_id', $trainingEvents)
-            ->whereNotNull('eligible_at')
-            ->select('user_id', DB::raw('COUNT(*) as total'))
-            ->groupBy('user_id')
-            ->pluck('total', 'user_id');
-
-        $historicalMemberIds = $eligibleCounts->keys()->map(fn ($id) => (int) $id);
-        $currentMemberIds = $team->users()->pluck('users.id')->map(fn ($id) => (int) $id);
-
-        $members = User::query()
-            ->whereIn('id', $currentMemberIds->merge($historicalMemberIds)->unique())
-            ->select('id', 'name', 'email', 'profile_photo_path')
-            ->orderBy('name')
-            ->get();
-
-        $rows = $members->map(function (User $member) use ($statusCounts, $eligibleCounts) {
-            $counts = $statusCounts->get($member->id, collect())
-                ->pluck('total', 'attendance_status');
-            $yes = (int) ($counts['present'] ?? 0);
-            $late = (int) ($counts['late'] ?? 0);
-            $absent = (int) ($counts['absent'] ?? 0);
-            $excused = (int) ($counts['excused'] ?? 0);
-            $eligible = (int) ($eligibleCounts[$member->id] ?? 0);
-            $verified = $yes + $late + $absent + $excused;
-            $attended = $yes + $late;
-
-            return [
-                'user_id' => $member->id,
-                'name' => $member->name,
-                'email' => $member->email,
-                'profile_photo_url' => $member->profile_photo_url,
-                'trainings_total' => $eligible,
-                'attended' => $attended,
-                'yes' => $yes,
-                'late' => $late,
-                'maybe' => 0,
-                'no' => $absent + $excused,
-                'absent' => $absent,
-                'excused' => $excused,
-                'no_response' => max(0, $eligible - $verified),
-                'attendance_rate' => $eligible > 0 ? round(($attended / $eligible) * 100, 1) : 0,
-            ];
-        })->sortByDesc('attendance_rate')->values();
-
-        return [
-            'event_type' => 'training',
-            'trainings_total' => $totalTrainings,
-            'members_total' => $rows->count(),
-            'members' => $rows,
-        ];
-    }
-
-    private function canViewTrainingAttendanceStats(User $user, Team $team): bool
-    {
-        if ($user->hasAnyRole(Roles::FULL_ACCESS)) {
-            return true;
-        }
-
-        if (ClubPermissions::allowsForTeam($team, $user, ClubPermissions::MEMBERS_VIEW)) {
-            return true;
-        }
-
-        return $team->users()
-            ->where('users.id', $user->id)
-            ->wherePivot('role', TeamRoles::COACH)
-            ->exists();
-    }
-
     public function destroy(Team $team)
     {
         $this->authorize('delete', $team);
 
-        if ($team->inventoryItems()->exists()) {
-            throw ValidationException::withMessages(['team' => __('validation.organization_unit_in_use')]);
+        if ($team->hasBlockingDependencies()) {
+            throw ValidationException::withMessages(['team' => __('team_workspace.linked_records')]);
         }
 
         $team->delete();
@@ -555,6 +483,7 @@ class TeamController extends Controller
             : User::where('email', strtolower($data['email']))->first();
 
         if ($recipient) {
+            ClubActiveMembership::assertTeamEntryAllowed($team->club, $recipient->id);
             if ($team->users()->where('users.id', $recipient->id)->exists()) {
                 throw ValidationException::withMessages([
                     'email' => __('organization.team.already_member'),
@@ -650,28 +579,13 @@ class TeamController extends Controller
     {
         abort_unless($invitation->recipient_id === $request->user()->id, 403);
         abort_unless($invitation->status === 'pending', 422);
-        abort_if(
-            ! $invitation->team->club->users()->where('users.id', $invitation->recipient_id)->exists()
-            && ! $invitation->team->club->canAddMembers(),
-            422,
-            __('organization.team.club_member_limit_reached')
-        );
-
         DB::transaction(function () use ($invitation) {
+            ClubActiveMembership::prepareTeamEntry($invitation->team->club, $invitation->recipient_id, allowNewMembership: true);
             $invitation->team->users()->syncWithoutDetaching([
                 $invitation->recipient_id => ['role' => $invitation->role],
             ]);
 
             $this->syncTeamChatMembers($invitation->team, [$invitation->recipient_id]);
-
-            $invitation->team->club->users()->syncWithoutDetaching([
-                $invitation->recipient_id => [
-                    'role' => 'member',
-                    'roles' => ['member'],
-                    'membership_status' => 'active',
-                    'joined_on' => now()->toDateString(),
-                ],
-            ]);
 
             $invitation->update([
                 'status' => 'accepted',
@@ -714,28 +628,13 @@ class TeamController extends Controller
             ->firstOrFail();
 
         abort_unless(strtolower((string) $invitation->email) === strtolower($request->user()->email), 403);
-        abort_if(
-            ! $invitation->team->club->users()->where('users.id', $request->user()->id)->exists()
-            && ! $invitation->team->club->canAddMembers(),
-            422,
-            __('organization.team.club_member_limit_reached')
-        );
-
         DB::transaction(function () use ($invitation, $request) {
+            ClubActiveMembership::prepareTeamEntry($invitation->team->club, $request->user()->id, allowNewMembership: true);
             $invitation->team->users()->syncWithoutDetaching([
                 $request->user()->id => ['role' => $invitation->role],
             ]);
 
             $this->syncTeamChatMembers($invitation->team, [$request->user()->id]);
-
-            $invitation->team->club->users()->syncWithoutDetaching([
-                $request->user()->id => [
-                    'role' => 'member',
-                    'roles' => ['member'],
-                    'membership_status' => 'active',
-                    'joined_on' => now()->toDateString(),
-                ],
-            ]);
 
             $invitation->update([
                 'recipient_id' => $request->user()->id,
@@ -757,6 +656,7 @@ class TeamController extends Controller
 
     public function requestJoin(Request $request, Team $team)
     {
+        $this->verifySearchActor($request);
         $this->authorize('view', $team);
 
         if (! $team->club->users()->where('users.id', $request->user()->id)->exists()) {
@@ -764,6 +664,8 @@ class TeamController extends Controller
                 'team' => __('organization.team.club_membership_required'),
             ]);
         }
+
+        ClubActiveMembership::assertTeamEntryAllowed($team->club, $request->user()->id);
 
         if ($team->users()->where('users.id', $request->user()->id)->exists()) {
             throw ValidationException::withMessages([
@@ -825,28 +727,13 @@ class TeamController extends Controller
         $data = $request->validate([
             'role' => ['nullable', Rule::in(Team::ROLES)],
         ]);
-        abort_if(
-            ! $joinRequest->team->club->users()->where('users.id', $joinRequest->user_id)->exists()
-            && ! $joinRequest->team->club->canAddMembers(),
-            422,
-            __('organization.team.club_member_limit_reached')
-        );
-
         DB::transaction(function () use ($joinRequest, $data) {
+            ClubActiveMembership::prepareTeamEntry($joinRequest->team->club, $joinRequest->user_id, allowNewMembership: true);
             $joinRequest->team->users()->syncWithoutDetaching([
                 $joinRequest->user_id => ['role' => $data['role'] ?? 'Player'],
             ]);
 
             $this->syncTeamChatMembers($joinRequest->team, [$joinRequest->user_id]);
-
-            $joinRequest->team->club->users()->syncWithoutDetaching([
-                $joinRequest->user_id => [
-                    'role' => 'member',
-                    'roles' => ['member'],
-                    'membership_status' => 'active',
-                    'joined_on' => now()->toDateString(),
-                ],
-            ]);
 
             $joinRequest->update([
                 'status' => 'accepted',
@@ -956,6 +843,7 @@ class TeamController extends Controller
         }
 
         DB::transaction(function () use ($team, $member, $data) {
+            ClubActiveMembership::prepareTeamEntry($team->club, $member->id);
             $team->users()->syncWithoutDetaching([
                 $member->id => ['role' => TeamRoles::PLAYER],
             ]);
@@ -1023,7 +911,7 @@ class TeamController extends Controller
         if ($isLeavingSelf) {
             $hasOpenDebt = Invoice::query()
                 ->where('club_id', $team->club_id)
-                ->where('user_id', $user->id)
+                ->ownedBy($user)
                 ->whereIn('status', ['open', 'overdue'])
                 ->exists();
 

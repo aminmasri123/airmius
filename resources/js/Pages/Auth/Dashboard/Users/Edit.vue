@@ -9,6 +9,8 @@ const tx = (value, params = {}) => t(value, params)
 
 const props = defineProps({
     user: Object,
+    listAlias: { type: String, default: 'members' },
+    listQuery: { type: Object, default: () => ({}) },
     availableRoles: {
         type: Array,
         default: () => [],
@@ -18,6 +20,7 @@ const props = defineProps({
         default: () => [],
     },
     canManageRoles: Boolean,
+    canChangeStatus: Boolean,
 })
 
 const form = useForm({
@@ -30,7 +33,7 @@ const form = useForm({
     profile_visibility: props.user.profile_visibility || 'public',
     suspension_action: '',
     suspension_reason: props.user.suspension_reason || '',
-    roles: [...(props.user.roles || [])],
+    ...(props.canManageRoles ? { roles: [...(props.user.roles || [])] } : {}),
 })
 
 const suspensionOptions = [
@@ -47,7 +50,7 @@ const suspensionOptions = [
 ]
 
 const submit = () => {
-    form.put(route('members.update', props.user.id))
+    form.put(route(`${props.listAlias}.update`, { user: props.user.id, ...props.listQuery }))
 }
 </script>
 
@@ -151,7 +154,7 @@ const submit = () => {
                         <div v-if="form.errors.bio" class="mt-1 text-sm text-readable-red">{{ form.errors.bio }}</div>
                     </div>
 
-                    <div class="space-y-3 border-t border-border pt-4">
+                    <div v-if="canChangeStatus" class="space-y-3 border-t border-border pt-4">
                         <div>
                             <h2 class="text-sm font-semibold text-primary">{{ tx('Kontosperre') }}</h2>
                             <p class="text-xs text-secondary">
@@ -227,7 +230,8 @@ const submit = () => {
                         </button>
                         <button
                             type="button"
-                            @click="$inertia.visit(route('members.index'))"
+                            :disabled="form.processing"
+                            @click="$inertia.visit(route(`${props.listAlias}.index`, props.listQuery))"
                             class="rounded-lg border border-border bg-card px-4 py-2 text-primary transition-colors hover:border-borderHover"
                         >
                             {{ tx('Abbrechen') }}

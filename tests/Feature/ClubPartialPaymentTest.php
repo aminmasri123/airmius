@@ -131,6 +131,47 @@ class ClubPartialPaymentTest extends TestCase
         $this->assertDatabaseCount('notifications', 1);
     }
 
+    public function test_full_payment_retry_after_lost_response_returns_same_receipt_across_clients(): void
+    {
+        $payload = ['method' => 'cash', 'partial_payment' => false, 'idempotency_key' => 'full-100', 'compact_response' => true];
+        $url = route('auth.club-memberships.invoices.payments.store', $this->invoice);
+        $this->actingAs($this->owner)->post($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $first = $this->invoice->payments()->sole();
+        $this->assertSame('paid', $this->invoice->fresh()->status);
+        Sanctum::actingAs($this->owner);
+        $this->postJson($this->url(), $payload)->assertOk()
+            ->assertJsonPath('data.payment.id', $first->id)->assertJsonPath('data.invoice.status', 'paid');
+        $this->post($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($this->url(), ['idempotency_key' => 'different'] + $payload)->assertUnprocessable();
+        $this->postJson($this->url(), ['partial_payment' => true, 'amount' => 100] + $payload)
+            ->assertJsonValidationErrors('idempotency_key');
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertDatabaseCount('payment_booking_receipts', 1);
+        $this->assertSame(1, $this->invoice->payments()->count());
+    }
+
+    public function test_reuse_of_key_cannot_confirm_changed_partial_payment_details(): void
+    {
+        $this->invoice->update(['due_date' => today()->subWeek()]);
+        $payload = [
+            'method' => 'cash', 'amount' => 20, 'partial_payment' => true,
+            'idempotency_key' => 'partial-20', 'paid_at' => today()->toDateString(),
+        ];
+        $this->postJson($this->url(), ['amount' => null] + $payload)->assertJsonValidationErrors('amount');
+        $this->postJson($this->url(), $payload)->assertOk();
+        $this->postJson($this->url(), ['amount' => '20.00'] + $payload)->assertOk();
+        foreach ([
+            ['amount' => 15], ['reference' => 'other'], ['method' => 'bank_transfer'],
+            ['paid_at' => today()->subDay()->toDateString()], ['partial_payment' => false],
+        ] as $change) {
+            $this->postJson($this->url(), $change + $payload)->assertUnprocessable()
+                ->assertJsonValidationErrors('idempotency_key');
+        }
+        $this->assertSame(8000, $this->invoice->fresh()->outstandingCents());
+        $this->assertSame(1, $this->invoice->payments()->count());
+        $this->assertDatabaseCount('notifications', 1);
+    }
+
     public function test_partial_payment_mode_rejects_the_complete_outstanding_amount(): void
     {
         $this->postJson($this->url(), [
@@ -341,19 +382,64 @@ class ClubPartialPaymentTest extends TestCase
         $this->assertSame(2, $this->invoice->payments()->count());
     }
 
+    public function test_stale_bank_confirmation_cannot_book_a_second_partial_payment(): void
+    {
+        $transaction = BankTransaction::create([
+            'club_id' => $this->club->id, 'invoice_id' => $this->invoice->id,
+            'transaction_hash' => 'partial-replay', 'amount' => 20,
+            'booking_date' => now(), 'status' => 'suggested',
+        ]);
+        $stale = $transaction->fresh();
+        $this->postJson("/api/v1/clubs/{$this->club->id}/bank-transactions/{$transaction->id}/confirm")->assertOk();
+        $paymentId = $transaction->fresh()->payment_id;
+        try {
+            app(\App\Http\Controllers\ClubMembershipController::class)->confirmBankTransaction($stale);
+            $this->fail('A stale confirmation must be rejected.');
+        } catch (HttpException $error) {
+            $this->assertSame(422, $error->getStatusCode());
+        }
+        $this->assertSame($paymentId, $transaction->fresh()->payment_id);
+        $this->assertSame(['20.00'], $this->invoice->payments()->pluck('amount')->all());
+    }
+
+    public function test_bank_confirmation_rejects_a_foreign_invoice_link(): void
+    {
+        $foreign = Club::factory()->create();
+        $transaction = BankTransaction::create([
+            'club_id' => $this->club->id, 'invoice_id' => $this->invoice->id,
+            'transaction_hash' => 'foreign-link', 'amount' => 20,
+            'booking_date' => now(), 'status' => 'suggested',
+        ]);
+        $this->invoice->update(['club_id' => $foreign->id]);
+        $this->postJson("/api/v1/clubs/{$this->club->id}/bank-transactions/{$transaction->id}/confirm")
+            ->assertUnprocessable();
+        $this->assertNull($transaction->fresh()->payment_id);
+        $this->assertFalse($this->invoice->payments()->exists());
+    }
+
     public function test_bank_import_requires_confirmation_and_duplicate_import_does_not_add_payments(): void
     {
         $this->postJson($this->url(), ['amount' => 20])->assertOk();
-        $csv = "Datum;Betrag;Währung;Auftraggeber;IBAN;Verwendungszweck\n23.09.2026;80,00;EUR;Mitglied;;PART-100";
+        $csv = "Datum;Betrag;Währung;Auftraggeber;IBAN;Verwendungszweck\n23.09.2026;80,00;EUR;Mitglied;;PART-100\n23.09.2026;80,00;EUR;Mitglied;;PART-100";
         $this->post("/api/v1/clubs/{$this->club->id}/bank-transactions/preview", [
             'file' => UploadedFile::fake()->createWithContent('remaining.csv', $csv),
-        ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.stats.matched', 1);
+        ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.stats.matched', 1)
+            ->assertJsonPath('data.stats.duplicates', 1)
+            ->assertJsonPath('data.stats.importable', 1)
+            ->assertJsonPath('data.rows.1.status', 'duplicate')
+            ->assertJsonPath('data.rows.1.reason', __('organization.club.bank_preview_repeated_row', ['row' => 2]));
         foreach (range(1, 2) as $attempt) {
             $this->post("/api/v1/clubs/{$this->club->id}/bank-transactions/import", [
                 'file' => UploadedFile::fake()->createWithContent('remaining.csv', $csv),
             ], ['Accept' => 'application/json'])->assertCreated();
         }
         $this->assertSame('open', $this->invoice->fresh()->status);
+        $this->post("/api/v1/clubs/{$this->club->id}/bank-transactions/preview", [
+            'file' => UploadedFile::fake()->createWithContent('remaining.csv', $csv),
+        ], ['Accept' => 'application/json'])->assertOk()
+            ->assertJsonPath('data.stats.duplicates', 2)
+            ->assertJsonPath('data.can_import', false)
+            ->assertJsonPath('data.rows.1.reason', __('organization.club.bank_preview_duplicate'));
         $transaction = BankTransaction::firstOrFail();
         $this->postJson("/api/v1/clubs/{$this->club->id}/bank-transactions/{$transaction->id}/confirm")->assertOk();
         $this->assertSame('paid', $this->invoice->fresh()->status);

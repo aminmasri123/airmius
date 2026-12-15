@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'dart:typed_data';
 
 import 'package:airmius/core/airmius_auth_state.dart';
 import 'package:airmius/core/airmius_l10n.dart';

@@ -9,6 +9,10 @@ class MarketplaceDemoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment('local', 'testing')) {
+            return;
+        }
+
         MarketplaceProduct::query()
             ->whereIn('title', [
                 'Laufschuhe TempoFlex Pro',

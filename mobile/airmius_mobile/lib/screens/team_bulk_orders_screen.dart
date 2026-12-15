@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,17 +8,32 @@ import 'package:intl/intl.dart';
 import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
 import '../core/airmius_services_scope.dart';
+import '../core/airmius_team_choices.dart';
 import '../core/airmius_theme.dart';
+import '../core/paged_choices.dart';
 import '../widgets/airmius_widgets.dart';
 
-class TeamBulkOrdersScreen extends StatefulWidget {
+class TeamBulkOrdersScreen extends StatelessWidget {
   const TeamBulkOrdersScreen({super.key});
 
   @override
-  State<TeamBulkOrdersScreen> createState() => _TeamBulkOrdersScreenState();
+  Widget build(BuildContext context) {
+    final auth = AirmiusServicesScope.of(context).authState;
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (_, _) => _OrderWorkspace(key: ObjectKey(auth.session)),
+    );
+  }
 }
 
-class _TeamBulkOrdersScreenState extends State<TeamBulkOrdersScreen> {
+class _OrderWorkspace extends StatefulWidget {
+  const _OrderWorkspace({super.key});
+  @override
+  State<_OrderWorkspace> createState() => _OrderWorkspaceState();
+}
+
+class _OrderWorkspaceState extends State<_OrderWorkspace> {
+  Future<List<JsonMap>>? _clubsFuture;
   Future<_BulkOrderBundle>? _future;
   bool _busy = false;
 
@@ -33,58 +49,165 @@ class _TeamBulkOrdersScreenState extends State<TeamBulkOrdersScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _future ??= _load();
+    _clubsFuture ??= _loadClubs();
+  }
+
+  int _page = 1;
+  int _request = 0;
+  Timer? _boundary;
+
+  @override
+  void dispose() {
+    _boundary?.cancel();
+    super.dispose();
+  }
+
+  // Refresh only at the next opening or closing, without another network request.
+  void _scheduleBoundary(List<JsonMap> orders) {
+    _boundary?.cancel();
+    final now = DateTime.now();
+    DateTime? next;
+    for (final order in orders) {
+      if (order['status'] != 'open') continue;
+      for (final key in ['order_window_starts_at', 'order_deadline_at']) {
+        final date = DateTime.tryParse(_text(order[key]));
+        if (date != null &&
+            !date.isBefore(now) &&
+            (next == null || date.isBefore(next))) {
+          next = date;
+        }
+      }
+    }
+    if (next == null) return;
+    _boundary = Timer(
+      next.difference(now) + const Duration(milliseconds: 10),
+      () {
+        if (!mounted) return;
+        setState(() {});
+        _scheduleBoundary(orders);
+      },
+    );
   }
 
   Future<_BulkOrderBundle> _load() async {
-    final responses = await Future.wait([
-      _client.commerceTeamBulkOrders(),
-      _client.clubs(mine: true),
-      _client.commerceProducts(),
-    ]);
+    _boundary?.cancel();
+    final request = ++_request;
+    final client = _client;
+    final result = await client.commerceTeamBulkOrders(
+      page: _page,
+      perPage: 25,
+    );
+    final list = AirmiusPage<JsonMap>.fromJson(result, (row) => row);
+    if (mounted && request == _request) {
+      if (_page > list.lastPage && list.lastPage >= 1) {
+        _page = list.lastPage;
+        return _load();
+      }
+      _scheduleBoundary(list.items);
+    }
     return _BulkOrderBundle(
-      orders: _maps(responses[0]['data']),
-      clubs: _maps(responses[1]['data']),
-      products: _maps(
-        responses[2]['data'],
-      ).where((item) => _text(item['product_type']) == 'teamwear').toList(),
+      orders: list.items,
+      page: list.currentPage,
+      lastPage: list.lastPage,
     );
   }
 
-  void _reload() => setState(() => _future = _load());
-
-  Future<void> _create(_BulkOrderBundle bundle) async {
-    final created = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: airmiusSurfaceColor(context),
-      builder: (_) => _CreateBulkOrderSheet(
-        client: _client,
-        clubs: bundle.clubs,
-        products: bundle.products,
-      ),
+  Future<List<JsonMap>> _loadClubs() async {
+    final client = _client;
+    final clubs = await pagedChoices(
+      path: '/api/v1/commerce/team-bulk-orders',
+      fetch: (page) =>
+          client.commerceTeamBulkOrders(page: page, choices: 'clubs'),
+      stillActive: () => mounted,
     );
-    if (created == true && mounted) _reload();
+    return clubs
+        .where((club) => _bool(club['can_manage_shop_products']))
+        .toList();
+  }
+
+  void _reload() => setState(() {
+    _future = _load();
+    _clubsFuture = _loadClubs();
+  });
+
+  void _goTo(int page) => setState(() {
+    _page = page;
+    _future = _load();
+  });
+
+  Future<void> _create(List<JsonMap> clubs) async {
+    final created = await _sheet(
+      (client) => _CreateBulkOrderSheet(client: client, clubs: clubs),
+    );
+    if (created == true && mounted) _goTo(1);
   }
 
   Future<void> _order(JsonMap order) async {
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await _sheet(
+      (client) => _BulkOrderItemSheet(client: client, order: order),
+    );
+    if (saved == true && mounted) _goTo(_page);
+  }
+
+  Future<bool?> _sheet(Widget Function(AirmiusApiClient) buildSheet) {
+    final auth = AirmiusServicesScope.of(context).authState;
+    final client = _client;
+    return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: airmiusSurfaceColor(context),
-      builder: (_) => _BulkOrderItemSheet(client: _client, order: order),
+      builder: (context) => ListenableBuilder(
+        listenable: auth,
+        builder: (context, child) {
+          if (client.token == auth.session?.token) return child!;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+              Navigator.of(context).pop(false);
+            }
+          });
+          return const SizedBox.shrink();
+        },
+        child: buildSheet(client),
+      ),
     );
-    if (saved == true && mounted) _reload();
   }
 
   Future<void> _export(JsonMap order) async {
     if (_busy) return;
+    final auth = AirmiusServicesScope.of(context).authState;
+    final client = _client;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_copy('Lieferantenexport', 'Supplier export')),
+        content: Text(
+          _copy(
+            'Der Export enthält Namen, E-Mail-Adressen und Bestelldaten. In die Zwischenablage kopieren?',
+            'The export contains names, email addresses and order details. Copy to clipboard?',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(_copy('Abbrechen', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_copy('Kopieren', 'Copy')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || auth.session?.token != client.token) {
+      return;
+    }
     setState(() => _busy = true);
     try {
-      final response = await _client.commerceTeamBulkOrderSupplierExport(
+      final response = await client.commerceTeamBulkOrderSupplierExport(
         _int(order['id']),
       );
+      if (!mounted || auth.session?.token != client.token) return;
       final content = const JsonEncoder.withIndent(
         '  ',
       ).convert(response['data']);
@@ -204,6 +327,30 @@ class _TeamBulkOrdersScreenState extends State<TeamBulkOrdersScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+              if (bundle.lastPage > 1)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      tooltip: _copy('Zurück', 'Previous'),
+                      onPressed: _busy || bundle.page <= 1
+                          ? null
+                          : () => _goTo(bundle.page - 1),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text('${bundle.page} / ${bundle.lastPage}'),
+                    ),
+                    IconButton(
+                      tooltip: _copy('Weiter', 'Next'),
+                      onPressed: _busy || bundle.page >= bundle.lastPage
+                          ? null
+                          : () => _goTo(bundle.page + 1),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
               if (bundle.orders.isEmpty)
                 AirmiusPanel(
                   child: Text(
@@ -227,15 +374,25 @@ class _TeamBulkOrdersScreenState extends State<TeamBulkOrdersScreen> {
           );
         },
       ),
-      floatingActionButton: FutureBuilder<_BulkOrderBundle>(
-        future: _future,
+      floatingActionButton: FutureBuilder<List<JsonMap>>(
+        future: _clubsFuture,
         builder: (context, snapshot) {
-          final bundle = snapshot.data;
-          if (bundle == null || bundle.clubs.isEmpty) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const SizedBox.shrink();
           }
+          if (snapshot.hasError) {
+            return FloatingActionButton.extended(
+              onPressed: () => setState(() {
+                _clubsFuture = _loadClubs();
+              }),
+              label: Text(_copy('Vereine erneut laden', 'Reload clubs')),
+              icon: const Icon(Icons.refresh),
+            );
+          }
+          final clubs = snapshot.data ?? const <JsonMap>[];
+          if (clubs.isEmpty) return const SizedBox.shrink();
           return FloatingActionButton.extended(
-            onPressed: _busy ? null : () => _create(bundle),
+            onPressed: _busy ? null : () => _create(clubs),
             icon: const Icon(Icons.add_shopping_cart),
             label: Text(_copy('Sammelauftrag', 'Bulk order')),
           );
@@ -265,7 +422,15 @@ class _BulkOrderCard extends StatelessWidget {
     final deadline = DateTime.tryParse(_text(order['order_deadline_at']));
     final currency = _text(order['currency'], fallback: 'EUR');
     final formatter = NumberFormat.simpleCurrency(name: currency);
-    final deadlineOpen = deadline == null || deadline.isAfter(DateTime.now());
+    final now = DateTime.now();
+    final starts = DateTime.tryParse(_text(order['order_window_starts_at']));
+    final pending =
+        order['status'] == 'open' && starts != null && starts.isAfter(now);
+    final deadlineOpen =
+        !pending &&
+        (order['status'] ?? 'open') == 'open' &&
+        deadline != null &&
+        !deadline.isBefore(now);
     return AirmiusPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,7 +464,11 @@ class _BulkOrderCard extends StatelessWidget {
               ),
               Chip(
                 label: Text(
-                  deadlineOpen
+                  pending
+                      ? (Localizations.localeOf(context).languageCode == 'de'
+                            ? 'Geplant'
+                            : 'Scheduled')
+                      : deadlineOpen
                       ? (Localizations.localeOf(context).languageCode == 'de'
                             ? 'Offen'
                             : 'Open')
@@ -318,6 +487,13 @@ class _BulkOrderCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
+          if (pending)
+            Text(
+              (Localizations.localeOf(context).languageCode == 'de'
+                      ? 'Bestellstart '
+                      : 'Orders open ') +
+                  DateFormat('dd.MM.yyyy, HH:mm').format(starts.toLocal()),
+            ),
           if (item.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -363,15 +539,10 @@ class _BulkOrderCard extends StatelessWidget {
 }
 
 class _CreateBulkOrderSheet extends StatefulWidget {
-  const _CreateBulkOrderSheet({
-    required this.client,
-    required this.clubs,
-    required this.products,
-  });
+  const _CreateBulkOrderSheet({required this.client, required this.clubs});
 
   final AirmiusApiClient client;
   final List<JsonMap> clubs;
-  final List<JsonMap> products;
 
   @override
   State<_CreateBulkOrderSheet> createState() => _CreateBulkOrderSheetState();
@@ -384,6 +555,10 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
   int? _productId;
   DateTime _deadline = DateTime.now().add(const Duration(days: 7));
   List<JsonMap> _teams = const [];
+  List<JsonMap> _products = const [];
+  int _teamRevision = 0;
+  bool _loadingTeams = false;
+  bool _teamError = false;
   bool _busy = false;
   String? _error;
 
@@ -397,19 +572,48 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
   }
 
   Future<void> _selectClub(int? value) async {
+    final revision = ++_teamRevision;
+    bool current() => mounted && revision == _teamRevision;
     setState(() {
+      _loadingTeams = value != null;
+      _teamError = false;
+      if (_clubId != value) _productId = null;
       _clubId = value;
       _teamId = null;
-      _productId = null;
       _teams = const [];
+      _products = const [];
       _error = null;
     });
     if (value == null) return;
     try {
-      final response = await widget.client.teams(clubId: value);
-      if (mounted) setState(() => _teams = _maps(response['data']));
+      final choices = await Future.wait([
+        widget.client.teamChoices(clubId: value, stillActive: current),
+        pagedChoices(
+          path: '/api/v1/commerce/team-bulk-orders',
+          fetch: (page) => widget.client.commerceTeamBulkOrders(
+            page: page,
+            choices: 'products',
+            clubId: value,
+          ),
+          clubId: value,
+          stillActive: current,
+        ),
+      ]);
+      if (current()) {
+        setState(() {
+          _teams = choices[0];
+          _products = choices[1];
+        });
+      }
     } on AirmiusApiException catch (error) {
-      if (mounted) setState(() => _error = error.userMessage);
+      if (current()) {
+        setState(() {
+          _error = error.userMessage;
+          _teamError = true;
+        });
+      }
+    } finally {
+      if (current()) setState(() => _loadingTeams = false);
     }
   }
 
@@ -425,7 +629,7 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(_deadline),
     );
-    if (time == null) return;
+    if (!mounted || time == null) return;
     setState(() {
       _deadline = DateTime(
         date.year,
@@ -438,7 +642,16 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
   }
 
   Future<void> _submit() async {
-    if (_clubId == null || _teamId == null || _productId == null) {
+    if (_busy || _loadingTeams) return;
+    if (_clubId == null ||
+        _teamId == null ||
+        _productId == null ||
+        !_teams.any((team) => _int(team['id']) == _teamId) ||
+        !_products.any(
+          (product) =>
+              _int(product['id']) == _productId &&
+              _int(product['club_id']) == _clubId,
+        )) {
       setState(
         () => _error = _copy(
           'Bitte alle Pflichtfelder wählen.',
@@ -457,7 +670,7 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
         'team_id': _teamId,
         'marketplace_product_id': _productId,
         if (_title.text.trim().isNotEmpty) 'title': _title.text.trim(),
-        'order_deadline_at': _deadline.toIso8601String(),
+        'order_deadline_at': _deadline.toUtc().toIso8601String(),
       });
       if (mounted) Navigator.pop(context, true);
     } on AirmiusApiException catch (error) {
@@ -469,7 +682,7 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final products = widget.products
+    final products = _products
         .where((item) => _int(item['club_id']) == _clubId)
         .toList();
     return DraggableScrollableSheet(
@@ -479,7 +692,12 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
       maxChildSize: .98,
       builder: (context, controller) => ListView(
         controller: controller,
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
+        padding: EdgeInsets.fromLTRB(
+          18,
+          10,
+          18,
+          30 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         children: [
           Row(
             children: [
@@ -500,13 +718,17 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<int>(
+            isExpanded: true,
             initialValue: _clubId,
             decoration: InputDecoration(labelText: _copy('Verein', 'Club')),
             items: widget.clubs
                 .map(
                   (club) => DropdownMenuItem(
                     value: _int(club['id']),
-                    child: Text(_text(club['name'])),
+                    child: Text(
+                      _text(club['name']),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 )
                 .toList(),
@@ -514,22 +736,37 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<int>(
+            isExpanded: true,
+            key: ValueKey('bulk-teams-$_teamRevision'),
             initialValue: _teamId,
             decoration: InputDecoration(labelText: _copy('Team', 'Team')),
             items: _teams
                 .map(
                   (team) => DropdownMenuItem(
                     value: _int(team['id']),
-                    child: Text(_text(team['name'])),
+                    child: Text(
+                      _text(team['name']),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 )
                 .toList(),
-            onChanged: _busy
+            onChanged: _busy || _teams.isEmpty
                 ? null
                 : (value) => setState(() => _teamId = value),
           ),
+          if (_loadingTeams) const LinearProgressIndicator(),
+          if (_teamError)
+            TextButton(
+              onPressed: () => _selectClub(_clubId),
+              child: Text(_copy('Erneut versuchen', 'Try again')),
+            )
+          else if (!_loadingTeams && _clubId != null && _teams.isEmpty)
+            Text(_copy('Keine Teams verfügbar.', 'No teams available.')),
           const SizedBox(height: 12),
           DropdownButtonFormField<int>(
+            isExpanded: true,
+            key: ValueKey('bulk-products-$_clubId'),
             initialValue: _productId,
             decoration: InputDecoration(
               labelText: _copy('Teamwear-Produkt', 'Teamwear product'),
@@ -538,7 +775,10 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
                 .map(
                   (product) => DropdownMenuItem(
                     value: _int(product['id']),
-                    child: Text(_text(product['title'])),
+                    child: Text(
+                      _text(product['title']),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 )
                 .toList(),
@@ -546,7 +786,10 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
                 ? null
                 : (value) => setState(() => _productId = value),
           ),
-          if (_clubId != null && products.isEmpty) ...[
+          if (!_loadingTeams &&
+              !_teamError &&
+              _clubId != null &&
+              products.isEmpty) ...[
             const SizedBox(height: 8),
             Text(
               _copy(
@@ -559,6 +802,7 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
           const SizedBox(height: 12),
           TextField(
             controller: _title,
+            maxLength: 160,
             decoration: InputDecoration(
               labelText: _copy('Titel (optional)', 'Title (optional)'),
             ),
@@ -588,7 +832,7 @@ class _CreateBulkOrderSheetState extends State<_CreateBulkOrderSheet> {
           ],
           const SizedBox(height: 18),
           FilledButton.icon(
-            onPressed: _busy ? null : _submit,
+            onPressed: _busy || _loadingTeams ? null : _submit,
             icon: _busy
                 ? const SizedBox.square(
                     dimension: 18,
@@ -756,23 +1000,18 @@ class _BulkOrderItemSheetState extends State<_BulkOrderItemSheet> {
 class _BulkOrderBundle {
   const _BulkOrderBundle({
     this.orders = const [],
-    this.clubs = const [],
-    this.products = const [],
+    this.page = 1,
+    this.lastPage = 1,
   });
 
   final List<JsonMap> orders;
-  final List<JsonMap> clubs;
-  final List<JsonMap> products;
+  final int page;
+  final int lastPage;
 }
 
 JsonMap _map(Object? value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
-List<JsonMap> _maps(Object? value) => value is List
-    ? value
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList()
-    : <JsonMap>[];
+
 String _text(Object? value, {String fallback = ''}) {
   final text = value?.toString().trim() ?? '';
   return text.isEmpty ? fallback : text;

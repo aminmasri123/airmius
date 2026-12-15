@@ -11,6 +11,11 @@ use Illuminate\Validation\ValidationException;
 
 class UserRoleAssignmentService
 {
+    public const RESTRICTED_PERMISSIONS = [
+        'user.manage', 'users.assign_roles', 'system.manage', 'security.manage', 'logs.view',
+        'api.manage', 'billing.manage', 'subscriptions.manage', 'finance.edit', 'outfit-subscriptions.manage',
+    ];
+
     public function authorize(User $actor, User $target): void
     {
         abort_unless(! $actor->is($target)
@@ -39,10 +44,10 @@ class UserRoleAssignmentService
             if (array_diff($names, $allowed) !== []) {
                 throw ValidationException::withMessages(['roles' => 'Mindestens eine Rolle darf nicht zugewiesen werden.']);
             }
-            // Delegated role managers may not grant permissions they do not hold.
+            // A delegated manager must be allowed to change every affected role.
             if (! $actor->hasAnyRole(Roles::FULL_ACCESS)) {
-                $added = array_diff($names, $before['roles']);
-                $permissions = Role::whereIn('name', $added)->where('guard_name', 'web')->with('permissions')->get()
+                $changed = [...array_diff($names, $before['roles']), ...array_diff($before['roles'], $names)];
+                $permissions = Role::whereIn('name', $changed)->where('guard_name', 'web')->with('permissions')->get()
                     ->flatMap(fn ($role) => $role->permissions->pluck('name'))->unique()->all();
                 abort_if(array_diff($permissions, $actor->getAllPermissions()->pluck('name')->all()) !== [], 403);
             }
@@ -54,10 +59,25 @@ class UserRoleAssignmentService
         });
     }
 
-    public function changePermissions(Role $role, array $permissions): void
+    public function authorizePermissionSelection(User $actor, array $permissions): void
     {
-        DB::transaction(function () use ($role, $permissions) {
+        if ($actor->hasRole('super_admin')) {
+            return;
+        }
+
+        abort_if(array_intersect($permissions, self::RESTRICTED_PERMISSIONS) !== [], 403);
+        if (! $actor->hasAnyRole(Roles::FULL_ACCESS)) {
+            abort_if(array_diff($permissions, $actor->getAllPermissions()->pluck('name')->all()) !== [], 403);
+        }
+    }
+
+    public function changePermissions(Role $role, array $permissions, ?User $actor = null): void
+    {
+        DB::transaction(function () use ($role, $permissions, $actor) {
             $role = Role::query()->lockForUpdate()->findOrFail($role->id);
+            if ($actor) {
+                $this->authorizePermissionSelection($actor, [...$permissions, ...$role->permissions->pluck('name')]);
+            }
             if ($this->sorted($permissions) === $this->sorted($role->permissions->pluck('name')->all())) {
                 return;
             }

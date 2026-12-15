@@ -121,6 +121,27 @@ class ClubSepaSettlementTest extends TestCase
         return array_replace(['confirmed' => true, 'booked_on' => '2026-10-11', 'reference' => 'BANK-RETURN-1', 'reason' => 'Reason supplied by bank', 'fee_cents' => 350], $extra);
     }
 
+    public function test_return_restores_only_the_unpaid_balance_in_member_billing(): void
+    {
+        $member = User::findOrFail($this->invoice->user_id);
+        $url = '/api/v1/billing/invoices';
+        $this->postJson($this->path('settle'), $this->receipt())->assertOk();
+        Sanctum::actingAs($member);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.id', $this->invoice->id)
+            ->assertJsonPath('data.0.outstanding_amount', '0.00');
+
+        Sanctum::actingAs($this->reviewer);
+        $this->postJson($this->path('return'), $this->returned())->assertOk();
+        $this->postJson($this->path('return'), $this->returned())->assertOk();
+        $this->assertSame(2000, $this->invoice->fresh()->receivedCents());
+        $this->getJson($url."/{$this->invoice->id}?kind=club_invoice")->assertNotFound();
+
+        Sanctum::actingAs($member);
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $this->invoice->id)
+            ->assertJsonPath('data.0.outstanding_amount', '80.00');
+    }
+
     public function test_receipt_return_and_four_eyes_retry_preserve_partial_payment_and_history(): void
     {
         $xml = $this->batch->fresh()->export_xml;

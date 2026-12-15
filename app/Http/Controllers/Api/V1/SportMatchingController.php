@@ -35,6 +35,8 @@ class SportMatchingController extends Controller
             'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
             'skill_level' => ['nullable', Rule::in(SportMatching::SKILL_LEVELS)],
             'status' => ['nullable', Rule::in(SportMatching::STATUSES)],
+            'starts_from' => ['nullable', 'date'],
+            'starts_before' => ['nullable', 'date', Rule::when($request->filled('starts_from'), 'after:starts_from')],
         ]);
 
         $query = SportMatching::query()
@@ -65,8 +67,8 @@ class SportMatchingController extends Controller
             })
             ->when($filters['postal_code'] ?? null, fn ($q, $value) => $q->where('postal_code', 'like', '%'.$value.'%'))
             ->when($filters['skill_level'] ?? null, fn ($q, $value) => $q->whereIn('skill_level', [$value, 'all']))
-            ->when($filters['status'] ?? 'open', fn ($q, $value) => $q->where('status', $value))
-            ->where('starts_at', '>=', now());
+            ->forListing($request->user()->id, $filters['status'] ?? null)
+            ->startingBetween($filters);
 
         if (isset($filters['latitude'], $filters['longitude'])) {
             $lat = (float) $filters['latitude'];
@@ -217,7 +219,7 @@ class SportMatchingController extends Controller
         $application = $sportMatching->applications()
             ->where('user_id', $request->user()->id)
             ->where('status', 'pending')->firstOrFail();
-        $application->delete();
+        abort_unless($sportMatching->applications()->whereKey($application->id)->where('status', 'pending')->delete(), 409);
 
         return response()->json(['data' => ['matching_id' => $sportMatching->id, 'withdrawn' => true]]);
     }
@@ -263,6 +265,8 @@ class SportMatchingController extends Controller
                     $offer->update(['status' => 'open']);
                 }
                 $application->update(['status' => 'declined']);
+                $offer->attendances()->where('user_id', $application->user_id)
+                    ->whereIn('status', ['pending', 'confirmed'])->update(['status' => 'cancelled']);
             });
         }
 
@@ -270,15 +274,20 @@ class SportMatchingController extends Controller
 
         if ($data['status'] === 'accepted') {
             $this->ensureAttendance($sportMatching, $request->user());
-            $this->ensureAttendance($sportMatching, $application->user, $application);
+            $attendance = $this->ensureAttendance($sportMatching, $application->user, $application);
+            if ($attendance->status === 'cancelled') {
+                $attendance->update(['status' => 'pending', 'confirmed_at' => null]);
+            }
 
-            $conversation = $this->chatService->findOrCreateDirectConversation(
-                $request->user(),
-                $application->user,
-                $sportMatching->team?->club_id,
-            );
-
-            if ($previousStatus !== 'accepted') {
+            if ($application->user->allowsDirectMessagesFrom($request->user())) {
+                $direct = $this->chatService->findOrCreateDirectConversation(
+                    $request->user(),
+                    $application->user,
+                    $sportMatching->team?->club_id,
+                );
+                $conversation = $direct->request_status === 'declined' ? null : $direct;
+            }
+            if ($conversation?->canSendMessages($request->user()->id)) {
                 $this->chatService->sendMessage(
                     $request->user(),
                     $conversation->id,
@@ -297,7 +306,7 @@ class SportMatchingController extends Controller
                     ? 'sport_matching.notifications.accepted_title'
                     : 'sport_matching.notifications.declined_title',
                 $accepted
-                    ? 'sport_matching.notifications.accepted_body'
+                    ? ($conversation ? 'sport_matching.notifications.accepted_body' : 'sport_matching.notifications.accepted_no_chat_body')
                     : 'sport_matching.notifications.declined_body',
                 ['matching' => $sportMatching->title],
                 [
@@ -324,8 +333,32 @@ class SportMatchingController extends Controller
         $data = $request->validate([
             'action' => ['required', Rule::in(['confirm', 'cancel', 'check_in'])],
         ]);
-        $attendance = $this->participantAttendance($sportMatching, $request->user());
         $action = $data['action'];
+        $attendance = DB::transaction(function () use ($sportMatching, $request, $action) {
+            $offer = SportMatching::query()->lockForUpdate()->findOrFail($sportMatching->id);
+            $attendance = $this->participantAttendance($offer, $request->user());
+            $this->changeAttendance($attendance, $action);
+
+            // A pre-event withdrawal releases the place and requires a new application.
+            if ($action === 'cancel' && $offer->user_id !== $request->user()->id
+                && $offer->starts_at?->isFuture()) {
+                $offer->applications()->where('user_id', $request->user()->id)
+                    ->where('status', 'accepted')->delete();
+                if ($offer->status === 'matched') {
+                    $offer->update(['status' => 'open']);
+                }
+            }
+
+            return $attendance;
+        });
+
+        $this->notifyAttendanceParticipants($sportMatching, $request->user(), $action);
+
+        return response()->json(['data' => $this->attendancePayload($attendance->fresh())]);
+    }
+
+    private function changeAttendance(SportMatchingAttendance $attendance, string $action): void
+    {
 
         if ($action === 'check_in') {
             abort_if($attendance->status !== 'confirmed', 422, __('sport_matching.errors.confirm_first'));
@@ -346,10 +379,6 @@ class SportMatchingController extends Controller
             abort_if($attendance->status === 'checked_in', 422, __('sport_matching.errors.checked_in_cannot_cancel'));
             $attendance->forceFill(['status' => 'cancelled'])->save();
         }
-
-        $this->notifyAttendanceParticipants($sportMatching, $request->user(), $action);
-
-        return response()->json(['data' => $this->attendancePayload($attendance->fresh())]);
     }
 
     public function reportNoShow(Request $request, SportMatching $sportMatching)
@@ -402,7 +431,26 @@ class SportMatchingController extends Controller
             403,
             __('sport_matching.errors.owner_only'),
         );
-        $sportMatching->update(['status' => 'cancelled']);
+        $recipients = DB::transaction(function () use ($sportMatching) {
+            $offer = SportMatching::query()->lockForUpdate()->findOrFail($sportMatching->id);
+            if ($offer->status === 'cancelled') {
+                return collect();
+            }
+            $offer->update(['status' => 'cancelled']);
+
+            return $offer->applications()->whereIn('status', ['pending', 'accepted'])
+                ->where('user_id', '!=', $offer->user_id)->distinct()->pluck('user_id');
+        });
+        foreach ($recipients as $recipient) {
+            AppNotification::sendLocalized(
+                $recipient,
+                'sport_matching.closed',
+                'sport_matching.notifications.closed_title',
+                'sport_matching.notifications.closed_body',
+                ['matching' => $sportMatching->title],
+                ['url' => route('auth.sport-matching.index'), 'matching_id' => $sportMatching->id],
+            );
+        }
 
         return response()->json(['data' => ['id' => $sportMatching->id, 'status' => 'cancelled']]);
     }
@@ -506,11 +554,7 @@ class SportMatchingController extends Controller
 
     private function participantAttendance(SportMatching $sportMatching, User $user): SportMatchingAttendance
     {
-        $attendance = $sportMatching->attendances()->where('user_id', $user->id)->first();
-        if ($attendance) {
-            return $attendance;
-        }
-
+        abort_if($sportMatching->status === 'cancelled', 422, __('sport_matching.flash.closed'));
         abort_unless(
             (int) $sportMatching->user_id === (int) $user->id
                 || $sportMatching->applications()->where('user_id', $user->id)->where('status', 'accepted')->exists(),
@@ -534,6 +578,7 @@ class SportMatchingController extends Controller
 
         $sportMatching->attendances()
             ->where('user_id', '!=', $actor->id)
+            ->where('status', '!=', 'cancelled')
             ->pluck('user_id')
             ->each(fn ($recipientId) => AppNotification::sendLocalized(
                 $recipientId,

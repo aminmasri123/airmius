@@ -33,6 +33,86 @@ class SupportTicketLifecycleTest extends TestCase
         return $operator;
     }
 
+    public function test_admin_notification_can_open_an_older_ticket_but_keeps_scope_and_inbox_filters(): void
+    {
+        $requester = User::factory()->create();
+        $old = $this->ticket($requester, ['subject' => 'An older case']);
+        $safety = $this->ticket($requester, ['category' => 'safety', 'is_confidential' => true]);
+        for ($i = 0; $i < 100; $i++) {
+            $newest = $this->ticket($requester);
+        }
+
+        Sanctum::actingAs($this->operator());
+        $path = '/api/v1/admin/support/tickets';
+        $this->getJson($path)->assertOk()->assertJsonCount(100, 'data.tickets')
+            ->assertJsonPath('data.tickets.0.id', $newest->id);
+        $this->getJson($path.'?focus_ticket_id='.$old->id)->assertOk()->assertJsonCount(100, 'data.tickets')
+            ->assertJsonPath('data.tickets.0.id', $old->id)->assertJsonPath('data.tickets.1.id', $newest->id);
+        $this->getJson($path.'?focus_ticket_id='.$safety->id)->assertOk()
+            ->assertJsonPath('data.tickets.0.id', $newest->id)
+            ->assertJsonMissing(['id' => $safety->id, 'category' => 'safety']);
+        $this->getJson($path.'?status=closed&focus_ticket_id='.$old->id)
+            ->assertOk()->assertJsonCount(0, 'data.tickets');
+    }
+
+    public function test_lost_confirmation_only_creates_one_ticket_even_after_a_priority_change(): void
+    {
+        $requester = User::factory()->create();
+        $path = '/api/v1/support/tickets';
+        $data = [
+            'submission_id' => str_repeat('a', 32), 'recipient' => 'airmius',
+            'subject' => 'Form', 'message' => 'My original question',
+            'category' => 'technical', 'priority' => 'normal',
+        ];
+        Sanctum::actingAs($requester);
+        $id = $this->postJson($path, $data)->assertCreated()->assertJsonMissingPath('data.submission_id')->json('data.id');
+        SupportTicket::findOrFail($id)->update(['priority' => 'high']);
+        $this->postJson($path, $data)->assertCreated()->assertJsonPath('data.id', $id)->assertJsonPath('data.priority', 'high');
+        $this->postJson($path, ['message' => 'New text without a new key'] + $data)
+            ->assertUnprocessable()->assertJsonValidationErrors('submission_id');
+        $this->assertSame(1, SupportTicket::where('user_id', $requester->id)->count());
+        $this->postJson($path, ['submission_id' => str_repeat('b', 32)] + $data)->assertCreated();
+        $this->assertSame(2, SupportTicket::where('user_id', $requester->id)->count());
+        Sanctum::actingAs(User::factory()->create());
+        $this->postJson($path, $data)->assertCreated()->assertJsonMissing(['id' => $id]);
+    }
+
+    public function test_reply_retry_checks_current_permission_and_does_not_notify_or_reopen_twice(): void
+    {
+        $owner = User::factory()->create();
+        $operator = $this->operator();
+        $ticket = $this->ticket($owner);
+        $path = '/api/v1/support/tickets/'.$ticket->id.'/messages';
+        $data = ['submission_id' => str_repeat('c', 32), 'body' => 'Staff response'];
+        Sanctum::actingAs($operator);
+        $id = $this->postJson($path, $data)->assertCreated()->json('data.message.id');
+        $ticket->update(['status' => 'closed']);
+        $this->postJson($path, $data)->assertCreated()->assertJsonPath('data.message.id', $id)
+            ->assertJsonPath('data.status', 'closed')->assertJsonPath('data.can_reply', false);
+        $this->postJson($path, ['body' => 'New reply'] + $data)->assertUnprocessable()->assertJsonValidationErrors('submission_id');
+        $this->assertSame(1, $ticket->messages()->count());
+        $this->assertSame(1, Notification::where('type', 'support.ticket_reply')->where('user_id', $owner->id)->count());
+        $operator->revokePermissionTo('support.tickets');
+        Sanctum::actingAs($operator->fresh());
+        $this->postJson($path, $data)->assertForbidden();
+    }
+
+    public function test_assignee_email_is_only_visible_to_operators(): void
+    {
+        $owner = User::factory()->create();
+        $operator = $this->operator();
+        $ticket = $this->ticket($owner, ['assigned_to' => $operator->id]);
+        $url = "/api/v1/support/tickets/{$ticket->id}";
+
+        Sanctum::actingAs($owner);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.assignee.name', $operator->name)
+            ->assertJsonMissingPath('data.assignee.email')->assertDontSee($operator->email);
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson($url)->assertForbidden();
+        Sanctum::actingAs($operator);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.assignee.email', $operator->email);
+    }
+
     public function test_withdrawal_keeps_history_blocks_replies_and_reopening_and_notifies_assignee_once(): void
     {
         $owner = User::factory()->create();

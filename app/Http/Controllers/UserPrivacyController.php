@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Fortify\RequestEmailChange;
 use App\Services\UserPrivacyExportService;
 use App\Services\UserPrivacyRightsService;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ class UserPrivacyController extends Controller
 {
     public function export(Request $request, UserPrivacyExportService $exports)
     {
-        $payload = $exports->export($request->user());
+        $payload = $exports->export($request->user(), $request->query('include_nutrition') === '1');
         $filename = 'airmius-datenauskunft-'.$request->user()->id.'-'.now()->format('Y-m-d').'.json';
 
         return response()->streamDownload(
@@ -19,23 +20,27 @@ class UserPrivacyController extends Controller
                 echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             },
             $filename,
-            ['Content-Type' => 'application/json; charset=UTF-8']
+            ['Content-Type' => 'application/json; charset=UTF-8', 'Cache-Control' => 'private, no-store']
         );
     }
 
     public function correct(Request $request, UserPrivacyRightsService $privacy)
     {
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => mb_strtolower(trim($request->input('email')))]);
+        }
         $data = $request->validate($this->correctionRules($request));
+        $pending = isset($data['email']) && $data['email'] !== $request->user()->email;
 
         $privacy->correct($request->user(), $data);
 
-        return back()->with('success', __('privacy_center.flash.corrected'));
+        return back()->with('success', $pending ? RequestEmailChange::pendingMessage() : __('privacy_center.flash.corrected'));
     }
 
     public function withdrawConsents(Request $request, UserPrivacyRightsService $privacy)
     {
         $data = $request->validate($this->consentRules());
-        $withdrawn = $privacy->withdrawConsents($request->user(), $data['consents'] ?? []);
+        $withdrawn = $privacy->withdrawConsents($request->user(), $data['consents']);
 
         if ($withdrawn === []) {
             return back()->with('error', __('privacy_center.flash.invalid_consent'));
@@ -71,7 +76,7 @@ class UserPrivacyController extends Controller
     private function consentRules(): array
     {
         return [
-            'consents' => ['nullable', 'array'],
+            'consents' => ['required', 'array', 'min:1'],
             'consents.*' => ['string', Rule::in([...UserPrivacyRightsService::supportedConsents(), 'all'])],
         ];
     }

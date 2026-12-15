@@ -1,4 +1,5 @@
 ﻿<script setup>
+import AdminListControls from '@/Components/Admin/AdminListControls.vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -30,6 +31,7 @@ const emit = defineEmits([
         <div class="border-b border-border p-5">
             <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">After Sales</p>
             <h2 class="mt-1 text-lg font-semibold text-primary">Rücksendungen und Erstattungen</h2>
+            <AdminListControls list="return_requests" tab="orders" />
             <p class="mt-1 text-sm text-secondary">Anfragen prüfen, Ware als erhalten markieren, Bestand wieder einbuchen und Erstattung dokumentieren.</p>
         </div>
         <div class="overflow-x-auto">
@@ -61,6 +63,7 @@ const emit = defineEmits([
     <section class="surface-card overflow-hidden">
         <div class="border-b border-border p-5">
             <h2 class="text-lg font-semibold text-primary">Commerce-Bestellungen</h2>
+            <AdminListControls list="orders" tab="orders" csv />
             <div v-if="reportedOrders.length" class="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wide text-readable-amber">Gemeldete Probleme</p>
                 <div class="mt-3 grid gap-3 lg:grid-cols-2">

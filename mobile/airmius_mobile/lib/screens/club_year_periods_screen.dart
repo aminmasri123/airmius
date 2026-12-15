@@ -409,6 +409,16 @@ class _YearPeriodReportDialog extends StatelessWidget {
                 events['cancelled_count'],
               ),
             ],
+            if (summary['tasks'] is Map)
+              _row(
+                t('clubYearPeriods.visibleTasks'),
+                _map(summary['tasks'])['total_count'],
+              ),
+            if (summary['meetings'] is Map)
+              _row(
+                t('clubYearPeriods.visibleMeetings'),
+                _map(summary['meetings'])['total_count'],
+              ),
             if (report['selection'] == 'period') ...[
               const Divider(height: 28),
               Text(
@@ -429,6 +439,16 @@ class _YearPeriodReportDialog extends StatelessWidget {
                 _row(
                   t('clubYearPeriods.entryCount'),
                   historicEntries['total_count'],
+                ),
+              if (unassigned['tasks'] is Map)
+                _row(
+                  t('clubYearPeriods.visibleTasks'),
+                  _map(unassigned['tasks'])['total_count'],
+                ),
+              if (unassigned['meetings'] is Map)
+                _row(
+                  t('clubYearPeriods.visibleMeetings'),
+                  _map(unassigned['meetings'])['total_count'],
                 ),
               if (historicEvents.isNotEmpty)
                 _row(

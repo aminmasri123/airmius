@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CommerceOrder;
+use App\Models\CommerceOrderItem;
 use App\Models\LearningCoupon;
 use App\Models\LearningEnrollment;
 use App\Models\MarketplaceProduct;
@@ -26,7 +27,7 @@ class CommerceLearningOrderService
             ->first();
 
         if (! $coupon || ! $coupon->isRedeemable()) {
-            throw ValidationException::withMessages(['coupon_code' => 'Dieser Gutschein ist ungültig oder abgelaufen.']);
+            throw ValidationException::withMessages(['coupon_code' => __('learning.errors.coupon_invalid')]);
         }
 
         $oldItemGross = max(0, (int) ($quote['item_gross_cents'] ?? $quote['gross_cents'] ?? 0));
@@ -38,6 +39,10 @@ class CommerceLearningOrderService
         $quote['item_net_cents'] = (int) round((int) ($quote['item_net_cents'] ?? $quote['net_cents'] ?? 0) * $ratio);
         $quote['item_tax_cents'] = max(0, $newItemGross - $quote['item_net_cents']);
         $quote['gross_cents'] = $newItemGross + (int) ($quote['shipping_gross_cents'] ?? 0);
+        // The payment checkout requires a positive total. Reject it before the order is persisted.
+        if ($quote['gross_cents'] <= 0) {
+            throw ValidationException::withMessages(['coupon_code' => __('commerce.validation.free_checkout')]);
+        }
         $quote['net_cents'] = $quote['item_net_cents'] + (int) ($quote['shipping_net_cents'] ?? 0);
         $quote['tax_cents'] = $quote['item_tax_cents'] + (int) ($quote['shipping_tax_cents'] ?? 0);
         $quote['learning_coupon'] = [
@@ -78,8 +83,13 @@ class CommerceLearningOrderService
         }
     }
 
-    public function revokeAccessForOrder(CommerceOrder $order, string $status = 'refunded'): void
+    public function revokeAccessForOrder(CommerceOrder $order, string $previousStatus, string $status): void
     {
+        // Unpaid orders granted no access. A later refund must not revoke it a second time.
+        if ($previousStatus !== 'completed') {
+            return;
+        }
+
         $userId = $order->user_id ?: User::query()
             ->where('email', strtolower((string) $order->guest_email))
             ->value('id');
@@ -98,9 +108,32 @@ class CommerceLearningOrderService
             return;
         }
 
+        // One enrollment can be backed by multiple listings and cart purchases.
+        // Match each course separately so unrelated items in the same cart are still revoked.
+        $otherPurchases = CommerceOrder::query()
+            ->where('user_id', $userId)
+            ->whereKeyNot($order->getKey())
+            ->whereIn('type', ['marketplace_product', 'marketplace_cart'])
+            ->where('status', 'completed');
+
+        $purchasedCourses = MarketplaceProduct::query()
+            ->select('learning_course_id')
+            ->whereIn('learning_course_id', $courseIds)
+            ->where(function ($query) use ($otherPurchases) {
+                $query->whereIn('id', (clone $otherPurchases)
+                    ->where('orderable_type', MarketplaceProduct::class)
+                    ->select('orderable_id'))
+                    ->orWhereIn('id', CommerceOrderItem::query()
+                        ->where('orderable_type', MarketplaceProduct::class)
+                        ->whereIn('commerce_order_id', (clone $otherPurchases)->select('id'))
+                        ->select('orderable_id'));
+            });
+
         LearningEnrollment::query()
             ->where('user_id', $userId)
+            ->whereIn('status', ['active', 'left'])
             ->whereIn('learning_course_id', $courseIds)
+            ->whereNotIn('learning_course_id', $purchasedCourses)
             ->update([
                 'status' => $status,
                 'completed_at' => null,

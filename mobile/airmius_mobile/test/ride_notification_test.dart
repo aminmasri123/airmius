@@ -9,6 +9,7 @@ import 'package:airmius/navigation/airmius_deep_link_navigator.dart';
 import 'package:airmius/screens/carpool_ride_screen.dart';
 import 'package:airmius/screens/carpool_center_screen.dart';
 import 'package:airmius/screens/notification_detail_screen.dart';
+import 'package:airmius/widgets/airmius_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,7 +72,9 @@ class RequestTransport implements AirmiusApiTransport {
           'to': 'Berlin',
           'driver': {'id': 1, 'name': 'Fahrer'},
           'is_driver': driver,
-          'departure_time': '2026-12-01T10:00:00Z',
+          'departure_time': DateTime.now()
+              .add(const Duration(days: 1))
+              .toIso8601String(),
           'seats': 3,
           'participants_count': members.length,
           'available_seats': 3 - members.length,
@@ -218,6 +221,9 @@ void main() {
             'destination_private_label': 'Secret destination label',
             'pickup_note': 'Private note',
             'contact_details': 'Private phone',
+            'users': [
+              {'id': 42, 'name': 'Private passenger'},
+            ],
           },
         ),
       );
@@ -230,6 +236,7 @@ void main() {
         'Secret destination label',
         'Private note',
         'Private phone',
+        'Private passenger',
       ]) {
         expect(find.textContaining(privateText), findsNothing);
       }
@@ -398,6 +405,29 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final past in [true, false]) {
+    testWidgets('driver cannot approve a ${past ? 'past' : 'full'} ride', (
+      tester,
+    ) async {
+      final transport = RequestTransport(
+        details: past
+            ? {'departure_time': '2020-01-01T12:00:00Z'}
+            : {'available_seats': 0, 'participants_count': 3},
+      );
+      await showRide(tester, transport);
+      final approve = find.byKey(const ValueKey('approve-2'));
+      await tester.scrollUntilVisible(
+        approve,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.widget<AirmiusButton>(approve).onPressed, isNull);
+      final reject = find.byKey(const ValueKey('reject-2'));
+      expect(tester.widget<AirmiusButton>(reject).onPressed, isNotNull);
+      expect(transport.calls.where((r) => r.method == 'POST'), isEmpty);
+    });
+  }
 
   testWidgets('passengers never see request decision controls', (tester) async {
     await showRide(tester, RequestTransport(driver: false));

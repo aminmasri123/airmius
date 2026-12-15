@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Club;
+use App\Models\Conversation;
+use App\Models\Notification;
 use App\Models\Sport;
 use App\Models\Team;
 use App\Models\SportMatching;
@@ -15,6 +17,76 @@ use Tests\TestCase;
 class SportMatchingFeatureTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_period_includes_the_local_start_day_and_excludes_the_next_midnight(): void
+    {
+        $host = User::factory()->create();
+        $sport = Sport::query()->create(['name' => 'Padel', 'slug' => 'padel', 'category' => 'racket', 'is_active' => true]);
+        $start = now()->addWeek()->startOfDay()->subHours(2);
+        foreach ([-1, 0, 86399, 86400] as $seconds) {
+            SportMatching::query()->create([
+                'user_id' => $host->id, 'mode' => 'partner', 'sport_id' => $sport->id, 'title' => 'Angebot '.$seconds,
+                'city' => 'Berlin', 'country_code' => 'DE', 'radius_km' => 25, 'participants_needed' => 1,
+                'starts_at' => $start->copy()->addSeconds($seconds), 'skill_level' => 'all',
+            ]);
+        }
+        $filters = http_build_query([
+            'starts_from' => $start->copy()->setTimezone('+02:00')->toIso8601String(),
+            'starts_before' => $start->copy()->addDay()->setTimezone('+02:00')->toIso8601String(),
+        ]);
+        $this->actingAs($host)->get('/sport-matching?'.$filters)
+            ->assertInertia(fn (Assert $page) => $page->has('matchings.data', 2)
+                ->where('matchings.data.0.title', 'Angebot 0')->where('matchings.data.1.title', 'Angebot 86399'));
+        Sanctum::actingAs($host);
+        $this->getJson('/api/v1/sport-matching?'.$filters)->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.title', 'Angebot 0')->assertJsonPath('data.1.title', 'Angebot 86399');
+        $this->getJson('/api/v1/sport-matching?starts_from=2030-01-03&starts_before=2030-01-02')
+            ->assertUnprocessable()->assertJsonValidationErrors(['starts_before']);
+    }
+
+    public function test_new_matches_respect_pending_and_declined_chat_requests_and_notify_once(): void
+    {
+        $host = User::factory()->create();
+        $participant = User::factory()->create(['language' => 'fr']);
+        $other = User::factory()->create();
+        $sport = Sport::query()->create(['name' => 'Padel', 'slug' => 'padel', 'category' => 'racket', 'is_active' => true]);
+        foreach (['new', 'pending', 'declined'] as $chat) {
+            $offer = SportMatching::query()->create([
+                'user_id' => $host->id, 'mode' => 'partner', 'sport_id' => $sport->id, 'title' => 'Padel '.$chat,
+                'city' => 'Berlin', 'country_code' => 'DE', 'radius_km' => 25, 'participants_needed' => 1,
+                'starts_at' => now()->addDay(), 'skill_level' => 'all',
+            ]);
+            if ($chat === 'declined') {
+                Conversation::query()->sole()->forceFill(['request_status' => 'declined'])->save();
+            }
+            $url = "/api/v1/sport-matching/{$offer->id}";
+            Sanctum::actingAs($participant);
+            $id = $this->postJson("$url/apply")->assertOk()->json('data.id');
+            Sanctum::actingAs($host);
+            $response = $this->putJson("$url/applications/$id", ['status' => 'accepted'])->assertOk();
+            $this->assertSame($chat === 'declined', $response->json('conversation_url') === null);
+            $conversation = Conversation::query()->sole();
+            $this->assertSame($chat === 'declined' ? 'declined' : 'pending', $conversation->request_status);
+            $this->assertSame(1, $conversation->messages()->count());
+            Sanctum::actingAs($other);
+            $this->getJson('/api/v1/sport-matching?status=matched')->assertOk()->assertJsonCount(0, 'data');
+            $this->get('/sport-matching?status=matched')->assertInertia(fn (Assert $page) => $page->has('matchings.data', 0));
+        }
+        $decisions = Notification::query()->where('user_id', $participant->id)->where('type', 'sport_matching.decision');
+        $this->assertSame(3, $decisions->count());
+        $this->assertSame(trans('sport_matching.notifications.accepted_no_chat_body', ['matching' => $offer->title], 'fr'),
+            $decisions->latest('id')->firstOrFail()->data['body']);
+        Sanctum::actingAs($host);
+        $this->postJson("$url/cancel")->assertOk();
+        $this->postJson("$url/cancel")->assertOk();
+        $closed = Notification::query()->where('type', 'sport_matching.closed')->sole();
+        $this->assertSame($participant->id, $closed->user_id);
+        $this->assertSame(trans('sport_matching.notifications.closed_body', ['matching' => $offer->title], 'fr'), $closed->data['body']);
+        Sanctum::actingAs($participant);
+        $this->putJson("$url/attendance", ['action' => 'confirm'])->assertUnprocessable();
+        Sanctum::actingAs($other);
+        $this->getJson('/api/v1/sport-matching?status=cancelled')->assertOk()->assertJsonCount(0, 'data');
+    }
 
     public function test_authenticated_web_workspace_renders_both_matching_modes(): void
     {
@@ -70,6 +142,30 @@ class SportMatchingFeatureTest extends TestCase
             $this->assertSame($index < 7 ? 'open' : 'matched', $offer->fresh()->status);
         }
         $this->assertSame(8, $offer->applications()->where('status', 'accepted')->count());
+        $url = "/api/v1/sport-matching/{$offer->id}";
+        $this->getJson('/api/v1/sport-matching')->assertOk()->assertJsonPath('data.0.accepted_count', 8);
+        $participant = $offer->applications()->findOrFail($applications[0])->user;
+        Sanctum::actingAs($participant);
+        $this->getJson('/api/v1/sport-matching')->assertJsonPath('data.0.address', 'Sportstraße 1');
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson('/api/v1/sport-matching')->assertJsonCount(0, 'data');
+        $this->putJson("$url/applications/{$applications[0]}", ['status' => 'declined'])->assertForbidden();
+        Sanctum::actingAs($user);
+        $this->putJson("$url/applications/{$applications[0]}", ['status' => 'declined'])->assertOk();
+        $this->assertSame('open', $offer->fresh()->status);
+        Sanctum::actingAs($participant);
+        $this->putJson("$url/attendance", ['action' => 'confirm'])->assertForbidden();
+        $this->getJson('/api/v1/sport-matching')->assertJsonPath('data.0.address', null)
+            ->assertJsonPath('data.0.accepted_count', 7);
+        Sanctum::actingAs($user);
+        $this->putJson("$url/applications/{$applications[8]}", ['status' => 'accepted'])->assertOk();
+        $this->assertSame('matched', $offer->fresh()->status);
+        Sanctum::actingAs($offer->applications()->findOrFail($applications[8])->user);
+        $this->putJson("$url/attendance", ['action' => 'cancel'])->assertOk();
+        $this->getJson('/api/v1/sport-matching')->assertJsonPath('data.0.accepted_count', 7)
+            ->assertJsonPath('data.0.address', null)->assertJsonPath('data.0.attendance', null);
+        $this->putJson("$url/attendance", ['action' => 'confirm'])->assertForbidden();
+        $this->postJson("$url/apply")->assertOk()->assertJsonPath('data.status', 'pending');
     }
 
     public function test_people_can_find_sport_partners_across_cities_and_sports(): void
@@ -189,8 +285,15 @@ class SportMatchingFeatureTest extends TestCase
 
         SportMatching::query()->whereKey($matchingId)->update([
             'starts_at' => now()->subHour(),
+            'ends_at' => now()->addHour(),
         ]);
 
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson('/api/v1/sport-matching?status=open')->assertOk()->assertJsonCount(0, 'data');
+        $this->get('/sport-matching?matching_id='.$matchingId)
+            ->assertInertia(fn (Assert $page) => $page->has('matchings.data', 0));
+        Sanctum::actingAs($runner);
+        $this->getJson('/api/v1/sport-matching')->assertOk()->assertJsonPath('data.0.id', $matchingId);
         $this->postJson("/api/v1/sport-matching/{$matchingId}/attendance/no-show", [
             'target_user_id' => $owner->id,
             'reason' => 'Keine Ankunft und keine Absage.',
@@ -203,6 +306,15 @@ class SportMatchingFeatureTest extends TestCase
             'status' => 'no_show',
             'no_show_reported_by' => $runner->id,
         ]);
+        Sanctum::actingAs($owner);
+        $this->getJson('/api/v1/sport-matching')->assertOk()->assertJsonPath('data.0.attendance.status', 'no_show');
+        $this->putJson("/api/v1/sport-matching/{$matchingId}/attendance", ['action' => 'confirm'])
+            ->assertOk()->assertJsonPath('data.status', 'confirmed')
+            ->assertJsonPath('data.no_show_reported_at', null)
+            ->assertJsonPath('data.no_show_reported_by', null)
+            ->assertJsonPath('data.no_show_reason', null);
+        $this->travel(2)->hours();
+        $this->getJson('/api/v1/sport-matching')->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_any_sport_can_match_team_against_team_with_a_custom_team_size(): void

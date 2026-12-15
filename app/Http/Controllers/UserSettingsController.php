@@ -10,18 +10,16 @@ use App\Models\Sport;
 use App\Models\SubscriptionInvoice;
 use App\Models\UserRoleApplication;
 use App\Services\PrivacyCenterService;
-use App\Services\ProductAnalyticsConsentService;
+use App\Services\UpdateUserSettings;
 use App\Services\Training\AthleteSportProfileService;
 use App\Support\BillingOverview;
 use App\Support\AppFooterNavigation;
-use App\Support\MinorSafety;
 use App\Support\NavigationModules;
 use App\Support\NotificationRouting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class UserSettingsController extends Controller
@@ -84,7 +82,7 @@ class UserSettingsController extends Controller
             'billingHistory' => $this->forTabs(
                 $activeTab,
                 ['billing'],
-                fn () => $this->billingHistory($user),
+                fn () => $this->billingHistory($user, $request->query('invoice')),
             ),
             'currentUserSubscriptions' => $this->forTabs($activeTab, ['billing'], fn () => $user
                 ->subscriptions()
@@ -116,7 +114,11 @@ class UserSettingsController extends Controller
                 'accounts' => $user
                     ->connectedSportAccounts()
                     ->latest('id')
-                    ->get(['id', 'provider', 'display_name', 'status', 'last_synced_at', 'sync_summary', 'created_at']),
+                    ->get(['id', 'provider', 'display_name', 'status', 'last_synced_at', 'sync_summary', 'created_at'])
+                    ->map(fn ($account) => [
+                        ...$account->toArray(),
+                        'sync_summary' => $account->publicSyncSummary(),
+                    ]),
                 'activities' => $user
                     ->connectedSportActivities()
                     ->latest('started_at')
@@ -224,29 +226,45 @@ class UserSettingsController extends Controller
             : Inertia::optional($resolver);
     }
 
-    private function billingHistory($user): array
+    private function billingHistory($user, mixed $target): array
     {
-        $clubInvoices = Invoice::query()
+        $owned = Invoice::query()
             ->ownedBy($user)
-            ->with('club:id,name,sepa_account_holder,sepa_iban,sepa_bic')
-            ->latest('id')
-            ->limit(30)
-            ->get();
+            ->with('club:id,name,sepa_account_holder,sepa_iban,sepa_bic');
+        $clubInvoices = (clone $owned)->latest('id')->limit(30)->get();
         $payments = Payment::query()
             ->where('user_id', $user->id)
             ->with(['club:id,name', 'invoice:id,number,title'])
             ->latest('id')
             ->limit(30)
             ->get();
-        $subscriptionInvoices = SubscriptionInvoice::query()
+        $subscriptions = SubscriptionInvoice::query()
             ->where('user_id', $user->id)
-            ->with(['club:id,name', 'plan:id,name', 'checkout:id,status,provider'])
-            ->latest('id')
-            ->limit(30)
-            ->get();
+            ->with(['club:id,name', 'plan:id,name', 'checkout:id,status,provider']);
+        $subscriptionInvoices = (clone $subscriptions)->latest('id')->limit(30)->get();
+        // Keep the summary independent of opening a notification for an older invoice.
+        $summary = BillingOverview::memberBillingSummary($clubInvoices, $subscriptionInvoices, $payments);
+        $focus = null;
+        if (is_string($target) && preg_match('/^(club_invoice|subscription_invoice)-([1-9][0-9]{0,18})$/D', $target, $match)
+            && (string) (int) $match[2] === $match[2]) {
+            $club = $match[1] === 'club_invoice';
+            $rows = $club ? $clubInvoices : $subscriptionInvoices;
+            $invoice = $rows->find((int) $match[2]);
+            if (! $invoice) {
+                $invoice = ($club ? $owned : $subscriptions)->find((int) $match[2]);
+                if ($invoice) {
+                    $rows->prepend($invoice);
+                }
+            }
+            if ($invoice) {
+                $focus = $target;
+            }
+        }
 
         return [
-            'summary' => BillingOverview::memberBillingSummary($clubInvoices, $subscriptionInvoices, $payments),
+            'summary' => $summary,
+            'focus' => $focus,
+            'target_unavailable' => $target !== null && $focus === null,
             'airmius_bank' => [
                 'bank_account_holder' => Setting::valueFor('billing_bank_account_holder', 'Airmius'),
                 'bank_name' => Setting::valueFor('billing_bank_name', ''),
@@ -328,11 +346,11 @@ class UserSettingsController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, ProductAnalyticsConsentService $analyticsConsent)
+    public function update(Request $request, UpdateUserSettings $settings)
     {
         $data = $request->validate([
-            'theme' => ['nullable', 'in:air,dark,womanly,champion,sprint,arena,pulse,trail,bazaar,vital'],
-            'country' => ['required', 'string', 'size:2'],
+            'theme' => ['nullable', 'in:air,dark,system,womanly,champion,sprint,arena,pulse,trail,bazaar,vital'],
+            'country' => ['sometimes', 'required', 'string', 'size:2'],
             'street' => ['nullable', 'string', 'max:255'],
             'house_number' => ['nullable', 'string', 'max:40'],
             'postal_code' => ['nullable', 'string', 'max:30'],
@@ -357,66 +375,7 @@ class UserSettingsController extends Controller
             'app_footer_navigation.*' => ['string', 'distinct', Rule::in(AppFooterNavigation::keys())],
         ]);
 
-        if (empty($data['theme'])) {
-            unset($data['theme']);
-        }
-
-        if (MinorSafety::isUnderConsentAge($request->user())) {
-            $data = array_merge($data, MinorSafety::privacyDefaults());
-        }
-
-        if (array_key_exists('notification_channels', $data)) {
-            $unknownChannels = array_diff(
-                array_keys($data['notification_channels'] ?? []),
-                NotificationRouting::preferenceKeys(),
-            );
-            if ($unknownChannels !== []) {
-                throw ValidationException::withMessages([
-                    'notification_channels' => __('notification_settings.validation.unknown_channel'),
-                ]);
-            }
-
-            $data['notification_channels'] = array_replace(
-                NotificationRouting::preferencesFor($request->user()),
-                $data['notification_channels'] ?? [],
-            );
-        }
-
-        if (array_key_exists('enabled_navigation_modules', $data)) {
-            $data['enabled_navigation_modules'] = NavigationModules::sanitize(
-                $request->user(),
-                $data['enabled_navigation_modules'],
-            );
-        }
-
-        if (array_key_exists('app_footer_navigation', $data)) {
-            $data['app_footer_navigation'] = AppFooterNavigation::sanitize($data['app_footer_navigation']);
-        }
-
-        $eventSportIds = collect($data['event_default_sport_ids'] ?? [])->map(fn ($id) => (int) $id)->unique()->values()->all();
-        $eventDefaults = array_merge($request->user()->event_default_filters ?? [], [
-            'radius_km' => $data['event_radius_km'] ?? null,
-            'sport_ids' => $eventSportIds,
-        ]);
-        $previousAnalyticsConsent = (bool) $request->user()->product_analytics_consent;
-        $analyticsConsentUpdates = $analyticsConsent->updates($request->user(), $data);
-
-        $request->user()->update([
-            ...$data,
-            'country' => strtoupper($data['country']),
-            'event_radius_km' => $data['event_radius_km'] ?? null,
-            'event_default_sport_ids' => $eventSportIds,
-            'event_default_filters' => $eventDefaults,
-            'profile_visibility' => $data['profile_visibility'] ?? $request->user()->profile_visibility ?? 'public',
-            'direct_message_privacy' => $data['direct_message_privacy'] ?? $request->user()->direct_message_privacy ?? 'everyone',
-            'friend_request_privacy' => $data['friend_request_privacy'] ?? $request->user()->friend_request_privacy ?? 'everyone',
-            'ads_personalization_consent' => (bool) ($data['ads_personalization_consent'] ?? false),
-            'ads_measurement_consent' => array_key_exists('ads_measurement_consent', $data)
-                ? (bool) $data['ads_measurement_consent']
-                : (bool) $request->user()->ads_measurement_consent,
-            ...$analyticsConsentUpdates,
-        ]);
-        $analyticsConsent->auditIfChanged($request->user()->refresh(), $previousAnalyticsConsent);
+        $settings->apply($request->user(), $data);
 
         return back()->with('success', __('notification_settings.responses.settings_saved'));
     }

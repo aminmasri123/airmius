@@ -9,10 +9,11 @@ import Modal from "@/Components/Modal.vue"
 import SearchableSelect from "@/Components/SearchableSelect.vue"
 import { useTeamsWorkspace } from "@/composables/useTeamsWorkspace"
 import { usePermissions } from "@/composables/usePermissions"
+import { communicationLabel } from "@/Pages/Auth/Dashboard/Clubs/communicationLabels"
 import teamLifecycleLocalization from "@/i18n/teamLifecycleLocalization.json"
 import { Head, Link } from "@inertiajs/vue3"
 import { useI18n } from "vue-i18n"
-import { onMounted, ref } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 
 defineOptions({ layout: AppLayout })
 
@@ -57,6 +58,8 @@ const {
     clubModalNotice,
     deleteTarget,
     deleteConfirmation,
+    deleting,
+    deleteError,
     deleteReason,
     errors,
     clubCreateStep,
@@ -151,6 +154,18 @@ const {
     removeTeamMember,
     deleteTeam,
 } = useTeamsWorkspace({ props, t, te })
+
+const workspaceClub = computed(() => {
+    const params = new URLSearchParams(page.url.split('?')[1])
+    return params.has('club_id') ? params.get('club_id') : page.props.workspaceContext?.current?.id
+})
+const visibleClubs = computed(() => {
+    const clubs = props.clubs ?? []
+    return workspaceClub.value == null ? clubs : clubs.filter(club => String(club.id) === String(workspaceClub.value))
+})
+watch(() => workspaceClub.value == null ? null : visibleClubs.value[0]?.id, id => {
+    openClubId.value = id ?? null
+}, { immediate: true })
 
 const activeTeamTabs = ref({})
 const teamTabFor = (team) => activeTeamTabs.value[team.id] || 'roster'
@@ -363,17 +378,20 @@ onMounted(() => {
         </form> -->
 
         <!-- CLUBS -->
+        <p v-if="!visibleClubs.length" class="surface-card p-5 text-sm text-secondary" role="status">
+            {{ ({ de: 'Keine Vereine oder Teams in diesem Arbeitsbereich.', en: 'No clubs or teams in this workspace.', fr: 'Aucun club ni aucune équipe dans cet espace.', ar: 'لا توجد أندية أو فرق في مساحة العمل هذه.' })[page.props.locale] || 'No clubs or teams in this workspace.' }}
+        </p>
         <div
-            v-for="club in clubs"
+            v-for="club in visibleClubs"
             :key="club.id"
-            class="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+            class="club-team-card space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5 [overflow-wrap:anywhere]"
         >
             <!-- CLUB HEADER -->
             <div
-                class="flex cursor-pointer flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                class="flex cursor-pointer flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                 @click="toggleClub(club)"
             >
-                <div class="flex min-w-0 items-center gap-3">
+                <div class="flex min-w-0 items-center gap-3 sm:basis-72 sm:grow">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold">
                         {{ initials(club.name) }}
                     </div>
@@ -396,7 +414,15 @@ onMounted(() => {
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end [&>*]:max-w-full [overflow-wrap:anywhere]">
+                    <Link
+                        v-if="club.can_view_communication"
+                        :href="route('auth.clubs.communication', club.id)"
+                        class="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted"
+                        @click.stop
+                    >
+                        <i class="las la-bullhorn text-base" aria-hidden="true"></i> {{ communicationLabel(locale, 'title') }}
+                    </Link>
                     <Link
                         v-if="club.can_review_sponsor_partnerships"
                         :href="route('auth.club-sponsor-partnerships.index', club.id)"
@@ -420,6 +446,16 @@ onMounted(() => {
                         @click.stop="editClub(club)"
                     >
                         {{ tAuto('Daten bearbeiten') }}
+                    </button>
+
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-primary hover:bg-muted"
+                        :aria-expanded="openClubId === club.id"
+                        :aria-label="club.name + ' · ' + tAuto('Teams')"
+                        @click.stop="toggleClub(club)"
+                    >
+                        <i class="las text-lg" :class="openClubId === club.id ? 'la-angle-up' : 'la-angle-down'" aria-hidden="true"></i>
                     </button>
 
                     <button
@@ -752,7 +788,7 @@ onMounted(() => {
                     class="min-w-0 space-y-4 rounded-xl border border-border bg-bg p-4"
                 >
                     <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div class="flex min-w-0 flex-1 basis-48 items-center gap-3">
+                        <div class="team-identity flex min-w-0 flex-1 basis-48 items-center gap-3">
                             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">
                                 {{ initials(team.name) }}
                             </div>
@@ -882,7 +918,7 @@ onMounted(() => {
                             type="button"
                             role="tab"
                             :aria-selected="teamTabFor(team) === tab.key"
-                            class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition"
+                            class="inline-flex min-h-10 max-w-full flex-wrap items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition"
                             :class="teamTabFor(team) === tab.key
                                 ? 'bg-buttonPrimary text-buttonTextPrimary'
                                 : 'text-secondary hover:bg-muted hover:text-primary'"
@@ -904,7 +940,7 @@ onMounted(() => {
                         <div
                             v-for="member in team.users || []"
                             :key="member.id"
-                            class="grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-lg p-2 hover:bg-muted"
+                            class="roster-person grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-lg p-2 hover:bg-muted"
                         >
                             <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
                                 {{ initials(member.name) }}
@@ -1044,7 +1080,7 @@ onMounted(() => {
                     </div>
 
                     <form
-                        v-if="team.can_manage"
+                        v-if="team.can_manage_members"
                         class="grid gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]"
                         @submit.prevent="addTeamMember(team)"
                     >
@@ -1069,7 +1105,7 @@ onMounted(() => {
                             class="rounded border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                         >
                             <option
-                                v-for="role in teamRoles"
+                                v-for="role in (team.can_update_member_roles ? teamRoles : ['Player'])"
                                 :key="role"
                                 :value="role"
                             >
@@ -1089,7 +1125,7 @@ onMounted(() => {
 
                     <section v-if="teamTabFor(team) === 'invitations'" class="space-y-3" role="tabpanel">
                     <form
-                        v-if="team.can_manage"
+                        v-if="team.can_manage_members"
                         class="flex flex-col gap-2 sm:flex-row"
                         @submit.prevent="inviteUser(team)"
                     >
@@ -1294,7 +1330,7 @@ onMounted(() => {
                     <div
                         v-for="member in club.users"
                         :key="member.id"
-                        class="flex items-center gap-3 rounded-lg border border-border bg-card p-3"
+                        class="club-person flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3"
                     >
                         <img
                             v-if="member.profile_photo_thumb"
@@ -1314,12 +1350,12 @@ onMounted(() => {
                             {{ initials(member.name) }}
                         </div>
 
-                        <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-primary">
+                        <div class="min-w-0 grow basis-36">
+                            <p class="text-sm font-medium text-primary">
                                 {{ member.name }}
                             </p>
 
-                            <p v-if="club.can_manage && member.email" class="truncate text-xs text-secondary">
+                            <p v-if="club.can_manage && member.email" class="text-xs text-secondary">
                                 {{ member.email }}
                             </p>
                         </div>
@@ -1367,7 +1403,7 @@ onMounted(() => {
                 v-if="openClubId === club.id"
                 class="rounded-xl border border-border bg-bg p-4"
             >
-                <div class="mb-4 flex items-center justify-between gap-3">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Engagement') }}</p>
                         <h2 class="mt-1 text-lg font-semibold text-primary">
@@ -2266,10 +2302,16 @@ onMounted(() => {
                 {{ tAuto('Bitte gib') }} <strong>{{ deleteTarget.confirmText || 'delete' }}</strong> {{ tAuto('ein, um die Aktion zu bestätigen.') }}
             </div>
 
+            <p v-if="deleteError" id="team-action-error" role="alert" class="rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-readable-red">
+                {{ deleteError }}
+            </p>
+
             <label class="block">
                 <span class="text-sm font-semibold text-primary">{{ tAuto('Bestätigung') }}</span>
                 <input
                     v-model="deleteConfirmation"
+                    :aria-describedby="deleteError ? 'team-action-error' : undefined"
+                    :disabled="deleting"
                     class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                     :placeholder="deleteTarget.confirmText || 'delete'"
                     autocomplete="off"
@@ -2298,7 +2340,7 @@ onMounted(() => {
                 <button
                     type="button"
                     class="rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                    :disabled="deleteConfirmation !== (deleteTarget.confirmText || 'delete')"
+                    :disabled="deleting || deleteConfirmation !== (deleteTarget.confirmText || 'delete')"
                     @click="confirmDelete"
                 >
                     {{ deleteTarget.buttonLabel || tAuto('Endgültig löschen') }}
@@ -2312,5 +2354,26 @@ onMounted(() => {
 /* Use the space beside the sidebar, not the overall viewport width. */
 .team-card-grid {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+.club-team-card {
+    container: club-team / inline-size;
+}
+.club-person > * {
+    max-width: 100%;
+}
+@container club-team (max-width: 20rem) {
+    .team-identity {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .team-identity > div:last-child {
+        width: 100%;
+    }
+    .roster-person {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .roster-person > div:last-child {
+        grid-column: 1;
+    }
 }
 </style>

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { runInNewContext } from 'node:vm'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { splitPlanDetails, groupUsageNotes } from '../../resources/js/support/pricingDetails.js'
 
@@ -19,7 +19,7 @@ function pricing(search = '', authenticated = false) {
     const props = reactive({ planGroups: { sportler: plans, verein: [{ id: 3, features: ['Members'] }] }, checkoutClubs: [] })
     return runInNewContext(`${descriptor.scriptSetup.content.replace(/^import .*$/gm, '')};
         ({ props, activeView, selectedAudience, selectedPlanId, detailPlan, visiblePlans, summaryFeatures, showDetails, selectView, selectAudience, selectDetailPlan, detailSearch, filteredFeatures, noteGroups, detailTab, planTab, ui, tx, formatPrice, requestCheckout, checkoutModal, checkoutCanSubmit, createCheckout })`, {
-        computed, nextTick, ref, pricingCopy, splitPlanDetails, groupUsageNotes, URLSearchParams, Intl,
+        computed, nextTick, ref, watch, pricingCopy, splitPlanDetails, groupUsageNotes, URL, URLSearchParams, Intl,
         defineProps: () => props, usePage: () => ({ props: { auth: { user: authenticated ? { id: 1 } : null } } }),
         useI18n: () => ({ locale: ref('de'), te: () => false, t: value => value }),
         window: { location: { search } },
@@ -99,25 +99,45 @@ test('detail search finds full notes and plan or audience changes clear stale fi
     assert.equal(p.detailPlan.value.id, 3)
 })
 
-test('payment method selected in the dialog reaches checkout; consent and club remain required', () => {
+test('payment changes require fresh consent while an unchanged retry keeps its request ID', async () => {
     const p = pricing('', true)
     const plan = { id: 2, target_actor: 'sportler', monthly_price_cents: 499 }
     p.requestCheckout(plan, 'stripe')
     assert.equal(p.checkoutCanSubmit.value, false)
-    p.checkoutModal.value.accepted = true
-    const key = p.checkoutModal.value.requestId
     for (const provider of ['stripe', 'paypal', 'bank_transfer']) {
         p.checkoutModal.value.provider = provider
+        await nextTick()
+        assert.equal(p.checkoutCanSubmit.value, false)
+        p.checkoutModal.value.accepted = true
         const request = p.createCheckout(plan, 'test-csrf')
         assert.equal(request.payload.provider, provider)
         assert.equal(request.payload.accepted_terms, true)
-        assert.equal(request.config.headers['Idempotency-Key'], key)
+        assert.equal(request.config.headers['Idempotency-Key'], p.createCheckout(plan, 'test-csrf').config.headers['Idempotency-Key'])
     }
     p.requestCheckout({ ...plan, target_actor: 'verein' }, 'stripe')
     p.checkoutModal.value.accepted = true
     assert.equal(p.checkoutCanSubmit.value, false)
     p.checkoutModal.value.clubId = 5
+    await nextTick()
+    assert.equal(p.checkoutCanSubmit.value, false)
+    p.checkoutModal.value.accepted = true
     assert.equal(p.checkoutCanSubmit.value, true)
+})
+
+test('one club owning a plan leaves the other selectable and annual billing updates checkout', async () => {
+    const p = pricing('', true)
+    p.props.checkoutClubs = [{ id: 8 }, { id: 19 }]
+    const plan = { id: 2, target_actor: 'verein', active_club_ids: [8], yearly_price_cents: 5000 }
+    p.requestCheckout(plan, 'bank_transfer')
+    await nextTick()
+    assert.equal(p.checkoutModal.value.clubId, 19)
+    p.checkoutModal.value.accepted = true
+    const key = p.checkoutModal.value.requestId
+    p.checkoutModal.value.interval = 'yearly'
+    await nextTick()
+    assert.notEqual(p.checkoutModal.value.requestId, key)
+    assert.equal(p.checkoutCanSubmit.value, false)
+    assert.equal(p.createCheckout(plan, 'test-csrf').payload.billing_interval, 'yearly')
 })
 
 test('pricing script and template compile together', () => {

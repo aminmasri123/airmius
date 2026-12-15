@@ -14,6 +14,7 @@ return [
         'account_created' => 'Dein Elternkonto wurde erstellt. Du kannst dich jetzt anmelden.',
     ],
     'validation' => [
+        'membership_requires_consent' => 'Für diesen Antrag brauchst du ein eigenes Konto mit Elternfreigabe. Registriere dich und bitte deine Eltern um Zustimmung.',
         'parent_decision_required' => 'Bitte sprich mit deinen Eltern. Sie können ihre Entscheidung im Elternbereich ändern.',
         'confirmation_required' => 'Bitte bestätigen Sie, dass Sie erziehungsberechtigt sind.',
         'already_approved' => 'Die Zustimmung wurde bereits erteilt.',

@@ -74,6 +74,7 @@ class _ModerationCaseRow extends StatelessWidget {
           children: [
             Text(
               [
+                '#${item['id']}',
                 _caseLabel(t, content['type']),
                 t('moderationDesk.$list'),
                 reason,
@@ -111,15 +112,24 @@ class _ModerationCasePageState extends State<_ModerationCasePage> {
 
   Future<void> _decide({bool appeal = false}) async {
     if (_busy) return;
+    final services = AirmiusServicesScope.of(context);
+    final session = services.authState.session;
+    if (session == null) return;
     final payload = await showDialog<JsonMap>(
       context: context,
-      builder: (_) => appeal
-          ? const _AppealDecisionDialog()
-          : _ModerationDecisionDialog(item: widget.item),
+      builder: (_) => SessionBoundary(
+        child: appeal
+            ? const _AppealDecisionDialog()
+            : _ModerationDecisionDialog(item: widget.item),
+      ),
     );
     if (!mounted || payload == null) return;
-    final services = AirmiusServicesScope.of(context);
-    final client = services.clientForSession(services.authState.session);
+    if (session.token != services.authState.session?.token ||
+        session.user?.id != services.authState.user?.id) {
+      Navigator.pop(context);
+      return;
+    }
+    final client = services.clientForSession(session);
     final id = _platformInt(widget.item['id']);
     setState(() => _busy = true);
     try {

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\CleansClubMetadata;
 use App\Support\Roles;
 use App\Support\TeamRoles;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -36,22 +37,29 @@ class Team extends Model
         return 'team';
     }
 
+    // The club_user row remains after termination for financial history.
+    // It must not grant access to the current roster.
+    public static function restrictWorkspaceClubs(Builder $query, User $user): Builder
+    {
+        return $query->where(function ($clubs) use ($user) {
+            $clubs->where('owner_id', $user->id)
+                ->orWhereDoesntHave('users', fn ($members) => $members
+                    ->where('users.id', $user->id)->where('club_user.membership_status', 'former'));
+        });
+    }
+
     public function scopeVisibleTo($query, $user)
     {
         if ($user->hasAnyRole(Roles::FULL_ACCESS)) {
             return $query;
         }
 
-        return $query->where(function ($query) use ($user) {
-            $query
-                ->whereHas('users', function ($q) use ($user) {
-                    $q->where('user_id', $user->id);
-                })
-                ->orWhereHas('club', fn ($club) => $club->where('owner_id', $user->id))
-                ->orWhereHas('club.users', function ($q) use ($user) {
-                    $q->where('users.id', $user->id);
-                });
-        });
+        return $query->whereHas('club', fn ($club) => self::restrictWorkspaceClubs($club, $user))
+            ->where(function ($query) use ($user) {
+                $query->whereHas('users', fn ($members) => $members->where('users.id', $user->id))
+                    ->orWhereHas('club', fn ($club) => $club->where('owner_id', $user->id))
+                    ->orWhereHas('club.users', fn ($members) => $members->where('users.id', $user->id));
+            });
     }
 
     public function club()
@@ -107,6 +115,19 @@ class Team extends Model
     public function folders()
     {
         return $this->hasMany(Folder::class);
+    }
+
+    public function hasBlockingDependencies(): bool
+    {
+        return $this->inventoryItems()->exists()
+            || $this->events()->exists()
+            || $this->competitions()->exists()
+            || $this->trainingPlans()->exists()
+            || $this->files()->exists()
+            || $this->folders()->exists()
+            || $this->fees()->exists()
+            || $this->sourceTransferRequests()->where('status', 'pending')->exists()
+            || $this->targetTransferRequests()->where('status', 'pending')->exists();
     }
 
     public function inventoryItems()

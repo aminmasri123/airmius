@@ -73,6 +73,7 @@ class SportIntegrationController extends Controller
         $account = $account->fresh();
 
         return response()->json([
+            'message' => $result['message'] ?? null,
             'data' => [
                 'ok' => (bool) ($result['ok'] ?? false),
                 'message' => $result['message'] ?? null,
@@ -102,7 +103,7 @@ class SportIntegrationController extends Controller
 
         $definition = collect($this->providers())->firstWhere('key', $provider);
 
-        $account = ConnectedSportAccount::query()->updateOrCreate(
+        $account = ConnectedSportAccount::query()->firstOrCreate(
             ['user_id' => $request->user()->id, 'provider' => $provider],
             [
                 'display_name' => $definition['label'] ?? $provider,
@@ -243,6 +244,8 @@ class SportIntegrationController extends Controller
 
     private function accountPayload(ConnectedSportAccount $account): array
     {
+        $summary = $account->publicSyncSummary();
+
         return [
             'id' => $account->id,
             'provider' => $account->provider,
@@ -250,8 +253,8 @@ class SportIntegrationController extends Controller
             'display_name' => $account->display_name,
             'last_synced_at' => $account->last_synced_at?->toIso8601String(),
             'sync_summary' => [
-                ...($account->sync_summary ?? []),
-                'message_key' => $this->accountMessageKey($account),
+                ...$summary,
+                'message_key' => isset($summary['sync_error']) ? 'fitness.accountError' : $this->accountMessageKey($account),
             ],
         ];
     }

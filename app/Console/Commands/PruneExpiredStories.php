@@ -57,8 +57,12 @@ class PruneExpiredStories extends Command
 
     private function deletePath(string $path): void
     {
-        $disk = UploadStorage::disk();
+        $disk = UploadStorage::disk($path);
         Storage::disk($disk)->delete($path);
+
+        if (UploadStorage::isPrivate($path)) {
+            return;
+        }
 
         if ($disk !== 'public') {
             Storage::disk('public')->delete($path);

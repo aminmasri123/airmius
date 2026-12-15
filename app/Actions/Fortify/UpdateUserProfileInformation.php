@@ -3,11 +3,10 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
-use App\Services\ImageService;
+use App\Support\GuardianProfileInput;
 use App\Support\MinorSafety;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 
@@ -20,6 +19,9 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
      */
     public function update(User $user, array $input): void
     {
+        if (is_string($input['email'] ?? null)) {
+            $input['email'] = mb_strtolower(trim($input['email']));
+        }
         Validator::make($input, [
             'first_name' => ['required', 'string', 'max:120'],
             'last_name' => ['required', 'string', 'max:120'],
@@ -31,29 +33,12 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
             'bio' => ['nullable', 'string', 'max:1000'],
         ])->validateWithBag('updateProfileInformation');
 
-        /* if (isset($input['photo'])) {
-            $user->updateProfilePhoto($input['photo']);
-        } */
+        if (MinorSafety::isUnderConsentAge($user)) {
+            GuardianProfileInput::checkNewAddress($input['email'], $user->guardian_email, field: 'email');
+        }
 
         if (isset($input['photo'])) {
-
-            $imageService = new ImageService;
-
-            $previousPath = $user->profile_photo_path;
-            $path = "profile/avatars/{$user->id}/".Str::uuid().'.jpg';
-
-            $imageService->upload(
-                $input['photo'],
-                $path,
-                'avatar'
-            );
-
-            if ($previousPath && $previousPath !== $path) {
-                $user->deleteProfilePhotoFiles($previousPath);
-            }
-
-            $user->profile_photo_path = $path;
-            $user->save();
+            $user->updateProfilePhoto($input['photo']);
         }
 
         if ($input['email'] !== $user->email &&
@@ -108,15 +93,6 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
 
         $user->forceFill($updates)->save();
 
-        $token = bin2hex(random_bytes(32));
-        $expires = now()->addMinutes(30);
-        \Illuminate\Support\Facades\Cache::put('email-change:'.$user->id, [
-            'token_hash' => hash('sha256', $token), 'previous' => $user->email, 'next' => $input['email'],
-        ], $expires);
-        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('account.email-change.confirm', $expires, ['token' => $token]);
-        \Illuminate\Support\Facades\Notification::route('mail', $user->email)
-            ->notify(new \App\Notifications\AccountSecurityNotice('Eine Änderung deiner E-Mail-Adresse wurde angefordert.'));
-        \Illuminate\Support\Facades\Notification::route('mail', $input['email'])
-            ->notify(new \App\Notifications\AccountSecurityNotice('Bestätige die neue Adresse für dein Airmius-Konto innerhalb von 30 Minuten.', $url));
+        app(RequestEmailChange::class)->send($user, $input['email']);
     }
 }

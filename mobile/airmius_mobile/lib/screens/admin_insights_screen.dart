@@ -42,7 +42,11 @@ class _InsightsState extends State<AdminInsightsScreen> {
     return Map<String, dynamic>.from(response['data'] as Map);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Widget? _destination(String? target) {
     final path = Uri.tryParse(target ?? '')?.path ?? '';

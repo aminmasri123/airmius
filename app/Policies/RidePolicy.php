@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Club;
 use App\Models\Ride;
 use App\Models\User;
+use App\Services\RideAudience;
 use App\Support\MinorSafety;
 
 class RidePolicy extends BasePolicy
@@ -34,33 +35,34 @@ class RidePolicy extends BasePolicy
         return $ride->driver_id === $user->id;
     }
 
-    public function join(User $user, Ride $ride)
+    public function join(User $user, Ride $ride, ?RideAudience $audience = null)
     {
-        return $this->canUseRides($user)
-            && $this->canSeeRide($user, $ride)
+        return ($audience === null || $audience->viewerId === (int) $user->id)
+            && $this->canUseRides($user, $audience)
+            && $this->canSeeRide($user, $ride, $audience)
             && (int) $ride->driver_id !== (int) $user->id
             && ! $ride->users()->where('users.id', $user->id)->wherePivotIn('status', [Ride::MEMBER_STATUS_REQUESTED, Ride::MEMBER_STATUS_ACCEPTED])->exists()
             && (! $ride->departure_time || now()->lte($ride->departure_time))
             && $ride->acceptedUsers()->count() < (int) $ride->seats;
     }
 
-    private function canSeeRide(User $user, Ride $ride): bool
+    private function canSeeRide(User $user, Ride $ride, ?RideAudience $audience = null): bool
     {
-        if ((int) $ride->driver_id === (int) $user->id
-            || $ride->users()->where('users.id', $user->id)->wherePivotIn('status', [Ride::MEMBER_STATUS_REQUESTED, Ride::MEMBER_STATUS_ACCEPTED])->exists()) {
+        if ((int) $ride->driver_id === (int) $user->id) {
             return true;
         }
 
         return match ($ride->visibility) {
             'public' => true,
-            'friends' => $ride->driver?->isFriendsWith($user) || $user->isFriendsWith($ride->driver),
-            'club' => $ride->club_id && $this->relatedClubIds($user)->contains((int) $ride->club_id),
-            'team' => $ride->team_id && $this->relatedTeamIds($user)->contains((int) $ride->team_id),
+            'friends' => $ride->activeUsers()->where('users.id', $user->id)->exists()
+                || $ride->driver?->isFriendsWith($user) || $user->isFriendsWith($ride->driver),
+            'club' => $ride->club_id && ($audience ?? RideAudience::forUser($user))->clubIds->contains((int) $ride->club_id),
+            'team' => $ride->team_id && ($audience ?? RideAudience::forUser($user))->teamIds->contains((int) $ride->team_id),
             default => false,
         };
     }
 
-    private function canUseRides(User $user): bool
+    private function canUseRides(User $user, ?RideAudience $audience = null): bool
     {
         if ($user->hasRole('minor_pending_consent')
             || (MinorSafety::isUnderConsentAge($user) && ! MinorSafety::hasResolvedGuardianConsent($user))) {
@@ -71,44 +73,6 @@ class RidePolicy extends BasePolicy
             || $user->hasAnyRole(['parent', 'guardian'])
             || $user->can('guardians.children.view')
             || Club::query()->where('owner_id', $user->id)->exists()
-            || $user->clubs()->wherePivot('membership_status', 'active')->exists()
-            || $user->teams()->exists();
-    }
-
-    private function relatedClubIds(User $user)
-    {
-        return $user->clubs()
-            ->pluck('clubs.id')
-            ->merge($this->managedChildren($user)
-                ->with(['clubs:id', 'teams:id,club_id'])
-                ->get()
-                ->flatMap(fn (User $child) => $child->clubs->pluck('id')
-                    ->merge($child->teams->pluck('club_id')->filter())))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values();
-    }
-
-    private function relatedTeamIds(User $user)
-    {
-        return $user->teams()
-            ->pluck('teams.id')
-            ->merge($this->managedChildren($user)
-                ->with('teams:id')
-                ->get()
-                ->flatMap(fn (User $child) => $child->teams->pluck('id')))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values();
-    }
-
-    private function managedChildren(User $user)
-    {
-        return User::query()
-            ->whereDate('birth_date', '>', now()->subYears(16)->toDateString())
-            ->where(function ($query) use ($user) {
-                $query->where('guardian_user_id', $user->id)
-                    ->orWhere('guardian_email', mb_strtolower((string) $user->email));
-            });
+            || ($audience ?? RideAudience::forUser($user))->hasDirectMembership;
     }
 }

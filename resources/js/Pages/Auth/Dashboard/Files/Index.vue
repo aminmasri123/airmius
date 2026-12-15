@@ -126,10 +126,19 @@ const shareTargetSelectRef = ref(null)
 
 const scopeOptions = [
     { value: 'user', label: tx('files.scope.user') },
-    { value: 'team', label: tx('files.scope.team') },
-    { value: 'club', label: tx('files.scope.club') },
-    { value: 'event', label: tx('files.scope.event') },
+    ...(props.teams.length ? [{ value: 'team', label: tx('files.scope.team') }] : []),
+    ...(props.clubs.length ? [{ value: 'club', label: tx('files.scope.club') }] : []),
+    ...(props.events.length ? [{ value: 'event', label: tx('files.scope.event') }] : []),
 ]
+
+const teamLabel = team => team.club_name ? `${team.name} · ${team.club_name}` : team.name
+
+// Selection changes before Inertia returns the corresponding private listing.
+const changingWorkspace = computed(() => {
+    if (scopeForm.scope !== props.scope.type) return true
+    const key = { club: 'club_id', team: 'team_id', event: 'event_id' }[scopeForm.scope]
+    return Boolean(key && Number(scopeForm[key]) !== Number(props.scope[key]))
+})
 
 const itemSortOptions = [
     { value: 'name-asc', label: tx('files.sort.name_asc') },
@@ -167,6 +176,9 @@ const shareTargets = computed(() => {
     if (!query) return props.users
 
     return props.users.filter((user) => `${user.name || ''}`.toLowerCase().includes(query))
+})
+watch(shareTargets, targets => {
+    if (!targets.some(user => user.id === shareForm.target_id)) shareForm.target_id = ''
 })
 const fileItems = computed(() => {
     return localFiles.value
@@ -299,7 +311,9 @@ const scopePayload = (folderId = null) => ({
     folders_page: currentFoldersPage.value,
 })
 
+let latestVisit = 0
 const visitFileManager = (payload = {}, routerOptions = {}) => {
+    const visit = ++latestVisit
     const { onStart, onFinish, ...rest } = routerOptions
 
     router.get(route('auth.files.index'), payload, {
@@ -311,7 +325,9 @@ const visitFileManager = (payload = {}, routerOptions = {}) => {
             onStart?.()
         },
         onFinish: () => {
+            if (visit !== latestVisit) return
             isFiltering.value = false
+            if (changingWorkspace.value) syncFromServer()
             onFinish?.()
         },
     })
@@ -332,12 +348,14 @@ const syncFromServer = () => {
 syncFromServer()
 
 const changeScope = () => {
-    if (scopeForm.scope !== 'club') scopeForm.club_id = null
-    if (scopeForm.scope !== 'team') scopeForm.team_id = null
-    if (scopeForm.scope !== 'event') scopeForm.event_id = null
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+    scopeForm.club_id = scopeForm.scope === 'club' ? scopeForm.club_id || props.clubs[0]?.id : null
+    scopeForm.team_id = scopeForm.scope === 'team' ? scopeForm.team_id || props.teams[0]?.id : null
+    scopeForm.event_id = scopeForm.scope === 'event' ? scopeForm.event_id || props.events[0]?.id : null
     scopeForm.folder_id = null
     syncForms()
     const payload = scopePayload()
+    payload.search = ''
     payload.files_page = 1
     payload.folders_page = 1
     visitFileManager(payload)
@@ -357,7 +375,7 @@ const openUploadModal = () => {
         : 'user'
     uploadClubId.value = uploadTarget.value === 'club' ? scopeForm.club_id : null
     uploadTeamId.value = uploadTarget.value === 'team' ? scopeForm.team_id : null
-    uploadForm.reset('file')
+    uploadForm.reset('file', 'audience')
     uploadForm.clearErrors()
     showUploadModal.value = true
 }
@@ -375,6 +393,8 @@ const selectUploadTarget = (target) => {
 }
 
 const submitUpload = async () => {
+    if (uploadProcessing.value || !uploadForm.file || !uploadTargetReady.value || (isStorageFull.value && uploadTarget.value === 'user')) return
+
     uploadForm.scope = uploadTarget.value
     uploadForm.club_id = uploadTarget.value === 'club' ? uploadClubId.value : null
     uploadForm.team_id = uploadTarget.value === 'team' ? uploadTeamId.value : null
@@ -387,7 +407,10 @@ const submitUpload = async () => {
     const payload = new FormData()
     payload.append('scope', uploadForm.scope)
     payload.append('file', uploadForm.file)
-    if (uploadForm.club_id) payload.append('club_id', uploadForm.club_id)
+    if (uploadForm.club_id) {
+        payload.append('club_id', uploadForm.club_id)
+        payload.append('audience', uploadForm.audience)
+    }
     if (uploadForm.team_id) payload.append('team_id', uploadForm.team_id)
     if (uploadForm.event_id) payload.append('event_id', uploadForm.event_id)
     if (uploadForm.folder_id) payload.append('folder_id', uploadForm.folder_id)
@@ -396,9 +419,12 @@ const submitUpload = async () => {
     uploadForm.clearErrors()
     try {
         const response = await window.axios.post(route('api.v1.uploads.store'), payload, {
+            formFeedback: false,
             headers: { Accept: 'application/json' },
         })
         const uploaded = response.data?.data
+        const usage = response.data?.meta?.storage_usage
+        if (usage && storageUsage.value) Object.assign(storageUsage.value, usage)
         const matchesCurrentScope = uploadForm.scope === scopeForm.scope
             && (!uploadForm.club_id || Number(uploadForm.club_id) === Number(scopeForm.club_id))
             && (!uploadForm.team_id || Number(uploadForm.team_id) === Number(scopeForm.team_id))
@@ -424,7 +450,16 @@ const selectUploadFile = () => {
 }
 
 const setUploadFile = (event) => {
-    uploadForm.file = event.target.files?.[0] || null
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    uploadForm.clearErrors()
+    uploadForm.file = null
+    if (!file.size || file.size > 50 * 1024 * 1024) {
+        uploadForm.setError('file', tx(file.size ? 'files.too_large' : 'files.empty_upload'))
+        return
+    }
+    uploadForm.file = file
 }
 
 const createFolder = () => {
@@ -505,13 +540,13 @@ const openShare = (item, type = 'file') => {
     itemToShare.value = item
     shareType.value = type
     shareForm.target_type = 'user'
-    shareForm.target_id = props.users[0]?.id || ''
+    shareForm.target_id = ''
     friendSearch.value = ''
     showShareModal.value = true
 }
 
 const shareItem = () => {
-    if (!itemToShare.value) return
+    if (!itemToShare.value || !shareTargets.value.some(user => user.id === shareForm.target_id)) return
 
     const shareRoute = shareType.value === 'folder'
         ? route('auth.folders.share', itemToShare.value.id)
@@ -526,34 +561,84 @@ const shareItem = () => {
     })
 }
 
+const publicLinkBusy = ref(false)
+const manualPublicLink = ref('')
+const shareActor = computed(() => page.props.auth?.user?.id)
+let shareRevision = 0
+const clearFileShares = () => {
+    shareRevision++
+    manualPublicLink.value = ''
+    publicLinkBusy.value = false
+    showShareModal.value = false
+    itemToShare.value = null
+    shareForm.reset('target_id')
+    friendSearch.value = ''
+}
+watch([shareActor, () => page.props.historyContext, () => props.scope], clearFileShares)
+const publicLinkRequest = (file) => {
+    const revision = ++shareRevision
+    const current = () => revision === shareRevision && localFiles.value.includes(file)
+    const headers = { Accept: 'application/json', 'X-Airmius-File-Actor': String(shareActor.value) }
+    publicLinkBusy.value = true
+    return {
+        current,
+        headers,
+        failed(error) {
+            if (!current()) return
+            // A lost response can hide a completed action. Reconcile without issuing a second link.
+            window.alert(error?.response?.data?.message || tx('files.action_failed'))
+            router.reload({ only: ['files'] })
+        },
+        finish() {
+            if (revision === shareRevision) publicLinkBusy.value = false
+        },
+    }
+}
 const copyPublicShareLink = async (file) => {
-    if (!file?.id || !fileRightAllowed(file, 'share')) return
+    if (publicLinkBusy.value || !file?.id || !fileRightAllowed(file, 'share')) return
 
+    const request = publicLinkRequest(file)
     try {
         const response = await window.axios.post(route('api.v1.uploads.public-share', file.id), {
             expires_in_days: 7,
         }, {
-            headers: { Accept: 'application/json' },
+            headers: request.headers,
         })
+        if (!request.current()) return
         const url = response.data?.data?.url
-        if (!url) throw new Error('Missing public share url.')
-        await navigator.clipboard.writeText(url)
+        if (response.data?.data?.file_id !== file.id || !url || new URL(url).origin !== window.location.origin) {
+            throw new Error('Invalid public share response.')
+        }
         file.has_public_shares = true
+        try {
+            await navigator.clipboard.writeText(url)
+        } catch {
+            if (request.current()) manualPublicLink.value = url
+        }
     } catch (error) {
-        window.alert(error?.response?.data?.message || tx('files.action_failed'))
+        request.failed(error)
+    } finally {
+        request.finish()
     }
 }
 
 const revokePublicShareLinks = async (file) => {
-    if (!file?.id || !fileRightAllowed(file, 'share')) return
+    if (publicLinkBusy.value || !file?.id || !fileRightAllowed(file, 'share')) return
 
+    const request = publicLinkRequest(file)
     try {
-        await window.axios.delete(route('api.v1.uploads.public-share.destroy', file.id), {
-            headers: { Accept: 'application/json' },
+        const response = await window.axios.delete(route('api.v1.uploads.public-share.destroy', file.id), {
+            headers: request.headers,
         })
+        if (!request.current()) return
+        if (response.data?.data?.file_id !== file.id || response.data?.data?.revoked !== true) {
+            throw new Error('Unconfirmed public share revocation.')
+        }
         file.has_public_shares = false
     } catch (error) {
-        window.alert(error?.response?.data?.message || tx('files.action_failed'))
+        request.failed(error)
+    } finally {
+        request.finish()
     }
 }
 
@@ -590,6 +675,7 @@ const clearSearch = () => {
 }
 
 onBeforeUnmount(() => {
+    clearFileShares()
     if (searchDebounceTimer) {
         clearTimeout(searchDebounceTimer)
     }
@@ -766,7 +852,7 @@ watch(showShareModal, async (show) => {
                         <span class="mb-1 block text-secondary">Team</span>
                         <select v-model="scopeForm.team_id" class="h-10 w-full rounded-lg border border-border bg-inputBg px-3 text-primary" @change="changeScope">
                             <option :value="null">{{ tx('files.select') }}</option>
-                            <option v-for="team in teams" :key="team.id" :value="team.id">{{ team.name }}</option>
+                            <option v-for="team in teams" :key="team.id" :value="team.id">{{ teamLabel(team) }}</option>
                         </select>
                     </label>
 
@@ -780,7 +866,8 @@ watch(showShareModal, async (show) => {
                 </div>
             </div>
 
-            <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px] 2xl:grid-cols-[minmax(0,1fr)_300px]">
+            <AppLoadingState v-if="changingWorkspace" :label="tx('files.refreshing')" />
+            <div v-else class="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px] 2xl:grid-cols-[minmax(0,1fr)_300px]">
                 <section class="order-2 min-w-0 rounded-lg border border-border bg-card md:order-1">
                     <div class="flex flex-col gap-3 border-b border-border p-3">
                         <div class="flex items-start justify-between gap-3">
@@ -798,7 +885,7 @@ watch(showShareModal, async (show) => {
                                     v-if="capabilities.upload"
                                     type="button"
                                     class="hidden h-10 items-center gap-2 rounded-lg bg-buttonPrimary px-3 text-sm font-semibold text-buttonTextPrimary shadow-sm hover:opacity-90 disabled:opacity-50 md:inline-flex"
-                                    :disabled="isFiltering || isStorageFull"
+                                    :disabled="isFiltering"
                                     @click="openUploadModal"
                                 >
                                     <i class="las la-cloud-upload-alt text-base"></i>
@@ -828,7 +915,7 @@ watch(showShareModal, async (show) => {
                                     v-if="capabilities.upload"
                                     type="button"
                                     class="grid h-10 w-10 place-items-center rounded-lg bg-buttonPrimary text-lg text-buttonTextPrimary shadow-sm disabled:opacity-50 md:hidden"
-                                    :disabled="isFiltering || isStorageFull"
+                                    :disabled="isFiltering"
                                     :aria-label="tx('files.upload')"
                                     @click="openUploadModal"
                                 >
@@ -901,6 +988,7 @@ watch(showShareModal, async (show) => {
                             @apply="applyFileSavedView"
                             @save="saveFileView"
                             @remove="fileSavedViews.remove"
+                            @renamed="fileSavedViews.replace"
                         />
                         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                             <button
@@ -918,15 +1006,15 @@ watch(showShareModal, async (show) => {
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-2 p-3 lg:grid-cols-2 2xl:grid-cols-3">
+                    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-2 p-3">
                         <div
                             v-for="folder in activeFolders"
                             :key="folder.id"
-                            class="group flex items-center gap-2 rounded-lg border border-border bg-inputBg/30 p-2 sm:border-transparent sm:bg-transparent sm:hover:border-border sm:hover:bg-inputBg"
+                            class="group flex min-w-0 flex-wrap items-center justify-end gap-2 rounded-lg border border-border bg-inputBg/30 p-2 sm:border-transparent sm:bg-transparent sm:hover:border-border sm:hover:bg-inputBg"
                         >
                             <button
                                 type="button"
-                                class="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left"
+                                class="flex min-w-0 flex-[1_1_10rem] items-center gap-3 rounded-lg p-1 text-start"
                                 @click="openFolder(folder)"
                                 :aria-label="tx('files.open_folder')"
                             >
@@ -938,7 +1026,7 @@ watch(showShareModal, async (show) => {
                             </button>
                             <button
                                 type="button"
-                                class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-secondary hover:bg-card sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100"
+                                class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-secondary hover:bg-card sm:h-9 sm:w-9"
                                 :disabled="isFiltering"
                                 @click.stop="openShare(folder, 'folder')"
                                 :title="tx('files.share')"
@@ -948,7 +1036,7 @@ watch(showShareModal, async (show) => {
                             </button>
                             <button
                                 type="button"
-                                class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-secondary hover:bg-card sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100"
+                                class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-secondary hover:bg-card sm:h-9 sm:w-9"
                                 :disabled="isFiltering"
                                 @click.stop="openRename(folder, 'folder')"
                                 :title="tx('files.rename')"
@@ -958,7 +1046,7 @@ watch(showShareModal, async (show) => {
                             </button>
                             <button
                                 type="button"
-                                class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-secondary hover:bg-card sm:h-9 sm:w-9 sm:opacity-0 sm:group-hover:opacity-100"
+                                class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-secondary hover:bg-card sm:h-9 sm:w-9"
                                 :disabled="isFiltering"
                                 @click.stop="confirmDeleteFolder(folder)"
                                 :title="tx('files.delete')"
@@ -971,7 +1059,7 @@ watch(showShareModal, async (show) => {
                         <div v-for="file in activeFiles" :key="file.id" class="group flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-inputBg/20 p-3 transition hover:border-buttonPrimary/50 hover:bg-inputBg/40">
                             <button
                                 type="button"
-                                class="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
+                                class="flex min-w-0 flex-[1_1_14rem] items-center gap-3 rounded-xl text-start"
                                 :aria-label="tx('files.preview_file')"
                                 @click="openFilePreview(file)"
                             >
@@ -990,7 +1078,7 @@ watch(showShareModal, async (show) => {
                                     <span class="mt-1 block truncate text-xs text-secondary">{{ file.type }} · {{ formatSize(file.size) }}</span>
                                 </span>
                             </button>
-                            <div class="flex w-full items-center justify-end gap-1 sm:w-auto">
+                            <div class="flex w-full flex-wrap items-center justify-end gap-1 sm:w-auto">
                                 <button
                                     type="button"
                                     class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-secondary hover:bg-card sm:h-9 sm:w-9"
@@ -1016,7 +1104,7 @@ watch(showShareModal, async (show) => {
                                     v-if="fileRightAllowed(file, 'share')"
                                     type="button"
                                     class="grid h-10 w-10 place-items-center rounded-lg text-secondary hover:bg-inputBg sm:h-9 sm:w-9"
-                                    :disabled="isFiltering"
+                                    :disabled="isFiltering || publicLinkBusy"
                                     @click="copyPublicShareLink(file)"
                                     :title="tx('files.public_share_copy')"
                                     :aria-label="tx('files.public_share_copy')"
@@ -1027,7 +1115,7 @@ watch(showShareModal, async (show) => {
                                     v-if="fileRightAllowed(file, 'share') && file.has_public_shares"
                                     type="button"
                                     class="grid h-10 w-10 place-items-center rounded-lg text-secondary hover:bg-inputBg sm:h-9 sm:w-9"
-                                    :disabled="isFiltering"
+                                    :disabled="isFiltering || publicLinkBusy"
                                     @click="revokePublicShareLinks(file)"
                                     :title="tx('files.public_share_revoke')"
                                     :aria-label="tx('files.public_share_revoke')"
@@ -1040,7 +1128,7 @@ watch(showShareModal, async (show) => {
                                     class="grid h-10 w-10 place-items-center rounded-lg text-secondary hover:bg-inputBg sm:h-9 sm:w-9"
                                     :disabled="isFiltering"
                                     @click="openRename(file)"
-                                    title="Umbenennen"
+                                    :title="tx('files.rename_file')"
                                     :aria-label="tx('files.rename_file')"
                                 >
                                     <i class="las la-pen"></i>
@@ -1155,13 +1243,13 @@ watch(showShareModal, async (show) => {
                         <button
                             type="button"
                             class="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-buttonPrimary px-3 text-sm font-semibold text-buttonTextPrimary shadow-sm hover:opacity-90 disabled:opacity-50"
-                            :disabled="isStorageFull"
+                            :disabled="isFiltering"
                             @click="openUploadModal"
                         >
                             <i class="las la-plus"></i>
                             {{ tx('files.upload') }}
                         </button>
-                        <p v-if="isStorageFull" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-readable-amber">
+                        <p v-if="isStorageFull && scopeForm.scope === 'user'" class="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-readable-amber">
                             {{ tx('files.storage_full') }}
                         </p>
                     </section>
@@ -1261,7 +1349,7 @@ watch(showShareModal, async (show) => {
                 <span class="mb-1 block text-secondary">{{ tx('files.scope.team') }}</span>
                 <select v-model="uploadTeamId" class="h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-primary">
                     <option :value="null">{{ tx('files.select') }}</option>
-                    <option v-for="team in teams" :key="team.id" :value="team.id">{{ team.name }}</option>
+                    <option v-for="team in teams" :key="team.id" :value="team.id">{{ teamLabel(team) }}</option>
                 </select>
             </label>
 
@@ -1276,10 +1364,10 @@ watch(showShareModal, async (show) => {
                     <span class="max-w-full truncate text-sm font-semibold">{{ uploadFileName }}</span>
                     <span class="text-xs text-secondary">{{ tx('files.choose_file') }}</span>
                 </button>
-                <p v-if="isStorageFull" class="mt-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-readable-amber">
+                <p v-if="isStorageFull && uploadTarget === 'user'" class="mt-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-readable-amber">
                     {{ tx('files.storage_full') }}
                 </p>
-                <p v-if="uploadForm.errors.file || uploadForm.errors.general" class="mt-3 rounded-xl border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
+                <p v-if="uploadForm.errors.file || uploadForm.errors.general" role="alert" class="mt-3 rounded-xl border border-error/30 bg-error/10 px-3 py-2 text-xs font-semibold text-readable-red">
                     {{ uploadForm.errors.file || uploadForm.errors.general }}
                 </p>
                 <AppLoadingState v-if="uploadProcessing" class="mt-3" :label="tx('files.upload_running')" inline />
@@ -1293,7 +1381,7 @@ watch(showShareModal, async (show) => {
                     type="submit"
                     class="flex-1"
                     :loading="uploadProcessing"
-                    :disabled="uploadProcessing || !uploadForm.file || !uploadTargetReady || isStorageFull"
+                    :disabled="uploadProcessing || !uploadForm.file || !uploadTargetReady || (isStorageFull && uploadTarget === 'user')"
                 >
                     {{ uploadProcessing ? tx('files.uploading') : tx('files.upload') }}
                 </AppButton>
@@ -1384,10 +1472,11 @@ watch(showShareModal, async (show) => {
         <div class="space-y-4 text-primary">
             <h2 class="text-lg font-bold">{{ shareType === 'folder' ? tx('files.folder') : tx('files.file') }} {{ tx('files.share') }}</h2>
             <p class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-secondary">{{ tx('files.internal_share_only') }}</p>
-            <input v-model="friendSearch" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary" :placeholder="tx('files.friend_search')">
+            <input v-model="friendSearch" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary" :placeholder="tx('files.friend_search')" :aria-label="tx('files.friend_search')">
             <select
                 v-model="shareForm.target_id"
                 ref="shareTargetSelectRef"
+                :aria-label="tx('files.select')"
                 class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-primary"
             >
                 <option value="">{{ tx('files.select') }}</option>
@@ -1406,17 +1495,26 @@ watch(showShareModal, async (show) => {
         </div>
     </Modal>
 
+    <Modal :show="Boolean(manualPublicLink)" max-width="md" @close="manualPublicLink = ''">
+        <div class="space-y-4 text-primary">
+            <h2 class="pe-10 text-lg font-bold">{{ tx('files.public_link') }}</h2>
+            <p class="text-sm text-secondary">{{ tx('files.copy_manually') }}</p>
+            <input :value="manualPublicLink" :aria-label="tx('files.public_link')" readonly dir="ltr"
+                class="w-full rounded-xl border border-border bg-inputBg px-3 py-3" @focus="$event.target.select()" @click="$event.target.select()" />
+            <button type="button" class="rounded-xl border border-border px-4 py-2.5 font-semibold hover:bg-inputBg" @click="manualPublicLink = ''">
+                {{ tx('files.close') }}
+            </button>
+        </div>
+    </Modal>
+
     <Modal :show="showPreviewModal" max-width="xl" @close="closeFilePreview">
         <div v-if="selectedFile" class="space-y-4 text-primary">
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start justify-between gap-3 pe-10">
                 <div class="min-w-0">
                     <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ tx('files.preview') }}</p>
                     <h2 class="mt-1 truncate text-xl font-bold">{{ fileName(selectedFile) }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ selectedFile.type }} · {{ formatSize(selectedFile.size) }}</p>
                 </div>
-                <button type="button" class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-secondary hover:bg-inputBg" :aria-label="tx('files.cancel')" @click="closeFilePreview">
-                    <i class="las la-times"></i>
-                </button>
             </div>
 
             <div class="overflow-hidden rounded-2xl border border-border bg-inputBg/40">

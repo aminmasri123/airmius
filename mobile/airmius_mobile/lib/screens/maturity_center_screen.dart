@@ -38,7 +38,9 @@ class _MaturityCenterScreenState extends State<MaturityCenterScreen> {
     return _maturityMap(response['data']);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   @override
   Widget build(BuildContext context) {

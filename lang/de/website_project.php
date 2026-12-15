@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'files_changed' => 'Die Anhänge wurden geändert. Bitte prüfe sie vor dem Einreichen erneut.',
     'draft_saved' => 'Entwurf gespeichert.',
     'notification_title' => 'Neuigkeiten zu deiner Website-Anfrage',
     'notification_body' => 'Es gibt eine neue Nachricht oder Änderung im Website-Projekt. Öffne das Projekt für weitere Informationen.',

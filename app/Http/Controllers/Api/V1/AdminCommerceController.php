@@ -27,7 +27,11 @@ use App\Support\SubscriptionCouponInput;
 use App\Models\SubscriptionInvoice;
 use App\Models\User;
 use App\Models\WebsiteRequest;
+use App\Services\AdminCommerceCatalog;
 use App\Services\AdminCommerceDashboardPayloadService;
+use App\Services\AdminCommerceOrderExport;
+use App\Support\AdminCommerceReports;
+use App\Support\AdminListPages;
 use App\Services\CommerceDocumentService;
 use App\Services\CommerceRefundService;
 use App\Services\MarketplacePayoutService;
@@ -98,23 +102,49 @@ class AdminCommerceController extends Controller
         ]);
     }
 
+    public function locations(Request $request, \App\Services\AdminCommerceLocations $locations)
+    {
+        $this->authorizeCommerceAdmin($request);
+
+        return response()->json(['data' => $locations->data($request)])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function adReport(Request $request, \App\Services\AdminCommerceAdReport $report)
+    {
+        $this->authorizeCommerceAdmin($request);
+
+        return response()->json(['data' => $report->data($request)])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function ossReport(Request $request)
+    {
+        $this->authorizeCommerceAdmin($request);
+
+        return response()->json(['data' => $this->dashboardPayload->ossReport()])->header('Cache-Control', 'private, no-store');
+    }
+
     public function catalog(Request $request)
     {
         $this->authorizeCommerceAdmin($request);
 
         $pages = [
-            'coupons' => $this->listPage($request, SubscriptionCoupon::query(), 'coupons', ['name', 'code'], 'is_active'),
-            'addons' => $this->listPage($request, SubscriptionAddon::query()->withCount('purchases'), 'addons', ['name'], 'is_active'),
-            'tax_rates' => $this->listPage($request, CommerceTaxRate::query()->orderBy('priority')->orderBy('country_code'), 'tax_rates', ['name', 'country_code'], 'is_active'),
-            'shipping_rates' => $this->listPage($request, CommerceShippingRate::query()->orderBy('priority')->orderBy('country_code'), 'shipping_rates', ['name', 'country_code'], 'is_active'),
             'seller_applications' => $this->listPage($request, MarketplaceSellerApplication::query()->with([
                 'user:id,name,email', 'user.marketplaceProviderProfile.locations', 'user.payoutProfile',
             ]), 'seller_applications', ['business_name', 'user.email']),
             'website_requests' => $this->listPage($request, WebsiteRequest::query()->where('status', '!=', 'draft')->with(['user:id,name,email', 'club:id,name']), 'website_requests', ['club_name', 'domain', 'guest_email', 'user.email', 'club.name']),
             'campaigns' => $this->listPage($request, AdCampaign::query()->with('creatives'), 'campaigns', ['name', 'headline']),
-            'public_contact_requests' => $this->listPage($request, PublicContactRequest::query()->with(['user:id,name,email', 'statusChanger:id,name,email']), 'public_contact_requests', ['name', 'email', 'subject']),
-            'audit_logs' => $this->listPage($request, CommerceAuditLog::query()->with('user:id,name,email'), 'audit_logs', ['action', 'note', 'user.email'], null),
         ];
+        $reports = new AdminListPages($request);
+        $size = $this->perPage($request);
+        $reportRows = [
+            ...AdminCommerceCatalog::rules($request, $reports, $size),
+            'public_contact_requests' => AdminCommerceCatalog::contacts($request, $reports, $size),
+            'audit_logs' => AdminCommerceReports::audit($reports, $size),
+        ];
+        if ($request->user()->can('subscriptions.manage')) {
+            $reportRows['can_view_commerce_reports'] = true;
+            $reportRows['seller_reports'] = AdminCommerceReports::sellers($reports, $size);
+        }
         $pages['seller_applications']->setCollection(
             $pages['seller_applications']->getCollection()
                 ->map(fn (MarketplaceSellerApplication $application) => MarketplaceSellerReadiness::attach($application))
@@ -123,7 +153,8 @@ class AdminCommerceController extends Controller
         return response()->json([
             'data' => [
                 ...array_map(fn ($page) => $page->items(), $pages),
-                'pagination' => array_map(fn ($page) => $this->pageMeta($page), $pages),
+                ...$reportRows,
+                'pagination' => array_map(fn ($page) => $this->pageMeta($page), $pages) + $reports->pages,
                 'commerce_settings' => $this->dashboardPayload->commerceSettings(),
                 'product_clubs' => \App\Models\Club::query()->orderBy('name')->get(['id', 'name']),
                 'marketplace_visuals' => $this->marketplaceVisuals(),
@@ -136,23 +167,8 @@ class AdminCommerceController extends Controller
     {
         $this->authorizeCommerceAdmin($request);
 
-        $validated = $request->validate([
-            'status' => ['required', Rule::in(['new', 'in_progress', 'approved', 'completed'])],
-            'internal_notes' => ['nullable', 'string', 'max:2000'],
-        ]);
-
-        $publicContactRequest->update([
-            'status' => $validated['status'],
-            'internal_notes' => $validated['internal_notes'] ?? null,
-            'status_changed_at' => now(),
-            'status_changed_by' => $request->user()->id,
-        ]);
-
         return response()->json([
-            'data' => $publicContactRequest->fresh([
-                'user:id,name,email',
-                'statusChanger:id,name,email',
-            ]),
+            'data' => AdminCommerceCatalog::updateContact($request, $publicContactRequest, false),
         ]);
     }
 
@@ -258,7 +274,7 @@ class AdminCommerceController extends Controller
     {
         $this->authorizeCommerceAdmin($request);
 
-        $addon = SubscriptionAddon::query()->create($this->addonData($request));
+        $addon = SubscriptionAddon::query()->create(AdminCommerceCatalog::addonData($request));
 
         return response()->json(['data' => $addon], 201);
     }
@@ -267,7 +283,7 @@ class AdminCommerceController extends Controller
     {
         $this->authorizeCommerceAdmin($request);
 
-        $addon->update($this->addonData($request));
+        $addon->update(AdminCommerceCatalog::addonData($request, $addon));
 
         return response()->json(['data' => $addon->fresh()]);
     }
@@ -668,64 +684,19 @@ class AdminCommerceController extends Controller
     {
         $this->authorizeCommerceAdmin($request);
 
-        $columns = [
-            'order_id', 'invoice_number', 'credit_note_number', 'date', 'customer_email', 'country', 'net_cents', 'tax_cents', 'gross_cents', 'currency', 'status', 'shipping_status', 'tracking_number',
-        ];
-
         $request->validate(['format' => ['nullable', Rule::in(['json', 'csv'])]]);
-        $query = $this->filteredList(
-            $request, CommerceOrder::query()->with('user:id,name,email'),
-            'orders', ['invoice_number', 'guest_email', 'user.email', 'tracking_number']
-        )->latest('id');
-        $row = fn (CommerceOrder $order) => [
-            'order_id' => $order->id,
-            'invoice_number' => $order->invoice_number,
-            'credit_note_number' => $order->credit_note_number,
-            'date' => $order->created_at?->toDateString(),
-            'customer_email' => $order->user?->email ?: $order->guest_email,
-            'country' => $order->tax_country,
-            'net_cents' => $order->net_cents,
-            'tax_cents' => $order->tax_cents,
-            'gross_cents' => $order->amount_cents,
-            'currency' => $order->currency,
-            'status' => $order->status,
-            'shipping_status' => $order->shipping_status,
-            'tracking_number' => $order->tracking_number,
-        ];
-
+        $query = AdminCommerceOrderExport::orders($request);
         if ($request->input('format') === 'csv') {
-            $lastId = (clone $query)->max('id') ?? 0;
-
-            return response()->streamDownload(function () use ($query, $columns, $row, $lastId) {
-                $stream = fopen('php://output', 'w');
-                fwrite($stream, "\xEF\xBB\xBF");
-                fputcsv($stream, $columns, ';', '"', '', "\r\n");
-                foreach ($query->where('id', '<=', $lastId)->lazyByIdDesc(500) as $order) {
-                    $cells = array_map(function ($value) {
-                        // Quoting alone does not prevent spreadsheet formulas.
-                        if (is_string($value) && preg_match('/^[\x00-\x20]*[=+@-]|^[\t\r\n]/u', $value)) {
-                            return "'".$value;
-                        }
-
-                        return $value;
-                    }, array_values($row($order)));
-                    fputcsv($stream, $cells, ';', '"', '', "\r\n");
-                }
-                fclose($stream);
-            }, 'airmius-commerce-export.csv', [
-                'Content-Type' => 'text/csv; charset=UTF-8',
-                'Cache-Control' => 'private, no-store',
-                'X-Content-Type-Options' => 'nosniff',
-            ]);
+            return AdminCommerceOrderExport::csv($query);
         }
 
         // Retain the JSON contract for older clients, with explicit paging.
         $page = $query->paginate($request->has('per_page') ? $this->perPage($request) : 1000, ['*'], 'orders_page');
-        $rows = $page->getCollection()->map($row)->values();
+        $rows = $page->getCollection()->map(AdminCommerceOrderExport::row(...))->values();
 
         return response()->json([
             'data' => [
-                'columns' => $columns,
+                'columns' => AdminCommerceOrderExport::COLUMNS,
                 'rows' => $rows,
                 'meta' => $this->pageMeta($page),
             ],
@@ -779,16 +750,7 @@ class AdminCommerceController extends Controller
         ]);
         $search = trim($input[$key.'_search'] ?? '');
         if ($search !== '') {
-            $query->where(function ($builder) use ($searchColumns, $search) {
-                foreach ($searchColumns as $column) {
-                    if (str_contains($column, '.')) {
-                        [$relation, $field] = explode('.', $column, 2);
-                        $builder->orWhereHas($relation, fn ($related) => $related->where($field, 'like', '%'.$search.'%'));
-                    } else {
-                        $builder->orWhere($column, 'like', '%'.$search.'%');
-                    }
-                }
-            });
+            AdminListPages::search($query, $searchColumns, $search);
         }
         $status = $input[$key.'_status'] ?? '';
         if ($statusColumn !== null && $status !== '') {
@@ -815,20 +777,6 @@ class AdminCommerceController extends Controller
             'per_page' => $page->perPage(),
             'total' => $page->total(),
         ];
-    }
-
-    private function addonData(Request $request): array
-    {
-        return $request->validate([
-            'slug' => ['required', 'string', 'max:120'],
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'monthly_price_cents' => ['required', 'integer', 'min:0'],
-            'yearly_price_cents' => ['required', 'integer', 'min:0'],
-            'target_actor' => ['required', 'string', 'max:30'],
-            'features' => ['nullable', 'array'],
-            'is_active' => ['boolean'],
-        ]);
     }
 
     private function taxRateData(Request $request): array

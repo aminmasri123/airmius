@@ -1,5 +1,11 @@
 export const LIMIT = 40
 export const DAY = 86400000
+export function canSync(session, owner, now) {
+    return session.owner === owner && session.payload?.gym_user_id === owner
+        && typeof session.id === 'string' && session.id.trim().length > 0
+        && Number.isSafeInteger(session.finished) && session.finished <= now
+        && now - session.finished < DAY - 60000
+}
 export const remaining = (deadline, now) => Math.max(0, Math.ceil((deadline - now) / 1000))
 export const clock = seconds => [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
 export const count = exercises => exercises.reduce((n, exercise) => n + exercise.sets.length, 0)
@@ -21,7 +27,7 @@ export function asExercise(source, index = 0) {
     const mode = source.tracking_mode || 'reps'
     const sets = source.sets?.length ? source.sets : [{ reps: 10, weight_kg: 0 }]
     return {
-        title: source.title.slice(0, 160), exercise_key: source.exercise_key || 'gym-' + index,
+        title: source.title, exercise_key: source.exercise_key || 'gym-' + index,
         tracking_mode: mode, notes: source.notes || '',
         sets: sets.map(set => ({
             ...(mode === 'reps' ? { reps: Number(set.reps ?? 10), weight_kg: Number(set.weight_kg ?? 0) }

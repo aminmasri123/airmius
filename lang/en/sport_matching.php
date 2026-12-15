@@ -7,6 +7,7 @@ return [
         'deleted' => 'Matching offer deleted.',
         'application_sent' => 'Request sent.',
         'dismissed' => 'Offer hidden.',
+        'withdrawn' => 'Request withdrawn.',
         'accepted_chat_opened' => 'Match confirmed. The chat has been opened.',
         'application_processed' => 'Request processed.',
         'closed' => 'Matching offer closed.',
@@ -38,6 +39,9 @@ return [
         'accepted' => 'Match confirmed. You can now coordinate the details of your joint sports session.',
     ],
     'notifications' => [
+        'closed_title' => 'Sports offer closed',
+        'accepted_no_chat_body' => 'Your request for “:matching” was accepted.',
+        'closed_body' => 'The sports offer “:matching” has been closed.',
         'application_title' => 'New matching request',
         'application_body' => ':user is interested in :matching.',
         'accepted_title' => 'Match confirmed',

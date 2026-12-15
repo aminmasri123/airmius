@@ -14,6 +14,7 @@ use App\Http\Controllers\ClubInventoryPageController;
 use App\Http\Controllers\ClubMemberRemovalController;
 use App\Http\Controllers\ClubMembershipController;
 use App\Http\Controllers\ClubMemberTimelineController;
+use App\Http\Controllers\ClubCommunicationPageController;
 use App\Http\Controllers\ClubNewsletterPageController;
 use App\Http\Controllers\ClubPayoutController;
 use App\Http\Controllers\ClubSponsorPartnershipController;
@@ -315,6 +316,8 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/learning/courses/{course}/reviews', [PublicLearningController::class, 'storeReview'])->name('auth.learning.reviews.store');
     Route::get('/card', [CommerceCheckoutController::class, 'cart'])->name('auth.commerce.cart.index');
     Route::get('/cart', fn () => redirect()->route('auth.commerce.cart.index'))->name('auth.commerce.cart.redirect');
+    Route::get('/commerce/products/import-template', [CommerceCheckoutController::class, 'downloadProductImportTemplate'])->name('auth.commerce.products.import-template');
+    Route::post('/commerce/products/import', [CommerceCheckoutController::class, 'importOwnProducts'])->name('auth.commerce.products.import');
     Route::get('/commerce/products/{product}', [CommerceCheckoutController::class, 'showProduct'])->name('auth.commerce.products.show');
     Route::get('/marketplace/wishlist', [PublicMarketplaceController::class, 'wishlist'])->name('auth.commerce.wishlist.index');
     Route::post('/marketplace/products/{product}/wishlist', [PublicMarketplaceController::class, 'storeWishlist'])->name('auth.commerce.products.wishlist.store');
@@ -338,8 +341,6 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/commerce/provider-locations', [CommerceCheckoutController::class, 'storeProviderLocation'])->name('auth.commerce.provider-locations.store');
     Route::put('/commerce/provider-locations/{location}', [CommerceCheckoutController::class, 'updateProviderLocation'])->name('auth.commerce.provider-locations.update');
     Route::delete('/commerce/provider-locations/{location}', [CommerceCheckoutController::class, 'destroyProviderLocation'])->name('auth.commerce.provider-locations.destroy');
-    Route::get('/commerce/products/import-template', [CommerceCheckoutController::class, 'downloadProductImportTemplate'])->name('auth.commerce.products.import-template');
-    Route::post('/commerce/products/import', [CommerceCheckoutController::class, 'importOwnProducts'])->name('auth.commerce.products.import');
     Route::post('/commerce/products', [CommerceCheckoutController::class, 'storeOwnProduct'])->name('auth.commerce.products.store');
     Route::patch('/commerce/my-products/{product}/shipments/{item}', [CommerceCheckoutController::class, 'shipProductItem'])->name('auth.commerce.my-products.shipments');
     Route::get('/commerce/my-products/{product}/logistics', [CommerceCheckoutController::class, 'productLogistics'])->name('auth.commerce.my-products.logistics');
@@ -359,6 +360,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::get('/commerce/website-projects/{websiteRequest}', [WebsiteProjectController::class, 'page'])->middleware(HardenAdminArea::class)->name('auth.commerce.website-project.page');
     Route::patch('/commerce/website-requests/{websiteRequest}', [WebsiteProjectController::class, 'update'])->middleware(HardenAdminArea::class)->name('auth.commerce.website-project.update');
     Route::post('/commerce/website-requests/{websiteRequest}/withdraw', [WebsiteProjectController::class, 'withdraw'])->middleware(HardenAdminArea::class)->name('auth.commerce.website-project.withdraw');
+    Route::delete('/commerce/website-requests/{websiteRequest}/draft-attachments/{attachment}', [WebsiteProjectController::class, 'destroyDraftAttachment'])->middleware([HardenAdminArea::class, 'throttle:content-comments'])->name('auth.commerce.website-project.draft-attachments.destroy');
     Route::post('/commerce/website-requests/{websiteRequest}/messages', [WebsiteProjectController::class, 'storeMessage'])->middleware([HardenAdminArea::class, 'throttle:content-comments'])->name('auth.commerce.website-project.messages');
     Route::post('/commerce/payout-profile', [CommerceCheckoutController::class, 'storePayoutProfile'])->name('auth.commerce.payout-profile.store');
     Route::post('/commerce/payouts/request', [CommerceCheckoutController::class, 'requestPayout'])->name('auth.commerce.payouts.request');
@@ -394,6 +396,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     // CLUBS
     Route::get('/clubs', [ClubController::class, 'index'])->middleware('club');
     Route::get('/clubs/{club}', [ClubController::class, 'show'])->name('auth.clubs.show');
+    Route::get('/clubs/{club}/communication', ClubCommunicationPageController::class)->name('auth.clubs.communication');
     Route::get('/clubs/{club}/newsletter', [ClubNewsletterPageController::class, 'show'])->name('auth.clubs.newsletter.show');
     Route::post('/clubs/{club}/newsletter', [ClubNewsletterPageController::class, 'send'])
         ->middleware('throttle:5,1')

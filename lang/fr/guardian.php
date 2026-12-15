@@ -14,6 +14,7 @@ return [
         'account_created' => 'Votre compte parent a été créé. Vous pouvez maintenant vous connecter.',
     ],
     'validation' => [
+        'membership_requires_consent' => 'Pour cette demande, il te faut un compte avec une autorisation parentale. Inscris-toi et demande l’accord de tes parents.',
         'parent_decision_required' => 'Parle avec tes parents. Ils peuvent modifier leur décision dans l’espace parents.',
         'confirmation_required' => 'Confirmez que vous êtes le représentant légal de l’enfant.',
         'already_approved' => 'Le consentement a déjà été accordé.',

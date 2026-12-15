@@ -104,9 +104,7 @@ class SettingsCenterScreen extends StatelessWidget {
               children: [
                 _SettingsAction(
                   icon: Icons.receipt_long_outlined,
-                  title: scope.language == AirmiusLanguage.de
-                      ? 'Meine Rechnungen'
-                      : 'My invoices',
+                  title: t('memberBill.mine'),
                   body: '',
                   status: t('settings.open'),
                   color: accent,
@@ -327,33 +325,52 @@ class _SettingsAction extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconBadge(icon: icon, color: color),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: text,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked =
+                  constraints.maxWidth <
+                  84 + 12 * MediaQuery.textScalerOf(context).scale(16);
+              final description = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
                     ),
+                  ),
+                  if (body.isNotEmpty) ...[
                     const SizedBox(height: 5),
                     Text(body, style: TextStyle(color: muted, height: 1.35)),
-                    const SizedBox(height: 8),
-                    StatusPill(status, color: color),
                   ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: muted),
-            ],
+                  const SizedBox(height: 8),
+                  StatusPill(status, color: color),
+                ],
+              );
+              final row = Row(
+                crossAxisAlignment: stacked
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
+                children: [
+                  IconBadge(icon: icon, color: color),
+                  if (stacked)
+                    const Spacer()
+                  else ...[
+                    const SizedBox(width: 12),
+                    Expanded(child: description),
+                    const SizedBox(width: 8),
+                  ],
+                  Icon(Icons.chevron_right, color: muted),
+                ],
+              );
+              if (!stacked) return row;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [row, const SizedBox(height: 8), description],
+              );
+            },
           ),
         ),
       ),

@@ -13,10 +13,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _ClubTransport implements AirmiusApiTransport {
   final paths = <String>[];
+  final updates = <AirmiusJson>[];
 
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
     paths.add(request.path);
+    if (request.method == 'PUT') updates.add(request.body!);
     if (request.path.endsWith('/deletion')) {
       return AirmiusApiResponse(
         statusCode: 200,
@@ -31,8 +33,14 @@ class _ClubTransport implements AirmiusApiTransport {
       body: jsonEncode({
         'data': {
           'id': id,
-          'name': id == 2 ? 'Verein test 2' : 'Verein Test',
-          'can_manage': id != 3,
+          'name': id == 4 && updates.isNotEmpty
+              ? updates.last['name']
+              : id == 2
+              ? 'Verein test 2'
+              : 'Verein Test',
+          'can_manage': id != 3 && id != 4,
+          if (id == 4) 'can_edit_club_profile': true,
+          'country': 'DE',
           'can_delete': id != 3,
         },
       }),
@@ -59,6 +67,40 @@ Widget _app(Widget home, _ClubTransport transport) {
 }
 
 void main() {
+  testWidgets(
+    'Club name keeps Unicode at the limit and rejects blank and oversized edits',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 3500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final transport = _ClubTransport();
+      await tester.pumpWidget(
+        _app(const ClubProfileEditorScreen(initialClubId: 4), transport),
+      );
+      await tester.pumpAndSettle();
+      final field = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == 'Verein Test',
+      );
+      final controller = tester.widget<TextField>(field).controller!;
+      final editor = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller == controller,
+      );
+      final name = '${'É' * 254}🏃';
+      for (final text in [' \u00a0\u200b', '${name}X', '\u200b$name ']) {
+        await tester.enterText(editor, text);
+        await tester.tap(find.text('Speichern'));
+        await tester.pumpAndSettle();
+        if (text.startsWith('\u200b')) break;
+        expect(transport.updates, isEmpty);
+        expect(controller.text, text);
+      }
+      expect(transport.updates.single['name'], name);
+      expect(transport.updates.single.containsKey('tax_number'), isFalse);
+      expect(controller.text, name);
+    },
+  );
+
   testWidgets(
     'visibility settings retain the selected club through navigation',
     (tester) async {

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BlogCategory;
-use App\Models\BlogPost;
+use App\Support\AdminListPages;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -15,11 +15,10 @@ class BlogCategoryController extends Controller
         $this->authorizeBlog($request);
 
         return Inertia::render('Auth/Dashboard/Blogs/Categories', [
-            'categories' => BlogCategory::query()
-                ->withCount('posts')
-                ->orderBy('sort_order')
-                ->orderBy('name')
-                ->paginate(20),
+            'categories' => AdminListPages::paginate(
+                BlogCategory::query()->withCount('posts')->orderBy('sort_order')->orderBy('name')->orderBy('id'),
+                'page',
+            ),
         ]);
     }
 
@@ -28,7 +27,7 @@ class BlogCategoryController extends Controller
         $this->authorizeBlog($request);
 
         $data = $this->validated($request);
-        $data['slug'] = $data['slug'] ?: BlogCategory::uniqueSlug($data['name']);
+        $data['slug'] = ($data['slug'] ?? null) ?: BlogCategory::uniqueSlug($data['name']);
         $data['sort_order'] = $data['sort_order'] ?? 0;
         $data['is_active'] = $data['is_active'] ?? false;
 
@@ -41,19 +40,12 @@ class BlogCategoryController extends Controller
     {
         $this->authorizeBlog($request);
 
-        $oldName = $blogCategory->name;
         $data = $this->validated($request, $blogCategory);
-        $data['slug'] = $data['slug'] ?: BlogCategory::uniqueSlug($data['name'], $blogCategory->id);
+        $data['slug'] = ($data['slug'] ?? null) ?: BlogCategory::uniqueSlug($data['name'], $blogCategory->id);
         $data['sort_order'] = $data['sort_order'] ?? 0;
         $data['is_active'] = $data['is_active'] ?? false;
 
-        $blogCategory->update($data);
-
-        if ($oldName !== $blogCategory->name) {
-            BlogPost::query()
-                ->where('category', $oldName)
-                ->update(['category' => $blogCategory->name]);
-        }
+        $blogCategory->updateWithPosts($data);
 
         return back()->with('success', 'Blog-Kategorie aktualisiert.');
     }
@@ -62,7 +54,7 @@ class BlogCategoryController extends Controller
     {
         $this->authorizeBlog($request);
 
-        if (BlogPost::query()->where('category', $blogCategory->name)->exists()) {
+        if ($blogCategory->assignedPosts()->exists()) {
             return back()->withErrors([
                 'category' => 'Diese Kategorie wird noch von Blogbeiträgen verwendet.',
             ]);

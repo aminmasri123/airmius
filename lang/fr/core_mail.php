@@ -56,7 +56,7 @@ $catalog['trainer'] = [
     'approved_body' => 'Airmius a examiné et approuvé votre demande d’entraîneur. Votre accès entraîneur reste actif.',
     'rejected_body' => 'Airmius a refusé votre demande d’entraîneur.', 'disabled_body' => 'Votre accès entraîneur a de nouveau été désactivé.',
     'review_subject' => 'Nouvelle demande d’entraîneur : :applicant', 'review_body' => ':applicant souhaite utiliser l’espace entraîneur sur Airmius.',
-    'review_pending' => 'L’accès entraîneur a été activé immédiatement et attend l’examen d’Airmius.',
+    'review_pending' => 'L’accès entraîneur est activé après approbation.',
 ];
 
 return $catalog;

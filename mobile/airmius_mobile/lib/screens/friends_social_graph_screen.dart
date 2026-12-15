@@ -60,7 +60,9 @@ class _FriendsSocialGraphScreenState extends State<FriendsSocialGraphScreen> {
   }
 
   void _reload() {
-    setState(() => _friendsFuture = _load());
+    setState(() {
+      _friendsFuture = _load();
+    });
   }
 
   @override

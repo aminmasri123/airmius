@@ -5,6 +5,11 @@ import contrastColors from './resources/contrast-colors.cjs';
 
 /** @type {import('tailwindcss').Config} */
 export default {
+    // useTheme resolves the selected palette at runtime, including system mode.
+    safelist: [
+        'theme-air', 'theme-dark', 'theme-womanly', 'theme-champion', 'theme-sprint',
+        'theme-arena', 'theme-pulse', 'theme-trail', 'theme-bazaar', 'theme-vital',
+    ],
     content: [
         './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
         './vendor/laravel/jetstream/**/*.blade.php',

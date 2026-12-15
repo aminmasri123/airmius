@@ -6,7 +6,7 @@ import SeoHead from '@/Components/Guest/SeoHead.vue'
 import Modal from '@/Components/Modal.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
@@ -29,6 +29,7 @@ const errors = computed(() => page.props.errors || {})
 const selectedJob = ref(null)
 const interestNotice = ref(null)
 const interestPageNotice = ref(null)
+const withdrawalError = ref(null)
 
 const roleOptions = [
     { value: 'all', labelKey: 'guest.jobs.filters.roles.all' },
@@ -60,6 +61,10 @@ const interestForm = ref({
 })
 const isSubmittingInterest = ref(false)
 const filterSummaryId = 'jobs-result-summary'
+
+watch(() => interestForm.value.shared_profile_fields.length, (count) => {
+    if (!count) interestForm.value.accepted_profile_sharing = false
+})
 
 const values = [
     ['las la-heart', 'guest.jobs.values.sport.title', 'guest.jobs.values.sport.text'],
@@ -154,6 +159,7 @@ const formatDate = (isoDate) => {
 }
 
 const applyFilters = () => {
+    withdrawalError.value = null
     router.get(route('guest.jobs'), {
         page: undefined,
         type: filterForm.value.role === 'all' ? undefined : filterForm.value.role,
@@ -180,6 +186,7 @@ const resetFilters = () => {
 }
 
 const openInterestModal = (job) => {
+    withdrawalError.value = null
     selectedJob.value = job
     interestNotice.value = null
     interestPageNotice.value = null
@@ -196,7 +203,24 @@ const openInterestModal = (job) => {
     }
 }
 
+const withdrawing = ref(false)
+const withdraw = (job) => {
+    if (withdrawing.value || !window.confirm(t('guest.jobs.interest.withdraw_application') + ' – ' + job.title + '?\n\n' + t('guest.jobs.interest.withdraw_info'))) return
+    withdrawing.value = true
+    withdrawalError.value = null
+    interestPageNotice.value = null
+    const applicationId = job.application_id
+    router.delete(route('guest.jobs.withdraw', applicationId), {
+        preserveScroll: true,
+        onFlash: ({ withdrawal }) => {
+            if (withdrawal) withdrawalError.value = { applicationId, message: withdrawal }
+        },
+        onFinish: () => { withdrawing.value = false },
+    })
+}
+
 const closeInterestModal = () => {
+    if (isSubmittingInterest.value) return
     selectedJob.value = null
 }
 
@@ -234,12 +258,12 @@ const submitInterest = () => {
                 accepted_profile_sharing: false,
                 allow_in_app_contact: false,
             }
-            closeInterestModal()
+            selectedJob.value = null
         },
-        onError: () => {
+        onError: (errors) => {
             interestNotice.value = {
                 type: 'error',
-                message: t('guest.jobs.interest.error'),
+                message: errors.application || t('guest.jobs.interest.error'),
             }
             interestPageNotice.value = null
         },
@@ -388,10 +412,18 @@ const submitInterest = () => {
                     </div>
                 </form>
 
+                <p
+                    v-if="withdrawalError && !jobItems.some(job => job.application_id === withdrawalError.applicationId)"
+                    role="alert"
+                    class="mb-3 text-sm text-readable-red"
+                >
+                    {{ withdrawalError.message }}
+                </p>
                 <div class="space-y-3">
                     <article
                         v-for="job in jobItems"
                         :key="job.id"
+                        data-feedback-success="silent"
                         class="surface-card flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between"
                     >
                         <div>
@@ -427,7 +459,24 @@ const submitInterest = () => {
                         </div>
 
                         <div class="flex w-full flex-col gap-2 sm:min-w-[220px] sm:w-auto">
-                            <button
+                            <template v-if="job.application_id">
+                                <p role="status" class="text-center text-sm font-semibold text-primary">
+                                    {{ t('recruiting_pipeline.status.' + job.application_status) }}
+                                </p>
+                                <p v-if="withdrawalError?.applicationId === job.application_id" role="alert" class="text-sm text-readable-red sm:max-w-xs">
+                                    {{ withdrawalError.message }}
+                                </p>
+                                <button
+                                    v-if="!['hired', 'rejected'].includes(job.application_status)"
+                                    type="button"
+                                    class="rounded-full border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted"
+                                    :disabled="withdrawing"
+                                    @click="withdraw(job)"
+                                >
+                                    {{ t('guest.jobs.interest.withdraw_application') }}
+                                </button>
+                            </template>
+                            <button v-else
                                 type="button"
                                 class="w-full rounded-full border border-border px-4 py-2 text-center text-sm font-semibold text-primary transition hover:bg-muted"
                                 @click="openInterestModal(job)"
@@ -445,14 +494,7 @@ const submitInterest = () => {
                             >
                                 {{ t('guest.jobs.interest.apply_external') }}
                             </a>
-                            <a
-                                v-if="job.contact_email"
-                                :href="`mailto:${job.contact_email}`"
-                                class="w-full rounded-full border border-border px-4 py-2 text-center text-sm font-semibold text-primary transition hover:bg-muted"
-                                :aria-label="t('guest.jobs.interest.email_club_aria', { title: job.title })"
-                            >
-                                {{ t('guest.jobs.interest.email_club') }}
-                            </a>
+
                         </div>
                     </article>
 
@@ -493,7 +535,7 @@ const submitInterest = () => {
 
         <Footer />
 
-        <Modal :show="Boolean(selectedJob)" max-width="lg" @close="closeInterestModal">
+        <Modal :show="Boolean(selectedJob)" max-width="lg" aria-labelledby="jobs-interest-title" aria-describedby="jobs-interest-intro jobs-selected-summary" @close="closeInterestModal">
             <form
                 v-if="selectedJob"
                 class="space-y-5"
@@ -552,19 +594,7 @@ const submitInterest = () => {
                     </a>
                 </div>
 
-                <div
-                    v-if="selectedJob.contact_email"
-                    class="rounded-lg border border-border bg-card p-3 text-sm text-secondary"
-                >
-                    <span class="block font-semibold text-primary">{{ t('guest.jobs.interest.direct_contact') }}</span>
-                    <a
-                        :href="`mailto:${selectedJob.contact_email}`"
-                        class="mt-1 block text-readable-accent underline decoration-air-blue/30 hover:decoration-current"
-                        :aria-label="t('guest.jobs.interest.contact_email_aria', { email: selectedJob.contact_email })"
-                    >
-                        {{ selectedJob.contact_email }}
-                    </a>
-                </div>
+
 
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label class="block">
@@ -572,6 +602,7 @@ const submitInterest = () => {
                         <input
                             id="jobs-interest-name"
                             v-model="interestForm.name"
+                            maxlength="255"
                             required
                             autocomplete="name"
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
@@ -592,6 +623,7 @@ const submitInterest = () => {
                         <input
                             id="jobs-interest-email"
                             v-model="interestForm.email"
+                            maxlength="255"
                             required
                             type="email"
                             autocomplete="email"
@@ -614,6 +646,7 @@ const submitInterest = () => {
                     <input
                         id="jobs-interest-phone"
                         v-model="interestForm.phone"
+                        maxlength="80"
                         autocomplete="tel"
                         inputmode="tel"
                         aria-describedby="jobs-interest-phone-help"
@@ -631,6 +664,7 @@ const submitInterest = () => {
                     <textarea
                         id="jobs-interest-message"
                         v-model="interestForm.message"
+                        maxlength="2000"
                         rows="4"
                         class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 text-sm text-primary"
                         :placeholder="t('guest.jobs.interest.message_placeholder')"

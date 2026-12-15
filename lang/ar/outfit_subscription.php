@@ -5,6 +5,8 @@ return [
         'selected_size' => 'المقاس',
     ],
     'responses' => [
+        'reminder_unavailable' => 'لم تعد الدفعة مستحقة أو تم بلوغ الحد الأقصى للتذكيرات.',
+        'inactive_sport' => 'هذه الرياضة لم تعد نشطة. اختر رياضة أخرى.',
         'profile_saved' => 'تم حفظ ملف الأسلوب.',
         'paypal_continue' => 'يمكنك متابعة الدفع عبر PayPal.',
         'requested' => 'تم طلب اشتراك الملابس.',

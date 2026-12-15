@@ -9,6 +9,18 @@ import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../widgets/airmius_widgets.dart';
 
+String? sponsorLogoUrl(BuildContext context, JsonMap sponsor) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final keys = dark
+      ? const ['logo_dark_url', 'logo_light_url', 'logo_url']
+      : const ['logo_light_url', 'logo_url', 'logo_dark_url'];
+  for (final key in keys) {
+    final url = resolveAirmiusImageUrl(sponsor[key]?.toString());
+    if (url != null) return url;
+  }
+  return null;
+}
+
 class SponsorDiscoveryDetailScreen extends StatefulWidget {
   const SponsorDiscoveryDetailScreen({
     super.key,
@@ -32,6 +44,20 @@ class _SponsorDiscoveryDetailScreenState
   final _subject = TextEditingController();
   final _message = TextEditingController();
   int? _clubId;
+  final _drafts = <int, ({String subject, String message})>{};
+
+  void _switchClub(int? next) {
+    if (next == null || next == _clubId) return;
+    _drafts[_clubId!] = (subject: _subject.text, message: _message.text);
+    _form.currentState?.reset();
+    setState(() {
+      _clubId = next;
+      _error = null;
+      _subject.text = _drafts[next]?.subject ?? '';
+      _message.text = _drafts[next]?.message ?? '';
+    });
+  }
+
   bool _busy = false;
   String? _error;
   late List<JsonMap> _outgoing;
@@ -85,6 +111,9 @@ class _SponsorDiscoveryDetailScreenState
         'message': _message.text.trim(),
       });
       if (!mounted) return;
+      _subject.clear();
+      _message.clear();
+      _drafts.remove(_clubId);
       setState(
         () => _outgoing.insert(
           0,
@@ -149,7 +178,7 @@ class _SponsorDiscoveryDetailScreenState
     final t = AirmiusScope.of(context).t;
     final sponsor = widget.sponsor;
     final inquiry = _currentInquiry;
-    final logo = resolveAirmiusImageUrl(txt(sponsor['logo_url']));
+    final logo = sponsorLogoUrl(context, sponsor);
     final website = safeExternalHttpUrl(
       txt(sponsor['website']),
       httpsOnly: false,
@@ -175,8 +204,8 @@ class _SponsorDiscoveryDetailScreenState
                 alignment: AlignmentDirectional.centerStart,
                 child: Image.network(
                   logo,
-                  width: 72,
-                  height: 72,
+                  width: 264,
+                  height: 96,
                   fit: BoxFit.contain,
                   errorBuilder: (_, _, _) =>
                       const Icon(Icons.handshake_outlined, size: 48),
@@ -191,6 +220,7 @@ class _SponsorDiscoveryDetailScreenState
                 children: [
                   if (widget.clubs.isNotEmpty && supportsInquiry) ...[
                     DropdownButtonFormField<int>(
+                      isExpanded: true,
                       initialValue: _clubId,
                       decoration: InputDecoration(
                         labelText: tx('Verein', 'Club'),
@@ -199,13 +229,14 @@ class _SponsorDiscoveryDetailScreenState
                           .map(
                             (club) => DropdownMenuItem(
                               value: int.tryParse('${club['id']}'),
-                              child: Text(txt(club['name'])),
+                              child: Text(
+                                txt(club['name']),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
                           .toList(),
-                      onChanged: _busy
-                          ? null
-                          : (value) => setState(() => _clubId = value),
+                      onChanged: _busy ? null : _switchClub,
                     ),
                     const SizedBox(height: 12),
                     if (inquiry != null && txt(inquiry['status']) == 'pending')

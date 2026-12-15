@@ -302,6 +302,7 @@ export function useCommerceProducts({
 
     const setProductImportFile = (event) => {
         productImportForm.import_file = event.target.files?.[0] || null
+        productImportForm.clearErrors()
     }
 
     const addProductInventoryRow = () => {
@@ -360,11 +361,16 @@ export function useCommerceProducts({
             })
     }
 
-    const importProducts = () => {
+    const importProducts = (event) => {
+        if (productImportForm.processing || !productImportForm.import_file) return
+        const form = event?.currentTarget
         productImportForm.post(route('auth.commerce.products.import'), {
             preserveScroll: true,
             forceFormData: true,
-            onSuccess: () => productImportForm.reset('import_file'),
+            onSuccess: () => {
+                productImportForm.reset('import_file')
+                form?.reset()
+            },
         })
     }
 

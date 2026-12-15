@@ -1,12 +1,31 @@
 <script setup>
 import { ref } from 'vue'
-import { useForm } from '@inertiajs/vue3'
+import { useI18n } from 'vue-i18n'
+import { router, useForm } from '@inertiajs/vue3'
 
 const props = defineProps({ item: { type: Object, required: true } })
 const editing = ref(false)
 const form = useForm({ title: '', description: '', waypoints: [] })
 const deletion = useForm({})
+const { locale } = useI18n({ useScope: 'global' })
+const copyLabels = { de: 'Duplizieren', en: 'Duplicate', fr: 'Dupliquer', ar: 'نسخ' }
+const failures = { de: 'Route konnte nicht kopiert werden.', en: 'Could not duplicate route.', fr: 'Impossible de dupliquer le parcours.', ar: 'تعذّر نسخ المسار.' }
+const copying = ref(false)
+const copyError = ref('')
 let originalPoints = ''
+
+async function duplicate() {
+    if (copying.value) return
+    copying.value = true
+    copyError.value = ''
+    try {
+        await window.axios.post('/api/v1/sport-routes/' + props.item.id + '/duplicate')
+        router.reload({ only: ['routes'], onFinish: () => { copying.value = false } })
+    } catch (error) {
+        copying.value = false
+        copyError.value = error.response?.data?.message || failures[locale.value] || failures.en
+    }
+}
 
 function edit() {
     form.clearErrors()
@@ -60,6 +79,8 @@ function remove(label) {
         </form>
         <div v-else class="flex flex-wrap gap-4">
             <button type="button" class="min-h-11 font-semibold" :disabled="deletion.processing" @click="edit">{{ $t('sport_map.routes.edit') }}</button>
+            <button type="button" class="min-h-11 font-semibold" :disabled="deletion.processing || copying" @click="duplicate">{{ copyLabels[locale] || copyLabels.en }}</button>
+            <p v-if="copyError" role="alert" class="text-sm text-readable-red">{{ copyError }}</p>
             <button type="button" class="min-h-11 text-readable-red" :disabled="deletion.processing" @click="remove($t('sport_map.routes.delete'))">{{ $t('sport_map.routes.delete') }}</button>
         </div>
     </div>

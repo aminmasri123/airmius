@@ -2,9 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Events\ChatConversationUpdated;
+use App\Events\ChatTyping;
+use App\Events\EventUpdated;
 use App\Models\Club;
 use App\Models\ClubRoleAssignment;
 use App\Models\ClubRoleDefinition;
+use App\Models\Conversation;
+use App\Models\Event;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\ClubPermissions;
@@ -16,6 +21,36 @@ use Tests\TestCase;
 class BroadcastChannelAuthorizationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_private_chat_rechecks_membership_for_each_delivery_after_a_member_leaves(): void
+    {
+        $owner = User::factory()->create();
+        $reader = User::factory()->create();
+        $chat = Conversation::create(['type' => 'group', 'owner_id' => $owner->id]);
+        $chat->users()->attach([$owner->id, $reader->id]);
+        $chat->load('users');
+        $channel = Broadcast::getChannels()['chat.conversation.{conversation}.user.{userId}'];
+        $this->assertTrue($channel($reader, $chat, $reader->id));
+        $this->assertFalse($channel($owner, $chat, $reader->id));
+        $typing = new ChatTyping($chat, $owner);
+        $this->assertCount(2, $typing->broadcastOn());
+        $chat->users()->detach($reader->id);
+        $this->assertFalse($channel($reader, $chat, $reader->id));
+        $this->assertSame(["private-chat.conversation.{$chat->id}.user.{$owner->id}"], array_map(
+            static fn ($channel) => $channel->name, $typing->broadcastOn()
+        ));
+        $removal = new ChatConversationUpdated($chat, 'member.removed', [$reader->id]);
+        $this->assertCount(2, $removal->broadcastOn());
+        $this->assertSame([], $removal->broadcastWith());
+    }
+
+    public function test_calendar_refresh_signal_has_no_event_details(): void
+    {
+        $event = (new Event)->forceFill(['title' => 'Practice', 'notes' => 'Test notes', 'visibility' => 'public']);
+        $signal = new EventUpdated($event, 'updated');
+        $this->assertSame('events.public', $signal->broadcastOn()[0]->name);
+        $this->assertSame([], $signal->broadcastWith());
+    }
 
     public function test_event_channels_require_membership_or_the_matching_scoped_event_right(): void
     {

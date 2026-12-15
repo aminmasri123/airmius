@@ -42,7 +42,9 @@ class _TrainingAvailabilityScreenState
     return _map(response['data']);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   @override
   Widget build(BuildContext context) {

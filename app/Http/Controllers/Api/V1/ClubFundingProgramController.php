@@ -65,12 +65,12 @@ class ClubFundingProgramController extends Controller
 
         $data = $request->validate([
             'status' => ['required', Rule::in(ClubFundingProgram::STATUSES)],
-            'submitted_on' => ['nullable', 'date'],
-            'approved_on' => ['nullable', 'date'],
-            'paid_out_on' => ['nullable', 'date'],
-            'approved_amount_cents' => ['nullable', 'integer', 'min:0', 'max:999999999'],
-            'own_contribution_cents' => ['nullable', 'integer', 'min:0', 'max:999999999'],
-            'paid_out_amount_cents' => ['nullable', 'integer', 'min:0', 'max:999999999'],
+            'submitted_on' => ['prohibited_unless:status,submitted', 'sometimes', 'required', 'date'],
+            'approved_on' => ['prohibited_unless:status,approved', 'sometimes', 'required', 'date'],
+            'paid_out_on' => ['prohibited_unless:status,paid_out', 'sometimes', 'required', 'date'],
+            'approved_amount_cents' => ['prohibited_unless:status,approved', 'sometimes', 'required', 'integer', 'min:0', 'max:999999999'],
+            'own_contribution_cents' => ['prohibited_unless:status,own_contribution_secured', 'sometimes', 'required', 'integer', 'min:0', 'max:999999999'],
+            'paid_out_amount_cents' => ['prohibited_unless:status,paid_out', 'sometimes', 'required', 'integer', 'min:0', 'max:999999999'],
         ]);
 
         $status = $data['status'];
@@ -89,16 +89,16 @@ class ClubFundingProgramController extends Controller
         ]);
 
         $data = $request->validate([
-            'club_year_period_id' => ['nullable', 'integer', Rule::exists('club_year_periods', 'id')->where('club_id', $club->id)],
-            'responsible_user_id' => ['nullable', 'integer', Rule::exists('club_user', 'user_id')->where('club_id', $club->id)],
+            'club_year_period_id' => ['nullable', 'integer', Rule::exists('club_year_periods', 'id')->where('club_id', $club->id)->where('type', 'business')],
+            'responsible_user_id' => ['nullable', 'integer', Rule::exists('club_user', 'user_id')->where('club_id', $club->id)->where('membership_status', 'active')],
             'program_name' => ['required', 'string', 'max:180'],
             'provider_name' => ['required', 'string', 'max:180'],
-            ...($creating ? ['status' => ['nullable', Rule::in(['draft', 'ready'])]] : []),
+            ...($creating ? ['status' => ['sometimes', 'required', Rule::in(['draft', 'ready'])]] : []),
             'deadline_on' => ['nullable', 'date'],
             'requested_amount_cents' => ['required', 'integer', 'min:0', 'max:999999999'],
-            'approved_amount_cents' => ['nullable', 'integer', 'min:0', 'max:999999999'],
-            'own_contribution_cents' => ['nullable', 'integer', 'min:0', 'max:999999999'],
-            'paid_out_amount_cents' => ['nullable', 'integer', 'min:0', 'max:999999999'],
+            'approved_amount_cents' => ['prohibited'],
+            'own_contribution_cents' => ['sometimes', 'required', 'integer', 'min:0', 'max:999999999'],
+            'paid_out_amount_cents' => ['prohibited'],
             'contact_snapshot' => ['nullable', 'array'],
             'contact_snapshot.name' => ['nullable', 'string', 'max:160'],
             'contact_snapshot.role' => ['nullable', 'string', 'max:160'],
@@ -110,6 +110,9 @@ class ClubFundingProgramController extends Controller
             'application_snapshot.requirements' => ['nullable', 'array'],
             'internal_note' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        // Empty prohibited fields must never override the approval or payment recorded by a reviewer.
+        unset($data['approved_amount_cents'], $data['paid_out_amount_cents']);
 
         return $creating
             ? array_replace([

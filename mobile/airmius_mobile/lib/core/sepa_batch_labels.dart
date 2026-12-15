@@ -1,5 +1,6 @@
 const sepaBatchLabels = <String, Map<String, String>>{
   "de": {
+    "moreInvoices": "Weitere Rechnungen laden",
     "selectionHelp":
         "Wähle offene Restbeträge, die spätestens am Einzugsdatum fällig sind. Bereits reservierte Rechnungen sind ausgeblendet. Mandate und Bankdaten werden beim Vorbereiten erneut geprüft. Höchstens 200 Rechnungen je Lauf.",
     "exportHelp":
@@ -121,6 +122,7 @@ const sepaBatchLabels = <String, Map<String, String>>{
     "paymentReturned": "Zurückgegeben",
   },
   "en": {
+    "moreInvoices": "Load more invoices",
     "selectionHelp":
         "Select outstanding balances due on or before collection. Reserved invoices are hidden. Mandates and bank details are checked again when preparing the batch. Maximum 200 invoices per batch.",
     "exportHelp":
@@ -241,6 +243,7 @@ const sepaBatchLabels = <String, Map<String, String>>{
     "paymentReturned": "Returned",
   },
   "fr": {
+    "moreInvoices": "Charger plus de factures",
     "selectionHelp":
         "Sélectionnez les soldes dus au plus tard à la date de prélèvement. Les factures réservées sont masquées. Les mandats et coordonnées bancaires sont revérifiés à la préparation. Maximum 200 factures par lot.",
     "exportHelp":
@@ -260,7 +263,8 @@ const sepaBatchLabels = <String, Map<String, String>>{
     "cancelHelp":
         "Ce lot sera clôturé définitivement. Les factures seront libérées pour un nouveau lot. Les avis déjà envoyés restent envoyés.",
     "cancelConfirm": "Je confirme l’annulation de ce lot.",
-    "cancelledHelp": "Ce lot est annulé et ne peut plus être approuvé ni exporté.",
+    "cancelledHelp":
+        "Ce lot est annulé et ne peut plus être approuvé ni exporté.",
     "exportAgain": "Télécharger à nouveau le même fichier bancaire",
     "exportAgainHelp":
         "Le téléchargement contient le même fichier bancaire et ne crée aucun nouveau prélèvement. Ne le soumettez pas de nouveau à la banque. Un lot exporté ne peut pas être annulé ici ; vérifiez son statut auprès de la banque.",
@@ -362,6 +366,7 @@ const sepaBatchLabels = <String, Map<String, String>>{
     "paymentReturned": "Retourné",
   },
   "ar": {
+    "moreInvoices": "تحميل المزيد من الفواتير",
     "selectionHelp":
         "اختر الأرصدة المستحقة في تاريخ التحصيل أو قبله. تُخفى الفواتير المحجوزة. يتم التحقق مجدداً من التفويضات والبيانات المصرفية عند إعداد الدفعة. الحد الأقصى 200 فاتورة.",
     "exportHelp":

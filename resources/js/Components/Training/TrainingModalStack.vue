@@ -145,6 +145,7 @@ const deleteCopy = {
 const dc = (key) => (deleteCopy[String(locale.value || 'de').split('-')[0]] || deleteCopy.de)[key]
 
 const compactModals = ['delete', 'draft-delete', 'item-delete', 'item-missed']
+const aboveSidebar = computed(() => ['plan', 'edit'].includes(props.activeModal))
 const unitModals = ['log', 'activity', 'item', 'item-edit', 'item-missed']
 const destructiveModals = ['delete', 'draft-delete', 'item-delete']
 
@@ -216,10 +217,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Teleport to="body" :disabled="activeModal !== 'plan'">
+    <Teleport to="body" :disabled="!aboveSidebar">
     <div
         class="fixed inset-0 flex justify-center bg-black/70"
-        :class="activeModal === 'plan' ? 'z-[10000] items-stretch sm:items-center sm:p-4' : 'z-50 items-end p-3 sm:items-center'"
+        :class="[
+            aboveSidebar ? 'z-[10000]' : 'z-50',
+            activeModal === 'plan' ? 'items-stretch sm:items-center sm:p-4' : 'items-end p-3 sm:items-center',
+        ]"
         @pointerdown.stop
         @click.self="closeModal"
     >

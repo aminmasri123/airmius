@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Club;
+use App\Models\ClubExternalMember;
 use App\Models\ClubFinanceEntry;
 use App\Models\ClubGovernanceAssignment;
 use App\Models\ClubGovernanceBody;
@@ -75,6 +76,25 @@ class ClubDeletionLifecycleTest extends TestCase
         $this->deleteJson('/api/v1/clubs/'.$club->id.'/deletion')->assertForbidden();
         $this->getJson('/api/v1/clubs/'.$club->id.'/deletion')->assertForbidden();
         $this->assertNull($club->fresh()->deletion_scheduled_at);
+    }
+
+    public function test_missing_or_wrong_confirmation_does_not_consume_the_code_and_expired_code_is_denied(): void
+    {
+        $club = $this->ownedClub();
+        $path = route('auth.clubs.deletion.request', $club);
+        $this->actingAs($club->owner)->postJson(route('auth.clubs.deletion.code', $club), ['identity' => 'password'])->assertOk();
+        $code = Notification::sent($club->owner, ClubDeletionCodeRequested::class)->first()->code;
+        foreach (['', 'Ja, ich bin mir sicher!'] as $confirmation) {
+            $this->postJson($path, compact('code', 'confirmation'))->assertUnprocessable()
+                ->assertJsonValidationErrors('confirmation');
+        }
+        $this->assertNull($club->fresh()->deletion_requested_at);
+        $this->assertTrue(Cache::has("club_deletion_code:{$club->id}:{$club->owner_id}"));
+        $this->travel(16)->minutes();
+        $this->postJson($path, ['code' => $code, 'confirmation' => 'Ja, ich bin mir sicher'])->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+        $this->assertNull($club->fresh()->deletion_scheduled_at);
+        Notification::assertNotSentTo($club->owner, ClubDeletionChanged::class);
     }
 
     public function test_password_email_code_and_replay_protection(): void
@@ -338,10 +358,92 @@ class ClubDeletionLifecycleTest extends TestCase
         $this->assertNotNull($club->fresh()->deletion_scheduled_at);
     }
 
+    public function test_notice_requires_a_current_board_and_membership_in_the_same_club(): void
+    {
+        $club = $this->ownedClub();
+        $other = Club::factory()->create(['owner_id' => User::factory()->create()->id]);
+        $current = ClubGovernanceBody::create(['club_id' => $club->id, 'type' => 'board', 'name' => 'Vorstand', 'starts_on' => today(), 'ends_on' => today()]);
+        $former = ClubGovernanceBody::create(['club_id' => $club->id, 'type' => 'board', 'name' => 'Alt', 'ends_on' => today()->subDay()]);
+        $future = ClubGovernanceBody::create(['club_id' => $club->id, 'type' => 'board', 'name' => 'Neu', 'starts_on' => today()->addDay()]);
+        $foreign = ClubGovernanceBody::create(['club_id' => $other->id, 'type' => 'board', 'name' => 'Fremd']);
+        $denied = [];
+        foreach ([$former, $future, $foreign, $current] as $body) {
+            $user = User::factory()->create();
+            $club->users()->attach($user, ['role' => 'member', 'membership_status' => $body === $current ? 'inactive' : 'active']);
+            ClubGovernanceAssignment::create([
+                'club_id' => $club->id, 'club_governance_body_id' => $body->id,
+                'user_id' => $user->id, 'position_title' => 'Vorsitz',
+            ]);
+            $denied[] = $user;
+        }
+        foreach ([[$club, 'active', 'board'], [$other, 'active', 'foreign'], [$club, 'inactive', 'former']] as [$home, $status, $name]) {
+            $external = ClubExternalMember::create([
+                'club_id' => $home->id, 'name' => $name, 'email' => $name.'@airmius.test', 'membership_status' => $status,
+            ]);
+            ClubGovernanceAssignment::create([
+                'club_id' => $club->id, 'club_governance_body_id' => $current->id,
+                'club_external_member_id' => $external->id, 'position_title' => 'Beisitz',
+            ]);
+        }
+        $this->requestDeletion($club)->assertAccepted();
+        $this->deleteJson('/api/v1/clubs/'.$club->id.'/deletion')->assertOk();
+        Notification::assertNotSentTo($denied, ClubDeletionChanged::class);
+        Notification::assertSentToTimes($club->owner, ClubDeletionChanged::class, 2);
+        Notification::assertSentOnDemandTimes(ClubDeletionChanged::class, 2);
+        foreach (['requested', 'cancelled'] as $event) {
+            Notification::assertSentOnDemand(ClubDeletionChanged::class, fn ($notice, $channels, $recipient) =>
+                $notice->event === $event && $recipient->routes['mail'] === 'board@airmius.test');
+        }
+    }
+
+    public function test_pending_request_cannot_issue_or_leave_a_code_for_a_later_request(): void
+    {
+        $club = $this->ownedClub();
+        $path = '/api/v1/clubs/'.$club->id;
+        $this->requestDeletion($club)->assertAccepted();
+        $this->postJson($path.'/deletion-code', ['identity' => 'password'])
+            ->assertUnprocessable()->assertJsonValidationErrors('identity');
+        Notification::assertNotSentTo($club->owner, ClubDeletionCodeRequested::class);
+        // A challenge cached by an older client during the pending request must expire on cancellation.
+        Cache::put("club_deletion_code:{$club->id}:{$club->owner_id}", Hash::make('123456'), now()->addMinutes(15));
+        $this->deleteJson($path.'/deletion')->assertOk();
+        $this->deleteJson($path, ['confirmation' => 'Ja, ich bin mir sicher', 'code' => '123456'])
+            ->assertUnprocessable()->assertJsonValidationErrors('code');
+        $this->assertNull($club->fresh()->deletion_requested_at);
+    }
+
+    public function test_pending_club_overview_matches_the_owner_status_during_and_after_a_payment_block(): void
+    {
+        $club = $this->ownedClub();
+        $path = '/api/v1/clubs/'.$club->id;
+        $plan = SubscriptionPlan::create(['slug' => 'test-plan', 'name' => 'Plan']);
+        $subscription = ClubSubscription::updateOrCreate(['club_id' => $club->id], [
+            'subscription_plan_id' => $plan->id, 'provider_subscription_id' => 'sub_test', 'status' => 'active',
+        ]);
+        $request = $this->requestDeletion($club)->assertAccepted()->assertJsonPath('data.blocked', true);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.deletion_scheduled_at', null)
+            ->assertJsonPath('data.deletion_requested_at', $request->json('data.requested_at'));
+        $request->assertJsonPath('message', __('club_deletion.requested_pending_title'));
+        $this->travel(32)->days();
+        $service = app(ClubDeletionService::class);
+        $service->process($club->id);
+        $this->assertDatabaseHas('clubs', ['id' => $club->id]);
+        $subscription->update(['status' => 'cancelled']);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.deletion_scheduled_at', null);
+        $service->process($club->id);
+        $due = now()->addDays(7)->toIso8601String();
+        $this->getJson($path.'/deletion')->assertOk()->assertJsonPath('data.scheduled_at', $due);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.deletion_scheduled_at', $due);
+        $this->deleteJson($path.'/deletion')->assertOk();
+        $this->getJson($path)->assertOk()->assertJsonPath('data.deletion_requested_at', null)
+            ->assertJsonPath('data.deletion_scheduled_at', null);
+    }
+
     public function test_request_notifies_owner_and_board_and_retry_does_not_extend_deadline(): void
     {
         $club = $this->ownedClub();
         $president = User::factory()->create();
+        $club->users()->attach($president, ['role' => 'member', 'membership_status' => 'active']);
         $board = ClubGovernanceBody::create(['club_id' => $club->id, 'type' => 'board', 'name' => 'Vorstand']);
         ClubGovernanceAssignment::create([
             'club_id' => $club->id, 'club_governance_body_id' => $board->id,
@@ -370,16 +472,29 @@ class ClubDeletionLifecycleTest extends TestCase
     public function test_cancel_keeps_data_after_deadline_and_new_request_gets_full_period(): void
     {
         $club = $this->ownedClub();
+        $board = User::factory()->create();
+        $club->users()->attach($board, ['role' => 'admin', 'membership_status' => 'active']);
+        $body = ClubGovernanceBody::create(['club_id' => $club->id, 'type' => 'board', 'name' => 'Vorstand']);
+        ClubGovernanceAssignment::create([
+            'club_id' => $club->id, 'club_governance_body_id' => $body->id,
+            'user_id' => $board->id, 'position_title' => 'Vorsitz',
+        ]);
+        $team = Team::factory()->create(['club_id' => $club->id]);
         $this->requestDeletion($club)->assertStatus(202);
+        Notification::assertSentTo($board, ClubDeletionChanged::class, fn ($notice) => $notice->event === 'requested');
         $this->travel(29)->days();
         $this->deleteJson('/api/v1/clubs/'.$club->id.'/deletion')->assertOk()->assertJsonPath('data.scheduled_at', null);
         $this->assertDatabaseHas('activities', [
             'club_id' => $club->id,
             'type' => 'club.deletion.cancelled',
         ]);
+        Notification::assertSentTo($board, ClubDeletionChanged::class, fn ($notice) => $notice->event === 'cancelled');
         $this->travel(2)->days();
         $this->artisan('airmius:process-club-deletions')->assertSuccessful();
-        $this->assertDatabaseHas('clubs', ['id' => $club->id]);
+        $this->assertDatabaseHas('clubs', ['id' => $club->id, 'deletion_requested_at' => null, 'deletion_scheduled_at' => null]);
+        $this->assertDatabaseHas('teams', ['id' => $team->id, 'club_id' => $club->id]);
+        $this->assertDatabaseHas('club_user', ['club_id' => $club->id, 'user_id' => $board->id]);
+        Notification::assertSentToTimes($board, ClubDeletionChanged::class, 2);
         $this->requestDeletion($club)->assertStatus(202)->assertJsonPath('data.scheduled_at', now()->addDays(30)->toIso8601String());
     }
 
@@ -555,11 +670,35 @@ class ClubDeletionLifecycleTest extends TestCase
         $this->assertDatabaseMissing('files', ['id' => $file->id]);
     }
 
+    public function test_rejected_model_delete_preserves_dependencies_until_retry(): void
+    {
+        $club = $this->ownedClub();
+        $task = ClubTask::create(['club_id' => $club->id, 'title' => 'Gespräch', 'created_by' => $club->owner_id]);
+        $this->requestDeletion($club)->assertAccepted();
+        $this->travel(30)->days();
+        $this->mock(ClubService::class, function ($mock) {
+            $mock->shouldReceive('delete')->once()->andReturn(false);
+        });
+
+        $this->artisan('airmius:process-club-deletions')->assertFailed();
+        $this->assertDatabaseHas('club_tasks', ['id' => $task->id, 'club_id' => $club->id]);
+        $this->assertNotNull($club->fresh()->deletion_scheduled_at);
+        Notification::assertSentToTimes($club->owner, ClubDeletionChanged::class, 1);
+
+        app()->forgetInstance(ClubService::class);
+        $this->artisan('airmius:process-club-deletions')->assertSuccessful();
+        $this->assertDatabaseMissing('clubs', ['id' => $club->id]);
+        $this->assertDatabaseMissing('club_tasks', ['id' => $task->id]);
+        Notification::assertSentToTimes($club->owner, ClubDeletionChanged::class, 2);
+    }
+
     public function test_failed_erasure_rolls_back_database_and_keeps_stored_files_for_retry(): void
     {
         $club = $this->ownedClub();
         $this->requestDeletion($club)->assertStatus(202);
         $this->travel(30)->days();
+        $file = File::create(['club_id' => $club->id, 'user_id' => $club->owner_id, 'path' => 'retry/test.pdf', 'type' => 'application/pdf', 'size' => 4]);
+        Storage::disk('public')->put($file->path, 'test');
         $this->mock(ClubService::class, function ($mock) {
             $mock->shouldReceive('delete')->once()->andThrow(new \RuntimeException('Injected failure'));
         });
@@ -567,9 +706,15 @@ class ClubDeletionLifecycleTest extends TestCase
         $this->assertDatabaseHas('clubs', ['id' => $club->id]);
         $this->assertDatabaseCount('club_deletion_file_cleanups', 0);
         $this->assertNotNull($club->fresh()->deletion_scheduled_at);
+        $this->assertDatabaseHas('files', ['id' => $file->id]);
+        Storage::disk('public')->assertExists($file->path);
+        Notification::assertSentToTimes($club->owner, ClubDeletionChanged::class, 1);
         app()->forgetInstance(ClubService::class);
         $this->artisan('airmius:process-club-deletions')->assertSuccessful();
         $this->assertDatabaseMissing('clubs', ['id' => $club->id]);
+        $this->assertDatabaseMissing('files', ['id' => $file->id]);
+        Storage::disk('public')->assertMissing($file->path);
+        Notification::assertSentTo($club->owner, ClubDeletionChanged::class, fn ($notice) => $notice->event === 'completed');
     }
 
     public function test_due_deletion_removes_private_media_from_the_local_disk(): void

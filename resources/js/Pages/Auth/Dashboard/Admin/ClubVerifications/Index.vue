@@ -1,16 +1,17 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import ReviewNavigation from '../ReviewNavigation.vue'
 import { useI18n } from 'vue-i18n'
 
 defineOptions({ layout: AppLayout })
 
 const props = defineProps({
-    clubs: {
-        type: Array,
-        default: () => [],
-    },
+    clubs: Object,
+    query: String,
+    verification: String,
+    pendingCount: Number,
 })
 
 const page = usePage()
@@ -27,17 +28,27 @@ const tAuto = (value, params = {}) => {
 }
 const notice = ref(null)
 
-const forms = reactive(Object.fromEntries(props.clubs.map((club) => [
-    club.id,
-    {
+const filter = ref(props.verification)
+const apply = query => router.get(route('admin.club-verifications.index'), {
+    query: query || undefined,
+    verification: query === null ? undefined : filter.value || undefined,
+})
+const labels = {
+    de: ['Register', 'Deine Notiz ist für den Verein sichtbar. Bei Ablehnung ist sie erforderlich.'],
+    en: ['Registry', 'The club can see this note. A rejection requires a note.'],
+    fr: ['Registre', 'Le club peut lire cette note. Elle est obligatoire en cas de refus.'],
+    ar: ['السجل', 'هذه الملاحظة مرئية للنادي ومطلوبة عند الرفض.'],
+}
+const copy = computed(() => labels[locale.value] || labels.en)
+const forms = reactive({})
+watch(() => props.clubs.data, clubs => {
+    for (const club of clubs) forms[club.id] ??= {
         official_club_number: club.requested_official_club_number || club.official_club_number || '',
         verification_notes: club.verification_notes || '',
         mark_official: Boolean(club.requested_official_club_number || club.official_club_number || club.is_official),
         processing: false,
-    },
-])))
-
-const pendingCount = computed(() => props.clubs.filter((club) => club.verification_status === 'pending_verification').length)
+    }
+}, { immediate: true })
 
 const statusLabel = (status) => ({
     pending_verification: tAuto('Wartet auf Prüfung'),
@@ -74,8 +85,8 @@ const submit = (club, action) => {
         onSuccess: () => {
             notice.value = { type: 'success', message: page.props.flash?.success || tAuto('Änderung gespeichert.') }
         },
-        onError: () => {
-            notice.value = { type: 'error', message: tAuto('Die Änderung konnte nicht gespeichert werden. Bitte prüfe die Eingaben.') }
+        onError: (errors) => {
+            notice.value = { type: 'error', message: Object.values(errors)[0] || tAuto('Die Änderung konnte nicht gespeichert werden. Bitte prüfe die Eingaben.') }
         },
         onFinish: () => {
             form.processing = false
@@ -102,19 +113,30 @@ const submit = (club, action) => {
             </div>
         </section>
 
+        <ReviewNavigation :items="clubs" :query="query" @search="apply">
+            <label class="min-w-0 text-sm font-medium text-primary">
+                {{ t('admin_clubs.filters.verification') }}
+                <select v-model="filter" class="input mt-1 block w-full">
+                    <option value="">{{ t('admin_clubs.filters.all_statuses') }}</option>
+                    <option v-for="status in ['pending_verification', 'verified', 'rejected']" :key="status" :value="status">{{ statusLabel(status) }}</option>
+                </select>
+            </label>
+        </ReviewNavigation>
+
         <div
             v-if="notice"
+            :role="notice.type === 'error' ? 'alert' : 'status'"
             class="rounded-lg border px-4 py-3 text-sm"
             :class="notice.type === 'success' ? 'border-success/30 bg-success/10 text-readable-emerald' : 'border-error/30 bg-error/10 text-readable-red'"
         >
             {{ notice.message }}
         </div>
 
-        <section v-if="clubs.length" class="space-y-3">
+        <section v-if="clubs.data.length" class="space-y-3">
             <article
-                v-for="club in clubs"
+                v-for="club in clubs.data"
                 :key="club.id"
-                class="surface-card p-5"
+                class="surface-card min-w-0 p-5 [overflow-wrap:anywhere]"
             >
                 <div class="grid gap-5 lg:grid-cols-[1fr_340px]">
                     <div class="min-w-0">
@@ -151,10 +173,14 @@ const submit = (club, action) => {
                                 <dt class="text-secondary">{{ tAuto('Aktuelle Vereinsnummer') }}</dt>
                                 <dd class="text-primary">{{ club.official_club_number || '-' }}</dd>
                             </div>
+                            <div>
+                                <dt class="text-secondary">{{ copy[0] }}</dt>
+                                <dd class="text-primary">{{ [club.registry_authority, club.registry_number].filter(Boolean).join(' · ') || '-' }}</dd>
+                            </div>
                         </dl>
                     </div>
 
-                    <div class="space-y-3 rounded-lg border border-border bg-bg p-4">
+                    <div class="min-w-0 space-y-3 rounded-lg border border-border bg-bg p-4">
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">{{ tAuto('Geprüfte Vereinsnummer') }}</span>
                             <input v-model="forms[club.id].official_club_number" class="input" :placeholder="tAuto('Optional')" />
@@ -167,7 +193,8 @@ const submit = (club, action) => {
 
                         <label class="block">
                             <span class="text-sm font-semibold text-primary">{{ tAuto('Notiz') }}</span>
-                            <textarea v-model="forms[club.id].verification_notes" class="input min-h-24" :placeholder="tAuto('Grund bei Ablehnung oder interner Hinweis')"></textarea>
+                            <textarea v-model="forms[club.id].verification_notes" maxlength="2000" class="input min-h-24 w-full"></textarea>
+                            <span class="block text-xs text-secondary">{{ copy[1] }}</span>
                         </label>
 
                         <div class="flex flex-wrap gap-2">

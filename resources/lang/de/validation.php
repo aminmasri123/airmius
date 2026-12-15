@@ -68,6 +68,7 @@ return [
     'organization_assignment_mismatch' => 'Die Zuordnung passt nicht zur ausgewählten Trainingsgruppe.',
     'governance_body_in_use' => 'Dem Gremium sind noch Verantwortlichkeiten zugeordnet.',
     'year_period_overlap' => 'Der Zeitraum überschneidet sich mit einem vorhandenen Jahr desselben Typs.',
+    'year_period_type_in_use' => 'Der Jahrestyp kann nicht mehr geändert werden, weil diesem Zeitraum bereits Vorgänge zugeordnet sind.',
     'year_period_in_use' => 'Der Zeitraum ist bereits mit Vorgängen verknüpft und kann nicht gelöscht werden.',
     'policy_document_period_overlap' => 'Der Gültigkeitszeitraum überschneidet sich mit einer vorhandenen Fassung desselben Dokuments.',
     'policy_document_in_use' => 'Die Fassung ist noch mit mindestens einer Beitragsregel verknüpft und kann nicht gelöscht werden.',

@@ -12,6 +12,88 @@ import 'package:airmius/screens/admin_support_ticket_screen.dart';
 import 'package:airmius/screens/support_ticket_service_center_suite_screen.dart';
 
 void main() {
+  for (final editable in [false, true]) {
+    testWidgets('narrow RTL inbox respects edit permission $editable', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _Transport(role: 'support')..editable = editable,
+        width: 360,
+        home: const AdminSupportTicketScreen(),
+      );
+      expect(find.text('Scoped ticket'), findsOneWidget);
+      expect(
+        find.byTooltip('Ticket bearbeiten'),
+        editable ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+  testWidgets(
+    'a retry keeps its reply id only until success or a changed message',
+    (tester) async {
+      final transport = _Transport()..fail = true;
+      await _pump(
+        tester,
+        transport,
+        home: const SupportTicketDetailScreen(ticketId: 42),
+      );
+      expect(find.text('In Bearbeitung'), findsOneWidget);
+      final send = find.text('Antwort senden');
+      final input = find.byType(TextField);
+      Future<void> submit() async {
+        await tester.ensureVisible(send);
+        await tester.pumpAndSettle();
+        await tester.tap(send);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.enterText(input, 'Erster Versuch');
+      await submit();
+      expect(
+        tester.widget<TextField>(input).controller!.text,
+        'Erster Versuch',
+      );
+      await tester.enterText(input, 'Korrektur');
+      await submit();
+      transport.fail = false;
+      await submit();
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      await tester.enterText(input, 'Korrektur');
+      await submit();
+      final keys = transport.mutations
+          .map((request) => request.body!['submission_id'] as String)
+          .toList();
+      expect(keys, hasLength(4));
+      expect(keys[0], isNot(keys[1]));
+      expect(keys[1], keys[2]);
+      expect(keys[2], isNot(keys[3]));
+    },
+  );
+
+  test('operator status permissions are independent and withdrawal wins', () {
+    final reader = AirmiusSupportTicket.fromJson({'id': 42});
+    expect(reader.canSetStatus('open'), isFalse);
+    expect(reader.canSetStatus('closed'), isFalse);
+    final editor = AirmiusSupportTicket.fromJson({'id': 42, 'can_edit': true});
+    expect(editor.canSetStatus('waiting_user'), isTrue);
+    expect(editor.canSetStatus('resolved'), isFalse);
+    final resolver = AirmiusSupportTicket.fromJson({
+      'id': 42,
+      'can_resolve': true,
+    });
+    expect(resolver.canSetStatus('open'), isFalse);
+    expect(resolver.canSetStatus('closed'), isTrue);
+    final withdrawn = AirmiusSupportTicket.fromJson({
+      'id': 42,
+      'can_edit': true,
+      'withdrawn_at': '2026-11-16T12:00:00Z',
+    });
+    expect(withdrawn.canSetStatus('open'), isFalse);
+  });
   for (final role in ['member', 'admin', 'support']) {
     testWidgets('ticket notification opens the correct page for $role', (
       tester,
@@ -129,8 +211,9 @@ Future<void> _pump(
   WidgetTester tester,
   _Transport transport, {
   Widget home = const SupportHelpdeskScreen(),
+  double width = 600,
 }) async {
-  tester.view.physicalSize = const Size(600, 1400);
+  tester.view.physicalSize = Size(width, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -163,7 +246,21 @@ Future<void> _pump(
       setLanguage: (_) {},
       child: AirmiusServicesScope(
         container: container,
-        child: MaterialApp(home: home),
+        child: MaterialApp(
+          home: width == 360
+              ? Builder(
+                  builder: (context) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: const TextScaler.linear(1.3)),
+                    child: Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: home,
+                    ),
+                  ),
+                )
+              : home,
+        ),
       ),
     ),
   );
@@ -175,6 +272,7 @@ class _Transport implements AirmiusApiTransport {
   final String role;
   List<String> get permissions => role == 'support' ? ['support.tickets'] : [];
   bool hidden = false;
+  bool? editable;
   bool withdrawn = false;
   bool fail = false;
   final mutations = <AirmiusApiRequest>[];
@@ -193,13 +291,30 @@ class _Transport implements AirmiusApiTransport {
       };
     } else if (request.path == '/api/v1/admin/support/tickets') {
       body = {
-        'data': {'tickets': []},
+        'data': {
+          'tickets': [
+            if (editable != null)
+              {
+                'id': 42,
+                'subject': 'Scoped ticket',
+                'status': 'open',
+                'can_edit': editable,
+              },
+          ],
+        },
       };
     } else if (request.path == '/api/v1/support/tickets/42') {
       body = {
-        'data': {'id': 42, 'subject': 'Ticket 42', 'message': 'Test'},
+        'data': {
+          'id': 42,
+          'subject': 'Ticket 42',
+          'message': 'Test',
+          'status': 'in_progress',
+          'can_reply': true,
+        },
       };
-    } else if (request.path.endsWith('/withdraw') ||
+    } else if (request.path.endsWith('/messages') ||
+        request.path.endsWith('/withdraw') ||
         request.path.endsWith('/visibility')) {
       mutations.add(request);
       if (fail) {

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\AppNotification;
 use App\Support\GuardianConsentNotifier;
+use App\Support\MinorSafety;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -27,15 +29,15 @@ class GuardianConsentController extends Controller
 
     public function approve(Request $request, string $token): RedirectResponse
     {
-        $minor = $this->findMinorByToken($token);
-
         $request->validate([
             'guardian_confirmation' => ['accepted'],
         ], [
             'guardian_confirmation.accepted' => __('guardian.validation.confirmation_required'),
         ]);
 
-        $this->approveMinor($request, $minor);
+        DB::transaction(function () use ($request, $token): void {
+            $this->approveMinor($request, $this->findMinorByToken($token, true));
+        });
 
         return $this->redirectAfterDecision($request, __('guardian.responses.registration_approved'));
     }
@@ -49,9 +51,9 @@ class GuardianConsentController extends Controller
 
     public function reject(Request $request, string $token): RedirectResponse
     {
-        $minor = $this->findMinorByToken($token);
-
-        $this->rejectMinor($request, $minor);
+        DB::transaction(function () use ($request, $token): void {
+            $this->rejectMinor($request, $this->findMinorByToken($token, true));
+        });
 
         return $this->redirectAfterDecision($request, __('guardian.responses.registration_rejected'));
     }
@@ -67,7 +69,7 @@ class GuardianConsentController extends Controller
     {
         $user = $request->user();
 
-        if (\App\Support\MinorSafety::hasResolvedGuardianConsent($user)) {
+        if (MinorSafety::hasResolvedGuardianConsent($user)) {
             return redirect()->route('auth.dashboard');
         }
 
@@ -120,18 +122,29 @@ class GuardianConsentController extends Controller
         return back()->with('success', __('guardian.responses.email_resent'));
     }
 
-    private function findMinorByToken(string $token): User
+    private function findMinorByToken(string $token, bool $lock = false): User
     {
         $requestedAfter = now()->subMinutes(max(
             1,
             (int) config('guardian.consent_token_ttl_minutes', 1440),
         ));
 
-        return User::where('guardian_consent_token', $token)
+        $minor = User::where('guardian_consent_token', $token)
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->where('guardian_consent_requested_at', '>=', $requestedAfter)
             ->whereNull('guardian_consent_at')
             ->whereNull('guardian_consent_rejected_at')
+            ->whereNull('guardian_consent_revoked_at')
             ->firstOrFail();
+
+        // A pending link can outlive the age transition if the child has not signed in.
+        abort_unless(MinorSafety::isUnderConsentAge($minor) && filled($minor->guardian_email), 404);
+        $viewer = auth()->user();
+        if ($viewer) {
+            abort_if($viewer->is($minor) || Str::lower(trim($viewer->email)) !== Str::lower(trim($minor->guardian_email)), 403);
+        }
+
+        return $minor;
     }
 
     private function resendAvailableIn(User $user): int

@@ -53,6 +53,28 @@ class SportMapGpxImportTest extends TestCase
     }
 
     #[DataProvider('endpoints')]
+    public function test_segmented_gpx_keeps_breaks_and_never_routes_over_missing_data(bool $api, bool $track): void
+    {
+        $this->signIn($api);
+        $gpx = str_replace('</trkseg>', '</trkseg><trkseg><trkpt lat="50" lon="8"/><trkpt lat="50.001" lon="8"/></trkseg>', self::GPX);
+        $response = $this->from('/sport-map')->post($this->endpoint($api, $track), [
+            'gpx_file' => $this->upload($gpx), 'sport_type' => 'running',
+        ], $api ? ['Accept' => 'application/json'] : []);
+        if (! $track) {
+            $api ? $response->assertUnprocessable()->assertJsonValidationErrors('gpx_file')
+                : $response->assertSessionHasErrors('gpx_file');
+            $this->assertSame(0, SportRoute::count());
+
+            return;
+        }
+        $api ? $response->assertCreated() : $response->assertSessionHasNoErrors();
+        $record = SportRouteTrack::sole();
+        $this->assertTrue($record->track_points[2]['segment_start']);
+        $this->assertSame('MultiLineString', $record->track_geometry['type']);
+        $this->assertLessThan(3000, $record->distance_meters);
+    }
+
+    #[DataProvider('endpoints')]
     public function test_import_preserves_file_coordinates_and_ownership_without_external_routing(bool $api, bool $track): void
     {
         $user = $this->signIn($api);

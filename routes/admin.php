@@ -141,6 +141,8 @@ Route::middleware([
     Route::post('/admin/subscription-invoices/{subscriptionInvoice}/mark-paid', [SubscriptionInvoiceController::class, 'markPaid'])->middleware('can:subscriptions.manage')->name('admin.subscription-invoices.mark-paid');
     Route::get('/admin/subscription-invoices/{subscriptionInvoice}/download', [SubscriptionInvoiceController::class, 'download'])->middleware('can:subscriptions.manage')->name('admin.subscription-invoices.download');
     Route::get('/admin/commerce', [AdminCommerceController::class, 'index'])->middleware('can:subscriptions.manage')->name('admin.commerce.index');
+    Route::get('/admin/commerce/public-contact-requests', [AdminCommerceController::class, 'contacts'])->middleware('can:subscriptions.manage')->name('admin.commerce.contacts.index');
+    Route::patch('/admin/commerce/public-contact-requests/{publicContactRequest}', [AdminCommerceController::class, 'updatePublicContactRequest'])->middleware('can:subscriptions.manage')->name('admin.commerce.contacts.update');
     Route::post('/admin/commerce/coupons', [AdminCommerceController::class, 'storeCoupon'])->middleware('can:subscriptions.manage')->name('admin.commerce.coupons.store');
     Route::put('/admin/commerce/coupons/{coupon}', [AdminCommerceController::class, 'updateCoupon'])->middleware('can:subscriptions.manage')->name('admin.commerce.coupons.update');
     Route::delete('/admin/commerce/coupons/{coupon}', [AdminCommerceController::class, 'destroyCoupon'])->middleware('can:subscriptions.manage')->name('admin.commerce.coupons.destroy');

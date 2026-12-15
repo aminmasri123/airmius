@@ -16,6 +16,14 @@ const props = defineProps({
     item: { type: Object, required: true },
 })
 const displayItem = computed(() => localizedExercise(props.item, locale.value))
+const loadLabel = computed(() => {
+    const load = displayItem.value.metrics?.Belastung
+    if (['low', 'medium', 'high', 'test'].includes(load)) return tx('training_workspace.load.' + load)
+    if (load) return load
+    const intensity = displayItem.value.intensity
+    const key = { locker: 'easy', mittel: 'medium', hart: 'hard', recovery: 'recovery' }[intensity]
+    return key ? tx('training_workspace.log_create.intensity.' + key) : (intensity || '-')
+})
 const plannedExercises = computed(() => displayItem.value.metrics?.planned_exercises || [])
 const setFields = [
     { key: 'reps', label: 'Wiederholungen' },
@@ -109,7 +117,7 @@ const documentItem = () => {
                         </div>
                         <div class="rounded-xl border border-border bg-inputBg/40 p-3">
                             <p class="text-xs font-semibold uppercase text-secondary">{{ tx('Belastung') }}</p>
-                            <p class="mt-1 text-lg font-semibold text-primary">{{ displayItem.metrics?.Belastung || displayItem.intensity || '-' }}</p>
+                            <p class="mt-1 text-lg font-semibold text-primary">{{ loadLabel }}</p>
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2">

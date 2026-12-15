@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Conversation;
 use App\Models\FriendInvitation;
 use App\Models\Friendship;
 use App\Models\User;
@@ -19,6 +20,10 @@ class FriendController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+
+        if ($request->expectsJson() && $request->query('choices') === 'chat') {
+            return $this->chatChoices($request, $user);
+        }
 
         $payload = [
             'friends' => $user->friendships()
@@ -68,6 +73,49 @@ class FriendController extends Controller
         }
 
         return Inertia::render('Auth/Dashboard/Friends/Index', $payload);
+    }
+
+    private function chatChoices(Request $request, User $viewer)
+    {
+        $params = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
+            'q' => ['nullable', 'string', 'max:120'],
+            'conversation_id' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $contacts = User::query()
+            ->whereIn('users.id', $viewer->friendships()->select('friend_id'))
+            ->whereKeyNot($viewer->id)
+            ->whereDoesntHave('blockedUsers', fn ($query) => $query->where('blocked_user_id', $viewer->id))
+            ->whereDoesntHave('blockedByUsers', fn ($query) => $query->where('user_id', $viewer->id));
+
+        if (isset($params['conversation_id'])) {
+            $group = Conversation::query()->visibleToUser($viewer->id)->where('type', 'group')
+                ->find($params['conversation_id']);
+            abort_unless($group?->canManageMembers($viewer->id), 403);
+            $contacts->whereNotIn('users.id', DB::table('conversation_users')
+                ->where('conversation_id', $group->id)->select('user_id'));
+        }
+
+        $search = trim($params['q'] ?? '');
+        if ($search !== '') {
+            $literal = strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']);
+            $contacts->whereRaw("users.name LIKE ? ESCAPE '!'", ["%{$literal}%"]);
+        }
+
+        $page = $contacts->orderBy('name')->orderBy('id')
+            ->paginate(25, ['id', 'name'], 'page', $params['page'] ?? 1);
+
+        return response()->json([
+            'data' => ['friends' => $page->getCollection()->map(fn (User $contact) => [
+                'id' => $contact->id,
+                'name' => $contact->name,
+            ])],
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+            ],
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request)

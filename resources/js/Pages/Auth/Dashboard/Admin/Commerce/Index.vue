@@ -1,5 +1,6 @@
 <script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import AdminCommerceContactsPanel from '@/Components/Admin/Commerce/AdminCommerceContactsPanel.vue'
 import AdminCommerceAdPricingPanel from '@/Components/Admin/Commerce/AdminCommerceAdPricingPanel.vue'
 import AdminCommerceAdsPanel from '@/Components/Admin/Commerce/AdminCommerceAdsPanel.vue'
 import AdminCommerceEditProductModal from '@/Components/Admin/Commerce/AdminCommerceEditProductModal.vue'
@@ -38,6 +39,7 @@ const props = defineProps({
     coupons: { type: Array, default: () => [] },
     addons: { type: Array, default: () => [] },
     products: { type: Array, default: () => [] },
+    pagination: { type: Object, default: () => ({}) },
     warehouses: { type: Array, default: () => [] },
     sellerApplications: { type: Array, default: () => [] },
     campaigns: { type: Array, default: () => [] },
@@ -159,6 +161,9 @@ const {
     cancelCouponEdit,
     deleteCoupon,
     storeAddon,
+    editAddon,
+    editingAddon,
+    cancelAddonEdit,
     storeTaxRate,
     updateCommerceSettings,
     updateMarketplaceCommissions,
@@ -208,6 +213,7 @@ const {
         <AdminCommerceTabNav v-model:active-tab="activeTab" :tabs="tabs" />
 
         <AdminCommerceGuidedAssistant
+            :summary="summary"
             :active-tab="activeTab"
             :addons="addons"
             :campaigns="campaigns"
@@ -272,6 +278,8 @@ const {
             :update-commerce-settings="updateCommerceSettings"
         />
 
+        <AdminCommerceContactsPanel v-if="activeTab === 'contacts'" />
+
         <AdminCommerceMarketingPanel
             v-if="activeTab === 'marketing'"
             :addon-form="addonForm"
@@ -281,6 +289,9 @@ const {
             :format-money="formatMoney"
             :money-input-attrs="moneyInputAttrs"
             :store-addon="storeAddon"
+            :edit-addon="editAddon"
+            :editing-addon="editingAddon"
+            :cancel-addon-edit="cancelAddonEdit"
             :store-coupon="storeCoupon"
             :editing-coupon="editingCoupon"
             :deleting-coupon="deletingCoupon"
@@ -387,11 +398,13 @@ const {
         <AdminCommerceReportsPanel
             v-if="activeTab === 'reports'"
             :audit-logs="auditLogs"
+            :format-money="formatMoney"
             :seller-reports="sellerReports"
         />
 
         <AdminCommerceWebsiteRequestsPanel
             v-if="activeTab === 'websites'"
+            :key="websiteRequests.map(item => item.id).join('-')"
             :website-requests="websiteRequests"
             @update-website-request="updateWebsiteRequest"
         />

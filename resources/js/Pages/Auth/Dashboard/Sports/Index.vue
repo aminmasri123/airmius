@@ -67,12 +67,19 @@ const createForm = useForm({
     is_active: true,
 })
 
-watch(selectedSport, (sport) => {
-    form.name = sport?.name || ''
-    form.slug = sport?.slug || ''
-    form.category = sport?.category || ''
-    form.sort_order = sport?.sort_order || 0
-    form.is_active = sport?.is_active ?? true
+const drafts = new Map()
+watch(selectedSport, (sport, previous) => {
+    if (previous) {
+        if (form.isDirty) drafts.set(previous.id, form.data())
+        else drafts.delete(previous.id)
+    }
+    form.clearErrors()
+    const saved = {
+        name: sport?.name || '', slug: sport?.slug || '', category: sport?.category || '',
+        sort_order: sport?.sort_order || 0, is_active: sport?.is_active ?? true,
+    }
+    form.defaults(saved)
+    Object.assign(form, drafts.get(sport?.id) || saved)
 })
 
 const openCreateModal = () => {
@@ -88,8 +95,10 @@ const closeCreateModal = () => {
 const save = () => {
     if (!selectedSport.value) return
 
-    form.put(route('admin.sports.update', selectedSport.value.id), {
+    const id = selectedSport.value.id
+    form.put(route('admin.sports.update', id), {
         preserveScroll: true,
+        onSuccess: () => { drafts.delete(id) },
     })
 }
 
@@ -252,10 +261,10 @@ const usageLabel = (sport) => {
                         <button v-for="sport in filteredSports" :key="sport.id" type="button"
                             class="mb-1 flex w-full items-start justify-between gap-3 rounded-lg p-3 text-left transition hover:bg-muted"
                             :class="selectedSport?.id === sport.id ? 'bg-inputBg ring-1 ring-borderHover' : ''"
-                            @click="selectedSportId = sport.id">
+                            :disabled="form.processing" @click="selectedSportId = sport.id">
                             <span class="min-w-0">
                                 <span class="flex items-center gap-2">
-                                    <span class="truncate text-sm font-semibold text-primary">
+                                    <span class="text-sm font-semibold text-primary [overflow-wrap:anywhere]">
                                         {{ sport.name }}
                                     </span>
 
@@ -290,7 +299,7 @@ const usageLabel = (sport) => {
                     <section v-if="selectedSport" class="rounded-lg border border-border bg-card">
                         <div  class="flex flex-col gap-3 border-b border-border p-4 md:flex-row md:items-start md:justify-between">
                             <div class="min-w-0">
-                                <h2 class="truncate text-lg font-semibold text-primary">
+                                <h2 class="text-lg font-semibold text-primary [overflow-wrap:anywhere]">
                                     {{ selectedSport.name }}
                                 </h2>
 

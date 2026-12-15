@@ -15,11 +15,16 @@ class NotificationController extends Controller
             ->appNotifications()
             ->where('type', '!=', 'chat.message')
             ->latest()
+            ->latest('id')
             ->paginate(20)
             ->through(fn (Notification $notification) => $this->payload($notification));
 
+        if ($notifications->currentPage() > $notifications->lastPage()) {
+            return redirect()->route('auth.notifications.index', ['page' => $notifications->lastPage()]);
+        }
+
         return Inertia::render('Auth/Dashboard/Notifications/Index', [
-            'notifications' => $notifications,
+            'notifications' => [...$notifications->toArray(), 'actor_id' => (int) $request->user()->id],
         ]);
     }
 
@@ -43,6 +48,10 @@ class NotificationController extends Controller
 
     public function markAllAsRead(Request $request)
     {
+        // A second tab may have replaced the session since the list was displayed.
+        $actor = $request->user()->id;
+        abort_if($request->has('actor_id') && ! in_array($request->input('actor_id'), [$actor, (string) $actor], true), 403);
+
         $request->user()
             ->appNotifications()
             ->where('type', '!=', 'chat.message')

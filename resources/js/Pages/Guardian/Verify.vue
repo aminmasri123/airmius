@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { normalizeSecurityCode } from '@/services/securityCode.js'
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import AuthenticationCard from '@/Components/AuthenticationCard.vue'
 import AuthenticationCardLogo from '@/Components/AuthenticationCardLogo.vue'
@@ -31,10 +32,11 @@ const resendError = ref('')
 const backendError = computed(() => page.props.errors?.code || page.props.errors?.email || resendError.value)
 
 const submit = () => {
-    if (isSubmitting.value) {
+    if (isSubmitting.value || isResending.value) {
         return
     }
 
+    confirmForm.code = normalizeSecurityCode(confirmForm.code)
     confirmForm.clearErrors()
     confirmForm.post(route('guardian-access.confirm'))
 }
@@ -53,6 +55,8 @@ const resendCode = () => {
             resendError.value = errors?.email || t('Der Code konnte nicht erneut gesendet werden. Bitte versuche es erneut.')
         },
         onSuccess: () => {
+            confirmForm.reset('code')
+            confirmForm.clearErrors()
             resendError.value = ''
         },
     })
@@ -92,12 +96,13 @@ const resendCode = () => {
                         type="text"
                         inputmode="numeric"
                         maxlength="6"
-                        pattern="[0-9]{6}"
+                        dir="ltr"
+                        pattern="[0-9٠-٩۰-۹]{6}"
                         class="mt-1 block w-full text-center text-2xl tracking-widest"
                         required
                         autofocus
                         autocomplete="one-time-code"
-                        :disabled="isSubmitting"
+                        :disabled="isSubmitting || isResending"
                         @input="confirmForm.clearErrors('code')"
                     />
                     <InputError class="mt-2" :message="confirmForm.errors.code" />
@@ -106,7 +111,7 @@ const resendCode = () => {
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <PrimaryButton
                         type="submit"
-                        :disabled="isSubmitting"
+                        :disabled="isSubmitting || isResending"
                         :class="{ 'opacity-60': isSubmitting }"
                         :aria-busy="isSubmitting"
                     >

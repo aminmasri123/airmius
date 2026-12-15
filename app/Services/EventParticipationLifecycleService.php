@@ -11,6 +11,11 @@ use Illuminate\Validation\ValidationException;
 
 class EventParticipationLifecycleService
 {
+    public function __construct(
+        private EventNotificationService $notifications,
+        private EventResponseService $responses,
+    ) {}
+
     public function cancel(Event $event, User $user, array $data = []): EventParticipant
     {
         return DB::transaction(function () use ($event, $user, $data): EventParticipant {
@@ -28,6 +33,7 @@ class EventParticipationLifecycleService
                 ]);
             }
 
+            $releasedSeat = $participant->status === 'yes';
             $participant->forceFill([
                 'status' => 'no',
                 'rsvp_status' => 'no',
@@ -41,6 +47,9 @@ class EventParticipationLifecycleService
                 $this->refundParticipant($lockedEvent, $participant, $data);
             }
 
+            if ($releasedSeat) {
+                $this->responses->promoteNextWaitlistedParticipant($lockedEvent);
+            }
             $this->cancelEventIfBelowMinimum($lockedEvent, $data);
 
             return $participant->fresh();
@@ -57,6 +66,7 @@ class EventParticipationLifecycleService
             $existingReplacement = EventParticipant::query()
                 ->where('event_id', $lockedEvent->id)
                 ->where('replacement_for_participant_id', $original->id)
+                ->where('user_id', $replacementUser->id)
                 ->when($key, fn ($query) => $query->where('lifecycle_idempotency_key', $key))
                 ->lockForUpdate()
                 ->first();
@@ -65,19 +75,24 @@ class EventParticipationLifecycleService
                 return $existingReplacement;
             }
 
-            if (in_array($original->lifecycle_status, ['refunded', 'event_cancelled'], true)) {
+            if ($lockedEvent->status !== 'scheduled' || $original->status !== 'yes' || $original->cancelled_at || $original->checked_in_at
+                || $original->attendance_status || $original->waitlist_offer_expires_at?->isPast()
+                || in_array($original->lifecycle_status, ['cancelled', 'refunded', 'replacement_assigned', 'event_cancelled'], true)) {
                 throw ValidationException::withMessages([
                     'status' => __('server.events.lifecycle_already_closed'),
                 ]);
             }
 
+            $this->responses->assertReplacementAllowed($lockedEvent, $replacementUser, $original);
             $replacement = EventParticipant::query()
                 ->where('event_id', $lockedEvent->id)
                 ->where('user_id', $replacementUser->id)
                 ->lockForUpdate()
                 ->first();
 
-            if ($replacement && $replacement->status === 'yes') {
+            if ((! $replacement && ($data['from_waitlist'] ?? false))
+                || ($replacement && ($replacement->status !== 'waitlist' || $replacement->cancelled_at
+                    || $replacement->payment_id || $replacement->attendance_status || $replacement->checked_in_at))) {
                 throw ValidationException::withMessages([
                     'replacement_user_id' => __('server.events.replacement_already_registered'),
                 ]);
@@ -91,6 +106,9 @@ class EventParticipationLifecycleService
                     'lifecycle_status' => 'confirmed',
                     'payment_id' => $original->payment_id,
                     'replacement_for_participant_id' => $original->id,
+                    'waitlist_position' => null,
+                    'waitlist_promoted_at' => null,
+                    'waitlist_offer_expires_at' => null,
                     'response_mode' => $data['response_mode'] ?? 'system',
                     'responded_at' => now(),
                     'lifecycle_idempotency_key' => $key,
@@ -108,22 +126,24 @@ class EventParticipationLifecycleService
             ])->save();
 
             return $replacement->fresh();
-        });
+        }, attempts: 5);
     }
 
-    public function cancelEvent(Event $event, User $actor, ?string $reason = null, ?string $idempotencyKey = null): Event
+    public function cancelEvent(Event $event, ?User $actor, ?string $reason = null, ?string $idempotencyKey = null): Event
     {
         return DB::transaction(function () use ($event, $actor, $reason, $idempotencyKey): Event {
             $lockedEvent = $this->lockedEvent($event);
 
-            if ($lockedEvent->status !== 'cancelled') {
-                $lockedEvent->forceFill([
-                    'status' => 'cancelled',
-                    'cancelled_at' => now(),
-                    'cancelled_by' => $actor->id,
-                    'cancellation_reason' => $reason,
-                ])->save();
+            if ($lockedEvent->status === 'cancelled') {
+                return $lockedEvent;
             }
+
+            $lockedEvent->forceFill([
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+                'cancelled_by' => $actor?->id,
+                'cancellation_reason' => $reason,
+            ])->save();
 
             EventParticipant::query()
                 ->where('event_id', $lockedEvent->id)
@@ -148,6 +168,8 @@ class EventParticipationLifecycleService
                         'idempotency_key' => $idempotencyKey ? $idempotencyKey.'-'.$participant->id : null,
                     ]);
                 });
+
+            DB::afterCommit(fn () => $this->notifications->notifyCancellation($lockedEvent));
 
             return $lockedEvent->fresh();
         });
@@ -238,10 +260,6 @@ class EventParticipationLifecycleService
             return;
         }
 
-        $event->forceFill([
-            'status' => 'cancelled',
-            'cancelled_at' => now(),
-            'cancellation_reason' => $data['minimum_reason'] ?? 'minimum_participants_not_reached',
-        ])->save();
+        $this->cancelEvent($event, null, $data['minimum_reason'] ?? 'minimum_participants_not_reached');
     }
 }

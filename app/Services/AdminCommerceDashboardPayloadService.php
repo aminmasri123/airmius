@@ -14,6 +14,29 @@ use App\Models\WebsiteRequest;
 
 class AdminCommerceDashboardPayloadService
 {
+    public function ossReport(): array
+    {
+        return CommerceOrder::query()
+            ->where('status', 'completed')
+            ->whereNotNull('tax_country')
+            ->selectRaw('UPPER(TRIM(tax_country)) AS country, UPPER(TRIM(currency)) AS report_currency')
+            ->selectRaw('COUNT(*) AS orders_count, SUM(net_cents) AS net_cents, SUM(tax_cents) AS tax_cents, SUM(amount_cents) AS gross_cents')
+            ->groupByRaw('UPPER(TRIM(tax_country)), UPPER(TRIM(currency))')
+            ->orderBy('country')
+            ->orderBy('report_currency')
+            ->toBase()
+            ->get()
+            ->map(static fn (object $row) => [
+                'country' => (string) $row->country,
+                'currency' => (string) $row->report_currency,
+                'orders_count' => (int) $row->orders_count,
+                'net_cents' => (int) $row->net_cents,
+                'tax_cents' => (int) $row->tax_cents,
+                'gross_cents' => (int) $row->gross_cents,
+            ])
+            ->all();
+    }
+
     public function summary(): array
     {
         $completedOrders = CommerceOrder::query()->where('status', 'completed');
@@ -35,12 +58,17 @@ class AdminCommerceDashboardPayloadService
 
     public function adReport(): array
     {
+        $totals = AdCampaign::query()
+            ->selectRaw('SUM(impressions) AS impressions, SUM(clicks) AS clicks, SUM(spent_cents) AS spent_cents, SUM(budget_cents) AS budget_cents')
+            ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) AS active', ['active'])
+            ->first();
+
         return [
-            'impressions' => AdCampaign::query()->sum('impressions'),
-            'clicks' => AdCampaign::query()->sum('clicks'),
-            'spent_cents' => AdCampaign::query()->sum('spent_cents'),
-            'budget_cents' => AdCampaign::query()->sum('budget_cents'),
-            'active' => AdCampaign::query()->where('status', 'active')->count(),
+            'impressions' => (int) $totals->impressions,
+            'clicks' => (int) $totals->clicks,
+            'spent_cents' => (int) $totals->spent_cents,
+            'budget_cents' => (int) $totals->budget_cents,
+            'active' => (int) $totals->active,
         ];
     }
 

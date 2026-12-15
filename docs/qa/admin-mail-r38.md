@@ -1,0 +1,50 @@
+# T33-21 · Mailcenter und Zustellungen
+
+Stand 15.12.2026, Runde 38 im lokalen Arbeitsbaum `chat-upload-hotfix`. Ergänzung zu [Admin-Listen](admin-list-parity.md), Zeile „Mailcenter“.
+
+## Befund und Korrektur
+
+* Das Web und die App boten vier Status an. `SendQueuedMailDelivery` und `ScheduledCommunicationService` verwenden auch `queued`, `scheduled` und `cancelled`. Beide Listen filtern nun alle sieben Werte und den Mailtyp. Sie zeigen die gefilterte Anzahl, ein eigenes Ergebnis bei null Treffern und einen Weg zum Zurücksetzen. Das Web korrigiert zu hohe Seitenzahlen wie die API. Auf der aktuellen Seite und bei fehlendem Ziel entstehen keine leeren Navigationslinks.
+* Beide Clients zeigen Versuche, Absender sowie vorhandene Zeitangaben am Eintrag. Der Browser und die App verwenden für die Anzeige die lokale Zeitzone. Eine eigene Detailroute und einen Listenexport gibt es für diese Zustellungen in den geprüften Adminrouten nicht.
+* „Als erledigt markieren“ konnte den Status einer wartenden oder geplanten Zustellung überschreiben. Die beiden Oberflächen beschränken die Aktion auf fehlgeschlagene oder übersprungene Einträge. Laravel prüft den aktuellen Status unter Sperre und weist veraltete Aktionen mit HTTP 409 ab. Die Oberflächen bieten die Wiederholung nur bei einem passenden Eintrag mit Empfänger und bekanntem Mailtyp an. Die Versandmethoden und Jobs blieben unverändert.
+* Der Webcontroller gab den vollständigen Zustellungskontext aus. Die API entfernte wenige Schlüssel der ersten Ebene. Dadurch konnten Empfängersnapshots und eingebettete Inhalte im Listenabruf enthalten sein. Beide im Projekt vorliegenden Clients kommen ohne diesen Kontext aus. Das Web erhält ihn nicht mehr. Die API behält den Schlüssel `context` für numerische Diagnosewerte aus `invoice_id`, `resolved_by`, `resent_from_delivery_id`, `attempt` und `throttle_seconds`. Der gespeicherte Kontext bleibt unberührt. Für ältere API-Aufrufe ohne Seitengröße bleiben bis zu 100 Einträge und die expliziten Diagnosefelder erhalten. Fremde Clients und die Inhalte beliebiger Provider-Fehlertexte sind damit nicht geprüft.
+
+## Ablauf und Nachweise
+
+1. Je Breite ein separates synthetisches Konto mit direktem `system.manage` sowie 106 passive Protokollzeilen eines eindeutigen Typs. Der Typ umfasst 101 fehlgeschlagene Einträge und je eine wartende, geplante, abgebrochene, versendete und erledigte Zustellung. Die Bezeichnungen sind Testwerte. Es wurden keine Mails oder Jobs ausgelöst.
+2. Edge öffnet nach der Anmeldung `/admin/mail-center`. Typ → 106, Typ und Fehlerstatus → 101. Auf Seite 1 fehlt der älteste Treffer. Über Seite 2 und 6 erscheint er und bleibt nach Neuladen erreichbar. Die aufgeklappten Details zeigen drei Versuche, den letzten Versuch und den Testabsender. Die fünf übrigen belegten Status zeigen je eine Zeile ohne Erledigen- oder Wiederholen-Aktion. Der siebte Status liefert null Treffer. Zurücksetzen zeigt die erste Seite mit 20 Zeilen.
+3. Der echte Flutter-Client meldet dasselbe Konto getrennt an und lädt `/api/v1/admin/mail`. Das Widget bei 390 × 844 blättert einzeln bis Seite 6, aktualisiert, prüft dieselbe ID und Adresse, öffnet Details und prüft die übrigen Status, Leertreffer und Rückkehr. Die Fixture entzieht nur diesem Testnutzer das Recht. In der laufenden App liefert Aktualisieren HTTP 403, entfernt die Liste und zeigt den Rechtehinweis. Die laufende Browsersitzung erhält beim Neuladen ebenfalls 403 ohne vorherige Einträge.
+4. PHP prüft zusätzlich einen fremden Kontext mit ausschließlich `billing.manage`, Lese- und Änderungsverbote, sichere Ausgabe bei verschachteltem Kontext, Altanfragen, Seitenkorrektur und den einmaligen Statuswechsel `skipped → resolved` einschließlich veralteter Zweitaktion. Zwei der ersten drei neuen Tests scheiterten vor der Korrektur an fehlenden Versuchsangaben bzw. nicht zugelassenem Status.
+
+## Abschluss im gemeinsamen Arbeitsbaum
+
+Für die [Wiederholung mit dem gemeinsamen Testaufbau](invoice-window-r38.md) stehen das Profil `--mail-lists`, das Verzeichnis `tmp/browser-qa-mail-lists` und der Port 45183 bereit. Die Angaben zum temporären Spiegel unten dokumentieren den ersten Lauf. Der abschließende Test prüft die erwartete Profilkennung vor der Anmeldung. Die drei verbundenen Edge- und Flutter-Durchläufe bestanden sowohl parallel zum Rechnungsprofil als auch nach dem letzten serverseitigen Eingriff. Ein weiterer Lauf nach Einbindung der vier Kataloge überschritt am Tablet die fünf Sekunden der bisherigen URL-Abfrage. Die gespeicherte Ansicht zeigte bereits den ausgewählten Filter und null Treffer. Welche Verzögerung dazu führte, ist nicht abschließend belegt. Der Test prüft nun die Antwort mit passendem Typ und Status, HTTP 200, die vollständigen Filter in der URL und beide Select-Felder. Der Nachlauf bestand mit 3/3 in 1,2 Minuten.
+
+Zwei zusätzliche Gegenproben auf Basis synthetischer Diagnosewerte schlugen vor der Korrektur fehl. In der Zustellung erschien der technische Fehlertext. Im Web kamen die Warteschlangenmeldung und ältere Fehler in den Protokollen der Absenderkonfiguration hinzu. Heute geben beide Listen bekannte Versandgründe verständlich in vier Sprachen aus. Für andere Zustellfehler erscheint ein allgemeiner Hinweis. Der gemeinsame Zugriff auf fehlgeschlagene Jobs liest nur ID, Warteschlange und Zeitpunkt. Absenderprotokolle geben im Browser aus dem Änderungssatz nur Absender, Kennzeichen einer Passwortänderung und bei Bedarf einen allgemeinen Fehlerhinweis aus. Bereits gespeicherte technische Angaben wurden nicht gelöscht. Die Abschlusstests vergleichen beide Antworten auf die synthetischen Markierungen und prüfen die lesbaren Meldungen. Der vollständige PHP-Lauf deckte zuerst vier fehlende Verweise in resources/lang auf. Nach Ergänzung bestanden alle neun gezielten Tests mit 430 Assertions, einschließlich direktem Vergleich des angezeigten Drosselungstextes. Diese Gegenprobe gilt für die genannten Ansichten. Andere Importe, Logs und externe Dienste sind davon nicht erfasst.
+
+## Ursprüngliche lokale Wiederholung
+
+Eigener temporärer Spiegel `tmp/qa38mail` unter `127.0.0.1:45183`. Eine lokale Kopie von QA-Runner und Router verwendet ausschließlich diese SQLite, eigenes Storage, unterbundene externe HTTP-Aufrufe und abgefangene E-Mail. Die Kopie registriert die beiden CLI-Modi `seed-mail-lists` ohne Argument und `seed-revoke-mail-lists` mit einem zehnstelligen hexadezimalen Testschlüssel. Beide binden `tests/Fixtures/browser_qa_mail_lists.php` nach Initialisierung der Fakes ein. Der Vite-Teilbuild umfasst Anmeldung, Feed, Mailcenter und die Fehlerseite. Die lokale Playwright-Konfiguration startet `node isolated.mjs serve` mit einem Worker und drei Edge-Projekten. Der Mobiltest verwendet in `tmp/qa38mail/mobile` eine eigene Kopie der App-Quellen, Assets, Tests und lokalen Paketkonfiguration. Kein gemeinsamer Build. Zu diesem Zeitpunkt waren die zentralen Runner unverändert. Ohne diese Vorbereitung und die explizite Freigabe läuft der verbundene Test nicht im Standardlauf.
+
+```powershell
+# Frischer QA-Spiegel, PHP 8.4 im PATH, FLUTTER_ROOT und PUB_CACHE lokal gesetzt
+node tmp/qa38mail/isolated.mjs setup
+node tmp/qa38mail/plans-build.mjs
+$env:AIRMIUS_QA_MAIL_LISTS='1'
+$env:TEST_TOKEN='recruiting-r38mail'
+node node_modules/@playwright/test/cli.js test -c tmp/qa38mail/plans.config.cjs tests/Browser/mail-lists-live.spec.mjs --max-failures=1
+
+# Separate Testumgebung mit APP_ENV=testing, eigener APP_KEY, SQLite :memory: und MAIL_MAILER=array
+php -d memory_limit=768M vendor/phpunit/phpunit/phpunit --bootstrap vendor/autoload.php --do-not-cache-result --filter '/MailDeliveryListParityTest|test_system_manager_receives_filtered_safe_mail_operations_data|test_system_manager_can_view_filtered_mail_center_deliveries|test_mail_center_lists_safe_queue_job_groups_and_recent_jobs|test_system_manager_can_resolve_failed_delivery|test_system_manager_can_update_preferences_and_resolve_delivery|test_mail_api_requires_system_permission_and_sender_secrets_require_super_admin|test_mail_delivery_page_six_matches_the_web_result_and_filters_reset_the_page/' tests/Feature/MailDeliveryListParityTest.php tests/Feature/MobileAdminMailApiTest.php tests/Feature/MailCenterControllerTest.php tests/Feature/AdminListParityTest.php
+
+Set-Location tmp/qa38mail/mobile
+flutter test --no-pub --concurrency=1 test/admin_mail_pagination_test.dart test/widget_test.dart --name 'admin mail keeps filters|admin mail center renders real failures'
+dart analyze lib/screens/admin_mail_center_screen.dart test/admin_mail_pagination_test.dart test_qa/mail_lists_bridge_test.dart lib/core/airmius_l10n.dart
+```
+
+## Ergebnis und Grenzen
+
+* Der Endlauf auf Port 45183 bestand 3/3 Edge-Szenarien bei 1440 × 900, 768 × 1024 und 390 × 844 mit jeweils demselben Konto im verbundenen Flutter-Widget. Der erste Lauf auf Port 44938 war ebenfalls erfolgreich. Beim erneuten Start war der Port zwischenzeitlich anderweitig belegt. Playwright verweigerte die Wiederverwendung und die Endprüfung erfolgte im eigenen Spiegel auf dem neuen Port.
+* PHP 8.4.27, PHPUnit 11.5.56, 11/11 mit 284 Assertions. Zwei Hinweise zur veralteten PHP-Sessionkonfiguration beim CLI-Start. Zwei isolierte Flutter-Widgettests bestanden. Die gezielte Dart-Analyse für Screen, Sprachdatei, Widgettest und verbundenen Test meldete keine Befunde.
+* Die verbundenen Besuche waren deutschsprachig. Die neuen Texte liegen in DE, EN, FR und AR vor. Keine vollständige Prüfung aller Sprachkombinationen oder RTL-Layouts. Der Flutter-Test verwendete das echte Widget mit lokalem HTTP-Transport. Kein installiertes Mobilgerät, kein produktiver Anbieter, kein Versand oder erneutes Senden, kein Versandjob und keine Prüfung einer echten Warteschlange. Der Rechteentzug wurde bei der nächsten Anfrage geprüft, kein automatisches Entfernen aus einer offline geöffneten Ansicht.
+* T33-21 bleibt als Sammelfall teilbelegt. Diese Prüfung umfasst die Mail-Zustellungsliste und die beschriebenen Schritte. Andere Verwaltungslisten und die separate Pflege von Versandkonten sind nicht Gegenstand dieses Nachweises.

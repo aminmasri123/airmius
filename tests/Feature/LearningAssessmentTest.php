@@ -15,6 +15,51 @@ class LearningAssessmentTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_assignment_due_date_and_submission_limits_for_web_and_api(): void
+    {
+        $this->freezeSecond();
+        $student = User::factory()->create();
+        $course = LearningCourse::create([
+            'user_id' => User::factory()->create()->id, 'title' => 'Course', 'category' => 'training',
+            'level' => 'beginner', 'status' => 'published', 'is_public' => true,
+        ]);
+        $enrollment = $course->enrollments()->create([
+            'user_id' => $student->id, 'status' => 'active', 'started_at' => now(),
+        ]);
+        $task = $course->assignments()->create([
+            'title' => 'Task', 'instructions' => 'Submit text', 'points' => 10, 'is_required' => true,
+        ]);
+        $this->assertNull($task->dueAt($enrollment));
+        $task->update(['due_after_days' => 0]);
+        $this->assertTrue($task->dueAt($enrollment)->equalTo(now()));
+        $task->update(['due_after_days' => 1]);
+        $due = now()->addDay();
+        $this->assertTrue($task->dueAt($enrollment)->equalTo($due));
+        $courseUrl = '/api/v1/learning/courses/'.$course->id;
+        $url = $courseUrl.'/assignments/'.$task->id.'/submissions';
+        $web = route('auth.learning.assignments.submissions.store', [$course, $task]);
+        $body = str_repeat('a', 10000);
+        $link = str_pad('https://example.test/plan/', 500, 'a');
+        $this->actingAs($student);
+        Sanctum::actingAs($student);
+        $this->getJson($courseUrl)->assertOk()
+            ->assertJsonPath('data.assignments.0.due_at', $due->toIso8601String())
+            ->assertJsonPath('data.assignments.0.due_after_days', 1);
+        foreach ([$url, $web] as $path) {
+            $this->postJson($path, ['body' => $body.'x', 'attachment_url' => $link.'x'])
+                ->assertUnprocessable()->assertJsonValidationErrors(['body', 'attachment_url']);
+        }
+        $this->assertSame(0, $task->submissions()->count());
+        $this->travelTo($due);
+        $this->postJson($url, ['body' => $body, 'attachment_url' => $link])->assertCreated();
+        $this->assertSame($body, $task->submissions()->sole()->body);
+        $this->assertSame($link, $task->submissions()->sole()->attachment_url);
+        $this->travelTo($due->copy()->addSecond());
+        // Existing policy treats the due date as informational. No late lock is specified.
+        $this->post($web, ['body' => 'Revision'])->assertRedirect();
+        $this->assertSame('Revision', $task->submissions()->sole()->body);
+    }
+
     public function test_mixed_quiz_editing_manual_review_snapshots_and_permissions(): void
     {
         $owner = User::factory()->create();

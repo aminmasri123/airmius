@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\GuardianConsentState;
+use App\Support\MinorSafety;
+use App\Support\PrivacyRecordOwner;
 use App\Support\UploadStorage;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -110,14 +113,17 @@ class UserDataErasureService
 
     private function eraseProfile(User $user, array &$storagePaths, array &$summary): void
     {
+        $user = User::query()->lockForUpdate()->findOrFail($user->id);
+        if (MinorSafety::requiresGuardianConsent($user)) {
+            GuardianConsentState::requireNewConsent($user);
+        }
+
         $this->deleteTablesForUser((int) $user->id, ['saved_views']);
 
-        if ($this->hasColumn('users', 'profile_photo_path')) {
-            $this->rememberPath(
-                $storagePaths,
-                (string) config('jetstream.profile_photo_disk', 'public'),
-                (string) $user->profile_photo_path,
-            );
+        if ($this->hasColumn('users', 'profile_photo_path') && $user->profile_photo_path) {
+            foreach ($user->profilePhotoFiles($user->profile_photo_path) as $path) {
+                $this->rememberPath($storagePaths, $user->profilePhotoDisk($path), $path);
+            }
         }
 
         $updates = [
@@ -181,7 +187,7 @@ class UserDataErasureService
         }
 
         $userId = (int) $user->id;
-        $email = trim((string) $user->email);
+        $email = PrivacyRecordOwner::verifiedEmail($user);
         $updated = 0;
 
         $updated += $this->updateQuery(
@@ -197,11 +203,11 @@ class UserDataErasureService
             ],
         );
 
-        if ($email !== '') {
+        if ($email !== null) {
             $updated += $this->updateQuery(
                 DB::table('guardian_child_relationships')
                     ->whereNull('guardian_user_id')
-                    ->where('guardian_email', mb_strtolower($email)),
+                    ->where('guardian_email', $email),
                 'guardian_child_relationships',
                 [
                     'guardian_email' => null,
@@ -357,10 +363,7 @@ class UserDataErasureService
 
         if ($this->hasTable('organization_job_interests')) {
             $deleted += DB::table('organization_job_interests')
-                ->where(function (Builder $query) use ($user, $userId): void {
-                    $query->where('user_id', $userId)
-                        ->orWhere('email', $user->email);
-                })
+                ->where(PrivacyRecordOwner::matches($user, 'email'))
                 ->delete();
         }
 

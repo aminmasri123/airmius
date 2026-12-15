@@ -508,7 +508,9 @@
         padding-inline: .75rem;
     }
 
-    main :where(input, select, textarea) {
+    /* A touch target can include its label. Stretching just the height of
+       native checkboxes and radios distorts the control and the check mark. */
+    main :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
         min-height: 2.75rem;
         font-size: 1rem;
     }

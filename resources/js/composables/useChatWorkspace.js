@@ -655,11 +655,11 @@ export function useChatWorkspace(props) {
     }
 
     const bindChatRealtime = () => {
-        if (!window.Echo || !props.selectedConversation?.id) return
+        if (!window.Echo || !authUser?.id || !props.selectedConversation?.id) return
 
         unbindChatRealtime()
 
-        chatChannelName = `chat.conversation.${props.selectedConversation.id}`
+        chatChannelName = `chat.conversation.${props.selectedConversation.id}.user.${authUser.id}`
 
         window.Echo.private(chatChannelName)
         .listen('.message.sent', (event) => {

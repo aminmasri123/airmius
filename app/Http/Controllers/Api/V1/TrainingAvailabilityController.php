@@ -5,10 +5,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Team;
 use App\Models\TrainingAvailabilityStatus;
-use App\Models\TrainingLog;
 use App\Models\User;
 use App\Support\TeamRoles;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class TrainingAvailabilityController extends Controller
@@ -30,6 +31,10 @@ class TrainingAvailabilityController extends Controller
 
         $query = TrainingAvailabilityStatus::query()
             ->where('user_id', $athleteId)
+            // Keep today's status in the limited history even with many future periods.
+            ->orderByRaw('CASE WHEN cleared_at IS NULL AND starts_on < ? AND (ends_on IS NULL OR ends_on >= ?) THEN 0 ELSE 1 END', [
+                today()->addDay()->toDateString(), today()->toDateString(),
+            ])
             ->orderByDesc('starts_on')
             ->orderByDesc('id');
 
@@ -59,17 +64,29 @@ class TrainingAvailabilityController extends Controller
         $data = $request->validate($this->rules());
         $user = $request->user();
 
-        TrainingAvailabilityStatus::query()
-            ->where('user_id', $user->id)
-            ->whereNull('cleared_at')
-            ->whereDate('starts_on', '<=', $data['starts_on'])
-            ->update(['cleared_at' => now()]);
+        $status = DB::transaction(function () use ($user, $data) {
+            $start = Carbon::parse($data['starts_on'])->startOfDay();
+            $previous = TrainingAvailabilityStatus::query()
+                ->where('user_id', $user->id)
+                ->whereNull('cleared_at')
+                ->whereDate('starts_on', '<=', $data['starts_on'])
+                ->where(fn ($query) => $query->whereNull('ends_on')
+                    ->orWhereDate('ends_on', '>=', $data['starts_on']));
 
-        $status = TrainingAvailabilityStatus::query()->create([
-            'user_id' => $user->id,
-            'created_by' => $user->id,
-            ...$data,
-        ]);
+            if ($start->isFuture()) {
+                // A scheduled replacement only takes effect on its first day.
+                (clone $previous)->whereDate('starts_on', '<', $data['starts_on'])
+                    ->update(['ends_on' => $start->copy()->subDay()->toDateString()]);
+                $previous->whereDate('starts_on', $data['starts_on']);
+            }
+            $previous->update(['cleared_at' => now()]);
+
+            return TrainingAvailabilityStatus::query()->create([
+                'user_id' => $user->id,
+                'created_by' => $user->id,
+                ...$data,
+            ]);
+        });
 
         return response()->json(['data' => $this->payload($status, true)], 201);
     }
@@ -144,9 +161,7 @@ class TrainingAvailabilityController extends Controller
             return 'team';
         }
 
-        return TrainingLog::query()
-            ->where('trainer_id', $viewer->id)
-            ->where('user_id', $athleteId)
-            ->exists() ? 'staff' : null;
+        // A past training log grants no ongoing access to a person's current status.
+        return null;
     }
 }

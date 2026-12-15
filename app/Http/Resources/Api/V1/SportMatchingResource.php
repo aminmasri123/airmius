@@ -65,7 +65,7 @@ class SportMatchingResource extends JsonResource
                 ),
                 ])->values(),
             ),
-            'attendance' => $this->attendancePayload($this->attendanceFor($request)),
+            'attendance' => $canSeeMeetingPoint ? $this->attendancePayload($this->attendanceFor($request)) : null,
             'applications_count' => $this->whenCounted('applications'),
             'accepted_count' => (int) ($this->accepted_count ?? 0),
             'mine' => (int) $this->user_id === (int) $request->user()?->id,

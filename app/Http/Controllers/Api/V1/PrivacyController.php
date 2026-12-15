@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Services\PrivacyCenterService;
+use App\Actions\Fortify\RequestEmailChange;
 use App\Services\UserPrivacyExportService;
 use App\Services\UserPrivacyRightsService;
 use Illuminate\Http\Request;
@@ -22,8 +23,8 @@ class PrivacyController extends Controller
     public function export(Request $request, UserPrivacyExportService $exports)
     {
         return response()->json([
-            'data' => $exports->export($request->user()),
-        ]);
+            'data' => $exports->export($request->user(), $request->query('include_nutrition') === '1'),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function rightsProcess(UserPrivacyRightsService $privacy)
@@ -42,21 +43,29 @@ class PrivacyController extends Controller
 
     public function correct(Request $request, UserPrivacyRightsService $privacy)
     {
-        $user = $privacy->correct($request->user(), $request->validate($this->correctionRules($request)));
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => mb_strtolower(trim($request->input('email')))]);
+        }
+        $data = $request->validate($this->correctionRules($request));
+        $pending = isset($data['email']) && $data['email'] !== $request->user()->email;
+        $user = $privacy->correct($request->user(), $data);
 
-        return new UserResource($user->loadMissing([
+        return (new UserResource($user->loadMissing([
             'roles',
             'permissions',
             'clubs',
             'teams.club',
             'sportProfiles.sport',
-        ]));
+        ])))->additional([
+            'email_change_pending' => $pending,
+            'message' => $pending ? RequestEmailChange::pendingMessage() : __('privacy_center.flash.corrected'),
+        ]);
     }
 
     public function withdrawConsents(Request $request, UserPrivacyRightsService $privacy)
     {
         $data = $request->validate($this->consentRules());
-        $withdrawn = $privacy->withdrawConsents($request->user(), $data['consents'] ?? []);
+        $withdrawn = $privacy->withdrawConsents($request->user(), $data['consents']);
         $user = $request->user()->refresh();
 
         return response()->json([
@@ -101,7 +110,7 @@ class PrivacyController extends Controller
     private function consentRules(): array
     {
         return [
-            'consents' => ['nullable', 'array'],
+            'consents' => ['required', 'array', 'min:1'],
             'consents.*' => ['string', Rule::in([...UserPrivacyRightsService::supportedConsents(), 'all'])],
         ];
     }

@@ -333,7 +333,9 @@ class Wcag22AccessibilityContractTest extends TestCase
             $this->assertStringContainsString(":id=\"`club-member-\${member.id}-{$field}`\"", $source);
         }
 
-        foreach (['invoiceForm.title', 'invoiceForm.amount', 'invoiceForm.due_date', 'invoiceForm.description'] as $model) {
+        $this->assertSame(2, substr_count($source, '<ManualMemberInvoice'));
+        $source = $this->source('resources/js/Components/ClubMemberships/ManualMemberInvoice.vue');
+        foreach (['invoiceForm.title', 'invoiceForm.amount', 'invoiceForm.due_date', 'invoiceForm.description', 'invoiceForm.billing_period_start', 'invoiceForm.billing_period_end'] as $model) {
             $this->assertMatchesRegularExpression('/v-model="'.preg_quote($model, '/').'"[^>]*:aria-label=/', $source);
         }
     }
@@ -390,9 +392,30 @@ class Wcag22AccessibilityContractTest extends TestCase
         foreach (['Start der Kampagne bearbeiten', 'Ende der Kampagne bearbeiten', 'Mindestalter der Kampagne bearbeiten', 'Höchstalter der Kampagne bearbeiten'] as $label) {
             $this->assertStringContainsString(":aria-label=\"tAuto('{$label}')\"", $source);
         }
+    }
 
-        foreach (['Standortart', 'Auszahlungsmethode'] as $label) {
-            $this->assertStringContainsString(":aria-label=\"tAuto('{$label}')\"", $source);
+    public function test_payout_controls_have_translated_names_in_the_payout_panel(): void
+    {
+        $page = $this->source('resources/js/Pages/Auth/Dashboard/Commerce/Index.vue');
+        $this->assertStringContainsString('<CommercePayoutsPanel', $page);
+        $panel = $this->source('resources/js/Components/Commerce/CommercePayoutsPanel.vue');
+
+        foreach ([
+            'payoutRequestForm.method' => 'commerce.payout.ui.method',
+            'payoutRequestForm.notes' => 'commerce.payout.ui.note_optional',
+            'payoutForm.tax_status' => 'commerce.payout.ui.tax_status',
+            'payoutForm.account_holder' => 'commerce.ui.account_holder_placeholder',
+            'payoutForm.paypal_email' => 'commerce.payout.ui.paypal_email',
+            'payoutForm.iban' => 'commerce.ui.iban_placeholder',
+            'payoutForm.bic' => 'commerce.ui.bic_placeholder',
+            'payoutForm.tax_number' => 'commerce.payout.ui.tax_number_optional',
+            'payoutForm.country_code' => 'commerce.payout.ui.country_code',
+            'payoutForm.notes' => 'commerce.payout.ui.payout_notes',
+        ] as $model => $key) {
+            $this->assertMatchesRegularExpression(
+                '~<[^>]*v-model="'.preg_quote($model, '~').'"[^>]*:aria-label="'.preg_quote("\$t('{$key}')", '~').'"~',
+                $panel,
+            );
         }
     }
 
@@ -400,7 +423,7 @@ class Wcag22AccessibilityContractTest extends TestCase
     {
         $source = $this->source('resources/js/Pages/Auth/Dashboard/Commerce/Index.vue');
 
-        foreach (['Anbieter oder Verein', 'Produkttyp', 'Steuerklasse', 'Standortart', 'Auszahlungsmethode'] as $label) {
+        foreach (['Anbieter oder Verein', 'Produkttyp', 'Steuerklasse', 'Standortart'] as $label) {
             $this->assertStringContainsString(":aria-label=\"tAuto('{$label}')\"", $source);
         }
 

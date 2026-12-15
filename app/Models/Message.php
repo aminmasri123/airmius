@@ -21,6 +21,20 @@ class Message extends Model
         'scheduled_at' => 'datetime',
     ];
 
+    public function scopeVisibleInChat(Builder $query, int $userId): Builder
+    {
+        return $query->visibleSinceGroupJoin($userId)
+            ->where('messages.status', '!=', 'scheduled')
+            ->where('messages.moderation_status', '!=', 'removed')
+            ->whereDoesntHave('hides', fn ($hides) => $hides->where('user_id', $userId));
+    }
+
+    public function scopeUnreadInChat(Builder $query, int $userId): Builder
+    {
+        return $query->visibleInChat($userId)
+            ->whereHas('receipts', fn ($query) => $query->where('user_id', $userId)->whereNull('read_at'));
+    }
+
     public function scopeVisibleSinceGroupJoin(Builder $query, int $userId): Builder
     {
         return $query->whereExists(function ($membership) use ($userId) {

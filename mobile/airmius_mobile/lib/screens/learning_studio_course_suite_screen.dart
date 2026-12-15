@@ -186,7 +186,11 @@ class _LearningStudioCourseSuiteScreenState
           return RefreshIndicator(
             onRefresh: () async {
               final next = await _load();
-              if (mounted) setState(() => _future = Future.value(next));
+              if (mounted) {
+                setState(() {
+                  _future = Future.value(next);
+                });
+              }
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -621,7 +625,11 @@ class _LearningStudioCourseSuiteScreenState
   }
 
   Widget _settings(Map<String, dynamic> course) {
-    final t = AirmiusScope.of(context).t;
+    final scope = AirmiusScope.of(context);
+    final t = scope.t;
+    final review = _studioReview[scope.language.name] ?? _studioReview['en']!;
+    final status = review[course['quality_status']] ?? review['pending']!;
+    final note = _text(course['quality_note']).trim();
     final checklistData = _map(course['publish_checklist']);
     final checklist = _maps(checklistData['items']);
     final analytics = _map(course['analytics']);
@@ -647,6 +655,17 @@ class _LearningStudioCourseSuiteScreenState
               label: t('studio.revenue'),
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        AirmiusPanel(
+          title: review['title']!,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(status, style: Theme.of(context).textTheme.titleMedium),
+              if (note.isNotEmpty) Text(note),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         AirmiusPanel(
@@ -1881,6 +1900,37 @@ class _GradeSheetState extends State<_GradeSheet> {
   }
 }
 
+const _studioReview = {
+  'de': {
+    'title': 'Qualitätsreview',
+    'pending': 'Ausstehend',
+    'approved': 'Freigegeben',
+    'changes_requested': 'Überarbeitung nötig',
+    'rejected': 'Abgelehnt',
+  },
+  'en': {
+    'title': 'Quality review',
+    'pending': 'Pending',
+    'approved': 'Approved',
+    'changes_requested': 'Changes requested',
+    'rejected': 'Rejected',
+  },
+  'fr': {
+    'title': 'Contrôle qualité',
+    'pending': 'En attente',
+    'approved': 'Approuvé',
+    'changes_requested': 'Révision nécessaire',
+    'rejected': 'Refusé',
+  },
+  'ar': {
+    'title': 'مراجعة الجودة',
+    'pending': 'قيد الانتظار',
+    'approved': 'معتمد',
+    'changes_requested': 'يحتاج إلى مراجعة',
+    'rejected': 'مرفوض',
+  },
+};
+
 class _CouponSheet extends StatefulWidget {
   const _CouponSheet();
 
@@ -1906,6 +1956,19 @@ class _CouponSheetState extends State<_CouponSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
+    final fixed = _type == 'fixed';
+    final rawValue = _value.text.trim();
+    final discount = fixed
+        ? (RegExp(r'^\d{1,5}([.,]\d{1,2})?$').hasMatch(rawValue)
+              ? _euro(rawValue)
+              : null)
+        : int.tryParse(rawValue, radix: 10);
+    final maximum = _maxRedemptions.text.trim();
+    final count = int.tryParse(maximum, radix: 10);
+    final validDiscount =
+        discount != null && discount > 0 && discount <= (fixed ? 1000000 : 100);
+    final validCount =
+        maximum.isEmpty || (count != null && count > 0 && count <= 1000000);
     return _Sheet(
       title: t('studio.addCoupon'),
       child: Column(
@@ -1913,6 +1976,7 @@ class _CouponSheetState extends State<_CouponSheet> {
         children: [
           TextField(
             controller: _code,
+            maxLength: 40,
             textCapitalization: TextCapitalization.characters,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(labelText: t('studio.couponCode')),
@@ -1932,13 +1996,26 @@ class _CouponSheetState extends State<_CouponSheet> {
           ),
           TextField(
             controller: _value,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: t('studio.discountValue')),
+            keyboardType: TextInputType.numberWithOptions(decimal: fixed),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: t('studio.discountValue'),
+              suffixText: fixed ? '€' : '%',
+              errorText: validDiscount
+                  ? null
+                  : fixed
+                  ? '0.01 – 10 000 €'
+                  : '1 – 100 %',
+            ),
           ),
           TextField(
             controller: _maxRedemptions,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: t('studio.maxRedemptions')),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: t('studio.maxRedemptions'),
+              errorText: validCount ? null : '1 – 1 000 000',
+            ),
           ),
           SwitchListTile(
             value: _active,
@@ -1948,15 +2025,14 @@ class _CouponSheetState extends State<_CouponSheet> {
           ),
           const SizedBox(height: 14),
           FilledButton.icon(
-            onPressed: _code.text.trim().isEmpty
+            onPressed:
+                _code.text.trim().isEmpty || !validDiscount || !validCount
                 ? null
                 : () => Navigator.pop(context, {
                     'code': _code.text.trim().toUpperCase(),
                     'discount_type': _type,
-                    'discount_value': _type == 'fixed'
-                        ? _euro(_value.text)
-                        : int.tryParse(_value.text) ?? 10,
-                    'max_redemptions': int.tryParse(_maxRedemptions.text),
+                    'discount_value': discount,
+                    'max_redemptions': count,
                     'is_active': _active,
                   }),
             icon: const Icon(Icons.local_offer_outlined),

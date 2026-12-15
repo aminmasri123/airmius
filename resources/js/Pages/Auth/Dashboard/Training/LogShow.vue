@@ -411,7 +411,7 @@ const comparisonRows = computed(() => {
             </article>
         </section>
 
-        <section class="rounded-2xl border border-border bg-card">
+        <section v-if="log.can_feedback" class="rounded-2xl border border-border bg-card">
             <div class="border-b border-border p-5">
                 <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ tx('training_log.feedback') }}</p>
                 <h2 class="mt-1 text-xl font-semibold text-primary">{{ tx('training_log.feedback_title') }}</h2>

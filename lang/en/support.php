@@ -38,6 +38,7 @@ return [
         'reply_created' => 'Reply sent.',
         'closed' => 'This ticket is closed and can no longer be replied to.',
         'safety_club_required' => 'Select the affected club for a confidential safety report.',
+        'safety_no_reply' => 'An in-app reply is unavailable for this safety report.',
     ],
     'notifications' => [
         'updated_title' => 'Support ticket updated',
@@ -162,6 +163,7 @@ return [
         'sla_met' => 'SLA met',
         'error_generic' => 'The action could not be completed.',
         'error_validation' => 'Please check the highlighted fields.',
+        'character_range' => 'Enter between :min and :max characters.',
     ],
     'tenant' => ['unknown' => 'Unnamed club'],
 ];

@@ -1,3 +1,5 @@
+export { competitionLabel, registrationSummary } from './competitionLabels.js'
+
 export const localDateTime = (value) => {
     if (!value) return ''
     const date = new Date(value)

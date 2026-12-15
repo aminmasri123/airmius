@@ -17,6 +17,33 @@ class SponsorOrganizationWorkspaceTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_workspace_counts_only_campaigns_inside_the_delivery_window(): void
+    {
+        $this->freezeSecond();
+        $this->seed(RolesPermissionsSeeder::class);
+        $owner = User::factory()->create();
+        $owner->assignRole('sponsor');
+        $sponsor = Sponsor::query()->create(['name' => 'Window', 'scope' => 'platform', 'owner_user_id' => $owner->id]);
+        foreach ([
+            ['active', null, now()],
+            ['active', now()->addMinute(), null],
+            ['active', now(), now()->addMinute()],
+            ['paused', null, null],
+            ['active', null, null],
+        ] as $index => [$status, $start, $end]) {
+            AdCampaign::query()->create([
+                'user_id' => $owner->id, 'sponsor_id' => $sponsor->id, 'name' => 'Window '.$index,
+                'status' => $status, 'budget_cents' => 1000, 'starts_at' => $start, 'ends_at' => $end,
+            ]);
+        }
+
+        $payload = app(SponsorWorkspaceService::class)->payload($owner);
+        $this->assertSame(2, $payload['summary']['active_campaigns']);
+        $this->assertSame(['active', 'paused', 'active', 'upcoming', 'ended'],
+            collect($payload['campaigns'])->pluck('display_status')->all());
+        $this->assertSame('active', collect($payload['campaigns'])->last()['status']);
+    }
+
     public function test_approved_application_creates_company_workspace_and_owner_access(): void
     {
         $this->seed(RolesPermissionsSeeder::class);

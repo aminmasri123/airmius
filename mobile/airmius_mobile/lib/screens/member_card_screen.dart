@@ -11,6 +11,15 @@ import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
 import 'member_card_qr_scanner_screen.dart';
 
+@visibleForTesting
+Map<String, dynamic>? selectCardClub(
+  List<Map<String, dynamic>> clubs,
+  int? requestedId,
+) {
+  if (requestedId == null) return clubs.firstOrNull;
+  return clubs.where((club) => '${club['id']}' == '$requestedId').firstOrNull;
+}
+
 class MemberCardScreen extends StatefulWidget {
   const MemberCardScreen({
     super.key,
@@ -27,7 +36,11 @@ class MemberCardScreen extends StatefulWidget {
   State<MemberCardScreen> createState() => _MemberCardScreenState();
 }
 
-class _MemberCardScreenState extends State<MemberCardScreen> {
+class _MemberCardScreenState extends State<MemberCardScreen>
+    with WidgetsBindingObserver {
+  int _revision = 0;
+  bool _suspended = false;
+  int? _requestedClubId;
   List<Map<String, dynamic>> _clubs = const [];
   Map<String, dynamic>? _selectedClub;
   Map<String, dynamic>? _card;
@@ -54,6 +67,8 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
   @override
   void initState() {
     super.initState();
+    _requestedClubId = widget.initialClubId;
+    WidgetsBinding.instance.addObserver(this);
     _cardTicker = Timer.periodic(
       const Duration(seconds: 1),
       (_) => _tickMemberCard(),
@@ -63,39 +78,84 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cardTicker?.cancel();
     _verifyController.dispose();
     _eventController.dispose();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _suspended) {
+      _suspended = false;
+      _loadClubs();
+    } else if (!_suspended &&
+        (state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.paused)) {
+      setState(() {
+        _suspended = true;
+        _revision++;
+        _resetCard();
+        _clubs = const [];
+        _selectedClub = null;
+        _loading = true;
+        _busy = false;
+        _verifying = false;
+      });
+    }
+  }
+
+  bool _current(int revision) => mounted && revision == _revision;
+
+  void _resetCard() {
+    _card = null;
+    _error = null;
+    _verifyMessage = null;
+    _rotationRequestedFor = null;
+    _rotationRetryAfter = null;
+    _verifyController.clear();
+    _eventController.clear();
+  }
+
   Future<void> _loadClubs() async {
+    if (!mounted || _suspended || _busy || _verifying) return;
+    final revision = ++_revision;
     setState(() {
       _loading = true;
-      _error = null;
+      _resetCard();
+      _clubs = const [];
+      _selectedClub = null;
     });
     try {
       final response = await _client.clubs(mine: true);
       final rows = _maps(response['data'])
           .where((club) => club['is_member'] == true || _canVerifyCards(club))
           .toList();
-      if (!mounted) return;
+      if (!_current(revision)) return;
       setState(() {
         _clubs = rows;
-        _selectedClub = rows.cast<Map<String, dynamic>?>().firstWhere(
-          (club) => club?['id'] == widget.initialClubId,
-          orElse: () => rows.isEmpty ? null : rows.first,
-        );
+        _selectedClub = selectCardClub(rows, _requestedClubId);
+        _requestedClubId ??= _int(_selectedClub?['id']);
         _loading = false;
       });
       final verifyToken = widget.initialVerifyToken?.trim();
-      if (verifyToken != null && verifyToken.isNotEmpty) {
+      if (_selectedClub == null) return;
+      final matchesTarget =
+          widget.initialClubId != null &&
+          _int(_selectedClub?['id']) == widget.initialClubId;
+      if (!_initialVerifyConsumed &&
+          matchesTarget &&
+          verifyToken != null &&
+          verifyToken.isNotEmpty) {
         _verifyController.text = verifyToken;
       }
       if (!widget.startScanner && _selectedClub?['is_member'] == true) {
         await _loadCard();
+        if (!_current(revision) || _selectedClub == null) return;
       }
       if (!_initialVerifyConsumed &&
+          matchesTarget &&
           verifyToken != null &&
           verifyToken.isNotEmpty &&
           _canVerifyCards(_selectedClub)) {
@@ -103,29 +163,49 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
         await _verifyCard();
       }
       if (!_initialScannerConsumed &&
+          (widget.initialClubId == null || matchesTarget) &&
           widget.startScanner &&
           _canVerifyCards(_selectedClub)) {
         _initialScannerConsumed = true;
         await _scanCard();
       }
     } on AirmiusApiException catch (error) {
-      if (mounted) {
+      if (_current(revision)) {
         setState(() {
           _error = error.userMessage;
           _loading = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (_current(revision)) {
         setState(() {
-          _error = t('memberCard.invalid');
+          _error = t('common.errorDetails');
           _loading = false;
         });
       }
     }
   }
 
-  Future<void> _loadCard({bool rotate = false}) async {
+  void _handleCardError(AirmiusApiException error) {
+    if (const {401, 403, 404}.contains(error.statusCode)) {
+      _resetCard();
+      _clubs = const [];
+      _selectedClub = null;
+      _initialVerifyConsumed = true;
+      _initialScannerConsumed = true;
+    } else {
+      _rotationRequestedFor = null;
+      _rotationRetryAfter = DateTime.now().add(const Duration(seconds: 15));
+    }
+    _error = error.userMessage;
+    _busy = false;
+  }
+
+  Future<void> _loadCard({
+    bool rotate = false,
+    bool revokePrevious = false,
+  }) async {
+    final revision = _revision;
     final clubId = _int(_selectedClub?['id']);
     if (clubId == null) return;
     setState(() {
@@ -134,9 +214,12 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
     });
     try {
       final response = rotate
-          ? await _client.rotateClubMemberCard(clubId)
+          ? await _client.rotateClubMemberCard(
+              clubId,
+              revokePrevious: revokePrevious,
+            )
           : await _client.clubMemberCard(clubId);
-      if (!mounted) return;
+      if (!_current(revision)) return;
       setState(() {
         _card = _map(response['data']);
         _rotationRequestedFor = null;
@@ -144,16 +227,11 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
         _busy = false;
       });
     } on AirmiusApiException catch (error) {
-      if (mounted) {
-        setState(() {
-          _error = error.userMessage;
-          _rotationRequestedFor = null;
-          _rotationRetryAfter = DateTime.now().add(const Duration(seconds: 15));
-          _busy = false;
-        });
+      if (_current(revision)) {
+        setState(() => _handleCardError(error));
       }
     } catch (_) {
-      if (mounted) {
+      if (_current(revision)) {
         setState(() {
           _error = t('memberCard.invalid');
           _rotationRequestedFor = null;
@@ -194,6 +272,7 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
   }
 
   Future<void> _verifyCard() async {
+    final revision = _revision;
     final clubId = _int(_selectedClub?['id']);
     final token = _verifyController.text.trim();
     if (clubId == null || token.isEmpty || _verifying) return;
@@ -208,7 +287,7 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
           'event_id': int.tryParse(_eventController.text.trim()),
       });
       final data = _map(response['data']);
-      if (!mounted) return;
+      if (!_current(revision)) return;
       final event = _map(data['event']);
       setState(() {
         _verifyMessage = event.isNotEmpty
@@ -218,14 +297,14 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
         _verifyController.clear();
       });
     } on AirmiusApiException catch (error) {
-      if (mounted) {
+      if (_current(revision)) {
         setState(() {
           _verifyMessage = error.userMessage;
           _verifying = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (_current(revision)) {
         setState(() {
           _verifyMessage = t('memberCard.invalid');
           _verifying = false;
@@ -235,6 +314,7 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
   }
 
   Future<void> _editDesign() async {
+    final revision = _revision;
     final clubId = _int(_selectedClub?['id']);
     final card = _card;
     if (clubId == null || card == null || _busy) return;
@@ -242,7 +322,7 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
       context: context,
       builder: (_) => _MemberCardDesignDialog(card: card),
     );
-    if (payload == null || !mounted) return;
+    if (payload == null || !_current(revision)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -252,20 +332,17 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
         clubId,
         payload,
       );
-      if (!mounted) return;
+      if (!_current(revision)) return;
       setState(() {
         _card = _map(response['data']);
         _busy = false;
       });
     } on AirmiusApiException catch (error) {
-      if (mounted) {
-        setState(() {
-          _error = error.userMessage;
-          _busy = false;
-        });
+      if (_current(revision)) {
+        setState(() => _handleCardError(error));
       }
     } catch (_) {
-      if (mounted) {
+      if (_current(revision)) {
         setState(() {
           _error = t('memberCard.invalid');
           _busy = false;
@@ -275,6 +352,7 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
   }
 
   Future<void> _scanCard() async {
+    final revision = _revision;
     final clubId = _int(_selectedClub?['id']);
     if (clubId == null || _verifying) return;
     final token = await Navigator.of(context).push<String>(
@@ -282,7 +360,7 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
         builder: (_) => MemberCardQrScannerScreen(clubId: clubId),
       ),
     );
-    if (!mounted || token == null || token.isEmpty) return;
+    if (!_current(revision) || token == null || token.isEmpty) return;
     _verifyController.text = token;
     await _verifyCard();
   }
@@ -329,7 +407,13 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    if (_clubs.isEmpty)
+                    if (_clubs.isEmpty && _error != null) ...[
+                      _messagePanel(_error!, scheme.error),
+                      TextButton(
+                        onPressed: _loadClubs,
+                        child: Text(t('common.retry')),
+                      ),
+                    ] else if (_clubs.isEmpty)
                       AirmiusPanel(
                         child: Text(
                           t('memberCard.noClubs'),
@@ -361,6 +445,8 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
     child: DropdownButtonFormField<int>(
       initialValue: _int(_selectedClub?['id']),
       isExpanded: true,
+      isDense: false,
+      itemHeight: null,
       decoration: const InputDecoration(),
       items: _clubs
           .map(
@@ -370,17 +456,16 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
             ),
           )
           .toList(),
-      onChanged: _busy
+      onChanged: _busy || _verifying
           ? null
           : (value) async {
-              final club = _clubs.firstWhere(
-                (item) => _int(item['id']) == value,
-                orElse: () => _clubs.first,
-              );
+              if (value == null) return;
+              final club = selectCardClub(_clubs, value);
+              if (club == null) return;
               setState(() {
+                _requestedClubId = value;
                 _selectedClub = club;
-                _card = null;
-                _verifyMessage = null;
+                _resetCard();
               });
               if (club['is_member'] == true) await _loadCard();
             },
@@ -390,6 +475,21 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
   bool _canVerifyCards(Map<String, dynamic>? club) =>
       club?['can_verify_member_cards'] == true ||
       club?['can_manage_members'] == true;
+
+  String _membershipLabel(String group, Object? raw) {
+    final value = (raw ?? '').toString().trim();
+    if (value.isEmpty) return '';
+    final code = switch (value.toLowerCase()) {
+      'removal_pending' => 'removalPending',
+      'removal_objected' => 'removalObjected',
+      'non_member' => 'nonMember',
+      'open' => 'pending',
+      final code => code,
+    };
+    final key = 'membership.$group.$code';
+    final translated = t(key);
+    return translated == key ? value : translated;
+  }
 
   Widget _cardPanel(ColorScheme scheme) {
     final club = _map(_card?['club']);
@@ -402,7 +502,7 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
     final remainingLabel =
         '${remainingSeconds ~/ 60}:${(remainingSeconds % 60).toString().padLeft(2, '0')}';
     final memberNumber = '${member['member_number'] ?? ''}'.trim();
-    final qrData = value;
+    final qrData = remainingSeconds > 0 ? value : '';
     final accent = _color(design['accent_color'], scheme.primary);
     final background = _color(
       design['background_color'],
@@ -413,6 +513,8 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
     final showMemberNumber = design['show_member_number'] != false;
     final style = '${design['style'] ?? 'classic'}';
     final logoUrl = '${club['logo_url'] ?? ''}'.trim();
+    final status = _membershipLabel('status', member['membership_status']);
+    final role = _membershipLabel('role', member['role']);
     return AirmiusPanel(
       padding: EdgeInsets.zero,
       borderColor: accent.withValues(alpha: .55),
@@ -442,54 +544,53 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (showProfilePhoto) ...[
-                      _clubLogo(logoUrl, accent),
-                      const SizedBox(width: 12),
+                if (showProfilePhoto || status.isNotEmpty) ...[
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      if (showProfilePhoto) _clubLogo(logoUrl, accent),
+                      if (status.isNotEmpty)
+                        _cardBadge(status, accent, textColor),
                     ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${member['name'] ?? ''}',
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
-                              height: 1.08,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${club['name'] ?? ''} · ${member['role'] ?? ''}',
-                            style: TextStyle(
-                              color: textColor.withValues(alpha: .75),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (memberNumber.isNotEmpty && showMemberNumber) ...[
-                            const SizedBox(height: 8),
-                            _cardBadge(
-                              '${t('memberCard.memberNumber')}: $memberNumber',
-                              accent,
-                              textColor,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    _cardBadge(
-                      '${member['membership_status'] ?? ''}',
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Text(
+                  '${member['name'] ?? ''}',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                    height: 1.12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    '${club['name'] ?? ''}',
+                    if (role.isNotEmpty) role,
+                  ].join(' · '),
+                  style: TextStyle(
+                    color: textColor.withValues(alpha: .75),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (memberNumber.isNotEmpty && showMemberNumber) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _cardBadge(
+                      '${t('memberCard.memberNumber')}: $memberNumber',
                       accent,
                       textColor,
                     ),
-                  ],
-                ),
+                  ),
+                ],
                 const SizedBox(height: 18),
-                if (style != 'minimal') ...[
+                if (style != 'minimal' && qrData.isNotEmpty) ...[
                   Text(
                     t('memberCard.code'),
                     style: TextStyle(
@@ -581,9 +682,10 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
                   label: t('memberCard.copy'),
                   icon: Icons.copy_outlined,
                   secondary: true,
-                  onPressed: value.isEmpty
+                  onPressed: qrData.isEmpty
                       ? null
                       : () async {
+                          if (_remainingTokenSeconds(token) <= 0) return;
                           await Clipboard.setData(ClipboardData(text: value));
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -597,7 +699,9 @@ class _MemberCardScreenState extends State<MemberCardScreen> {
                       ? t('memberCard.loading')
                       : t('memberCard.rotate'),
                   icon: Icons.refresh_outlined,
-                  onPressed: _busy ? null : () => _loadCard(rotate: true),
+                  onPressed: _busy
+                      ? null
+                      : () => _loadCard(rotate: true, revokePrevious: true),
                 ),
               ],
             ),

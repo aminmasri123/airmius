@@ -26,11 +26,11 @@ watch(() => props.initialOpen, (value) => {
             class="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold text-primary transition hover:bg-muted">
 
             <div class="flex items-center gap-2">
-                <i :class="icon"></i>
+                <i aria-hidden="true" :class="icon"></i>
                 <span>{{ $t(label) }}</span>
             </div>
 
-            <i :class="open ? 'las la-angle-down' : 'las la-angle-right'"></i>
+            <i aria-hidden="true" :class="open ? 'las la-angle-down' : 'las la-angle-right'"></i>
         </button>
 
         <div v-if="open" class="mt-1 space-y-1 ps-5">

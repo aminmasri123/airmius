@@ -369,6 +369,8 @@ const plannedItems = computed(() => props.plans
     .sort((a, b) => new Date(a.scheduled_at || 0) - new Date(b.scheduled_at || 0)))
 
 const selectedPlannedItem = computed(() => plannedItems.value.find((entry) => Number(entry.id) === Number(form.training_plan_item_id)) || null)
+const planTeam = computed(() => selectedPlannedItem.value?.plan?.team)
+const needsTeam = computed(() => form.privacy_scope === 'team' && !planTeam.value && !form.team_id)
 const selectedSportRoute = computed(() => props.sportRoutes.find((entry) => Number(entry.id) === Number(form.sport_route_id)) || null)
 const formatDistance = (meters) => {
     const value = Number(meters || 0)
@@ -504,6 +506,13 @@ const documentationScoreClass = computed(() => {
 
     return 'text-readable-red'
 })
+
+// datetime-local has no offset. Send an instant for drafts and final logs alike.
+const toUtcDateTime = value => {
+    if (!value) return null
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? value : date.toISOString()
+}
 
 const toLocalDateTime = (value) => {
     if (!value) return ''
@@ -801,7 +810,8 @@ const applySelectedPlanItem = () => {
 const applyPrefillFromQuery = () => {
     const params = new URLSearchParams(String(page.url || '').split('?')[1] || '')
     const planItemId = props.prefillPlanItemId || params.get('plan_item_id')
-    if (planItemId) {
+    // Reloading an existing draft must not overwrite edits with the plan template.
+    if (planItemId && Number(planItemId) !== Number(form.training_plan_item_id)) {
         form.training_plan_item_id = planItemId
         applySelectedPlanItem()
     }
@@ -1094,7 +1104,7 @@ const entriesForSubmit = (includeFiles = false) => form.entries.map((entry) => {
 const payloadForSave = () => ({
     draft_log_id: form.draft_log_id,
     user_id: form.user_id,
-    team_id: form.team_id,
+    team_id: planTeam.value ? '' : form.team_id,
     training_plan_item_id: form.training_plan_item_id,
     sport_route_id: form.sport_route_id,
     sport_route_track_id: form.sport_route_track_id,
@@ -1102,7 +1112,7 @@ const payloadForSave = () => ({
     sport_type: form.sport_type,
     training_type: form.training_type,
     status: form.status,
-    performed_at: form.performed_at,
+    performed_at: toUtcDateTime(form.performed_at),
     duration_minutes: form.duration_minutes,
     distance_km: form.distance_km,
     calories: form.calories,
@@ -1146,9 +1156,15 @@ const scheduleAutosave = () => {
 }
 
 const submit = () => {
+    if (needsTeam.value) {
+        currentTrainingStep.value = 1
+        return
+    }
     window.clearTimeout(autosaveTimer)
     form.transform((data) => ({
         ...data,
+        team_id: planTeam.value ? '' : data.team_id,
+        performed_at: toUtcDateTime(data.performed_at),
         entries: usesGymSets.value ? gymEntriesForSubmit(true) : entriesForSubmit(true),
     }))
 
@@ -1470,10 +1486,19 @@ onUnmounted(() => {
                         <select v-model="form.privacy_scope" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary">
                             <option value="trainer">{{ tx('training_workspace.log_create.visibility.trainer') }}</option>
                             <option value="private">{{ tx('training_workspace.log_create.visibility.private') }}</option>
-                            <option value="team">{{ tx('training_workspace.log_create.visibility.team') }}</option>
+                            <option v-if="teams.length || planTeam" value="team">{{ tx('training_workspace.log_create.visibility.team') }}</option>
                         </select>
                     </label>
-                    <label class="flex items-start gap-3 rounded-xl border border-border bg-inputBg/40 p-3 text-sm font-semibold text-primary md:col-span-2">
+                    <label v-if="form.privacy_scope !== 'private' && !planTeam && teams.length" class="block min-w-0 text-sm font-semibold text-primary md:col-span-2">
+                        {{ tx('training_workspace.log_create.visibility.team') }}
+                        <select id="training-log-team" v-model="form.team_id" :required="form.privacy_scope === 'team'" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary">
+                            <option value="">—</option>
+                            <option v-for="team in teams" :key="team.id" :value="team.id">{{ [team.name, team.club_name].filter(Boolean).join(' · ') }}</option>
+                        </select>
+                        <span v-if="form.errors.team_id" role="alert" class="text-readable-red">{{ form.errors.team_id }}</span>
+                    </label>
+                    <p v-else-if="form.privacy_scope !== 'private' && planTeam" class="text-sm text-secondary md:col-span-2">{{ tx('training_workspace.log_create.visibility.team') }} · {{ planTeam.name }}</p>
+                    <label v-if="form.privacy_scope !== 'private' || form.user_id" class="flex items-start gap-3 rounded-xl border border-border bg-inputBg/40 p-3 text-sm font-semibold text-primary md:col-span-2">
                         <input v-model="form.notify_people" type="checkbox" class="mt-1 rounded border-border bg-inputBg" />
                         <span>
                             <span>{{ form.user_id ? tx('training_workspace.log_create.notify.athlete') : tx('training_workspace.log_create.notify.trainer') }}</span>
@@ -1483,7 +1508,7 @@ onUnmounted(() => {
                         </span>
                     </label>
                     <div class="flex justify-end md:col-span-2">
-                        <button type="button" class="inline-flex items-center gap-2 rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary" @click="currentTrainingStep = 2">
+                        <button type="button" :disabled="needsTeam" class="inline-flex items-center gap-2 rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" @click="currentTrainingStep = 2">
                             <span class="sm:hidden">{{ tx('training_workspace.log_create.next') }}</span>
                             <span class="hidden sm:inline">{{ tx('training_workspace.log_create.next_document') }}</span>
                             <i class="las la-arrow-right text-lg sm:hidden"></i>

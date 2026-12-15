@@ -8,7 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
-use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response;
 
 class RecruitingPipelineController extends Controller
 {
@@ -26,7 +26,7 @@ class RecruitingPipelineController extends Controller
         return Inertia::render('Auth/Dashboard/Recruiting/Index', $this->pipeline->payload(
             $request->user(),
             $filters,
-        ));
+        ))->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
     public function update(Request $request, OrganizationJobInterest $interest): RedirectResponse

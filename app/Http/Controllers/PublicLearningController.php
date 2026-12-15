@@ -26,6 +26,7 @@ use App\Services\Learning\LearningParticipationService;
 use App\Services\Learning\LearningProgressService;
 use App\Services\LearningCourseTranslationService;
 use App\Support\AppNotification;
+use App\Support\MinorSafety;
 use App\Support\ProtectedDocumentDownload;
 use App\Support\SupportedLocale;
 use Illuminate\Http\JsonResponse;
@@ -237,8 +238,11 @@ class PublicLearningController extends Controller
 
         $course->load([
             'tutor:id,name,profile_photo_path',
-            'sections.lessons.comments.user:id,name,profile_photo_path',
-            'sections.lessons.comments.replies.user:id,name,profile_photo_path',
+            ...($isTutor || $enrollment ? [
+                ...LearningLesson::readerNotes($request->user()),
+                'sections.lessons.comments.user:id,name,profile_photo_path',
+                'sections.lessons.comments.replies.user:id,name,profile_photo_path',
+            ] : []),
             'sections.lessons.assignments.submissions' => fn ($query) => $request->user()
                 ? $query->where('user_id', $request->user()->id)
                 : $query->whereRaw('1 = 0'),
@@ -291,7 +295,7 @@ class PublicLearningController extends Controller
             'enrollment' => $enrollment ? $this->enrollmentResource($enrollment) : null,
             'canUseLearningRoom' => $canUseLearningRoom,
             'leftEnrollmentId' => $leftEnrollment?->id,
-            'accessRevoked' => $request->user() && LearningEnrollment::where('user_id', $request->user()->id)->where('learning_course_id', $course->id)->whereIn('status', ['cancelled', 'revoked'])->exists(),
+            'accessRevoked' => $request->user() && LearningEnrollment::where('user_id', $request->user()->id)->where('learning_course_id', $course->id)->whereIn('status', LearningEnrollment::BLOCKED_STATUSES)->exists(),
             'myReview' => $myReview,
             'translations' => $this->courseTranslations->variants($course, true)->all(),
             'seo' => [
@@ -312,7 +316,7 @@ class PublicLearningController extends Controller
 
     public function enroll(Request $request, LearningCourse $course)
     {
-        abort_unless($course->status === 'published' && $course->is_public, 404);
+        abort_unless($course->status === 'published' && $course->is_public && (! $course->published_at || $course->published_at->lte(now())), 404);
         abort_if(! $course->is_free, 403, __('learning.errors.paid_course'));
         abort_if((int) $course->user_id === (int) $request->user()->id, 422, __('learning.errors.tutor_self_enroll'));
 
@@ -408,6 +412,31 @@ class PublicLearningController extends Controller
             'watch_seconds' => (int) $progress->watch_seconds,
             'watch_percent' => $this->watchPercent($lesson, $progress),
             'progress_percent' => (int) $enrollment->fresh()->progress_percent,
+        ]);
+    }
+
+    public function courseVideo(Request $request, LearningCourse $course, string $name)
+    {
+        $user = $request->user('sanctum');
+        abort_if($user && ! MinorSafety::hasResolvedGuardianConsent($user), 403);
+        if (! $user || (int) $course->user_id !== (int) $user->id) {
+            abort_unless(LearningCourse::publishedPublic()->whereKey($course->id)->exists(), 404);
+            $enrollment = $user ? LearningEnrollment::query()
+                ->where('learning_course_id', $course->id)->where('user_id', $user->id)
+                ->where('status', 'active')->first() : null;
+            $lessons = $course->lessons()->where('video_url', route('api.v1.learning.courses.video', [$course, $name]))->get();
+            abort_unless($lessons->contains(fn (LearningLesson $lesson) =>
+                ($lesson->is_preview || $enrollment) && ! $this->learningProgress->dripLocked($lesson, $enrollment)
+            ), 403);
+        }
+
+        $path = 'learning/courses/'.$course->id.'/lesson_video/'.$name;
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+
+        return response()->file($disk->path($path), [
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
@@ -522,7 +551,7 @@ class PublicLearningController extends Controller
 
     public function storeReview(Request $request, LearningCourse $course)
     {
-        abort_unless($course->status === 'published' && $course->is_public, 404);
+        abort_unless($course->status === 'published' && $course->is_public && (! $course->published_at || $course->published_at->lte(now())), 404);
         abort_unless($request->user(), 403);
         abort_unless(
             LearningEnrollment::query()->where('learning_course_id', $course->id)->where('user_id', $request->user()->id)->where('status', 'active')->exists(),
@@ -666,6 +695,7 @@ class PublicLearningController extends Controller
 
         return Inertia::render('Auth/Dashboard/Learning/MyCourses', [
             'creatorLabel' => __('creator.title'),
+            'canReviewQuality' => $request->user()->hasVerifiedEmail() && $request->user()->can('subscriptions.manage'),
             'enrollments' => $enrollments,
         ]);
     }
@@ -904,7 +934,7 @@ class PublicLearningController extends Controller
             'quizzes' => $course->quizzes
                 ->map(function ($quiz) use ($canUseLearningRoom, $quizAttempts, $enrollment, $bypassDrip) {
                     $lesson = $quiz->lesson;
-                    $dripLocked = $lesson && ! $lesson->is_preview && ! $bypassDrip && $this->learningProgress->dripLocked($lesson, $enrollment);
+                    $dripLocked = $lesson && ! $bypassDrip && $this->learningProgress->dripLocked($lesson, $enrollment);
 
                     return [
                         'id' => $quiz->id,
@@ -940,7 +970,7 @@ class PublicLearningController extends Controller
 
     private function lessonResource(LearningLesson $lesson, bool $includeContent, array $completedLessonIds = [], bool $includeCommunity = false, ?LearningLessonProgress $progress = null, ?LearningEnrollment $enrollment = null, bool $bypassDrip = false): array
     {
-        $dripLocked = ! $lesson->is_preview && ! $bypassDrip && $this->learningProgress->dripLocked($lesson, $enrollment);
+        $dripLocked = ! $bypassDrip && $this->learningProgress->dripLocked($lesson, $enrollment);
         $availableAt = $this->learningProgress->dripAvailableAt($lesson, $enrollment);
         $resource = [
             'id' => $lesson->id,
@@ -974,6 +1004,7 @@ class PublicLearningController extends Controller
         }
 
         if ($includeCommunity && ! $dripLocked) {
+            $resource['notes'] = $lesson->noteItems();
             $resource['comments'] = $lesson->comments
                 ->whereNull('parent_id')
                 ->sortByDesc('created_at')
@@ -1008,9 +1039,6 @@ class PublicLearningController extends Controller
     private function assignmentResource(LearningAssignment $assignment, bool $includeSubmission = false, ?LearningEnrollment $enrollment = null): array
     {
         $submission = $includeSubmission ? $assignment->submissions->first() : null;
-        $dueAt = $enrollment?->started_at && $assignment->due_after_days !== null
-            ? $enrollment->started_at->copy()->addDays((int) $assignment->due_after_days)
-            : null;
         $locked = ! $includeSubmission || ($enrollment && $assignment->lesson && $this->learningProgress->dripLocked($assignment->lesson, $enrollment));
 
         return [
@@ -1025,7 +1053,7 @@ class PublicLearningController extends Controller
             'grading_mode' => $assignment->grading_mode,
             'pass_percent' => $assignment->pass_percent,
             'due_after_days' => $assignment->due_after_days,
-            'due_at' => optional($dueAt)->toIso8601String(),
+            'due_at' => $assignment->dueAt($enrollment)?->toIso8601String(),
             'is_required' => $assignment->is_required,
             'submission' => $submission ? [
                 'id' => $submission->id,

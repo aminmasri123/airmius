@@ -9,9 +9,9 @@ use Illuminate\Support\Str;
 
 class SportsSeeder extends Seeder
 {
-    public function run(): void
+    public static function catalog(): array
     {
-        $sports = [
+        return [
             ['Fußball', 'Olympisch / weltweit'],
             ['Futsal', 'Weltweit'],
             ['Beach Soccer', 'Weltweit'],
@@ -149,8 +149,11 @@ class SportsSeeder extends Seeder
             ['Savate', 'Weltweit'],
             ['Teqball', 'Weltweit'],
         ];
+    }
 
-        foreach ($sports as $index => [$name, $category]) {
+    public function run(): void
+    {
+        foreach (self::catalog() as $index => [$name, $category]) {
             $sport = Sport::updateOrCreate(
                 ['slug' => Str::slug($name)],
                 [

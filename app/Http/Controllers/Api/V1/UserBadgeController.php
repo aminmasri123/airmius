@@ -50,6 +50,7 @@ class UserBadgeController extends Controller
         return [
             'id' => $award->id,
             'reason' => $award->reason,
+            ...$award->displayLabels(),
             'meta' => $award->meta ?? [],
             'awarded_at' => $award->created_at?->toIso8601String(),
             'badge' => $award->badge ? [

@@ -8,6 +8,8 @@ import '../core/airmius_module_access.dart';
 import '../core/airmius_services_scope.dart';
 import '../widgets/airmius_widgets.dart';
 import '../widgets/admin_access_denied_screen.dart';
+import '../widgets/session_boundary.dart';
+import '../widgets/draft_leave_guard.dart';
 import 'admin_backoffice_screen.dart';
 import 'admin_club_workspace_screen.dart';
 import 'admin_mail_center_screen.dart';
@@ -41,11 +43,19 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
   final Map<String, String> _searchErrors = {};
   static const _searchLimit = 255;
   final _searchControllers = {
-    for (final list in ['users', 'clubs', 'warnings', 'sports'])
+    for (final list in [
+      'users',
+      'clubs',
+      'warnings',
+      'sports',
+      'badges',
+      'gamification',
+    ])
       list: TextEditingController(),
   };
   String _sportsStatus = 'all';
-  String _sportsSearch = '';
+  final _catalogSearch = <String, String>{};
+  final _catalogPages = <String, int>{};
   int _loadSequence = 0;
 
   @override
@@ -471,12 +481,58 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
     _reload();
   }
 
+  Iterable<JsonMap> _catalogPage(String list, List<JsonMap> rows) =>
+      rows.skip(_pageIndex(list, rows.length) * 25).take(25);
+
+  int _pageIndex(String list, int total) =>
+      total == 0 ? 0 : (_catalogPages[list] ?? 0).clamp(0, (total - 1) ~/ 25);
+
+  Widget _catalogNav(String list, int total) {
+    if (total <= 25) return const SizedBox.shrink();
+    final index = _pageIndex(list, total);
+    final labels = MaterialLocalizations.of(context);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        IconButton(
+          key: ValueKey('$list-previous'),
+          tooltip: labels.previousPageTooltip,
+          onPressed: index == 0
+              ? null
+              : () => setState(() => _catalogPages[list] = index - 1),
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Text(
+          labels.pageRowsInfoTitle(
+            index * 25 + 1,
+            ((index + 1) * 25).clamp(1, total),
+            total,
+            false,
+          ),
+        ),
+        IconButton(
+          key: ValueKey('$list-next'),
+          tooltip: labels.nextPageTooltip,
+          onPressed: (index + 1) * 25 >= total
+              ? null
+              : () => setState(() => _catalogPages[list] = index + 1),
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
+    );
+  }
+
   Widget _searchField(String list) {
     final t = AirmiusScope.of(context).t;
+    final local = const {'sports', 'badges', 'gamification'}.contains(list);
     void submit() {
       final value = _searchControllers[list]!.text.trim();
-      if (list == 'sports') {
-        setState(() => _sportsSearch = value.toLowerCase());
+      if (local) {
+        setState(() {
+          _catalogSearch[list] = value.toLowerCase();
+          _catalogPages[list] = 0;
+        });
       } else {
         _filterList(list, 'q', value);
       }
@@ -488,9 +544,9 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
         key: ValueKey('$list-search'),
         controller: _searchControllers[list],
         enabled: !_busy,
-        maxLength: list == 'sports' ? null : _searchLimit,
+        maxLength: local ? null : _searchLimit,
         maxLengthEnforcement: MaxLengthEnforcement.enforced,
-        inputFormatters: list == 'sports'
+        inputFormatters: local
             ? null
             : [
                 // Laravel's max:string counts code points, not grapheme clusters.
@@ -566,7 +622,10 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
             : (value) {
                 if (value == null) return;
                 if (list == 'sports') {
-                  setState(() => _sportsStatus = value);
+                  setState(() {
+                    _sportsStatus = value;
+                    _catalogPages['sports'] = 0;
+                  });
                 } else {
                   _filterList(list, field, value);
                 }
@@ -735,6 +794,12 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
                     club['requested_official_club_number'],
                   ).isNotEmpty)
                     '${t('platformAdmin.requestedNumber')}: ${_platformText(club['requested_official_club_number'])}',
+                  if (_platformText(club['registry_authority']).isNotEmpty)
+                    '${t('clubEditor.registryAuthority')}: ${club['registry_authority']}',
+                  if (_platformText(club['registry_number']).isNotEmpty)
+                    '${t('clubEditor.registryNumber')}: ${club['registry_number']}',
+                  if (_platformText(club['verification_notes']).isNotEmpty)
+                    _platformText(club['verification_notes']),
                   if (_platformMap(club['owner']).isNotEmpty)
                     '${t('platformAdmin.owner')}: ${_platformText(_platformMap(club['owner'])['name'])}',
                 ],
@@ -759,14 +824,17 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
                   OutlinedButton.icon(
                     onPressed: _busy
                         ? null
-                        : () => Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) => AdminClubWorkspaceScreen(
-                                clubId: _platformInt(club['id']),
+                        : () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => AdminClubWorkspaceScreen(
+                                  clubId: _platformInt(club['id']),
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                            if (mounted) _reload();
+                          },
                     icon: const Icon(Icons.settings_outlined),
                     label: const Text('Verein verwalten'),
                   ),
@@ -804,7 +872,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
           .map((key) => _platformText(sport[key]))
           .join(' ')
           .toLowerCase()
-          .contains(_sportsSearch);
+          .contains(_catalogSearch['sports'] ?? '');
     }).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -823,13 +891,14 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
           'active',
           'inactive',
         ]),
+        _catalogNav('sports', sports.length),
         if (sports.isEmpty)
           _PlatformEmpty(
             icon: Icons.sports_outlined,
             text: t('platformAdmin.noSports'),
           )
         else
-          ...sports.map(
+          ..._catalogPage('sports', sports).map(
             (sport) => Padding(
               padding: const EdgeInsets.only(bottom: 11),
               child: _PlatformCard(
@@ -870,7 +939,15 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
 
   Widget _badges(JsonMap data) {
     final t = AirmiusScope.of(context).t;
-    final badges = _platformMaps(data['badges']);
+    final badges = _platformMaps(data['badges'])
+        .where(
+          (row) => ['key', 'name', 'actor_type', 'icon']
+              .map((key) => _platformText(row[key]))
+              .join(' ')
+              .toLowerCase()
+              .contains(_catalogSearch['badges'] ?? ''),
+        )
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -883,13 +960,15 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        _searchField('badges'),
+        _catalogNav('badges', badges.length),
         if (badges.isEmpty)
           _PlatformEmpty(
             icon: Icons.workspace_premium_outlined,
             text: t('platformAdmin.noBadges'),
           )
         else
-          ...badges.map(
+          ..._catalogPage('badges', badges).map(
             (badge) => Padding(
               padding: const EdgeInsets.only(bottom: 11),
               child: _PlatformCard(
@@ -898,6 +977,8 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
                 subtitle: _platformText(badge['description']),
                 status: _platformText(badge['actor_type']),
                 details: [
+                  if (_platformText(badge['icon']).isNotEmpty)
+                    _platformText(badge['icon']),
                   '${t('platformAdmin.key')}: ${_platformText(badge['key'])}',
                   '${t('platformAdmin.trigger')}: ${_platformText(badge['trigger'])}',
                   '${t('platformAdmin.threshold')}: ${_platformInt(badge['threshold'])}',
@@ -969,6 +1050,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
           ...roles.map((role) {
             final permissions = _platformMaps(role['permissions']);
             return Padding(
+              key: ValueKey("role-card-${role['name']}"),
               padding: const EdgeInsets.only(bottom: 11),
               child: _PlatformCard(
                 icon: Icons.admin_panel_settings_outlined,
@@ -983,21 +1065,68 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
                 details: [
                   '${t('platformAdmin.assignedUsers')}: ${_platformInt(role['users_count'])}',
                   '${t('platformAdmin.permissions')}: ${permissions.length}',
-                  if (permissions.isNotEmpty)
-                    permissions
-                        .take(5)
-                        .map((permission) => _platformText(permission['name']))
-                        .join(' · '),
                 ],
                 actions: [
+                  if (permissions.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: Text(t('platformAdmin.permissions')),
+                          content: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _platformText(role['name']),
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                                for (final permission in permissions)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(_platformText(permission['name'])),
+                                        if (_platformText(
+                                          permission['description'],
+                                        ).isNotEmpty)
+                                          Text(
+                                            _platformText(
+                                              permission['description'],
+                                            ),
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          actions: [
+                            CloseButton(
+                              onPressed: () => Navigator.pop(dialogContext),
+                            ),
+                          ],
+                        ),
+                      ),
+                      icon: const Icon(Icons.list_alt_outlined),
+                      label: Text(t('platformAdmin.permissions')),
+                    ),
                   OutlinedButton.icon(
-                    onPressed: _busy
+                    onPressed: _busy || role['can_assign'] == false
                         ? null
                         : () => _manageUserRoles(
                             roleName: _platformText(role['name']),
                           ),
                     icon: const Icon(Icons.person_add_alt),
-                    label: const Text('Nutzer zuweisen / verwalten'),
+                    label: Text(t('platformAdmin.manageAssignments')),
                   ),
                   OutlinedButton.icon(
                     onPressed: _busy || role['can_edit'] != true
@@ -1056,11 +1185,17 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
           for (final list in lists)
             for (final item in _platformMaps(mod[list]))
               (list: list, item: item),
-        ]..sort(
-          (a, b) => _platformText(
+        ]..sort((a, b) {
+          final byDate = _platformText(
             b.item['created_at'],
-          ).compareTo(_platformText(a.item['created_at'])),
-        );
+          ).compareTo(_platformText(a.item['created_at']));
+          if (byDate != 0) return byDate;
+          final byList = a.list.compareTo(b.list);
+          if (byList != 0) return byList;
+          return _platformInt(
+            b.item['id'],
+          ).compareTo(_platformInt(a.item['id']));
+        });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1147,7 +1282,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
               ),
             ],
           ],
-        if (!warningsOnly && lists.length == 1)
+        if (lists.length == 1)
           Text(
             '${t('moderationDesk.matches')} · ${_platformInt(_platformMap(mod['${lists.first}_meta'])['total'])}',
           ),
@@ -1175,9 +1310,15 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
                   _caseLabel(t, entry.item['severity']),
                   '${t('platformAdmin.points')}: ${_platformInt(entry.item['points'])}',
                   _platformText(_platformMap(entry.item['user'])['email']),
+                  if (_platformMap(entry.item['flag'])['id'] != null)
+                    '#${_platformMap(entry.item['flag'])['id']}',
+                  _caseLabel(t, _platformMap(entry.item['flag'])['status']),
                   ..._platformStrings(
                     _platformMap(entry.item['flag'])['categories'],
                   ).map((c) => _caseReason(t, c)),
+                  ..._platformStrings(
+                    _platformMap(entry.item['flag'])['matched_terms'],
+                  ),
                 ].where((v) => v.isNotEmpty).join(' · '),
               ),
             )
@@ -1189,8 +1330,12 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
                 final changed = await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        _ModerationCasePage(item: entry.item, list: entry.list),
+                    builder: (_) => SessionBoundary(
+                      child: _ModerationCasePage(
+                        item: entry.item,
+                        list: entry.list,
+                      ),
+                    ),
                   ),
                 );
                 if (changed == true && mounted) _reload();
@@ -1208,46 +1353,55 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
 
   Widget _gamification(JsonMap data) {
     final t = AirmiusScope.of(context).t;
-    final rules = _platformMaps(data['gamification_rules']);
-    if (rules.isEmpty) {
-      return _PlatformEmpty(
-        icon: Icons.auto_awesome_outlined,
-        text: t('platformAdmin.noGamificationRules'),
-      );
-    }
+    final rules = _platformMaps(data['gamification_rules'])
+        .where(
+          (row) => ['key', 'label', 'actor_type', 'category']
+              .map((key) => _platformText(row[key]))
+              .join(' ')
+              .toLowerCase()
+              .contains(_catalogSearch['gamification'] ?? ''),
+        )
+        .toList();
     return Column(
-      children: rules
-          .map(
-            (rule) => Padding(
-              padding: const EdgeInsets.only(bottom: 11),
-              child: _PlatformCard(
-                icon: rule['is_penalty'] == true
-                    ? Icons.remove_circle_outline
-                    : Icons.add_circle_outline,
-                title: _platformText(rule['label']),
-                subtitle: _platformText(rule['description']),
-                status: rule['is_active'] == true
-                    ? t('platformAdmin.active')
-                    : t('platformAdmin.inactive'),
-                details: [
-                  '${t('platformAdmin.actor')}: ${_platformText(rule['actor_type'])}',
-                  '${t('platformAdmin.category')}: ${_platformText(rule['category'])}',
-                  '${t('platformAdmin.xp')}: ${_platformInt(rule['xp_amount'])}',
-                  '${t('platformAdmin.trust')}: ${_platformInt(rule['trust_delta'])}',
-                  if (rule['daily_limit'] != null)
-                    '${t('platformAdmin.dailyLimit')}: ${_platformInt(rule['daily_limit'])}',
-                ],
-                actions: [
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _editRule(rule),
-                    icon: const Icon(Icons.tune_outlined),
-                    label: Text(t('common.edit')),
-                  ),
-                ],
-              ),
+      children: [
+        _searchField('gamification'),
+        _catalogNav('gamification', rules.length),
+        if (rules.isEmpty)
+          _PlatformEmpty(
+            icon: Icons.auto_awesome_outlined,
+            text: t('platformAdmin.noGamificationRules'),
+          ),
+        ..._catalogPage('gamification', rules).map(
+          (rule) => Padding(
+            padding: const EdgeInsets.only(bottom: 11),
+            child: _PlatformCard(
+              icon: rule['is_penalty'] == true
+                  ? Icons.remove_circle_outline
+                  : Icons.add_circle_outline,
+              title: _platformText(rule['label']),
+              subtitle: _platformText(rule['description']),
+              status: rule['is_active'] == true
+                  ? t('platformAdmin.active')
+                  : t('platformAdmin.inactive'),
+              details: [
+                '${t('platformAdmin.actor')}: ${_platformText(rule['actor_type'])}',
+                '${t('platformAdmin.category')}: ${_platformText(rule['category'])}',
+                '${t('platformAdmin.xp')}: ${_platformInt(rule['xp_amount'])}',
+                '${t('platformAdmin.trust')}: ${_platformInt(rule['trust_delta'])}',
+                if (rule['daily_limit'] != null)
+                  '${t('platformAdmin.dailyLimit')}: ${_platformInt(rule['daily_limit'])}',
+              ],
+              actions: [
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _editRule(rule),
+                  icon: const Icon(Icons.tune_outlined),
+                  label: Text(t('common.edit')),
+                ),
+              ],
             ),
-          )
-          .toList(),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1416,13 +1570,16 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
   }
 
   Future<void> _manageUserRoles({int? userId, String? roleName}) async {
+    final client = _client;
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => RoleAssignmentScreen(
-          client: _client,
-          userId: userId,
-          roleName: roleName,
+        builder: (_) => SessionBoundary(
+          child: RoleAssignmentScreen(
+            client: client,
+            userId: userId,
+            roleName: roleName,
+          ),
         ),
       ),
     );
@@ -1434,43 +1591,49 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
     required List<JsonMap> permissionGroups,
   }) async {
     final t = AirmiusScope.of(context).t;
+    final client = _client;
     final payload = await showDialog<JsonMap>(
       context: context,
-      builder: (_) =>
-          _RoleAdminDialog(role: role, permissionGroups: permissionGroups),
+      barrierDismissible: false,
+      builder: (_) => SessionBoundary(
+        child: _RoleAdminDialog(role: role, permissionGroups: permissionGroups),
+      ),
     );
-    if (payload == null) return;
+    if (!mounted || payload == null || _client.token != client.token) return;
     await _run(
       () => role == null
-          ? _client.adminCreateRole(payload)
-          : _client.adminUpdateRole(_platformInt(role['id']), payload),
+          ? client.adminCreateRole(payload)
+          : client.adminUpdateRole(_platformInt(role['id']), payload),
       success: t('platformAdmin.roleSaved'),
     );
   }
 
   Future<void> _deleteRole(JsonMap role) async {
     final t = AirmiusScope.of(context).t;
+    final client = _client;
     final confirmed = await confirmDanger(
       context,
       t('platformAdmin.deleteRole'),
       t('platformAdmin.deleteRoleBody'),
     );
-    if (!confirmed) return;
+    if (!mounted || !confirmed || _client.token != client.token) return;
     await _run(
-      () => _client.adminDeleteRole(_platformInt(role['id'])),
+      () => client.adminDeleteRole(_platformInt(role['id'])),
       success: t('platformAdmin.roleDeleted'),
     );
   }
 
   Future<void> _createPermission() async {
     final t = AirmiusScope.of(context).t;
+    final client = _client;
     final payload = await showDialog<JsonMap>(
       context: context,
-      builder: (_) => const _PermissionAdminDialog(),
+      barrierDismissible: false,
+      builder: (_) => const SessionBoundary(child: _PermissionAdminDialog()),
     );
-    if (payload == null) return;
+    if (!mounted || payload == null || _client.token != client.token) return;
     await _run(
-      () => _client.adminCreatePermission(payload),
+      () => client.adminCreatePermission(payload),
       success: t('platformAdmin.permissionCreated'),
     );
   }
@@ -1556,7 +1719,19 @@ class _RoleAdminDialogState extends State<_RoleAdminDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DraftLeaveGuard(
+    fields: [_name, _description],
+    options: (_selected.toList()..sort()).join('\n'),
+    child: _dialog(context),
+  );
+
+  Widget _dialog(BuildContext context) {
+    final name = _name.text.trim();
+    final invalid = widget.role == null &&
+        name.isNotEmpty &&
+        !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(name);
+    final tooLong =
+        name.runes.length > 255 || _description.text.trim().runes.length > 255;
     final t = AirmiusScope.of(context).t;
     return AlertDialog(
       title: Text(
@@ -1575,16 +1750,23 @@ class _RoleAdminDialogState extends State<_RoleAdminDialog> {
             children: [
               TextField(
                 controller: _name,
+                maxLength: 255,
+                maxLengthEnforcement: MaxLengthEnforcement.none,
+                onChanged: (_) => setState(() {}),
                 enabled: widget.role == null,
                 autocorrect: false,
                 decoration: InputDecoration(
                   labelText: t('platformAdmin.roleName'),
+                  errorText: invalid ? 'A–Z, a–z, 0–9, _, -' : null,
                   helperText: t('platformAdmin.roleNameHint'),
                 ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _description,
+                maxLength: 255,
+                maxLengthEnforcement: MaxLengthEnforcement.none,
+                onChanged: (_) => setState(() {}),
                 minLines: 2,
                 maxLines: 4,
                 decoration: InputDecoration(
@@ -1618,13 +1800,15 @@ class _RoleAdminDialogState extends State<_RoleAdminDialog> {
                       subtitle: _platformText(permission['description']).isEmpty
                           ? null
                           : Text(_platformText(permission['description'])),
-                      onChanged: (selected) => setState(() {
-                        if (selected == true) {
-                          _selected.add(name);
-                        } else {
-                          _selected.remove(name);
-                        }
-                      }),
+                      onChanged: permission['selectable'] == false
+                          ? null
+                          : (selected) => setState(() {
+                              if (selected == true) {
+                                _selected.add(name);
+                              } else {
+                                _selected.remove(name);
+                              }
+                            }),
                     );
                   }).toList(),
                 ),
@@ -1634,11 +1818,11 @@ class _RoleAdminDialogState extends State<_RoleAdminDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.maybePop(context),
           child: Text(t('common.cancel')),
         ),
         FilledButton(
-          onPressed: () {
+          onPressed: invalid || tooLong ? null : () {
             if (widget.role == null && _name.text.trim().isEmpty) {
               showFormFeedback(context, formMessage(context, 'required'));
               return;
@@ -1675,7 +1859,17 @@ class _PermissionAdminDialogState extends State<_PermissionAdminDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DraftLeaveGuard(
+    fields: [_name, _description],
+    options: const (),
+    child: _dialog(context),
+  );
+
+  Widget _dialog(BuildContext context) {
+    final name = _name.text.trim();
+    final invalid = name.isNotEmpty && !RegExp(r'^[a-z0-9_.-]+$').hasMatch(name);
+    final tooLong =
+        name.runes.length > 255 || _description.text.trim().runes.length > 255;
     final t = AirmiusScope.of(context).t;
     return AlertDialog(
       title: Text(t('platformAdmin.addPermission')),
@@ -1685,15 +1879,22 @@ class _PermissionAdminDialogState extends State<_PermissionAdminDialog> {
           children: [
             TextField(
               controller: _name,
+              maxLength: 255,
+              maxLengthEnforcement: MaxLengthEnforcement.none,
+              onChanged: (_) => setState(() {}),
               autocorrect: false,
               decoration: InputDecoration(
                 labelText: t('platformAdmin.permissionName'),
+                errorText: invalid ? 'a–z, 0–9, _, -, .' : null,
                 helperText: t('platformAdmin.permissionNameHint'),
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _description,
+              maxLength: 255,
+              maxLengthEnforcement: MaxLengthEnforcement.none,
+              onChanged: (_) => setState(() {}),
               minLines: 2,
               maxLines: 4,
               decoration: InputDecoration(
@@ -1705,11 +1906,11 @@ class _PermissionAdminDialogState extends State<_PermissionAdminDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.maybePop(context),
           child: Text(t('common.cancel')),
         ),
         FilledButton(
-          onPressed: () {
+          onPressed: invalid || tooLong ? null : () {
             if (_name.text.trim().isEmpty) {
               showFormFeedback(context, formMessage(context, 'required'));
               return;
@@ -1809,6 +2010,8 @@ class _ModerationDecisionDialogState extends State<_ModerationDecisionDialog> {
               controller: _reason,
               minLines: 3,
               maxLines: 6,
+              maxLength: 2000,
+              maxLengthEnforcement: MaxLengthEnforcement.none,
               decoration: InputDecoration(
                 labelText: t('platformAdmin.decisionReason'),
               ),
@@ -1821,12 +2024,18 @@ class _ModerationDecisionDialogState extends State<_ModerationDecisionDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(t('common.cancel')),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, {
-            'status': _status == 'remove' ? 'actioned' : _status,
-            'remove_content': _status == 'remove',
-            'decision_reason': _reason.text.trim(),
-          }),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _reason,
+          builder: (context, value, child) => FilledButton(
+            onPressed: value.text.trim().runes.length > 2000
+                ? null
+                : () => Navigator.pop(context, {
+                    'status': _status == 'remove' ? 'actioned' : _status,
+                    'remove_content': _status == 'remove',
+                    'decision_reason': value.text.trim(),
+                  }),
+            child: child!,
+          ),
           child: Text(
             t(
               _status == 'remove'
@@ -1903,6 +2112,7 @@ class _AppealDecisionDialogState extends State<_AppealDecisionDialog> {
               controller: _decision,
               minLines: 3,
               maxLines: 6,
+              maxLength: 2000,
               decoration: InputDecoration(
                 labelText: t('platformAdmin.decisionReason'),
                 helperText: t('platformAdmin.appealReasonHint'),
@@ -1916,13 +2126,19 @@ class _AppealDecisionDialogState extends State<_AppealDecisionDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(t('common.cancel')),
         ),
-        FilledButton(
-          onPressed: () {
-            if (_decision.text.trim().length < 10) return;
-            Navigator.pop(context, {
-              'appeal_status': _status,
-              'appeal_decision': _decision.text.trim(),
-            });
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _decision,
+          builder: (context, value, child) {
+            final reason = value.text.trim();
+            return FilledButton(
+              onPressed: reason.runes.length < 10 || reason.runes.length > 2000
+                  ? null
+                  : () => Navigator.pop(context, {
+                      'appeal_status': _status,
+                      'appeal_decision': reason,
+                    }),
+              child: child,
+            );
           },
           child: Text(t('common.save')),
         ),
@@ -1972,7 +2188,13 @@ class _GamificationRuleDialogState extends State<_GamificationRuleDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DraftLeaveGuard(
+    fields: [_label, _description, _xp, _dailyLimit, _trust],
+    options: _active,
+    child: _dialog(context),
+  );
+
+  Widget _dialog(BuildContext context) {
     final t = AirmiusScope.of(context).t;
     return AlertDialog(
       title: Text(t('platformAdmin.editRule')),
@@ -2025,7 +2247,7 @@ class _GamificationRuleDialogState extends State<_GamificationRuleDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.maybePop(context),
           child: Text(t('common.cancel')),
         ),
         FilledButton(
@@ -2034,14 +2256,53 @@ class _GamificationRuleDialogState extends State<_GamificationRuleDialog> {
               showFormFeedback(context, formMessage(context, 'required'));
               return;
             }
+            final xp = int.tryParse(_xp.text, radix: 10);
+            final trust = int.tryParse(_trust.text, radix: 10);
+            final limit = int.tryParse(_dailyLimit.text, radix: 10);
+            final penalty = widget.rule['is_penalty'] == true;
+            if (!_catalogLength(
+                  context,
+                  _label.text,
+                  120,
+                  t('platformAdmin.name'),
+                ) ||
+                !_catalogLength(
+                  context,
+                  _description.text,
+                  1000,
+                  t('platformAdmin.description'),
+                ) ||
+                !_catalogNumber(
+                  context,
+                  xp,
+                  penalty ? -500 : 0,
+                  penalty ? 0 : 500,
+                  t('platformAdmin.xp'),
+                ) ||
+                !_catalogNumber(
+                  context,
+                  trust,
+                  -50,
+                  50,
+                  t('platformAdmin.trust'),
+                ) ||
+                (!penalty &&
+                    _dailyLimit.text.trim().isNotEmpty &&
+                    !_catalogNumber(
+                      context,
+                      limit,
+                      1,
+                      100,
+                      t('platformAdmin.dailyLimit'),
+                    ))) {
+              return;
+            }
             Navigator.pop(context, {
               'label': _label.text.trim(),
               'description': _description.text.trim(),
-              'xp_amount': int.tryParse(_xp.text) ?? 0,
-              'daily_limit': _dailyLimit.text.trim().isEmpty
-                  ? null
-                  : int.tryParse(_dailyLimit.text),
-              'trust_delta': int.tryParse(_trust.text) ?? 0,
+              'xp_amount': xp,
+              'daily_limit': penalty ? null : limit,
+              'trust_delta': trust,
               'is_active': _active,
               'actor_type': _platformText(widget.rule['actor_type']),
             });
@@ -2162,7 +2423,13 @@ class _SportAdminDialogState extends State<_SportAdminDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DraftLeaveGuard(
+    fields: [_name, _slug, _category, _order],
+    options: _active,
+    child: _dialog(context),
+  );
+
+  Widget _dialog(BuildContext context) {
     final t = AirmiusScope.of(context).t;
     return AlertDialog(
       title: Text(
@@ -2211,7 +2478,7 @@ class _SportAdminDialogState extends State<_SportAdminDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.maybePop(context),
           child: Text(t('common.cancel')),
         ),
         FilledButton(
@@ -2220,11 +2487,39 @@ class _SportAdminDialogState extends State<_SportAdminDialog> {
               showFormFeedback(context, formMessage(context, 'required'));
               return;
             }
+            final order = int.tryParse(_order.text, radix: 10);
+            if (!_catalogLength(
+                  context,
+                  _name.text,
+                  120,
+                  t('platformAdmin.name'),
+                ) ||
+                !_catalogLength(
+                  context,
+                  _slug.text,
+                  140,
+                  t('platformAdmin.slug'),
+                ) ||
+                !_catalogLength(
+                  context,
+                  _category.text,
+                  120,
+                  t('platformAdmin.category'),
+                ) ||
+                !_catalogNumber(
+                  context,
+                  order,
+                  0,
+                  65535,
+                  t('platformAdmin.sortOrder'),
+                )) {
+              return;
+            }
             Navigator.pop(context, {
               'name': _name.text.trim(),
               'slug': _slug.text.trim(),
               'category': _category.text.trim(),
-              'sort_order': int.tryParse(_order.text) ?? 0,
+              'sort_order': order,
               'is_active': _active,
             });
           },
@@ -2254,6 +2549,9 @@ class _BadgeAdminDialogState extends State<_BadgeAdminDialog> {
   late final _description = TextEditingController(
     text: _platformText(widget.badge?['description']),
   );
+  late final _icon = TextEditingController(
+    text: _platformText(widget.badge?['icon']),
+  );
   late final _threshold = TextEditingController(
     text: '${_platformInt(widget.badge?['threshold'])}',
   );
@@ -2274,14 +2572,27 @@ class _BadgeAdminDialogState extends State<_BadgeAdminDialog> {
     _key.dispose();
     _name.dispose();
     _description.dispose();
+    _icon.dispose();
     _threshold.dispose();
     _reason.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DraftLeaveGuard(
+    fields: [_name, _key, _icon, _description, _reason, _threshold],
+    options: (_actor, _trigger),
+    child: _dialog(context),
+  );
+
+  Widget _dialog(BuildContext context) {
     final t = AirmiusScope.of(context).t;
+    final iconLabel = switch (AirmiusScope.of(context).language) {
+      AirmiusLanguage.de => 'Symbolklasse',
+      AirmiusLanguage.fr => 'Classe d’icône',
+      AirmiusLanguage.ar => 'فئة الأيقونة',
+      _ => 'Icon class',
+    };
     return AlertDialog(
       title: Text(
         t(
@@ -2308,6 +2619,15 @@ class _BadgeAdminDialogState extends State<_BadgeAdminDialog> {
               controller: _description,
               decoration: InputDecoration(
                 labelText: t('platformAdmin.description'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _icon,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                labelText: iconLabel,
+                hintText: 'las la-medal',
               ),
             ),
             const SizedBox(height: 10),
@@ -2361,7 +2681,7 @@ class _BadgeAdminDialogState extends State<_BadgeAdminDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.maybePop(context),
           child: Text(t('common.cancel')),
         ),
         FilledButton(
@@ -2370,13 +2690,56 @@ class _BadgeAdminDialogState extends State<_BadgeAdminDialog> {
               showFormFeedback(context, formMessage(context, 'required'));
               return;
             }
+            final threshold = int.tryParse(_threshold.text, radix: 10);
+            if (!_catalogLength(
+                  context,
+                  _name.text,
+                  120,
+                  t('platformAdmin.name'),
+                ) ||
+                !_catalogLength(
+                  context,
+                  _description.text,
+                  1000,
+                  t('platformAdmin.description'),
+                ) ||
+                !_catalogNumber(
+                  context,
+                  threshold,
+                  0,
+                  1000000,
+                  t('platformAdmin.threshold'),
+                )) {
+              return;
+            }
+            final keyPattern = RegExp(r'^[a-z0-9][a-z0-9_-]{0,119}$');
+            for (final entry in {
+              t('platformAdmin.key'): _key.text,
+              if (_trigger == 'reason')
+                t('platformAdmin.reasonKey'): _reason.text,
+            }.entries) {
+              if (!keyPattern.hasMatch(entry.value.trim())) {
+                showFormFeedback(
+                  context,
+                  '${entry.key} · a–z, 0–9, _, - · 1–120',
+                );
+                return;
+              }
+            }
+            if (!RegExp(
+              r'^[a-zA-Z0-9\s_-]{0,80}$',
+            ).hasMatch(_icon.text.trim())) {
+              showFormFeedback(context, '$iconLabel · las la-medal · 0–80');
+              return;
+            }
             Navigator.pop(context, {
+              'icon': _icon.text.trim(),
               'key': _key.text.trim(),
               'name': _name.text.trim(),
               'description': _description.text.trim(),
               'actor_type': _actor,
               'trigger': _trigger,
-              'threshold': int.tryParse(_threshold.text) ?? 0,
+              'threshold': threshold,
               if (_trigger == 'reason') 'meta': {'reason': _reason.text.trim()},
             });
           },
@@ -2385,6 +2748,25 @@ class _BadgeAdminDialogState extends State<_BadgeAdminDialog> {
       ],
     );
   }
+}
+
+bool _catalogNumber(
+  BuildContext context,
+  int? value,
+  int min,
+  int max,
+  String field,
+) {
+  if (value != null && value >= min && value <= max) return true;
+  showFormFeedback(context, '$field · $min … $max');
+  return false;
+}
+
+bool _catalogLength(BuildContext context, String input, int max, String field) {
+  final length = input.trim().runes.length;
+  if (length <= max) return true;
+  showFormFeedback(context, '$field · $length / $max');
+  return false;
 }
 
 class _PlatformCard extends StatelessWidget {

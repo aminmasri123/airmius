@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\Conversation;
+use App\Support\ChatBroadcastAudience;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -23,15 +24,14 @@ class ChatConversationUpdated implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        $channels = [
-            new PrivateChannel('chat.conversation.'.$this->conversation->id),
-        ];
+        $ids = ChatBroadcastAudience::memberIds($this->conversation->id);
+        // Invitees and removed members need to refresh their own inbox too.
+        $ids = array_merge($ids, $this->userIds);
 
-        foreach (array_unique(array_filter($this->userIds)) as $userId) {
-            $channels[] = new PrivateChannel('chat.user.'.$userId);
-        }
-
-        return $channels;
+        return array_map(
+            static fn ($id) => new PrivateChannel('chat.user.'.$id),
+            array_values(array_unique(array_filter($ids))),
+        );
     }
 
     public function broadcastAs(): string
@@ -41,9 +41,7 @@ class ChatConversationUpdated implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
-        return [
-            'conversation_id' => $this->conversation->id,
-            'action' => $this->action,
-        ];
+        // No conversation metadata for recipients outside the active chat.
+        return [];
     }
 }

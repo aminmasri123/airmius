@@ -11,7 +11,8 @@ const _copy = {
   'de': {
     'designTab': 'Design & Druck',
     'designHeadline': 'Design und Druck anfragen',
-    'designBody': 'Flyer, Visitenkarten, Kleidung und digitale Gestaltung: Beschreibe dein Projekt für ein passendes Angebot.',
+    'designBody':
+        'Flyer, Visitenkarten, Kleidung und digitale Gestaltung: Beschreibe dein Projekt für ein passendes Angebot.',
     'designRequest': 'Design- oder Druckauftrag erstellen',
     'agencyRequest': 'Agenturauftrag erstellen',
     'requestType': 'Welche Art von Auftrag ist es?',
@@ -55,6 +56,25 @@ const _copy = {
     'contact.email': 'E-Mail',
     'contact.phone': 'Telefon',
     'draft': 'Entwurf',
+    'recoveredFiles':
+        'Dateien aus dem letzten Versuch sind bereits gespeichert. Prüfe sie im Entwurf und entferne bei Bedarf einzelne Dateien.',
+    'draftChanged':
+        'Die Dateien im Entwurf haben sich geändert. Prüfe sie vor dem Absenden erneut.',
+    'moreFiles': 'Auch Dateien aus älteren Einträgen werden freigegeben.',
+    'draftFiles': 'Dateien im Entwurf',
+    'privateDraft':
+        'Der Entwurf ist privat. Die zuständige Verwaltung sieht das Projekt und alle gespeicherten Dateien erst nach dem Absenden.',
+    'pendingFiles':
+        'Die Auswahl ist noch nicht gespeichert. Speichere die Dateien oder entferne sie aus der Auswahl, bevor du die Anfrage absendest.',
+    'submitConfirm':
+        'Die zuständige Verwaltung erhält Zugriff auf das Projekt und alle gespeicherten Dateien. Danach kannst du diese Dateien nicht mehr entfernen. Jetzt absenden?',
+    'removeFile': 'Datei entfernen',
+    'removeConfirm': 'Diese Datei aus dem Entwurf entfernen?',
+    'unselect': 'Auswahl aufheben',
+    'saveFiles': 'Dateien privat speichern',
+    'projectLimit': 'Insgesamt bis zu 100 MB pro Projekt.',
+    'emptyDraft': 'Noch keine Dateien im Entwurf gespeichert.',
+    'savedFiles': 'Im Entwurf gespeicherte Dateien',
     'saveDraft': 'Als Entwurf speichern',
     'edit': 'Anfrage bearbeiten',
     'submit': 'Anfrage absenden',
@@ -68,6 +88,8 @@ const _copy = {
     'fileLimits': 'Maximal 5 Dateien, jeweils bis 10 MB.',
     'edited': 'Anfrage bearbeitet',
     'saveError': 'Speichern fehlgeschlagen. Bitte erneut versuchen.',
+    'downloadError':
+        'Datei konnte nicht gespeichert werden. Aktualisiere das Projekt und versuche es erneut.',
     'editLocked':
         'Die Anfrage ist für Änderungen gesperrt. Rückfragen sind über die Kommentare möglich, solange das Projekt offen ist.',
     'project': 'Website-Projekt',
@@ -101,7 +123,8 @@ const _copy = {
   'en': {
     'designTab': 'Design & print',
     'designHeadline': 'Request design or print',
-    'designBody': 'Flyers, business cards, clothing and digital designs: describe your project for a tailored quote.',
+    'designBody':
+        'Flyers, business cards, clothing and digital designs: describe your project for a tailored quote.',
     'designRequest': 'Create design or print request',
     'agencyRequest': 'Create agency request',
     'requestType': 'What kind of request is this?',
@@ -145,6 +168,25 @@ const _copy = {
     'contact.email': 'Email',
     'contact.phone': 'Phone',
     'draft': 'Draft',
+    'recoveredFiles':
+        'Files from your last attempt were already saved. Check them in the draft and remove any you no longer want.',
+    'draftChanged':
+        'The draft files have changed. Check them again before submitting.',
+    'moreFiles': 'Files in older entries will also be shared.',
+    'draftFiles': 'Draft files',
+    'privateDraft':
+        'This draft is private. The assigned administrators can see the project and all saved files once you submit it.',
+    'pendingFiles':
+        'Your selection is not saved yet. Save the files or remove them from the selection before submitting.',
+    'submitConfirm':
+        'The assigned administrators will have access to the project and every saved file. You will no longer be able to remove these files. Submit now?',
+    'removeFile': 'Remove file',
+    'removeConfirm': 'Remove this file from the draft?',
+    'unselect': 'Deselect file',
+    'saveFiles': 'Save files privately',
+    'projectLimit': 'Up to 100 MB per project in total.',
+    'emptyDraft': 'No files saved in this draft yet.',
+    'savedFiles': 'Files saved in the draft',
     'saveDraft': 'Save as draft',
     'edit': 'Edit request',
     'submit': 'Submit request',
@@ -157,6 +199,8 @@ const _copy = {
     'fileLimits': 'Up to 5 files, each up to 10 MB.',
     'edited': 'Request edited',
     'saveError': 'Saving failed. Please try again.',
+    'downloadError':
+        'Could not save the file. Refresh the project and try again.',
     'editLocked':
         'Editing is locked. You can use comments while the project is open.',
     'project': 'Website project',
@@ -187,6 +231,26 @@ const _copy = {
   },
   'fr': {
     'draft': 'Brouillon',
+    'recoveredFiles':
+        'Des fichiers du dernier essai sont déjà enregistrés. Vérifiez-les dans le brouillon et retirez ceux qui ne sont plus nécessaires.',
+    'draftChanged':
+        'Les fichiers du brouillon ont changé. Vérifiez-les à nouveau avant l’envoi.',
+    'moreFiles':
+        'Les fichiers des entrées précédentes seront également partagés.',
+    'draftFiles': 'Fichiers du brouillon',
+    'privateDraft':
+        'Ce brouillon est privé. Les responsables de la plateforme verront le projet et tous les fichiers enregistrés après l’envoi.',
+    'pendingFiles':
+        'La sélection n’est pas encore enregistrée. Enregistrez les fichiers ou retirez-les de la sélection avant l’envoi.',
+    'submitConfirm':
+        'Les responsables de la plateforme auront accès au projet et à tous les fichiers enregistrés. Vous ne pourrez plus retirer ces fichiers. Envoyer la demande ?',
+    'removeFile': 'Retirer le fichier',
+    'removeConfirm': 'Retirer ce fichier du brouillon ?',
+    'unselect': 'Désélectionner le fichier',
+    'saveFiles': 'Enregistrer les fichiers en privé',
+    'projectLimit': '100 Mo maximum par projet au total.',
+    'emptyDraft': 'Aucun fichier enregistré dans ce brouillon.',
+    'savedFiles': 'Fichiers enregistrés dans le brouillon',
     'saveDraft': 'Enregistrer comme brouillon',
     'edit': 'Modifier la demande',
     'submit': 'Envoyer la demande',
@@ -199,6 +263,8 @@ const _copy = {
     'fileLimits': '5 fichiers maximum, jusqu’à 10 Mo chacun.',
     'edited': 'Demande modifiée',
     'saveError': 'Échec de l’enregistrement. Réessayez.',
+    'downloadError':
+        'Impossible d’enregistrer le fichier. Actualisez le projet et réessayez.',
     'editLocked':
         'La modification est verrouillée. Les commentaires restent disponibles tant que le projet est ouvert.',
     'project': 'Projet web',
@@ -230,6 +296,24 @@ const _copy = {
   },
   'ar': {
     'draft': 'مسودة',
+    'recoveredFiles':
+        'حُفظت ملفات من المحاولة الأخيرة بالفعل. راجعها في المسودة وأزل ما لم تعد تريده.',
+    'draftChanged': 'تغيّرت ملفات المسودة. راجعها مجددًا قبل الإرسال.',
+    'moreFiles': 'ستتم مشاركة الملفات في الإدخالات السابقة أيضًا.',
+    'draftFiles': 'ملفات المسودة',
+    'privateDraft':
+        'المسودة خاصة. لن تتمكن الإدارة المختصة من رؤية المشروع وجميع الملفات المحفوظة إلا بعد إرسال الطلب.',
+    'pendingFiles':
+        'لم يتم حفظ الملفات المحددة بعد. احفظها أو أزلها من التحديد قبل إرسال الطلب.',
+    'submitConfirm':
+        'ستتمكن الإدارة المختصة من الاطلاع على المشروع وجميع الملفات المحفوظة. لن تتمكن من إزالة هذه الملفات بعد الإرسال. هل تريد إرسال الطلب الآن؟',
+    'removeFile': 'إزالة الملف',
+    'removeConfirm': 'هل تريد إزالة هذا الملف من المسودة؟',
+    'unselect': 'إلغاء تحديد الملف',
+    'saveFiles': 'حفظ الملفات بشكل خاص',
+    'projectLimit': 'الحد الإجمالي لكل مشروع 100 ميغابايت.',
+    'emptyDraft': 'لا توجد ملفات محفوظة في المسودة حتى الآن.',
+    'savedFiles': 'الملفات المحفوظة في المسودة',
     'saveDraft': 'حفظ كمسودة',
     'edit': 'تعديل الطلب',
     'submit': 'إرسال الطلب',
@@ -242,6 +326,7 @@ const _copy = {
     'fileLimits': 'حتى 5 ملفات، بحد أقصى 10 ميغابايت لكل ملف.',
     'edited': 'تم تعديل الطلب',
     'saveError': 'فشل الحفظ. يرجى المحاولة مجدداً.',
+    'downloadError': 'تعذّر حفظ الملف. حدّث المشروع وحاول مرة أخرى.',
     'editLocked': 'التعديل مقفل. يمكنك التعليق ما دام المشروع مفتوحاً.',
     'project': 'مشروع الموقع',
     'title': 'اسم المشروع',

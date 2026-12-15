@@ -4,6 +4,14 @@ import { Head, Link, useForm } from '@inertiajs/vue3'
 defineOptions({ layout: AppLayout })
 const props = defineProps({ product: Object, warehouses: Array, shipments: Array })
 const shipping = useForm({ item: null, shipping_status: 'shipped', shipping_carrier: '', tracking_number: '', tracking_url: '' })
+const editShipment = item => {
+    shipping.clearErrors()
+    shipping.item = item.id
+    shipping.shipping_status = item.shipping_status === 'open' || !item.shipping_status ? 'shipped' : item.shipping_status
+    shipping.shipping_carrier = item.shipping_carrier || ''
+    shipping.tracking_number = item.tracking_number || ''
+    shipping.tracking_url = item.tracking_url || ''
+}
 const ship = (item) => shipping.patch(route('auth.commerce.my-products.shipments', { product: props.product.id, item, ...(props.product.is_club_shop_product ? { club_id: props.product.club_id, club_shop: 1 } : {}) }), { onSuccess: () => shipping.reset() })
 const countries = (value) => value.split(/[\s,;]+/).map(x => x.trim().toUpperCase()).filter(Boolean)
 const rowFrom = (row = {}) => ({
@@ -72,9 +80,9 @@ const save = () => form.transform(data => ({
                 <p>Bestellung #{{ item.commerce_order_id }} · {{ item.quantity }} × {{ item.title }} · {{ item.shipping_status }}</p>
                 <p>{{ item.recipient }} · {{ Object.values(item.shipping_address || {}).filter(Boolean).join(', ') }}</p>
                 <p v-if="item.tracking_number">{{ item.shipping_carrier }} · {{ item.tracking_number }}</p>
-                <button type="button" class="text-readable-accent" @click="shipping.item = item.id; shipping.shipping_carrier = item.shipping_carrier || ''; shipping.tracking_number = item.tracking_number || ''; shipping.tracking_url = item.tracking_url || ''">Versand bearbeiten</button>
+                <button type="button" class="text-readable-accent" :disabled="shipping.processing" @click="editShipment(item)">Versand bearbeiten</button>
                 <form v-if="shipping.item === item.id" class="mt-3 grid gap-3" @submit.prevent="ship(item.id)">
-                    <label>Status<select v-model="shipping.shipping_status" class="block bg-inputBg"><option value="prepared">Vorbereitet</option><option value="shipped">Versendet</option><option value="delivered">Zugestellt</option></select></label>
+                    <label>Status<select v-model="shipping.shipping_status" class="block bg-inputBg"><option value="prepared" :disabled="['shipped', 'delivered'].includes(item.shipping_status)">Vorbereitet</option><option value="shipped" :disabled="item.shipping_status === 'delivered'">Versendet</option><option value="delivered">Zugestellt</option></select></label>
                     <label>Paketdienst<input v-model="shipping.shipping_carrier" required class="block w-full bg-inputBg"></label>
                     <label>Trackingnummer<input v-model="shipping.tracking_number" class="block w-full bg-inputBg"></label>
                     <label>Tracking-Link (optional)<input v-model="shipping.tracking_url" type="url" class="block w-full bg-inputBg"></label>

@@ -45,7 +45,7 @@ class ClubYearPeriodController extends Controller
                 ->firstOrFail();
         }
 
-        return response()->json(['data' => $reports->report($club, $data['type'], $period)]);
+        return response()->json(['data' => $reports->report($club, $data['type'], $period, $user)]);
     }
 
     public function index(Request $request, Club $club)
@@ -149,6 +149,10 @@ class ClubYearPeriodController extends Controller
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
         ]);
+
+        if ($period && $data['type'] !== $period->type && $period->isInUse()) {
+            throw ValidationException::withMessages(['type' => __('validation.year_period_type_in_use')]);
+        }
 
         $overlaps = $club->yearPeriods()
             ->where('type', $data['type'])

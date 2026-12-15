@@ -67,7 +67,9 @@ export const saveBrowserCookieConsent = (preferences = {}) => {
     }
 
     const serialized = JSON.stringify(consent)
-    window.localStorage.setItem(COOKIE_CONSENT_STORAGE_KEY, serialized)
+    try {
+        window.localStorage.setItem(COOKIE_CONSENT_STORAGE_KEY, serialized)
+    } catch { /* Continue with the existing consent cookie below. */ }
 
     const secure = window.location.protocol === 'https:' ? '; Secure' : ''
     document.cookie = `${COOKIE_CONSENT_COOKIE_NAME}=${encodeURIComponent(serialized)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`

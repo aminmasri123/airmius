@@ -9,6 +9,7 @@ use App\Models\ClubSurveyOption;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\ClubPermissions;
+use App\Support\Performance\ResourceReadCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -24,19 +25,22 @@ class ClubSurveyController extends Controller
         $surveys = ClubSurvey::query()
             ->where('club_id', $club->id)
             ->with([
-                'options',
+                'club',
+                'team.club',
+                'options' => fn ($query) => $query->withCount('votes'),
                 'team:id,name,club_id,club_department_id',
                 'votes' => fn ($query) => $query->where('user_id', $user->id),
             ])
             ->withCount('votes')
             ->orderByDesc('id')
-            ->get()
-            ->filter(fn (ClubSurvey $survey) => $this->canManageSurvey($survey, $user) || $this->visibleTo($request, $survey))
-            ->values();
+            ->get();
 
-        return response()->json([
-            'data' => $surveys->map(fn (ClubSurvey $survey) => $this->payload($survey, $user)),
-        ]);
+        return ResourceReadCache::render($request, fn () => response()->json([
+            'data' => $surveys
+                ->filter(fn (ClubSurvey $survey) => $this->canManageSurvey($survey, $user) || $this->visibleTo($user, $survey))
+                ->map(fn (ClubSurvey $survey) => $this->payload($survey, $user))
+                ->values(),
+        ]));
     }
 
     public function store(Request $request, Club $club)
@@ -47,6 +51,7 @@ class ClubSurveyController extends Controller
 
         $survey = DB::transaction(function () use ($request, $club, $data, $teamId) {
             $survey = ClubSurvey::create([
+                'status' => 'open',
                 'club_id' => $club->id,
                 'user_id' => $request->user()->id,
                 'question' => trim($data['question']),
@@ -71,16 +76,16 @@ class ClubSurveyController extends Controller
     {
         $this->ensureSurveyClub($club, $survey);
         $this->authorizeSurvey($request, $survey, ClubPermissions::SURVEYS_EDIT);
-        abort_unless($survey->status === 'open', 409);
-        if ($survey->votes()->exists()) {
-            throw ValidationException::withMessages(['survey' => __('organization.survey.has_votes')]);
-        }
 
         $data = $this->validateSurvey($request, $club);
         $teamId = $this->resolveTeamId($data);
         $this->authorizeTarget($request, $club, $teamId, ClubPermissions::SURVEYS_EDIT);
 
-        DB::transaction(function () use ($survey, $data, $teamId): void {
+        DB::transaction(function () use ($request, $club, $survey, $data, $teamId): void {
+            $survey = $this->lockSurvey($club, $survey);
+            $this->authorizeSurvey($request, $survey, ClubPermissions::SURVEYS_EDIT);
+            abort_unless($survey->isOpen(), 409);
+            $this->ensureNoVotes($survey);
             $survey->update([
                 'question' => trim($data['question']),
                 'description' => filled($data['description'] ?? null) ? trim($data['description']) : null,
@@ -106,30 +111,33 @@ class ClubSurveyController extends Controller
     {
         $this->ensureSurveyClub($club, $survey);
         $this->authorizeSurveyAccess($request, $club);
-        abort_unless($this->canVote($request, $survey), 403, __('organization.survey.not_available'));
+        $vote = DB::transaction(function () use ($request, $club, $survey) {
+            $survey = $this->lockSurvey($club, $survey);
+            abort_unless($this->visibleTo($request->user(), $survey), 403, __('organization.survey.not_available'));
 
-        if (! $survey->isOpen()) {
-            throw ValidationException::withMessages(['survey' => __('organization.survey.already_closed')]);
-        }
+            if (! $survey->isOpen()) {
+                throw ValidationException::withMessages(['survey' => __('organization.survey.already_closed')]);
+            }
 
-        $data = $request->validate([
-            'option_id' => ['required', 'integer', 'exists:club_survey_options,id'],
-        ]);
-        $option = ClubSurveyOption::query()
-            ->whereKey($data['option_id'])
-            ->where('club_survey_id', $survey->id)
-            ->firstOrFail();
-        $vote = $survey->votes()->updateOrCreate(
-            ['user_id' => $request->user()->id],
-            ['club_survey_option_id' => $option->id],
-        );
+            $data = $request->validate([
+                'option_id' => ['required', 'integer', 'exists:club_survey_options,id'],
+            ]);
+            $option = ClubSurveyOption::query()
+                ->whereKey($data['option_id'])
+                ->where('club_survey_id', $survey->id)
+                ->firstOrFail();
+            return $survey->votes()->updateOrCreate(
+                ['user_id' => $request->user()->id],
+                ['club_survey_option_id' => $option->id],
+            );
+        });
 
         return response()->json([
             'message' => __('organization.survey.vote_saved'),
             'data' => [
                 'vote_id' => $vote->id,
                 'survey_id' => $survey->id,
-                'option_id' => $option->id,
+                'option_id' => $vote->club_survey_option_id,
             ],
         ]);
     }
@@ -137,28 +145,45 @@ class ClubSurveyController extends Controller
     public function close(Request $request, Club $club, ClubSurvey $survey)
     {
         $this->ensureSurveyClub($club, $survey);
-        $this->authorizeSurvey($request, $survey, ClubPermissions::SURVEYS_CLOSE);
-        $survey->update(['status' => 'closed']);
+        DB::transaction(function () use ($request, $club, $survey): void {
+            $survey = $this->lockSurvey($club, $survey);
+            $this->authorizeSurvey($request, $survey, ClubPermissions::SURVEYS_CLOSE);
+            $survey->update(['status' => 'closed']);
+        });
 
         return response()->json([
             'message' => __('organization.survey.closed'),
-            'data' => ['id' => $survey->id, 'status' => $survey->status],
+            'data' => ['id' => $survey->id, 'status' => 'closed'],
         ]);
     }
 
     public function destroy(Request $request, Club $club, ClubSurvey $survey)
     {
         $this->ensureSurveyClub($club, $survey);
-        $this->authorizeSurvey($request, $survey, ClubPermissions::SURVEYS_DELETE);
-        if ($survey->votes()->exists()) {
-            throw ValidationException::withMessages(['survey' => __('organization.survey.has_votes')]);
-        }
-        $survey->delete();
+        DB::transaction(function () use ($request, $club, $survey): void {
+            $survey = $this->lockSurvey($club, $survey);
+            $this->authorizeSurvey($request, $survey, ClubPermissions::SURVEYS_DELETE);
+            $this->ensureNoVotes($survey);
+            $survey->delete();
+        });
 
         return response()->json([
             'message' => __('organization.survey.deleted'),
             'data' => ['deleted' => true],
         ]);
+    }
+
+    // Re-check the current audience, deadline and votes under the same lock as the write.
+    private function lockSurvey(Club $club, ClubSurvey $survey): ClubSurvey
+    {
+        return ClubSurvey::query()->where('club_id', $club->id)->lockForUpdate()->findOrFail($survey->id);
+    }
+
+    private function ensureNoVotes(ClubSurvey $survey): void
+    {
+        if ($survey->votes()->exists()) {
+            throw ValidationException::withMessages(['survey' => __('organization.survey.has_votes')]);
+        }
     }
 
     private function validateSurvey(Request $request, Club $club): array
@@ -171,7 +196,7 @@ class ClubSurveyController extends Controller
             'quorum' => ['nullable', 'integer', 'min:1', 'max:100'],
             'closes_at' => ['nullable', 'date', 'after:now'],
             'options' => ['required', 'array', 'min:2', 'max:6'],
-            'options.*' => ['required', 'string', 'max:255'],
+            'options.*' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
         ]);
     }
 
@@ -209,44 +234,33 @@ class ClubSurveyController extends Controller
         abort_unless($isMember, 403, __('organization.survey.members_only'));
     }
 
-    private function canVote(Request $request, ClubSurvey $survey): bool
+    private function eligibleVoters(ClubSurvey $survey)
     {
-        if ($this->canManageSurvey($survey, $request->user())) {
-            return true;
+        $members = $survey->club->users()->where(fn ($query) =>
+            $query->whereNull('club_user.membership_status')->orWhere('club_user.membership_status', 'active'));
+        if ($survey->audience_type === 'team') {
+            $members->whereHas('teams', fn ($query) => $query
+                ->where('teams.club_id', $survey->club_id)->whereKey($survey->team_id));
         }
 
-        return $this->visibleTo($request, $survey);
+        return $members;
     }
 
-    private function visibleTo(Request $request, ClubSurvey $survey): bool
+    private function visibleTo(User $user, ClubSurvey $survey): bool
     {
-        if ($survey->audience_type === 'all_members') {
-            return true;
-        }
-
-        return $survey->team_id !== null && $survey->team()
-            ->whereHas('users', fn ($query) => $query->where('users.id', $request->user()->id))
-            ->exists();
-    }
-
-    private function eligibleVoterCount(ClubSurvey $survey): int
-    {
-        if ($survey->audience_type === 'team' && $survey->team_id) {
-            return $survey->team->users()->count();
-        }
-
-        return $survey->club->users()
-            ->where(function ($query) {
-                $query->whereNull('club_user.membership_status')
-                    ->orWhereNotIn('club_user.membership_status', ['former', 'paused', 'pending']);
-            })
-            ->count();
+        return ResourceReadCache::remember(
+            "survey-member:{$survey->club_id}:{$survey->audience_type}:{$survey->team_id}:{$user->id}",
+            fn () => $this->eligibleVoters($survey)->whereKey($user->id)->exists(),
+        );
     }
 
     private function payload(ClubSurvey $survey, User $user): array
     {
         $totalVotes = (int) ($survey->votes_count ?? $survey->votes()->count());
-        $eligible = $this->eligibleVoterCount($survey);
+        $eligible = ResourceReadCache::remember(
+            "survey-count:{$survey->club_id}:{$survey->audience_type}:{$survey->team_id}",
+            fn () => $this->eligibleVoters($survey)->count(),
+        );
         $quorumReached = $survey->quorum === null
             ? true
             : ($eligible > 0 && $totalVotes >= (int) ceil($eligible * $survey->quorum / 100));
@@ -266,7 +280,8 @@ class ClubSurveyController extends Controller
             'quorum' => $survey->quorum,
             'eligible_voters' => $eligible,
             'quorum_reached' => $quorumReached,
-            'closes_at' => $survey->closes_at?->toDateTimeString(),
+            'closes_at' => $survey->closes_at?->toJSON(),
+            'can_vote' => $survey->isOpen() && $this->visibleTo($user, $survey),
             'my_option_id' => $survey->votes->first()?->club_survey_option_id,
             'votes' => $totalVotes,
             'can_manage' => $canEdit || $canClose || $canDelete,
@@ -277,7 +292,7 @@ class ClubSurveyController extends Controller
                 'id' => $option->id,
                 'label' => $option->label,
                 'sort_order' => (int) $option->sort_order,
-                'votes' => $option->votes()->count(),
+                'votes' => (int) ($option->votes_count ?? $option->votes()->count()),
             ])->values()->all(),
         ];
     }

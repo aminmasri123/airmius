@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
+import '../core/airmius_auth_state.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../models/club_summary.dart';
 import '../navigation/airmius_module_destination.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/saved_view_chip.dart';
+import '../widgets/search_session_route.dart';
 import 'clubs_screen.dart';
 import 'club_membership_management_screen.dart';
 import 'file_preview_screen.dart';
@@ -20,30 +23,64 @@ import 'team_detail_screen.dart';
 import 'training_event_detail_screen.dart';
 import 'user_profile_detail_screen.dart';
 
-class GlobalSearchScreen extends StatefulWidget {
+class GlobalSearchScreen extends StatelessWidget {
   const GlobalSearchScreen({super.key, this.clubsAndTeamsOnly = false});
 
   final bool clubsAndTeamsOnly;
 
   @override
-  State<GlobalSearchScreen> createState() => _GlobalSearchScreenState();
+  Widget build(BuildContext context) {
+    final auth = AirmiusServicesScope.of(context).authState;
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) {
+        final session = auth.session;
+        if (session == null && auth.phase != AirmiusAuthPhase.booting) {
+          return const SizedBox.shrink();
+        }
+        return _SessionSearch(
+          key: ValueKey((session ?? auth, clubsAndTeamsOnly)),
+          clubsAndTeamsOnly: clubsAndTeamsOnly,
+          isCurrent: () => identical(auth.session, session),
+        );
+      },
+    );
+  }
 }
 
-class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
+class _SessionSearch extends StatefulWidget {
+  const _SessionSearch({
+    required super.key,
+    required this.clubsAndTeamsOnly,
+    required this.isCurrent,
+  });
+  final bool clubsAndTeamsOnly;
+  final bool Function() isCurrent;
+  @override
+  State<_SessionSearch> createState() => _GlobalSearchScreenState();
+}
+
+class _GlobalSearchScreenState extends State<_SessionSearch> {
+  bool get _active => mounted && widget.isCurrent();
   final TextEditingController _queryController = TextEditingController();
   String _query = '';
   String _filter = 'all';
-  Future<List<AirmiusSearchResult>>? _resultsFuture;
+  static const _empty = AsyncSnapshot<List<AirmiusSearchResult>>.withData(
+    ConnectionState.done,
+    [],
+  );
+  var _results = _empty;
   Timer? _searchDebounce;
   int _searchSequence = 0;
   bool _savedViewsLoaded = false;
   bool _savedViewsLoading = false;
+  bool _savingView = false;
+  String? _savedViewsError;
   List<AirmiusSavedView> _savedViews = const [];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _resultsFuture ??= Future.value(const <AirmiusSearchResult>[]);
     if (!_savedViewsLoaded && !widget.clubsAndTeamsOnly) {
       _savedViewsLoaded = true;
       _loadSavedViews();
@@ -51,60 +88,59 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   }
 
   Future<void> _loadSavedViews() async {
-    setState(() => _savedViewsLoading = true);
+    if (!_active) return;
+    setState(() {
+      _savedViewsLoading = true;
+      _savedViewsError = null;
+    });
     try {
       final views = await AirmiusServicesScope.of(
         context,
       ).repositories.search.savedViews();
-      if (mounted) setState(() => _savedViews = views);
+      if (_active) setState(() => _savedViews = views);
     } on AirmiusApiException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.userMessage)));
-      }
+      if (_active) setState(() => _savedViewsError = error.userMessage);
     } finally {
-      if (mounted) setState(() => _savedViewsLoading = false);
+      if (_active) setState(() => _savedViewsLoading = false);
     }
   }
 
-  Future<List<AirmiusSearchResult>> _loadResults(String query) async {
-    final trimmed = query.trim();
-    if (trimmed.length < 2) return const <AirmiusSearchResult>[];
-
-    final sequence = ++_searchSequence;
-    final services = AirmiusServicesScope.of(context);
-    final page = await services.repositories.search.search(query: trimmed);
-
-    return sequence == _searchSequence
-        ? page.items
-        : const <AirmiusSearchResult>[];
-  }
-
   void _setQuery(String value) {
+    if (!_active) return;
+    _searchSequence++;
     _searchDebounce?.cancel();
     setState(() {
       _query = value;
-      _resultsFuture = Future.value(const <AirmiusSearchResult>[]);
+      _results = _empty;
     });
 
     if (value.trim().length < 2) return;
 
-    _searchDebounce = Timer(const Duration(milliseconds: 320), () {
-      if (!mounted) return;
-      final resultsFuture = _loadResults(value);
-      setState(() {
-        _resultsFuture = resultsFuture;
-      });
-    });
+    _searchDebounce = Timer(const Duration(milliseconds: 320), _reload);
   }
 
-  void _reload() {
+  Future<void> _reload() async {
+    if (!_active) return;
     _searchDebounce?.cancel();
-    final resultsFuture = _loadResults(_query);
-    setState(() {
-      _resultsFuture = resultsFuture;
-    });
+    final trimmed = _query.trim();
+    if (trimmed.length < 2) return;
+    final sequence = ++_searchSequence;
+    final repository = AirmiusServicesScope.of(context).repositories.search;
+    setState(() => _results = const AsyncSnapshot.waiting());
+    // An offline failure can arrive before the next build. Observe it now.
+    try {
+      final page = await repository.search(query: trimmed);
+      if (!_active || sequence != _searchSequence) return;
+      setState(
+        () =>
+            _results = AsyncSnapshot.withData(ConnectionState.done, page.items),
+      );
+    } catch (error) {
+      if (!_active || sequence != _searchSequence) return;
+      setState(
+        () => _results = AsyncSnapshot.withError(ConnectionState.done, error),
+      );
+    }
   }
 
   @override
@@ -128,67 +164,77 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   }
 
   Future<void> _saveCurrentView() async {
+    if (!_active || _savingView) return;
     final scope = AirmiusScope.of(context);
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(scope.t('search.savedViews.save')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 80,
-          decoration: InputDecoration(
-            labelText: scope.t('search.savedViews.name'),
-          ),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(scope.t('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              controller.text.trim(),
+    var draft = '';
+    final name = await pushSearchRoute(
+      context,
+      DialogRoute<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(scope.t('search.savedViews.save')),
+          content: TextField(
+            onChanged: (value) => draft = value,
+            autofocus: true,
+            maxLength: 80,
+            decoration: InputDecoration(
+              labelText: scope.t('search.savedViews.name'),
             ),
-            child: Text(scope.t('common.save')),
+            onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(scope.t('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, draft.trim()),
+              child: Text(scope.t('common.save')),
+            ),
+          ],
+        ),
       ),
     );
-    controller.dispose();
-    if (name == null || name.isEmpty || !mounted) return;
+    if (name == null || name.isEmpty || !mounted || !widget.isCurrent()) return;
 
+    setState(() => _savingView = true);
     try {
-      final view = await AirmiusServicesScope.of(
-        context,
-      ).repositories.search.createSavedView(
-        name: name,
-        configuration: {
-          'query': _query.trim(),
-          'types': _filter == 'all'
-              ? <String>[]
-              : <String>[_filter == 'person' ? 'user' : _filter],
-        },
-      );
-      if (mounted) setState(() => _savedViews = [view, ..._savedViews]);
+      final view = await AirmiusServicesScope.of(context).repositories.search
+          .createSavedView(
+            name: name,
+            configuration: {
+              'query': _query.trim(),
+              'types': _filter == 'all'
+                  ? <String>[]
+                  : <String>[_filter == 'person' ? 'user' : _filter],
+            },
+          );
+      if (_active) setState(() => _savedViews = [view, ..._savedViews]);
     } on AirmiusApiException catch (error) {
-      if (mounted) {
+      if (mounted && widget.isCurrent()) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.userMessage)));
       }
+    } finally {
+      if (_active) setState(() => _savingView = false);
     }
   }
 
   Future<void> _deleteSavedView(AirmiusSavedView view) async {
+    if (!_active) return;
+    final services = AirmiusServicesScope.of(context);
+    if (services.isOffline) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AirmiusScope.of(context).t('common.errorDetails')),
+        ),
+      );
+      return;
+    }
     try {
-      await AirmiusServicesScope.of(
-        context,
-      ).repositories.search.deleteSavedView(view.id);
-      if (mounted) {
+      await services.repositories.search.deleteSavedView(view.id);
+      if (_active) {
         setState(
           () => _savedViews = _savedViews
               .where((candidate) => candidate.id != view.id)
@@ -196,7 +242,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
         );
       }
     } on AirmiusApiException catch (error) {
-      if (mounted) {
+      if (mounted && widget.isCurrent()) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.userMessage)));
@@ -222,7 +268,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 scope.t('search.ops'),
                 style: TextStyle(fontWeight: FontWeight.w900),
               ),
-              onPressed: () => Navigator.of(context).push(
+              onPressed: () => _push(
                 MaterialPageRoute(
                   builder: (_) => const SearchOperationsScreen(),
                 ),
@@ -299,26 +345,42 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             ),
             const SizedBox(height: 14),
             if (!widget.clubsAndTeamsOnly) ...[
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      scope.t('search.savedViews.title'),
-                      style: TextStyle(
-                        color: airmiusTextColor(context),
-                        fontWeight: FontWeight.w900,
-                      ),
+                  Text(
+                    scope.t('search.savedViews.title'),
+                    style: TextStyle(
+                      color: airmiusTextColor(context),
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: _saveCurrentView,
+                    onPressed:
+                        _savedViewsLoading ||
+                            _savingView ||
+                            _savedViewsError != null
+                        ? null
+                        : _saveCurrentView,
                     icon: const Icon(Icons.bookmark_add_outlined),
                     label: Text(scope.t('search.savedViews.save')),
                   ),
                 ],
               ),
-              if (_savedViewsLoading)
+              if (_savedViewsLoading || _savingView)
                 const LinearProgressIndicator()
+              else if (_savedViewsError != null)
+                Column(
+                  children: [
+                    Semantics(liveRegion: true, child: Text(_savedViewsError!)),
+                    TextButton.icon(
+                      onPressed: _loadSavedViews,
+                      icon: const Icon(Icons.refresh_outlined),
+                      label: Text(scope.t('search.retry')),
+                    ),
+                  ],
+                )
               else if (_savedViews.isEmpty)
                 Text(
                   scope.t('search.savedViews.empty'),
@@ -330,10 +392,17 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                   runSpacing: 8,
                   children: _savedViews
                       .map(
-                        (view) => InputChip(
-                          avatar: const Icon(Icons.star, size: 16),
-                          label: Text(view.name),
+                        (view) => SavedViewChip(
+                          view: view,
                           onPressed: () => _applySavedView(view),
+                          onRenamed: (changed) => setState(() {
+                            _savedViews = _savedViews
+                                .map(
+                                  (item) =>
+                                      item.id == changed.id ? changed : item,
+                                )
+                                .toList();
+                          }),
                           onDeleted: () => _deleteSavedView(view),
                         ),
                       )
@@ -341,9 +410,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 ),
               const SizedBox(height: 14),
             ],
-            FutureBuilder<List<AirmiusSearchResult>>(
-              future: _resultsFuture,
-              builder: (context, snapshot) {
+            Builder(
+              builder: (context) {
+                final snapshot = _results;
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return AirmiusPanel(
                     child: Padding(
@@ -516,11 +585,28 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     );
   }
 
+  Future<void> _push(MaterialPageRoute<void> route) async {
+    if (!_active || ModalRoute.of(context)?.isCurrent != true) return;
+    // Access can change while a club, file or other detail is open. Do not
+    // resurface the previous list when returning offline or after revocation.
+    _searchDebounce?.cancel();
+    _searchSequence++;
+    setState(() {
+      _results = _empty;
+    });
+    await pushSearchRoute(context, route);
+    if (mounted &&
+        widget.isCurrent() &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      _reload();
+    }
+  }
+
   Future<void> _openResult(AirmiusSearchResult item) async {
+    if (!_active || ModalRoute.of(context)?.isCurrent != true) return;
     final club = item.club;
     if (club != null) {
-      Navigator.push(
-        context,
+      await _push(
         MaterialPageRoute(
           builder: (_) => ClubProfileScreen(
             club: ClubSummary.fromAirmiusClub(club),
@@ -541,21 +627,22 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       );
       if (destination == null) return;
 
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => destination),
-      );
+      await _push(MaterialPageRoute(builder: (_) => destination));
       return;
     }
 
     if (type == 'event') {
+      final sequence = _searchSequence;
+      bool current() =>
+          _active &&
+          sequence == _searchSequence &&
+          ModalRoute.of(context)?.isCurrent == true;
       try {
         final event = await AirmiusServicesScope.of(
           context,
         ).repositories.events.event(item.id);
-        if (!mounted) return;
-        await Navigator.push(
-          context,
+        if (!current() || event.id != item.id) return;
+        await _push(
           MaterialPageRoute(
             builder: (_) => TrainingEventDetailScreen(
               event: event,
@@ -564,7 +651,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           ),
         );
       } on AirmiusApiException catch (error) {
-        if (!mounted) return;
+        if (!mounted || !current()) return;
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.userMessage)));
@@ -573,8 +660,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     }
 
     if (type == 'course') {
-      await Navigator.push(
-        context,
+      await _push(
         MaterialPageRoute(
           builder: (_) =>
               LessonDetailScreen(courseId: item.id, initialTitle: item.title),
@@ -584,8 +670,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     }
 
     if (type == 'product') {
-      await Navigator.push(
-        context,
+      await _push(
         MaterialPageRoute(
           builder: (_) => MarketplaceScreen(
             initialQuery: item.title,
@@ -599,8 +684,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
 
     if (type == 'file') {
       final fileUrl = item.payload['file_url']?.toString();
-      await Navigator.push(
-        context,
+      await _push(
         MaterialPageRoute(
           builder: (_) => FilePreviewScreen(
             title: item.title,
@@ -623,11 +707,11 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
         _ => null,
       };
       if (clubId == null) return;
-      await Navigator.push(
-        context,
+      await _push(
         MaterialPageRoute(
           builder: (_) => ClubMembershipManagementScreen(
             initialClubId: clubId,
+            initialInvoiceId: item.id,
             initialSection: 'payments',
           ),
         ),
@@ -638,8 +722,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     if (type == 'team') {
       final team = item.team;
       final teamId = team?.id == 0 ? item.id : team?.id;
-      Navigator.push(
-        context,
+      await _push(
         MaterialPageRoute(
           builder: (_) => TeamDetailScreen(
             title: team?.name ?? item.title,
@@ -653,8 +736,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     }
 
     final scope = AirmiusScope.of(context);
-    Navigator.push(
-      context,
+    await _push(
       MaterialPageRoute(
         builder: (_) => UserProfileDetailScreen(
           userId: item.id,

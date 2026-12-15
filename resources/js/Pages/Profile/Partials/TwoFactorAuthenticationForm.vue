@@ -1,4 +1,5 @@
 <script setup>
+import { normalizeSecurityCode } from '@/services/securityCode.js'
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3'
@@ -47,13 +48,13 @@ const sendCode = async () => {
 }
 const perform = async () => {
     if (busy.value) return
-    if (method.value === 'email' && (!challenge.value || !/^\d{6}$/.test(emailCode.value.trim()))) {
+    if (method.value === 'email' && (!challenge.value || !/^\d{6}$/.test(normalizeSecurityCode(emailCode.value.trim())))) {
         dialogError.value = 'Bitte fordere einen E-Mail-Code an und gib die sechs Ziffern ein.'
         return
     }
     busy.value = true
     dialogError.value = ''
-    const credentials = method.value === 'email' ? { challenge_token: challenge.value, email_code: emailCode.value.trim() } : { current_password: password.value }
+    const credentials = method.value === 'email' ? { challenge_token: challenge.value, email_code: normalizeSecurityCode(emailCode.value.trim()) } : { current_password: password.value }
     try {
         const response = action.value === 'disable'
             ? await axios.delete(route('security.two-factor.disable'), { data: credentials })
@@ -71,7 +72,7 @@ const confirmSetup = async () => {
     busy.value = true
     error.value = ''
     try {
-        apply((await axios.post(route('security.two-factor.confirm'), { code: authenticatorCode.value })).data.data)
+        apply((await axios.post(route('security.two-factor.confirm'), { code: normalizeSecurityCode(authenticatorCode.value) })).data.data)
         authenticatorCode.value = ''
         router.reload({ only: ['auth'], preserveScroll: true, preserveState: true })
     } catch (e) { error.value = messageFor(e) }
@@ -95,7 +96,7 @@ const confirmSetup = async () => {
                     <div v-if="qrCode" class="inline-block bg-white p-3" v-html="qrCode" />
                     <p class="break-all font-mono">{{ setupKey }}</p>
                     <form class="flex flex-wrap gap-3" @submit.prevent="confirmSetup">
-                        <input v-model="authenticatorCode" aria-label="Code aus der Authenticator-App" autocomplete="one-time-code" inputmode="numeric" maxlength="6" class="rounded-lg border border-border bg-inputBg px-3 py-2" placeholder="Authenticator-Code" :disabled="busy" />
+                        <input v-model="authenticatorCode" aria-label="Code aus der Authenticator-App" autocomplete="one-time-code" dir="ltr" inputmode="numeric" maxlength="6" class="rounded-lg border border-border bg-inputBg px-3 py-2" placeholder="Authenticator-Code" :disabled="busy" />
                         <button :disabled="busy" class="rounded-lg bg-buttonPrimary px-4 py-2 text-buttonTextPrimary">Einrichtung bestätigen</button>
                     </form>
                 </div>
@@ -119,7 +120,7 @@ const confirmSetup = async () => {
                     <template v-if="method === 'email'">
                         <button type="button" :disabled="busy" class="rounded-lg border border-border px-3 py-2" @click="sendCode">{{ challenge ? 'Neuen Code senden' : 'Code per E-Mail senden' }}</button>
                         <p v-if="challenge" role="status" class="text-sm">Code an deine bestätigte E-Mail-Adresse gesendet. Er gilt 10 Minuten und nur für diese Änderung. Ein neuer Code ersetzt den vorherigen.</p>
-                        <input v-if="challenge" v-model="emailCode" :disabled="busy" aria-label="E-Mail-Code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="E-Mail-Code" class="block w-full rounded-lg border border-border bg-inputBg px-3 py-2" />
+                        <input v-if="challenge" v-model="emailCode" :disabled="busy" aria-label="E-Mail-Code" autocomplete="one-time-code" dir="ltr" inputmode="numeric" maxlength="6" placeholder="E-Mail-Code" class="block w-full rounded-lg border border-border bg-inputBg px-3 py-2" />
                     </template>
                     <template v-else>
                         <input v-model="password" :disabled="busy" type="password" autocomplete="current-password" aria-label="Airmius-Passwort" placeholder="Airmius-Passwort" class="block w-full rounded-lg border border-border bg-inputBg px-3 py-2" />

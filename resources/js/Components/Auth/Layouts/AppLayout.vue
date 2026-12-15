@@ -6,7 +6,7 @@ import AppMobileBottomNav from '@/Components/Auth/Layouts/AppMobileBottomNav.vue
 import AppMobileSearchOverlay from '@/Components/Auth/Layouts/AppMobileSearchOverlay.vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import UserCard from '@/Components/Auth/UserCard.vue'
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, provide, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAirmiusShellNavigation } from '@/composables/useAirmiusShellNavigation'
 import { createPartialReloader } from '@/services/partialReload'
@@ -129,11 +129,46 @@ const searchLoading = ref(false)
 const searchError = ref('')
 const currentStatus = ref(page.props.auth?.user?.status || 'online')
 const sidebarOpen = ref(false)
+const sidebarButton = ref(null)
+const topbar = ref(null)
+const compactNavigation = ref(false)
+let navigationObserver
+let desktopMenu
+// Media queries use the browser's initial font size. Follow the actual root
+// size too, so increasing text alone cannot leave the content behind the rail.
+function fitNavigation() {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    compactNavigation.value = rem > 16 && window.innerWidth < 48 * rem
+    if (!compactNavigation.value && desktopMenu?.matches) sidebarOpen.value = false
+}
+
+watch(sidebarOpen, (open) => {
+    if (!open && !searchOpen.value && (!desktopMenu?.matches || compactNavigation.value)) {
+        sidebarButton.value?.focus({ preventScroll: true })
+    }
+}, { flush: 'post' })
 const isRtl = computed(() => page.props.direction === 'rtl')
-const notificationsMarkedReadLocally = ref(false)
 const markingAllNotificationsRead = ref(false)
-const realtimeNotifications = ref([])
 const notificationRealtimeReady = ref(false)
+const notificationSuspended = ref(typeof navigator !== 'undefined' && navigator.onLine === false)
+const notificationActor = computed(() => page.props.auth?.user?.id)
+const searchActorHeaders = computed(() => ({ 'X-Airmius-Search-Actor': String(notificationActor.value) }))
+const inNotificationCenter = computed(() => page.component === 'Auth/Dashboard/Notifications/Index')
+const notificationActorMatches = computed(() => Boolean(notificationActor.value)
+    && page.props.notificationCenter?.actor_id === notificationActor.value
+    && (!inNotificationCenter.value || page.props.notifications?.actor_id === notificationActor.value))
+const notificationsAvailable = computed(() => !notificationSuspended.value && notificationActorMatches.value)
+let notificationGeneration = 0
+let lastNotificationRefresh = Date.now()
+let boundRealtimeUser = null
+let stopNotificationNavigation = null
+let resumeTimer = null
+const captureNotificationContext = () => {
+    const generation = notificationGeneration
+    const url = page.url
+    return () => generation === notificationGeneration && notificationsAvailable.value && url === page.url
+}
+provide('notificationView', { notificationsAvailable, captureNotificationContext, markingAllNotificationsRead })
 const feedbackMessages = ref([])
 
 let notificationInterval = null
@@ -145,6 +180,7 @@ let statusChannel = null
 let markOfflineOnUnload = null
 let searchTimeout = null
 let searchController = null
+let searchSessionChannel = null
 let feedbackId = 0
 const feedbackTimers = new Map()
 let stopInertiaSuccess = null
@@ -154,19 +190,27 @@ let stopInertiaException = null
 const recentFeedback = new Map()
 const shownFlashIds = new Set()
 const notificationReloader = createPartialReloader({
+    page,
     only: () => [
         'notificationCenter',
         'unreadChatsCount',
         'friendCenter',
-        ...(page.component === 'Auth/Dashboard/Notifications/Index' ? ['notifications'] : []),
+        ...(inNotificationCenter.value ? ['notifications'] : []),
     ],
-    onSuccess: (responsePage) => {
-        const serverIds = new Set(
-            (responsePage.props.notificationCenter?.latest || []).map((notification) => Number(notification.id)),
-        )
-
-        realtimeNotifications.value = realtimeNotifications.value
-            .filter((notification) => !serverIds.has(Number(notification.id)))
+    onSuccess: () => {
+        lastNotificationRefresh = Date.now()
+        if (!notificationActorMatches.value) {
+            closeNotifications()
+            closeSearch()
+            // A different tab can have replaced the cookie. Only a full visit
+            // may replace the account and all its props together.
+            const reportedActor = page.props.notificationCenter?.actor_id
+            if (inNotificationCenter.value && reportedActor && reportedActor !== notificationActor.value && navigator.onLine) {
+                window.location.reload()
+            }
+            return
+        }
+        notificationSuspended.value = false
     },
 })
 const eventReloader = createPartialReloader({
@@ -174,37 +218,9 @@ const eventReloader = createPartialReloader({
     minInterval: 1200,
 })
 
-const serverUnreadCount = computed(() => page.props.notificationCenter?.unread_count || 0)
-const pendingRealtimeNotifications = computed(() => {
-    const serverIds = new Set(
-        (page.props.notificationCenter?.latest || []).map((notification) => Number(notification.id)),
-    )
-
-    return realtimeNotifications.value
-        .filter((notification) => !serverIds.has(Number(notification.id)))
-})
-const pendingRealtimeUnreadCount = computed(() => pendingRealtimeNotifications.value
-    .filter((notification) => !notification.read)
-    .length)
-const unreadCount = computed(() => notificationsMarkedReadLocally.value
-    ? 0
-    : serverUnreadCount.value + pendingRealtimeUnreadCount.value)
+const unreadCount = computed(() => notificationsAvailable.value ? page.props.notificationCenter.unread_count : 0)
 const unreadChatsCount = computed(() => page.props.unreadChatsCount || 0)
-const latestNotifications = computed(() => {
-    const notifications = [
-        ...pendingRealtimeNotifications.value,
-        ...(page.props.notificationCenter?.latest || []),
-    ].slice(0, 5)
-
-    if (!notificationsMarkedReadLocally.value) {
-        return notifications
-    }
-
-    return notifications.map((notification) => ({
-        ...notification,
-        read: true,
-    }))
-})
+const latestNotifications = computed(() => notificationsAvailable.value ? page.props.notificationCenter.latest : [])
 
 const statusOptions = [
     { value: 'online', label: 'status.online' },
@@ -267,10 +283,9 @@ const closeNotifications = () => {
 const markAllNotificationsAsRead = () => {
     if (!unreadCount.value || markingAllNotificationsRead.value) return
 
-    notificationsMarkedReadLocally.value = true
     markingAllNotificationsRead.value = true
-
-    router.post(route('auth.notifications.read-all'), {}, {
+    const isCurrent = captureNotificationContext()
+    router.post(route('auth.notifications.read-all'), { actor_id: notificationActor.value }, {
         preserveScroll: true,
         preserveState: true,
         only: [
@@ -278,17 +293,19 @@ const markAllNotificationsAsRead = () => {
             'auth',
             ...(page.component === 'Auth/Dashboard/Notifications/Index' ? ['notifications'] : []),
         ],
-        onError: () => {
-            notificationsMarkedReadLocally.value = false
-        },
         onFinish: () => {
-            markingAllNotificationsRead.value = false
+            if (isCurrent()) markingAllNotificationsRead.value = false
         },
     })
 }
 
 const toggleNotifications = () => {
+    if (!notificationsAvailable.value) {
+        if (navigator.onLine) window.location.assign(route('auth.notifications.index'))
+        return
+    }
     notificationOpen.value = !notificationOpen.value
+    if (notificationOpen.value) refreshNotifications()
 }
 
 const closeNotificationOnOutsideClick = (event) => {
@@ -300,16 +317,17 @@ const closeNotificationOnOutsideClick = (event) => {
 }
 
 const markAsRead = (notification) => {
-    if (notification.read) return
+    if (!notificationsAvailable.value || notification.read) return
 
     router.post(route('auth.notifications.read', notification.id), {}, {
         preserveScroll: true,
         preserveState: true,
-        only: ['notificationCenter', 'auth'],
+        only: ['notificationCenter', 'auth', ...(page.component === 'Auth/Dashboard/Notifications/Index' ? ['notifications'] : [])],
     })
 }
 
 const openNotification = (notification) => {
+    if (!notificationsAvailable.value) return
     const target = notification.data?.action_url || notification.data?.url
     closeNotifications()
 
@@ -323,40 +341,34 @@ const openNotification = (notification) => {
         return
     }
 
+    const isCurrent = captureNotificationContext()
     router.post(route('auth.notifications.read', notification.id), {}, {
         preserveScroll: true,
         preserveState: true,
-        only: ['notificationCenter', 'auth'],
-        onFinish: () => router.visit(target),
+        only: ['notificationCenter', 'auth', ...(inNotificationCenter.value ? ['notifications'] : [])],
+        onSuccess: () => { if (isCurrent()) router.visit(target) },
     })
 }
 
 const refreshNotifications = () => {
+    if (!navigator.onLine || document.hidden) return
     notificationReloader.refresh()
 }
 
-const receiveRealtimeNotification = (event) => {
-    const notification = event?.notification
-
-    if (!notification?.id) {
-        refreshNotifications()
-        return
-    }
-
-    if (notification.type === 'chat.message') {
-        refreshNotifications()
-        return
-    }
-
-    const alreadyKnown = latestNotifications.value
-        .some((item) => Number(item.id) === Number(notification.id))
-
-    if (!alreadyKnown) {
-        realtimeNotifications.value = [notification, ...realtimeNotifications.value].slice(0, 5)
-        notificationsMarkedReadLocally.value = false
-    }
-
-    refreshNotifications()
+const suspendNotifications = () => {
+    notificationGeneration++
+    notificationSuspended.value = true
+    notificationReloader.cancel({ abort: true })
+    markingAllNotificationsRead.value = false
+    closeNotifications()
+    closeSearch()
+}
+const restoreNotifications = event => {
+    if (event.type === 'pageshow' && !event.persisted) return
+    suspendNotifications()
+    window.clearTimeout(resumeTimer)
+    // Let Inertia restore the history entry and its page number first.
+    resumeTimer = window.setTimeout(refreshNotifications, 0)
 }
 
 const setStatus = (status) => {
@@ -376,12 +388,24 @@ const closeSearch = () => {
 }
 
 const openSearch = () => {
+    if (!notificationActor.value) return
     notificationOpen.value = false
     sidebarOpen.value = false
     searchOpen.value = true
 }
 
+const recoverSearchSession = () => {
+    closeSearch()
+    // The full page and all account-bound links need the same fresh session.
+    if (navigator.onLine) window.location.reload()
+}
+
 const handleGlobalShortcut = (event) => {
+    if (event.key === 'Escape' && sidebarOpen.value) {
+        event.preventDefault()
+        sidebarOpen.value = false
+        return
+    }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         openSearch()
@@ -393,7 +417,7 @@ const isCanceledRequest = (error) => error?.code === 'ERR_CANCELED' || error?.na
 const runSearch = async () => {
     const term = searchTerm.value.trim()
 
-    if (term.length < 2) {
+    if (!searchOpen.value || term.length < 2) {
         searchResults.value = []
         searchLoading.value = false
         return
@@ -409,7 +433,7 @@ const runSearch = async () => {
         const response = await window.axios.get(route('auth.search'), {
             params: { q: term },
             signal: controller.signal,
-            headers: { 'X-Locale': locale.value },
+            headers: { ...searchActorHeaders.value, 'X-Locale': locale.value },
         })
         if (searchController === controller && searchTerm.value.trim() === term) {
             searchResults.value = response.data.results || []
@@ -418,6 +442,7 @@ const runSearch = async () => {
         if (!isCanceledRequest(requestError) && searchController === controller) {
             searchResults.value = []
             const response = requestError.response
+            if (response?.data?.code === 'search_actor_changed') return recoverSearchSession()
             const queryError = response?.status === 422 ? response.data?.errors?.q?.[0] : ''
             searchError.value = queryError || t('search.error')
         }
@@ -430,9 +455,10 @@ const runSearch = async () => {
 }
 
 const requestJoin = (result) => {
-    if (!result.join_url) return
+    if (!searchOpen.value || !searchResults.value.includes(result) || !result.join_url) return
 
     router.post(result.join_url, {}, {
+        headers: searchActorHeaders.value,
         preserveScroll: true,
         onSuccess: closeSearch,
     })
@@ -562,6 +588,10 @@ const installGlobalFeedback = () => {
     })
 
     stopInertiaInvalid = router.on('invalid', (event) => {
+        if (event.detail.response?.data?.code === 'search_actor_changed') {
+            event.preventDefault()
+            return recoverSearchSession()
+        }
         if (event.formFeedbackHandled) return
         event.preventDefault()
         addFeedback('error', httpErrorMessage(event.detail.response?.status))
@@ -588,25 +618,33 @@ const uninstallGlobalFeedback = () => {
 
 const bindRealtime = () => {
     if (!window.Echo || !page.props.auth?.user?.realtime) return
+    boundRealtimeUser = page.props.auth.user
+    const user = boundRealtimeUser
+    const active = () => boundRealtimeUser === user && notificationActor.value === user.id
 
     realtimeConnection = window.Echo.connector?.pusher?.connection || null
     if (realtimeConnection) {
         realtimeStateHandler = ({ current }) => {
-            if (current !== 'connected') notificationRealtimeReady.value = false
+            if (active() && current !== 'connected') notificationRealtimeReady.value = false
         }
         realtimeConnection.bind('state_change', realtimeStateHandler)
     }
 
+    const activeChannel = page.props.auth.user.realtime.notification_channel
     notificationChannel = window.Echo
-        .private(page.props.auth.user.realtime.notification_channel)
+        .private(activeChannel)
         .subscribed(() => {
+            if (!active()) return
             notificationRealtimeReady.value = true
             refreshNotifications()
         })
         .error(() => {
-            notificationRealtimeReady.value = false
+            if (active()) notificationRealtimeReady.value = false
         })
-        .listen('.notification.created', receiveRealtimeNotification)
+        .listen('.notification.created', () => {
+            // A replayed event can already be counted outside the five-item preview.
+            if (active()) refreshNotifications()
+        })
 
     // Muted chats still update the unread count without creating a notification.
     chatCountChannel = window.Echo.private(`chat.user.${page.props.auth.user.id}`)
@@ -615,6 +653,7 @@ const bindRealtime = () => {
     statusChannel = window.Echo
         .private(`users.status.${page.props.auth.user.id}`)
         .listen('.user.status.updated', (event) => {
+            if (!active()) return
             if (Number(event.user?.id) === Number(page.props.auth?.user?.id)) {
                 currentStatus.value = event.user.status
             }
@@ -636,7 +675,7 @@ const bindRealtime = () => {
             : window.Echo.private(channel)
 
         subscription.listen('.event.updated', () => {
-            if (window.location.pathname.startsWith('/events')) {
+            if (active() && window.location.pathname.startsWith('/events')) {
                 eventReloader.refresh()
             }
         })
@@ -644,9 +683,10 @@ const bindRealtime = () => {
 }
 
 const unbindRealtime = () => {
-    if (!window.Echo || !page.props.auth?.user?.realtime) return
-
+    const user = boundRealtimeUser
+    boundRealtimeUser = null
     notificationRealtimeReady.value = false
+    if (!window.Echo || !user?.realtime) return
 
     chatCountChannel?.stopListening('.chat.conversation.updated', refreshNotifications)
     chatCountChannel = null
@@ -658,16 +698,18 @@ const unbindRealtime = () => {
     realtimeStateHandler = null
 
     if (notificationChannel) {
-        window.Echo.leave(page.props.auth.user.realtime.notification_channel)
+        window.Echo.leave(user.realtime.notification_channel)
+        notificationChannel = null
     }
 
     if (statusChannel) {
-        window.Echo.leave(`users.status.${page.props.auth.user.id}`)
+        window.Echo.leave(`users.status.${user.id}`)
+        statusChannel = null
     }
 
     const eventChannels = [
-        ...(page.props.auth.user.realtime.team_event_channels || []),
-        ...(page.props.auth.user.realtime.club_event_channels || []),
+        ...(user.realtime.team_event_channels || []),
+        ...(user.realtime.club_event_channels || []),
         'events.public',
     ]
 
@@ -677,6 +719,24 @@ const unbindRealtime = () => {
 }
 
 onMounted(() => {
+    // Close old results immediately, even when the previous tab has a request
+    // in flight. Storage-restricted tabs still have the server-side check.
+    try {
+        if (window.BroadcastChannel) {
+            searchSessionChannel = new BroadcastChannel('airmius.search.account')
+            searchSessionChannel.onmessage = event => {
+                if (event.data !== notificationActor.value) closeSearch()
+            }
+            searchSessionChannel.postMessage(notificationActor.value)
+        }
+    } catch { /* Optional cross-tab notification. */ }
+    desktopMenu = window.matchMedia('(min-width: 48rem)')
+    desktopMenu.addEventListener('change', fitNavigation)
+    fitNavigation()
+    if (typeof ResizeObserver !== 'undefined') {
+        navigationObserver = new ResizeObserver(fitNavigation)
+        navigationObserver.observe(topbar.value)
+    }
     installGlobalFeedback()
 
     setStatus(currentStatus.value === 'offline' ? 'online' : currentStatus.value)
@@ -684,6 +744,7 @@ onMounted(() => {
     bindRealtime()
 
     markOfflineOnUnload = () => {
+        if (!notificationActorMatches.value) return
         window.axios.put(route('auth.user.status.update'), { status: 'offline' }).catch(() => { })
     }
 
@@ -691,16 +752,30 @@ onMounted(() => {
     document.addEventListener('keydown', handleGlobalShortcut)
     document.addEventListener('pointerdown', closeNotificationOnOutsideClick)
 
-    // Poll only while the private realtime channel is unavailable.
+    // A read on another device need not trigger a creation event.
     notificationInterval = window.setInterval(() => {
-        if (!notificationRealtimeReady.value) refreshNotifications()
+        if (!notificationRealtimeReady.value || notificationSuspended.value ||
+            ((inNotificationCenter.value || notificationOpen.value) && Date.now() - lastNotificationRefresh >= 30000)) {
+            refreshNotifications()
+        }
     }, 5000)
+    stopNotificationNavigation = router.on('before', event => {
+        if (!event.detail.visit.async) notificationReloader.cancel({ abort: true })
+    })
     document.addEventListener('visibilitychange', refreshNotifications)
+    window.addEventListener('focus', refreshNotifications)
+    window.addEventListener('offline', suspendNotifications)
     window.addEventListener('online', refreshNotifications)
+    window.addEventListener('pagehide', suspendNotifications)
+    window.addEventListener('pageshow', restoreNotifications)
+    window.addEventListener('popstate', restoreNotifications)
 })
 
 onUnmounted(() => {
+    searchSessionChannel?.close()
     document.body.style.overflow = ''
+    desktopMenu?.removeEventListener('change', fitNavigation)
+    navigationObserver?.disconnect()
     uninstallGlobalFeedback()
 
     if (markOfflineOnUnload) {
@@ -710,7 +785,14 @@ onUnmounted(() => {
     document.removeEventListener('keydown', handleGlobalShortcut)
     document.removeEventListener('pointerdown', closeNotificationOnOutsideClick)
     document.removeEventListener('visibilitychange', refreshNotifications)
+    window.removeEventListener('focus', refreshNotifications)
+    window.removeEventListener('offline', suspendNotifications)
     window.removeEventListener('online', refreshNotifications)
+    window.removeEventListener('pagehide', suspendNotifications)
+    window.removeEventListener('pageshow', restoreNotifications)
+    window.removeEventListener('popstate', restoreNotifications)
+    window.clearTimeout(resumeTimer)
+    stopNotificationNavigation?.()
 
     unbindRealtime()
 
@@ -718,7 +800,8 @@ onUnmounted(() => {
         window.clearInterval(notificationInterval)
     }
 
-    notificationReloader.cancel()
+    notificationGeneration++
+    notificationReloader.cancel({ abort: true })
     eventReloader.cancel()
 
     if (searchTimeout) {
@@ -744,11 +827,17 @@ watch(searchTerm, () => {
     searchTimeout = window.setTimeout(runSearch, 300)
 })
 
-watch(serverUnreadCount, (count) => {
-    if (count > 0) {
-        notificationsMarkedReadLocally.value = false
+watch([() => page.props.workspaceContext?.current?.id, () => page.url], closeSearch)
+
+watch(notificationActor, actor => {
+    suspendNotifications()
+    searchSessionChannel?.postMessage(actor)
+    unbindRealtime()
+    if (actor) {
+        bindRealtime()
+        refreshNotifications()
     }
-})
+}, { flush: 'sync' })
 
 watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
     if (typeof document === 'undefined') return
@@ -765,9 +854,9 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
         class="airmius-app-shell w-full bg-bg text-primary"
         :class="props.viewportLocked ? 'h-dvh overflow-hidden' : 'min-h-dvh'"
     >
-        <a href="#main-content" class="skip-link">{{ t('Zum Hauptinhalt springen') }}</a>
+        <a href="#main-content" class="skip-link" :inert="sidebarOpen">{{ t('Zum Hauptinhalt springen') }}</a>
 
-        <Sidebar :open="sidebarOpen" @close="sidebarOpen = false" />
+        <Sidebar :open="sidebarOpen" :compact="compactNavigation" @close="sidebarOpen = false" />
 
         <Teleport to="body">
             <div
@@ -824,20 +913,23 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
 
         <div
             class="flex min-w-0 flex-1 flex-col"
+            :inert="sidebarOpen"
             :class="[
-                isRtl ? 'md:pr-72' : 'md:pl-72',
+                !compactNavigation && (isRtl ? 'md:pr-72' : 'md:pl-72'),
                 props.viewportLocked ? 'h-dvh overflow-hidden' : 'min-h-dvh',
             ]"
         >
             <!-- Topbar -->
-            <header class="sticky top-0 z-40 shrink-0 border-b border-border bg-card/95 backdrop-blur">
-                <div class="flex h-16 items-center justify-between px-3 sm:px-4 lg:px-6">
+            <header class="sticky top-0 shrink-0 border-b border-border bg-card/95 backdrop-blur" :class="notificationOpen ? 'z-50' : 'z-40'">
+                <div ref="topbar" class="flex h-16 items-center justify-between px-3 sm:px-4 lg:px-6" :class="{ 'compact-topbar': compactNavigation }">
 
                     <!-- LINKS -->
                     <div class="flex items-center gap-2 min-w-0">
 
                         <!-- ☰ MOBILE MENU BUTTON -->
-                        <button type="button" class="rounded-lg p-2 hover:bg-muted md:hidden"
+                        <button type="button" class="rounded-lg p-2 hover:bg-muted" :class="{ 'md:hidden': !compactNavigation }"
+                            ref="sidebarButton"
+                            aria-controls="app-navigation"
                             :aria-label="t('Navigation öffnen')"
                             :aria-expanded="sidebarOpen"
                             @click="sidebarOpen = !sidebarOpen">
@@ -854,8 +946,9 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                     </div>
 
                     <!-- RECHTS -->
-                    <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="topbar-actions flex items-center gap-2 sm:gap-3">
                         <Link
+                            v-if="!compactNavigation"
                             :href="route('welcome')"
                             class="hidden items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary hover:bg-muted lg:flex"
                         >
@@ -864,7 +957,7 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                         </Link>
 
                         <!-- Search Mobile -->
-                        <button type="button" class="rounded-lg p-2 hover:bg-muted sm:hidden"
+                        <button type="button" class="rounded-lg p-2 hover:bg-muted" :class="{ 'sm:hidden': !compactNavigation }"
                             :aria-label="t('Suche öffnen')"
                             @click="openSearch">
                             <i class="las la-search text-xl"></i>
@@ -872,6 +965,7 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
 
                         <!-- Search Desktop -->
                         <button
+                            v-if="!compactNavigation"
                             type="button"
                             class="hidden min-h-10 w-48 items-center gap-2 rounded-xl border border-border bg-inputBg px-3 text-sm text-secondary transition hover:border-air-blue/60 hover:text-primary focus-visible:ring-2 focus-visible:ring-air-blue sm:flex lg:w-72"
                             :aria-label="t('search.open_command')"
@@ -917,9 +1011,9 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                             </button>
 
                             <div
-                                v-if="notificationOpen"
+                                v-if="notificationOpen && notificationsAvailable"
                                 id="notification-popover"
-                                class="fixed left-3 right-3 top-16 z-50 mt-0 max-h-[calc(100dvh-5rem)] overflow-hidden rounded-2xl border border-border bg-card shadow-xl sm:absolute sm:ltr:left-auto sm:ltr:right-0 sm:rtl:left-0 sm:rtl:right-auto sm:top-full sm:mt-2 sm:max-h-none sm:w-[min(22rem,calc(100vw-1.5rem))] sm:rounded-xl"
+                                class="fixed left-3 right-3 top-16 z-50 mt-0 flex max-h-[calc(100dvh-5rem)] flex-col overflow-y-auto rounded-2xl border border-border bg-card shadow-xl sm:absolute sm:ltr:left-auto sm:ltr:right-0 sm:rtl:left-0 sm:rtl:right-auto sm:top-full sm:mt-2 sm:w-[min(22rem,calc(100vw-1.5rem))] sm:rounded-xl"
                                 role="dialog"
                                 aria-modal="false"
                                 aria-labelledby="notification-popover-title"
@@ -953,19 +1047,20 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                                     </div>
                                 </div>
 
-                                <div v-if="latestNotifications.length" class="max-h-[calc(100dvh-10rem)] overflow-y-auto sm:max-h-96">
+                                <div v-if="latestNotifications.length" class="min-h-16 max-h-[calc(100dvh-10rem)] overflow-y-auto sm:max-h-96">
                                     <component
                                         v-for="notification in latestNotifications"
                                         :key="notification.id"
-                                        :is="notification.data?.url ? 'a' : 'button'"
-                                        :href="notification.data?.url || undefined"
+                                        :is="notification.data?.action_url || notification.data?.url ? 'a' : 'button'"
+                                        :href="notification.data?.action_url || notification.data?.url || undefined"
+                                        :data-notification-id="notification.id"
                                         type="button"
                                         class="flex w-full gap-3 border-b border-border px-3 py-3 text-left last:border-b-0 hover:bg-muted/60 sm:px-4"
                                         :class="[
                                             notification.read ? 'opacity-75' : '',
-                                            notification.data?.url ? 'cursor-pointer' : 'cursor-default',
+                                            notification.data?.action_url || notification.data?.url ? 'cursor-pointer' : 'cursor-default',
                                         ]"
-                                        @click.prevent="notification.data?.url ? openNotification(notification) : markAsRead(notification)"
+                                        @click.prevent="notification.data?.action_url || notification.data?.url ? openNotification(notification) : markAsRead(notification)"
                                     >
                                         <div
                                             class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg min-[380px]:flex"
@@ -987,7 +1082,7 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
                                         </div>
 
                                         <span
-                                            v-if="notification.data?.url"
+                                            v-if="notification.data?.action_url || notification.data?.url"
                                             class="flex h-9 w-9 shrink-0 items-center justify-center self-center rounded-full border border-border text-secondary"
                                         >
                                             <i class="las la-angle-right text-base"></i>
@@ -1022,12 +1117,15 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
             </header>
 
             <AppMobileSearchOverlay
+                v-if="searchOpen"
                 v-model:search-term="searchTerm"
                 :open="searchOpen"
+                :actor-headers="searchActorHeaders"
                 :search-error="searchError"
                 :search-loading="searchLoading"
                 :search-results="searchResults"
                 @close="closeSearch"
+                @session-changed="recoverSearchSession"
                 @request-join="requestJoin"
                 @retry="runSearch"
             />
@@ -1036,7 +1134,10 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
             <main
                 id="main-content"
                 class="min-w-0 flex-1 p-3 pb-24 sm:p-4 lg:p-6"
-                :class="props.viewportLocked ? 'min-h-0 overflow-hidden' : 'overflow-x-hidden'"
+                :class="[
+                    props.viewportLocked ? 'min-h-0 overflow-hidden' : 'overflow-x-hidden',
+                    showMobileBottomNav && !props.viewportLocked && 'sm:max-md:!pb-[calc(6rem+env(safe-area-inset-bottom))]',
+                ]"
                 tabindex="-1"
                 :aria-label="translatedPageTitle"
             >
@@ -1045,11 +1146,21 @@ watch([sidebarOpen, searchOpen], ([isSidebarOpen, isSearchOpen]) => {
             </main>
         </div>
 
-        <AppMobileBottomNav v-if="showMobileBottomNav" />
+        <AppMobileBottomNav v-if="showMobileBottomNav" :inert="sidebarOpen" />
     </div>
 </template>
 
 <style scoped>
+.compact-topbar {
+    padding-inline: min(0.75rem, 3vw);
+}
+.compact-topbar .topbar-actions {
+    gap: min(0.5rem, 2vw);
+}
+.compact-topbar :is(button[aria-controls="app-navigation"], .topbar-actions > button, .topbar-actions > a, button[aria-controls="notification-popover"]) {
+    padding: min(0.5rem, 2vw);
+}
+
 .airmius-feedback-enter-active,
 .airmius-feedback-leave-active {
     transition: opacity 160ms ease, transform 160ms ease;

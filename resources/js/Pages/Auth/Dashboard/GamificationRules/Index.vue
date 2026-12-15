@@ -23,12 +23,25 @@ const form = useForm({
     rules: flattenRules(selectedActor.value).map((rule) => ({ ...rule })),
 })
 
-watch(selectedActor, (actor) => {
-    form.rules = flattenRules(actor).map((rule) => ({ ...rule }))
+const drafts = new Map()
+const search = ref('')
+const visible = ref(25)
+const firstError = computed(() => Object.values(form.errors || {})[0])
+watch(search, () => { visible.value = 25 })
+watch(selectedActor, (actor, previous) => {
+    drafts.set(previous, form.rules)
+    form.rules = drafts.get(actor) ?? flattenRules(actor).map((rule) => ({ ...rule }))
+    form.clearErrors()
+    search.value = ''
+    visible.value = 25
 })
 
+const matches = computed(() => form.rules.filter((rule) =>
+    [rule.key, rule.label, rule.category].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())
+))
+
 const groupedRules = computed(() => {
-    return form.rules.reduce((groups, rule) => {
+    return matches.value.slice(0, visible.value).reduce((groups, rule) => {
         groups[rule.category] ??= []
         groups[rule.category].push(rule)
         return groups
@@ -86,14 +99,28 @@ const riskNoteLabel = (note) => {
     return keys[note] ? t(`gamification_rules.risk_notes.${keys[note]}`) : note
 }
 
-const save = () => {
-    form.rules = form.rules.map((rule) => ({
-        ...rule,
-        daily_limit: rule.is_penalty ? null : rule.daily_limit,
-    }))
+const changedRules = computed(() => {
+    const saved = new Map(flattenRules(selectedActor.value).map((rule) => [rule.id, rule]))
+    return form.rules.filter((rule) => {
+        const original = saved.get(rule.id)
+        return original && ['label', 'description', 'xp_amount', 'daily_limit', 'trust_delta', 'is_active']
+            .some((key) => original[key] !== rule[key])
+    })
+})
 
-    form.put(route('gamification-rules.update'), {
+const save = () => {
+    if (!changedRules.value.length || form.processing) return
+    form.transform(() => ({
+        rules: changedRules.value.map((rule) => ({
+            ...rule,
+            daily_limit: rule.is_penalty ? null : rule.daily_limit,
+        })),
+    })).put(route('gamification-rules.update'), {
         preserveScroll: true,
+        onSuccess: () => {
+            drafts.delete(selectedActor.value)
+            form.rules = flattenRules(selectedActor.value).map((rule) => ({ ...rule }))
+        },
     })
 }
 </script>
@@ -114,7 +141,7 @@ const save = () => {
 
                 <button
                     class="rounded-lg bg-buttonPrimary px-5 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50"
-                    :disabled="form.processing"
+                    :disabled="form.processing || !changedRules.length"
                     @click="save"
                 >
                     {{ t('gamification_rules.save') }}
@@ -128,6 +155,7 @@ const save = () => {
                     type="button"
                     class="rounded-full border px-4 py-2 text-sm font-semibold"
                     :class="selectedActor === actor ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border bg-card text-primary hover:bg-muted'"
+                    :disabled="form.processing"
                     @click="selectedActor = actor"
                 >
                     {{ actorLabel(actor) }}
@@ -188,14 +216,15 @@ const save = () => {
             </section>
 
             <section
-                v-if="form.errors.rules"
+                v-if="firstError"
                 class="rounded-xl border border-error/30 bg-error/10 p-4 text-sm font-semibold text-readable-red"
                 role="alert"
             >
-                {{ form.errors.rules }}
+                {{ firstError }}
             </section>
 
-            <section class="grid gap-5">
+            <input v-model="search" type="search" class="w-full min-w-0 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="t('Suchen')" :aria-label="t('Suchen')">
+            <fieldset :disabled="form.processing" class="grid min-w-0 gap-5 [overflow-wrap:anywhere]">
                 <div
                     v-for="(items, category) in groupedRules"
                     :key="category"
@@ -260,7 +289,8 @@ const save = () => {
                         </article>
                     </div>
                 </div>
-            </section>
+                <button v-if="visible < matches.length" type="button" class="w-full p-3 text-readable-accent" @click="visible += 25">{{ t('files.next') }} · {{ visible }} / {{ matches.length }}</button>
+            </fieldset>
         </div>
     </AppLayout>
 </template>

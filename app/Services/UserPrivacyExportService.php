@@ -5,29 +5,32 @@ namespace App\Services;
 use App\Models\ClubMemberTimelineEntry;
 use App\Models\CommerceOrder;
 use App\Models\GuardianChildRelationship;
+use App\Models\NutritionMeal;
 use App\Models\OrganizationJobInterest;
 use App\Models\User;
 use App\Models\WebsiteRequest;
+use App\Support\PrivacyRecordOwner;
+use Illuminate\Support\Arr;
 
 class UserPrivacyExportService
 {
     public function __construct(private readonly UserPrivacyRightsService $privacyRights) {}
 
-    public function export(User $user): array
+    public function export(User $user, bool $includeNutrition = false): array
     {
         $recruitingInterests = OrganizationJobInterest::query()
             ->with(['job:id,club_id,title', 'job.club:id,name'])
-            ->where(fn ($query) => $query->where('user_id', $user->id)->orWhere('email', $user->email))
+            ->where(PrivacyRecordOwner::matches($user, 'email'))
             ->latest('id')
             ->get();
         $agencyRequests = WebsiteRequest::query()
             ->with('club:id,name')
-            ->where(fn ($query) => $query->where('user_id', $user->id)->orWhere('guest_email', $user->email))
+            ->where(PrivacyRecordOwner::matches($user, 'guest_email'))
             ->latest('id')
             ->get();
         $commerceOrders = CommerceOrder::query()
             ->with(['refunds', 'returnRequests'])
-            ->where(fn ($query) => $query->where('user_id', $user->id)->orWhere('guest_email', $user->email))
+            ->where(PrivacyRecordOwner::matches($user, 'guest_email'))
             ->latest('id')
             ->get();
         $memberTimeline = ClubMemberTimelineEntry::query()
@@ -39,14 +42,14 @@ class UserPrivacyExportService
         $guardianRelationships = GuardianChildRelationship::query()
             ->with(['club:id,name', 'child:id,name,email', 'guardian:id,name,email'])
             ->where('child_user_id', $user->id)
-            ->orWhere('guardian_user_id', $user->id)
-            ->orWhere('guardian_email', $user->email)
+            ->orWhere(PrivacyRecordOwner::matches($user, 'guardian_email', 'guardian_user_id'))
             ->orderBy('club_id')
             ->orderByDesc('is_primary')
             ->orderBy('id')
             ->get();
 
-        $user->loadMissing([
+        // A caller may already have loaded payment records with extra attributes.
+        $user->load([
             'roles:id,name',
             'permissions:id,name',
             'guardian:id,name,email',
@@ -208,6 +211,7 @@ class UserPrivacyExportService
                     ] : null,
                 ])
                 ->values(),
+            ...($includeNutrition ? ['nutrition' => ['entries' => $this->nutritionEntries($user)]] : []),
             'content' => [
                 'posts' => $user->posts
                     ->map(fn ($post) => [
@@ -255,7 +259,10 @@ class UserPrivacyExportService
                 ->map(fn ($notification) => [
                     'id' => $notification->id,
                     'type' => $notification->type,
-                    'data' => $notification->data,
+                    // Keep the readable message. Action routes and nested delivery metadata can contain live invitation tokens.
+                    'data' => array_filter(Arr::only($notification->data ?? [], [
+                        'title', 'body', 'message', 'locale', 'invitation_expires_at',
+                    ]), 'is_scalar'),
                     'read' => (bool) $notification->read,
                     'created_at' => $notification->created_at?->toJSON(),
                     'updated_at' => $notification->updated_at?->toJSON(),
@@ -377,7 +384,8 @@ class UserPrivacyExportService
                 ])->values(),
             ],
             'agency' => [
-                'messages' => \App\Models\WebsiteRequestMessage::with('attachments')->where('user_id', $user->id)->get()
+                'messages' => \App\Models\WebsiteRequestMessage::with('attachments')->where('user_id', $user->id)
+                    ->where('kind', '!=', 'draft_removed')->get()
                     ->map(fn ($message) => [
                         ...$message->only(['id', 'website_request_id', 'kind', 'status', 'body', 'created_at']),
                         'attachments' => $message->attachments->map(fn ($file) => $file->only(['id', 'name', 'mime_type', 'size', 'created_at'])),
@@ -442,5 +450,29 @@ class UserPrivacyExportService
                 ],
             ],
         ];
+    }
+
+    private function nutritionEntries(User $user): array
+    {
+        $entries = [];
+        $meals = NutritionMeal::query()->forUser($user)->orderBy('eaten_on')->orderBy('id');
+
+        foreach ($meals->cursor() as $meal) {
+            $entries[] = [
+                'eaten_on' => $meal->eaten_on->toDateString(),
+                ...$meal->only([
+                    'title', 'meal_type', 'calories', 'protein_g', 'carbs_g', 'fat_g',
+                    'fiber_g', 'sugar_g', 'water_ml', 'training_context', 'notes',
+                ]),
+                'items' => collect($meal->items ?? [])
+                    ->filter(fn ($item) => is_array($item))
+                    ->map(fn (array $item) => [
+                        'name' => $item['name'] ?? '',
+                        'amount' => $item['amount'] ?? '',
+                    ])->values()->all(),
+            ];
+        }
+
+        return $entries;
     }
 }

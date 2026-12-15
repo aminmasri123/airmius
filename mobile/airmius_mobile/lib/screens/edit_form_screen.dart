@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../core/airmius_l10n.dart';
+import '../core/form_text_limits.dart';
 import '../core/airmius_date_input.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
 import '../widgets/country_field.dart';
+import '../widgets/draft_leave_guard.dart';
 import '../widgets/profile_visibility_field.dart';
 
 class EditFormScreen extends StatefulWidget {
@@ -117,7 +119,7 @@ class _EditFormScreenState extends State<EditFormScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppBar(
         backgroundColor:
             Theme.of(context).appBarTheme.backgroundColor ??
@@ -185,11 +187,30 @@ class _EditFormScreenState extends State<EditFormScreen> {
               label: t('profile.edit.cancel'),
               icon: Icons.close_outlined,
               secondary: true,
-              onPressed: _saving ? null : () => Navigator.pop(context),
+              onPressed: _saving ? null : () => Navigator.maybePop(context),
             ),
           ],
         ),
       ),
+    );
+    if (widget.mode != EditFormMode.profile) return page;
+    return DraftLeaveGuard(
+      busy: _saving,
+      fields: [
+        _firstNameController,
+        _lastNameController,
+        _bioController,
+        _birthDateController,
+        _phoneController,
+        _countryController,
+        _streetController,
+        _houseNumberController,
+        _postalCodeController,
+        _cityController,
+        _stateController,
+      ],
+      options: (_gender, _profileVisibility),
+      child: page,
     );
   }
 
@@ -564,16 +585,38 @@ class _EditFormScreenState extends State<EditFormScreen> {
     }
 
     final services = AirmiusServicesScope.of(context);
-    final t = AirmiusScope.of(context).t;
+    final locale = AirmiusScope.of(context);
+    final t = locale.t;
     final authState = services.authState;
     final user = authState.user;
-    final firstName = _firstNameController.text.trim();
-    final lastName = _lastNameController.text.trim();
+    final firstName = trimFormText(_firstNameController.text);
+    final lastName = trimFormText(_lastNameController.text);
+    final bio = trimFormText(_bioController.text);
     final country = _countryController.text.trim().toUpperCase();
     final birthDate = parseAirmiusDate(_birthDateController.text);
 
     if (firstName.isEmpty || lastName.isEmpty || _gender.isEmpty) {
       setState(() => _error = t('profile.edit.validation'));
+      return;
+    }
+
+    // Laravel counts Unicode code points, including one for a single emoji.
+    for (final (label, text, limit) in [
+      (t('profileGate.firstName'), firstName, 120),
+      (t('profileGate.lastName'), lastName, 120),
+      (t('profile.edit.bio'), bio, 1000),
+    ]) {
+      if (text.runes.length <= limit) continue;
+      final message = switch (locale.language) {
+        AirmiusLanguage.de =>
+          'Für „$label“ sind höchstens $limit Zeichen erlaubt.',
+        AirmiusLanguage.en =>
+          'Use no more than $limit characters for “$label”.',
+        AirmiusLanguage.fr =>
+          'Le champ « $label » est limité à $limit caractères.',
+        AirmiusLanguage.ar => 'الحد الأقصى لحقل «$label» هو $limit حرفًا.',
+      };
+      setState(() => _error = message);
       return;
     }
 
@@ -596,7 +639,7 @@ class _EditFormScreenState extends State<EditFormScreen> {
         'gender': _gender,
         'country': country,
         'profile_visibility': _profileVisibility,
-        'bio': _bioController.text.trim(),
+        'bio': bio,
         'phone': _phoneController.text.trim(),
         'street': _streetController.text.trim(),
         'house_number': _houseNumberController.text.trim(),

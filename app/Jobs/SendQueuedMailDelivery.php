@@ -10,13 +10,13 @@ use App\Notifications\AdminInvoiceStatusUpdated;
 use App\Notifications\ClubInvoiceCreated;
 use App\Notifications\InactiveAccountNotice;
 use App\Notifications\ScheduledCommunicationMail;
+use App\Support\MailInvoiceRecipient;
 use App\Support\TransactionalMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Str;
 use Throwable;
 
 class SendQueuedMailDelivery implements ShouldQueue
@@ -79,12 +79,14 @@ class SendQueuedMailDelivery implements ShouldQueue
             ]);
         } catch (Throwable $exception) {
             $maxAttempts = max(1, (int) config('airmius_mail.max_delivery_attempts', 5));
-            $willRetry = $delivery->attempts < $maxAttempts;
+            $notOwned = $exception->getMessage() === 'Queued mail invoice is missing.';
+            $willRetry = ! $notOwned && $delivery->attempts < $maxAttempts;
 
             $delivery->update([
-                'status' => $willRetry ? 'queued' : 'failed',
+                'status' => $notOwned ? 'skipped' : ($willRetry ? 'queued' : 'failed'),
                 'provider_status' => $willRetry ? 'retrying' : 'failed',
-                'error_message' => Str::limit($exception->getMessage(), 1000, ''),
+                'error_message' => $notOwned
+                    ? 'Queued mail invoice is missing.' : 'Mail delivery failed.',
                 'next_attempt_at' => $willRetry ? now()->addSeconds($this->retryDelay($delivery->attempts)) : null,
                 'failed_at' => $willRetry ? null : now(),
             ]);
@@ -137,7 +139,7 @@ class SendQueuedMailDelivery implements ShouldQueue
 
     private function invoiceFor(MailDelivery $delivery): Invoice
     {
-        $invoice = Invoice::query()->find($delivery->context['invoice_id'] ?? null);
+        $invoice = MailInvoiceRecipient::find((int) ($delivery->context['invoice_id'] ?? 0), (int) $delivery->recipient_id);
         if (! $invoice) {
             throw new \RuntimeException('Queued mail invoice is missing.');
         }

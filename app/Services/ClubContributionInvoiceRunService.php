@@ -135,8 +135,7 @@ class ClubContributionInvoiceRunService
                     'club_id' => $club->id,
                     'invoice_id' => $invoice->id,
                     'member_type' => $row['member_type'],
-                    'member_id' => $row['member_id'],
-                    'message' => $exception->getMessage(),
+                    'exception' => $exception::class,
                 ]);
             }
             $created->push($invoice);
@@ -156,6 +155,8 @@ class ClubContributionInvoiceRunService
             ->join('users', 'users.id', '=', 'club_user.user_id')
             ->where('club_user.club_id', $club->id)
             ->where('club_user.membership_status', 'active')
+            ->where(fn ($query) => $query->whereNull('club_user.membership_ends_on')
+                ->orWhereDate('club_user.membership_ends_on', '>', $date->toDateString()))
             ->whereNotNull('club_user.contribution_amount')
             ->where('club_user.contribution_amount', '>', 0)
             ->whereIn('club_user.contribution_interval', ['monthly', 'quarterly', 'four_monthly', 'semi_yearly', 'yearly', 'once'])
@@ -169,6 +170,7 @@ class ClubContributionInvoiceRunService
                 'club_user.club_membership_type_id',
                 'club_user.family_group_key',
                 'club_user.joined_on',
+                'club_user.membership_ends_on',
                 'club_user.payment_method',
                 'club_user.sepa_iban',
                 'club_user.sepa_bic',
@@ -200,6 +202,8 @@ class ClubContributionInvoiceRunService
         return ClubExternalMember::query()
             ->where('club_id', $club->id)
             ->where('membership_status', 'active')
+            ->where(fn ($query) => $query->whereNull('membership_ends_on')
+                ->orWhereDate('membership_ends_on', '>', $date->toDateString()))
             ->whereNotNull('contribution_amount')
             ->where('contribution_amount', '>', 0)
             ->whereIn('contribution_interval', ['monthly', 'quarterly', 'four_monthly', 'semi_yearly', 'yearly', 'once'])
@@ -216,6 +220,7 @@ class ClubContributionInvoiceRunService
                     'club_membership_type_id' => $member->club_membership_type_id,
                     'family_group_key' => $member->family_group_key,
                     'joined_on' => $member->joined_on?->toDateString(),
+                    'membership_ends_on' => $member->membership_ends_on?->toDateString(),
                     'payment_method' => $member->payment_method,
                     'sepa_iban' => $member->sepa_iban,
                     'sepa_bic' => $member->sepa_bic,
@@ -292,6 +297,10 @@ class ClubContributionInvoiceRunService
     {
         $fullAmount = number_format(round((float) $row['contribution_amount'], 2), 2, '.', '');
         $activeFrom = filled($row['joined_on'] ?? null) ? Carbon::parse($row['joined_on'])->startOfDay() : $periodStart->copy();
+        // ProcessMembershipTerminations ends access on the effective date itself.
+        $activeUntil = filled($row['membership_ends_on'] ?? null)
+            ? Carbon::parse($row['membership_ends_on'])->startOfDay()->subDay()
+            : null;
         $rule = $this->matchingRule($club, $row, $periodStart);
         $policy = $rule?->proration_policy ?: 'prorate_days';
 
@@ -309,7 +318,7 @@ class ClubContributionInvoiceRunService
         }
 
         $proration = $periodEnd && $policy === 'prorate_days'
-            ? $this->contributionCalculator->prorateForPeriod($fullAmount, $periodStart, $periodEnd, $activeFrom)
+            ? $this->contributionCalculator->prorateForPeriod($fullAmount, $periodStart, $periodEnd, $activeFrom, $activeUntil)
             : [
                 'amount' => $fullAmount,
                 'full_amount' => $fullAmount,
@@ -344,6 +353,7 @@ class ClubContributionInvoiceRunService
             'period_days' => $proration['period_days'],
             'billable_days' => $proration['billable_days'],
             'active_from' => $proration['active_from'],
+            'active_until' => $activeUntil && $periodEnd ? $activeUntil->min($periodEnd)->toDateString() : null,
             'prorated' => $proration['prorated'],
             'proration_policy' => $policy,
             'skip_invoice' => false,

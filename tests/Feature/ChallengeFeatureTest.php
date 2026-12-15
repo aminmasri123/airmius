@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApiIdempotencyKey;
+use App\Models\Challenge;
 use App\Models\Club;
 use App\Models\ClubRoleAssignment;
 use App\Models\ClubRoleDefinition;
@@ -12,6 +14,7 @@ use App\Models\User;
 use App\Support\ClubPermissions;
 use App\Support\TeamRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -19,6 +22,110 @@ use Tests\TestCase;
 class ChallengeFeatureTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_retries_use_the_current_challenge_and_never_repeat_invitations_or_restore_deleted_content(): void
+    {
+        $creator = User::factory()->create();
+        $friend = User::factory()->create();
+        Friendship::create(['user_id' => $creator->id, 'friend_id' => $friend->id]);
+        Friendship::create(['user_id' => $friend->id, 'friend_id' => $creator->id]);
+        Sanctum::actingAs($creator);
+        $url = '/api/v1/challenges';
+        $headers = ['Idempotency-Key' => 'challenge-test-00001'];
+        $payload = [
+            'title' => 'Privater Lauf', 'visibility' => 'invite_only',
+            'metric' => 'steps', 'target_value' => 10000, 'frequency' => 'daily',
+            'verification' => 'manual', 'starts_on' => today()->toDateString(),
+            'ends_on' => today()->addDays(6)->toDateString(), 'invitee_ids' => [$friend->id],
+        ];
+        $id = $this->postJson($url, $payload, $headers)->assertCreated()->json('data.id');
+        $this->putJson("$url/$id", ['title' => 'Neuer Name'] + $payload)->assertOk();
+        $this->postJson($url, $payload, $headers)->assertCreated()
+            ->assertHeader('X-Idempotent-Replay', 'true')->assertJsonPath('data.id', $id)
+            ->assertJsonPath('data.title', 'Neuer Name');
+        $this->postJson($url, ['title' => 'Etwas anderes'] + $payload, $headers)
+            ->assertConflict()->assertJsonPath('code', 'idempotency_payload_conflict');
+        $this->assertDatabaseCount('challenges', 1);
+        $this->assertDatabaseCount('challenge_participants', 2);
+        $this->assertSame(1, DB::table('notifications')->where('type', 'challenge.invitation')->count());
+        $receipt = ApiIdempotencyKey::firstOrFail();
+        $this->assertSame(['data' => ['id' => $id]], $receipt->response_payload);
+
+        $this->deleteJson("$url/$id")->assertOk();
+        $this->postJson($url, $payload, $headers)->assertNotFound();
+        $this->assertDatabaseCount('challenges', 0);
+    }
+
+    public function test_comment_retries_preserve_identity_permissions_and_intentional_new_comments(): void
+    {
+        $creator = User::factory()->create();
+        $friend = User::factory()->create();
+        $challenge = Challenge::create([
+            'title' => 'Schritte', 'creator_id' => $creator->id, 'visibility' => 'invite_only',
+            'metric' => 'steps', 'target_value' => 10000, 'unit' => 'Schritte',
+            'frequency' => 'daily', 'verification' => 'manual', 'status' => 'published',
+            'starts_on' => today(), 'ends_on' => today()->addWeek(),
+        ]);
+        foreach ([$creator, $friend] as $actor) {
+            $challenge->participants()->create(['user_id' => $actor->id, 'status' => 'accepted']);
+        }
+        $url = "/api/v1/challenges/{$challenge->id}/comments";
+        $headers = ['Idempotency-Key' => 'comment-test-00001'];
+        $payload = ['content' => 'Prima!'];
+        Sanctum::actingAs($friend);
+        $this->postJson($url, ['content' => ''], $headers)->assertUnprocessable();
+        $id = $this->postJson($url, $payload, $headers)->assertCreated()->json('data.id');
+        $this->postJson($url, $payload, $headers)->assertCreated()
+            ->assertHeader('X-Idempotent-Replay', 'true')->assertJsonPath('data.id', $id);
+        $this->postJson($url, ['content' => 'Zweiter Text'], $headers)->assertConflict();
+        $this->assertDatabaseCount('challenge_comments', 1);
+        $this->assertSame(1, DB::table('notifications')->where('type', 'challenge.comment')->count());
+
+        $this->postJson($url, $payload, ['Idempotency-Key' => 'comment-test-00002'])->assertCreated();
+        $challenge->participants()->where('user_id', $friend->id)->update(['status' => 'declined']);
+        $this->postJson($url, $payload, $headers)->assertForbidden()->assertDontSee('Prima!');
+        Sanctum::actingAs($creator);
+        $this->postJson($url, $payload, $headers)->assertCreated()->assertJsonPath('data.user.id', $creator->id);
+        $this->assertDatabaseCount('challenge_comments', 3);
+    }
+
+    public function test_invitations_and_own_challenges_are_reachable_beyond_the_first_hundred_public_entries(): void
+    {
+        [$creator, $viewer, $outsider] = User::factory()->count(3)->create()->all();
+        $attributes = [
+            'creator_id' => $creator->id, 'status' => 'published', 'visibility' => 'public',
+            'title' => 'QA', 'metric' => 'steps', 'target_value' => 10000, 'unit' => 'steps',
+            'frequency' => 'daily', 'verification' => 'manual',
+            'starts_on' => today()->subDay(), 'ends_on' => today()->addWeek(),
+        ];
+        Challenge::insert(array_fill(0, 101, $attributes));
+        $invite = Challenge::create(['visibility' => 'invite_only', 'starts_on' => today()->addDay()] + $attributes);
+        $invite->participants()->create(['user_id' => $viewer->id, 'status' => 'pending']);
+        $own = Challenge::create(['creator_id' => $viewer->id, 'status' => 'draft'] + $attributes);
+        Sanctum::actingAs($viewer);
+        $base = '/api/v1/challenges?section=';
+        $this->getJson($base.'invited')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $invite->id);
+        $this->getJson($base.'invited&status=active')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($base.'mine')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $own->id);
+        $this->getJson($base.'club_team')->assertOk()->assertJsonCount(0, 'data');
+        $ids = [];
+        for ($page = 1; $page <= 5; $page++) {
+            $response = $this->getJson($base.'public&page='.$page)->assertOk()
+                ->assertJsonPath('meta.page', $page)->assertJsonPath('meta.has_more', $page < 5);
+            array_push($ids, ...array_column($response->json('data'), 'id'));
+        }
+        $this->assertCount(101, array_unique($ids));
+        $this->assertNotContains($invite->id, $ids);
+        $this->assertNotContains($own->id, $ids);
+        $this->getJson($base.'unknown')->assertUnprocessable();
+        $this->getJson($base.'public&page=0')->assertUnprocessable();
+        Sanctum::actingAs($outsider);
+        $this->getJson($base.'invited')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/challenges/'.$invite->id)->assertNotFound();
+        $this->getJson('/api/v1/challenges/'.$invite->id.'/comments')->assertNotFound();
+    }
 
     public function test_friends_can_send_accept_complete_and_comment_on_a_daily_challenge(): void
     {
@@ -70,8 +177,74 @@ class ChallengeFeatureTest extends TestCase
         $this->putJson($url.$yesterday, ['value' => 9500])->assertOk()->assertJsonPath('data.completed', false);
         $this->getJson("/api/v1/challenges/{$challengeId}")->assertJsonCount(1, 'data.my_checkins')->assertJsonPath('data.progress.completed', 0);
         $this->putJson($url.today()->addDay()->toDateString(), ['value' => 1])->assertUnprocessable();
+        $this->travel(7)->days();
+        $this->putJson($url.$yesterday, ['value' => 11000])->assertUnprocessable();
+        $this->putJson("/api/v1/challenges/{$challengeId}/invitation", ['status' => 'declined'])->assertUnprocessable();
+        $this->travelBack();
         $this->putJson("/api/v1/challenges/{$challengeId}/invitation", ['status' => 'declined'])->assertOk();
         $this->putJson($url.$yesterday, ['value' => 11000])->assertForbidden();
+    }
+
+    public function test_weekly_periods_count_calendar_weeks_and_closed_results_cannot_change(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 14)->setTime(12, 0)); // Monday
+        $creator = User::factory()->create();
+        Sanctum::actingAs($creator);
+        $body = [
+            'title' => 'Zwei Kalenderwochen', 'visibility' => 'invite_only', 'metric' => 'steps',
+            'target_value' => 100, 'frequency' => 'weekly', 'verification' => 'manual',
+            'starts_on' => '2026-12-13', 'ends_on' => '2026-12-27',
+        ];
+        $id = $this->postJson('/api/v1/challenges', $body)->assertCreated()->json('data.id');
+        $url = "/api/v1/challenges/{$id}";
+        $this->putJson($url.'/check-ins/2026-12-13', ['value' => 100])->assertOk();
+        $this->putJson($url.'/check-ins/2026-12-14', ['value' => 200])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.progress.total', 2)
+            ->assertJsonPath('data.progress.completed', 2)->assertJsonPath('data.week_start', 1);
+        $this->travel(2)->days();
+        $this->putJson($url.'/check-ins/2026-12-16', ['value' => 50])->assertOk();
+        $this->postJson($url.'/cancel')->assertOk();
+        $this->travel(8)->days();
+        $this->postJson($url.'/cancel')->assertOk();
+        $this->putJson($url, $body)->assertUnprocessable();
+        $this->putJson($url.'/check-ins/2026-12-16', ['value' => 100])->assertUnprocessable();
+        $this->getJson($url)->assertOk()->assertJsonCount(2, 'data.my_checkins')
+            ->assertJsonPath('data.progress.total', 2)->assertJsonPath('data.progress.completed', 1)
+            ->assertJsonPath('data.progress.percentage', 50)->assertJsonPath('data.can_edit', false)
+            ->assertJsonPath('data.can_cancel', false)->assertJsonPath('data.can_checkin', false);
+        $this->travelBack();
+    }
+
+    public function test_invitee_responses_stay_private_and_new_comments_remain_visible_on_long_threads(): void
+    {
+        [$creator, $friend, $viewer] = User::factory()->count(3)->create();
+        $creator->assignRole(Role::findOrCreate('admin', 'web'));
+        $challenge = Challenge::create([
+            'creator_id' => $creator->id, 'title' => 'Test', 'visibility' => 'public',
+            'metric' => 'steps', 'target_value' => 100, 'unit' => 'steps', 'frequency' => 'daily',
+            'verification' => 'manual', 'starts_on' => today(), 'ends_on' => today(), 'status' => 'published',
+        ]);
+        $challenge->participants()->create(['user_id' => $creator->id, 'status' => 'accepted']);
+        $friendRow = $challenge->participants()->create(['user_id' => $friend->id, 'status' => 'pending']);
+        $url = "/api/v1/challenges/{$challenge->id}";
+        Sanctum::actingAs($viewer);
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data.participants');
+        $friendRow->update(['status' => 'declined']);
+        $this->getJson('/api/v1/challenges?section=public')->assertOk()->assertJsonCount(1, 'data.0.participants');
+        Sanctum::actingAs($creator);
+        $this->getJson($url)->assertOk()->assertJsonCount(2, 'data.participants');
+        $challenge->comments()->createMany(array_map(fn ($n) => [
+            'user_id' => $creator->id, 'content' => 'Beitrag '.$n,
+        ], range(1, 201)));
+        $this->getJson($url)->assertOk()->assertJsonPath('data.comments_count', 201)
+            ->assertJsonPath('data.comments.0.content', 'Beitrag 2')
+            ->assertJsonPath('data.comments.199.content', 'Beitrag 201');
+        $this->getJson($url.'/comments')->assertOk()->assertJsonPath('data.199.content', 'Beitrag 201');
+        $this->travel(1)->days();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.state', 'finished')
+            ->assertJsonPath('data.can_edit', false)->assertJsonPath('data.can_cancel', false);
+        $this->postJson($url.'/cancel')->assertUnprocessable();
+        $this->travelBack();
     }
 
     public function test_private_challenges_are_not_visible_to_uninvited_users(): void
@@ -194,6 +367,90 @@ class ChallengeFeatureTest extends TestCase
         Sanctum::actingAs($athlete);
         $this->getJson('/api/v1/challenges?visibility=official')->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.can_edit', false);
+    }
+
+    public function test_challenge_editor_rejects_empty_titles_bad_dates_and_values_outside_storage_precision(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $body = [
+            'title' => 'Ä', 'visibility' => 'invite_only', 'metric' => 'custom', 'unit' => 'km',
+            'target_value' => 0.01, 'frequency' => 'once', 'verification' => 'manual',
+            'starts_on' => today()->toDateString(), 'ends_on' => today()->addWeek()->toDateString(),
+            'status' => 'draft',
+        ];
+        $path = '/api/v1/challenges';
+        foreach ([
+            'title' => ['', '   ', "\u{00a0}\u{200b}\u{200d}", str_repeat('é', 141)],
+            'ends_on' => ['2026-02-30', today()->subDay()->toDateString()],
+            'target_value' => [0, -1, 1000000000, 0.001],
+        ] as $field => $values) {
+            foreach ($values as $invalid) {
+                $this->postJson($path, [$field => $invalid] + $body)
+                    ->assertUnprocessable()->assertJsonValidationErrors($field);
+            }
+        }
+        $this->assertDatabaseCount('challenges', 0);
+        $this->postJson($path, $body)->assertCreated()->assertJsonPath('data.target_value', 0.01);
+        $title = str_repeat('é', 138).'Ü🏃';
+        $this->postJson($path, ['title' => $title, 'target_value' => 999999999] + $body)
+            ->assertCreated()->assertJsonPath('data.title', $title);
+    }
+
+    public function test_create_and_update_keep_challenge_unicode_intact_at_each_code_point_limit(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $body = [
+            'title' => str_repeat('é', 136).'Ü🏃é',
+            'description' => str_repeat('🎽', 3000),
+            'unit' => str_repeat('Ä', 23).'🏃',
+            'visibility' => 'invite_only', 'metric' => 'custom', 'target_value' => 1,
+            'frequency' => 'once', 'verification' => 'manual', 'status' => 'draft',
+            'starts_on' => today()->toDateString(), 'ends_on' => today()->addWeek()->toDateString(),
+        ];
+        $path = '/api/v1/challenges';
+        $keys = ['title', 'description', 'unit'];
+        $over = array_map(fn ($value) => $value.'Z', array_intersect_key($body, array_flip($keys)));
+        $this->postJson($path, $over + $body)->assertUnprocessable()->assertJsonValidationErrors($keys);
+        $this->assertDatabaseCount('challenges', 0);
+        $id = $this->postJson($path, $body)->assertCreated()->json('data.id');
+        $url = "$path/$id";
+        $this->putJson($url, $over + $body)->assertUnprocessable()->assertJsonValidationErrors($keys);
+        $this->putJson($url, ['title' => "\u{200b} "] + $body)->assertUnprocessable()->assertJsonValidationErrors('title');
+        $read = $this->getJson($url)->assertOk();
+        foreach ($keys as $key) {
+            $read->assertJsonPath("data.$key", $body[$key]);
+        }
+        $this->putJson($url, ['title' => ' Ö '] + $body)->assertOk()->assertJsonPath('data.title', 'Ö');
+        $this->getJson($path.'?section=mine')->assertOk()->assertJsonPath('data.0.title', 'Ö');
+    }
+
+    public function test_stale_challenge_edits_are_rejected_even_in_the_same_second(): void
+    {
+        $this->freezeTime();
+        $creator = User::factory()->create();
+        Sanctum::actingAs($creator);
+        $body = [
+            'title' => 'Été München 🏃', 'visibility' => 'invite_only', 'metric' => 'sessions',
+            'target_value' => 1, 'frequency' => 'once', 'verification' => 'manual',
+            'starts_on' => today()->toDateString(), 'ends_on' => today()->addWeek()->toDateString(),
+            'status' => 'draft',
+        ];
+        $created = $this->postJson('/api/v1/challenges', $body)->assertCreated()->json('data');
+        $url = '/api/v1/challenges/'.$created['id'];
+        $version = $created['edit_version'];
+        $this->getJson($url)->assertOk()->assertJsonPath('data.edit_version', $version);
+        $this->getJson('/api/v1/challenges?section=mine')->assertJsonPath('data.0.edit_version', $version);
+        $this->putJson($url, ['edit_version' => 'broken'] + $body)->assertUnprocessable();
+        $latest = $this->putJson($url, ['title' => 'A', 'edit_version' => $version] + $body)
+            ->assertOk()->json('data.edit_version');
+        $this->assertNotSame($version, $latest);
+        $this->putJson($url, ['title' => 'B', 'edit_version' => $version] + $body)->assertConflict();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.title', 'A');
+        Sanctum::actingAs(User::factory()->create());
+        $this->putJson($url, ['edit_version' => $latest] + $body)->assertForbidden();
+        Sanctum::actingAs($creator);
+        $this->putJson($url, ['title' => 'B', 'edit_version' => $latest] + $body)
+            ->assertOk()->assertJsonPath('data.title', 'B');
     }
 
     public function test_creator_can_save_edit_publish_and_delete_draft_challenge(): void
@@ -338,6 +595,26 @@ class ChallengeFeatureTest extends TestCase
         $this->putJson("/api/v1/challenges/{$challengeId}/invitation", ['status' => 'accepted'])
             ->assertOk()
             ->assertJsonPath('data.status', 'accepted');
+
+        $url = "/api/v1/challenges/{$challengeId}";
+        $this->travel(1)->minutes();
+        $this->putJson($url.'/invitation', ['status' => 'accepted'])->assertOk();
+        $this->assertDatabaseCount('notifications', 2);
+
+        $club->users()->updateExistingPivot($member->id, ['membership_status' => 'non_member']);
+        $this->getJson($url)->assertNotFound();
+        $club->users()->detach($member->id);
+        $this->getJson($url)->assertNotFound();
+        $this->getJson($url.'/comments')->assertNotFound();
+        $this->putJson($url.'/invitation', ['status' => 'accepted'])->assertNotFound();
+        $this->putJson($url.'/check-ins/'.today()->toDateString(), ['value' => 3])->assertNotFound();
+
+        Sanctum::actingAs($trainer);
+        $this->postJson($url.'/comments', ['content' => 'Intern'])->assertCreated();
+        $this->assertDatabaseCount('notifications', 2);
+        $this->postJson($url.'/cancel')->assertOk();
+        $this->putJson($url.'/invitation', ['status' => 'declined'])->assertUnprocessable();
+        $this->putJson($url.'/check-ins/'.today()->toDateString(), ['value' => 3])->assertUnprocessable();
     }
 
     public function test_team_challenges_invite_team_members_to_respond(): void

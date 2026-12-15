@@ -297,7 +297,7 @@ const blockCurrent = () => {
                         <div class="mt-5 grid gap-3 text-sm text-secondary">
                             <div class="flex items-center gap-3"><i class="las la-calendar text-xl text-readable-accent"></i><span>{{ formatDate(currentCard.starts_at) }}</span></div>
                             <div class="flex items-start gap-3"><i class="las la-map-marker mt-0.5 text-xl text-readable-accent"></i><span class="min-w-0 break-words">{{ formatLocation(currentCard) }}</span></div>
-                            <div class="flex items-center gap-3"><i class="las la-users text-xl text-readable-accent"></i><span>{{ currentCard.mode === 'team' ? `${currentCard.own_team_size || currentCard.team_size} vs. ${currentCard.opponent_size_type === 'minimum' ? 'min. ' : ''}${currentCard.team_size}` : t(currentCard.participants_needed === 1 ? 'sport_matching.deck.person_one' : 'sport_matching.deck.person_many', { count: currentCard.participants_needed }) }}</span></div>
+                            <div class="flex items-center gap-3"><i class="las la-users text-xl text-readable-accent"></i><span>{{ currentCard.mode === 'team' ? `${currentCard.own_team_size || currentCard.team_size} vs. ${currentCard.opponent_size_type === 'minimum' ? 'min. ' : ''}${currentCard.team_size}` : t(Math.max(0, currentCard.participants_needed - currentCard.accepted_count) === 1 ? 'sport_matching.deck.person_one' : 'sport_matching.deck.person_many', { count: Math.max(0, currentCard.participants_needed - currentCard.accepted_count) }) }}</span></div>
                         </div>
 
                         <div class="mt-auto border-t border-border pt-4">

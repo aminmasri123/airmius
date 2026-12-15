@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Club;
+use App\Models\ClubExternalMember;
 use App\Models\ClubMembershipRequest;
 use App\Models\ClubMembershipType;
 use App\Models\Invoice;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Services\ClubContributionCalculator;
+use App\Services\ClubContributionInvoiceRunService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -220,6 +223,82 @@ class ClubContributionProrationTest extends TestCase
 
         $this->assertSame('30.00', $october->amount);
         $this->assertSame(30, $october->contribution_snapshot['rounded_cents'] / 100);
+    }
+
+    public function test_run_clips_both_kinds_of_members_to_their_active_days_and_never_charges_after_exit(): void
+    {
+        Notification::fake();
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $this->activatePlan($club);
+        $dues = [
+            'role' => 'member', 'membership_status' => 'active', 'joined_on' => '2026-04-04',
+            'membership_ends_on' => '2026-04-16', 'contribution_interval' => 'monthly',
+            'contribution_amount' => 29.99, 'contribution_next_invoice_on' => '2026-04-01',
+        ];
+        $club->users()->attach($member->id, $dues);
+        $external = ClubExternalMember::create($dues + [
+            'club_id' => $club->id, 'created_by' => $owner->id, 'name' => 'Extern',
+            'email' => 'extern@airmius.test',
+        ]);
+
+        $service = app(ClubContributionInvoiceRunService::class);
+        $preview = $service->preview($club, '2026-04-04');
+        $this->assertSame(2, $preview['billable_count']);
+        $this->assertSame('24.00', $preview['total_amount']);
+        foreach ($preview['rows'] as $row) {
+            $this->assertEquals(12, $row['snapshot']['billable_days']);
+            $this->assertSame('2026-04-15', $row['snapshot']['active_until']);
+            $this->assertSame('12.00', $row['amount']);
+        }
+
+        foreach (['2026-04-04', '2026-04-04', '2026-05-01'] as $date) {
+            $this->artisan('airmius:generate-recurring-contribution-invoices', ['--date' => $date])->assertSuccessful();
+        }
+        $this->assertSame(2, Invoice::where('club_id', $club->id)->count());
+        foreach ([['membership_user_id', $member->id], ['club_external_member_id', $external->id]] as [$field, $id]) {
+            $invoice = Invoice::where($field, $id)->sole();
+            $this->assertSame('12.00', $invoice->amount);
+            $this->assertSame(1200, $invoice->contribution_snapshot['rounded_cents']);
+        }
+    }
+
+    public function test_web_edit_of_same_rule_changes_preview_only_within_dates_and_preserves_old_invoice(): void
+    {
+        Notification::fake();
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $this->activatePlan($club);
+        $data = ['name' => 'Laufbeitrag', 'valid_from' => '2026-01-01', 'billing_interval' => 'monthly',
+            'factor_key' => 'standard', 'amount' => 32.55, 'is_active' => true];
+        $rule = $club->contributionRules()->create($data);
+        $club->users()->attach($member->id, [
+            'role' => 'member', 'membership_status' => 'active', 'joined_on' => '2026-01-01',
+            'contribution_amount' => 32.55, 'contribution_interval' => 'monthly',
+            'contribution_next_invoice_on' => '2026-09-01',
+        ]);
+        $this->artisan('airmius:generate-recurring-contribution-invoices', ['--date' => '2026-09-01'])->assertSuccessful();
+        $previous = Invoice::where('club_id', $club->id)->where('membership_user_id', $member->id)->sole();
+        $snapshot = $previous->contribution_snapshot;
+        $this->assertSame($rule->id, $snapshot['rule_id']);
+
+        $calculator = app(ClubContributionCalculator::class);
+        $this->assertSame('32.55', $calculator->resolve($club, $member, null, '2026-10-01')['amount']);
+        $this->actingAs($owner)->put(route('auth.club-memberships.contribution-rules.update', [$club, $rule]), [
+            ...$data, 'amount' => 29.95, 'valid_from' => '2026-10-01', 'valid_until' => '2027-01-31',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertNull($calculator->resolve($club, $member, null, '2026-09-30'));
+        foreach (['2026-10-01', '2027-01-31'] as $date) {
+            $quote = $calculator->resolve($club, $member, null, $date);
+            $this->assertSame($rule->id, $quote['rule_id']);
+            $this->assertSame('29.95', $quote['amount']);
+        }
+        $this->assertNull($calculator->resolve($club, $member, null, '2027-02-01'));
+        $this->assertSame('32.55', $previous->refresh()->amount);
+        $this->assertSame($snapshot, $previous->contribution_snapshot);
     }
 
     private function activatePlan(Club $club): void

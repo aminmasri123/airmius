@@ -2,6 +2,7 @@
 
 namespace App\Services\Training;
 
+use App\Models\TrainingAiGeneration;
 use App\Models\TrainingPlan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -67,13 +68,14 @@ class TrainingAiPlanService
         ];
     }
 
-    public function attachSafetyProof(User $user, array $plan, string $requestedStatus = 'published'): array
+    public function attachSafetyProof(User $user, array $plan, string $requestedStatus = 'published', ?string $generationId = null): array
     {
         $gate = $this->safetyGate($plan, $requestedStatus);
         $plan['safety_gate'] = $gate;
         $plan['safety_token'] = Crypt::encryptString(json_encode([
             'version' => self::SAFETY_GATE_VERSION,
             'user_id' => (int) $user->id,
+            'generation_id' => $generationId,
             'requested_status' => $requestedStatus,
             'plan_hash' => $this->planHash($plan),
             'gate' => $gate,
@@ -134,6 +136,10 @@ class TrainingAiPlanService
             ]);
         }
 
+        if (isset($proof['generation_id'])) {
+            $gate['generation_id'] = $proof['generation_id'];
+        }
+
         return $gate;
     }
 
@@ -141,7 +147,7 @@ class TrainingAiPlanService
     {
         $planPayload = $data['plan'];
         $settings = $planPayload['settings'] ?? [];
-        $startsOn = $data['starts_on'] ?? null;
+        $startsOn = $settings['starts_on'] ?? $data['starts_on'] ?? null;
         $weeklySessions = max(1, (int) ($settings['weekly_sessions'] ?? 3));
         $userIds = collect($data['user_ids'] ?? [])
             ->map(fn ($id) => (int) $id)
@@ -150,6 +156,25 @@ class TrainingAiPlanService
             ->values();
 
         return DB::transaction(function () use ($user, $data, $planPayload, $settings, $startsOn, $weeklySessions, $userIds) {
+            // Web and mobile can hold different signed previews of the same job.
+            $generation = null;
+            if (isset($data['safety_gate']['generation_id'])) {
+                $generation = TrainingAiGeneration::where('user_id', $user->id)
+                    ->where('status', 'completed')
+                    ->lockForUpdate()->find($data['safety_gate']['generation_id']);
+                unset($data['safety_gate']['generation_id']);
+                if (! $generation) {
+                    throw ValidationException::withMessages([
+                        'plan.safety_token' => __('server.training.ai.safety_preview_invalid'),
+                    ]);
+                }
+                if (isset($generation->context['saved_plan_id'])) {
+                    throw ValidationException::withMessages([
+                        'plan.safety_token' => __('server.training.ai.preview_already_saved'),
+                    ]);
+                }
+            }
+
             $plan = TrainingPlan::create([
                 'created_by' => $user->id,
                 'team_id' => $data['team_id'] ?? null,
@@ -227,6 +252,10 @@ class TrainingAiPlanService
                 'user_id' => $userId,
                 'permission' => $data['share_permission'] ?? 'read',
             ]));
+
+            if ($generation) {
+                $generation->update(['context' => [...($generation->context ?? []), 'saved_plan_id' => $plan->id]]);
+            }
 
             return $plan;
         });

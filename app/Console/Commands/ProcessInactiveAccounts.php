@@ -102,22 +102,29 @@ class ProcessInactiveAccounts extends Command
                 ]);
             })
             ->orderBy('id')
-            ->chunkById(50, function ($users) use ($stage, $column, $dryRun, &$stats) {
+            ->chunkById(50, function ($users) use ($mail, $stage, $column, $dryRun, &$stats) {
                 foreach ($users as $user) {
                     if ($this->isPrivileged($user)) {
                         continue;
                     }
 
-                    $stats[$stage]++;
+                    if ($dryRun) {
+                        $stats[$stage]++;
 
-                    if (! $dryRun) {
-                        $user->forceFill([
-                            'privacy_status' => 'inactive_warning_sent',
-                            $column => now(),
-                        ])->save();
-
-                        $this->sendNotice($mail, $user, $stage);
+                        continue;
                     }
+
+                    if (! $this->sendNotice($mail, $user, $stage)) {
+                        $this->warn('Inaktivitätswarnung nicht versendet. Der Versand bleibt fällig.');
+
+                        continue;
+                    }
+
+                    $user->forceFill([
+                        'privacy_status' => 'inactive_warning_sent',
+                        $column => now(),
+                    ])->save();
+                    $stats[$stage]++;
                 }
             });
     }

@@ -285,7 +285,7 @@ class MarketplacePayoutService
                 'payout.paid',
                 $lockedPayout,
                 $before,
-                $lockedPayout->fresh()->only(['status', 'paid_at', 'notes']),
+                $lockedPayout->fresh()->only(['status', 'paid_at', 'notes', 'reference', 'amount_cents', 'currency']),
                 $notes,
             );
 

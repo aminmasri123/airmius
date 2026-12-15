@@ -159,11 +159,9 @@ class _LearningScreenState extends State<LearningScreen> {
                   },
             icon: Icon(Icons.school_outlined),
           ),
-          if (AirmiusServicesScope.of(context).authState.user
-                  ?.can('subscriptions.manage') ==
-              true)
+          if (canReviewLearningQuality(context))
             IconButton(
-              tooltip: 'Course quality review',
+              tooltip: qualityReviewText(context, 'title'),
               icon: const Icon(Icons.fact_check_outlined),
               onPressed: () => Navigator.push(
                 context,
@@ -265,8 +263,9 @@ class _LearningScreenState extends State<LearningScreen> {
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest
-                .withValues(alpha: .4),
+            color: Theme.of(
+              context,
+            ).colorScheme.surfaceContainerHighest.withValues(alpha: .4),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
@@ -278,9 +277,9 @@ class _LearningScreenState extends State<LearningScreen> {
               }.entries)
                 Expanded(
                   child: SizedBox(
-                    height: MediaQuery.textScalerOf(context)
-                        .scale(48)
-                        .clamp(56, 92),
+                    height: MediaQuery.textScalerOf(
+                      context,
+                    ).scale(48).clamp(56, 92),
                     child: ChoiceChip(
                       label: Center(
                         child: Text(
@@ -666,8 +665,9 @@ class _CertificateCard extends StatelessWidget {
     final t = AirmiusScope.of(context).t;
     final code = _learnText(certificate['code']);
     return AirmiusPanel(
-      borderColor: Theme.of(context).colorScheme.tertiary
-          .withValues(alpha: .55),
+      borderColor: Theme.of(
+        context,
+      ).colorScheme.tertiary.withValues(alpha: .55),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -733,14 +733,16 @@ Future<void> _openVerifyUrl(BuildContext context, String value) async {
   final t = AirmiusScope.of(context).t;
   final uri = safeExternalHttpUrl(value);
   if (uri == null) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(t('learning.invalidVerifyUrl'))));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(t('learning.invalidVerifyUrl'))));
     return;
   }
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
       context.mounted) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(t('learning.openFailed'))));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(t('learning.openFailed'))));
   }
 }
 

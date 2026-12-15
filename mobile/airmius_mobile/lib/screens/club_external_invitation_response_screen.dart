@@ -166,9 +166,9 @@ class _ClubExternalInvitationResponseScreenState
                       AirmiusButton(
                         label: t('common.retry'),
                         icon: Icons.refresh,
-                        onPressed: () => setState(
-                          () => _invitationFuture = _loadInvitation(),
-                        ),
+                        onPressed: () => setState(() {
+                          _invitationFuture = _loadInvitation();
+                        }),
                       ),
                     ],
                   ],

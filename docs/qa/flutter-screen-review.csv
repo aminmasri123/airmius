@@ -1,0 +1,68 @@
+Dateistamm ohne Einstieg;Vergleichspfad;Prüffall;Prüfgegenstand
+ad_campaign;sponsor_ads_operations;T29-07;Kampagnenverwaltung
+admin_club_verification;platform_admin;T33-03;Vereinsprüfung
+admin_commerce_center;admin_commerce_operations;T33-14;Shopverwaltung
+admin_detail;admin_workspace;T33-01;Verwaltungsnavigation
+admin_finance_billing_center;admin_backoffice;T33-13;Rechnungen und Zahlungen
+admin_finance_contract_suite;admin_backoffice;T33-18;Betriebskostenverträge
+admin_subscription_outfit_center;admin_backoffice;T33-13;Abos
+admin_user_management;admin_members;T33-05;Nutzerverwaltung
+api_binding_readiness_suite;-;T36-02;Interne Prüfung der Schnittstellen
+app_shell_localization_quality_suite;-;T35-08;Interne Sprachprüfung
+application;membership_application_form;T08-03;Vereinsantrag
+auth_account_access_center;account_management;T01-11;Sitzungen und Konto
+auth_api_entry_suite;login;T01-05;Anmeldung
+auth_recovery_security;password_recovery;T01-08;Wiederherstellung
+blog_media_detail;public_blog_reader;T40-01;Blogbeitrag
+carpool_detail;carpool_ride;T38-03;Fahrtdetails
+checkout;marketplace;T30-05;Bestellformular
+checkout_status;marketplace;T30-09;Bestellstatus
+club_communication_center;club_announcement;T26-01;Mitteilungen
+club_event_attendance;event_management;T25-08;Anwesenheit
+club_member_finance;member_invoices;T20-01;Eigene Rechnungen
+club_membership_lifecycle_suite;membership_operations;T08-07;Eigene Mitgliedschaft
+coach_action_detail;trainer_cockpit;T15-02;Traineraufgaben
+commerce_detail;marketplace;T30-01;Produktansicht
+commerce_subscription_outfit_suite;outfit_subscription_center;T31-07;Outfit-Abo
+communication_files_notifications_suite;notifications_center;T06-01;Mitteilungen
+content_blog_editorial_suite;editorial_management;T33-10;Redaktion
+dashboard_action_flows;daily_flow;T03-01;Tagesübersicht
+dashboard;shell;T03-01;App-Navigation
+event_admin_detail;event_management;T25-07;Event bearbeiten
+finance_billing_member_payment_suite;member_invoices;T20-05;Mitgliedsrechnung
+finance_record_detail;club_finance_workspace;T21-01;Finanzbuchungen
+gamification_badges_roles_suite;badges_center;T13-06;Abzeichen
+gamification_rule_detail;gamification_rules;T33-12;Regeln
+guardian_access_portal;guardian_center;T32-01;Elternzugang
+guardian_consent_detail;guardian_child_overview;T32-02;Kind und Einwilligung
+guest_marketplace_flow;guest_portal;T30-08;Gästeeinstieg
+guest_marketplace_parity;marketplace;T30-08;Gastbestellung
+maturity_media_guidelines;media_guidelines;T32-07;Medienregeln
+meal_detail;nutrition_center;T10-06;Mahlzeit bearbeiten
+mobile_state_form_error_suite;-;T35-11;Interne Fehlerbeispiele
+mobile_web_fidelity_accessibility_suite;-;T35-07;Interne Barrierefreiheitsprüfung
+outfit_delivery_detail;outfit_operations;T31-08;Outfitlieferung
+product_detail;marketplace;T30-01;Produktdetails
+profile_account_forms;profile;T02-01;Profildaten
+profile_security_center;account_management;T01-09;Kontosicherheit
+public_growth_guest_pages;public_growth_hub;T40-02;Öffentliche Angebote
+public_interest_ads_sponsor_suite;public_interest;T47-01;Partneranfrage
+public_system_pages;legal_status_center;T40-05;Rechtliche Seiten
+rides_carpool_planner;carpool_center;T38-02;Mitfahrt planen
+role_permission_detail;roles_permissions;T33-07;Berechtigungen
+route_detail;sport_map_center;T11-03;Routen
+search_directory_discovery_suite;global_search;T03-07;Suche
+settings_detail;settings_center;T02-10;Einstellungen
+shared_file_access;file_manager;T07-06;Öffentliche Freigabe erstellen
+sponsor_detail;sponsor_discovery_detail;T29-01;Sponsorprofil
+sports_training_wellbeing_suite;training_plans_logs;T09-03;Trainingspläne
+training_log_detail;training_plans_logs;T09-06;Protokoll
+training_plan_detail;training_plans_logs;T09-03;Trainingsdetails
+trust_moderation_admin_control_suite;platform_admin;T33-09;Moderation
+ui_action_result;-;T35-11;Interne Aktionsrückmeldung
+updates_center;notifications_center;T06-01;Benachrichtigungen
+user_admin_detail;admin_members;T33-05;Nutzerverwaltung
+web_parity_release_audit_suite;-;T36-02;Interner Versionsvergleich
+web_route_parity_matrix_suite;-;T36-01;Interne Routenprüfung
+workspace_collaboration;workspace_center;T03-05;Arbeitsbereiche
+workspace_operations_center;workspace_detail;T03-05;Arbeitsbereichdetails

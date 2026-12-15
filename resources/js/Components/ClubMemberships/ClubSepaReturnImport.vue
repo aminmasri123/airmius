@@ -23,9 +23,12 @@ const base = computed(() => `/api/v1/clubs/${props.clubId}/sepa-batches/${props.
 const header = 'end_to_end_id;booking_date;amount;currency;reference;reason\n'
 const templateUrl = `data:text/csv;charset=utf-8,${encodeURIComponent(header)}`
 function choose(event) {
-    file.value = event.target.files?.[0] || null
+    const selected = event.target.files?.[0]
+    const invalid = !selected ? '' : !selected.size ? 'emptyFile' : selected.size > 2 * 1024 * 1024 ? 'largeFile' : ''
+    file.value = invalid ? null : selected || null
+    if (invalid) event.target.value = ''
     columns.value = null; mapping.value = {}; ignoreConfirmed.value = false; fileFormat.value = ''
-    report.value = null; confirmed.value = false; confirmUnlinked.value = false; saved.value = false; error.value = ''
+    report.value = null; confirmed.value = false; confirmUnlinked.value = false; saved.value = false; error.value = invalid ? c(invalid) : ''
 }
 async function readColumns() {
     if (busy.value || props.disabled || !file.value) return
@@ -73,7 +76,7 @@ async function send(importing = false) {
         <p class="my-2 text-sm text-secondary">{{ c('help') }}</p>
         <a :href="templateUrl" download="sepa-return-header.csv" class="underline">{{ c('template') }}</a>
         <fieldset :disabled="busy || disabled" class="my-3 space-y-3">
-            <label class="block">{{ c('file') }} <input type="file" accept=".csv,.xml,text/csv,application/xml,text/xml" @change="choose"></label>
+            <label class="block">{{ c('file') }} <input type="file" class="max-w-full" accept=".csv,.xml,text/csv,application/xml,text/xml" @change="choose"></label>
             <button type="button" :disabled="!file" class="rounded border border-border px-3 py-2" @click="readColumns">{{ c('mapColumns') }}</button>
             <p v-if="fileFormat" class="text-sm">{{ c('detectedFormat') }}: {{ fileFormat }}</p>
             <div v-if="columns" class="space-y-2">

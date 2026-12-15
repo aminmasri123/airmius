@@ -10,6 +10,7 @@ use App\Models\OutfitSubscriptionPlan;
 use App\Models\Setting;
 use App\Models\Sponsor;
 use App\Models\Sport;
+use App\Services\AdminOutfitLists;
 use App\Services\OutfitPaymentReminderService;
 use App\Support\UploadStorage;
 use Illuminate\Http\Request;
@@ -25,23 +26,11 @@ class AdminOutfitController extends Controller
             ->withCount('subscriptions')
             ->orderBy('sort_order')
             ->orderBy('name')
+            ->orderBy('id')
             ->get()
             ->map(fn (OutfitSubscriptionPlan $plan) => $this->planPayload($plan));
 
-        $subscriptions = OutfitSubscription::query()
-            ->with(['user:id,name,email', 'plan:id,name', 'sponsor:id,name', 'latestDelivery'])
-            ->withCount('deliveries')
-            ->latest('id')
-            ->limit(100)
-            ->get()
-            ->map(fn (OutfitSubscription $subscription) => $this->subscriptionPayload($subscription));
-
-        $deliveries = OutfitDelivery::query()
-            ->with(['subscription.user:id,name,email', 'subscription.plan:id,name'])
-            ->latest('id')
-            ->limit(150)
-            ->get()
-            ->map(fn (OutfitDelivery $delivery) => $this->deliveryPayload($delivery));
+        [$subscriptions, $deliveries, $pagination] = AdminOutfitLists::pages($request, mobile: true);
 
         $heroSource = Setting::valueFor(
             'outfit_subscription_hero_image',
@@ -53,22 +42,24 @@ class AdminOutfitController extends Controller
                 'summary' => [
                     'plans' => $plans->count(),
                     'active_plans' => $plans->where('is_active', true)->count(),
-                    'subscriptions' => $subscriptions->count(),
-                    'active_subscriptions' => $subscriptions->where('status', 'active')->count(),
-                    'pending_payments' => $subscriptions->where('payment_status', 'pending')->count(),
-                    'deliveries' => $deliveries->count(),
-                    'open_delivery_issues' => $deliveries
-                        ->whereNotIn('issue.status', [null, 'resolved', 'rejected'])
+                    'subscriptions' => $pagination['subscriptions']['total'],
+                    'active_subscriptions' => OutfitSubscription::query()->where('status', 'active')->count(),
+                    'pending_payments' => OutfitSubscription::query()->where('payment_status', 'pending')->count(),
+                    'deliveries' => $pagination['deliveries']['total'],
+                    'open_delivery_issues' => OutfitDelivery::query()
+                        ->whereNotIn('issue_status', ['resolved', 'rejected'])
                         ->count(),
                 ],
                 'abilities' => ['manage' => true],
                 'plans' => $plans,
-                'subscriptions' => $subscriptions,
-                'deliveries' => $deliveries,
+                'pagination' => $pagination,
+                'subscriptions' => $subscriptions->map(fn (OutfitSubscription $subscription) => $this->subscriptionPayload($subscription)),
+                'deliveries' => $deliveries->map(fn (OutfitDelivery $delivery) => $this->deliveryPayload($delivery)),
                 'sponsors' => Sponsor::query()
                     ->where('scope', 'outfit_subscription')
                     ->orderBy('name')
-                    ->get(['id', 'name', 'email', 'logo', 'website']),
+                    ->orderBy('id')
+                    ->get(['id', 'name']),
                 'sports' => Sport::query()
                     ->where('is_active', true)
                     ->orderBy('sort_order')

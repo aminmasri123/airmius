@@ -14,6 +14,10 @@ class TrainingAiPreviewGenerator
         $proofs = app(TrainingAiPlanService::class);
         $missing = collect([...($profileReadiness['missing'] ?? []), ...($profileReadiness['unknown'] ?? [])])->pluck('label')->filter()->take(6)->implode(', ');
         $plan = $ai->generateTrainingPlan($user, $data, $progress, $generation);
+        // Keep the user's calendar day in the signed preview, including on another device.
+        if (! empty($data['starts_on'])) {
+            $plan['settings']['starts_on'] = \Carbon\CarbonImmutable::parse($data['starts_on'])->toDateString();
+        }
         $plan['profile_estimate_mode'] = ! $profileReadiness['ready'];
         $plan['profile_readiness'] = $data['profile_readiness'];
         $plan['quality_check'] = $quality->evaluate($plan, $profileReadiness, $data);

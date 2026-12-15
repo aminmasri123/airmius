@@ -17,6 +17,57 @@ class ClubSurveyApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_survey_list_reuses_audience_checks_only_in_the_current_request(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $club = Club::query()->create(['owner_id' => $owner->id, 'name' => 'Gruppen']);
+        $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
+        $url = '/api/v1/clubs/'.$club->id.'/surveys';
+        $data = ['question' => 'Wann?', 'audience_type' => 'all_members', 'options' => ['Mai', 'Juni']];
+        Sanctum::actingAs($owner);
+        $this->postJson($url, $data)->assertCreated();
+        Sanctum::actingAs($member);
+        $measure = function (int $number) use ($url): int {
+            $db = \Illuminate\Support\Facades\DB::connection();
+            $db->flushQueryLog();
+            $db->enableQueryLog();
+            try {
+                $this->getJson($url)->assertOk()->assertJsonCount($number, 'data')
+                    ->assertJsonPath('data.0.can_vote', true);
+                return count($db->getQueryLog());
+            } finally {
+                $db->disableQueryLog();
+                $db->flushQueryLog();
+            }
+        };
+        $single = $measure(1);
+        Sanctum::actingAs($owner);
+        for ($i = 1; $i < 6; $i++) {
+            $this->postJson($url, ['question' => 'Wann '.$i.'?'] + $data)->assertCreated();
+        }
+        Sanctum::actingAs($member);
+        $this->assertLessThanOrEqual($single + 2, $measure(6));
+        $club->users()->updateExistingPivot($member->id, ['membership_status' => 'paused']);
+        $this->getJson($url)->assertForbidden();
+    }
+
+    public function test_deadline_is_enforced_for_edits_and_votes_and_duplicate_options_are_rejected(): void
+    {
+        $owner = User::factory()->create();
+        $club = Club::query()->create(['owner_id' => $owner->id, 'name' => 'Deadline']);
+        $url = '/api/v1/clubs/'.$club->id.'/surveys';
+        Sanctum::actingAs($owner);
+        $data = ['question' => 'Wann?', 'audience_type' => 'all_members', 'options' => ['Mai', 'Juni']];
+        $this->postJson($url, ['options' => ['Mai', ' mai ']] + $data)->assertUnprocessable();
+        $poll = $this->postJson($url, ['closes_at' => now()->addMinute()->toJSON()] + $data)
+            ->assertCreated()->assertJsonPath('data.can_vote', true)->json('data');
+        $this->travel(2)->minutes();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.can_vote', false);
+        $this->putJson($url.'/'.$poll['id'], $data)->assertConflict();
+        $this->postJson($url.'/'.$poll['id'].'/vote', ['option_id' => $poll['options'][0]['id']])->assertUnprocessable();
+    }
+
     public function test_members_can_view_vote_and_reach_quorum_on_a_club_survey(): void
     {
         $owner = User::factory()->create();
@@ -111,7 +162,18 @@ class ClubSurveyApiTest extends TestCase
             ->assertJsonPath('data.team.name', 'U18 Team')
             ->json('data.id');
 
+        $url = '/api/v1/clubs/'.$club->id.'/surveys';
+        $club->users()->updateExistingPivot($clubMember->id, ['membership_status' => 'paused']);
+        $team->users()->attach($clubMember->id, ['role' => TeamRoles::PLAYER]);
+        $option = $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.0.can_vote', false)
+            ->assertJsonPath('data.0.eligible_voters', 1)
+            ->json('data.0.options.0.id');
+        $this->postJson($url.'/'.$surveyId.'/vote', ['option_id' => $option])->assertForbidden();
         Sanctum::actingAs($clubMember);
+        $this->getJson($url)->assertForbidden();
+        $team->users()->detach($clubMember->id);
+        $club->users()->updateExistingPivot($clubMember->id, ['membership_status' => 'active']);
 
         $this->getJson('/api/v1/clubs/'.$club->id.'/surveys')
             ->assertOk()
@@ -122,6 +184,7 @@ class ClubSurveyApiTest extends TestCase
         $this->getJson('/api/v1/clubs/'.$club->id.'/surveys')
             ->assertOk()
             ->assertJsonPath('data.0.id', $surveyId)
+            ->assertJsonPath('data.0.can_vote', true)
             ->assertJsonPath('data.0.eligible_voters', 1);
 
         $optionId = $this->getJson('/api/v1/clubs/'.$club->id.'/surveys')

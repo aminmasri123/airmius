@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
+import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
 
@@ -219,7 +220,17 @@ class _DataErasureSheetState extends State<DataErasureSheet> {
     _code.clear();
   }
 
+  bool _sameSession() {
+    final session = AirmiusServicesScope.of(context).authState.session;
+    if (session != null && widget.client.token == session.token) return true;
+    _identity.clear();
+    setState(_invalidateCode);
+    _toast(AirmiusScope.of(context).t('auth.error.sessionExpired'));
+    return false;
+  }
+
   Future<void> _requestCode() async {
+    if (!_sameSession()) return;
     final t = AirmiusScope.of(context).t;
     if (_selected.isEmpty) {
       _toast(t('privacy.eraseSelectionRequired'));
@@ -236,7 +247,9 @@ class _DataErasureSheetState extends State<DataErasureSheet> {
         identity: _identity.text,
         categories: _selected.toList(growable: false),
       );
-      if (!mounted) return;
+      if (!mounted || !_sameSession()) return;
+      _identity.clear();
+      _code.clear();
       setState(() => _codeSent = true);
       _toast(t('privacy.eraseCodeSent'));
     } catch (error) {
@@ -247,6 +260,7 @@ class _DataErasureSheetState extends State<DataErasureSheet> {
   }
 
   Future<void> _erase() async {
+    if (!_sameSession()) return;
     final t = AirmiusScope.of(context).t;
     if (_code.text.trim().isEmpty) {
       _toast(t('privacy.eraseCodeRequired'));
@@ -270,17 +284,27 @@ class _DataErasureSheetState extends State<DataErasureSheet> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || !_sameSession()) return;
 
+    final auth = AirmiusServicesScope.of(context).authState;
+    final token = widget.client.token;
+    final clearingProfile = _selected.contains('profile');
     setState(() => _busy = true);
     try {
       await widget.client.erasePersonalData(
         code: _code.text,
         categories: _selected.toList(growable: false),
       );
-      if (!mounted) return;
+      if (auth.session?.token != token) return;
+      // Refresh the profile-completion and guardian gates even if the sheet closed.
+      if (clearingProfile) await auth.refreshUser();
+      if (!mounted || auth.session?.token != token) return;
       _toast(t('privacy.eraseCompleted'));
-      Navigator.pop(context);
+      if (clearingProfile) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        Navigator.pop(context);
+      }
     } catch (error) {
       if (mounted) _toast(_errorMessage(error));
     } finally {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/airmius_api_client.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
+import '../core/airmius_team_choices.dart';
 import '../widgets/airmius_widgets.dart';
 import '../widgets/exercise_content_view.dart';
 import '../core/exercise_content.dart';
@@ -48,7 +49,9 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
         category: _category,
       ),
       _client.clubs(mine: true),
-      _client.teams(),
+      _client
+          .teamChoices(mode: TeamChoiceMode.exercise)
+          .then((teams) => {'data': teams}),
     ]);
     return _ExerciseLibraryData(
       exercises: _mapList(responses[0]['data']),
@@ -60,14 +63,14 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                 club['can_manage_training_exercises'] == true,
           )
           .toList(),
-      teams: _mapList(
-        responses[2]['data'],
-      ).where((team) => team['can_create_training_exercises'] == true).toList(),
+      teams: _mapList(responses[2]['data']),
     );
   }
 
   void _reload() {
-    setState(() => _future = _load());
+    setState(() {
+      _future = _load();
+    });
   }
 
   Future<void> _create(

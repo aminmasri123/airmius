@@ -2,6 +2,7 @@
 <script setup>
 import { Link, router, usePage } from '@inertiajs/vue3'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { notifyLogout } from '@/sessionGuard'
 
 const page = usePage()
 const user = page.props.auth.user
@@ -16,9 +17,11 @@ const initials = (name) => (name || '?')
     .toUpperCase()
 
 const logout = () => {
-    localStorage.removeItem('logout')
-    localStorage.setItem('logout', Date.now())
-    router.post(route('logout'))
+    router.post(route('logout'), {}, {
+        onSuccess: page => {
+            if (!page.props.auth?.user) notifyLogout()
+        },
+    })
 }
 
 const closeOnOutsideClick = (event) => {

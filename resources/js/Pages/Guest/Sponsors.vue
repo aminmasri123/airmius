@@ -29,7 +29,22 @@ const countryOptions = computed(() => [...new Set(props.sponsors.map(s => s.coun
 const regionOptions = computed(() => [...new Set(props.sponsors.filter(s => country.value === 'all' || s.country_code === country.value).map(s => s.region).filter(Boolean))].sort())
 const inquiryFor = sponsor => props.outgoingInquiries.find(i => Number(i.sponsor_id) === Number(sponsor.id) && Number(i.club_id) === Number(inquiryForm.club_id) && i.status === 'pending')
 const latestInquiryFor = sponsor => props.outgoingInquiries.find(i => Number(i.sponsor_id) === Number(sponsor.id) && Number(i.club_id) === Number(inquiryForm.club_id))
-const openSponsor = sponsor => { selectedSponsor.value = sponsor; inquiryForm.reset(); inquiryForm.sponsor_id = sponsor.id; inquiryForm.club_id = props.clubOptions[0]?.id || '' }
+const drafts = new Map()
+const switchClub = event => {
+    const { club_id, subject, message } = inquiryForm
+    drafts.set(String(club_id), { subject, message })
+    inquiryForm.club_id = event.target.value
+    Object.assign(inquiryForm, drafts.get(inquiryForm.club_id) ?? { subject: '', message: '' })
+    inquiryForm.clearErrors()
+}
+const openSponsor = sponsor => {
+    drafts.clear()
+    selectedSponsor.value = sponsor
+    inquiryForm.reset()
+    inquiryForm.clearErrors()
+    inquiryForm.sponsor_id = sponsor.id
+    inquiryForm.club_id = props.clubOptions[0]?.id || ''
+}
 const sendInquiry = () => inquiryForm.post(route('guest.sponsors.inquiries.store'), {
     preserveScroll: true,
     onSuccess: () => { selectedSponsor.value = null; inquiryForm.reset() },
@@ -73,9 +88,13 @@ const opportunities = [
     ['las la-building', 'Langfristige Partnerschaft', 'Verein und Region dauerhaft begleiten.'],
 ]
 const initials = (name) => (name || 'A').split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()
-const sponsorLogoUrl = (sponsor) => isDark.value
-    ? (sponsor.logo_dark_url || sponsor.logo_light_url || sponsor.logo_url)
-    : (sponsor.logo_light_url || sponsor.logo_dark_url || sponsor.logo_url)
+const unavailableLogos = ref(new Set())
+const sponsorLogoUrl = (sponsor) => {
+    const variants = isDark.value
+        ? [sponsor.logo_dark_url, sponsor.logo_url, sponsor.logo_light_url]
+        : [sponsor.logo_light_url, sponsor.logo_url, sponsor.logo_dark_url]
+    return variants.find(url => url && !unavailableLogos.value.has(url))
+}
 
 const scopeLabel = (sponsor) => ({
     platform: t('guest.sponsors.scope_platform'),
@@ -237,7 +256,7 @@ const scopeDescription = (sponsor) => ({
                     class="group overflow-hidden rounded-xl border border-border bg-card shadow-xl shadow-black/10 transition hover:-translate-y-1 hover:border-borderHover"
                 >
                     <div class="flex h-40 items-center justify-center bg-inputBg p-6">
-                        <img v-if="sponsorLogoUrl(sponsor)" :src="sponsorLogoUrl(sponsor)" :alt="sponsor.name" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain">
+                        <img v-if="sponsorLogoUrl(sponsor)" :src="sponsorLogoUrl(sponsor)" @error="unavailableLogos.add($event.target.getAttribute('src'))" :alt="sponsor.name" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain">
                         <div v-else class="flex h-20 w-20 items-center justify-center rounded-lg bg-buttonPrimary text-2xl font-black text-buttonTextPrimary">
                             {{ initials(sponsor.name) }}
                         </div>
@@ -279,7 +298,7 @@ const scopeDescription = (sponsor) => ({
                         class="flex items-center gap-4 rounded-xl border border-border bg-card p-4 transition hover:border-borderHover hover:bg-muted"
                     >
                         <div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-inputBg">
-                            <img v-if="sponsorLogoUrl(sponsor)" :src="sponsorLogoUrl(sponsor)" :alt="sponsor.name" loading="lazy" decoding="async" class="h-full w-full object-contain p-2">
+                            <img v-if="sponsorLogoUrl(sponsor)" :src="sponsorLogoUrl(sponsor)" @error="unavailableLogos.add($event.target.getAttribute('src'))" :alt="sponsor.name" loading="lazy" decoding="async" class="h-full w-full object-contain p-2">
                             <span v-else class="text-lg font-black text-primary">{{ initials(sponsor.name) }}</span>
                         </div>
                         <div class="min-w-0 flex-1">
@@ -322,10 +341,10 @@ const scopeDescription = (sponsor) => ({
                     <div><h2 class="text-xl font-bold text-primary">{{ selectedSponsor.name }}</h2><p class="text-sm text-secondary">{{ [selectedSponsor.city, selectedSponsor.region, selectedSponsor.country_code].filter(Boolean).join(' · ') || 'Keine Region angegeben' }}</p></div>
                     <button type="button" class="rounded-md border border-border p-2" aria-label="Schließen" @click="selectedSponsor = null"><i class="las la-times" /></button>
                 </div>
-                <img v-if="sponsorLogoUrl(selectedSponsor)" :src="sponsorLogoUrl(selectedSponsor)" :alt="selectedSponsor.name" class="mt-5 h-28 w-full bg-inputBg object-contain p-3" loading="lazy" decoding="async">
+                <img v-if="sponsorLogoUrl(selectedSponsor)" :src="sponsorLogoUrl(selectedSponsor)" @error="unavailableLogos.add($event.target.getAttribute('src'))" :alt="selectedSponsor.name" class="mt-5 h-28 w-full bg-inputBg object-contain p-3" loading="lazy" decoding="async">
                 <a v-if="selectedSponsor.website" :href="selectedSponsor.website" target="_blank" rel="noopener noreferrer" class="mt-4 block text-sm font-bold text-readable-accent">Website öffnen <i class="las la-external-link-alt" /></a>
                 <label v-if="clubOptions.length && selectedSponsor.scope === 'platform'" class="mt-5 block text-sm text-primary">Verein
-                    <select v-model="inquiryForm.club_id" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option v-for="club in clubOptions" :key="club.id" :value="club.id">{{ club.name }}</option></select>
+                    <select :value="inquiryForm.club_id" :disabled="inquiryForm.processing" @change="switchClub" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary"><option v-for="club in clubOptions" :key="club.id" :value="club.id">{{ club.name }}</option></select>
                 </label>
                 <div v-if="inquiryFor(selectedSponsor)" class="mt-5 rounded-lg border border-border bg-inputBg p-4 text-sm text-primary">
                     <p class="font-bold">Anfrage gesendet · Antwort ausstehend</p>

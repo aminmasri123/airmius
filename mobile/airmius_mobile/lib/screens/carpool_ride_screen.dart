@@ -74,7 +74,7 @@ class CarpoolRideScreen extends StatefulWidget {
 
 class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
   Future<AirmiusJson>? _future;
-  AirmiusJson? _ride;
+  AirmiusJson? _updatedRide;
   bool _busy = false;
   String? _error;
 
@@ -97,7 +97,7 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
 
   Future<AirmiusJson> _load() async {
     final response = await _client.ride(widget.rideId);
-    return _ride = Map<String, dynamic>.from(response['data'] as Map);
+    return Map<String, dynamic>.from(response['data'] as Map);
   }
 
   Future<void> _decide(int userId, bool approve) async {
@@ -112,7 +112,7 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
           : await _client.rejectRideRequest(widget.rideId, userId);
       if (!mounted) return;
       setState(
-        () => _ride = Map<String, dynamic>.from(response['data'] as Map),
+        () => _updatedRide = Map<String, dynamic>.from(response['data'] as Map),
       );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -134,13 +134,9 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
     }
   }
 
-  Future<void> _reviewPrice() async {
-    if (_busy || _ride == null) return;
-    final decision = await showRidePricingReview(
-      context,
-      _ride!,
-      changed: true,
-    );
+  Future<void> _reviewPrice(AirmiusJson ride) async {
+    if (_busy) return;
+    final decision = await showRidePricingReview(context, ride, changed: true);
     if (!mounted || decision == null) return;
     setState(() {
       _busy = true;
@@ -156,11 +152,13 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
       } else {
         final response = await _client.confirmRidePrice(
           widget.rideId,
-          (ridePricing(_ride!)['version'] as num).toInt(),
+          (ridePricing(ride)['version'] as num).toInt(),
         );
         if (mounted) {
           setState(
-            () => _ride = Map<String, dynamic>.from(response['data'] as Map),
+            () => _updatedRide = Map<String, dynamic>.from(
+              response['data'] as Map,
+            ),
           );
         }
       }
@@ -189,6 +187,7 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
               ? null
               : () => setState(() {
                   _error = null;
+                  _updatedRide = null;
                   _future = _load();
                 }),
         ),
@@ -200,7 +199,7 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (snapshot.hasError || _ride == null) {
+        if (snapshot.hasError || snapshot.data == null) {
           final error = snapshot.error;
           final status = error is AirmiusApiException ? error.statusCode : 0;
           return _RideNotice(
@@ -214,9 +213,12 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
             }),
           );
         }
-        final ride = _ride!;
+        final ride = _updatedRide ?? snapshot.data!;
         final requests = (ride['pending_requests'] as List? ?? []).cast<Map>();
-        final members = (ride['users'] as List? ?? []).cast<Map>();
+        final members = canSeeRideDetails(ride)
+            ? (ride['users'] as List? ?? []).cast<Map>()
+            : <Map>[];
+        final bookingBlock = rideBookingBlock(ride);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -225,7 +227,7 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
               AirmiusButton(
                 label: ridePricingText(context, 'confirm'),
                 icon: Icons.price_check,
-                onPressed: _busy ? null : _reviewPrice,
+                onPressed: _busy ? null : () => _reviewPrice(ride),
               ),
             if (_error != null)
               Padding(
@@ -270,10 +272,9 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
                               icon: Icons.check,
                               onPressed:
                                   _busy ||
+                                      bookingBlock != null ||
                                       request['price_confirmation_required'] ==
-                                          true ||
-                                      (ride['available_seats'] as num? ?? 0) <=
-                                          0
+                                          true
                                   ? null
                                   : () => _decide(
                                       (request['id'] as num).toInt(),
@@ -293,8 +294,8 @@ class _CarpoolRideScreenState extends State<CarpoolRideScreen> {
                             ),
                           ],
                         ),
-                        if ((ride['available_seats'] as num? ?? 0) <= 0)
-                          Text(copy('full')),
+                        if (bookingBlock == 'full') Text(copy('full')),
+                        if (bookingBlock == 'past') Text(t('rides.block.past')),
                         if (request['price_confirmation_required'] == true)
                           Text(
                             ridePricingText(context, 'awaiting_confirmation'),

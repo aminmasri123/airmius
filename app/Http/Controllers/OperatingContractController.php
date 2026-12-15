@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\OperatingContract;
-use App\Models\User;
+use App\Services\AdminAssignmentLookup;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -12,9 +13,14 @@ use Inertia\Response;
 
 class OperatingContractController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request): Response|JsonResponse
     {
         $this->authorizeView($request);
+        if ($request->has('lookup')) {
+            $this->authorizeManage($request);
+
+            return app(AdminAssignmentLookup::class)->search($request, contractsOnly: true);
+        }
 
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(array_merge(['all'], OperatingContract::STATUSES))],
@@ -60,11 +66,7 @@ class OperatingContractController extends Controller
                 'billingIntervals' => $this->billingIntervalOptions(),
                 'paymentMethods' => $this->paymentMethodOptions(),
             ],
-            'owners' => User::query()
-                ->select('id', 'name', 'email')
-                ->orderBy('name')
-                ->limit(250)
-                ->get(),
+            'owners' => [],
             'canManage' => $this->canManage($request),
         ]);
     }

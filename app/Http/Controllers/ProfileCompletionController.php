@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Support\AccountType;
 use App\Support\GuardianConsentNotifier;
+use App\Support\GuardianProfileInput;
 use App\Support\MinorSafety;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class ProfileCompletionController extends Controller
@@ -39,12 +39,12 @@ class ProfileCompletionController extends Controller
 
         $birthDate = Carbon::parse($data['birth_date']);
         $user = $request->user();
-        if ($user->hasRole('minor_pending_consent') && $birthDate->age >= MinorSafety::CONSENT_AGE) {
-            throw ValidationException::withMessages([
-                'birth_date' => __('account_security.errors.pending_consent_birth_date'),
-            ]);
-        }
-        $requiresGuardianConsent = $birthDate->age < 16;
+        GuardianProfileInput::checkProfile($user, $data);
+        $requiresGuardianConsent = $birthDate->age < MinorSafety::CONSENT_AGE;
+        $alreadyApproved = $requiresGuardianConsent && MinorSafety::isUnderConsentAge($user)
+            && MinorSafety::hasResolvedGuardianConsent($user);
+        $invite = $requiresGuardianConsent && ! $alreadyApproved && ! $user->guardian_consent_revoked_at
+            && ! $user->guardian_consent_rejected_at;
         $guardianEmail = $requiresGuardianConsent ? mb_strtolower(trim($data['guardian_email'] ?? '')) : null;
 
         if ($requiresGuardianConsent && empty($data['guardian_email'])) {
@@ -60,14 +60,16 @@ class ProfileCompletionController extends Controller
             'country' => strtoupper($data['country']),
             'birth_date' => $birthDate->toDateString(),
             'gender' => $data['gender'],
-            'guardian_email' => $guardianEmail,
-            'guardian_consent_requested_at' => $requiresGuardianConsent ? now() : null,
-            'guardian_consent_token' => $requiresGuardianConsent ? Str::random(64) : null,
-            'guardian_consent_version' => $requiresGuardianConsent ? config('guardian.consent_version') : null,
+            ...($invite ? [
+                'guardian_email' => $guardianEmail,
+                'guardian_consent_requested_at' => now(),
+                'guardian_consent_token' => Str::random(64),
+                'guardian_consent_version' => config('guardian.consent_version'),
+            ] : []),
             ...($requiresGuardianConsent ? MinorSafety::privacyDefaults() : []),
         ]);
 
-        if ($requiresGuardianConsent) {
+        if ($invite) {
             AccountType::assignInitialRole($user, AccountType::ATHLETE, true);
 
             GuardianConsentNotifier::send($user, $guardianEmail);
@@ -75,6 +77,9 @@ class ProfileCompletionController extends Controller
             return redirect()->route('guardian-consent.pending');
         }
 
+        if ($requiresGuardianConsent && ! $alreadyApproved) {
+            return redirect()->route('guardian-consent.pending');
+        }
         if (! $user->roles()->exists() || $user->hasRole('minor_pending_consent')) {
             AccountType::assignInitialRole($user, $data['account_type'], false);
         }

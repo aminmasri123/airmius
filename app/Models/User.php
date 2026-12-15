@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\CleansClubMetadata;
 use App\Notifications\MyCustomResetPassword;
 use App\Notifications\VerifyEmailNotification;
+use App\Services\ImageService;
 use App\Services\UserFinancialRetentionService;
 use App\Services\UserClubContentPreservationService;
 use App\Support\MinorSafety;
@@ -14,11 +15,13 @@ use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Jetstream\Features;
@@ -231,8 +234,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         } catch (\Throwable $exception) {
             Log::warning('Email verification notification could not be sent.', [
                 'user_id' => $this->id,
-                'email' => $this->email,
-                'exception' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }
@@ -617,6 +619,20 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         };
     }
 
+    public function updateProfilePhoto(UploadedFile $photo): void
+    {
+        $previous = $this->profile_photo_path;
+        $path = UploadStorage::privatePath("profile/avatars/{$this->id}/".Str::uuid().'.jpg');
+        try {
+            app(ImageService::class)->upload($photo, $path, 'avatar');
+            $this->forceFill(['profile_photo_path' => $path])->saveOrFail();
+        } catch (\Throwable $exception) {
+            $this->deleteProfilePhotoFiles($path);
+            throw $exception;
+        }
+        $this->deleteProfilePhotoFiles($previous);
+    }
+
     public function deleteProfilePhoto()
     {
         if (! Features::managesProfilePhotos() || is_null($this->profile_photo_path)) {
@@ -636,13 +652,18 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
             return;
         }
 
+        Storage::disk($this->profilePhotoDisk($path))->delete($this->profilePhotoFiles($path));
+    }
+
+    public function profilePhotoFiles(string $path): array
+    {
         $paths = [$path];
 
         if (str_ends_with(strtolower($path), '.jpg')) {
             $paths[] = substr($path, 0, -4).'_thumb.jpg';
         }
 
-        Storage::disk($this->profilePhotoDisk())->delete(array_unique($paths));
+        return $paths;
     }
 
     public function profileBadgeAwards()
@@ -665,6 +686,10 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
             return null;
         }
 
+        if (UploadStorage::isPrivate($this->profile_photo_path)) {
+            return $this->profilePhotoUrlFor($this->profile_photo_path, 'thumb');
+        }
+
         if (str_ends_with(strtolower($this->profile_photo_path), '.jpg')) {
             $thumbPath = substr($this->profile_photo_path, 0, -4).'_thumb.jpg';
 
@@ -680,13 +705,30 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return $this->profile_photo_url;
     }
 
-    private function profilePhotoUrlFor(string $path): string
+    private function profilePhotoUrlFor(string $path, string $size = 'avatar'): string
     {
+        if (UploadStorage::isPrivate($path)) {
+            return route('profile.photo', [
+                'user' => $this->id,
+                'version' => $this->privatePhotoVersion(),
+                'size' => $size,
+            ]);
+        }
+
         return UploadStorage::url($path).'?v='.$this->profilePhotoVersion();
     }
 
-    private function profilePhotoDisk(): string
+    public function privatePhotoVersion(): string
     {
+        return substr(hash('sha256', (string) $this->profile_photo_path), 0, 32);
+    }
+
+    public function profilePhotoDisk(?string $path = null): string
+    {
+        if (UploadStorage::isPrivate($path ?? $this->profile_photo_path)) {
+            return UploadStorage::privateDisk();
+        }
+
         return config('jetstream.profile_photo_disk', 'public');
     }
 

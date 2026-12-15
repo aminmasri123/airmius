@@ -33,10 +33,11 @@ class ClubFinanceBalanceService
         $periodEntries = (clone $entryQuery)->whereBetween('booked_on', [$start->toDateString(), $end->toDateString()])
             ->when($hasKinds, fn ($q) => $q->where('entry_kind', 'operating'))
             ->selectRaw('type, SUM(amount) as amount')->groupBy('type')->get();
-        $periodPaid = (float) Payment::where('club_id', $club->id)->whereIn('status', ['paid', 'returned'])
+        $periodByPurpose = Payment::where('club_id', $club->id)->whereIn('status', ['paid', 'returned'])
             ->where(fn ($query) => $query->whereBetween('paid_at', [$start, $end])
                 ->orWhere(fn ($fallback) => $fallback->whereNull('paid_at')->whereBetween('created_at', [$start, $end])))
-            ->sum('amount');
+            ->selectRaw('purpose, SUM(amount) as total')->groupBy('purpose')->pluck('total', 'purpose');
+        $periodPaid = (float) $periodByPurpose->sum();
         $returns = ClubSepaSettlement::returnedAmount($club->id);
         $cash += $sum($entries->where('account', 'cash')->where('type', 'income')) - $sum($entries->where('account', 'cash')->where('type', 'expense'));
         $bank += $sum($entries->where('account', 'bank')->where('type', 'income')) - $sum($entries->where('account', 'bank')->where('type', 'expense'));
@@ -47,6 +48,10 @@ class ClubFinanceBalanceService
             'total_balance' => $cash + $bank + $unassigned,
             'income_total' => $paid + $sum($operating->where('type', 'income')) + $returns,
             'expense_total' => $sum($operating->where('type', 'expense')) + $returns,
+            // A credit allocation is not another receipt. Use the original payments, including gross receipts reversed separately.
+            'payment_period_cents' => collect(['membership_invoice', 'donation', 'prepayment'])
+                ->mapWithKeys(fn (string $purpose) => [$purpose => (int) round((float) $periodByPurpose->get($purpose, 0) * 100)])
+                ->all(),
             'income_period_total' => $periodPaid + $sum($periodEntries->where('type', 'income')),
             'expense_period_total' => $sum($periodEntries->where('type', 'expense')) + ClubSepaSettlement::returnedAmount($club->id, $start, $end),
             'finance_period' => $period ? 'business' : 'year',

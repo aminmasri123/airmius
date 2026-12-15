@@ -56,7 +56,7 @@ $catalog['trainer'] = [
     'approved_body' => 'راجعت Airmius طلب المدرب الخاص بك ووافقت عليه. سيظل وصولك كمدرب مفعّلًا.',
     'rejected_body' => 'رفضت Airmius طلب المدرب الخاص بك.', 'disabled_body' => 'تم تعطيل وصولك كمدرب مرة أخرى.',
     'review_subject' => 'طلب مدرب جديد: :applicant', 'review_body' => 'يرغب :applicant في استخدام قسم المدربين على Airmius.',
-    'review_pending' => 'تم تفعيل وصول المدرب فورًا وهو بانتظار المراجعة من Airmius.',
+    'review_pending' => 'يُفعّل وصول المدرب بعد الموافقة فقط.',
 ];
 
 return $catalog;

@@ -142,7 +142,7 @@ class TeamPenaltyController extends Controller
         }
 
         $amount = $rule
-            ? $rule->calculateAmount($data['minutes'] ?? null, array_key_exists('amount', $data) ? (float) $data['amount'] : null)
+            ? $rule->calculateAmount($data['minutes'] ?? null, isset($data['amount']) ? (float) $data['amount'] : null)
             : round((float) ($data['amount'] ?? 0), 2);
 
         abort_if($amount <= 0 && (! $rule || $rule->calculation_type !== 'item'), 422, 'Betrag muss größer als 0 sein.');

@@ -38,6 +38,7 @@ return [
         'reply_created' => 'Antwort wurde gesendet.',
         'closed' => 'Dieses Ticket ist geschlossen und kann nicht mehr beantwortet werden.',
         'safety_club_required' => 'Bitte wähle für eine vertrauliche Sicherheitsmeldung den betroffenen Verein.',
+        'safety_no_reply' => 'Für diese Schutzmeldung ist keine Antwort in der App möglich.',
     ],
     'notifications' => [
         'updated_title' => 'Support-Ticket aktualisiert',
@@ -162,6 +163,7 @@ return [
         'sla_met' => 'SLA eingehalten',
         'error_generic' => 'Die Aktion konnte nicht abgeschlossen werden.',
         'error_validation' => 'Bitte prüfe die markierten Angaben.',
+        'character_range' => 'Bitte gib :min bis :max Zeichen ein.',
     ],
     'tenant' => ['unknown' => 'Verein ohne Namen'],
 ];

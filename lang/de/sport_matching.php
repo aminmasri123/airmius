@@ -7,6 +7,7 @@ return [
         'deleted' => 'Matching-Angebot gelöscht.',
         'application_sent' => 'Anfrage wurde gesendet.',
         'dismissed' => 'Angebot wurde ausgeblendet.',
+        'withdrawn' => 'Anfrage wurde zurückgezogen.',
         'accepted_chat_opened' => 'Matching bestätigt. Der Chat wurde geöffnet.',
         'application_processed' => 'Anfrage wurde bearbeitet.',
         'closed' => 'Matching-Angebot wurde geschlossen.',
@@ -38,6 +39,9 @@ return [
         'accepted' => 'Matching bestätigt. Ihr könnt jetzt die Details für eure gemeinsame Sporteinheit abstimmen.',
     ],
     'notifications' => [
+        'closed_title' => 'Sportangebot geschlossen',
+        'accepted_no_chat_body' => 'Deine Anfrage für „:matching“ wurde angenommen.',
+        'closed_body' => 'Das Sportangebot „:matching“ wurde geschlossen.',
         'application_title' => 'Neue Matching-Anfrage',
         'application_body' => ':user interessiert sich für :matching.',
         'accepted_title' => 'Matching bestätigt',

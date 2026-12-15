@@ -123,9 +123,17 @@ class _ClubRequestInboxScreenState extends State<ClubRequestInboxScreen> {
       name: request.applicantName ?? t('membership.inbox.applicantFallback'),
       email: request.applicantEmail ?? data['email']?.toString() ?? '',
       address: address.isEmpty ? t('membership.inbox.addressMissing') : address,
-      type: request.membershipTypeName ?? request.type,
+      type: request.type == 'termination'
+          ? t('clubs.terminationTitle')
+          : request.membershipTypeName ?? request.type,
+      requestedTerminationOn: request.requestedTerminationOn,
+      isApplication: request.type == 'membership',
+      isTermination: request.type == 'termination',
       received: request.createdAt.toLocal(),
-      body: request.message ?? t('membership.inbox.messageFallback'),
+      body:
+          request.terminationReason ??
+          request.message ??
+          t('membership.inbox.messageFallback'),
       informationRequest: request.informationRequestMessage,
       applicantResponse: request.applicantResponseMessage,
       payment:
@@ -541,7 +549,8 @@ class _RequestCard extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         StatusPill(request.status, color: request.color),
-                        StatusPill(_requestPaymentLabel(request.payment, t)),
+                        if (!request.isTermination)
+                          StatusPill(_requestPaymentLabel(request.payment, t)),
                         if (request.hasDocuments)
                           StatusPill(request.documents, color: request.color),
                       ],
@@ -552,7 +561,14 @@ class _RequestCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (request.apiStatus == 'pending') const SizedBox(height: 12),
+          if (request.isTermination) ...[
+            Text(request.type, style: Theme.of(context).textTheme.titleMedium),
+            if (request.requestedTerminationOn case final date?)
+              Text(
+                '${t('clubs.terminationDate')} · ${material.formatMediumDate(date)}',
+              ),
+            const SizedBox(height: 12),
+          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -599,13 +615,14 @@ class _RequestCard extends StatelessWidget {
                   danger: true,
                   onPressed: busy ? null : onDecline,
                 ),
-                AirmiusButton(
-                  label: t('membership.inbox.requestInformation'),
-                  icon: Icons.mark_email_unread_outlined,
-                  secondary: true,
-                  onPressed: busy ? null : onRequestInformation,
-                ),
-                if (request.apiStatus == 'pending')
+                if (request.isApplication)
+                  AirmiusButton(
+                    label: t('membership.inbox.requestInformation'),
+                    icon: Icons.mark_email_unread_outlined,
+                    secondary: true,
+                    onPressed: busy ? null : onRequestInformation,
+                  ),
+                if (request.isApplication && request.apiStatus == 'pending')
                   AirmiusButton(
                     label: t('membership.inbox.waitlist'),
                     icon: Icons.hourglass_top_outlined,
@@ -648,6 +665,11 @@ class _RequestDataGrid extends StatelessWidget {
             label: t('membership.inbox.type'),
             value: _requestTypeLabel(request.type, t),
           ),
+          if (request.requestedTerminationOn case final date?)
+            _DataLine(
+              label: t('clubs.terminationDate'),
+              value: MaterialLocalizations.of(context).formatMediumDate(date),
+            ),
           _DataLine(
             label: t('membership.inbox.received'),
             value:
@@ -697,10 +719,11 @@ class _RequestReviewContent extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           _RequestDataGrid(request: request),
-          _DataLine(
-            label: t('application.paymentMethod'),
-            value: _requestPaymentLabel(request.payment, t),
-          ),
+          if (!request.isTermination)
+            _DataLine(
+              label: t('application.paymentMethod'),
+              value: _requestPaymentLabel(request.payment, t),
+            ),
           if (dataRows.isNotEmpty) ...[
             const Divider(height: 22),
             for (final row in dataRows) row,
@@ -838,6 +861,9 @@ class _MembershipRequest {
     required this.email,
     required this.address,
     required this.type,
+    required this.isApplication,
+    required this.isTermination,
+    this.requestedTerminationOn,
     required this.received,
     required this.body,
     this.informationRequest,
@@ -858,6 +884,9 @@ class _MembershipRequest {
   final String email;
   final String address;
   final String type;
+  final bool isApplication;
+  final bool isTermination;
+  final DateTime? requestedTerminationOn;
   final DateTime received;
   final String body;
   final String? informationRequest;

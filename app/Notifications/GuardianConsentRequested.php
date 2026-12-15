@@ -22,20 +22,25 @@ class GuardianConsentRequested extends Notification
         return ['mail'];
     }
 
+    public static function reviewUrl(User $minor): string
+    {
+        return $minor->guardian_consent_revoked_at
+            ? route('guardian-access.children')
+            : route('guardian-consent.show', $minor->guardian_consent_token);
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $content = EmailTemplate::content('guardian_consent_requested', [
             'minor_name' => $this->minor->name,
         ]);
 
-        $token = $this->minor->guardian_consent_token;
-
         $message = (new MailMessage)
             ->subject($content['subject'])
             ->markdown('emails.guardian-consent-requested', [
                 'greeting' => $content['greeting'],
                 'body' => $content['body'],
-                'reviewUrl' => route('guardian-consent.show', $token),
+                'reviewUrl' => self::reviewUrl($this->minor),
                 'consentVersion' => $this->minor->guardian_consent_version ?: config('guardian.consent_version'),
             ]);
 

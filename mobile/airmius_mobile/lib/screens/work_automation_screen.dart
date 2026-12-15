@@ -966,7 +966,9 @@ class _WorkAutomationDetailsDialogState
           tooltip: _t('refresh'),
           onPressed: _busy
               ? null
-              : () => setState(() => _future = widget.load()),
+              : () => setState(() {
+                  _future = widget.load();
+                }),
           icon: const Icon(Icons.refresh),
         ),
       ],

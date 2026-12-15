@@ -5,6 +5,8 @@ const Map<String, Map<String, String>> sepaReturnLabels = {
     "help":
         "CSV (UTF-8; negativer Betrag; Datum JJJJ-MM-TT oder TT.MM.JJJJ), pain.002 oder camt.053/054, maximal 200 Rückgaben und 2 MB. Nur EUR und der genaue Einzugsbetrag; Gebühren getrennt behandeln. End-to-End-ID entspricht der Rechnungsnummer in diesem Lauf.",
     "file": "CSV- oder XML-Datei",
+    "emptyFile": "Die Datei ist leer. Wähle eine CSV- oder XML-Datei mit Buchungen.",
+    "largeFile": "Die Datei ist zu groß. Wähle eine Datei mit höchstens 2 MB.",
     "detectedFormat": "Erkanntes Format",
     "preview": "Vorschau prüfen",
     "confirm":
@@ -56,6 +58,8 @@ const Map<String, Map<String, String>> sepaReturnLabels = {
     "help":
         "CSV (UTF-8; negative amount; date YYYY-MM-DD or DD.MM.YYYY), pain.002 or camt.053/054, at most 200 returns and 2 MB. EUR and exact debit amount only; handle fees separately. The end-to-end ID is the invoice number in this batch.",
     "file": "CSV or XML file",
+    "emptyFile": "The file is empty. Choose a CSV or XML file containing transactions.",
+    "largeFile": "The file is too large. Choose a file of 2 MB or less.",
     "detectedFormat": "Detected format",
     "preview": "Review preview",
     "confirm":
@@ -107,6 +111,8 @@ const Map<String, Map<String, String>> sepaReturnLabels = {
     "help":
         "CSV (UTF-8 ; montant négatif ; date AAAA-MM-JJ ou JJ.MM.AAAA), pain.002 ou camt.053/054, maximum 200 rejets et 2 Mo. EUR et montant exact uniquement ; traiter les frais séparément. L’identifiant de bout en bout est le numéro de facture dans ce lot.",
     "file": "Fichier CSV ou XML",
+    "emptyFile": "Le fichier est vide. Choisissez un fichier CSV ou XML contenant des opérations.",
+    "largeFile": "Le fichier est trop volumineux. Choisissez un fichier de 2 Mo maximum.",
     "detectedFormat": "Format détecté",
     "preview": "Vérifier l’aperçu",
     "confirm":
@@ -159,6 +165,8 @@ const Map<String, Map<String, String>> sepaReturnLabels = {
     "help":
         "ملف CSV بترميز UTF-8 ومبلغ سالب وتاريخ YYYY-MM-DD أو DD.MM.YYYY، أو pain.002 أو camt.053/054، بحد أقصى 200 مرتجع و2 ميغابايت. يدعم اليورو والمبلغ الدقيق فقط، وتعالج الرسوم بشكل منفصل. معرّف العملية هو رقم الفاتورة في هذه الدفعة.",
     "file": "ملف CSV أو XML",
+    "emptyFile": "الملف فارغ. اختر ملف CSV أو XML يحتوي على معاملات.",
+    "largeFile": "الملف كبير جدًا. اختر ملفًا لا يتجاوز حجمه 2 ميغابايت.",
     "detectedFormat": "التنسيق المكتشف",
     "preview": "مراجعة المعاينة",
     "confirm": "راجعت جميع الصفوف وفق المستندات البنكية وأؤكد المرتجعات.",

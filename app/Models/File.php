@@ -10,6 +10,21 @@ class File extends Model
 {
     use HasFactory;
 
+    // Internal only. Detaching a task file must never turn it into a club file.
+    public const TASK_ATTACHMENT = 'club_task';
+
+    public function scopeOutsideClubTasks($query)
+    {
+        return $query->where(fn ($files) => $files
+            ->whereNull('files.audience')
+            ->orWhere('files.audience', '!=', self::TASK_ATTACHMENT));
+    }
+
+    public function clubTasks()
+    {
+        return $this->belongsToMany(ClubTask::class, 'club_task_attachments');
+    }
+
     protected $fillable = [
         'club_id', 'team_id', 'event_id', 'user_id', 'folder_id', 'audience',
         'display_name', 'path', 'thumbnail_path', 'type', 'size',

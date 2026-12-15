@@ -17,6 +17,7 @@ return [
         'portal_unavailable' => 'The provider portal is unavailable for this subscription.',
         'portal_request_failed' => 'The provider portal is temporarily unavailable.',
         'portal_start_failed' => 'The provider portal could not be started.',
+        'confirmation_failed' => 'Confirmation from :provider is still pending. Check your subscription status again later before paying again.',
         'paypal_confirmation_failed' => 'PayPal could not confirm the subscription just now. Please try again or check your subscriptions later.',
     ],
     'validation' => [
@@ -36,6 +37,8 @@ return [
         'paypal_product_failed' => 'The PayPal product could not be created.',
         'paypal_token_failed' => 'The PayPal token could not be generated.',
         'coupon_invalid' => 'The discount code is invalid or expired.',
+        'coupon_unavailable' => 'This discount code is currently unavailable.',
+        'payment_not_open' => 'This payment is no longer open.',
         'security_origin' => 'Checkout could not be started for security reasons.',
         'resume_unavailable' => 'Only a scheduled cancellation that has not yet taken effect can be withdrawn. Otherwise, please choose a new plan.',
     ],

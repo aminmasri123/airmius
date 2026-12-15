@@ -15,6 +15,7 @@ class _Transport implements AirmiusApiTransport {
   final requests = <AirmiusApiRequest>[];
   bool fail = false;
   bool canManage = true;
+  bool pages = false;
   bool? canExport;
   bool? canApprove;
   List<int> reservedInvoiceIds = [];
@@ -86,6 +87,23 @@ class _Transport implements AirmiusApiTransport {
       statusCode: 200,
       body: jsonEncode({
         'can_manage': canManage,
+        if (pages)
+          'invoice_choices': {
+            'before_id': request.query['invoice_before'] == null ? 31 : null,
+            'data': [
+              {
+                'id': request.query['invoice_before'] == null ? 31 : 9,
+                'number': request.query['invoice_before'] == null
+                    ? 'NEW-31'
+                    : 'OLD-09',
+                'status': 'open',
+                'due_date': '2026-10-10',
+                'outstanding_amount': request.query['invoice_before'] == null
+                    ? '18.50'
+                    : '80.00',
+              },
+            ],
+          },
         'can_approve': canApprove ?? canManage,
         'can_export': canExport ?? canManage,
         'reserved_invoice_ids': reservedInvoiceIds,
@@ -258,6 +276,37 @@ void main() {
       expect(find.text(sepaBatchLabels['de']!['noEligible']!), findsOneWidget);
     },
   );
+
+  testWidgets('loads older SEPA balances and keeps selected invoices', (
+    tester,
+  ) async {
+    final transport = _Transport()..pages = true;
+    await _screen(tester, transport);
+    await tester.tap(find.text('Lauf vorbereiten'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('NEW-31'), findsOneWidget);
+    expect(find.textContaining('OLD-09'), findsNothing);
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    final more = find.text('Weitere Rechnungen laden');
+    await tester.ensureVisible(more);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(transport.requests.last.query['invoice_before'], '31');
+    expect(more, findsNothing);
+    expect(find.textContaining('OLD-09 · 80.00'), findsOneWidget);
+    expect(
+      tester
+          .widget<CheckboxListTile>(find.byType(CheckboxListTile).first)
+          .value,
+      true,
+    );
+    await tester.ensureVisible(find.byType(CheckboxListTile).last);
+    await tester.tap(find.byType(CheckboxListTile).last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ausgewählt: 2 / 200'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'collection date excludes later due invoices and clears their selection',

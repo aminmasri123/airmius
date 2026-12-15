@@ -7,23 +7,71 @@ import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
+import 'sport_profile_labels.dart';
 
-class SportsCenterScreen extends StatefulWidget {
+class SportsCenterScreen extends StatelessWidget {
   const SportsCenterScreen({super.key});
 
   @override
-  State<SportsCenterScreen> createState() => _SportsCenterScreenState();
+  Widget build(BuildContext context) {
+    final services = AirmiusServicesScope.of(context);
+    final auth = services.authState;
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) {
+        final session = auth.session;
+        return _SessionSportsCenter(
+          key: ObjectKey(session ?? auth),
+          client: services.clientForSession(session),
+          auth: auth,
+          isCurrent: () => identical(auth.session, session),
+        );
+      },
+    );
+  }
 }
 
-class _SportsCenterScreenState extends State<SportsCenterScreen> {
+class _SessionSportsCenter extends StatefulWidget {
+  const _SessionSportsCenter({
+    required super.key,
+    required this.client,
+    required this.auth,
+    required this.isCurrent,
+  });
+
+  final AirmiusApiClient client;
+  final Listenable auth;
+  final bool Function() isCurrent;
+
+  @override
+  State<_SessionSportsCenter> createState() => _SportsCenterScreenState();
+}
+
+class _SportsCenterScreenState extends State<_SessionSportsCenter> {
   Future<_SportBundle>? _future;
   String _section = 'profiles';
   String _catalogQuery = '';
   bool _busy = false;
 
-  AirmiusApiClient get _client {
-    final services = AirmiusServicesScope.of(context);
-    return services.clientForSession(services.authState.session);
+  AirmiusApiClient get _client => widget.client;
+
+  Future<T?> _sessionDialog<T>(WidgetBuilder builder) async {
+    final current = widget.isCurrent;
+    if (!current()) return null;
+    final auth = widget.auth;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<T>(context: context, builder: builder);
+    void dismiss() {
+      if (!current() && route.isActive) navigator.removeRoute(route);
+    }
+
+    auth.addListener(dismiss);
+    try {
+      final result = await navigator.push(route);
+      return current() ? result : null;
+    } finally {
+      auth.removeListener(dismiss);
+    }
   }
 
   @override
@@ -50,24 +98,25 @@ class _SportsCenterScreenState extends State<SportsCenterScreen> {
   }
 
   Future<void> _editProfile(JsonMap profile) async {
-    final payload = await showDialog<JsonMap>(
-      context: context,
-      builder: (_) => _SportProfileDialog(profile: profile),
+    final payload = await _sessionDialog<JsonMap>(
+      (_) => _SportProfileDialog(profile: profile),
     );
-    if (payload == null || !mounted) return;
+    if (payload == null || !mounted || !widget.isCurrent()) return;
     final sport = _sportMap(profile['sport']);
     setState(() => _busy = true);
     try {
       await _client.updateSportProfile(_sportInt(sport['id']), payload);
-      if (!mounted) return;
+      if (!mounted || !widget.isCurrent()) return;
       _toast(
         AirmiusScope.of(context).t(
           _sportBool(profile['has_profile']) ? 'sports.saved' : 'sports.added',
         ),
       );
+      _section = 'profiles';
+      _catalogQuery = '';
       _reload();
     } catch (error) {
-      if (mounted) {
+      if (mounted && widget.isCurrent()) {
         _toast(
           '${AirmiusScope.of(context).t('sports.error')} ${error is AirmiusApiException ? error.userMessage : AirmiusScope.of(context).t('common.errorDetails')}',
         );
@@ -80,14 +129,13 @@ class _SportsCenterScreenState extends State<SportsCenterScreen> {
   Future<void> _deleteProfile(JsonMap profile) async {
     final t = AirmiusScope.of(context).t;
     final sport = _sportMap(profile['sport']);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final confirmed = await _sessionDialog<bool>(
+      (context) => AlertDialog(
         title: Text(t('sports.deleteTitle')),
         content: Text(
           t(
             'sports.deleteQuestion',
-          ).replaceFirst('{sport}', _sportText(sport['name'])),
+          ).replaceFirst('{sport}', _sportName(context, sport)),
         ),
         actions: [
           TextButton(
@@ -104,15 +152,15 @@ class _SportsCenterScreenState extends State<SportsCenterScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || !widget.isCurrent()) return;
     setState(() => _busy = true);
     try {
       await _client.deleteSportProfile(_sportInt(sport['id']));
-      if (!mounted) return;
+      if (!mounted || !widget.isCurrent()) return;
       _toast(t('sports.deleted'));
       _reload();
     } catch (error) {
-      if (mounted) {
+      if (mounted && widget.isCurrent()) {
         _toast(
           '${t('sports.error')} ${error is AirmiusApiException ? error.userMessage : t('common.errorDetails')}',
         );
@@ -123,19 +171,18 @@ class _SportsCenterScreenState extends State<SportsCenterScreen> {
   }
 
   Future<void> _editSkill(JsonMap skill) async {
-    final payload = await showDialog<JsonMap>(
-      context: context,
-      builder: (_) => _SportSkillDialog(skill: skill),
+    final payload = await _sessionDialog<JsonMap>(
+      (_) => _SportSkillDialog(skill: skill),
     );
-    if (payload == null || !mounted) return;
+    if (payload == null || !mounted || !widget.isCurrent()) return;
     setState(() => _busy = true);
     try {
       await _client.updateSportSkill(_sportInt(skill['id']), payload);
-      if (!mounted) return;
+      if (!mounted || !widget.isCurrent()) return;
       _toast(AirmiusScope.of(context).t('sports.skillSaved'));
       _reload();
     } catch (error) {
-      if (mounted) {
+      if (mounted && widget.isCurrent()) {
         _toast(
           '${AirmiusScope.of(context).t('sports.error')} ${error is AirmiusApiException ? error.userMessage : AirmiusScope.of(context).t('common.errorDetails')}',
         );
@@ -201,8 +248,21 @@ class _SportsCenterScreenState extends State<SportsCenterScreen> {
         .toList();
     final quality = _sportMap(bundle.cv['profile_quality']);
     final skills = _sportMaps(
-      bundle.cv['top_skills'] ?? bundle.cv['verified_skills'],
+      bundle.cv['editable_skills'] ??
+          bundle.cv['top_skills'] ??
+          bundle.cv['verified_skills'],
     );
+    final localizedSports = _sportMaps(bundle.cv['primary_sports'])
+        .map((profile) => _sportMap(profile['sport']))
+        .where((sport) => sport.isNotEmpty)
+        .take(2)
+        .map((sport) => _sportName(context, sport))
+        .join(' · ');
+    // Older responses only supplied a headline. An explicitly empty list
+    // must not fall back to a possibly outdated list of visible sports.
+    final headline = bundle.cv.containsKey('primary_sports')
+        ? localizedSports
+        : _sportText(bundle.cv['headline']);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -214,10 +274,7 @@ class _SportsCenterScreenState extends State<SportsCenterScreen> {
               Eyebrow(t('sports.mySportCv')),
               const SizedBox(height: 8),
               Text(
-                _sportText(
-                  bundle.cv['headline'],
-                  fallback: t('sports.overviewHint'),
-                ),
+                headline.isEmpty ? t('sports.overviewHint') : headline,
                 style: TextStyle(
                   color: airmiusTextColor(context),
                   fontSize: 21,
@@ -339,6 +396,8 @@ class _SportsCenterScreenState extends State<SportsCenterScreen> {
         : profiles.where((profile) {
             final sport = _sportMap(profile['sport']);
             return [
+              _sportName(context, sport),
+              _sportCategory(context, sport),
               _sportText(sport['name']),
               _sportText(sport['category']),
               _sportText(sport['slug']),
@@ -384,8 +443,9 @@ class _SportsCenterScreenState extends State<SportsCenterScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _sportText(
-                          _sportMap(filteredProfiles[index]['sport'])['name'],
+                        _sportName(
+                          context,
+                          _sportMap(filteredProfiles[index]['sport']),
                         ),
                         style: TextStyle(
                           color: airmiusTextColor(context),
@@ -394,11 +454,9 @@ class _SportsCenterScreenState extends State<SportsCenterScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _sportText(
-                          _sportMap(
-                            filteredProfiles[index]['sport'],
-                          )['category'],
-                          fallback: t('sports.sport'),
+                        _sportCategory(
+                          context,
+                          _sportMap(filteredProfiles[index]['sport']),
                         ),
                         style: TextStyle(color: airmiusMutedColor(context)),
                       ),
@@ -495,7 +553,7 @@ class _SportProfileCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _sportText(sport['name'], fallback: t('sports.sport')),
+                      _sportName(context, sport),
                       style: TextStyle(
                         color: airmiusTextColor(context),
                         fontSize: 18,
@@ -645,7 +703,7 @@ class _SkillCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   [
-                    _sportText(sport['name']),
+                    if (sport.isNotEmpty) _sportName(context, sport),
                     t(
                       'sports.skillLevel.${_sportText(skill['self_level'], fallback: 'developing')}',
                     ),
@@ -727,7 +785,9 @@ class _SportProfileDialogState extends State<_SportProfileDialog> {
         _sportText(field['key']): TextEditingController(
           text: _sportText(field['type']) == 'date'
               ? formatAirmiusDate(
-                  parseAirmiusDate(metrics[_sportText(field['key'])]?.toString()),
+                  parseAirmiusDate(
+                    metrics[_sportText(field['key'])]?.toString(),
+                  ),
                 )
               : _sportText(metrics[_sportText(field['key'])]),
         ),
@@ -757,11 +817,11 @@ class _SportProfileDialogState extends State<_SportProfileDialog> {
     final t = AirmiusScope.of(context).t;
     final sport = _sportMap(widget.profile['sport']);
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
       title: Text(
-        t('sports.profileFor').replaceFirst(
-          '{sport}',
-          _sportText(sport['name'], fallback: t('sports.sport')),
-        ),
+        t(
+          'sports.profileFor',
+        ).replaceFirst('{sport}', _sportName(context, sport)),
       ),
       content: SizedBox(
         width: 620,
@@ -778,6 +838,9 @@ class _SportProfileDialogState extends State<_SportProfileDialog> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
+                isExpanded: true,
+                isDense: false,
+                itemHeight: null,
                 initialValue: _status,
                 decoration: InputDecoration(labelText: t('sports.status')),
                 items: _statusValues
@@ -792,6 +855,9 @@ class _SportProfileDialogState extends State<_SportProfileDialog> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
+                isDense: false,
+                itemHeight: null,
                 initialValue: _level,
                 decoration: InputDecoration(
                   labelText: t('sports.experienceLevel'),
@@ -808,6 +874,9 @@ class _SportProfileDialogState extends State<_SportProfileDialog> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
+                isDense: false,
+                itemHeight: null,
                 initialValue: _visibility,
                 decoration: InputDecoration(labelText: t('sports.visibility')),
                 items: _visibilityValues
@@ -854,6 +923,9 @@ class _SportProfileDialogState extends State<_SportProfileDialog> {
               'status': _status,
               'experience_level': _level,
               'visibility': _visibility,
+              'change_visibility':
+                  _visibility !=
+                  _sportText(widget.profile['visibility'], fallback: 'private'),
               'metrics': {
                 for (final field in _fields)
                   _sportText(field['key']): _sportText(field['type']) == 'date'
@@ -883,6 +955,11 @@ class _SportProfileDialogState extends State<_SportProfileDialog> {
   Widget _field(BuildContext context, JsonMap field) {
     final t = AirmiusScope.of(context).t;
     final key = _sportText(field['key']);
+    final language = sportLanguageIndex(AirmiusScope.of(context).language);
+    final label =
+        sportFieldNames[key]?[language] ??
+        _sportText(field['label'], fallback: key);
+    final hint = sportFieldHints[key]?[language] ?? _sportText(field['help']);
     final required = _sportBool(field['required']);
     final unknown = _unknown.contains(key);
     return Padding(
@@ -905,9 +982,9 @@ class _SportProfileDialogState extends State<_SportProfileDialog> {
                   ? const [AirmiusDateInputFormatter()]
                   : null,
               decoration: InputDecoration(
-                labelText:
-                    '${_sportText(field['label'], fallback: key)}${required ? ' *' : ''}',
-                helperText: _sportText(field['help']),
+                labelText: '$label${required ? ' *' : ''}',
+                helperText: hint,
+                helperMaxLines: 5,
                 suffixText: _sportText(field['unit']),
               ),
             ),
@@ -918,8 +995,11 @@ class _SportProfileDialogState extends State<_SportProfileDialog> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 SizedBox(
-                  width: 185,
+                  width: double.infinity,
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    isDense: false,
+                    itemHeight: null,
                     initialValue: _metricVisibility[key],
                     decoration: InputDecoration(
                       labelText: t('sports.metricVisibility'),
@@ -993,7 +1073,15 @@ class _SportSkillDialogState extends State<_SportSkillDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
+    final length = _notes.text.trim().runes.length;
+    final limit = switch (AirmiusScope.of(context).language) {
+      AirmiusLanguage.de => 'Maximal 500 Zeichen.',
+      AirmiusLanguage.en => 'Up to 500 characters.',
+      AirmiusLanguage.fr => '500 caractères au maximum.',
+      AirmiusLanguage.ar => 'حتى 500 حرف.',
+    };
     return AlertDialog(
+      scrollable: true,
       title: Text(
         _sportText(widget.skill['name'], fallback: t('sports.skill')),
       ),
@@ -1004,6 +1092,7 @@ class _SportSkillDialogState extends State<_SportSkillDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _level,
               decoration: InputDecoration(labelText: t('sports.skillLevel')),
               items: _skillLevelValues
@@ -1021,8 +1110,12 @@ class _SportSkillDialogState extends State<_SportSkillDialog> {
               controller: _notes,
               minLines: 2,
               maxLines: 4,
-              maxLength: 500,
-              decoration: InputDecoration(labelText: t('sports.notes')),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: t('sports.notes'),
+                counterText: '$length/500',
+                errorText: length > 500 ? limit : null,
+              ),
             ),
             Material(
               color: Colors.transparent,
@@ -1043,11 +1136,14 @@ class _SportSkillDialogState extends State<_SportSkillDialog> {
           child: Text(t('cancel')),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, {
-            'self_level': _level,
-            'is_visible': _visible,
-            'notes': _notes.text.trim(),
-          }),
+          onPressed: length > 500
+              ? null
+              : () => Navigator.pop(context, {
+                  'self_level': _level,
+                  'is_visible': _visible,
+                  if (widget.skill.containsKey('notes') || length > 0)
+                    'notes': _notes.text.trim(),
+                }),
           child: Text(t('save')),
         ),
       ],
@@ -1175,6 +1271,20 @@ JsonMap _sportMap(Object? value) {
     return value.map((key, item) => MapEntry('$key', item));
   }
   return const {};
+}
+
+String _sportName(BuildContext context, JsonMap sport) {
+  final scope = AirmiusScope.of(context);
+  return sportNames[sport['slug']]?[sportLanguageIndex(scope.language)] ??
+      _sportText(sport['name'], fallback: scope.t('sports.sport'));
+}
+
+String _sportCategory(BuildContext context, JsonMap sport) {
+  final scope = AirmiusScope.of(context);
+  return sportCategories[sport['category']]?[sportLanguageIndex(
+        scope.language,
+      )] ??
+      _sportText(sport['category'], fallback: scope.t('sports.sport'));
 }
 
 List<JsonMap> _sportMaps(Object? value) => value is List

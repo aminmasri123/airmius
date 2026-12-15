@@ -11,9 +11,10 @@ import ClubPolicyDocumentsSection from '@/Components/Clubs/ClubPolicyDocumentsSe
 import ClubYearPeriodsSection from '@/Components/Clubs/ClubYearPeriodsSection.vue'
 import ClubFinanceWorkspace from '@/Components/ClubMemberships/ClubFinanceWorkspace.vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { confirmDialog } from '@/services/dialogService'
 import { useI18n } from 'vue-i18n'
+import { formTextLimits } from '@/utils/formTextLimits'
 import legalTranslations from '@/i18n/clubLegalMasterDataLocalization.json'
 import contactTranslations from '@/i18n/clubContactMasterDataLocalization.json'
 import brandingTranslations from '@/i18n/clubBrandingLocalization.json'
@@ -28,6 +29,7 @@ const props = defineProps({
 })
 
 const { locale, messages, te, t } = useI18n({ useScope: 'global' })
+const vTextLimit = formTextLimits(locale)
 const tAuto = (value, params = {}) => {
     const source = String(value ?? '').trim()
     if (!source || locale.value === 'de') return source
@@ -253,6 +255,7 @@ const pauseForm = useForm({
 })
 const membershipChangeTypes = computed(() => (props.clubProfile.membership_types || [])
     .filter((type) => Number(type.id) !== Number(props.viewer.membership_type_id)))
+const canRequestMembershipChange = computed(() => Boolean(membershipChangeTypes.value.length || membershipChangeDepartments.value.length))
 const membershipChangeForm = useForm({
     club_membership_type_id: '',
     club_department_id: '',
@@ -645,25 +648,44 @@ const toggleClubOwnerBlock = async () => {
     }
 }
 
-const loadMemberCard = async (rotate = false) => {
-    if (memberCardLoading.value) return
+let cardContext = 0
+let restoreCard = false
+const clearMemberCard = () => {
+    cardContext++
+    restoreCard = false
+    memberCardLoading.value = false
+    memberCardDesignSaving.value = false
+    memberCard.value = null
+    memberCardCountdown.value = ''
+    memberCardDesignOpen.value = false
+    memberCardError.value = ''
+}
+
+watch([() => props.clubProfile.id, () => props.viewer.is_member, () => props.viewer.can_manage], clearMemberCard)
+
+const loadMemberCard = async (rotate = false, revokePrevious = false) => {
+    if (memberCardLoading.value || memberCardDesignSaving.value) return
+    const context = cardContext
     memberCardLoading.value = true
     memberCardError.value = ''
 
     try {
         const request = rotate
-            ? window.axios.post(route('api.v1.clubs.member-card.rotate', props.clubProfile.id), {}, { headers: { Accept: 'application/json' } })
+            ? window.axios.post(route('api.v1.clubs.member-card.rotate', props.clubProfile.id), { revoke_previous: revokePrevious }, { headers: { Accept: 'application/json' } })
             : window.axios.get(route('api.v1.clubs.member-card.show', props.clubProfile.id), { headers: { Accept: 'application/json' } })
         const response = await request
+        if (context !== cardContext) return
         memberCard.value = response.data?.data || null
         if (memberCard.value?.design) memberCardDesign.value = { ...memberCard.value.design }
         memberCardRetryAfter = 0
         updateMemberCardCountdown()
     } catch (error) {
+        if (context !== cardContext) return
+        if ([401, 403, 404].includes(error.response?.status)) clearMemberCard()
         memberCardRetryAfter = Date.now() + 15000
         memberCardError.value = error.response?.data?.message || tAuto('Die Mitgliedskarte konnte nicht geladen werden.')
     } finally {
-        memberCardLoading.value = false
+        if (context === cardContext) memberCardLoading.value = false
     }
 }
 
@@ -675,7 +697,8 @@ const openMemberCardDesign = () => {
 }
 
 const saveMemberCardDesign = async () => {
-    if (memberCardDesignSaving.value) return
+    if (memberCardDesignSaving.value || memberCardLoading.value) return
+    const context = cardContext
     memberCardDesignSaving.value = true
     memberCardDesignError.value = ''
 
@@ -685,14 +708,21 @@ const saveMemberCardDesign = async () => {
             memberCardDesign.value,
             { headers: { Accept: 'application/json' } },
         )
+        if (context !== cardContext) return
         memberCard.value = response.data?.data || memberCard.value
         memberCardDesign.value = { ...memberCard.value.design }
         memberCardDesignOpen.value = false
         updateMemberCardCountdown()
     } catch (error) {
+        if (context !== cardContext) return
+        if ([401, 403, 404].includes(error.response?.status)) {
+            clearMemberCard()
+            memberCardError.value = error.response?.data?.message || tAuto('Die Mitgliedskarte konnte nicht geladen werden.')
+            return
+        }
         memberCardDesignError.value = error.response?.data?.message || tAuto('Die Gestaltung konnte nicht gespeichert werden.')
     } finally {
-        memberCardDesignSaving.value = false
+        if (context === cardContext) memberCardDesignSaving.value = false
     }
 }
 
@@ -704,21 +734,43 @@ const updateMemberCardCountdown = () => {
     }
 
     const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
-    memberCardCountdown.value = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
+    memberCardCountdown.value = remaining ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}` : ''
     if (remaining <= 30 && memberCard.value && !memberCardLoading.value && Date.now() >= memberCardRetryAfter) {
         memberCardRetryAfter = Date.now() + 15000
         loadMemberCard(true)
     }
 }
 
+const suspendMemberCard = () => {
+    if (!memberCard.value && !memberCardLoading.value) return
+    clearMemberCard()
+    restoreCard = true
+}
+
+const syncMemberCardVisibility = () => {
+    if (document.hidden) return suspendMemberCard()
+    if (!restoreCard) return
+    restoreCard = false
+    if (props.viewer.is_member || props.viewer.can_manage) return loadMemberCard()
+}
+
 onMounted(() => {
+    document.addEventListener('visibilitychange', syncMemberCardVisibility)
+    window.addEventListener('pagehide', suspendMemberCard)
+    window.addEventListener('pageshow', syncMemberCardVisibility)
     memberCardTimer = window.setInterval(updateMemberCardCountdown, 1000)
     if (window.location.hash === '#member-card' && (props.viewer.is_member || props.viewer.can_manage)) {
         document.getElementById('member-card')?.scrollIntoView({ block: 'start' })
         loadMemberCard()
     }
 })
-onUnmounted(() => window.clearInterval(memberCardTimer))
+onUnmounted(() => {
+    document.removeEventListener('visibilitychange', syncMemberCardVisibility)
+    window.removeEventListener('pagehide', suspendMemberCard)
+    window.removeEventListener('pageshow', syncMemberCardVisibility)
+    window.clearInterval(memberCardTimer)
+    clearMemberCard()
+})
 
 const intervalLabel = (interval) => ({
     monthly: tAuto('Monat'),
@@ -903,7 +955,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     <img v-if="clubProfile.cover_image" :src="storageUrl(clubProfile.cover_image)"
                         :alt="clubProfile.name" width="1200" height="320" loading="eager" decoding="async" fetchpriority="high" class="h-full w-full object-cover" />
                     <button v-if="canEditClubBranding" type="button"
-                        class="absolute bottom-3 right-3 rounded-lg bg-card/90 px-3 py-2 text-sm font-semibold text-primary shadow hover:bg-card"
+                        class="absolute top-3 end-3 min-h-11 rounded-lg bg-card/90 px-3 py-2 text-sm font-semibold text-primary shadow hover:bg-card"
                         @click="coverInput?.click()">
                         <i class="las la-camera"></i> {{ tAuto('Titelbild') }}
                     </button>
@@ -911,28 +963,29 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         @change="uploadImage('cover_image', $event)" />
                 </div>
                 <div class="relative z-10 px-5 pb-5 pt-4">
-                    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                        <div class="-mt-12 flex shrink-0 items-center gap-4">
+                    <div class="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
+                        <div class="flex min-w-0 flex-col items-start gap-4 sm:flex-row lg:basis-80 lg:grow">
                             <div
-                                class="group relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border-4 border-card bg-inputBg text-3xl font-bold text-primary">
+                                class="group relative -mt-12 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border-4 border-card bg-inputBg text-3xl font-bold text-primary">
                                 <img v-if="clubProfile.logo" :src="storageUrl(clubProfile.logo)" :alt="clubProfile.name"
                                     width="96" height="96" loading="eager" decoding="async" class="h-full w-full object-cover" />
                                 <span v-else>{{ initials(clubProfile.name) }}</span>
                                 <button v-if="canEditClubBranding" type="button"
-                                    class="absolute inset-0 flex items-center justify-center bg-black/50 text-sm font-semibold text-white opacity-0 transition group-hover:opacity-100"
+                                    :aria-label="({ de: 'Vereinslogo ändern', en: 'Change club logo', fr: 'Modifier le logo du club', ar: 'تغيير شعار النادي' })[locale]"
+                                    class="absolute bottom-0 end-0 flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-sm font-semibold text-white hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
                                     @click="logoInput?.click()">
                                     <i class="las la-camera text-xl"></i>
                                 </button>
                                 <input ref="logoInput" type="file" accept="image/*" class="hidden"
                                     @change="uploadImage('logo', $event)" />
                             </div>
-                            <div class="shrink-0">
-                                <h1 class="whitespace-nowrap text-2xl font-bold text-primary">{{ clubProfile.name }}</h1>
+                            <div class="min-w-0 break-words">
+                                <h1 class="text-2xl font-bold text-primary [overflow-wrap:anywhere]" dir="auto">{{ clubProfile.name }}</h1>
                                 <p class="text-sm text-secondary">{{ tAuto('Verein') }} · {{ viewer.is_member ? tAuto('Mitglied') : tAuto('Profil') }}</p>
                             </div>
                         </div>
 
-                        <div class="flex min-w-0 flex-wrap gap-2 sm:justify-end">
+                        <div class="flex min-w-0 max-w-full flex-wrap gap-2 [overflow-wrap:anywhere] lg:justify-end [&>*]:max-w-full">
                             <Link
                                 v-if="viewer.can_manage"
                                 :href="route('auth.clubs.newsletter.show', clubProfile.id)"
@@ -1097,8 +1150,8 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     <button
                         type="button"
                         class="self-start rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-60"
-                        :disabled="memberCardLoading"
-                        @click="loadMemberCard(Boolean(memberCard))"
+                        :disabled="memberCardLoading || memberCardDesignSaving"
+                        @click="loadMemberCard(Boolean(memberCard), true)"
                     >
                         {{ memberCardLoading
                             ? tAuto('Karte wird geladen …')
@@ -1112,10 +1165,10 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     {{ memberCardError }}
                 </p>
 
-                <div v-if="memberCard" class="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_18rem] md:items-center" aria-live="polite">
-                    <div class="rounded-2xl border p-6 shadow-lg transition-colors" :style="memberCardStyle">
+                <div v-if="memberCard" class="member-card-layout grid items-center gap-6 p-5" aria-live="polite">
+                    <div class="member-card-identity min-w-0 rounded-2xl border p-6 shadow-lg transition-colors" :style="memberCardStyle">
                         <div class="flex items-start justify-between gap-4">
-                            <div class="flex min-w-0 items-center gap-3">
+                            <div class="member-card-club flex min-w-0 items-center gap-3">
                                 <img v-if="memberCardDesign.show_profile_photo && memberCard.club.logo_url" :src="memberCard.club.logo_url" :alt="memberCard.club.name" class="h-12 w-12 shrink-0 rounded-full border-2 object-cover" :style="{ borderColor: memberCardDesign.accent_color }">
                                 <div v-else-if="memberCardDesign.show_profile_photo" class="grid h-12 w-12 shrink-0 place-items-center rounded-full" :style="{ backgroundColor: `${memberCardDesign.accent_color}38`, color: memberCardDesign.accent_color }">
                                     <i class="las la-shield-alt text-2xl" aria-hidden="true"></i>
@@ -1144,7 +1197,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         </button>
                     </div>
 
-                    <div class="text-center">
+                    <div v-if="memberCardCountdown" class="text-center">
                         <img
                             :src="memberCard.token.qr_svg_data_uri"
                             :alt="tAuto('QR-Code der digitalen Mitgliedskarte')"
@@ -1212,14 +1265,14 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         <p v-if="memberCardDesignError" class="mt-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm font-semibold text-readable-red" role="alert">{{ memberCardDesignError }}</p>
                         <div class="mt-5 flex flex-wrap justify-end gap-3">
                             <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" @click="memberCardDesignOpen = false">{{ tAuto('Abbrechen') }}</button>
-                            <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="memberCardDesignSaving" @click="saveMemberCardDesign">
+                            <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="memberCardDesignSaving || memberCardLoading" @click="saveMemberCardDesign">
                                 {{ memberCardDesignSaving ? tAuto('Wird gespeichert …') : tAuto('Gestaltung speichern') }}
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <div v-else-if="!memberCardLoading && !memberCardError" class="p-5 text-sm text-secondary">
+                <div v-if="!memberCard && !memberCardLoading && !memberCardError" class="p-5 text-sm text-secondary">
                     {{ tAuto('Der QR-Code wird erst auf deinen Klick erzeugt und danach automatisch alle fünf Minuten erneuert.') }}
                 </div>
             </section>
@@ -1239,13 +1292,16 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </form>
             </section>
 
-            <section v-if="viewer.is_member && !viewer.can_manage && (membershipChangeTypes.length || membershipChangeDepartments.length || viewer.has_pending_membership_change_request)" class="rounded-lg border border-border bg-card p-5">
-                <h2 class="text-lg font-semibold text-primary">{{ mct('title') }}</h2>
-                <p class="mt-1 text-sm text-secondary">{{ mct('hint') }}</p>
+            <section v-if="viewer.is_member && !viewer.can_manage && (viewer.membership_type_id || viewer.club_department_id || viewer.member_number || canRequestMembershipChange || viewer.has_pending_membership_change_request)" class="rounded-lg border border-border bg-card p-5">
+                <h2 class="text-lg font-semibold text-primary">{{ mct('summary') }}</h2>
+                <div v-if="viewer.member_number || viewer.membership_status === 'active'" class="mt-2 flex flex-wrap items-center gap-2 text-sm text-secondary">
+                    <span v-if="viewer.member_number" class="break-all">{{ lt('memberNumber') }} · {{ viewer.member_number }}</span>
+                    <span v-if="viewer.membership_status === 'active'" class="rounded-full bg-air-blue/10 px-2 py-1 text-xs font-semibold text-readable-accent">{{ mct('active') }}</span>
+                </div>
                 <div class="mt-3 rounded-lg border border-border bg-bg px-3 py-2 text-sm text-secondary">
                     {{ mct('current') }}:
                     <span class="font-semibold text-primary">
-                        {{ clubProfile.membership_types?.find((type) => Number(type.id) === Number(viewer.membership_type_id))?.name || mct('unknown') }}
+                        {{ viewer.membership_type_name || mct('unknown') }}
                     </span>
                     <span class="mx-2 text-border">·</span>
                     {{ mct('currentDepartment') }}:
@@ -1256,7 +1312,11 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 <p v-if="viewer.has_pending_membership_change_request" class="mt-4 rounded-lg bg-air-blue/10 px-3 py-2 text-sm font-semibold text-readable-accent">
                     {{ mct('pending') }}
                 </p>
-                <form v-else class="mt-4 grid gap-3 md:grid-cols-2" @submit.prevent="requestMembershipChange">
+                <form v-else-if="canRequestMembershipChange" class="mt-4 grid gap-3 md:grid-cols-2" @submit.prevent="requestMembershipChange">
+                    <div class="md:col-span-2">
+                        <h3 class="font-semibold text-primary">{{ mct('title') }}</h3>
+                        <p class="mt-1 text-sm text-secondary">{{ mct('hint') }}</p>
+                    </div>
                     <select v-model="membershipChangeForm.club_membership_type_id" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :aria-label="mct('target')">
                         <option value="">{{ mct('noType') }}</option>
                         <option v-for="type in membershipChangeTypes" :key="type.id" :value="type.id">
@@ -1275,7 +1335,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" :disabled="membershipChangeForm.processing || (!membershipChangeForm.club_membership_type_id && !membershipChangeForm.club_department_id)">
                         {{ mct('submit') }}
                     </button>
-                    <p v-if="membershipChangeForm.errors.club_membership_type_id" class="text-xs text-readable-red md:col-span-3">{{ membershipChangeForm.errors.club_membership_type_id }}</p>
+                    <p v-if="membershipChangeForm.errors.club_membership_type_id" class="text-xs text-readable-red md:col-span-2">{{ membershipChangeForm.errors.club_membership_type_id }}</p>
                     <p v-if="membershipChangeForm.errors.club_department_id" class="text-xs text-readable-red md:col-span-2">{{ membershipChangeForm.errors.club_department_id }}</p>
                 </form>
             </section>
@@ -1471,8 +1531,8 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     </div>
 
                     <div>
-                        <label class="text-sm font-semibold text-primary">{{ tAuto('Vereinsname') }}</label>
-                        <input v-model="clubForm.name" :disabled="!canEditClubProfile" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary disabled:opacity-60">
+                        <label for="club-profile-name" class="text-sm font-semibold text-primary">{{ tAuto('Vereinsname') }}</label>
+                        <input id="club-profile-name" v-model="clubForm.name" required v-text-limit="255" :disabled="!canEditClubProfile" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary disabled:opacity-60">
                     </div>
 
                     <div>
@@ -1711,7 +1771,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </form>
             </section>
 
-            <div class="grid gap-6 lg:grid-cols-[1fr_320px]">
+            <div class="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <section class="space-y-4">
                     <article v-for="post in posts" :key="post.id" class="rounded-lg border border-border bg-card p-4">
                         <div class="flex items-center gap-3">
@@ -1739,7 +1799,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                     </div>
                 </section>
 
-                <aside class="space-y-4">
+                <aside class="min-w-0 space-y-4 [overflow-wrap:anywhere]">
                     <section class="rounded-lg border border-border bg-card p-4">
                         <h2 class="text-sm font-semibold uppercase tracking-wide text-secondary">{{ tAuto('Teams') }}</h2>
                         <div class="mt-4 space-y-2">
@@ -1747,12 +1807,12 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                 :href="route('auth.teams.show', team.id)"
                                 class="flex items-center gap-3 rounded-lg p-2 hover:bg-inputBg">
                                 <div
-                                    class="flex h-9 w-9 items-center justify-center rounded bg-buttonPrimary text-sm font-semibold text-buttonTextPrimary">
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-buttonPrimary text-sm font-semibold text-buttonTextPrimary">
                                     {{ initials(team.name) }}</div>
                                 <div class="min-w-0">
-                                    <p class="truncate text-sm font-medium text-primary">{{ team.name }}</p>
+                                    <p class="text-sm font-medium text-primary" dir="auto">{{ team.name }}</p>
                                     <p class="text-xs text-secondary">{{ team.users_count }} {{ tAuto('Mitglieder') }}</p>
-                                    <p v-if="teamOrganizationLabels(team).length" class="truncate text-xs text-secondary">{{ teamOrganizationLabels(team).join(' · ') }}</p>
+                                    <p v-if="teamOrganizationLabels(team).length" class="text-xs text-secondary">{{ teamOrganizationLabels(team).join(' · ') }}</p>
                                 </div>
                             </Link>
                             <AppEmptyState
@@ -1780,7 +1840,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                     class="flex h-8 w-8 items-center justify-center rounded-full bg-buttonPrimary text-xs font-semibold text-buttonTextPrimary">
                                     {{ initials(admin?.name) }}
                                 </div>
-                                <span class="min-w-0 truncate text-sm font-medium text-primary">{{ admin.name }}</span>
+                                <span class="min-w-0 text-sm font-medium text-primary" dir="auto">{{ admin.name }}</span>
                             </Link>
                         </div>
                     </section>
@@ -1790,18 +1850,18 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         <div class="mt-4 space-y-2">
                             <div v-for="member in clubProfile.members" :key="member.id"
                                 class="flex flex-col gap-3 rounded-lg border border-transparent p-3 hover:border-border hover:bg-inputBg">
-                                <div class="flex min-w-0 items-center gap-3">
+                                <div class="flex min-w-0 flex-wrap items-center gap-3">
                                     <Link :href="route('auth.users.show', member.id)"
-                                        class="flex min-w-0 items-center gap-3 hover:underline">
+                                        class="flex min-w-0 max-w-full items-center gap-3 hover:underline">
                                         <img v-if="member.profile_photo_thumb" :src="member.profile_photo_thumb"
                                             :alt="member.name" width="32" height="32" loading="lazy" decoding="async" class="h-8 w-8 rounded-full object-cover" />
                                         <div v-else
                                             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-buttonPrimary text-xs font-semibold text-buttonTextPrimary">
                                             {{ initials(member?.name) }}
                                         </div>
-                                        <span class="truncate text-sm font-medium text-primary">{{ member.name }}</span>
+                                        <span class="min-w-0 text-sm font-medium text-primary" dir="auto">{{ member.name }}</span>
                                     </Link>
-                                    <p v-if="!canManageClubRoles" class="ml-auto shrink-0 text-right text-xs text-secondary">
+                                    <p v-if="!canManageClubRoles" class="ms-auto max-w-full text-end text-xs text-secondary">
                                         {{ memberRoles(member).map(clubRoleLabel).join(', ') }}
                                     </p>
                                 </div>
@@ -2247,6 +2307,42 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
 </template>
 
 <style scoped>
+#member-card {
+    container: member-card / inline-size;
+    overflow-wrap: anywhere;
+}
+.member-card-layout {
+    grid-template-columns: minmax(0, 1fr);
+}
+@container member-card (min-width: 46rem) {
+    .member-card-layout {
+        grid-template-columns: minmax(0, 1fr) 18rem;
+    }
+}
+@container member-card (max-width: 27rem) {
+    #member-card > div:first-child,
+    .member-card-club {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    #member-card > div:first-child,
+    .member-card-layout,
+    .member-card-identity {
+        padding: .75rem;
+    }
+    .member-card-club,
+    .member-card-club > div:last-child {
+        width: 100%;
+    }
+    .member-card-club + .la-id-card {
+        display: none;
+    }
+    #member-card button {
+        max-width: 100%;
+        padding-inline: .5rem;
+    }
+}
+
 .airmius-modal-scroll {
     scrollbar-width: thin;
     scrollbar-color: var(--air-blue, #60a5fa) rgba(15, 23, 42, 0.75);

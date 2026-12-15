@@ -1,14 +1,23 @@
 <script setup>
 import { ref } from 'vue'
-import { Head, Link, router, useForm } from '@inertiajs/vue3'
+import { useI18n } from 'vue-i18n'
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { confirmDialog } from '@/services/dialogService'
 import ClubAccessManager from '@/Components/ClubMemberships/ClubAccessManager.vue'
 
 defineOptions({ layout: AppLayout })
+const { t } = useI18n()
 const props = defineProps(['club', 'owner', 'fields', 'canManageSubscription', 'canManageRoles', 'subscription', 'planName', 'plans', 'members', 'teams', 'invoices', 'history'])
 const tabs = ['Übersicht', 'Vereinsdaten', 'Mitglieder & Rollen', 'Teams', 'Abo & Abrechnung', 'Prüfung', 'Änderungsverlauf']
-const tab = ref(tabs[0])
+const params = new URL(usePage().url, 'https://localhost').searchParams
+const list = {
+    query: params.get('list_query')?.slice(0, 120) || undefined,
+    verification: ['rejected', 'verified', 'pending_verification'].includes(params.get('list_verification')) ? params.get('list_verification') : undefined,
+    page: /^[1-9]\d{0,6}$/.test(params.get('list_page')) ? params.get('list_page') : undefined,
+}
+const section = { page: tabs[2], teams_page: tabs[3], invoices_page: tabs[4] }
+const tab = ref(section[params.get('section')] || tabs[0])
 const selectedMember = ref(null)
 const form = useForm(Object.fromEntries(Object.keys(props.fields).map(key => [key, props.club[key] ?? ''])))
 const subscription = useForm({ subscription_plan_id: props.subscription?.subscription_plan_id ?? '', status: props.subscription?.status ?? 'active', current_period_ends_at: props.subscription?.current_period_ends_at?.slice(0, 10) ?? null, trial_ends_at: props.subscription?.trial_ends_at?.slice(0, 10) ?? null })
@@ -20,13 +29,24 @@ async function saveSubscription() {
 async function verify() {
     if (await confirmDialog({ title: 'Vereinsprüfung', message: `Prüfstatus auf „${statusLabels[status.verification_status]}“ ändern?`, confirmLabel: 'Bestätigen' })) status.patch(route('admin.clubs.verification-status.update', props.club.id), { preserveScroll: true })
 }
-function page(key, value) { router.get(route('admin.clubs.show', props.club.id), { [key]: value }, { preserveState: true, preserveScroll: true }) }
+function page(key, value) {
+    router.get(route('admin.clubs.show', props.club.id), {
+        list_query: list.query,
+        list_verification: list.verification,
+        list_page: list.page,
+        page: props.members.current_page,
+        teams_page: props.teams.current_page,
+        invoices_page: props.invoices?.current_page,
+        section: key,
+        [key]: value,
+    }, { preserveState: true, preserveScroll: true })
+}
 </script>
 
 <template>
     <Head :title="club.name" />
     <div class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
-        <Link :href="route('admin.clubs.index')" class="text-readable-accent">← Alle Vereine</Link>
+        <Link :href="route('admin.clubs.index', list)" class="text-readable-accent">← Alle Vereine</Link>
         <header class="rounded-2xl border border-default bg-surface p-6">
             <p class="text-sm text-secondary">Plattformverwaltung · Verein</p>
             <h1 class="mt-2 text-3xl font-bold text-primary">{{ club.name }}</h1>
@@ -69,7 +89,10 @@ function page(key, value) { router.get(route('admin.clubs.show', props.club.id),
                         <button :disabled="subscription.processing" class="rounded-xl bg-air-blue px-5 py-3 text-on-accent">Abo ändern</button><span v-if="subscription.recentlySuccessful" role="status"> Gespeichert</span>
                     </form>
                     <h3 class="mt-8 font-bold">Rechnungen</h3><p v-if="!invoices?.data.length">Keine Rechnungen vorhanden.</p>
-                    <div v-for="invoice in invoices?.data" :key="invoice.id" class="border-b py-3">{{ invoice.number }} · {{ (invoice.amount_cents / 100).toFixed(2) }} {{ invoice.currency }} · {{ invoice.status }}</div>
+                    <div v-for="invoice in invoices?.data" :key="invoice.id" class="flex flex-wrap items-center justify-between gap-2 break-words border-b py-3">
+                        <span>{{ invoice.number }} · {{ (invoice.amount_cents / 100).toFixed(2) }} {{ invoice.currency }} · {{ invoice.status }}</span>
+                        <a :href="route('admin.subscription-invoices.download', invoice.id)" class="rounded-lg border px-3 py-2 text-readable-accent" :aria-label="`${t('Rechnung herunterladen')} · ${invoice.number}`">{{ t('Rechnung herunterladen') }}</a>
+                    </div>
                     <div v-if="invoices" class="mt-4 flex gap-4"><button :disabled="invoices.current_page <= 1" @click="page('invoices_page', invoices.current_page - 1)">Zurück</button><span>{{ invoices.current_page }} / {{ invoices.last_page }}</span><button :disabled="invoices.current_page >= invoices.last_page" @click="page('invoices_page', invoices.current_page + 1)">Weiter</button></div>
                 </template>
             </template>

@@ -390,10 +390,15 @@ class OperationsMonitor
         }
 
         $staleMinutes = max(1, (int) config('airmius_monitoring.mobile_push.stale_queued_minutes', 30));
-        $stale = MobilePushDelivery::query()->where('status', 'queued')->where('queued_at', '<=', now()->subMinutes($staleMinutes))->count();
+        // Quiet hours and scheduled retries are not stalled dispatches.
+        $cutoff = now()->subMinutes($staleMinutes);
+        $stale = MobilePushDelivery::query()->where('status', 'queued')
+            ->where('queued_at', '<=', $cutoff)
+            ->where(fn ($query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $cutoff))
+            ->count();
         $failed = MobilePushDelivery::query()->where('status', 'failed')->where('failed_at', '>=', $since)->count();
         $maxFailed = max(0, (int) config('airmius_monitoring.mobile_push.max_recent_failures', 0));
-        $checks[] = $this->check('mobile_push', 'stale_deliveries', $stale === 0 ? 'ok' : 'fail', $stale, "Queued longer than {$staleMinutes} minutes.");
+        $checks[] = $this->check('mobile_push', 'stale_deliveries', $stale === 0 ? 'ok' : 'fail', $stale, "Overdue for at least {$staleMinutes} minutes.");
         $checks[] = $this->check('mobile_push', 'failed_deliveries', $failed <= $maxFailed ? 'ok' : 'fail', $failed, "Maximum allowed: {$maxFailed}");
 
         return $checks;

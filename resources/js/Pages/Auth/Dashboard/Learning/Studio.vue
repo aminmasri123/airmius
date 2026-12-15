@@ -310,7 +310,8 @@ const statusLabel = (status) => ({
 const qualityStatusLabel = (status) => ({
     pending: tx('learning_studio_ui.quality_pending', 'Ausstehend'),
     approved: tx('learning_studio_ui.quality_approved', 'Freigegeben'),
-    rejected: tx('learning_studio_ui.quality_rejected', 'Überarbeitung nötig'),
+    changes_requested: tx('learning_studio_ui.quality_rejected', 'Überarbeitung nötig'),
+    rejected: tx('learning_studio_ui.rejected', 'Abgelehnt'),
 }[status] || status)
 
 const enrollmentStatusLabel = (status) => ({
@@ -487,7 +488,7 @@ watch(() => props.selectedCourse?.id, () => {
         ;(assignment.submissions || []).forEach((submission) => {
             forms[String(submission.id)] = {
                 status: submission.status || 'passed',
-                score: submission.score || '',
+                score: submission.score ?? '',
                 feedback: submission.feedback || '',
             }
         })
@@ -836,7 +837,7 @@ const revokeEnrollment = async (enrollment) => {
 
 const gradeSubmission = (submission) => {
     if (!props.selectedCourse) return
-    const form = gradingForms.value[String(submission.id)] || { status: 'passed', score: submission.score || '', feedback: submission.feedback || '' }
+    const form = gradingForms.value[String(submission.id)] || { status: 'passed', score: submission.score ?? '', feedback: submission.feedback || '' }
     router.put(route('auth.learning.studio.assignment-submissions.update', [props.selectedCourse.id, submission.id]), form, { preserveScroll: true })
 }
 
@@ -1168,7 +1169,7 @@ onMounted(async () => {
                                 </div>
                                 <div class="mt-4 grid gap-3">
                                     <div
-                                        v-for="lesson in section.lessons"
+                                        v-for="(lesson, lessonIndex) in section.lessons"
                                         :key="lesson.id"
                                         draggable="true" @dragstart="dragged = { section: section.id, lesson }" @dragend="dragged = null"
                                         @dragover.prevent @drop.prevent="dropLesson(section, lesson)"
@@ -1176,7 +1177,7 @@ onMounted(async () => {
                                     >
                                         <button type="button" class="min-w-0 text-left" @click="editLesson(lesson)">
                                             <div class="flex flex-wrap items-center gap-2">
-                                                <span class="rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-secondary">{{ lesson.type }}</span>
+                                                <span class="rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-secondary">{{ lessonTypes.find(([value]) => value === lesson.type)?.[1] || lesson.type }}</span>
                                                 <span v-if="lesson.is_preview" class="rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-readable-emerald">{{ tx('learning_studio_ui.preview', 'Preview') }}</span>
                                                 <span v-if="lesson.unlock_after_days" class="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-readable-amber">{{ tx('learning_studio_ui.unlock_day', 'Tag') }} {{ lesson.unlock_after_days }}</span>
                                             </div>
@@ -1185,8 +1186,8 @@ onMounted(async () => {
                                         </button>
                                         <p class="text-sm font-semibold text-secondary">{{ formatMinutes(lesson.duration_minutes) }}</p>
                                         <div class="flex items-center justify-end gap-1">
-                                            <button type="button" class="rounded border border-border px-2 py-1 text-xs text-secondary" @click="moveLesson(section, lesson, -1)">{{ tx('learning_studio_ui.move_up', 'Hoch') }}</button>
-                                            <button type="button" class="rounded border border-border px-2 py-1 text-xs text-secondary" @click="moveLesson(section, lesson, 1)">{{ tx('learning_studio_ui.move_down', 'Runter') }}</button>
+                                            <button type="button" :disabled="lessonIndex === 0" class="rounded border border-border px-2 py-1 text-xs text-secondary disabled:opacity-50" @click="moveLesson(section, lesson, -1)">{{ tx('learning_studio_ui.move_up', 'Hoch') }}</button>
+                                            <button type="button" :disabled="lessonIndex === section.lessons.length - 1" class="rounded border border-border px-2 py-1 text-xs text-secondary disabled:opacity-50" @click="moveLesson(section, lesson, 1)">{{ tx('learning_studio_ui.move_down', 'Runter') }}</button>
                                             <button type="button" class="rounded border border-error/40 px-2 py-1 text-xs text-readable-red" @click="deleteLesson(lesson)">{{ tx('learning_studio_ui.delete', 'Löschen') }}</button>
                                         </div>
                                     </div>
@@ -1471,23 +1472,24 @@ onMounted(async () => {
                         </div>
                         <form class="grid gap-3 rounded-lg border border-border bg-bg p-4" @submit.prevent="createCoupon">
                             <h3 class="font-semibold text-primary">{{ tx('learning_studio_ui.create_coupon', 'Gutschein anlegen') }}</h3>
-                            <input v-model="couponForm.code" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.coupon_code', 'Code, z. B. TEAM20')" :aria-label="tx('learning_studio_ui.coupon_code', 'Code, z. B. TEAM20')">
+                            <input v-model="couponForm.code" required maxlength="40" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.coupon_code', 'Code, z. B. TEAM20')" :aria-label="tx('learning_studio_ui.coupon_code', 'Code, z. B. TEAM20')">
                             <div class="grid gap-3 sm:grid-cols-2">
                                 <select v-model="couponForm.discount_type" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tx('learning_studio_ui.discount_type', 'Rabattart')">
                                     <option value="percent">{{ tx('learning_studio_ui.percent', 'Prozent') }}</option>
                                     <option value="fixed">{{ tx('learning_studio_ui.fixed_amount_cents', 'Fixbetrag in Cent') }}</option>
                                 </select>
-                                <input v-model="couponForm.discount_value" type="number" min="1" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.value', 'Wert')" :aria-label="tx('learning_studio_ui.value', 'Wert')">
+                                <input v-model="couponForm.discount_value" type="number" required min="1" :max="couponForm.discount_type === 'percent' ? 100 : 1000000" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.value', 'Wert')" :aria-label="tx('learning_studio_ui.value', 'Wert')">
                             </div>
                             <div class="grid gap-3 sm:grid-cols-2">
-                                <input v-model="couponForm.max_redemptions" type="number" min="1" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.max_redemptions', 'Max. Nutzungen')" :aria-label="tx('learning_studio_ui.max_redemptions', 'Max. Nutzungen')">
+                                <input v-model="couponForm.max_redemptions" type="number" min="1" max="1000000" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.max_redemptions', 'Max. Nutzungen')" :aria-label="tx('learning_studio_ui.max_redemptions', 'Max. Nutzungen')">
                                 <input v-model="couponForm.expires_at" type="date" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tx('learning_studio_ui.expires_at', 'Gültig bis')">
                             </div>
                             <label class="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-secondary">
                                 <input v-model="couponForm.is_active" type="checkbox" class="rounded border-border bg-inputBg" :aria-label="tx('learning_studio_ui.active', 'Aktiv')">
                                 {{ tx('learning_studio_ui.active', 'Aktiv') }}
                             </label>
-                            <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">{{ tx('learning_studio_ui.save_coupon', 'Gutschein speichern') }}</button>
+                            <p v-for="(message, field) in couponForm.errors" :key="field" role="alert" class="text-sm text-readable-red">{{ message }}</p>
+                            <button :disabled="couponForm.processing" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50">{{ tx('learning_studio_ui.save_coupon', 'Gutschein speichern') }}</button>
                         </form>
                     </div>
                 </article>
@@ -1549,7 +1551,7 @@ onMounted(async () => {
                                 <div v-if="assignment.submissions?.length" class="mt-4 grid gap-3">
                                     <div v-for="submission in assignment.submissions" :key="submission.id" :id="`submission-${submission.id}`" class="rounded-lg border border-border bg-card p-3">
                                         <p class="text-sm font-semibold text-primary">{{ submission.user?.name || tx('learning_studio_ui.participant', 'Teilnehmer') }}</p>
-                                        <p class="mt-1 text-sm text-secondary whitespace-pre-line">{{ submission.body }}</p>
+                                        <p class="mt-1 text-sm text-secondary whitespace-pre-line [overflow-wrap:anywhere]">{{ submission.body }}</p>
                                         <LearningAnswersSummary :questions="submission.question_snapshot||[]" :answers="submission.answers||{}" />
                                         <a v-if="submission.attachment_url" :href="submission.attachment_url" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-xs font-semibold text-readable-accent">{{ tx('learning_studio_ui.open_attachment', 'Anhang öffnen') }}</a>
                                         <div class="mt-3 grid gap-2 md:grid-cols-[8rem_7rem_minmax(0,1fr)_auto]">
@@ -1558,7 +1560,7 @@ onMounted(async () => {
                                                 <option value="needs_revision">{{ tx('learning_studio_ui.needs_revision', 'Revision') }}</option>
                                                 <option value="rejected">{{ tx('learning_studio_ui.rejected', 'Abgelehnt') }}</option>
                                             </select>
-                                            <input v-model="gradingForms[String(submission.id)].score" type="number" min="0" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.score', 'Score')" :aria-label="tx('learning_studio_ui.score', 'Score')">
+                                            <input v-model="gradingForms[String(submission.id)].score" type="number" min="0" :max="submission.grading_snapshot?.points ?? assignment.points" class="min-w-0 rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.score', 'Score')" :aria-label="tx('learning_studio_ui.score', 'Score')">
                                             <input v-model="gradingForms[String(submission.id)].feedback" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_ui.feedback', 'Feedback')" :aria-label="tx('learning_studio_ui.feedback', 'Feedback')">
                                             <button class="rounded-lg border border-air-blue/40 px-3 py-2 text-xs font-semibold text-readable-accent" @click="gradeSubmission(submission)">{{ tx('learning_studio_ui.grade', 'Bewerten') }}</button>
                                         </div>

@@ -5,6 +5,8 @@ return [
         'selected_size' => 'size',
     ],
     'responses' => [
+        'reminder_unavailable' => 'The payment is no longer due or the reminder limit has been reached.',
+        'inactive_sport' => 'This sport is no longer active. Choose another sport.',
         'profile_saved' => 'Style profile saved.',
         'paypal_continue' => 'You can continue with the PayPal payment.',
         'requested' => 'Outfit subscription requested.',

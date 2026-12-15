@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\VerifiesSearchActor;
 use App\Services\GlobalSearchService;
 use Illuminate\Http\Request;
 
 class GlobalSearchController extends Controller
 {
+    use VerifiesSearchActor;
+
     public function __construct(private readonly GlobalSearchService $search) {}
 
     public function __invoke(Request $request)
     {
+        $this->verifySearchActor($request);
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:'.GlobalSearchService::MAXIMUM_LENGTH],
         ], [
@@ -22,7 +26,10 @@ class GlobalSearchController extends Controller
             return $this->response($term, collect());
         }
 
-        return $this->response($term, $this->search->search($request->user(), $term));
+        // Older app builds silently ignore taps on module keys they cannot resolve.
+        $extendedLinks = $request->routeIs('auth.search') || $request->query('module_links') === '2';
+
+        return $this->response($term, $this->search->search($request->user(), $term, $extendedLinks));
     }
 
     private function response(string $term, $results)

@@ -1,10 +1,15 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/airmius_external_url.dart';
 import '../core/airmius_api_models.dart';
+import '../core/airmius_auth_state.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
@@ -47,8 +52,67 @@ class FilePreviewScreen extends StatefulWidget {
 }
 
 class _FilePreviewScreenState extends State<FilePreviewScreen> {
+  late final AirmiusSession? _session;
+  late final AirmiusAuthState _auth;
+  bool _bound = false;
+  bool _saving = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_bound) return;
+    _bound = true;
+    _auth = AirmiusServicesScope.of(context).authState;
+    _session = _auth.session;
+  }
+
+  bool get _current => mounted && identical(_session, _auth.session);
+
   Future<void> _openFile() async {
+    if (!_current || _saving) return;
     final t = AirmiusScope.of(context).t;
+    final id = widget.fileId;
+    if (id != null) {
+      final session = _session;
+      if (session == null ||
+          !session.isAuthenticated ||
+          id <= 0 ||
+          widget.accessRights?['export']?.allowed == false) {
+        _showMessage(t('filesPreview.unavailable'));
+        return;
+      }
+      final environment = AirmiusServicesScope.of(context).environment;
+      final client = http.Client();
+      setState(() => _saving = true);
+      try {
+        final bytes = await managedFileBytes(
+          client,
+          Uri.parse(environment.apiBaseUrl),
+          id,
+          session.token,
+        ).timeout(environment.requestTimeout);
+        if (!mounted ||
+            !_current ||
+            !session.isAuthenticated ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        await FilePicker.platform.saveFile(
+          dialogTitle: t('files.save'),
+          fileName: widget.title.replaceAll(
+            RegExp(r'[\\/:*?"<>|\p{C}]', unicode: true),
+            '_',
+          ),
+          bytes: bytes,
+        );
+      } catch (_) {
+        if (_current) _showMessage(t('filesPreview.unavailable'));
+      } finally {
+        client.close();
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
     final uri = safeExternalHttpUrl(widget.fileUrl, httpsOnly: false);
     if (uri == null ||
         !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
@@ -105,7 +169,21 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _auth,
+    builder: (context, _) => _current
+        ? _preview(context)
+        : Scaffold(
+            appBar: AppBar(),
+            body: SafeArea(
+              child: Text(
+                AirmiusScope.of(context).t('filesPreview.unavailable'),
+              ),
+            ),
+          ),
+  );
+
+  Widget _preview(BuildContext context) {
     final t = AirmiusScope.of(context).t;
     return Scaffold(
       appBar: AppBar(
@@ -187,7 +265,11 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
                       AirmiusButton(
                         label: t('filesPreview.downloadAction'),
                         icon: Icons.download_outlined,
-                        onPressed: _openFile,
+                        onPressed:
+                            _saving ||
+                                widget.accessRights?['export']?.allowed == false
+                            ? null
+                            : _openFile,
                       ),
                       AirmiusButton(
                         label: t('filesPreview.shareAction'),
@@ -202,6 +284,48 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
             ),
     );
   }
+}
+
+Future<Uint8List> managedFileBytes(
+  http.Client client,
+  Uri base,
+  int id,
+  String token,
+) async {
+  if (token.isEmpty ||
+      id <= 0 ||
+      !{'https', 'http'}.contains(base.scheme) ||
+      base.userInfo.isNotEmpty ||
+      (base.scheme == 'http' &&
+          !{'127.0.0.1', 'localhost', '10.0.2.2', '::1'}.contains(base.host))) {
+    throw StateError('Invalid file session.');
+  }
+  final request =
+      http.Request('GET', base.resolve('/api/v1/files/$id/download'))
+        ..followRedirects = false
+        ..headers['Authorization'] = 'Bearer $token'
+        ..headers['Accept'] = 'application/octet-stream';
+  final response = await client.send(request);
+  if (response.statusCode != 200 ||
+      response.headers['content-disposition']?.toLowerCase().startsWith(
+            'attachment;',
+          ) !=
+          true) {
+    throw StateError('File unavailable.');
+  }
+  final bytes = BytesBuilder(copy: false);
+  await for (final chunk in response.stream) {
+    if (bytes.length + chunk.length > 51200 * 1024) {
+      throw StateError('File too large.');
+    }
+    bytes.add(chunk);
+  }
+  if (bytes.isEmpty ||
+      (response.contentLength != null &&
+          bytes.length != response.contentLength)) {
+    throw StateError('Incomplete file.');
+  }
+  return bytes.takeBytes();
 }
 
 class _PreviewPlaceholder extends StatelessWidget {

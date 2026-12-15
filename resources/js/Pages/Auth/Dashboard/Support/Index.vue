@@ -1,7 +1,9 @@
 <script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import { confirmationMissing, pendingSubmission, submissionRetryHint } from '@/utils/pendingSubmission'
+import { ticketChanges } from './ticketChanges.js'
 import { Head, usePage } from '@inertiajs/vue3'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 defineOptions({ layout: AppLayout })
 
@@ -70,6 +72,19 @@ const operations = ref({ tickets: [], summary: {}, tenants: [] })
 const operationsLoaded = ref(false)
 const operationsLoading = ref(false)
 const creating = ref(false)
+const createError = ref('')
+const draft = pendingSubmission()
+const pendingReplies = new Map()
+const replyErrors = ref({})
+const writeError = failure => confirmationMissing(failure)
+    ? submissionRetryHint(page.props.locale || 'de')
+    : requestMessage(failure)
+const focusTicket = async id => {
+    await nextTick()
+    const card = document.getElementById('support-ticket-' + id)
+    card?.focus({ preventScroll: true })
+    card?.scrollIntoView({ block: 'center' })
+}
 const notice = ref('')
 const error = ref('')
 const formErrors = ref({})
@@ -92,11 +107,27 @@ const form = ref({
     club_department_id: '',
     team_id: '',
 })
-const filters = ref({ status: '', priority: '', category: '', club_id: '', club_department_id: '', team_id: '', overdue: false })
+const emptyFilters = () => ({ query: '', status: '', priority: '', category: '', club_id: '', club_department_id: '', team_id: '', overdue: false })
+const filters = ref(emptyFilters())
+const searchLabel = computed(() => ({
+    de: 'Betreff oder #Ticketnummer',
+    en: 'Subject or #ticket number',
+    fr: 'Objet ou #numéro de ticket',
+    ar: 'الموضوع أو #رقم التذكرة',
+}[page.props.locale] || 'Subject or #ticket number'))
 
 const localeCode = computed(() => ({ ar: 'ar-EG', fr: 'fr-FR', en: 'en-US', de: 'de-DE' })[page.props.locale] || 'de-DE')
 const clubOptions = computed(() => {
-    const clubs = [...operations.value.tenants.map((tenant) => ({ id: tenant.club_id, name: tenant.club_name })), ...props.supportClubs]
+    const { tenants, selectedTenant, abilities } = operations.value
+    const reports = selectedTenant ? [...tenants, selectedTenant] : tenants
+    // Linked clubs carry team/department options. Do not retain revoked scopes from the initial page.
+    const linked = abilities && !abilities.cross_tenant ? props.supportClubs.flatMap(club => {
+        if (abilities.club_ids?.includes(Number(club.id))) return [club]
+        const departments = club.departments?.filter(row => abilities.department_ids?.includes(Number(row.id))) || []
+        const teams = club.teams?.filter(row => abilities.team_ids?.includes(Number(row.id))) || []
+        return departments.length || teams.length ? [{ ...club, departments, teams }] : []
+    }) : []
+    const clubs = [...reports.map(tenant => ({ id: tenant.club_id, name: tenant.club_name })), ...linked]
 
     return [...new Map(clubs.map((club) => [Number(club.id), { ...club, id: Number(club.id) }])).values()]
         .sort((left, right) => left.name.localeCompare(right.name, localeCode.value))
@@ -144,6 +175,11 @@ const slaTone = (ticket) => ({
 }[ticket.sla?.state] || 'border-air-blue/30 bg-air-blue/10 text-readable-accent')
 const isSaving = (ticket) => savingIds.value.includes(ticket.id)
 const validationMessage = (field) => formErrors.value[field]?.[0] || ''
+// HTML length limits count UTF-16 units and can truncate a valid final emoji.
+const validLength = (value, min, max) => {
+    const length = Array.from(String(value ?? '').trim()).length
+    return length >= min && length <= max
+}
 const conversationBusy = (id) => conversationBusyIds.value.includes(id)
 const isCanceled = (requestError) => requestError?.code === 'ERR_CANCELED' || requestError?.name === 'CanceledError'
 const requestMessage = (requestError, fallback = 'error_generic') => requestError?.response?.status === 422
@@ -179,13 +215,17 @@ const loadTickets = async () => {
             ticketsLoaded.value = true
         }
     } catch (requestError) {
-        if (!isCanceled(requestError)) error.value = requestMessage(requestError, 'load_failed')
+        if (ticketsController === controller && !isCanceled(requestError)) {
+            tickets.value = []
+            error.value = requestMessage(requestError, 'load_failed')
+        }
     } finally {
         if (ticketsController === controller && !controller.signal.aborted) ticketsLoading.value = false
     }
 }
 
-const loadOperations = async () => {
+const tenantPage = computed(() => operations.value.tenantPagination?.current_page || 1)
+const loadOperations = async (focusId = null, pageNumber = 1, reportPage = tenantPage.value) => {
     if (!props.abilities.operate) return
     operationsController?.abort()
     const controller = new AbortController()
@@ -195,6 +235,11 @@ const loadOperations = async () => {
 
     const params = Object.fromEntries(Object.entries(filters.value).filter(([, value]) => value !== '' && value !== false))
     params.inbox = inbox.value
+    params.per_page = 25
+    params.tenant_page = reportPage
+    params.tenant_per_page = 25
+    if (Number.isSafeInteger(focusId) && focusId > 0) params.focus_ticket_id = focusId
+    else params.page = pageNumber
     if (filters.value.overdue) params.overdue = 1
 
     try {
@@ -207,13 +252,20 @@ const loadOperations = async () => {
             const data = response.data?.data || {}
             operations.value = {
                 tickets: (data.tickets || []).map(normalizeOperationTicket),
+                pagination: data.pagination,
                 summary: data.summary || {},
                 tenants: data.tenants || [],
+                tenantPagination: data.tenant_pagination,
+                selectedTenant: data.selected_tenant,
+                abilities: data.abilities,
             }
             operationsLoaded.value = true
         }
     } catch (requestError) {
-        if (!isCanceled(requestError)) error.value = requestMessage(requestError, 'load_failed')
+        if (operationsController === controller && !isCanceled(requestError)) {
+            operations.value = { tickets: [], summary: {}, tenants: [] }
+            error.value = requestMessage(requestError, 'load_failed')
+        }
     } finally {
         if (operationsController === controller && !controller.signal.aborted) operationsLoading.value = false
     }
@@ -224,41 +276,61 @@ const activateTab = (tab) => {
     activeTab.value = tab
     notice.value = ''
     error.value = ''
-    window.history.replaceState({}, '', `${window.location.pathname}?tab=${tab}`)
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?tab=${tab}`)
     if (tab === 'mine' && !ticketsLoaded.value) void loadTickets()
     if (tab === 'operations' && !operationsLoaded.value) void loadOperations()
 }
 
 const createTicket = async () => {
-    createController?.abort()
+    if (creating.value) return
+    createError.value = ''
+    formErrors.value = {}
+    for (const [field, min, max] of [['subject', 1, 160], ['message', 10, 10000]]) {
+        if (!validLength(form.value[field], min, max)) {
+            formErrors.value[field] = [text('character_range', { min, max })]
+        }
+    }
+    if (Object.keys(formErrors.value).length) {
+        createError.value = text('error_validation')
+        return
+    }
     const controller = new AbortController()
     createController = controller
     creating.value = true
     notice.value = ''
     error.value = ''
-    formErrors.value = {}
 
     try {
-        const response = await window.axios.post(route('api.v1.support.tickets.store'), {
+        const response = await window.axios.post(route('api.v1.support.tickets.store'), draft.prepare({
             ...form.value,
             recipient: form.value.club_id ? 'club' : 'airmius',
             club_id: form.value.club_id || null,
             club_department_id: form.value.club_department_id || null,
             team_id: form.value.team_id || null,
-        }, {
+        }), {
+            formFeedback: false,
             signal: controller.signal,
             headers: { 'X-Locale': page.props.locale },
         })
         if (createController === controller) {
-            tickets.value = [response.data.data, ...tickets.value.filter((ticket) => ticket.id !== response.data.data.id)]
+            draft.clear()
+            const ticket = response.data.data
+            const switchList = hiddenTickets.value !== Boolean(ticket.requester_hidden_at)
+            if (switchList || ticketsLoading.value || !ticketsLoaded.value) {
+                hiddenTickets.value = Boolean(ticket.requester_hidden_at)
+                if (switchList) tickets.value = []
+                await loadTickets()
+            }
+            tickets.value = [ticket, ...tickets.value.filter(item => item.id !== ticket.id)].slice(0, 50)
             ticketsLoaded.value = true
             form.value = { subject: '', message: '', category: 'technical', priority: 'normal', club_id: '', club_department_id: '', team_id: '' }
-            notice.value = text('created')
+            notice.value = text('created') + ' ' + text('ticket_number', { id: ticket.id })
+            if (activeTab.value === 'mine') await focusTicket(ticket.id)
         }
     } catch (requestError) {
         if (!isCanceled(requestError)) {
             formErrors.value = requestError?.response?.data?.errors || {}
-            error.value = requestMessage(requestError)
+            createError.value = writeError(requestError)
         }
     } finally {
         if (createController === controller && !controller.signal.aborted) creating.value = false
@@ -271,7 +343,8 @@ const toggleConversation = async (ticket) => {
         return
     }
     openTicketId.value = ticket.id
-    if (ticketDetails.value[ticket.id] || conversationBusy(ticket.id)) return
+    if (conversationBusy(ticket.id)) return
+    delete ticketDetails.value[ticket.id]
     conversationBusyIds.value = [...conversationBusyIds.value, ticket.id]
     error.value = ''
     try {
@@ -288,36 +361,49 @@ const toggleConversation = async (ticket) => {
 
 const sendReply = async (ticket) => {
     const body = String(replyBodies.value[ticket.id] || '').trim()
-    if (body.length < 2 || conversationBusy(ticket.id)) return
+    if (conversationBusy(ticket.id)) return
+    if (!validLength(body, 2, 10000)) {
+        replyErrors.value[ticket.id] = text('character_range', { min: 2, max: 10000 })
+        return
+    }
     conversationBusyIds.value = [...conversationBusyIds.value, ticket.id]
     error.value = ''
+    notice.value = ''
+    delete replyErrors.value[ticket.id]
+    const pending = pendingReplies.get(ticket.id) || pendingSubmission()
+    pendingReplies.set(ticket.id, pending)
     try {
-        const response = await window.axios.post(route('api.v1.support.tickets.messages.store', ticket.id), { body }, {
+        const response = await window.axios.post(route('api.v1.support.tickets.messages.store', ticket.id), pending.prepare({ body }), {
+            formFeedback: false,
             headers: { 'X-Locale': page.props.locale },
         })
+        pendingReplies.delete(ticket.id)
         const detail = ticketDetails.value[ticket.id] || { ...ticket, messages: [] }
+        const reply = response.data.data.message
         ticketDetails.value = {
             ...ticketDetails.value,
             [ticket.id]: {
                 ...detail,
-                messages: [...(detail.messages || []), response.data.data.message],
+                messages: [...(detail.messages || []).filter(item => item.id !== reply.id), reply],
+                can_reply: response.data.data.can_reply ?? detail.can_reply,
                 status: response.data.data.status,
                 last_reply_at: response.data.data.last_reply_at,
             },
         }
+        if (ticket.form && ticket.form.status === ticket.status) ticket.form.status = response.data.data.status
         ticket.status = response.data.data.status
         replyBodies.value = { ...replyBodies.value, [ticket.id]: '' }
         notice.value = text('reply_sent')
     } catch (requestError) {
-        error.value = requestMessage(requestError)
+        replyErrors.value[ticket.id] = writeError(requestError)
     } finally {
         conversationBusyIds.value = conversationBusyIds.value.filter((id) => id !== ticket.id)
     }
 }
 
 const resetFilters = () => {
-    filters.value = { status: '', priority: '', category: '', club_id: '', club_department_id: '', team_id: '', overdue: false }
-    void loadOperations()
+    filters.value = emptyFilters()
+    void loadOperations(null, 1, 1)
 }
 
 const assignToMe = (ticket) => {
@@ -334,6 +420,8 @@ const canChangeTicket = (ticket) => ticket.can_edit || ticket.can_assign || tick
 
 const saveTicket = async (ticket) => {
     if (isSaving(ticket)) return
+    const changes = ticketChanges(ticket)
+    if (!Object.keys(changes).length) return
     saveControllers.get(ticket.id)?.abort()
     const controller = new AbortController()
     saveControllers.set(ticket.id, controller)
@@ -342,15 +430,24 @@ const saveTicket = async (ticket) => {
     error.value = ''
 
     try {
-        const response = await window.axios.patch(route('api.v1.admin.support.tickets.update', ticket.id), ticket.form, {
+        const response = await window.axios.patch(route('api.v1.admin.support.tickets.update', ticket.id), changes, {
             headers: { 'X-Locale': page.props.locale },
             signal: controller.signal,
         })
         const updated = normalizeOperationTicket(response.data.data)
+        if (openTicketId.value === updated.id) {
+            openTicketId.value = null
+            await toggleConversation(updated)
+        }
         operations.value.tickets = operations.value.tickets.map((item) => item.id === updated.id ? updated : item)
         notice.value = text('updated')
-        await loadOperations()
+        await loadOperations(null, operations.value.pagination?.current_page || 1)
     } catch (requestError) {
+        if (requestError.response?.status === 403) {
+            delete ticketDetails.value[ticket.id]
+            if (openTicketId.value === ticket.id) openTicketId.value = null
+            await loadOperations(null, operations.value.pagination?.current_page || 1)
+        }
         if (!isCanceled(requestError)) error.value = requestMessage(requestError)
     } finally {
         if (saveControllers.get(ticket.id) === controller) saveControllers.delete(ticket.id)
@@ -362,12 +459,15 @@ onMounted(async () => {
     const requestedTab = new URLSearchParams(window.location.search).get('tab')
     const requestedTicketId = Number(new URLSearchParams(window.location.search).get('ticket') || 0)
     activeTab.value = requestedTab === 'operations' && props.abilities.operate ? 'operations' : 'mine'
-    if (activeTab.value === 'operations') await loadOperations()
+    if (activeTab.value === 'operations') await loadOperations(requestedTicketId)
     else await loadTickets()
     if (requestedTicketId) {
         const source = activeTab.value === 'operations' ? operations.value.tickets : tickets.value
         const ticket = source.find((item) => Number(item.id) === requestedTicketId)
-        if (ticket) await toggleConversation(ticket)
+        if (ticket) {
+            await toggleConversation(ticket)
+            await focusTicket(requestedTicketId)
+        }
         else if (activeTab.value === 'mine') {
             // A notification may point to a personally hidden or older ticket.
             try {
@@ -378,6 +478,7 @@ onMounted(async () => {
                     await loadTickets()
                     if (!tickets.value.some((item) => Number(item.id) === requestedTicketId)) tickets.value.unshift(linked)
                     await toggleConversation(linked)
+                    await focusTicket(linked.id)
                 }
             } catch (failure) { error.value = requestMessage(failure, 'load_failed') }
         }
@@ -449,15 +550,15 @@ onBeforeUnmount(() => {
                 <h2 class="text-xl font-black text-primary">{{ text('new_title') }}</h2>
                 <p class="mt-1 text-sm leading-6 text-secondary">{{ text('new_body') }}</p>
 
-                <div class="mt-5 space-y-4">
+                <fieldset :disabled="creating" class="mt-5 min-w-0 space-y-4">
                     <label class="block text-sm font-bold text-primary">
                         {{ text('subject') }}
-                        <input v-model.trim="form.subject" type="text" maxlength="160" required class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-primary focus:border-air-blue focus:ring-air-blue" :aria-invalid="Boolean(validationMessage('subject'))">
+                        <input v-model.trim="form.subject" type="text" required class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-primary focus:border-air-blue focus:ring-air-blue" :aria-invalid="Boolean(validationMessage('subject'))">
                         <span v-if="validationMessage('subject')" class="mt-1 block text-xs text-readable-red">{{ validationMessage('subject') }}</span>
                     </label>
                     <label class="block text-sm font-bold text-primary">
                         {{ text('message') }}
-                        <textarea v-model.trim="form.message" rows="6" minlength="10" maxlength="10000" required class="mt-1 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary focus:border-air-blue focus:ring-air-blue" :aria-invalid="Boolean(validationMessage('message'))"></textarea>
+                        <textarea v-model.trim="form.message" rows="6" required class="mt-1 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary focus:border-air-blue focus:ring-air-blue" :aria-invalid="Boolean(validationMessage('message'))"></textarea>
                         <span v-if="validationMessage('message')" class="mt-1 block text-xs text-readable-red">{{ validationMessage('message') }}</span>
                     </label>
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -481,6 +582,7 @@ onBeforeUnmount(() => {
                             <option value="">{{ text('airmius_support') }}</option>
                             <option v-for="club in clubs" :key="club.id" :value="club.id">{{ text('contact_club') }}: {{ club.name }}</option>
                         </select>
+                        <span v-if="validationMessage('club_id')" class="mt-1 block text-xs text-readable-red">{{ validationMessage('club_id') }}</span>
                     </label>
                     <div v-if="formClub" class="grid gap-4 sm:grid-cols-2">
                         <label class="block text-sm font-bold text-primary">
@@ -498,11 +600,12 @@ onBeforeUnmount(() => {
                             </select>
                         </label>
                     </div>
+                    <p v-if="createError" class="text-sm font-semibold text-readable-red" role="alert">{{ createError }}</p>
                     <button type="submit" :disabled="creating" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-buttonPrimary px-4 py-3 text-sm font-black text-buttonTextPrimary transition hover:bg-buttonPrimaryHover disabled:cursor-wait disabled:opacity-60">
                         <i class="las me-2" :class="creating ? 'la-circle-notch animate-spin' : 'la-paper-plane'" aria-hidden="true"></i>
                         {{ creating ? text('sending') : text('send') }}
                     </button>
-                </div>
+                </fieldset>
             </form>
 
             <section class="surface-card overflow-hidden" aria-labelledby="ticket-history-title">
@@ -515,12 +618,12 @@ onBeforeUnmount(() => {
                         <i class="las la-sync me-2" :class="{ 'animate-spin': ticketsLoading }" aria-hidden="true"></i>{{ text('reload') }}
                     </button>
                 </div>
-                <label class="block border-t border-border px-5 py-3 text-sm text-primary"><input v-model="hiddenTickets" type="checkbox" :disabled="ticketsLoading || lifecycleBusy" @change="loadTickets" /> {{ lifecycleCopy.hidden_list }}</label>
+                <label class="block border-t border-border px-5 py-3 text-sm text-primary"><input v-model="hiddenTickets" type="checkbox" :disabled="ticketsLoading || lifecycleBusy || creating" @change="loadTickets" /> {{ lifecycleCopy.hidden_list }}</label>
                 <div v-if="ticketsLoading && !ticketsLoaded" class="space-y-3 p-5" aria-busy="true" :aria-label="text('loading')">
                     <div v-for="index in 3" :key="index" class="h-28 animate-pulse rounded-2xl bg-inputBg"></div>
                 </div>
                 <div v-else-if="tickets.length" class="divide-y divide-border">
-                    <article v-for="ticket in tickets" :key="ticket.id" class="p-5 sm:p-6">
+                    <article v-for="ticket in tickets" :id="'support-ticket-' + ticket.id" :key="ticket.id" tabindex="-1" class="scroll-mt-24 p-5 [overflow-wrap:anywhere] sm:p-6">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="text-xs font-bold text-secondary">{{ text('ticket_number', { id: ticket.id }) }}</p>
@@ -560,8 +663,9 @@ onBeforeUnmount(() => {
                                         <p class="mt-1 whitespace-pre-wrap break-words text-sm text-primary">{{ message.body }}</p>
                                     </div>
                                 </div>
+                                <p v-if="replyErrors[ticket.id]" class="mt-2 text-sm text-readable-red" role="alert">{{ replyErrors[ticket.id] }}</p>
                                 <form v-if="ticketDetails[ticket.id].can_reply" class="mt-4" @submit.prevent="sendReply(ticket)">
-                                    <label class="text-sm font-bold text-primary">{{ text('reply') }}<textarea v-model="replyBodies[ticket.id]" rows="3" minlength="2" maxlength="10000" required class="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary" :placeholder="text('reply_placeholder')"></textarea></label>
+                                    <label class="text-sm font-bold text-primary">{{ text('reply') }}<textarea v-model="replyBodies[ticket.id]" :disabled="conversationBusy(ticket.id)" rows="3" required class="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary" :placeholder="text('reply_placeholder')"></textarea></label>
                                     <div class="mt-2 flex flex-wrap items-center justify-between gap-3"><span class="text-xs text-secondary">{{ text('attachments_unavailable') }}</span><button type="submit" :disabled="conversationBusy(ticket.id)" class="min-h-10 rounded-xl bg-buttonPrimary px-4 text-sm font-black text-buttonTextPrimary disabled:opacity-50">{{ text('send_reply') }}</button></div>
                                 </form>
                             </template>
@@ -579,7 +683,7 @@ onBeforeUnmount(() => {
         <section v-else-if="abilities.operate" class="space-y-6" role="tabpanel" aria-labelledby="operations-title">
             <div class="surface-card space-y-3 p-5">
                 <label class="block font-bold text-primary">
-                    <select v-model="inbox" class="rounded-lg border border-border bg-card px-3 py-2" @change="loadOperations">
+                    <select v-model="inbox" class="rounded-lg border border-border bg-card px-3 py-2" @change="resetFilters">
                         <option value="general">{{ inboxCopy.general }}</option>
                         <option v-if="abilities.safety" value="safety">{{ inboxCopy.safety }}</option>
                     </select>
@@ -600,9 +704,12 @@ onBeforeUnmount(() => {
                 <p class="mt-1 text-sm text-secondary">{{ text('operations_body') }}</p>
             </div>
 
-            <form class="surface-card p-5" @submit.prevent="loadOperations">
+            <form data-support-filters class="surface-card p-5" @submit.prevent="loadOperations()">
                 <h3 class="text-base font-black text-primary">{{ text('filters_title') }}</h3>
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <label class="min-w-0 text-xs font-bold text-secondary sm:col-span-2">{{ searchLabel }}
+                        <input v-model.trim="filters.query" type="search" maxlength="120" class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-sm text-primary">
+                    </label>
                     <label class="text-xs font-bold text-secondary">{{ text('status') || text('all_statuses') }}
                         <select v-model="filters.status" class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-sm text-primary"><option value="">{{ text('all_statuses') }}</option><option v-for="option in options.statuses" :key="option.value" :value="option.value">{{ option.label }}</option></select>
                     </label>
@@ -612,9 +719,22 @@ onBeforeUnmount(() => {
                     <label class="text-xs font-bold text-secondary">{{ text('category') }}
                         <select v-model="filters.category" class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-sm text-primary"><option value="">{{ text('all_categories') }}</option><option v-for="option in options.categories" :key="option.value" :value="option.value">{{ option.label }}</option></select>
                     </label>
-                    <label class="text-xs font-bold text-secondary">{{ text('club') }}
-                        <select v-model="filters.club_id" class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-sm text-primary" @change="resetFilterClubScope"><option value="">{{ text('all_clubs') }}</option><option v-for="club in clubOptions" :key="club.id" :value="club.id">{{ club.name }}</option></select>
-                    </label>
+                    <div class="min-w-0">
+                        <label class="text-xs font-bold text-secondary">{{ text('club') }}
+                            <select data-support-club v-model="filters.club_id" class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-sm text-primary" @change="resetFilterClubScope"><option value="">{{ text('all_clubs') }}</option><option v-for="club in clubOptions" :key="club.id" :value="club.id">{{ club.name }}</option></select>
+                        </label>
+                        <nav v-if="operations.tenantPagination?.last_page > 1" data-support-tenant-pager
+                            :aria-label="text('tenants_title')" class="mt-2 flex flex-wrap items-center gap-2 text-sm text-primary">
+                            <span class="basis-full" role="status">{{ text('club') }} · {{ $t('Gesamt') }} {{ operations.tenantPagination.total }}</span>
+                            <button type="button" class="min-h-11 rounded-xl border border-border px-2 disabled:opacity-50"
+                                :disabled="operationsLoading || tenantPage <= 1"
+                                @click="loadOperations(null, operations.pagination.current_page, tenantPage - 1)">{{ $t('files.back') }}</button>
+                            <span dir="ltr" aria-live="polite">{{ tenantPage }} / {{ operations.tenantPagination.last_page }}</span>
+                            <button type="button" class="min-h-11 rounded-xl border border-border px-2 disabled:opacity-50"
+                                :disabled="operationsLoading || tenantPage >= operations.tenantPagination.last_page"
+                                @click="loadOperations(null, operations.pagination.current_page, tenantPage + 1)">{{ $t('files.next') }}</button>
+                        </nav>
+                    </div>
                     <label v-if="filterClub" class="text-xs font-bold text-secondary">{{ text('department') }}
                         <select v-model="filters.club_department_id" class="mt-1 min-h-11 w-full rounded-xl border border-border bg-inputBg px-3 text-sm text-primary" @change="resetFilterTeam"><option value="">{{ text('all_departments') }}</option><option v-for="department in filterDepartments" :key="department.id" :value="department.id">{{ department.name }}</option></select>
                     </label>
@@ -641,11 +761,11 @@ onBeforeUnmount(() => {
                 </section>
 
                 <section v-if="operations.tenants.length" class="surface-card p-5" aria-labelledby="tenant-report-title">
-                    <h3 id="tenant-report-title" class="text-lg font-black text-primary">{{ text('tenants_title') }}</h3>
+                    <h3 id="tenant-report-title" class="text-lg font-black text-primary">{{ text('tenants_title') }} <span v-if="operations.tenantPagination?.last_page > 1" dir="ltr">{{ tenantPage }} / {{ operations.tenantPagination.last_page }}</span></h3>
                     <p class="mt-1 text-sm text-secondary">{{ text('tenants_body') }}</p>
                     <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                         <article v-for="tenant in operations.tenants" :key="tenant.club_id" class="rounded-2xl border border-border bg-inputBg p-4">
-                            <div class="flex items-start justify-between gap-3"><h4 class="font-black text-primary">{{ tenant.club_name }}</h4><span class="text-sm font-black text-readable-accent">{{ tenant.sla_health_percent }}%</span></div>
+                            <div class="flex items-start justify-between gap-3"><h4 class="min-w-0 font-black text-primary [overflow-wrap:anywhere]">{{ tenant.club_name }}</h4><span class="text-sm font-black text-readable-accent">{{ tenant.sla_health_percent }}%</span></div>
                             <div class="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-secondary"><span>{{ text('tenant_total', { count: tenant.total }) }}</span><span>{{ text('tenant_open', { count: tenant.open }) }}</span><span>{{ text('tenant_overdue', { count: tenant.overdue }) }}</span></div>
                         </article>
                     </div>
@@ -653,8 +773,18 @@ onBeforeUnmount(() => {
 
                 <section aria-labelledby="operation-tickets-title">
                     <h3 id="operation-tickets-title" class="text-xl font-black text-primary">{{ text('tickets_title') }}</h3>
+                    <p v-if="operations.pagination" class="mt-1 text-sm font-semibold text-secondary" role="status">{{ $t('Gesamt') }} · {{ operations.pagination.total }}</p>
+                    <div v-if="operations.pagination?.last_page > 1" class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                        <button type="button" class="min-h-10 rounded-xl border border-border px-3 font-bold disabled:opacity-50"
+                            :disabled="operationsLoading || operations.pagination.current_page <= 1"
+                            @click="loadOperations(null, operations.pagination.current_page - 1)">{{ $t('files.back') }}</button>
+                        <span dir="ltr" aria-live="polite">{{ operations.pagination.current_page }} / {{ operations.pagination.last_page }}</span>
+                        <button type="button" class="min-h-10 rounded-xl border border-border px-3 font-bold disabled:opacity-50"
+                            :disabled="operationsLoading || operations.pagination.current_page >= operations.pagination.last_page"
+                            @click="loadOperations(null, operations.pagination.current_page + 1)">{{ $t('files.next') }}</button>
+                    </div>
                     <div v-if="operations.tickets.length" class="mt-4 space-y-4">
-                        <article v-for="ticket in operations.tickets" :key="ticket.id" class="surface-card p-5 sm:p-6">
+                        <article v-for="ticket in operations.tickets" :id="'support-ticket-' + ticket.id" :key="ticket.id" tabindex="-1" class="surface-card min-w-0 scroll-mt-24 p-5 [overflow-wrap:anywhere] sm:p-6">
                             <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold text-secondary">{{ text('ticket_number', { id: ticket.id }) }}</span><span class="rounded-full border px-2.5 py-1 text-xs font-bold" :class="slaTone(ticket)">{{ slaLabel(ticket) }}</span></div>
@@ -698,7 +828,8 @@ onBeforeUnmount(() => {
                                             <div class="rounded-xl border border-border bg-card p-3"><p class="text-xs font-bold text-secondary">{{ text('initial_message') }}</p><p class="mt-1 whitespace-pre-wrap break-words text-sm text-primary">{{ ticketDetails[ticket.id].message }}</p></div>
                                             <div v-for="message in ticketDetails[ticket.id].messages" :key="message.id" class="rounded-xl border p-3" :class="message.is_staff ? 'border-air-blue/30 bg-air-blue/10' : 'border-border bg-card'"><div class="flex justify-between gap-3 text-xs font-bold text-secondary"><span>{{ message.is_staff ? text('support_author') : (message.author?.name || text('you_author')) }}</span><span>{{ formatDate(message.created_at) }}</span></div><p class="mt-1 whitespace-pre-wrap break-words text-sm text-primary">{{ message.body }}</p></div>
                                         </div>
-                                        <form v-if="ticketDetails[ticket.id].can_reply" class="mt-4" @submit.prevent="sendReply(ticket)"><label class="text-sm font-bold text-primary">{{ text('reply') }}<textarea v-model="replyBodies[ticket.id]" rows="3" minlength="2" maxlength="10000" required class="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary" :placeholder="text('reply_placeholder')"></textarea></label><div class="mt-2 flex flex-wrap items-center justify-between gap-3"><span class="text-xs text-secondary">{{ text('attachments_unavailable') }}</span><button type="submit" :disabled="conversationBusy(ticket.id)" class="min-h-10 rounded-xl bg-buttonPrimary px-4 text-sm font-black text-buttonTextPrimary disabled:opacity-50">{{ text('send_reply') }}</button></div></form>
+                                        <p v-if="replyErrors[ticket.id]" class="mt-2 text-sm text-readable-red" role="alert">{{ replyErrors[ticket.id] }}</p>
+                                <form v-if="ticketDetails[ticket.id].can_reply" class="mt-4" @submit.prevent="sendReply(ticket)"><label class="text-sm font-bold text-primary">{{ text('reply') }}<textarea v-model="replyBodies[ticket.id]" :disabled="conversationBusy(ticket.id)" rows="3" required class="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary" :placeholder="text('reply_placeholder')"></textarea></label><div class="mt-2 flex flex-wrap items-center justify-between gap-3"><span class="text-xs text-secondary">{{ text('attachments_unavailable') }}</span><button type="submit" :disabled="conversationBusy(ticket.id)" class="min-h-10 rounded-xl bg-buttonPrimary px-4 text-sm font-black text-buttonTextPrimary disabled:opacity-50">{{ text('send_reply') }}</button></div></form>
                                     </template>
                                 </section>
                             </div>

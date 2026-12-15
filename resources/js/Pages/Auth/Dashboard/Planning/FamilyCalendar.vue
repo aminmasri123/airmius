@@ -3,12 +3,13 @@ import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import PlanningFields from '@/Components/Planning/PlanningFields.vue'
 import { apiDateTime, localDateTime, planningError } from '@/Components/Planning/planningState.js'
 import { Head, Link } from '@inertiajs/vue3'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 defineOptions({ layout: AppLayout })
 const { locale } = useI18n()
 const labels = {
+    services: ['Helferdienste', 'Volunteer shifts'], substitute: ['Vertretung', 'Substitute'], reserve: ['Ersatzplatz', 'Reserve'],
     title: ['Familienkalender', 'Family Calendar'], planning: ['Saison & Wettkampf', 'Season & Competition'],
     month: ['Monat', 'Month'], person: ['Person', 'Person'], all: ['Alle', 'All'], self: ['Eigener Termin', 'My Appointment'],
     private: ['Private Termine', 'Private Appointments'], events: ['Vereins- und Teamtermine', 'Club and Team Events'],
@@ -18,6 +19,7 @@ const labels = {
     reload: ['Neu laden', 'Reload'], previous: ['Vorheriger Monat', 'Previous Month'], next: ['Nächster Monat', 'Next Month'],
     empty: ['Keine Termine in diesem Monat', 'No Appointments This Month'], loading: ['Wird geladen', 'Loading'],
     saved: ['Gespeichert', 'Saved'], respond: ['Teilnahme beantworten', 'Respond to Event'],
+    cancelled: ['Veranstaltung abgesagt', 'Event cancelled'],
     yes: ['Zusage', 'Attending'], no: ['Absage', 'Not Attending'], maybe: ['Vielleicht', 'Maybe'], late: ['Verspätet', 'Late'],
     waitlist: ['Warteliste', 'Waitlist'], unanswered: ['Unbeantwortet', 'Unanswered'], response: ['Antwort', 'Response'],
     responseReason: ['Kommentar', 'Comment'], absenceReason: ['Absagegrund', 'Absence Reason'],
@@ -30,6 +32,8 @@ const labels = {
 }
 const localizedLabels = {
     fr: {
+        cancelled: 'Événement annulé',
+        services: 'Permanences', substitute: 'Remplacement', reserve: 'Réserve',
         title: 'Calendrier familial', planning: 'Saison et compétition', month: 'Mois', person: 'Personne', all: 'Tous', self: 'Mon rendez-vous',
         private: 'Rendez-vous privés', events: 'Événements du club et de l’équipe', new: 'Rendez-vous privé', name: 'Titre', start: 'Début', end: 'Fin', location: 'Lieu',
         save: 'Enregistrer', cancel: 'Annuler', edit: 'Modifier', remove: 'Supprimer', confirmDelete: 'Supprimer le rendez-vous privé ?', reload: 'Recharger',
@@ -38,6 +42,8 @@ const localizedLabels = {
         requirements: 'Conditions de participation acceptées', consent: 'Consentement à la participation', group: 'Groupe du camp', privacy: 'Avis de confidentialité accepté', travel: 'Consentement au voyage', emergency: 'Contact d’urgence', contactName: 'Nom du contact', phone: 'Téléphone', relationship: 'Relation', dietary: 'Informations alimentaires', readOnly: 'Réponses fermées', club: 'Club',
     },
     ar: {
+        cancelled: 'أُلغيت الفعالية',
+        services: 'مناوبات التطوع', substitute: 'بديل', reserve: 'احتياطي',
         title: 'تقويم العائلة', planning: 'الموسم والمنافسات', month: 'الشهر', person: 'الشخص', all: 'الكل', self: 'موعدي',
         private: 'المواعيد الخاصة', events: 'فعاليات النادي والفريق', new: 'موعد خاص', name: 'العنوان', start: 'البداية', end: 'النهاية', location: 'المكان',
         save: 'حفظ', cancel: 'إلغاء', edit: 'تعديل', remove: 'حذف', confirmDelete: 'حذف الموعد الخاص؟', reload: 'إعادة التحميل', previous: 'الشهر السابق', next: 'الشهر التالي', empty: 'لا توجد مواعيد هذا الشهر', loading: 'جارٍ التحميل', saved: 'تم الحفظ', respond: 'الرد على الفعالية',
@@ -47,10 +53,15 @@ const localizedLabels = {
 }
 const l = (key) => localizedLabels[locale.value]?.[key] || labels[key]?.[locale.value === 'de' ? 0 : 1] || key
 const now = new Date()
-const month = ref(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
+const shiftQuery = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
+const shiftMonth = shiftQuery.get('shift_month')
+const month = ref(/^\d{4}-(0[1-9]|1[0-2])$/.test(shiftMonth) ? shiftMonth : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
 const emptyCalendar = () => ({ self: null, children: [], events: [], entries: [] })
 const calendar = ref(emptyCalendar()), loading = ref(false), busy = ref(false), error = ref(''), success = ref('')
 const person = ref('all'), entryForm = ref(null), responseForm = ref(null)
+const services = computed(() => (calendar.value.services || [])
+    .filter(row => person.value === 'all' || row.person_id === Number(person.value))
+    .sort((a, b) => Number(b.id === Number(shiftQuery.get('shift_id'))) - Number(a.id === Number(shiftQuery.get('shift_id')))))
 let requestId = 0
 const api = async (method, url, data) => (await window.axios({ method, url, data, headers: { Accept: 'application/json' } })).data.data
 const childKey = (child) => `${child.id}:${child.club_id}`
@@ -137,12 +148,19 @@ const saveResponse = () => {
 const date = (value) => value ? new Date(value).toLocaleString(locale.value) : '-'
 const day = (value) => new Date(`${value}T12:00`).toLocaleDateString(locale.value, { weekday: 'long', day: 'numeric', month: 'long' })
 watch(month, () => { success.value = ''; load() })
-onMounted(load)
+const restoreShifts = event => {
+    if (event.persisted && (shiftQuery.has('shift_id') || calendar.value.services?.length)) load()
+}
+onMounted(() => {
+    window.addEventListener('pageshow', restoreShifts)
+    load()
+})
+onUnmounted(() => window.removeEventListener('pageshow', restoreShifts))
 </script>
 
 <template>
     <Head :title="l('title')" />
-    <main class="mx-auto max-w-6xl space-y-5 p-4 text-primary md:p-6" :aria-busy="loading || busy">
+    <div class="mx-auto max-w-6xl space-y-5 p-4 text-primary md:p-6" :aria-busy="loading || busy">
         <header class="flex flex-wrap items-center justify-between gap-3"><h1 class="text-2xl font-bold">{{ l('title') }}</h1><Link :href="route('auth.planning.index')" class="text-link">{{ l('planning') }}</Link></header>
         <div class="flex flex-wrap items-center gap-3 border-b border-border pb-4">
             <button type="button" :disabled="busy || loading" :title="l('previous')" :aria-label="l('previous')" @click="moveMonth(-1)"><i class="las la-angle-left text-xl" /></button>
@@ -170,6 +188,17 @@ onMounted(load)
             </fieldset>
             <div class="flex gap-3"><button :disabled="busy" class="rounded bg-buttonPrimary px-4 py-2 text-buttonTextPrimary"><i class="las la-save" /> {{ l('save') }}</button><button type="button" :disabled="busy" @click="responseForm = null">{{ l('cancel') }}</button></div>
         </form>
+        <section v-if="services.length" class="surface-card space-y-3 p-4">
+            <h2 class="font-bold">{{ l('services') }}</h2>
+            <article v-for="row in services" :key="row.id" class="break-words border-t border-border pt-3">
+                <a v-if="row.person_id === calendar.self.id" class="font-semibold underline"
+                   :href="route('auth.club-staff-scheduling.index', { club_id: row.club_id, shift_id: row.id, shift_month: month })">{{ row.title }}</a>
+                <strong v-else>{{ row.title }}</strong>
+                <p>{{ row.person_name }} · {{ row.club_name }}<span v-if="row.is_substitute"> · {{ l('substitute') }}</span><span v-if="row.slot_type === 'reserve'"> · {{ l('reserve') }}</span></p>
+                <p>{{ date(row.starts_at) }} – {{ date(row.ends_at) }}</p>
+                <p v-if="row.location">{{ row.location }}</p>
+            </article>
+        </section>
         <div v-if="calendar.self" class="grid min-w-0 gap-6 lg:grid-cols-2">
             <section class="min-w-0 space-y-3"><h2 class="text-lg font-bold">{{ l('private') }}</h2>
                 <article v-for="entry in privateEntries" :key="entry.id" class="flex min-w-0 items-start justify-between gap-3 border-b border-border py-3">
@@ -180,11 +209,11 @@ onMounted(load)
             <section class="min-w-0 space-y-3"><h2 class="text-lg font-bold">{{ l('events') }}</h2>
                 <div v-for="[dateKey, events] in eventDays" :key="dateKey" class="space-y-2"><h3 class="border-b border-border py-2 text-sm font-semibold">{{ day(dateKey) }}</h3>
                     <article v-for="event in events" :key="`${event.id}:${event.person_id}`" class="min-w-0 space-y-2 border-b border-border py-3">
-                        <h4 class="break-words font-semibold">{{ event.title }}</h4><p class="text-sm text-secondary">{{ event.person_name }} · {{ l(event.response_status || 'unanswered') }}</p><p class="text-sm">{{ date(event.starts_at) }} - {{ date(event.ends_at) }}</p><p v-if="event.location" class="break-words text-sm text-secondary">{{ event.location }}</p>
-                        <button v-if="event.can_respond" type="button" :disabled="busy || loading" class="text-sm text-link" @click="editResponse(event)"><i class="las la-calendar-check" /> {{ l('respond') }}</button><p v-else class="text-sm text-secondary">{{ l('readOnly') }} · {{ event.status }}</p>
+                        <h4 class="break-words font-semibold">{{ event.title }}</h4><p class="text-sm text-secondary">{{ event.person_name }} · {{ l(event.status === 'cancelled' ? 'cancelled' : event.response_status || 'unanswered') }}</p><p class="text-sm">{{ date(event.starts_at) }}<template v-if="event.ends_at"> – {{ date(event.ends_at) }}</template></p><p v-if="event.location" class="break-words text-sm text-secondary">{{ event.location }}</p>
+                        <button v-if="event.status !== 'cancelled' && event.can_respond" type="button" :disabled="busy || loading" class="text-sm text-link" @click="editResponse(event)"><i class="las la-calendar-check" /> {{ l('respond') }}</button><p v-else-if="event.status !== 'cancelled'" class="text-sm text-secondary">{{ l('readOnly') }} · {{ event.status }}</p>
                     </article>
                 </div><p v-if="!eventDays.length" class="text-sm text-secondary">{{ l('empty') }}</p>
             </section>
         </div>
-    </main>
+    </div>
 </template>

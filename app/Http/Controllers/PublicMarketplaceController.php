@@ -18,6 +18,7 @@ use App\Services\CommerceCatalogService;
 use App\Services\MarketplacePricingService;
 use App\Support\CommerceOrderNotifier;
 use App\Support\EuVatId;
+use App\Support\MarketplaceProviderSummary;
 use App\Support\UploadStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -918,7 +919,7 @@ class PublicMarketplaceController extends Controller
     {
         $club = $product->club;
         $user = $product->user;
-        $profile = $this->providerProfileModel($club, $user);
+        $profile = MarketplaceProviderSummary::profileFor($club, $user);
         $name = $profile?->publicName() ?: ($club?->name ?: ($user?->name ?: 'Airmius Anbieter'));
         $location = $profile?->publicAddressSummary() ?: trim(implode(', ', array_filter([
             $club?->city ?: $user?->city,
@@ -947,9 +948,9 @@ class PublicMarketplaceController extends Controller
 
     private function providerProfileFromModel(Club|User $provider, string $type): array
     {
-        $profile = $type === 'club'
-            ? MarketplaceProviderProfile::query()->where('club_id', $provider->id)->with('locations')->first()
-            : MarketplaceProviderProfile::query()->where('user_id', $provider->id)->with('locations')->first();
+        $profile = $provider instanceof Club
+            ? MarketplaceProviderSummary::profileFor($provider, null)
+            : MarketplaceProviderSummary::profileFor(null, $provider);
         $name = $profile?->publicName() ?: ($provider->name ?: 'Airmius Anbieter');
         $location = $profile?->publicAddressSummary() ?: trim(implode(', ', array_filter([
             $provider->city,
@@ -973,15 +974,6 @@ class PublicMarketplaceController extends Controller
             'has_pickup' => collect($locations)->contains(fn (array $location) => (bool) $location['pickup_enabled']),
             'url' => route('guest.marketplace.providers.show', ['type' => $type, 'id' => $provider->id]),
         ];
-    }
-
-    private function providerProfileModel(?Club $club, ?User $user): ?MarketplaceProviderProfile
-    {
-        return MarketplaceProviderProfile::query()
-            ->with('locations')
-            ->when($club, fn ($query) => $query->where('club_id', $club->id))
-            ->when(! $club && $user, fn ($query) => $query->where('user_id', $user->id))
-            ->first();
     }
 
     private function publicProviderLocations(MarketplaceProviderProfile $profile): array

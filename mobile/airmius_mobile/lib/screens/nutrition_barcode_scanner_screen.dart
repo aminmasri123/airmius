@@ -62,9 +62,20 @@ class _NutritionBarcodeScannerScreenState
           controller: _controller,
           onDetect: _onDetect,
           errorBuilder: (_, _) => Center(
-            child: Text(
-              t('nutrition.barcodeScanCameraFailed'),
-              style: const TextStyle(color: Colors.white),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  t('nutrition.barcodeScanCameraFailed'),
+                  style: const TextStyle(color: Colors.white),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.keyboard_outlined),
+                  label: Text(t('nutrition.barcodeNumber')),
+                ),
+              ],
             ),
           ),
         ),
@@ -87,12 +98,17 @@ class _NutritionBarcodeScannerScreenState
           left: 20,
           right: 20,
           bottom: 28,
-          child: Text(
-            _error ?? t('nutrition.barcodeScanHint'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
+          child: ValueListenableBuilder(
+            valueListenable: _controller,
+            builder: (_, state, _) => Text(
+              state.error != null
+                  ? t('nutrition.barcodeHint')
+                  : _error ?? t('nutrition.barcodeScanHint'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),

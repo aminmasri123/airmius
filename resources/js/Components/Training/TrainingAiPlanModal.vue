@@ -47,6 +47,7 @@ const emit = defineEmits(['update:aiPlanStep', 'update:aiSafetyAccepted'])
 const { locale } = useI18n()
 const safetyCopy = {
     de: {
+        advanced: 'Leistungsorientiert',
         gate: 'Sicherheitsprüfung',
         title: 'KI-Vorschlag bewusst freigeben',
         description: 'Airmius hat den Plan geprüft. Speichere ihn erst, wenn Ziel, Umfang, Warnungen und Einheiten für dich passen.',
@@ -64,6 +65,7 @@ const safetyCopy = {
         block_high_risk_requires_draft: 'Hohes Risiko oder kritische Prüfung: Der Plan darf nicht veröffentlicht werden.',
     },
     en: {
+        advanced: 'Advanced',
         gate: 'Safety check',
         title: 'Approve the AI proposal consciously',
         description: 'Airmius has checked the plan. Save it only after the goal, volume, warnings and sessions are right for you.',
@@ -81,6 +83,7 @@ const safetyCopy = {
         block_high_risk_requires_draft: 'High risk or a critical check prevents publishing this plan.',
     },
     fr: {
+        advanced: 'Avancé',
         gate: 'Contrôle de sécurité',
         title: "Valider consciemment la proposition de l'IA",
         description: "Airmius a vérifié le plan. Enregistre-le seulement après avoir contrôlé l'objectif, le volume, les avertissements et les séances.",
@@ -98,6 +101,7 @@ const safetyCopy = {
         block_high_risk_requires_draft: 'Un risque élevé ou un contrôle critique empêche la publication de ce plan.',
     },
     ar: {
+        advanced: 'متقدم',
         gate: 'فحص السلامة',
         title: 'الموافقة الواعية على اقتراح الذكاء الاصطناعي',
         description: 'راجع Airmius الخطة. احفظها فقط بعد التأكد من الهدف والحجم والتحذيرات والوحدات.',
@@ -130,7 +134,7 @@ const aiSafetyAcceptedModel = computed({
 </script>
 
 <template>
-    <form class="space-y-4 p-4" @submit.prevent="aiPlanStepModel < 2 ? generateAiTrainingPlan(false) : saveAiTrainingPlan()">
+    <form class="space-y-4 p-4" @submit.prevent="aiPlanStepModel < 2 ? continueAiTrainingPlan() : saveAiTrainingPlan()">
                     <div class="grid grid-cols-3 gap-2">
                         <button
                             v-for="(step, index) in aiPlanSteps"
@@ -141,11 +145,12 @@ const aiSafetyAcceptedModel = computed({
                                 aiPlanStepModel === index ? 'border-air-blue bg-air-blue text-on-accent shadow-lg shadow-air-blue/20' : 'border-border bg-card text-primary hover:bg-muted',
                                 !canOpenAiPlanStep(index) ? 'cursor-not-allowed opacity-50' : '',
                             ]"
-                            :disabled="!canOpenAiPlanStep(index)"
+                            :aria-current="aiPlanStepModel === index ? 'step' : undefined"
+                            :disabled="!canOpenAiPlanStep(index) || aiTrainingPlanGenerating || aiTrainingPlanSaving"
                             @click="aiPlanStepModel = index"
                         >
                             <span class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide" :class="aiPlanStepModel === index ? 'text-on-accent' : 'text-secondary'">
-                                <i :class="step.icon"></i>
+                                <i aria-hidden="true" :class="step.icon"></i>
                                 Schritt {{ index + 1 }}
                             </span>
                             <span class="mt-2 block text-sm font-semibold">{{ step.label }}</span>
@@ -153,11 +158,11 @@ const aiSafetyAcceptedModel = computed({
                         </button>
                     </div>
 
-                    <div v-if="aiTrainingPlanError || aiTrainingPlanMessage" class="rounded-xl border px-4 py-3 text-sm font-semibold" :class="aiTrainingPlanError ? 'border-danger/40 bg-danger/10 text-readable-red' : 'border-success/40 bg-success/10 text-readable-emerald'">
+                    <div v-if="aiTrainingPlanError || aiTrainingPlanMessage" :role="aiTrainingPlanError ? 'alert' : undefined" class="rounded-xl border px-4 py-3 text-sm font-semibold" :class="aiTrainingPlanError ? 'border-danger/40 bg-danger/10 text-readable-red' : 'border-success/40 bg-success/10 text-readable-emerald'">
                         {{ aiTrainingPlanError || aiTrainingPlanMessage }}
                     </div>
 
-                    <div v-if="aiProfileMissingFields.length" class="rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm">
+                    <div v-if="aiProfileMissingFields.length" role="alert" class="rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm">
                         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                             <div class="min-w-0">
                                 <p class="text-xs font-semibold uppercase tracking-wide text-readable-amber">Sportprofil ergänzen</p>
@@ -193,7 +198,7 @@ const aiSafetyAcceptedModel = computed({
                         </div>
                     </div>
 
-                    <section v-if="aiPlanStepModel === 0" class="rounded-2xl border border-border bg-card p-4">
+                    <fieldset style="min-width: 0" :disabled="aiTrainingPlanGenerating || aiTrainingPlanSaving" v-if="aiPlanStepModel === 0" class="rounded-2xl border border-border bg-card p-4">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">KI-Planung</p>
@@ -227,13 +232,14 @@ const aiSafetyAcceptedModel = computed({
                                     <button
                                         v-for="sport in aiPlanSportChoices"
                                         :key="sport.key"
+                                        :aria-pressed="aiPlanForm.sport_type === sport.key"
                                         type="button"
                                         class="rounded-xl border px-3 py-3 text-left text-sm font-semibold transition"
                                         :class="aiPlanForm.sport_type === sport.key ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-inputBg text-primary hover:bg-muted'"
                                         @click="selectAiPlanSportType(sport.key)"
                                     >
                                         <span :class="['mb-2 block h-1.5 w-8 rounded-full', sport.accent]"></span>
-                                        <i :class="sport.icon" class="mr-2"></i>{{ sport.label }}
+                                        <i aria-hidden="true" :class="sport.icon" class="mr-2"></i>{{ sport.label }}
                                     </button>
                                 </div>
                                 <div class="mt-3 rounded-xl border border-air-blue/30 bg-air-blue/10 px-3 py-2 text-xs font-semibold text-primary">
@@ -241,9 +247,9 @@ const aiSafetyAcceptedModel = computed({
                                 </div>
                             </div>
                         </div>
-                    </section>
+                    </fieldset>
 
-                    <section v-if="aiPlanStepModel === 1" class="rounded-2xl border border-border bg-card p-4">
+                    <fieldset style="min-width: 0" :disabled="aiTrainingPlanGenerating || aiTrainingPlanSaving" v-if="aiPlanStepModel === 1" class="rounded-2xl border border-border bg-card p-4">
                         <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Rahmen</p>
                         <h3 class="mt-1 text-lg font-semibold text-primary">Damit der Plan wirklich passt</h3>
 
@@ -252,7 +258,7 @@ const aiSafetyAcceptedModel = computed({
                                 <select v-model="aiPlanForm.level" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary">
                                     <option value="beginner">Einsteiger</option>
                                     <option value="intermediate">Fortgeschritten</option>
-                                    <option value="advanced">Advanced</option>
+                                    <option value="advanced">{{ sc('advanced') }}</option>
                                     <option value="elite">Leistung</option>
                                 </select>
                             </label>
@@ -271,10 +277,12 @@ const aiSafetyAcceptedModel = computed({
                                     <button
                                         v-for="preset in aiPlanDurationPresets"
                                         :key="preset.weeks"
+                                        :aria-pressed="Number(aiPlanForm.weeks) === preset.weeks"
+                                        :disabled="preset.weeks > aiPlanMaxWeeks"
                                         type="button"
                                         class="rounded-xl border px-3 py-3 text-left transition"
                                         :class="[
-                                            Number(aiPlanForm.weeks) === Math.min(preset.weeks, aiPlanMaxWeeks) ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-inputBg text-primary hover:bg-muted',
+                                            Number(aiPlanForm.weeks) === preset.weeks ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-inputBg text-primary hover:bg-muted',
                                             preset.weeks > aiPlanMaxWeeks ? 'opacity-50' : '',
                                         ]"
                                         @click="setAiPlanDurationPreset(preset.weeks)"
@@ -313,7 +321,7 @@ const aiSafetyAcceptedModel = computed({
                                 <textarea v-model="aiPlanForm.revision_instruction" rows="3" class="mt-2 w-full rounded-xl border border-air-blue/40 bg-air-blue/10 px-3 py-3 text-primary" placeholder="z. B. weniger Umfang, mehr Kraft, Dienstag frei lassen, Intervalle kürzer machen" />
                             </label>
                         </div>
-                    </section>
+                    </fieldset>
 
                     <section v-if="aiPlanStepModel === 2" class="space-y-4">
                         <div v-if="aiTrainingPlanPreview" class="rounded-2xl border border-air-blue/30 bg-air-blue/10 p-4">
@@ -322,6 +330,9 @@ const aiSafetyAcceptedModel = computed({
                                     <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">Vorschlag prüfen</p>
                                     <h3 class="mt-1 text-xl font-semibold text-primary">{{ aiTrainingPlanPreview.title }}</h3>
                                     <p class="mt-2 max-w-3xl text-sm text-secondary">{{ aiTrainingPlanPreview.summary }}</p>
+                                    <p v-if="aiPlanForm.starts_on" class="mt-1 text-sm text-secondary">
+                                        {{ $t('Start') }} · <time :datetime="aiPlanForm.starts_on">{{ new Date(aiPlanForm.starts_on + 'T12:00:00').toLocaleDateString(locale.replace('_', '-')) }}</time>
+                                    </p>
                                 </div>
                                 <span class="rounded-full border border-air-blue/40 px-3 py-1 text-xs font-semibold text-readable-accent">
                                     {{ aiTrainingPlanPreview.items?.length || 0 }} Einheiten
@@ -431,7 +442,7 @@ const aiSafetyAcceptedModel = computed({
                                     <p class="text-xs font-semibold uppercase tracking-wide text-secondary">Trainingseinheiten</p>
                                     <h4 class="text-lg font-semibold text-primary">Nach dem Speichern normal bearbeitbar</h4>
                                 </div>
-                                <button type="button" class="rounded-xl border border-air-blue/40 px-3 py-2 text-sm font-semibold text-readable-accent hover:bg-air-blue/10" :disabled="aiTrainingPlanGenerating" @click="generateAiTrainingPlan(true)">
+                                <button type="button" class="rounded-xl border border-air-blue/40 px-3 py-2 text-sm font-semibold text-readable-accent hover:bg-air-blue/10" :disabled="aiTrainingPlanGenerating || aiTrainingPlanSaving" @click="generateAiTrainingPlan(true)">
                                     KI überarbeiten
                                 </button>
                             </div>
@@ -461,14 +472,14 @@ const aiSafetyAcceptedModel = computed({
                         </div>
                     </section>
 
-                    <div class="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 border-t border-border bg-bg/95 p-4 backdrop-blur">
+                    <div class="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-bg/95 p-4 backdrop-blur">
                         <button type="button" class="rounded-xl border border-border px-4 py-3 text-sm font-semibold text-primary disabled:opacity-40" :disabled="aiPlanStepModel === 0 || aiTrainingPlanGenerating || aiTrainingPlanSaving" @click="aiPlanStepModel = Math.max(0, aiPlanStepModel - 1)">
                             {{ sc('back') }}
                         </button>
                         <button v-if="aiPlanStepModel < 2" type="button" class="rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="aiTrainingPlanGenerating || !aiPlanForm.goal?.trim() || (aiPlanStepModel === 1 && aiPlanCannotGenerate)" @click="continueAiTrainingPlan">
                             {{ aiPlanStepModel === 0 ? sc('next') : aiTrainingPlanGenerating ? sc('working') : sc('generate') }}
                         </button>
-                        <button v-else type="button" class="rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="aiTrainingPlanSaving || !aiTrainingPlanPreview || !aiSafetyCanSave" @click="saveAiTrainingPlan">
+                        <button v-else type="button" class="rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="aiTrainingPlanGenerating || aiTrainingPlanSaving || !aiTrainingPlanPreview || !aiSafetyCanSave" @click="saveAiTrainingPlan">
                             {{ aiTrainingPlanSaving ? sc('saving') : sc('confirm') }}
                         </button>
                     </div>

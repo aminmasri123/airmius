@@ -16,6 +16,23 @@ class GuardianMultiRelationshipPrivacyRegressionTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_a_primary_guardian_account_cannot_authorize_an_unrelated_email(): void
+    {
+        $club = Club::factory()->create(['owner_id' => User::factory()]);
+        $guardian = User::factory()->create(['birth_date' => today()->subYears(36)]);
+        $child = User::factory()->create(['birth_date' => today()->subYears(12), 'guardian_email' => $guardian->email]);
+        $club->users()->attach($child->id, ['role' => 'player']);
+        $club->users()->attach($guardian->id, ['role' => 'member']);
+        $service = app(GuardianChildRelationshipService::class);
+        try {
+            $service->invite($club, $child, $guardian, 'unrelated@example.test', primary: true);
+            $this->fail('A different email must not receive the account holder’s access.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('guardian_email', $exception->errors());
+        }
+        $this->assertSame($guardian->email, $child->fresh()->guardian_email);
+    }
+
     public function test_privacy_export_contains_multiple_guardian_relationships(): void
     {
         $owner = User::factory()->create();
@@ -177,5 +194,27 @@ class GuardianMultiRelationshipPrivacyRegressionTest extends TestCase
         $this->assertTrue($accepted->is_primary);
         $this->assertSame(GuardianChildRelationship::STATUS_REVOKED, $revoked->status);
         $this->assertFalse($revoked->is_primary);
+        $this->assertNull($child->fresh()->guardian_user_id);
+        $this->assertNull($child->fresh()->guardian_email);
+    }
+
+    public function test_revoking_one_club_preserves_another_active_primary_until_its_own_revocation(): void
+    {
+        $guardian = User::factory()->create(['birth_date' => today()->subYears(36)]);
+        $child = User::factory()->create(['birth_date' => today()->subYears(12), 'guardian_consent_at' => now()]);
+        $service = app(GuardianChildRelationshipService::class);
+        $links = [];
+        foreach (Club::factory()->count(2)->create(['owner_id' => User::factory()]) as $club) {
+            $club->users()->attach($child->id, ['role' => 'player']);
+            $club->users()->attach($guardian->id, ['role' => 'member']);
+            $links[] = $service->invite($club, $child, $guardian, primary: true);
+        }
+        $service->revoke($links[0]);
+        $this->assertSame($guardian->id, $child->fresh()->guardian_user_id);
+        $this->assertSame($guardian->email, $child->fresh()->guardian_email);
+        $service->revoke($links[1]);
+        $this->assertNull($child->fresh()->guardian_user_id);
+        $this->assertNull($child->fresh()->guardian_email);
+        $this->assertNotNull($child->fresh()->guardian_consent_at);
     }
 }

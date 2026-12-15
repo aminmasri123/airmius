@@ -54,8 +54,8 @@ class ClubPermissionDelegationController extends Controller
             throw ValidationException::withMessages(['permissions' => __('validation.delegation_permission')]);
         }
 
-        $startsAt = isset($data['starts_at']) ? CarbonImmutable::parse($data['starts_at']) : CarbonImmutable::now();
-        $endsAt = CarbonImmutable::parse($data['ends_at']);
+        $startsAt = isset($data['starts_at']) ? CarbonImmutable::parse($data['starts_at'])->utc() : CarbonImmutable::now();
+        $endsAt = CarbonImmutable::parse($data['ends_at'])->utc();
         if ($startsAt->lt(now()->subMinute()) || $endsAt->lte($startsAt) || $endsAt->gt($startsAt->addDays(self::MAX_DAYS))) {
             throw ValidationException::withMessages(['ends_at' => __('validation.delegation_period')]);
         }

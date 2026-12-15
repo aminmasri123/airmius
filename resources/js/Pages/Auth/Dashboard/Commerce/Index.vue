@@ -1,5 +1,9 @@
 <script setup>
 import CommerceWebsiteRequestsPanel from '@/Components/Commerce/CommerceWebsiteRequestsPanel.vue'
+import MarketplaceReturnFields from '@/Components/Commerce/MarketplaceReturnFields.vue'
+import CommercePayoutsPanel from '@/Components/Commerce/CommercePayoutsPanel.vue'
+import checkoutCopy from '@/Components/Commerce/marketplaceCheckoutCopy.json'
+import OrderShipments from '@/Components/Commerce/OrderShipments.vue'
 import MarketplaceTaxonomyFields from '@/Components/Commerce/MarketplaceTaxonomyFields.vue'
 import AppLayout from "@/Components/Auth/Layouts/AppLayout.vue"
 import AppButton from "@/Components/UI/AppButton.vue"
@@ -9,9 +13,9 @@ import TeamBulkOrders from "@/Components/Commerce/TeamBulkOrders.vue"
 import { useCommerceWorkspace } from "@/composables/useCommerceWorkspace"
 import commerceCampaignCopy from "./commerceCampaignCopy.json"
 import commerceCriticalCheckoutCopy from "./commerceCriticalCheckoutCopy.json"
-import { Head, Link } from "@inertiajs/vue3"
+import { Head, Link, router } from "@inertiajs/vue3"
 import { useI18n } from "vue-i18n"
-import { computed, ref } from "vue"
+import { computed, nextTick, ref } from "vue"
 
 defineOptions({ layout: AppLayout })
 
@@ -24,6 +28,7 @@ const props = defineProps({
     orders: { type: Array, default: () => [] },
     purchaseHistory: { type: Array, default: () => [] },
     myProducts: { type: Array, default: () => [] },
+    myProductsMeta: { type: Object, default: () => ({}) },
     sellerApplication: { type: Object, default: null },
     sellerCanSell: { type: Boolean, default: false },
     myCampaigns: { type: Array, default: () => [] },
@@ -44,7 +49,9 @@ const props = defineProps({
     marketplaceCategoryCommissions: { type: Array, default: () => [] },
 })
 
-const { t, locale } = useI18n()
+const { t, te, locale, messages } = useI18n({ useScope: 'global' })
+const returnLabels = computed(() => checkoutCopy[locale.value.split('-')[0]] || checkoutCopy.de)
+const tAuto = (source) => messages.value?.[locale.value]?.auto?.[source] || (te(source) ? t(source) : source)
 const campaignImageSource = ref('link')
 const campaignFormatHelpOpen = ref(false)
 const editCampaignImageSource = ref('link')
@@ -179,6 +186,7 @@ const {
     orderCanReportIssue,
     orderCanReturn,
     formatPercent,
+    reviewCart,
     cartItems,
     cartItemCount,
     selectedAddonActor,
@@ -284,6 +292,36 @@ const {
     openPurchaseDetails,
     cancelOrder,
 } = useCommerceWorkspace(props)
+const resetProductImport = () => {
+    productImportForm.reset('import_file')
+    productImportForm.clearErrors()
+}
+const productHeading = ref(null)
+const changingProductPage = ref(false)
+const productLabels = computed(() => ({
+    de: { title: 'Eigene Angebote', previous: 'Zurück', next: 'Weiter' },
+    en: { title: 'My listings', previous: 'Previous', next: 'Next' },
+    fr: { title: 'Mes offres', previous: 'Précédent', next: 'Suivant' },
+    ar: { title: 'عروضي', previous: 'السابق', next: 'التالي' },
+})[locale.value.split('-')[0]] || { title: 'My listings', previous: 'Previous', next: 'Next' })
+const changeProductPage = (number) => {
+    if (changingProductPage.value || productImportForm.processing) return
+    changingProductPage.value = true
+    router.get(route('auth.commerce.index'), {
+        ...Object.fromEntries(new URLSearchParams(page.url.split('?')[1] || '')),
+        tab: 'create',
+        products_page: number,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+        only: ['myProducts', 'myProductsMeta'],
+        onSuccess: () => nextTick(() => {
+            productHeading.value?.focus({ preventScroll: true })
+            productHeading.value?.scrollIntoView({ block: 'center' })
+        }),
+        onFinish: () => { changingProductPage.value = false },
+    })
+}
 const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || '').split('?')[1] || '').get('workspace') === 'club')
 </script>
 
@@ -344,7 +382,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         </span>
                         <button
                             class="rounded-lg bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50"
-                            :disabled="!cartItems.length"
+                            :disabled="!cartItems.length || cartItems.some(item => item.available === false)"
                             @click="openCartCheckout"
                         >
                             {{ tx('commerce.ui.checkout', 'Zur Kasse') }}
@@ -354,6 +392,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
             </div>
             <div class="divide-y divide-border">
                 <div v-for="item in cartItems" :key="item.id" class="grid gap-4 p-5 md:grid-cols-[5rem_minmax(0,1fr)_8rem_auto] md:items-center">
+                    <template v-if="item.available !== false">
                     <Link :href="item.product?.show_url || route('auth.commerce.products.show', item.product?.id)" class="block overflow-hidden rounded-lg border border-border bg-inputBg">
                         <img v-if="item.product?.image_url" :src="item.product.image_url" :alt="item.product.title" width="160" height="160" loading="lazy" decoding="async" class="aspect-square h-full w-full object-cover">
                         <div v-else class="flex aspect-square items-center justify-center">
@@ -369,28 +408,30 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             {{ item.product?.title }}
                         </Link>
                         <p class="mt-1 line-clamp-2 text-sm text-secondary">{{ item.product?.description }}</p>
-                        <p class="mt-2 text-xs font-semibold text-readable-emerald">{{ tx('commerce.ui.available', 'Verfügbar: {count} Stück', { count: item.product?.stock_quantity }) }}</p>
+                        <p v-if="item.product?.stock_quantity != null" class="mt-2 text-xs font-semibold text-readable-emerald">{{ tx('commerce.ui.available', 'Verfügbar: {count} Stück', { count: item.product?.stock_quantity }) }}</p>
                     </div>
                     <input
                         :value="item.quantity"
                         type="number"
                         min="1"
-                        :max="item.product?.stock_quantity || 1"
+                        :max="item.product?.stock_quantity ?? undefined"
                         class="rounded-lg border-border bg-inputBg text-sm font-semibold text-primary"
                         @change="updateCartItem(item, Number($event.target.value || 1))"
                     >
+                    </template>
+                    <p v-else role="alert" class="md:col-span-3">{{ item.product?.title }} × {{ item.quantity }} · {{ t('recruiting_pipeline.not_available') }}</p>
                     <div class="flex items-center justify-between gap-3 md:block md:text-right">
-                        <p class="text-lg font-bold text-primary">{{ formatMoney(item.line_total_cents, item.product?.currency || cart.summary?.currency || 'EUR') }}</p>
+                        <p v-if="item.available !== false" class="text-lg font-bold text-primary">{{ formatMoney(item.line_total_cents, item.product?.currency || reviewCart.summary?.currency || 'EUR') }}</p>
                         <button class="mt-0 rounded-lg border border-error/40 px-3 py-2 text-xs font-semibold text-readable-red hover:bg-error/10 md:mt-3" @click="removeCartItem(item)">
                             {{ tx('commerce.ui.remove', 'Entfernen') }}
                         </button>
                     </div>
                 </div>
                 <div v-if="cartItems.length" class="grid gap-3 bg-bg p-5 text-sm text-secondary sm:grid-cols-4">
-                    <p class="rounded-lg border border-border bg-card p-3">{{ tx('commerce.ui.subtotal', 'Warenwert') }}<br><span class="font-semibold text-primary">{{ formatMoney(cart.summary?.item_gross_cents, cart.summary?.currency) }}</span></p>
-                    <p class="rounded-lg border border-border bg-card p-3">{{ tx('commerce.ui.shipping', 'Versand') }}<br><span class="font-semibold text-primary">{{ formatMoney(cart.summary?.shipping_cents, cart.summary?.currency) }}</span></p>
-                    <p class="rounded-lg border border-border bg-card p-3">{{ tx('commerce.ui.tax', 'Steuer') }}<br><span class="font-semibold text-primary">{{ formatMoney(cart.summary?.tax_cents, cart.summary?.currency) }}</span></p>
-                    <p class="rounded-lg border border-border bg-card p-3">{{ tx('commerce.ui.total', 'Gesamt') }}<br><span class="text-lg font-bold text-primary">{{ formatMoney(cart.summary?.amount_cents, cart.summary?.currency) }}</span></p>
+                    <p class="rounded-lg border border-border bg-card p-3">{{ tx('commerce.ui.subtotal', 'Warenwert') }}<br><span class="font-semibold text-primary">{{ formatMoney(reviewCart.summary?.item_gross_cents, reviewCart.summary?.currency) }}</span></p>
+                    <p class="rounded-lg border border-border bg-card p-3">{{ tx('commerce.ui.shipping', 'Versand') }}<br><span class="font-semibold text-primary">{{ formatMoney(reviewCart.summary?.shipping_cents, reviewCart.summary?.currency) }}</span></p>
+                    <p class="rounded-lg border border-border bg-card p-3">{{ tx('commerce.ui.tax', 'Steuer') }}<br><span class="font-semibold text-primary">{{ formatMoney(reviewCart.summary?.tax_cents, reviewCart.summary?.currency) }}</span></p>
+                    <p class="rounded-lg border border-border bg-card p-3">{{ tx('commerce.ui.total', 'Gesamt') }}<br><span class="text-lg font-bold text-primary">{{ formatMoney(reviewCart.summary?.amount_cents, reviewCart.summary?.currency) }}</span></p>
                 </div>
                 <div v-else class="grid gap-4 p-8 text-center">
                     <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-border bg-bg">
@@ -407,11 +448,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
             </div>
         </section>
 
-        <TeamBulkOrders
-            v-if="activeTab === 'bulk_orders'"
-            :clubs="clubs"
-            :products="products"
-        />
+        <TeamBulkOrders v-if="activeTab === 'bulk_orders'" />
 
         <section v-if="activeTab === 'shop'" class="surface-card p-5">
             <div class="mb-5 flex gap-2 overflow-x-auto">
@@ -576,7 +613,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
         </section>
 
         <section v-if="activeTab === 'create'" class="grid gap-6 xl:grid-cols-2">
-            <article class="surface-card p-5">
+            <article class="surface-card min-w-0 p-5">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                         <h2 class="text-lg font-semibold text-primary">{{ tx('auto.Eigene Angebote verwalten', 'Eigene Angebote verwalten') }}</h2>
@@ -586,7 +623,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         {{ tx('auto.Produkt erstellen', 'Produkt erstellen') }}
                     </button>
                 </div>
-                <div v-if="sellerCanSell" class="mt-5 grid gap-3 rounded-lg border border-border bg-bg p-4">
+                <div v-if="sellerCanSell" class="mt-5 grid grid-cols-1 gap-3 rounded-lg border border-border bg-bg p-4">
                     <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                         <div>
                             <p class="text-xs font-semibold uppercase text-readable-accent">{{ tx('auto.Excel-Import', 'Excel-Import') }}</p>
@@ -600,18 +637,33 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             {{ tx('auto.Vorlage herunterladen', 'Vorlage herunterladen') }}
                         </a>
                     </div>
-                    <form class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" @submit.prevent="importProducts">
+                    <form
+                        class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+                        @submit.prevent="importProducts"
+                        @reset="resetProductImport"
+                        @vue:before-unmount="resetProductImport"
+                    >
                         <input
                             type="file"
+                            name="import_file"
+                            :aria-label="tx('auto.Excel-Import', 'Excel-Import')"
+                            :aria-invalid="!!productImportForm.errors.import_file"
+                            :aria-describedby="productImportForm.errors.import_file ? 'product-import-error' : undefined"
+                            :disabled="productImportForm.processing"
                             accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
-                            class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary file:mr-3 file:rounded file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary"
+                            class="min-w-0 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary file:mr-3 file:rounded file:border-0 file:bg-buttonPrimary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-buttonTextPrimary"
                             @change="setProductImportFile"
                         >
-                        <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" :disabled="productImportForm.processing || !productImportForm.import_file">
-                            {{ tx('auto.Importieren', 'Importieren') }}
-                        </button>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="submit" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" :disabled="productImportForm.processing || !productImportForm.import_file">
+                                {{ tx('auto.Importieren', 'Importieren') }}
+                            </button>
+                            <button v-if="productImportForm.import_file || productImportForm.errors.import_file" type="reset" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" :disabled="productImportForm.processing">
+                                {{ tx('marketplace.bulk.cancel', 'Abbrechen') }}
+                            </button>
+                        </div>
                     </form>
-                    <p v-if="productImportForm.errors.import_file" class="text-sm text-readable-red">{{ productImportForm.errors.import_file }}</p>
+                    <p v-if="productImportForm.errors.import_file" id="product-import-error" role="alert" class="text-sm text-readable-red">{{ productImportForm.errors.import_file }}</p>
                 </div>
                 <div v-if="!sellerCanSell" class="mt-5 rounded-lg border border-border bg-bg p-4">
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -910,7 +962,26 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                         </div>
                     </form>
                 </div>
-                <p class="mt-4 text-sm text-secondary">{{ myProducts.length }} eigene Angebote</p>
+                <h3 ref="productHeading" tabindex="-1" class="mt-4 font-semibold text-primary">
+                    {{ productLabels.title }} ({{ myProductsMeta.total ?? myProducts.length }})
+                </h3>
+                <nav v-if="myProductsMeta.last_page > 1" :aria-label="productLabels.title" class="mt-3 flex flex-wrap items-center gap-2 text-sm text-primary">
+                    <button
+                        type="button" class="rounded-lg border border-border px-3 py-2 disabled:opacity-50"
+                        :disabled="changingProductPage || productImportForm.processing || myProductsMeta.current_page <= 1"
+                        @click="changeProductPage(myProductsMeta.current_page - 1)"
+                    >
+                        {{ productLabels.previous }}
+                    </button>
+                    <span aria-current="page" dir="ltr">{{ myProductsMeta.current_page }} / {{ myProductsMeta.last_page }}</span>
+                    <button
+                        type="button" class="rounded-lg border border-border px-3 py-2 disabled:opacity-50"
+                        :disabled="changingProductPage || productImportForm.processing || myProductsMeta.current_page >= myProductsMeta.last_page"
+                        @click="changeProductPage(myProductsMeta.current_page + 1)"
+                    >
+                        {{ productLabels.next }}
+                    </button>
+                </nav>
 
                 <div class="mt-4 space-y-3">
                     <article
@@ -1185,90 +1256,18 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
             </aside>
         </section>
 
-        <section v-if="activeTab === 'payouts'" class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <article class="surface-card p-5">
-                <h2 class="text-lg font-semibold text-primary">Auszahlungsdaten</h2>
-                <p class="mt-1 text-sm text-secondary">Hinterlege IBAN oder PayPal, damit Airmius Marketplace-Erlöse nach Prüfung auszahlen kann.</p>
-                <form class="mt-4 grid gap-3 md:grid-cols-2" @submit.prevent="storePayoutProfile">
-                    <input v-model="payoutForm.account_holder" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('commerce.ui.account_holder_placeholder')">
-                    <input v-model="payoutForm.paypal_email" type="email" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="PayPal-E-Mail">
-                    <input v-model="payoutForm.iban" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('commerce.ui.iban_placeholder')">
-                    <input v-model="payoutForm.bic" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="t('commerce.ui.bic_placeholder')">
-                    <input v-model="payoutForm.tax_number" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Steuernummer optional">
-                    <textarea v-model="payoutForm.notes" rows="2" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Hinweise für Auszahlung"></textarea>
-                    <button class="md:col-span-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">Auszahlungsdaten speichern</button>
-                </form>
-                <p v-if="payoutProfile" class="mt-3 text-sm text-secondary">Status: {{ payoutProfile.status }}</p>
-
-                <div class="mt-6 rounded-lg border border-border bg-bg p-4">
-                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                            <h3 class="font-semibold text-primary">Auszahlung anfordern</h3>
-                            <p class="mt-1 text-sm text-secondary">Auszahlbar sind nur abgeschlossene Verkäufe, die seit mindestens 14 Tagen ohne Beschwerde und ohne Rücksendung abgeschlossen sind.</p>
-                        </div>
-                        <span class="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-secondary">{{ payoutSummary.eligible_orders || 0 }} auszahlbar</span>
-                    </div>
-                    <div v-if="payoutRequestForm.errors.payout" class="mt-3 rounded-lg border border-error/40 bg-error/10 p-3 text-sm text-readable-red">
-                        {{ payoutRequestForm.errors.payout }}
-                    </div>
-                    <form class="mt-4 grid gap-3 md:grid-cols-[12rem_minmax(0,1fr)_auto]" @submit.prevent="requestPayout">
-                        <select v-model="payoutRequestForm.method" class="rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="tAuto('Auszahlungsmethode')">
-                            <option value="bank_transfer">Banküberweisung</option>
-                            <option value="paypal">{{ t('commerce.payment.paypal') }}</option>
-                        </select>
-                        <input v-model="payoutRequestForm.notes" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Hinweis optional">
-                        <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="payoutRequestForm.processing || !Number(payoutSummary.amount_cents || 0)">
-                            Auszahlung anfordern
-                        </button>
-                    </form>
-                </div>
-
-                <div class="mt-6 overflow-hidden rounded-lg border border-border">
-                    <div class="border-b border-border bg-bg px-4 py-3">
-                        <h3 class="font-semibold text-primary">Auszahlungshistorie</h3>
-                    </div>
-                    <div class="divide-y divide-border">
-                        <div v-for="payout in myPayouts" :key="payout.id" class="grid gap-2 p-4 text-sm md:grid-cols-[1fr_auto_auto] md:items-center">
-                            <div>
-                                <p class="font-semibold text-primary">{{ payout.reference || `Auszahlung #${payout.id}` }}</p>
-                                <p class="text-xs text-secondary">{{ payout.orders_count || 0 }} Bestellungen · {{ payout.method }}</p>
-                            </div>
-                            <p class="font-semibold text-primary">{{ formatMoney(payout.amount_cents, payout.currency) }}</p>
-                            <span class="justify-self-start rounded-full bg-muted px-2 py-1 text-xs font-semibold text-secondary md:justify-self-end">{{ payoutStatusLabel(payout.status) }}</span>
-                        </div>
-                        <p v-if="!myPayouts.length" class="p-4 text-sm text-secondary">Noch keine Auszahlungen angefordert.</p>
-                    </div>
-                </div>
-            </article>
-
-            <aside class="surface-card p-5">
-                <h2 class="text-lg font-semibold text-primary">Auszahlbar</h2>
-                <div class="mt-4 space-y-3">
-                    <div class="rounded-lg border border-border bg-bg p-3">
-                        <p class="text-xs uppercase text-secondary">Auszahlbare Bestellungen</p>
-                        <p class="mt-1 text-xl font-bold text-primary">{{ payoutSummary.eligible_orders || 0 }}</p>
-                        <p class="mt-1 text-xs text-secondary">{{ payoutSummary.waiting_orders || 0 }} warten noch auf 14 Tage, Zustellung oder Klärung.</p>
-                    </div>
-                    <div class="rounded-lg border border-border bg-bg p-3">
-                        <p class="text-xs uppercase text-secondary">Brutto</p>
-                        <p class="mt-1 text-xl font-bold text-primary">{{ formatMoney(payoutSummary.gross_cents, payoutSummary.currency) }}</p>
-                    </div>
-                    <div class="rounded-lg border border-border bg-bg p-3">
-                        <p class="text-xs uppercase text-secondary">Provision</p>
-                        <p class="mt-1 text-xl font-bold text-primary">{{ formatMoney(payoutSummary.commission_cents, payoutSummary.currency) }}</p>
-                    </div>
-                    <div class="rounded-lg border border-success/30 bg-success/10 p-3">
-                        <p class="text-xs uppercase text-readable-emerald">Auszahlbar</p>
-                        <p class="mt-1 text-xl font-bold text-primary">{{ formatMoney(payoutSummary.amount_cents, payoutSummary.currency) }}</p>
-                    </div>
-                    <div class="rounded-lg border border-border bg-bg p-3">
-                        <p class="text-xs uppercase text-secondary">Bereits angefordert</p>
-                        <p class="mt-1 text-xl font-bold text-primary">{{ formatMoney(payoutSummary.requested_cents, payoutSummary.currency) }}</p>
-                        <p class="mt-1 text-xs text-secondary">{{ payoutSummary.requested_count || 0 }} offene Auszahlungsanträge</p>
-                    </div>
-                </div>
-            </aside>
-        </section>
+        <CommercePayoutsPanel
+            v-if="activeTab === 'payouts'"
+            :payout-form="payoutForm"
+            :payout-request-form="payoutRequestForm"
+            :payout-profile="payoutProfile"
+            :payout-summary="payoutSummary"
+            :my-payouts="myPayouts"
+            :format-money="formatMoney"
+            :payout-status-label="payoutStatusLabel"
+            @store-payout-profile="storePayoutProfile"
+            @request-payout="requestPayout"
+        />
 
         <section v-if="activeTab === 'ads'" class="grid gap-6 xl:grid-cols-[28rem_minmax(0,1fr)]">
             <article class="surface-card p-5">
@@ -1702,7 +1701,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             <td class="px-5 py-3">
                                 <p class="font-semibold text-primary">{{ purchase.title }}</p>
                                 <p v-if="purchase.description" class="text-xs text-secondary">{{ purchase.description }}</p>
-                            <p v-for="shipment in purchase.shipments" :key="shipment.id" class="mt-1 text-xs text-secondary">{{ shipment.title }} · {{ shipment.shipping_status }} <a v-if="shipment.tracking_url && /^https?:\/\//i.test(shipment.tracking_url)" :href="shipment.tracking_url" target="_blank" rel="noopener noreferrer" class="text-readable-accent">{{ shipment.shipping_carrier }} · {{ shipment.tracking_number }}</a></p>
+                                <OrderShipments :shipments="purchase.shipments" :order-status="purchase.status" :status-label="orderShippingLabel" />
                             </td>
                             <td class="px-5 py-3 text-secondary">{{ formatDateTime(purchase.ordered_at) }}</td>
                             <td class="px-5 py-3 text-secondary">{{ purchase.status_label }}</td>
@@ -1741,11 +1740,18 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             class="transition"
                             :class="String(focusedOrderId) === String(order.id) ? 'bg-air-blue/10' : ''"
                         >
-                            <td class="px-5 py-3 font-semibold text-primary">{{ order.orderable?.name || order.orderable?.title || order.type }}</td>
+                            <td class="px-5 py-3 font-semibold text-primary">
+                                {{ order.orderable?.name || order.orderable?.title || (order.type === 'marketplace_cart' ? tx('Bestellung', 'Bestellung') + ' #' + order.id : order.type) }}
+                            </td>
                             <td class="px-5 py-3 text-secondary">
                                 <p class="font-semibold text-primary">{{ orderPaymentLabel(order) }}</p>
                                 <p v-if="orderPaymentHint(order)" class="text-xs text-secondary">{{ orderPaymentHint(order) }}</p>
-                                <p class="text-xs text-secondary">Versand: {{ orderShippingLabel(order.shipping_status) }}</p>
+                                <OrderShipments
+                                    :shipments="order.items?.filter(item => item.is_shippable)"
+                                    :order-status="order.status"
+                                    :summary-status="order.shipping_status || 'open'"
+                                    :status-label="orderShippingLabel"
+                                />
                                 <p v-if="orderCanCancel(order)" class="mt-1 text-xs text-secondary">Noch nicht versendet: Storno ist möglich.</p>
                                 <p v-else-if="order.shipping_status === 'shipped'" class="mt-1 text-xs text-secondary">Bereits versendet: Storno ist nicht mehr möglich. Nach Zustellung kannst du eine Rücksendung anfragen.</p>
                                 <div v-if="order.issue_status && order.issue_status !== 'none'" class="mt-3 rounded-lg border border-warning/30 bg-warning/10 p-3">
@@ -1765,7 +1771,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                                 <a v-if="order.credit_note_number" :href="route('auth.commerce.orders.credit-note', order.id)" class="ml-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">
                                     Gutschrift
                                 </a>
-                                <button v-if="order.status === 'completed'" class="ml-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="openIssueModal(order, 'issue')">
+                                <button v-if="orderCanReportIssue(order)" class="ml-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="openIssueModal(order, 'issue')">
                                     Problem melden
                                 </button>
                                 <button v-if="orderCanCancel(order)" class="ml-2 rounded-lg border border-red-500/50 px-3 py-2 text-xs font-semibold text-readable-red hover:bg-red-500/10" @click="cancelOrder(order)">
@@ -1791,9 +1797,12 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                 <table class="min-w-full text-left text-sm">
                     <tbody class="divide-y divide-border">
                         <tr v-for="request in returnRequests" :key="request.id">
-                            <td class="px-5 py-3 font-semibold text-primary">{{ request.item?.title || request.order?.orderable?.title || 'Rücksendung' }}</td>
-                            <td class="px-5 py-3 text-secondary">{{ request.status }}</td>
-                            <td class="px-5 py-3 text-secondary">{{ request.reason }}</td>
+                            <td class="px-5 py-3 font-semibold text-primary">#{{ request.commerce_order_id }} · {{ request.quantity }} × {{ request.item?.title || request.order?.orderable?.title || 'Rücksendung' }}</td>
+                            <td class="px-5 py-3 text-secondary">{{ returnLabels[request.status] || request.status }}</td>
+                            <td class="px-5 py-3 text-secondary">
+                                {{ request.reason }}
+                                <p v-if="request.resolution_note" class="mt-1 text-primary">{{ returnLabels.answer }} · {{ request.resolution_note }}</p>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -1892,19 +1901,21 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
         </div>
 
         <div v-if="issueModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-            <div class="w-full max-w-lg rounded-xl border border-border bg-card p-5 shadow-2xl">
-                <h2 class="text-lg font-semibold text-primary">
+            <form role="dialog" aria-modal="true" aria-labelledby="order-request-title" class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-2xl" @submit.prevent="submitOrderRequest">
+                <h2 id="order-request-title" class="text-lg font-semibold text-primary">
                     {{ issueModal.mode === 'return' ? 'Rücksendung anfragen' : 'Problem melden' }}
                 </h2>
                 <p class="mt-2 text-sm text-secondary">
                     Beschreibe kurz, was geprüft werden soll.
                 </p>
-                <textarea v-model="issueModal.note" rows="5" class="mt-4 w-full rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Grund eingeben"></textarea>
+                <MarketplaceReturnFields v-if="issueModal.mode === 'return'" v-model:item-id="issueModal.itemId" v-model:quantity="issueModal.quantity" :items="issueModal.items" />
+                <textarea v-model="issueModal.note" required maxlength="2000" rows="5" class="mt-4 w-full rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Grund eingeben" :aria-label="tAuto('Grund eingeben')"></textarea>
+                <p v-if="issueModal.error" role="alert" class="text-sm text-readable-red">{{ issueModal.error }}</p>
                 <div class="mt-5 flex justify-end gap-3">
-                    <button class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" @click="closeIssueModal">Abbrechen</button>
-                    <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" @click="submitOrderRequest">Senden</button>
+                    <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" :disabled="issueModal.processing" @click="closeIssueModal">Abbrechen</button>
+                    <button type="submit" class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary" :disabled="issueModal.processing || !issueModal.note.trim()">Senden</button>
                 </div>
-            </div>
+            </form>
         </div>
 
         <div v-if="adGroupModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
@@ -2350,7 +2361,7 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
             <form class="max-h-[calc(100dvh-4rem)] overflow-y-auto p-2 sm:p-3" @submit.prevent="checkoutCart">
                 <h2 id="commerce-cart-checkout-title" class="text-lg font-semibold text-primary">{{ t('commerce.checkout.title') }}</h2>
                 <p class="mt-2 text-sm text-secondary">
-                    {{ ct('total') }}: {{ formatMoney(cart.summary?.amount_cents, cart.summary?.currency) }}
+                    {{ ct('total') }}: {{ formatMoney(reviewCart.summary?.amount_cents, reviewCart.summary?.currency) }}
                 </p>
 
                 <div class="mt-4 rounded-xl border border-border bg-bg p-3">
@@ -2363,9 +2374,9 @@ const clubGrowthContext = computed(() => new URLSearchParams(String(page.url || 
                             </div>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold text-primary">{{ item.product?.title }}</p>
-                                <p class="text-xs text-secondary">{{ item.quantity }} x {{ formatMoney(item.product?.price_cents, item.product?.currency || cart.summary?.currency || 'EUR') }}</p>
+                                <p class="text-xs text-secondary">{{ item.quantity }} x {{ formatMoney(item.product?.price_cents, item.product?.currency || reviewCart.summary?.currency || 'EUR') }}</p>
                             </div>
-                            <p class="text-sm font-bold text-primary">{{ formatMoney(item.line_total_cents, item.product?.currency || cart.summary?.currency || 'EUR') }}</p>
+                            <p class="text-sm font-bold text-primary">{{ formatMoney(item.line_total_cents, item.product?.currency || reviewCart.summary?.currency || 'EUR') }}</p>
                         </div>
                     </div>
                 </div>

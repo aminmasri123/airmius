@@ -5,6 +5,8 @@ return [
         'selected_size' => 'Größe',
     ],
     'responses' => [
+        'reminder_unavailable' => 'Die Zahlung ist nicht mehr offen oder die Höchstzahl der Erinnerungen ist erreicht.',
+        'inactive_sport' => 'Diese Sportart ist nicht mehr aktiv. Bitte wähle eine andere Sportart.',
         'profile_saved' => 'Style-Profil gespeichert.',
         'paypal_continue' => 'PayPal-Zahlung kann fortgesetzt werden.',
         'requested' => 'Outfit-Abo wurde angefragt.',

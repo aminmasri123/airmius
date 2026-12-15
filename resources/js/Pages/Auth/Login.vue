@@ -61,6 +61,10 @@ const goBack = () => {
                     <AuthenticationCardLogo />
                 </div>
 
+                <div v-if="page.props.errors?.social" role="alert" class="mb-4 text-sm text-readable-red">
+                    {{ page.props.errors.social }}
+                </div>
+
                 <div v-if="status" class="mb-4 font-medium text-sm text-readable-emerald">
                     {{ status }}
                 </div>

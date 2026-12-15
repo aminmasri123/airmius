@@ -12,8 +12,12 @@ class NutritionMeal extends Model
     use HasFactory;
     use SoftDeletes;
 
+    protected $hidden = ['submission_id', 'submission_hash'];
+
     protected $fillable = [
         'user_id',
+        'submission_id',
+        'submission_hash',
         'eaten_on',
         'meal_type',
         'title',

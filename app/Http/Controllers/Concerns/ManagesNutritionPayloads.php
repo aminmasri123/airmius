@@ -2,19 +2,58 @@
 
 namespace App\Http\Controllers\Concerns;
 
-use App\Models\NutritionMeal;
+use App\Http\Resources\Api\V1\NutritionMealResource;
 use App\Models\NutritionGoal;
-use App\Models\TrainingLog;
+use App\Models\NutritionMeal;
 use App\Models\User;
-use Carbon\CarbonImmutable;
+use App\Services\NutritionDiary;
+use App\Services\NutritionPremiumFeatureService;
+use App\Services\NutritionWaterTarget;
 use DateTimeZone;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
 trait ManagesNutritionPayloads
 {
+    private function nutritionDayData(Request $request, NutritionPremiumFeatureService $premium): array
+    {
+        $user = $request->user();
+        $validated = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+        $today = NutritionDiary::day($user);
+        $day = isset($validated['date']) ? NutritionDiary::day($user, $validated['date']) : $today;
+        $goal = NutritionGoal::query()->firstOrCreate(
+            ['user_id' => $user->id],
+            [
+                'goal_type' => 'maintain',
+                'diet_style' => 'balanced',
+                'daily_calories_target' => 2200,
+                'protein_target_g' => 120,
+                'carbs_target_g' => 260,
+                'fat_target_g' => 75,
+                'water_target_ml' => 2500,
+                'water_target_mode' => 'auto',
+            ],
+        );
+
+        $meals = NutritionDiary::meals($user, $day)->latest('created_at')->latest('id')->get();
+        $access = $premium->capabilities($user);
+        $week = array_map(fn (array $row) => Arr::except($row, 'entries'), NutritionDiary::week($user, $day));
+
+        return [
+            'today' => $today->toDateString(),
+            'date' => $day->toDateString(),
+            'goal' => $goal,
+            'meals' => NutritionMealResource::forDay($meals, $access),
+            'summary' => Arr::except($week[6], 'label'),
+            'week' => $week,
+            'water' => app(NutritionWaterTarget::class)->forDay($user, $goal, $day),
+            'access' => $access,
+        ];
+    }
+
     private function nutritionCatalog(): array
     {
         return [
@@ -104,7 +143,8 @@ trait ManagesNutritionPayloads
         $sourceTypes = collect(config('nutrition.source_types', []))->pluck('key')->all();
 
         return $request->validate([
-            'eaten_on' => [$required, 'date'],
+            'eaten_on' => [$required, 'date_format:Y-m-d'],
+            'submission_id' => ['nullable', 'regex:/^[a-f0-9]{32}$/D'],
             'meal_type' => [$required, Rule::in($mealTypes)],
             'title' => [$required, 'string', 'max:160'],
             'calories' => [$required, 'integer', 'min:0', 'max:20000'],
@@ -131,31 +171,75 @@ trait ManagesNutritionPayloads
     private function validateWaterData(Request $request): array
     {
         return $request->validate([
-            'eaten_on' => ['required', 'date'],
+            'submission_id' => ['nullable', 'regex:/^[a-f0-9]{32}$/D'],
+            'eaten_on' => ['required', 'date_format:Y-m-d'],
             'amount_ml' => ['required', 'integer', 'min:1', 'max:5000'],
             'title' => ['nullable', 'string', 'max:80'],
         ]);
     }
 
+    private function storeSubmittedMeal(Request $request): NutritionMeal
+    {
+        $data = $this->validateMealData($request);
+
+        return $this->storeDiaryEntry($this->mealPayload($request->user(), $data), $data['submission_id'] ?? null);
+    }
+
+    private function storeSubmittedWater(Request $request): NutritionMeal
+    {
+        $data = $this->validateWaterData($request);
+
+        return $this->storeDiaryEntry($this->waterPayload($request->user(), $data), $data['submission_id'] ?? null, 'water:');
+    }
+
+    private function storeDiaryEntry(array $payload, ?string $submissionId, string $prefix = ''): NutritionMeal
+    {
+        if ($submissionId === null) {
+            return NutritionMeal::query()->create($payload);
+        }
+
+        // Keep existing meal fingerprints compatible and distinguish water requests.
+        $hash = hash('sha256', $prefix.json_encode($payload, JSON_THROW_ON_ERROR));
+        $meal = NutritionMeal::withTrashed()->firstOrCreate([
+            'user_id' => $payload['user_id'],
+            'submission_id' => $submissionId,
+        ], $payload + ['submission_hash' => $hash]);
+
+        if ($meal->trashed() || $meal->submission_hash !== $hash) {
+            throw ValidationException::withMessages(['submission_id' => __('validation.unique', ['attribute' => 'submission_id'])]);
+        }
+
+        return $meal;
+    }
+
     private function mealPayload(User $user, array $data, ?NutritionMeal $meal = null): array
     {
-        return [
-            'user_id' => $meal?->user_id ?? $user->id,
-            'eaten_on' => $data['eaten_on'] ?? $meal?->eaten_on?->toDateString() ?? now()->toDateString(),
-            'meal_type' => $data['meal_type'] ?? $meal?->meal_type ?? 'snack',
-            'title' => $data['title'] ?? $meal?->title,
-            'calories' => (int) ($data['calories'] ?? $meal?->calories ?? 0),
-            'protein_g' => (float) ($data['protein_g'] ?? $meal?->protein_g ?? 0),
-            'carbs_g' => (float) ($data['carbs_g'] ?? $meal?->carbs_g ?? 0),
-            'fat_g' => (float) ($data['fat_g'] ?? $meal?->fat_g ?? 0),
-            'fiber_g' => array_key_exists('fiber_g', $data) ? $data['fiber_g'] : $meal?->fiber_g,
-            'sugar_g' => array_key_exists('sugar_g', $data) ? $data['sugar_g'] : $meal?->sugar_g,
-            'water_ml' => array_key_exists('water_ml', $data) ? $data['water_ml'] : $meal?->water_ml,
+        $items = $this->cleanNutritionItems($data['items'] ?? []);
+        if ($meal && $items) {
+            $items = app(NutritionPremiumFeatureService::class)
+                ->restoreHiddenNutrients($items, $meal->items ?? [], $user);
+        }
+
+        $payload = [
+            'user_id' => $user->id,
+            'eaten_on' => $data['eaten_on'] ?? NutritionDiary::day($user)->toDateString(),
+            'meal_type' => $data['meal_type'] ?? 'snack',
+            'title' => $data['title'] ?? null,
+            'calories' => (int) ($data['calories'] ?? 0),
+            'protein_g' => (float) ($data['protein_g'] ?? 0),
+            'carbs_g' => (float) ($data['carbs_g'] ?? 0),
+            'fat_g' => (float) ($data['fat_g'] ?? 0),
+            'fiber_g' => $data['fiber_g'] ?? null,
+            'sugar_g' => $data['sugar_g'] ?? null,
+            'water_ml' => $data['water_ml'] ?? null,
             'source' => $data['source'] ?? $meal?->source ?? 'manual',
-            'training_context' => $data['training_context'] ?? $meal?->training_context,
-            'items' => $this->cleanNutritionItems($data['items'] ?? $meal?->items ?? []),
-            'notes' => array_key_exists('notes', $data) ? $data['notes'] : $meal?->notes,
+            'training_context' => $data['training_context'] ?? null,
+            'items' => $items,
+            'notes' => $data['notes'] ?? null,
         ];
+
+        // PATCH distinguishes a deliberately cleared field from an omitted one.
+        return $meal ? array_intersect_key($payload, $data) : $payload;
     }
 
     private function waterPayload(User $user, array $data): array
@@ -209,175 +293,6 @@ trait ManagesNutritionPayloads
             ->filter(fn ($item) => $item['label'] !== '' && $item['amount'] !== null && $item['amount'] > 0)
             ->values()
             ->all();
-    }
-
-    private function summaryForDate(User $user, string $date): array
-    {
-        $summary = NutritionMeal::query()
-            ->forUser($user)
-            ->whereDate('eaten_on', $date)
-            ->selectRaw('COALESCE(SUM(calories), 0) as calories')
-            ->selectRaw('COALESCE(SUM(protein_g), 0) as protein_g')
-            ->selectRaw('COALESCE(SUM(carbs_g), 0) as carbs_g')
-            ->selectRaw('COALESCE(SUM(fat_g), 0) as fat_g')
-            ->selectRaw('COALESCE(SUM(water_ml), 0) as water_ml')
-            ->first();
-
-        return [
-            'date' => $date,
-            'calories' => (int) $summary->calories,
-            'protein_g' => round((float) $summary->protein_g, 1),
-            'carbs_g' => round((float) $summary->carbs_g, 1),
-            'fat_g' => round((float) $summary->fat_g, 1),
-            'water_ml' => (int) $summary->water_ml,
-        ];
-    }
-
-    private function weeklySummaries(User $user, string $date): array
-    {
-        $end = CarbonImmutable::parse($date);
-        $start = $end->subDays(6);
-        $rows = NutritionMeal::query()
-            ->forUser($user)
-            ->whereBetween('eaten_on', [$start->toDateString(), $end->toDateString()])
-            ->selectRaw('eaten_on, COALESCE(SUM(calories), 0) as calories, COALESCE(SUM(protein_g), 0) as protein_g, COALESCE(SUM(carbs_g), 0) as carbs_g, COALESCE(SUM(fat_g), 0) as fat_g, COALESCE(SUM(water_ml), 0) as water_ml')
-            ->groupBy('eaten_on')
-            ->get()
-            ->keyBy(fn ($row) => $row->eaten_on->toDateString());
-
-        return collect(range(0, 6))
-            ->map(function (int $offset) use ($start, $rows) {
-                $day = $start->addDays($offset);
-                $row = $rows->get($day->toDateString());
-
-                return [
-                    'date' => $day->toDateString(),
-                    'label' => $day->locale('de')->isoFormat('dd'),
-                    'calories' => (int) ($row->calories ?? 0),
-                    'protein_g' => round((float) ($row->protein_g ?? 0), 1),
-                    'carbs_g' => round((float) ($row->carbs_g ?? 0), 1),
-                    'fat_g' => round((float) ($row->fat_g ?? 0), 1),
-                    'water_ml' => (int) ($row->water_ml ?? 0),
-                ];
-            })
-            ->all();
-    }
-
-    private function waterRecommendation(User $user, NutritionGoal $goal, string $date): array
-    {
-        $mode = $goal->water_target_mode ?: 'manual';
-        $manualTarget = (int) ($goal->water_target_ml ?: 2500);
-        $weight = $goal->body_weight_kg ? (float) $goal->body_weight_kg : null;
-        $base = $weight
-            ? $this->roundWaterToStep($weight * 33)
-            : 2500;
-
-        $trainingLogs = TrainingLog::query()
-            ->where('user_id', $user->id)
-            ->whereDate('performed_at', $date)
-            ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'draft'))
-            ->get(['id', 'title', 'sport_type', 'duration_minutes', 'calories', 'intensity']);
-
-        $trainingDetails = $trainingLogs
-            ->map(function (TrainingLog $log) {
-                $extra = $this->waterExtraForTraining($log);
-
-                return [
-                    'id' => $log->id,
-                    'title' => $log->title ?: 'Training',
-                    'sport_type' => $log->sport_type,
-                    'duration_minutes' => $log->duration_minutes,
-                    'calories' => $log->calories,
-                    'intensity' => $log->intensity,
-                    'extra_ml' => $extra,
-                ];
-            })
-            ->filter(fn (array $detail) => $detail['extra_ml'] > 0)
-            ->values();
-
-        $trainingExtra = min(2000, (int) $trainingDetails->sum('extra_ml'));
-        $suggestedTarget = $this->clampWaterTarget($base + $trainingExtra);
-        $activeTarget = $mode === 'auto'
-            ? $suggestedTarget
-            : $this->clampWaterTarget($manualTarget);
-
-        return [
-            'mode' => $mode,
-            'target_ml' => $activeTarget,
-            'suggested_target_ml' => $suggestedTarget,
-            'manual_target_ml' => $this->clampWaterTarget($manualTarget),
-            'base_ml' => $base,
-            'training_extra_ml' => $trainingExtra,
-            'body_weight_kg' => $weight,
-            'uses_weight' => $weight !== null,
-            'fallback_used' => $weight === null,
-            'details' => $trainingDetails->all(),
-            'source_label' => $mode === 'auto'
-                ? 'Automatisch nach Gewicht und Training'
-                : 'Manuell festgelegt',
-        ];
-    }
-
-    private function waterExtraForTraining(TrainingLog $log): int
-    {
-        $duration = (int) ($log->duration_minutes ?? 0);
-        $calories = (int) ($log->calories ?? 0);
-
-        if ($duration <= 0 && $calories <= 0) {
-            return 0;
-        }
-
-        if ($duration > 0) {
-            $perHour = $this->waterHourlyMlForSport((string) $log->sport_type);
-            $multiplier = $this->waterIntensityMultiplier((string) $log->intensity);
-
-            return min(1500, $this->roundWaterToStep(($duration / 60) * $perHour * $multiplier));
-        }
-
-        return min(1200, $this->roundWaterToStep($calories * 0.5));
-    }
-
-    private function waterHourlyMlForSport(string $sportType): int
-    {
-        $sport = strtolower($sportType);
-
-        if (str_contains($sport, 'run') || str_contains($sport, 'lauf') || str_contains($sport, 'intervall') || str_contains($sport, 'football') || str_contains($sport, 'fussball')) {
-            return 650;
-        }
-
-        if (str_contains($sport, 'bike') || str_contains($sport, 'rad') || str_contains($sport, 'cycling')) {
-            return 600;
-        }
-
-        if (str_contains($sport, 'swim') || str_contains($sport, 'schwimm')) {
-            return 450;
-        }
-
-        if (str_contains($sport, 'gym') || str_contains($sport, 'kraft')) {
-            return 400;
-        }
-
-        return 500;
-    }
-
-    private function waterIntensityMultiplier(string $intensity): float
-    {
-        return match ($intensity) {
-            'hart' => 1.25,
-            'mittel' => 1.0,
-            'locker', 'recovery' => 0.75,
-            default => 1.0,
-        };
-    }
-
-    private function roundWaterToStep(float|int $value, int $step = 50): int
-    {
-        return (int) (round($value / $step) * $step);
-    }
-
-    private function clampWaterTarget(int $value): int
-    {
-        return max(1500, min(6000, $value));
     }
 
     private function trainingNutritionSuggestions(iterable $logs, ?string $goalType): array

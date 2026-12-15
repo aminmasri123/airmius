@@ -178,9 +178,46 @@ class ServerLocalizationContractTest extends TestCase
             ->withHeaders(['X-App-Locale' => 'fr'])
             ->post(route('auth.events.join', $event), ['status' => 'yes'])
             ->assertRedirect()
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', $this->translation('fr', 'events.waitlisted'));
+
+        $this->assertDatabaseHas('event_participants', [
+            'event_id' => $event->id,
+            'user_id' => $candidate->id,
+            'status' => 'waitlist',
+            'waitlist_position' => 1,
+        ]);
+
+        $event->update(['participant_response_deadline_at' => now()->subMinute()]);
+        $this->post(route('auth.events.join', $event), ['status' => 'no'])
+            ->assertRedirect()
             ->assertSessionHasErrors([
-                'status' => $this->translation('fr', 'events.full'),
+                'status' => $this->translation('fr', 'events.response_deadline_expired'),
             ]);
+    }
+
+    public function test_event_deletion_notifies_in_the_participants_language(): void
+    {
+        $owner = User::factory()->create(['language' => 'de']);
+        $participant = User::factory()->create(['language' => 'fr']);
+        $event = Event::query()->create([
+            'user_id' => $owner->id,
+            'title' => 'Sprint',
+            'type' => 'training',
+            'visibility' => 'public',
+            'status' => 'scheduled',
+            'start_time' => now()->addDay(),
+        ]);
+        $event->participants()->attach($participant->id, ['status' => 'yes']);
+
+        $this->actingAs($owner)->delete(route('auth.events.destroy', $event))
+            ->assertRedirect(route('auth.events.index'));
+
+        $notification = \App\Models\Notification::where('user_id', $participant->id)
+            ->where('type', 'event.cancelled')->sole();
+        $this->assertSame($this->translation('fr', 'events.notifications.deleted_title'), $notification->data['title']);
+        $this->assertSame('« Sprint » a été supprimé.', $notification->data['body']);
+        $this->assertSame('deleted', $notification->data['action']);
     }
 
     private function translation(string $locale, string $key): string

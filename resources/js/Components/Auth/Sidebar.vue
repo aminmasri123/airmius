@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import ApplicationMark from '../ApplicationMark.vue'
 import NavGroup from '@/Components/NavGroup.vue'
@@ -7,10 +7,14 @@ import NavItem from './NavItem.vue'
 import WorkspaceSwitcher from './WorkspaceSwitcher.vue'
 import { useAirmiusShellNavigation } from '@/composables/useAirmiusShellNavigation'
 
-defineProps({ open: Boolean })
+const props = defineProps({ open: Boolean, compact: Boolean })
+const closeButton = ref(null)
+watch(() => props.open, (open) => {
+    if (open) closeButton.value?.focus({ preventScroll: true })
+}, { flush: 'post' })
 const emit = defineEmits(['close'])
 const page = usePage()
-const { groups, roleHome, workspace } = useAirmiusShellNavigation()
+const { groups, roleHome, workspace, showOverview } = useAirmiusShellNavigation(inject('notificationView', null)?.notificationsAvailable)
 
 const isRtl = computed(() => page.props.direction === 'rtl')
 const storageUsage = computed(() => page.props.auth?.user?.storage_usage || null)
@@ -24,21 +28,24 @@ const formatStorage = (bytes) => {
 </script>
 
 <template>
-    <div v-if="open" class="fixed inset-0 z-[55] bg-black/60 backdrop-blur-[2px] md:hidden" @click="emit('close')" />
+    <div v-if="open" class="fixed inset-0 z-[55] bg-black/60 backdrop-blur-[2px]" :class="{ 'md:hidden': !compact }" @click="emit('close')" />
 
     <aside
-        class="fixed inset-y-0 top-0 z-[60] flex h-dvh w-[min(19rem,100vw)] flex-col border-border bg-card shadow-2xl transition-transform duration-200 md:w-72 md:translate-x-0 md:shadow-none"
+        id="app-navigation"
+        class="fixed inset-y-0 top-0 z-[60] flex h-dvh w-[min(19rem,100vw)] flex-col border-border bg-card shadow-2xl transition-transform duration-200"
         :class="[
+            !compact && 'md:w-72 md:translate-x-0 md:shadow-none',
             isRtl ? 'right-0 border-l' : 'left-0 border-r',
+            !open && (compact ? 'invisible' : 'invisible md:visible'),
             open ? 'translate-x-0' : (isRtl ? 'translate-x-full' : '-translate-x-full')
         ]"
         :aria-label="$t('shell.navigation_label')"
     >
         <div class="flex min-h-16 items-center justify-between border-b border-border px-4">
-            <Link :href="roleHome" class="block w-40 shrink-0" @click="emit('close')">
+            <Link :href="roleHome" :aria-label="$t('shell.items.home')" class="block min-w-0 w-40" @click="emit('close')">
                 <ApplicationMark />
             </Link>
-            <button type="button" class="rounded-xl p-2 hover:bg-muted md:hidden" :aria-label="$t('shell.close')" @click="emit('close')">
+            <button ref="closeButton" type="button" class="shrink-0 rounded-xl p-2 hover:bg-muted" :class="{ 'md:hidden': !compact }" :aria-label="$t('shell.close')" @click="emit('close')">
                 <i class="las la-times text-xl text-primary"></i>
             </button>
         </div>
@@ -53,6 +60,7 @@ const formatStorage = (bytes) => {
             </p>
             <div class="space-y-1">
                 <NavItem
+                    v-if="showOverview"
                     :href="roleHome"
                     label="shell.items.home"
                     icon="las la-home"

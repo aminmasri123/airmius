@@ -42,7 +42,7 @@ const scrollTo = (id) => {
 
     window.scrollTo({
         top: elementPosition - offset,
-        behavior: 'smooth',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     })
 }
 
@@ -82,7 +82,7 @@ const scrollTo = (id) => {
                         {{ $t('guest.footer.company') }}
                     </h4>
                     <div class="grid grid-cols-2 gap-2 text-sm text-secondary sm:grid-cols-1 sm:gap-1">
-                        <button type="button" @click="scrollTo('über')" class="flex min-h-10 items-center rounded-xl bg-card px-3 text-start transition hover:text-primary sm:min-h-9 sm:rounded-none sm:bg-transparent sm:px-0">{{ $t('guest.nav.about') }}</button>
+                        <button type="button" @click="scrollTo('ueber')" class="flex min-h-10 items-center rounded-xl bg-card px-3 text-start transition hover:text-primary sm:min-h-9 sm:rounded-none sm:bg-transparent sm:px-0">{{ $t('guest.nav.about') }}</button>
                         <Link :href="safeRoute('guest.blog.index', '/blog')" class="flex min-h-10 items-center rounded-xl bg-card px-3 transition hover:text-primary sm:min-h-9 sm:rounded-none sm:bg-transparent sm:px-0">{{ $t('guest.nav.blog') }}</Link>
                         <Link :href="safeRoute('guest.sponsors', '/sponsoren')" class="flex min-h-10 items-center rounded-xl bg-card px-3 transition hover:text-primary sm:min-h-9 sm:rounded-none sm:bg-transparent sm:px-0">{{ $t('guest.footer.sponsors') }}</Link>
                         <button type="button" @click="scrollTo('kontakt')" class="flex min-h-10 items-center rounded-xl bg-card px-3 text-start transition hover:text-primary sm:min-h-9 sm:rounded-none sm:bg-transparent sm:px-0">{{ $t('guest.nav.contact') }}</button>

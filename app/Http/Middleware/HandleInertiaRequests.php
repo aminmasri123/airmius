@@ -23,9 +23,11 @@ use App\Support\NavigationModules;
 use App\Support\NotificationRouting;
 use App\Support\Roles;
 use App\Support\UploadStorage;
+use App\Support\WebHistoryContext;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -35,12 +37,35 @@ class HandleInertiaRequests extends Middleware
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Inertia needs both Web Crypto and writable session storage. Only
+        // enable its history encryption after the browser confirmed support.
+        $visit = $request->isMethod('GET') && $request->headers->has('X-Inertia');
+        $encryptedVisit = $visit && $request->header('X-Airmius-History') === 'encrypted';
+        $previous = $request->header('X-Airmius-History-Context');
+        $current = $visit ? WebHistoryContext::for($request) : null;
+        Inertia::encryptHistory($encryptedVisit && $request->user() !== null);
+        if ($encryptedVisit && $previous !== ($current ?? 'guest')) {
+            Inertia::clearHistory();
+        }
+
         $response = parent::handle($request, $next);
+
+        // Never merge a background partial from a replacement session into
+        // the previous page. A normal club change updates the workspace prop.
+        if ($current && $previous && $previous !== 'guest' && $previous !== $current
+            && $response->headers->has('X-Inertia') && $request->hasHeader('X-Inertia-Partial-Component')
+            && (Str::before($previous, '.') !== Str::before($current, '.')
+                || ! in_array('workspaceContext', explode(',', (string) $request->header('X-Inertia-Partial-Data')), true))) {
+            $response = response()->noContent(409)->header('X-Airmius-History-Refresh', '1');
+        }
 
         $response->headers->set('Vary', $this->appendVaryHeader($response->headers->get('Vary')));
 
-        if ($request->headers->has('X-Inertia') || $response->headers->has('X-Inertia') || $request->is('marketplace*')) {
-            $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        if ($request->headers->has('X-Inertia') || $response->headers->has('X-Inertia') || $request->is('marketplace*')
+            || ($request->user() && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html'))) {
+            if (! $response->headers->hasCacheControlDirective('no-store') || ! $response->headers->hasCacheControlDirective('private')) {
+                $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+            }
             $response->headers->set('Pragma', 'no-cache');
             $response->headers->set('Expires', '0');
             $response->headers->set('X-LiteSpeed-Cache-Control', 'no-cache');
@@ -82,11 +107,12 @@ class HandleInertiaRequests extends Middleware
             : ['current' => null, 'clubs' => []]);
         $notificationCenter = fn () => $remember('notification_center', fn () => $this->notificationCenterFor($user));
         $unreadChatsCount = fn () => $remember('unread_chats', fn () => $user
-            ? MessageReceipt::where('user_id', $user->id)->whereNull('read_at')->count()
+            ? MessageReceipt::visibleUnreadFor($user->id)->count()
             : 0);
         $activeSubscriptions = fn () => $remember('active_subscriptions', fn () => $this->activeSubscriptionsFor($user));
 
         return array_merge(parent::share($request), [
+            'historyContext' => Inertia::always(fn () => WebHistoryContext::for($request)),
             'csrf_token' => csrf_token(),
             'auth' => fn () => $this->authPayload(
                 $user,
@@ -172,6 +198,7 @@ class HandleInertiaRequests extends Middleware
                 'permissions' => $user->getAllPermissions()->pluck('name')->values()->all(),
                 'can' => $this->permissionsFor($user),
                 'navigation_modules' => NavigationModules::payload($user),
+                'theme' => $user->theme,
                 'app_footer_navigation' => AppFooterNavigation::sanitize($user->app_footer_navigation),
                 'unread_notifications_count' => $notificationCenter['unread_count'],
                 'active_subscription_plan_ids' => $activeSubscriptions
@@ -219,6 +246,7 @@ class HandleInertiaRequests extends Middleware
         }
 
         return [
+            'actor_id' => (int) $user->id,
             'unread_count' => $user->appNotifications()
                 ->where('read', false)
                 ->where('type', '!=', 'chat.message')
@@ -226,6 +254,7 @@ class HandleInertiaRequests extends Middleware
             'latest' => $user->appNotifications()
                 ->where('type', '!=', 'chat.message')
                 ->latest()
+                ->latest('id')
                 ->limit(5)
                 ->get()
                 ->map(function ($notification) {
@@ -359,6 +388,7 @@ class HandleInertiaRequests extends Middleware
             'operating-contracts.view' => $user->can('finance.view') || $user->can('finance.edit') || $user->can('billing.manage') || $user->can('system.manage'),
             'operating-contracts.manage' => $user->can('finance.edit') || $user->can('system.manage'),
             'subscriptions.view' => $user->can('subscriptions.manage') || $user->can('system.manage'),
+            'subscriptions.manage' => $user->can('subscriptions.manage'),
             'analytics.view' => $user->can('analytics.view'),
             'outfit-subscriptions.view' => true,
             'outfit-subscriptions.manage' => $hasFullAccess || $user->can('outfit-subscriptions.manage'),

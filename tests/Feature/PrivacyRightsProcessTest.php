@@ -8,7 +8,9 @@ use App\Models\Notification;
 use App\Models\Post;
 use App\Models\Team;
 use App\Models\User;
+use App\Notifications\AccountSecurityNotice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification as Notifications;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -92,6 +94,7 @@ class PrivacyRightsProcessTest extends TestCase
 
     public function test_user_can_correct_personal_data_from_web_privacy_process(): void
     {
+        Notifications::fake();
         $user = User::factory()->create([
             'first_name' => 'Old',
             'last_name' => 'Name',
@@ -115,7 +118,22 @@ class PrivacyRightsProcessTest extends TestCase
         $fresh = $user->fresh();
 
         $this->assertSame('Neue Person', $fresh->name);
-        $this->assertSame('neu@example.test', $fresh->email);
+        $this->assertSame('old@example.test', $fresh->email);
+        $this->assertNotNull($fresh->email_verified_at);
+        $link = null;
+        Notifications::assertSentOnDemand(AccountSecurityNotice::class, function ($notice, $channels, $recipient) use (&$link) {
+            if ($recipient->routes['mail'] !== 'neu@example.test') {
+                return false;
+            }
+            $link = $notice->verificationUrl;
+
+            return filled($link);
+        });
+        $this->actingAs(User::factory()->create())->getJson($link)->assertGone();
+        $this->actingAs($user)->get($link)->assertRedirect(route('profile.show'));
+        $this->getJson($link)->assertGone();
+        $this->assertSame('neu@example.test', $user->fresh()->email);
+        $this->assertNotNull($user->fresh()->email_verified_at);
         $this->assertSame('FR', $fresh->country);
         $this->assertSame('Paris', $fresh->city);
         $this->assertSame('private', $fresh->profile_visibility);
@@ -153,6 +171,25 @@ class PrivacyRightsProcessTest extends TestCase
             ->assertJsonPath('data.name', 'Mobile Korrigiert')
             ->assertJsonPath('data.city', 'Koeln')
             ->assertJsonPath('data.direct_message_privacy', 'friends');
+    }
+
+    public function test_withdrawal_requires_explicit_selection_on_web_and_mobile(): void
+    {
+        $user = User::factory()->create(['ads_measurement_consent' => true]);
+        $this->actingAs($user);
+
+        foreach ([[], ['consents' => null], ['consents' => []]] as $payload) {
+            $this->post(route('auth.settings.privacy.withdraw-consents'), $payload)
+                ->assertSessionHasErrors('consents');
+            $this->postJson('/api/v1/privacy/withdraw-consents', $payload)
+                ->assertUnprocessable()->assertJsonValidationErrors('consents');
+        }
+
+        $this->assertTrue($user->fresh()->ads_measurement_consent);
+        $this->assertDatabaseMissing('activities', [
+            'user_id' => $user->id,
+            'type' => 'privacy.consent_withdrawn',
+        ]);
     }
 
     public function test_mobile_user_can_withdraw_specific_and_all_consents(): void

@@ -52,7 +52,9 @@ class _CreatorState extends State<LearningCreatorApplicationsScreen> {
         ))['data']
         as Map,
   );
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
   @override
   void dispose() {
     _topic.dispose();

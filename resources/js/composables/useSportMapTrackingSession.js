@@ -7,6 +7,17 @@ import {
 import { useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 
+const maxFixAgeMs = 30_000
+
+export function trackSegments(points) {
+    const segments = []
+    for (const point of points) {
+        if (point.segment_start || !segments.length) segments.push([])
+        segments.at(-1).push(point)
+    }
+    return segments.filter(segment => segment.length >= 2)
+}
+
 export function useSportMapTrackingSession({
     clamp,
     defaultTrackTitle,
@@ -28,6 +39,7 @@ export function useSportMapTrackingSession({
     const isTracking = ref(false)
     const trackingNow = ref(Date.now())
     let watchId = null
+    let activeSession = null
     let trackingTimer = null
     let trackingTouchStartX = null
     let trackingPointerStartX = null
@@ -51,7 +63,15 @@ export function useSportMapTrackingSession({
         sport_type: 'running',
     })
 
-    const trackingDistance = computed(() => distanceMeters(trackingPoints.value))
+    const trackingDistance = computed(() => trackSegments(trackingPoints.value)
+        .reduce((sum, segment) => sum + distanceMeters(segment), 0))
+    const trackingGap = computed(() => {
+        const last = trackingPoints.value.at(-1)
+        if (isTracking.value && trackingNow.value - Date.parse(last?.recorded_at || trackingStartedAt.value) >= maxFixAgeMs) {
+            return t('sport_map.tracks.no_fix')
+        }
+        return trackingPoints.value.some(point => point.segment_start) ? t('sport_map.tracks.segments') : ''
+    })
     const trackingElapsedSeconds = computed(() => {
         if (!trackingStartedAt.value) return 0
 
@@ -156,6 +176,7 @@ export function useSportMapTrackingSession({
     }
 
     const stopTracking = () => {
+        activeSession = null
         if (watchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
             navigator.geolocation.clearWatch(watchId)
             watchId = null
@@ -166,9 +187,8 @@ export function useSportMapTrackingSession({
     }
 
     const startTracking = () => {
+        if (isTracking.value || (trackingError.value && trackingPoints.value.length)) return
         trackingError.value = ''
-
-        if (isTracking.value) return
 
         if (typeof navigator === 'undefined' || !navigator.geolocation) {
             trackingError.value = t('sport_map.tracks.location_unsupported')
@@ -180,22 +200,48 @@ export function useSportMapTrackingSession({
         isTracking.value = true
         startTrackingTimer()
 
-        watchId = navigator.geolocation.watchPosition((position) => {
+        let resumed = trackingPoints.value.length > 0
+        const session = Symbol()
+        activeSession = session
+        const onPosition = (position) => {
+            if (session !== activeSession) return
+            const { latitude, longitude } = position.coords
+            const recordedAt = position.timestamp || Date.now()
+            if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180 || !Number.isFinite(new Date(recordedAt).getTime())) {
+                onError()
+                return
+            }
+            const last = trackingPoints.value.at(-1)
+            if (last && recordedAt <= Date.parse(last.recorded_at)) return
+            const gap = resumed || (last && recordedAt - Date.parse(last.recorded_at) >= maxFixAgeMs)
+            resumed = false
             trackingPoints.value.push({
-                latitude: position.coords.latitude,
-                longitude: position.coords.longitude,
+                ...(gap ? { segment_start: true } : {}),
+                latitude,
+                longitude,
                 elevation_m: position.coords.altitude,
                 accuracy_m: position.coords.accuracy,
-                recorded_at: new Date(position.timestamp || Date.now()).toISOString(),
+                recorded_at: new Date(recordedAt).toISOString(),
             })
-        }, () => {
+        }
+        const onError = () => {
+            if (session !== activeSession) return
             trackingError.value = t('sport_map.tracks.location_error')
             stopTracking()
-        }, {
-            enableHighAccuracy: true,
-            maximumAge: 5000,
-            timeout: 20000,
-        })
+            closeTrackingFullscreen()
+            if (!trackingPoints.value.length) trackingStartedAt.value = null
+        }
+        try {
+            const id = navigator.geolocation.watchPosition(onPosition, onError, {
+                enableHighAccuracy: true,
+                maximumAge: 5000,
+                timeout: 20000,
+            })
+            if (session === activeSession) watchId = id
+            else navigator.geolocation.clearWatch(id)
+        } catch {
+            onError()
+        }
     }
 
     const startTrackingFromMobile = () => {
@@ -252,6 +298,7 @@ export function useSportMapTrackingSession({
     }
 
     const addManualTrackPoint = (coordinate) => {
+        if (trackingError.value && trackingPoints.value.length) return
         trackingPoints.value.push({
             latitude: coordinate.latitude,
             longitude: coordinate.longitude,
@@ -266,6 +313,9 @@ export function useSportMapTrackingSession({
     const removeTrackPointFromMap = (index) => {
         if (!trackingPoints.value[index]) return
 
+        if (trackingPoints.value[index].segment_start && trackingPoints.value[index + 1]) {
+            trackingPoints.value[index + 1].segment_start = true
+        }
         trackingPoints.value.splice(index, 1)
         manualMapPointStatus.value = t('sport_map.map_status.track_point_removed')
 
@@ -311,12 +361,13 @@ export function useSportMapTrackingSession({
     }
 
     const saveTrack = () => {
+        if (trackForm.processing || !trackingPoints.value.length) return
         stopTracking()
 
         trackForm.title = trackForm.title || defaultTrackTitle()
         trackForm.track_points = trackingPoints.value
         trackForm.started_at = trackingStartedAt.value
-        trackForm.ended_at = new Date().toISOString()
+        trackForm.ended_at = new Date(Math.max(Date.parse(trackForm.started_at), Date.parse(trackingPoints.value.at(-1).recorded_at))).toISOString()
         trackForm.status = 'completed'
         trackForm.post(route('auth.sport-tracks.store'), {
             preserveScroll: true,
@@ -327,6 +378,7 @@ export function useSportMapTrackingSession({
                 trackingPoints.value = []
                 trackingStartedAt.value = null
                 trackingFullscreen.value = false
+                trackingError.value = ''
             },
         })
     }
@@ -394,6 +446,7 @@ export function useSportMapTrackingSession({
         trackingError,
         trackingFullscreen,
         trackingLastAccuracyLabel,
+        trackingGap,
         trackingLiveStatusLabel,
         trackingMobileMetrics,
         trackingPoints,

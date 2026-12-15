@@ -6,6 +6,8 @@ import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
 import SeoHead from '@/Components/Guest/SeoHead.vue'
 import { useI18n } from 'vue-i18n'
+import MarketplaceReturnFields from '@/Components/Commerce/MarketplaceReturnFields.vue'
+import checkoutCopy from '@/Components/Commerce/marketplaceCheckoutCopy.json'
 
 const props = defineProps({
     status: { type: String, required: true },
@@ -21,7 +23,11 @@ const formatMoney = (cents, currency = 'EUR') => new Intl.NumberFormat(localeCod
     currency: currency || 'EUR',
 }).format(Number(cents || 0) / 100)
 
+const returnLabels = computed(() => checkoutCopy[locale.value.split('-')[0]] || checkoutCopy.de)
+const returnable = computed(() => props.order.support_summary?.returnable_items || [])
 const returnForm = useForm({
+    commerce_order_item_id: returnable.value.length === 1 ? returnable.value[0].id : '',
+    quantity: 1,
     reason: '',
 })
 
@@ -71,10 +77,16 @@ const submitReturn = () => {
 
                 <div v-for="item in order.items" :key="item.id" class="mt-3 rounded border border-border p-3 text-left">
                     <p>{{ item.title }} · {{ item.shipping_status }}</p>
+                    <p v-for="entry in order.return_requests?.filter(r => r.commerce_order_item_id === item.id)" :key="entry.id">
+                        {{ entry.quantity }} × {{ returnLabels[entry.status] || entry.status }} · {{ entry.reason }}
+                        <span v-if="entry.resolution_note">{{ returnLabels.answer }} · {{ entry.resolution_note }}</span>
+                    </p>
                     <a v-if="item.tracking_url && /^https?:\/\//i.test(item.tracking_url)" :href="item.tracking_url" target="_blank" rel="noopener noreferrer" class="text-readable-accent">{{ item.shipping_carrier }} · {{ item.tracking_number }}</a>
                 </div>
                 <form v-if="status === 'success' && order.return_url" class="mt-6 rounded-lg border border-border bg-bg p-4 text-left" @submit.prevent="submitReturn">
                     <h2 class="font-semibold text-primary">{{ $t("Rücksendung anfragen") }}</h2>
+                    <MarketplaceReturnFields v-model:item-id="returnForm.commerce_order_item_id" v-model:quantity="returnForm.quantity" :items="returnable" />
+                    <p v-if="returnForm.hasErrors" role="alert" class="text-readable-red">{{ Object.values(returnForm.errors)[0] }}</p>
                     <textarea v-model="returnForm.reason" rows="4" class="mt-3 w-full rounded-lg border-border bg-inputBg text-sm text-primary" :aria-label="$t('Grund für die Rücksendung')" :placeholder="$t('Grund für die Rücksendung')"></textarea>
                     <button type="submit" class="mt-3 rounded-lg border border-warning/40 px-4 py-2 text-sm font-semibold text-readable-amber" :disabled="returnForm.processing">
                         {{ $t("Rücksendung senden") }}

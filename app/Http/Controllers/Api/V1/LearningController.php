@@ -119,8 +119,11 @@ class LearningController extends Controller
         $course->load([
             'tutor:id,name',
             'marketplaceProducts' => fn ($query) => $query->where('status', 'published')->latest('id'),
-            'sections.lessons.comments.user:id,name',
-            'sections.lessons.comments.replies.user:id,name',
+            ...($isTutor || $enrollment ? [
+                ...LearningLesson::readerNotes($request->user()),
+                'sections.lessons.comments.user:id,name',
+                'sections.lessons.comments.replies.user:id,name',
+            ] : []),
             'sections.lessons.assignments',
             'quizzes.questions',
             'quizzes.lesson',
@@ -149,12 +152,6 @@ class LearningController extends Controller
                 ->get()
                 ->keyBy('learning_assignment_id')
             : collect();
-        $notes = LearningLessonNote::query()
-            ->where('user_id', $request->user()->id)
-            ->whereHas('lesson', fn ($query) => $query->where('learning_course_id', $course->id))
-            ->latest('id')
-            ->get()
-            ->groupBy('learning_lesson_id');
 
         return response()->json([
             'data' => [
@@ -175,7 +172,7 @@ class LearningController extends Controller
                     'title' => $section->title,
                     'description' => $section->description,
                     'position' => $section->position,
-                    'lessons' => $section->lessons->map(function (LearningLesson $lesson) use ($enrollment, $isTutor, $progress, $notes) {
+                    'lessons' => $section->lessons->map(function (LearningLesson $lesson) use ($enrollment, $isTutor, $progress) {
                         $lockedByDrip = ! $isTutor && $this->learningProgress->dripLocked($lesson, $enrollment);
                         $canOpen = ($isTutor || $enrollment || $lesson->is_preview) && ! $lockedByDrip;
                         $lessonProgress = $progress->get($lesson->id);
@@ -196,13 +193,7 @@ class LearningController extends Controller
                             'video_url' => $canOpen ? $lesson->video_url : null,
                             'can_participate' => (bool) $enrollment,
                             'attachments' => $canOpen ? ($lesson->attachments ?: []) : [],
-                            'notes' => $canOpen
-                                ? collect($notes->get($lesson->id, collect()))->map(fn (LearningLessonNote $note) => [
-                                    'id' => $note->id,
-                                    'body' => $note->body,
-                                    'created_at' => optional($note->created_at)->toIso8601String(),
-                                ])->values()
-                                : [],
+                            'notes' => $canOpen && ($isTutor || $enrollment) ? $lesson->noteItems() : [],
                             'comments' => ($canOpen && ($isTutor || $enrollment))
                                 ? $lesson->comments
                                     ->whereNull('parent_id')
@@ -248,6 +239,8 @@ class LearningController extends Controller
                         'grading_mode' => $assignment->grading_mode,
                         'pass_percent' => $assignment->pass_percent,
                         'is_required' => $assignment->is_required,
+                        'due_after_days' => $assignment->due_after_days,
+                        'due_at' => $assignment->dueAt($enrollment)?->toIso8601String(),
                         'locked' => $locked,
                         'submission' => $submission ? [
                             'id' => $submission->id,
@@ -501,7 +494,7 @@ class LearningController extends Controller
             'reviews_count' => (int) ($course->reviews_count ?? 0),
             'tutor' => $course->tutor ? ['id' => $course->tutor->id, 'name' => $course->tutor->name] : null,
             'is_enrolled' => $enrollment?->status === 'active',
-            'access_revoked' => in_array($enrollment?->status, ['cancelled', 'revoked'], true),
+            'access_revoked' => in_array($enrollment?->status, LearningEnrollment::BLOCKED_STATUSES, true),
             'can_resume' => $enrollment?->status === 'left',
             'enrollment_id' => $enrollment?->id,
             'progress_percent' => (int) ($enrollment?->progress_percent ?: 0),

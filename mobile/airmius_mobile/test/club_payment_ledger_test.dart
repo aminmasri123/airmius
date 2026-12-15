@@ -91,6 +91,31 @@ Map<String, dynamic> _payment(String status) => {
 
 void main() {
   testWidgets(
+    'T21-05 shows period amounts instead of adding the latest receipts',
+    (tester) async {
+      await _pump(tester, {
+        'can_manage': true,
+        'payments': [_payment('paid')],
+        'summary': {
+          'payment_period_cents': {
+            'membership_invoice': 2839,
+            'donation': 1213,
+            'prepayment': 1409,
+          },
+        },
+      });
+      await tester.ensureVisible(find.text('Vereinskasse').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vereinskasse').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Rechnungszahlung · 28,39 EUR'), findsOneWidget);
+      expect(find.text('Spende · 12,13 EUR'), findsOneWidget);
+      expect(find.text('Vorauszahlung · 14,09 EUR'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'finance overview separates balances and navigates to focused lists',
     (tester) async {
       await _pump(tester, {

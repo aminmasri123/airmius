@@ -1,0 +1,47 @@
+# T35-15 · Standort im freien Lauf
+
+15.12.2026 · Runde 41 · lokaler Arbeitsstand. Ergänzung zur [Geräteprüfung aus Runde 34](device-permissions-r34.md) und zu [Kamera, Fotos und Dateien aus Runde 39](device-permissions-r39.md).
+
+## Lokaler Aufbau
+
+Android 16 im isolierten AVD `Airmius_QA27`, 720 × 1600 Pixel, 320 dpi. Flugmodus aktiv, WLAN aus. Schreibgeschützter Emulatorlauf ohne Snapshot mit eigenem ADB-Server auf Port 5094 für `emulator-5592`. Das getrennte Debugpaket `com.airmius.app.qa41` in `tmp/qa41device/app` verwendete die Offline-Buildkonfiguration aus Runde 34, das aktuelle Flutter-`lib` und die aktuelle Android-Integration. Die Karte lief mit dem vorhandenen Schalter `showMapTiles: false`. Es wurden weder externe Karten noch echte Standorte oder Konten verwendet.
+
+Die temporäre Startseite meldete das synthetische Konto 41 über den App-Anmeldeweg mit einem lokalen Testtransport an. Sie öffnete die tatsächliche Trainingsseite, den freien Lauf oder die vorhandene Ortseingabe. Der Testtransport nahm die Track-Anfragen nur im Arbeitsspeicher entgegen. Die Positionsabfrage und die Android-Berechtigungen liefen über das echte Geolocator-Plugin. Die GPS-Fixes kamen per `adb emu geo fix 12.345 45.678` aus dem Emulator. Die externe Abschaltung und Wiederaktivierung des Dienstes wurden über `cmd location set-location-enabled false` beziehungsweise `true` ausschließlich in diesem AVD durchgeführt. Keine neuen Testzugänge, Berechtigungen oder Änderungen am Server.
+
+## Befunde
+
+- Vorher zeigte die App nach erfolgreicher Standortfreigabe und externem Abschalten des Standortdienstes weiterhin „GPS bereit“ mit aktivem „Lauf starten“. Android bestätigte gleichzeitig den deaktivierten Dienst. Die Rückkehr wurde nur nach Öffnen der Einstellungen über den eigenen Button geprüft.
+- Bei „Approximate“ statt „Precise“ bestätigte Android nur die grobe Berechtigung. Der bisherige Ablauf wartete auf ein Signal und meldete anschließend lediglich „GPS ist derzeit nicht verfügbar“.
+- Die Widget-Gegenproben belegten einen trotz 1200 m Ungenauigkeit übertragenen ersten Punkt und eine Wiederaufnahme nach entzogenem Zugriff. Auch ein erst nach dem Entzug zurückgelieferter Standort konnte eine Aufnahme starten.
+- Der freie Lauf prüft nun nach der Rückkehr und vor Start oder Fortsetzen ohne erneuten Berechtigungsdialog den Dienst und die Berechtigung. Das Ergebnis wird vor Übernahme eines eingetroffenen GPS-Fixes noch einmal geprüft. Für den ersten Punkt gilt dieselbe Grenze von 50 m wie für die folgenden Punkte. Bei Verlust wird die Live-Markierung entfernt. Die frühere Position bleibt bei einer bloßen Vorschau nicht im Mittelpunkt. Bereits aufgezeichnete Entwürfe bleiben erhalten.
+- Bei nur ungefährer Berechtigung nennt die App die präzise Position als Voraussetzung für die GPS-Strecke und verweist auf die manuelle Trainingserfassung. Es erfolgt keine automatische Anforderung einer höheren Berechtigung.
+
+## Bedienung im Emulator
+
+1. Konto 41 → Training → „Trainingspläne & Logs“ → „Freien Lauf starten“. Den Hinweis zur Hintergrundnutzung bestätigt. Android-Zugriff abgelehnt. „Standortzugriff wurde nicht erlaubt“ und „GPS erneut prüfen“ erschienen. Der erneute Versuch erlaubte die Auswahl „Approximate“ und „While using the app“. Android meldete groben Zugriff und keine Präzisionsfreigabe. Der Vorherlauf endete mit dem genannten allgemeinen Timeout.
+2. Umstellung auf präzisen Zugriff und simulierte GPS-Fixes. Der Vorherlauf zeigte nach externem Ausschalten des Dienstes weiterhin eine Startmöglichkeit. Der korrigierte Lauf zeigte stattdessen „Standortdienste sind ausgeschaltet“ und „Standort einschalten“. Die Schaltfläche öffnete die Systemseite. Aktivieren und Zurück führten zu „GPS bereit“. Auch beim Wechsel über Android-Home und außerhalb der App ausgeschaltetem bzw. wieder eingeschaltetem Dienst änderte sich der Zustand korrekt.
+3. „Lauf starten“, Android-Benachrichtigungsrecht für das Testpaket erlaubt, simulierte Position. Der lokale Transport zeigte ein `POST /api/v1/sport-tracks` mit einem Punkt und 5 m Genauigkeit. Nach Abschalten des Dienstes während der Aufzeichnung erschien „Lauf pausiert“ bei 21 Sekunden. Der Transport erhielt ein `PATCH` mit `paused` ohne weiteren Punkt. Das Wiedereinschalten führte nicht zu einer automatischen Wiederaufnahme.
+4. In Android „Use precise location“ ausgeschaltet. Die App kehrte zur Teststartseite zurück. Der erneut geöffnete Lauf zeigte den Entwurf mit 21 Sekunden, „Lauf pausiert“, den Hinweis zur genauen Position und manuellen Eingabe sowie die App-Einstellungen. Tippen auf das deaktivierte „Fortsetzen“ löste keine Anfrage aus. Über die App-Einstellungen erneut präzise freigegeben, mit Zurück zum Lauf. Erst das ausdrückliche Fortsetzen erzeugte ein `PATCH /api/v1/sport-tracks/411` mit `recording` und einen neuen Punkt für dieselbe Aufzeichnung. Der Lückenhinweis erschien.
+5. Während der wieder laufenden Aufzeichnung Android → App-Info → Permissions → Location → „Don’t allow“. Android meldete beide Standortrechte als deaktiviert und beendete den App-Prozess. Nach dem Wiederöffnen des freien Laufs erhielt der lokale Transport für denselben Entwurf ein `PATCH` mit `paused` und ohne Punkt. Android fragte bei diesem ausdrücklichen Öffnen erneut nach Zugriff. Nach Ablehnung stand der Entwurf bei 39 Sekunden auf „Lauf pausiert“ mit dem Hinweis auf die App-Einstellungen. Tippen auf „Fortsetzen“ startete die Aufnahme nicht. Der Lauf blieb beim Verlassen als Entwurf erhalten.
+6. Über „Pausiert verlassen“ zurück, dann Training → „Durchgeführt“ → „Training eintragen“. Das Formular zur manuellen Erfassung von Titel, Sportart, Dauer und Distanz öffnete sich bei deaktivierten Standortrechten ohne GPS-Abfrage. Ohne Speichern abgebrochen.
+7. Separate Ortseingabe → „Meinen aktuellen Standort verwenden“ ohne Standortfreigabe → „Koordinaten manuell (optional)“. Vorher erschienen nach Eingabe gültiger Koordinaten gleichzeitig „Ort ausgewählt“ und „Der aktuelle Standort konnte nicht ermittelt werden“. Die Wiederholung im neu gebauten APK zeigte nur „Ort ausgewählt“ und die beiden Testwerte 45.678 und 12.345. Android meldete beide Standortrechte weiterhin als entzogen. Der zusätzliche Widgettest belegt den Vorrang manueller Eingaben vor später eintreffenden GPS-Antworten.
+
+## Testnachweise
+
+Im Verzeichnis `mobile/airmius_mobile` mit `TEST_TOKEN=qa41device` und lokalem Flutter-SDK ausgeführt.
+
+```text
+flutter test --no-pub --concurrency=1 --reporter=expanded test/free_run_location_permissions_test.dart test/free_run_draft_store_test.dart test/permission_onboarding_screen_test.dart
+flutter test --no-pub --concurrency=1 --reporter=expanded test/widget_test.dart --plain-name "free run starts"
+dart analyze lib/screens/free_run_screen.dart lib/widgets/assisted_sport_location.dart test/free_run_location_permissions_test.dart
+```
+
+13/13 und 2/2 Tests bestanden, Analyse aller drei Dateien ohne Befund. Sieben neue Widgettests prüfen die Rückkehr bei abgeschaltetem Dienst, den ungenauen ersten Punkt, einen verspäteten Fix nach Entzug, unterbundenes Fortsetzen, ungefähre Freigabe, den Pausen- und Rückkehrweg und den Vorrang manueller Koordinaten nach Fehler oder verspäteter GPS-Antwort. Die Breiten betragen 360, 768 und 1440 logische Pixel, ergänzt um die bestehenden kompakten Tests mit und ohne geplante Route. In der temporären Kopie `flutter pub get --offline`, dann Gradle 9.1.0 im kopierten Android-Verzeichnis mit `--offline --max-workers=3 -Ptarget-platform=android-x64 -Ptarget=lib/qa41.dart assembleDebug`. Das getrennte APK wurde über den beschränkten ADB-Kanal nur in diesem Emulator installiert.
+
+## Grenzen und zusätzlicher Umgebungsabgleich
+
+Für T35-15 bleiben iOS, reale Mobilgeräte, andere Android-Versionen und Herstellerdialoge ungeprüft. Der Test nutzte weder reale Bewegung und Karten noch einen produktiven Server. Kein Abschluss und keine Veröffentlichung einer Laufstrecke. Nach dem Android-Prozessende wurde die Pausenmeldung erst beim Wiederöffnen des Entwurfs am lokalen Transport beobachtet. Ein sofortiger serverseitiger Statuswechsel während des Prozessendes ist dadurch nicht belegt.
+
+Für T06-05, T06-10 und T06-11 ergänzt die lokale Bestandsprüfung den [Gerätelauf in Runde 40](push-device-r40.md). Windows-Build 10.0.26200, `xcodebuild`, `xcrun`, `simctl`, Swift und CocoaPods sind über `Get-Command` nicht verfügbar. Das freigegebene AVD verwendet das Android-36-Image `google_apis/x86_64` mit `PlayStore.enabled=false`. Flugmodus war aktiv. Eine Android-Firebase-Konfigurationsdatei und die Flutter-Optionen für Android und iOS liegen vor. Der iOS-Standardpfad `ios/Runner/GoogleService-Info.plist` ist in diesem Checkout nicht belegt. Die iOS-Optionen im Dart-Code, das Push-Entitlement und der Hintergrundmodus sind vorhanden. Diese Bestandsaufnahme trifft keine Aussage über die Gültigkeit von Providerzugängen. Es wurden weder Providerdienste installiert noch externe Systeme oder private Geräte angefragt.
+
+Offen sind echte FCM-/APNs-Zustellung und der Klickpfad über den jeweiligen Provider in allen Appzuständen, bereits unterwegs befindliche Zustellungen beim Kontowechsel sowie die Wiederholung und der Lesestatus auf zwei realen Geräten. Dafür sind freigegebene verbundene Testgeräte, eine geprüfte Testregistrierung und für iOS eine signierte Test-App auf geeigneter Apple-Infrastruktur nötig. Der dedizierte lokale Emulator und die bisherige Simulation ersetzen diesen Nachweis nicht.

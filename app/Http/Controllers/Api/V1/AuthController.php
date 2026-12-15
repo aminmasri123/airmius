@@ -5,16 +5,20 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\Fortify\CreateNewUser;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
+use App\Models\MobileDeviceToken;
 use App\Models\User;
 use App\Notifications\MobileVerifyEmail;
 use App\Support\AccountAccess;
+use App\Support\MobileSocialLogin;
 use App\Support\MobileTwoFactorChallenge;
 use App\Support\ProgressiveLoginLockout;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Features;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -49,7 +53,7 @@ class AuthController extends Controller
             $verificationEmailSent = false;
             Log::warning('Registration verification notification could not be sent.', [
                 'user_id' => $user->id,
-                'exception' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
 
@@ -81,11 +85,29 @@ class AuthController extends Controller
         }
 
         $user = $request->user() ?? Auth::user();
-        AccountAccess::ensureAllowed($user);
-        $tokenName = $credentials['device_name'] ?? 'mobile';
-
         if ($user->hasEnabledTwoFactorAuthentication()) {
             Auth::logout();
+        }
+
+        return $this->completeLogin($request, $user, $challenges, $credentials['device_name'] ?? 'mobile');
+    }
+
+    public function exchangeSocialLogin(Request $request, MobileTwoFactorChallenge $challenges)
+    {
+        $input = $request->validate([
+            'code' => ['required', 'string', 'size:64'],
+            'verifier' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{43,128}$/D'],
+        ]);
+        $user = MobileSocialLogin::redeem($input['code'], $input['verifier']);
+
+        return $this->completeLogin($request, $user, $challenges, 'mobile-social')
+            ->header('Cache-Control', 'no-store');
+    }
+
+    private function completeLogin(Request $request, User $user, MobileTwoFactorChallenge $challenges, string $tokenName)
+    {
+        AccountAccess::ensureAllowed($user);
+        if ($user->hasEnabledTwoFactorAuthentication()) {
             $challenge = $challenges->issue($user, $tokenName);
             $availableMethods = ['authenticator', 'recovery_code'];
 
@@ -114,7 +136,20 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $request->user()?->currentAccessToken()?->delete();
+        $user = $request->user();
+        $login = $user?->currentAccessToken();
+        if ($login instanceof PersonalAccessToken && $login->exists) {
+            DB::transaction(function () use ($user, $login) {
+                $active = $user->tokens()->lockForUpdate()->find($login->getKey());
+                if (! $active) {
+                    return;
+                }
+                MobileDeviceToken::query()->where('user_id', $user->id)
+                    ->where('personal_access_token_id', $login->getKey())
+                    ->whereNull('disabled_at')->update(['disabled_at' => now()]);
+                $active->delete();
+            }, 3);
+        }
 
         return response()->json([
             'data' => [

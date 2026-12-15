@@ -39,7 +39,8 @@ class _PlanningWorkspaceScreenState extends State<PlanningWorkspaceScreen> {
   List<AirmiusJson> clubs = [], rows = [], events = [];
   int? clubId, teamId;
   bool initialized = false, loading = true, canEdit = false;
-  bool initialSelectionApplied = false;
+  late int? requestedClubId = widget.initialClubId;
+  late int? requestedTeamId = widget.initialTeamId;
   int generation = 0;
   String? error;
   AirmiusJson get club =>
@@ -69,32 +70,38 @@ class _PlanningWorkspaceScreenState extends State<PlanningWorkspaceScreen> {
       final workspace = planningData(await client.planningWorkspace());
       if (!mounted || run != generation) return;
       clubs = planningRows(workspace['clubs']);
-      final preferred =
-          clubId ?? (initialSelectionApplied ? null : widget.initialClubId);
-      clubId = clubs.any((c) => planningId(c['id']) == preferred)
-          ? preferred
+      clubId = clubs.any((c) => planningId(c['id']) == requestedClubId)
+          ? requestedClubId
           : null;
-      if (clubId == null &&
-          !initialSelectionApplied &&
-          widget.initialTeamId != null) {
+      if (requestedClubId == null && requestedTeamId != null) {
         for (final c in clubs) {
           if (planningRows(
             c['teams'],
-          ).any((team) => planningId(team['id']) == widget.initialTeamId)) {
+          ).any((team) => planningId(team['id']) == requestedTeamId)) {
             clubId = planningId(c['id']);
+            break;
           }
         }
       }
-      clubId ??= clubs.isEmpty ? null : planningId(clubs.first['id']);
-      final preferredTeam =
-          teamId ?? (initialSelectionApplied ? null : widget.initialTeamId);
-      teamId = teams.any((c) => planningId(c['id']) == preferredTeam)
-          ? preferredTeam
+      if (requestedClubId == null &&
+          requestedTeamId == null &&
+          clubs.isNotEmpty) {
+        clubId = planningId(clubs.first['id']);
+      }
+      teamId = teams.any((c) => planningId(c['id']) == requestedTeamId)
+          ? requestedTeamId
           : null;
+      // Never silently substitute another workspace after losing a team or club.
+      if ((requestedClubId != null && clubId == null) ||
+          (requestedTeamId != null && teamId == null)) {
+        error = t('forbidden');
+        return;
+      }
       if (widget.seasons) {
         teamId ??= teams.isEmpty ? null : planningId(teams.first['id']);
       }
-      initialSelectionApplied = true;
+      requestedClubId = clubId;
+      requestedTeamId = teamId;
       if (clubId != null) {
         if (widget.seasons && teamId != null) {
           final data = planningData(await client.seasonPlans(teamId!));
@@ -214,8 +221,8 @@ class _PlanningWorkspaceScreenState extends State<PlanningWorkspaceScreen> {
                 onChanged: loading
                     ? null
                     : (v) {
-                        clubId = v;
-                        teamId = null;
+                        requestedClubId = v;
+                        requestedTeamId = null;
                         reload();
                       },
               ),
@@ -241,7 +248,7 @@ class _PlanningWorkspaceScreenState extends State<PlanningWorkspaceScreen> {
                 onChanged: loading
                     ? null
                     : (v) {
-                        teamId = v;
+                        requestedTeamId = v;
                         reload();
                       },
               ),

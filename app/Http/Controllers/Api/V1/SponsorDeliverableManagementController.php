@@ -215,7 +215,7 @@ class SponsorDeliverableManagementController extends Controller
             'deliverable_id' => $deliverable->id,
             'status' => $deliverable->status,
             'due_at' => $deliverable->due_at?->toDateString(),
-            'has_evidence' => filled($deliverable->fulfillment_evidence),
+            'has_evidence' => filled($deliverable->fulfillment_evidence) || ! empty($deliverable->evidence_images),
         ], Arr::except($data, ['fulfillment_evidence'])));
     }
 

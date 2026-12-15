@@ -15,6 +15,8 @@ import '../screens/clubs_screen.dart';
 import '../screens/commerce_center_screen.dart';
 import '../screens/conversations_center_screen.dart';
 import '../screens/event_management_screen.dart';
+import '../screens/exercise_library_screen.dart';
+import '../screens/family_calendar_screen.dart';
 import '../screens/feed_center_screen.dart';
 import '../screens/file_manager_screen.dart';
 import '../screens/friends_social_graph_screen.dart';
@@ -24,6 +26,7 @@ import '../screens/learning_screen.dart';
 import '../screens/marketplace_screen.dart';
 import '../screens/maturity_center_screen.dart';
 import '../screens/media_guidelines_screen.dart';
+import '../screens/notifications_center_screen.dart';
 import '../screens/nutrition_center_screen.dart';
 import '../screens/outfit_subscription_center_screen.dart';
 import '../screens/recruiting_pipeline_screen.dart';
@@ -39,6 +42,7 @@ import '../screens/subscription_center_screen.dart';
 import '../screens/support_helpdesk_screen.dart';
 import '../screens/teams_center_screen.dart';
 import '../screens/trainer_cockpit_screen.dart';
+import '../screens/training_availability_screen.dart';
 import '../screens/training_plans_logs_screen.dart';
 import '../screens/users_center_screen.dart';
 import '../screens/workspace_center_screen.dart';
@@ -81,6 +85,8 @@ final class AirmiusModuleDestination {
     'users': 'Nutzer',
     'roles': 'Rollen & Rechte',
     'commerce': 'Commerce',
+    'rides': 'Fahrgemeinschaften',
+    'subscriptions': 'Abos & Rechnungen',
   };
 
   static Widget? resolveKey(
@@ -93,6 +99,10 @@ final class AirmiusModuleDestination {
     VoidCallback? onFooterNavigationChanged,
   }) {
     if (key == 'support') return const SupportHelpdeskScreen();
+    if (key == 'family_calendar') return const FamilyCalendarScreen();
+    if (key == 'notifications') return const NotificationsCenterScreen();
+    if (key == 'exercises') return const ExerciseLibraryScreen();
+    if (key == 'availability') return const TrainingAvailabilityScreen();
 
     final title = searchableModuleTitles[key];
     if (title == null) return null;

@@ -39,7 +39,7 @@ const copy = {
         },
         delete: {
             title: 'Verein „{name}“ löschen',
-            message: 'Der Verein sowie seine Teams, Mitgliedschaften und operativen Vereinsdaten werden endgültig gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
+            message: 'Die Plattformverwaltung löscht den Verein samt Teams, Mitgliedschaften und operativen Vereinsdaten sofort. Die 30-tägige Bedenkzeit für Besitzer entfällt. Diese Aktion kann nicht rückgängig gemacht werden.',
             input_label: 'Zur Bestätigung den Vereinsnamen exakt eingeben',
             confirm: 'Endgültig löschen',
             mismatch: 'Der eingegebene Vereinsname stimmt nicht überein.',
@@ -87,7 +87,7 @@ const copy = {
         },
         delete: {
             title: 'Delete club “{name}”',
-            message: 'The club and its teams, memberships and operational club data will be permanently deleted. This action cannot be undone.',
+            message: 'Platform administrators delete the club, its teams, memberships and operational data immediately. The 30-day owner grace period does not apply. This action cannot be undone.',
             input_label: 'Enter the exact club name to confirm',
             confirm: 'Delete permanently',
             mismatch: 'The entered club name does not match.',
@@ -135,7 +135,7 @@ const copy = {
         },
         delete: {
             title: 'Supprimer le club « {name} »',
-            message: 'Le club, ses équipes, ses adhésions et ses données opérationnelles seront définitivement supprimés. Cette action est irréversible.',
+            message: 'La plateforme supprime immédiatement le club, ses équipes, ses adhésions et ses données opérationnelles. Le délai de réflexion de 30 jours réservé aux propriétaires ne s’applique pas. Cette action est irréversible.',
             input_label: 'Saisissez le nom exact du club pour confirmer',
             confirm: 'Supprimer définitivement',
             mismatch: 'Le nom du club saisi ne correspond pas.',
@@ -183,7 +183,7 @@ const copy = {
         },
         delete: {
             title: 'حذف النادي «{name}»',
-            message: 'سيتم حذف النادي وفرقه وعضوياته وبياناته التشغيلية نهائيًا. لا يمكن التراجع عن هذا الإجراء.',
+            message: 'تحذف إدارة المنصة النادي وفرقه وعضوياته وبياناته التشغيلية فورًا. لا تُطبّق مهلة التراجع البالغة 30 يومًا المخصصة للمالكين. لا يمكن التراجع عن هذا الإجراء.',
             input_label: 'أدخل اسم النادي بالكامل للتأكيد',
             confirm: 'حذف نهائي',
             mismatch: 'اسم النادي الذي أدخلته غير مطابق.',

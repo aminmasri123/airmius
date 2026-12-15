@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/airmius_l10n.dart';
@@ -15,23 +16,43 @@ class PermissionOnboardingScreen extends StatefulWidget {
       _PermissionOnboardingScreenState();
 }
 
-class _PermissionOnboardingScreenState
-    extends State<PermissionOnboardingScreen> {
+class _PermissionOnboardingScreenState extends State<PermissionOnboardingScreen>
+    with WidgetsBindingObserver {
   final Map<Permission, PermissionStatus> _statuses = {};
   bool _requesting = false;
+  int _statusRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshStatuses();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_requesting) {
+      _refreshStatuses();
+    }
+  }
+
   Future<void> _refreshStatuses() async {
+    final revision = ++_statusRevision;
     final statuses = <Permission, PermissionStatus>{};
     for (final permission in _permissions) {
-      statuses[permission] = await permission.status;
+      try {
+        statuses[permission] = await permission.status;
+      } on PlatformException {
+        // A failed check must not leave a stale grant on this card.
+      }
+      if (!mounted || revision != _statusRevision) return;
     }
-    if (!mounted) return;
     setState(
       () => _statuses
         ..clear()
@@ -39,33 +60,36 @@ class _PermissionOnboardingScreenState
     );
   }
 
-  Future<void> _requestAll() async {
-    if (_requesting) return;
-    setState(() => _requesting = true);
-    try {
-      for (final permission in _permissions) {
-        if (!mounted) return;
-        final status = await permission.status;
-        if (!status.isGranted && !status.isPermanentlyDenied) {
-          _statuses[permission] = await permission.request();
-          if (mounted) setState(() {});
-        }
-      }
-    } finally {
-      if (mounted) setState(() => _requesting = false);
-    }
+  void _showFailure() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AirmiusScope.of(context).t('account.error'))),
+    );
   }
 
-  Future<void> _request(Permission permission) async {
-    final current = await permission.status;
-    if (current.isPermanentlyDenied || current.isRestricted) {
-      await openAppSettings();
-      await _refreshStatuses();
-      return;
+  Future<void> _request([Permission? selected]) async {
+    if (_requesting) return;
+    _statusRevision++;
+    setState(() => _requesting = true);
+    try {
+      for (final permission in selected == null ? _permissions : [selected]) {
+        if (!mounted) return;
+        final status = await permission.status;
+        if (!mounted) return;
+        if (status.isPermanentlyDenied || status.isRestricted) {
+          if (selected != null && !await openAppSettings()) _showFailure();
+        } else if (!status.isGranted) {
+          await permission.request();
+        }
+      }
+    } on PlatformException {
+      _showFailure();
+    } finally {
+      if (mounted) {
+        setState(() => _requesting = false);
+        _refreshStatuses();
+      }
     }
-    final status = await permission.request();
-    if (!mounted) return;
-    setState(() => _statuses[permission] = status);
   }
 
   Future<void> _complete() async {
@@ -124,7 +148,9 @@ class _PermissionOnboardingScreenState
                     title: scope.t('permissions.notificationsTitle'),
                     body: scope.t('permissions.notificationsBody'),
                     status: _statuses[Permission.notification],
-                    onPressed: () => _request(Permission.notification),
+                    onPressed: _requesting
+                        ? null
+                        : () => _request(Permission.notification),
                     scope: scope,
                   ),
                   const SizedBox(height: 12),
@@ -134,7 +160,9 @@ class _PermissionOnboardingScreenState
                     title: scope.t('permissions.cameraTitle'),
                     body: scope.t('permissions.cameraBody'),
                     status: _statuses[Permission.camera],
-                    onPressed: () => _request(Permission.camera),
+                    onPressed: _requesting
+                        ? null
+                        : () => _request(Permission.camera),
                     scope: scope,
                   ),
                   const SizedBox(height: 12),
@@ -144,7 +172,9 @@ class _PermissionOnboardingScreenState
                     title: scope.t('permissions.locationTitle'),
                     body: scope.t('permissions.locationBody'),
                     status: _statuses[Permission.locationWhenInUse],
-                    onPressed: () => _request(Permission.locationWhenInUse),
+                    onPressed: _requesting
+                        ? null
+                        : () => _request(Permission.locationWhenInUse),
                     scope: scope,
                   ),
                   const SizedBox(height: 22),
@@ -153,7 +183,7 @@ class _PermissionOnboardingScreenState
                         ? scope.t('permissions.pleaseWait')
                         : scope.t('permissions.allow'),
                     icon: Icons.verified_user_outlined,
-                    onPressed: _requesting ? null : _requestAll,
+                    onPressed: _requesting ? null : () => _request(),
                   ),
                   const SizedBox(height: 10),
                   AirmiusButton(
@@ -194,7 +224,7 @@ class _PermissionCard extends StatelessWidget {
   final String title;
   final String body;
   final PermissionStatus? status;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final AirmiusScope scope;
 
   @override

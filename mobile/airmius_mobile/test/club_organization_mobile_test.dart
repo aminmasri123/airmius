@@ -148,6 +148,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Staffel'), 350);
     expect(find.text('Staffel'), findsOneWidget);
+
+    // A real pull-to-refresh starts at the top of the lazy list.
+    await tester.drag(find.byType(ListView), const Offset(0, 1800));
+    await tester.pumpAndSettle();
+    expect(find.text('Fußball'), findsOneWidget);
+    transport.denied = true;
+    await tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Staffel'), findsNothing);
+    expect(find.text('Fußball'), findsNothing);
+    expect(find.byTooltip('Eintrag anlegen'), findsNothing);
+    expect(find.byType(MaterialBanner), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 
@@ -172,8 +187,16 @@ class _ThrowingTransport implements AirmiusApiTransport {
 }
 
 class _OrganizationTransport implements AirmiusApiTransport {
+  bool denied = false;
+
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
+    if (denied) {
+      return const AirmiusApiResponse(
+        statusCode: 403,
+        body: '{"message":"Kein Zugriff"}',
+      );
+    }
     return const AirmiusApiResponse(
       statusCode: 200,
       body:

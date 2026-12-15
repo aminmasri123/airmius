@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/airmius_api_client.dart';
+import '../core/airmius_date_input.dart' show airmiusUtcInstant;
 import '../core/airmius_free_run_draft_store.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
@@ -26,6 +27,8 @@ enum FreeRunLocationState {
   serviceDisabled,
   permissionDenied,
   permissionPermanentlyDenied,
+  reducedAccuracy,
+  weakSignal,
   unavailable,
 }
 
@@ -36,6 +39,7 @@ class FreeRunLocationSample {
     required this.recordedAt,
     this.elevationMeters,
     this.accuracyMeters,
+    this.segmentStart = false,
   });
 
   final double latitude;
@@ -43,6 +47,16 @@ class FreeRunLocationSample {
   final DateTime recordedAt;
   final double? elevationMeters;
   final double? accuracyMeters;
+  final bool segmentStart;
+
+  FreeRunLocationSample startSegment() => FreeRunLocationSample(
+    latitude: latitude,
+    longitude: longitude,
+    recordedAt: recordedAt,
+    elevationMeters: elevationMeters,
+    accuracyMeters: accuracyMeters,
+    segmentStart: true,
+  );
 
   LatLng get latLng => LatLng(latitude, longitude);
 
@@ -52,6 +66,7 @@ class FreeRunLocationSample {
     'recorded_at': recordedAt.toIso8601String(),
     if (elevationMeters != null) 'elevation_m': elevationMeters,
     if (accuracyMeters != null) 'accuracy_m': accuracyMeters,
+    if (segmentStart) 'segment_start': true,
   };
 
   static FreeRunLocationSample? fromJson(Object? value) {
@@ -67,6 +82,7 @@ class FreeRunLocationSample {
       longitude: longitude,
       recordedAt: recordedAt,
       elevationMeters: double.tryParse('${value['elevation_m'] ?? ''}'),
+      segmentStart: value['segment_start'] == true,
       accuracyMeters: double.tryParse('${value['accuracy_m'] ?? ''}'),
     );
   }
@@ -92,7 +108,13 @@ abstract interface class FreeRunLocationSource {
   Future<bool> openLocationSettings();
 }
 
-class GeolocatorFreeRunLocationSource implements FreeRunLocationSource {
+/// Inspect the current permission without opening a new system prompt.
+abstract interface class FreeRunLocationProbe {
+  Future<FreeRunLocationState> inspect();
+}
+
+class GeolocatorFreeRunLocationSource
+    implements FreeRunLocationSource, FreeRunLocationProbe {
   const GeolocatorFreeRunLocationSource();
 
   @override
@@ -100,20 +122,33 @@ class GeolocatorFreeRunLocationSource implements FreeRunLocationSource {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
-  Future<FreeRunLocationState> prepare() async {
+  Future<FreeRunLocationState> prepare() => _access(request: true);
+
+  @override
+  Future<FreeRunLocationState> inspect() => _access(request: false);
+
+  Future<FreeRunLocationState> _access({required bool request}) async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       return FreeRunLocationState.serviceDisabled;
     }
 
     var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
+    if (request && permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
     if (permission == LocationPermission.deniedForever) {
       return FreeRunLocationState.permissionPermanentlyDenied;
     }
-    if (permission == LocationPermission.denied) {
+    if (permission != LocationPermission.whileInUse &&
+        permission != LocationPermission.always) {
       return FreeRunLocationState.permissionDenied;
+    }
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) &&
+        await Geolocator.getLocationAccuracy() ==
+            LocationAccuracyStatus.reduced) {
+      return FreeRunLocationState.reducedAccuracy;
     }
     return FreeRunLocationState.ready;
   }
@@ -146,7 +181,8 @@ class GeolocatorFreeRunLocationSource implements FreeRunLocationSource {
     if (supportsBackgroundTracking) {
       settings = AndroidSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 5,
+        // Even stationary fixes distinguish a rest from a missing GPS signal.
+        distanceFilter: 0,
         intervalDuration: const Duration(seconds: 5),
         foregroundNotificationConfig: ForegroundNotificationConfig(
           notificationTitle: notificationTitle,
@@ -221,11 +257,20 @@ class _FreeRunScreenState extends State<FreeRunScreen>
     final geometry = _plannedRoute?['route_geometry'];
     final coordinates = geometry is Map ? geometry['coordinates'] : null;
     if (coordinates is! List) return [];
-    return coordinates.whereType<List>().where((p) =>
-      p.length >= 2 && p[0] is num && p[1] is num &&
-      (p[0] as num).isFinite && (p[1] as num).isFinite &&
-      (p[0] as num).abs() <= 180 && (p[1] as num).abs() <= 90
-    ).map((p) => LatLng((p[1] as num).toDouble(), (p[0] as num).toDouble())).toList();
+    return coordinates
+        .whereType<List>()
+        .where(
+          (p) =>
+              p.length >= 2 &&
+              p[0] is num &&
+              p[1] is num &&
+              (p[0] as num).isFinite &&
+              (p[1] as num).isFinite &&
+              (p[0] as num).abs() <= 180 &&
+              (p[1] as num).abs() <= 90,
+        )
+        .map((p) => LatLng((p[1] as num).toDouble(), (p[0] as num).toDouble()))
+        .toList();
   }
 
   late final FreeRunLocationSource _locationSource;
@@ -247,7 +292,22 @@ class _FreeRunScreenState extends State<FreeRunScreen>
   bool _initialized = false;
   bool _mapReady = false;
   bool _followLocation = true;
-  bool _flushing = false;
+  Future<void>? _flushing;
+  Future<void>? _syncingPause;
+  bool _pausePending = false;
+  bool _discarding = false;
+  bool _disclosureAccepted = false;
+  bool _checkingLocation = false;
+  bool _resuming = false;
+  bool _needsSegment = false;
+  static const _gpsLimit = Duration(seconds: 30);
+  DateTime? _lastFix;
+  DateTime? _lastReceivedAt;
+  bool get _waitingForGps =>
+      _phase == _FreeRunPhase.recording &&
+      _lastReceivedAt != null &&
+      DateTime.now().difference(_lastReceivedAt!) >= _gpsLimit;
+  bool _hasSegments = false;
   bool _syncWarning = false;
   bool _backgroundPaused = false;
   String? _errorKey;
@@ -297,6 +357,20 @@ class _FreeRunScreenState extends State<FreeRunScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _syncWarning && _hasActiveRun) {
+      unawaited(
+        _phase == _FreeRunPhase.paused
+            ? _syncPausedTrack()
+            : _flushPending(force: true),
+      );
+    }
+    if (state == AppLifecycleState.resumed &&
+        _disclosureAccepted &&
+        !_checkingLocation &&
+        !_resuming &&
+        (_phase == _FreeRunPhase.ready || _hasActiveRun)) {
+      unawaited(_refreshLocationAccess());
+    }
     if (state != AppLifecycleState.resumed &&
         _phase == _FreeRunPhase.recording) {
       if (_locationSource.supportsBackgroundTracking) {
@@ -329,34 +403,16 @@ class _FreeRunScreenState extends State<FreeRunScreen>
     }
 
     final draft = await _draftStore.read(userId: userId);
-    if (draft != null) _restoreDraft(draft);
-
-    if (!await _ensureAndroidBackgroundDisclosure()) return;
-
-    try {
-      final state = await _locationSource.prepare();
-      if (!mounted) return;
-      setState(() => _locationState = state);
-      if (state == FreeRunLocationState.ready) {
-        final sample = await _locationSource.current();
-        if (!mounted) return;
-        setState(() {
-          _currentSample = sample;
-          if (_phase == _FreeRunPhase.preparing) {
-            _phase = _FreeRunPhase.ready;
-          }
-        });
-        _moveMap(_points.isNotEmpty ? _points.last : sample);
-      } else if (_phase == _FreeRunPhase.preparing) {
-        setState(() => _phase = _FreeRunPhase.ready);
+    if (!mounted) return;
+    if (draft != null) {
+      _restoreDraft(draft);
+      if (_phase == _FreeRunPhase.paused &&
+          (_pausePending || _pendingPoints.isNotEmpty)) {
+        unawaited(_syncPausedTrack());
       }
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _locationState = FreeRunLocationState.unavailable;
-        if (_phase == _FreeRunPhase.preparing) _phase = _FreeRunPhase.ready;
-      });
     }
+
+    await _retryLocation();
   }
 
   void _restoreDraft(Map<String, dynamic> draft) {
@@ -376,7 +432,9 @@ class _FreeRunScreenState extends State<FreeRunScreen>
     _trackId = trackId;
     // A restored recording retains its own route, even when opened from another route.
     final savedRoute = draft['planned_route'];
-    _plannedRoute = savedRoute is Map ? Map<String, dynamic>.from(savedRoute) : null;
+    _plannedRoute = savedRoute is Map
+        ? Map<String, dynamic>.from(savedRoute)
+        : null;
     _startedAt = startedAt;
     _finishedActiveDuration = Duration(
       seconds: int.tryParse('${draft['active_seconds'] ?? 0}') ?? 0,
@@ -384,19 +442,33 @@ class _FreeRunScreenState extends State<FreeRunScreen>
     _points
       ..clear()
       ..addAll(restoredPoints);
+    _pausePending =
+        draft['pause_pending'] == true ||
+        draft['status'] == 'recording' ||
+        (draft['pending_count'] != null && draft['pending_count'] != 0);
+    final pending = int.tryParse('${draft['pending_count']}') ?? 0;
+    if (pending > 0 && pending < restoredPoints.length) {
+      _pendingPoints.addAll(
+        restoredPoints.sublist(restoredPoints.length - pending),
+      );
+      _syncWarning = true;
+    }
+    _hasSegments = restoredPoints.any((point) => point.segmentStart);
     _distanceMeters = _calculateDistance(restoredPoints);
     _currentSample = restoredPoints.last;
     _phase = _FreeRunPhase.paused;
   }
 
   Future<void> _retryLocation() async {
+    if (_checkingLocation) return;
     setState(() {
       _locationState = FreeRunLocationState.unavailable;
       _errorKey = null;
       if (!_hasActiveRun) _phase = _FreeRunPhase.preparing;
     });
-    if (await _ensureAndroidBackgroundDisclosure()) {
-      await _prepareLocationOnly();
+    _disclosureAccepted = await _ensureAndroidBackgroundDisclosure();
+    if (mounted && _disclosureAccepted) {
+      await _prepareLocationOnly(request: true);
     }
   }
 
@@ -449,33 +521,118 @@ class _FreeRunScreenState extends State<FreeRunScreen>
     return true;
   }
 
-  Future<void> _prepareLocationOnly() async {
+  Future<FreeRunLocationState> _inspectLocation() async {
+    final source = _locationSource;
+    if (source is! FreeRunLocationProbe) return _locationState;
     try {
-      final state = await _locationSource.prepare();
-      if (!mounted) return;
-      setState(() => _locationState = state);
-      if (state == FreeRunLocationState.ready) {
-        final sample = await _locationSource.current();
-        if (!mounted) return;
-        setState(() {
-          _currentSample = sample;
-          if (_phase == _FreeRunPhase.preparing) _phase = _FreeRunPhase.ready;
-        });
-        _moveMap(sample);
-      } else if (_phase == _FreeRunPhase.preparing) {
-        setState(() => _phase = _FreeRunPhase.ready);
+      final state = await (source as FreeRunLocationProbe).inspect();
+      if (state == FreeRunLocationState.permissionDenied &&
+          _locationState == FreeRunLocationState.permissionPermanentlyDenied) {
+        return _locationState;
       }
+      return state;
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _locationState = FreeRunLocationState.unavailable;
-        if (_phase == _FreeRunPhase.preparing) _phase = _FreeRunPhase.ready;
-      });
+      return FreeRunLocationState.unavailable;
     }
   }
 
+  void _locationLost(FreeRunLocationState state) {
+    final clearPreview =
+        _currentSample != null &&
+        _points.isEmpty &&
+        _plannedPoints.isEmpty &&
+        _mapReady;
+    setState(() {
+      _locationState = state;
+      _currentSample = null;
+      if (_phase == _FreeRunPhase.preparing) _phase = _FreeRunPhase.ready;
+    });
+    if (clearPreview) _mapController.move(_defaultCenter, 3);
+    if (_phase == _FreeRunPhase.recording) unawaited(_pause());
+  }
+
+  Future<void> _refreshLocationAccess() async {
+    final phase = _phase;
+    final state = await _inspectLocation();
+    if (!mounted || phase != _phase || _checkingLocation || _resuming) return;
+    if (state != FreeRunLocationState.ready) {
+      _locationLost(state);
+    } else if (_locationState != FreeRunLocationState.ready) {
+      await _prepareLocationOnly(request: false);
+    }
+  }
+
+  // Apply the same accuracy limit to the first point and the live stream.
+  static bool _weakFix(FreeRunLocationSample sample) =>
+      (sample.accuracyMeters ?? 0) > 50;
+
+  Future<FreeRunLocationSample?> _fix({
+    required bool request,
+    bool starting = false,
+  }) async {
+    try {
+      final state = request
+          ? await _locationSource.prepare()
+          : await _inspectLocation();
+      if (!mounted) return null;
+      if (state != FreeRunLocationState.ready) {
+        _locationLost(state);
+        return null;
+      }
+      if (starting) {
+        await _locationSource.prepareBackgroundTracking();
+        if (!mounted) return null;
+      }
+      final sample = await _locationSource.current();
+      if (!mounted) return null;
+      // The OS may revoke or downgrade access while a fix is in flight.
+      if (_locationSource is FreeRunLocationProbe) {
+        final latest = await _inspectLocation();
+        if (!mounted) return null;
+        if (latest != FreeRunLocationState.ready) {
+          _locationLost(latest);
+          return null;
+        }
+      }
+      if (_weakFix(sample)) {
+        _locationLost(FreeRunLocationState.weakSignal);
+        return null;
+      }
+      return sample;
+    } catch (_) {
+      if (!mounted) return null;
+      final state = await _inspectLocation();
+      if (mounted) {
+        _locationLost(
+          state == FreeRunLocationState.ready
+              ? FreeRunLocationState.unavailable
+              : state,
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _prepareLocationOnly({required bool request}) async {
+    if (_checkingLocation) return;
+    setState(() => _checkingLocation = true);
+    final sample = await _fix(request: request);
+    if (!mounted) return;
+    setState(() {
+      _checkingLocation = false;
+      if (sample == null) return;
+      _locationState = FreeRunLocationState.ready;
+      _currentSample = sample;
+      if (_errorKey == 'freeRun.gpsInterrupted') _errorKey = null;
+      if (_phase == _FreeRunPhase.preparing) _phase = _FreeRunPhase.ready;
+    });
+    if (sample != null) _moveMap(_points.isNotEmpty ? _points.last : sample);
+  }
+
   Future<void> _start() async {
-    if (_locationState != FreeRunLocationState.ready || _trackId != null) {
+    if (_phase != _FreeRunPhase.ready ||
+        _locationState != FreeRunLocationState.ready ||
+        _trackId != null) {
       return;
     }
     final title = AirmiusScope.of(context).t('freeRun.title');
@@ -485,15 +642,15 @@ class _FreeRunScreenState extends State<FreeRunScreen>
     });
 
     try {
-      await _locationSource.prepareBackgroundTracking();
-      final first = _currentSample ?? await _locationSource.current();
+      final first = await _fix(request: false, starting: true);
+      if (!mounted || first == null) return;
       final startedAt = DateTime.now();
       final response = await _client.createSportTrack({
         'title': _plannedRoute?['title'] ?? title,
         if (_plannedRoute != null) 'sport_route_id': _plannedRoute!['id'],
         'sport_type': _plannedRoute?['sport_type'] ?? 'running',
         'status': 'recording',
-        'started_at': startedAt.toIso8601String(),
+        'started_at': airmiusUtcInstant(startedAt),
         'track_points': [first.toJson()],
       });
       final track = _responseData(response);
@@ -528,6 +685,8 @@ class _FreeRunScreenState extends State<FreeRunScreen>
   void _listenToPositions() {
     unawaited(_positionSubscription?.cancel());
     final t = AirmiusScope.of(context).t;
+    _lastFix = _points.lastOrNull?.recordedAt;
+    _lastReceivedAt = DateTime.now();
     _positionSubscription = _locationSource
         .watch(
           notificationTitle: t('freeRun.notificationTitle'),
@@ -536,39 +695,54 @@ class _FreeRunScreenState extends State<FreeRunScreen>
         )
         .listen(
           _acceptSample,
-          onError: (_) {
-            if (!mounted) return;
-            setState(() {
-              _syncWarning = true;
-              _errorKey = 'freeRun.gpsInterrupted';
-            });
-          },
+          onError: (_) => _interruptGps(),
+          onDone: _interruptGps,
         );
+  }
+
+  void _interruptGps() {
+    if (!mounted || _phase != _FreeRunPhase.recording) return;
+    setState(() {
+      _errorKey = 'freeRun.gpsInterrupted';
+      _locationState = FreeRunLocationState.unavailable;
+    });
+    unawaited(_pause());
   }
 
   void _acceptSample(FreeRunLocationSample sample) {
     if (!mounted || _phase != _FreeRunPhase.recording) return;
-    final accuracy = sample.accuracyMeters;
-    if (accuracy != null && accuracy > 50) {
+    if (_weakFix(sample)) {
       setState(() => _currentSample = sample);
       return;
     }
 
-    final previous = _points.isEmpty ? null : _points.last;
-    if (previous != null) {
+    final previous = _points.lastOrNull;
+    final last = _lastFix;
+    if (last != null && !sample.recordedAt.isAfter(last)) return;
+    final gap =
+        _needsSegment ||
+        (last != null && sample.recordedAt.difference(last) >= _gpsLimit);
+    if (previous != null && !gap) {
       final distance = _distanceBetween(previous, sample);
       final seconds =
-          sample.recordedAt
-              .difference(previous.recordedAt)
-              .inMilliseconds
-              .abs() /
-          1000;
-      if (distance < 3 || (seconds > 0 && distance / seconds > 12)) {
+          sample.recordedAt.difference(previous.recordedAt).inMicroseconds /
+          1e6;
+      if (seconds <= 0 || distance / seconds > 12) return;
+      if (distance < 3) {
+        _lastFix = sample.recordedAt;
+        _lastReceivedAt = DateTime.now();
         setState(() => _currentSample = sample);
         return;
       }
       _distanceMeters += distance;
     }
+    if (gap) {
+      sample = sample.startSegment();
+      _needsSegment = false;
+      _hasSegments = true;
+    }
+    _lastFix = sample.recordedAt;
+    _lastReceivedAt = DateTime.now();
 
     setState(() {
       _currentSample = sample;
@@ -591,77 +765,131 @@ class _FreeRunScreenState extends State<FreeRunScreen>
       _finishedActiveDuration += DateTime.now().difference(segmentStartedAt);
     }
     _activeSegmentStartedAt = null;
-    await _positionSubscription?.cancel();
+    final subscription = _positionSubscription;
     _positionSubscription = null;
-    if (!mounted) return;
+    _pausePending = true;
     setState(() {
       _phase = _FreeRunPhase.paused;
       _backgroundPaused = background;
     });
+    final cancel = subscription?.cancel();
+    await _saveDraft();
+    await cancel;
+    if (mounted) await _syncPausedTrack();
+  }
+
+  Future<void> _syncPausedTrack() {
+    if (_discarding || _phase != _FreeRunPhase.paused) return Future.value();
+    return _syncingPause ??= _sendPause().whenComplete(
+      () => _syncingPause = null,
+    );
+  }
+
+  Future<void> _sendPause() async {
     await _flushPending(force: true);
     final trackId = _trackId;
-    if (trackId != null) {
-      try {
-        await _client.updateSportTrack(trackId, {'status': 'paused'});
-      } catch (_) {
-        if (mounted) setState(() => _syncWarning = true);
-      }
+    if (trackId == null ||
+        !_pausePending ||
+        _discarding ||
+        !mounted ||
+        _phase != _FreeRunPhase.paused) {
+      return;
+    }
+    try {
+      await _client.updateSportTrack(trackId, {'status': 'paused'});
+      _pausePending = false;
+      if (mounted) setState(() => _syncWarning = _pendingPoints.isNotEmpty);
+    } catch (_) {
+      if (mounted) setState(() => _syncWarning = true);
     }
     await _saveDraft();
   }
 
   Future<void> _resume() async {
+    await _syncingPause;
+    if (!mounted || _discarding) return;
     final trackId = _trackId;
     if (_phase != _FreeRunPhase.paused ||
+        _resuming ||
         trackId == null ||
         _locationState != FreeRunLocationState.ready) {
       return;
     }
+    setState(() => _resuming = true);
     try {
+      final sample = await _fix(request: false);
+      if (!mounted ||
+          sample == null ||
+          _discarding ||
+          _phase != _FreeRunPhase.paused) {
+        return;
+      }
       await _client.updateSportTrack(trackId, {'status': 'recording'});
       if (!mounted) return;
       setState(() {
+        _currentSample = sample;
         _activeSegmentStartedAt = DateTime.now();
         _phase = _FreeRunPhase.recording;
         _backgroundPaused = false;
+        _needsSegment = true;
+        _pausePending = false;
         _errorKey = null;
       });
       _listenToPositions();
+      await _flushPending(force: true);
       await _saveDraft();
     } catch (_) {
       if (mounted) setState(() => _errorKey = 'freeRun.resumeFailed');
+    } finally {
+      if (mounted) setState(() => _resuming = false);
     }
   }
 
   Future<void> _flushPending({bool force = false}) async {
-    if (_flushing || _pendingPoints.isEmpty || _trackId == null) return;
+    while (_flushing != null) {
+      if (!force) return;
+      await _flushing;
+    }
+    if (_discarding || _pendingPoints.isEmpty || _trackId == null) return;
     if (!force &&
         _pendingPoints.length < 5 &&
         DateTime.now().difference(_lastFlushAt) < const Duration(seconds: 20)) {
       return;
     }
 
-    _flushing = true;
-    final batch = List<FreeRunLocationSample>.from(_pendingPoints);
-    _pendingPoints.removeRange(0, batch.length);
+    final operation = _sendPending(force);
+    _flushing = operation;
     try {
-      await _client.appendSportTrackPoints(
-        _trackId!,
-        batch.map((point) => point.toJson()).toList(),
-      );
-      _lastFlushAt = DateTime.now();
-      if (mounted) setState(() => _syncWarning = false);
-    } catch (_) {
-      _pendingPoints.insertAll(0, batch);
-      if (mounted) setState(() => _syncWarning = true);
+      await operation;
     } finally {
-      _flushing = false;
+      _flushing = null;
     }
+  }
+
+  Future<void> _sendPending(bool force) async {
+    // Keep in-flight points in the draft until the server confirms the batch.
+    do {
+      final batch = _pendingPoints
+          .take(1000)
+          .map((point) => point.toJson())
+          .toList();
+      try {
+        await _client.appendSportTrackPoints(_trackId!, batch);
+        _pendingPoints.removeRange(0, batch.length);
+        _lastFlushAt = DateTime.now();
+        if (mounted) setState(() => _syncWarning = false);
+      } catch (_) {
+        if (mounted) setState(() => _syncWarning = true);
+        return;
+      }
+      await _saveDraft();
+    } while (force && _pendingPoints.isNotEmpty);
   }
 
   Future<void> _finish() async {
     if (_phase == _FreeRunPhase.recording) await _pause();
-    if (!mounted || _phase != _FreeRunPhase.paused) return;
+    await _syncingPause;
+    if (!mounted || _discarding || _phase != _FreeRunPhase.paused) return;
     final result = await _showFinishSheet();
     if (result == null || !mounted) return;
     await _finalize(result);
@@ -710,6 +938,9 @@ class _FreeRunScreenState extends State<FreeRunScreen>
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: privacy,
+                  isDense: false,
+                  isExpanded: true,
+                  itemHeight: null,
                   decoration: InputDecoration(
                     labelText: t('freeRun.visibility'),
                   ),
@@ -793,7 +1024,7 @@ class _FreeRunScreenState extends State<FreeRunScreen>
         'title': t('freeRun.title'),
         'sport_type': _plannedRoute?['sport_type'] ?? 'running',
         'status': 'completed',
-        'performed_at': startedAt.toIso8601String(),
+        'performed_at': airmiusUtcInstant(startedAt),
         'duration_minutes': durationMinutes,
         'distance_km': double.parse((distanceMeters / 1000).toStringAsFixed(3)),
         'intensity': rpe <= 3 ? 'locker' : (rpe >= 8 ? 'hart' : 'mittel'),
@@ -839,15 +1070,19 @@ class _FreeRunScreenState extends State<FreeRunScreen>
     final userId = _userId;
     final trackId = _trackId;
     final startedAt = _startedAt;
-    if (userId == null || trackId == null || startedAt == null) return;
+    if (_discarding || userId == null || trackId == null || startedAt == null) {
+      return;
+    }
     await _draftStore.write(
       userId: userId,
       payload: {
         'track_id': trackId,
         'planned_route': _plannedRoute,
-        'started_at': startedAt.toIso8601String(),
+        'started_at': airmiusUtcInstant(startedAt),
         'active_seconds': _activeDuration.inSeconds,
         'status': _phase == _FreeRunPhase.recording ? 'recording' : 'paused',
+        'pending_count': _pendingPoints.length,
+        'pause_pending': _pausePending,
         'points': _points.map((point) => point.toJson()).toList(),
       },
     );
@@ -875,12 +1110,18 @@ class _FreeRunScreenState extends State<FreeRunScreen>
       if (confirmed != true) return;
     }
 
+    if (_discarding) return;
+    _discarding = true;
     if (_phase == _FreeRunPhase.recording) await _pause();
+    await _syncingPause;
+    await _flushing;
     final trackId = _trackId;
     if (trackId != null) {
       try {
         await _client.deleteSportTrack(trackId);
       } catch (_) {
+        _discarding = false;
+        await _saveDraft();
         if (mounted) setState(() => _errorKey = 'freeRun.discardFailed');
         return;
       }
@@ -954,15 +1195,26 @@ class _FreeRunScreenState extends State<FreeRunScreen>
               Expanded(child: _buildMap(t)),
               if (_plannedPoints.length >= 2)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  child: Text(locationCopy(context,
-                    'Orange: geplante Route · Blau: gelaufener Weg. Keine Abbiegeansagen.',
-                    'Orange: planned route · Blue: recorded path. No turn instructions.',
-                    'Orange : parcours prévu · Bleu : trajet enregistré. Sans guidage vocal.',
-                    'البرتقالي: المسار المخطط · الأزرق: المسار المسجل. بدون إرشادات انعطاف.',
-                  )),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    locationCopy(
+                      context,
+                      'Orange: geplante Route · Blau: gelaufener Weg. Keine Abbiegeansagen.',
+                      'Orange: planned route · Blue: recorded path. No turn instructions.',
+                      'Orange : parcours prévu · Bleu : trajet enregistré. Sans guidage vocal.',
+                      'البرتقالي: المسار المخطط · الأزرق: المسار المسجل. بدون إرشادات انعطاف.',
+                    ),
+                  ),
                 ),
-              _buildControlSurface(t),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.60,
+                ),
+                child: SingleChildScrollView(child: _buildControlSurface(t)),
+              ),
             ],
           ),
         ),
@@ -970,12 +1222,12 @@ class _FreeRunScreenState extends State<FreeRunScreen>
     );
   }
 
+  static const _defaultCenter = LatLng(52.52, 13.405);
+
   Widget _buildMap(String Function(String) t) {
     final center =
         _currentSample?.latLng ??
-        (_points.isNotEmpty
-            ? _points.last.latLng
-            : const LatLng(52.52, 13.405));
+        (_points.isNotEmpty ? _points.last.latLng : _defaultCenter);
     final colorScheme = Theme.of(context).colorScheme;
     return Stack(
       fit: StackFit.expand,
@@ -993,10 +1245,12 @@ class _FreeRunScreenState extends State<FreeRunScreen>
               if (_points.length > 1 && _phase == _FreeRunPhase.completed) {
                 _fitTrack();
               } else if (_plannedPoints.length >= 2 && !_hasActiveRun) {
-                _mapController.fitCamera(CameraFit.bounds(
-                  bounds: LatLngBounds.fromPoints(_plannedPoints),
-                  padding: const EdgeInsets.all(44),
-                ));
+                _mapController.fitCamera(
+                  CameraFit.bounds(
+                    bounds: LatLngBounds.fromPoints(_plannedPoints),
+                    padding: const EdgeInsets.all(44),
+                  ),
+                );
               } else if (_currentSample != null) {
                 _moveMap(_currentSample!);
               }
@@ -1015,23 +1269,28 @@ class _FreeRunScreenState extends State<FreeRunScreen>
                 maxZoom: 19,
               ),
             if (_plannedPoints.length >= 2)
-              PolylineLayer(polylines: [Polyline(
-                points: _plannedPoints,
-                strokeWidth: 8,
-                color: Colors.orange,
-                borderStrokeWidth: 2,
-                borderColor: Colors.white,
-              )]),
-            if (_points.length > 1)
               PolylineLayer(
                 polylines: [
                   Polyline(
-                    points: _points.map((point) => point.latLng).toList(),
-                    strokeWidth: 6,
-                    color: Colors.blue,
+                    points: _plannedPoints,
+                    strokeWidth: 8,
+                    color: Colors.orange,
                     borderStrokeWidth: 2,
-                    borderColor: colorScheme.surface,
+                    borderColor: Colors.white,
                   ),
+                ],
+              ),
+            if (_points.length > 1)
+              PolylineLayer(
+                polylines: [
+                  for (final segment in _segments())
+                    Polyline(
+                      points: segment,
+                      strokeWidth: 6,
+                      color: Colors.blue,
+                      borderStrokeWidth: 2,
+                      borderColor: colorScheme.surface,
+                    ),
                 ],
               ),
             if (_currentSample != null)
@@ -1133,7 +1392,9 @@ class _FreeRunScreenState extends State<FreeRunScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          _plannedRoute == null ? t('freeRun.readyTitle') : '${_plannedRoute!['title']}',
+          _plannedRoute == null
+              ? t('freeRun.readyTitle')
+              : '${_plannedRoute!['title']}',
           style: Theme.of(
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
@@ -1141,11 +1402,13 @@ class _FreeRunScreenState extends State<FreeRunScreen>
         const SizedBox(height: 4),
         Text(
           _errorKey == null
-              ? t(
-                  _locationSource.supportsBackgroundTracking
-                      ? 'freeRun.androidReadyHint'
-                      : 'freeRun.readyHint',
-                )
+              ? !locationReady
+                    ? _locationHint(t)
+                    : t(
+                        _locationSource.supportsBackgroundTracking
+                            ? 'freeRun.androidReadyHint'
+                            : 'freeRun.readyHint',
+                      )
               : t(_errorKey!),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
@@ -1166,20 +1429,28 @@ class _FreeRunScreenState extends State<FreeRunScreen>
 
   Widget _buildLocationAction(String Function(String) t) {
     final permanentlyDenied =
-        _locationState == FreeRunLocationState.permissionPermanentlyDenied;
+        _locationState == FreeRunLocationState.permissionPermanentlyDenied ||
+        _locationState == FreeRunLocationState.reducedAccuracy;
     final serviceDisabled =
         _locationState == FreeRunLocationState.serviceDisabled;
     return SizedBox(
       height: 52,
       child: OutlinedButton.icon(
-        onPressed: () async {
-          if (permanentlyDenied) {
-            await _locationSource.openAppSettings();
-          } else if (serviceDisabled) {
-            await _locationSource.openLocationSettings();
-          }
-          await _retryLocation();
-        },
+        onPressed: _checkingLocation
+            ? null
+            : () async {
+                if (permanentlyDenied || serviceDisabled) {
+                  try {
+                    final opened = permanentlyDenied
+                        ? await _locationSource.openAppSettings()
+                        : await _locationSource.openLocationSettings();
+                    if (opened || !mounted) return;
+                  } catch (_) {
+                    if (!mounted) return;
+                  }
+                }
+                await _retryLocation();
+              },
         icon: Icon(
           serviceDisabled ? Icons.location_off_outlined : Icons.gps_fixed,
         ),
@@ -1224,6 +1495,10 @@ class _FreeRunScreenState extends State<FreeRunScreen>
             ),
           ],
         ),
+        if (_waitingForGps || _hasSegments) ...[
+          const SizedBox(height: 8),
+          Text(t(_waitingForGps ? 'freeRun.noFix' : 'freeRun.segments')),
+        ],
         if (_backgroundPaused || _syncWarning || _errorKey != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -1237,6 +1512,10 @@ class _FreeRunScreenState extends State<FreeRunScreen>
             ),
           ),
         ],
+        if (paused && _locationState != FreeRunLocationState.ready) ...[
+          Text(_locationHint(t)),
+          _buildLocationAction(t),
+        ],
         const SizedBox(height: 14),
         Row(
           children: [
@@ -1244,11 +1523,25 @@ class _FreeRunScreenState extends State<FreeRunScreen>
               child: SizedBox(
                 height: 58,
                 child: FilledButton.tonalIcon(
-                  onPressed: paused ? _resume : _pause,
+                  onPressed: paused
+                      ? (!_resuming &&
+                                _locationState == FreeRunLocationState.ready
+                            ? _resume
+                            : null)
+                      : _pause,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
                   icon: Icon(
                     paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
                   ),
-                  label: Text(t(paused ? 'freeRun.resume' : 'freeRun.pause')),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      t(paused ? 'freeRun.resume' : 'freeRun.pause'),
+                      maxLines: 1,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1259,7 +1552,13 @@ class _FreeRunScreenState extends State<FreeRunScreen>
                 child: FilledButton.icon(
                   onPressed: _finish,
                   icon: const Icon(Icons.stop_rounded),
-                  label: Text(t('freeRun.finish')),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(t('freeRun.finish'), maxLines: 1),
+                  ),
                 ),
               ),
             ),
@@ -1352,8 +1651,10 @@ class _FreeRunScreenState extends State<FreeRunScreen>
       FreeRunLocationState.ready => Icons.gps_fixed,
       FreeRunLocationState.serviceDisabled => Icons.location_off_outlined,
       FreeRunLocationState.permissionDenied ||
+      FreeRunLocationState.reducedAccuracy ||
       FreeRunLocationState.permissionPermanentlyDenied =>
         Icons.gps_off_outlined,
+      FreeRunLocationState.weakSignal ||
       FreeRunLocationState.unavailable => Icons.gps_not_fixed,
     };
   }
@@ -1368,15 +1669,40 @@ class _FreeRunScreenState extends State<FreeRunScreen>
   }
 
   String _statusLabel(String Function(String) t) {
+    if (_phase == _FreeRunPhase.preparing) return t('freeRun.preparingGps');
     if (_phase == _FreeRunPhase.recording) {
-      final accuracy = _currentSample?.accuracyMeters;
-      if (accuracy != null && accuracy > 50) return t('freeRun.gpsWeak');
+      if (_waitingForGps) return t('freeRun.gpsUnavailable');
+      if (_currentSample != null && _weakFix(_currentSample!)) {
+        return t('freeRun.gpsWeak');
+      }
       return t('freeRun.recording');
     }
     if (_phase == _FreeRunPhase.paused) return t('freeRun.paused');
     if (_phase == _FreeRunPhase.completed) return t('freeRun.saved');
+    return _locationHint(t, compact: true);
+  }
+
+  String _locationHint(String Function(String) t, {bool compact = false}) {
+    if (_checkingLocation) return t('freeRun.preparingGps');
     return switch (_locationState) {
       FreeRunLocationState.ready => t('freeRun.gpsReady'),
+      FreeRunLocationState.reducedAccuracy =>
+        compact
+            ? locationCopy(
+                context,
+                'Nur ungefährer Standort',
+                'Approximate location only',
+                'Position approximative',
+                'الموقع التقريبي فقط',
+              )
+            : locationCopy(
+                context,
+                'Für die GPS-Strecke ist der genaue Standort nötig. Ohne GPS kannst du dein Training manuell eintragen.',
+                'Recording a GPS route requires precise location. You can log training manually without GPS.',
+                'Le tracé GPS nécessite une position précise. Vous pouvez saisir votre entraînement sans GPS.',
+                'يتطلب تسجيل مسار GPS الموقع الدقيق. يمكنك إدخال التدريب يدويًا بدون GPS.',
+              ),
+      FreeRunLocationState.weakSignal => t('freeRun.gpsWeak'),
       FreeRunLocationState.serviceDisabled => t('freeRun.locationDisabled'),
       FreeRunLocationState.permissionDenied => t('freeRun.permissionDenied'),
       FreeRunLocationState.permissionPermanentlyDenied => t(
@@ -1413,9 +1739,22 @@ class _FreeRunScreenState extends State<FreeRunScreen>
 
   static int? _asInt(Object? value) => int.tryParse('${value ?? ''}');
 
+  Iterable<List<LatLng>> _segments() sync* {
+    var segment = <LatLng>[];
+    for (final point in _points) {
+      if (point.segmentStart) {
+        if (segment.length >= 2) yield segment;
+        segment = <LatLng>[];
+      }
+      segment.add(point.latLng);
+    }
+    if (segment.length >= 2) yield segment;
+  }
+
   static double _calculateDistance(List<FreeRunLocationSample> points) {
     var total = 0.0;
     for (var index = 1; index < points.length; index++) {
+      if (points[index].segmentStart) continue;
       total += _distanceBetween(points[index - 1], points[index]);
     }
     return total;
@@ -1462,14 +1801,17 @@ class _RunMetric extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.fade,
-            softWrap: false,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+              ),
+            ),
           ),
           const SizedBox(height: 2),
           Text(
@@ -1515,7 +1857,7 @@ class _MapStatusBanner extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelLarge,
                 ),

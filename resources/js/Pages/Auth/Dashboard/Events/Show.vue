@@ -1,4 +1,6 @@
-﻿<script setup>
+<script setup>
+import EventDecisions from '@/Components/Events/EventDecisions.vue'
+import EventAttendanceHistory from '@/Components/Events/EventAttendanceHistory.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import ConfirmActionModal from '@/Components/ConfirmActionModal.vue'
 import ClubMetadataSubjectEditor from '@/Components/Clubs/ClubMetadataSubjectEditor.vue'
@@ -11,28 +13,24 @@ defineOptions({ layout: AppLayout })
 
 const props = defineProps({
     event: Object,
-    clubs: { type: Array, default: () => [] },
-    teams: { type: Array, default: () => [] },
-    eventTypes: { type: Array, default: () => [] },
-    visibilities: { type: Array, default: () => [] },
     participantStatuses: Array,
-    sportRoutes: { type: Array, default: () => [] },
-    trainingSessions: { type: Array, default: () => [] },
     fileContext: { type: Object, default: () => ({ count: 0, files: [], workspace_url: null, can_upload: false }) },
     currentParticipantStatus: String,
+    participationPolicy: { type: Object, default: () => ({}) },
     can: { type: Object, default: () => ({ update: false, delete: false, cancel: false }) },
     penaltyCatalog: { type: Object, default: null },
 })
 
-const showEditModal = ref(false)
 const showDeleteModal = ref(false)
 const showCancelModal = ref(false)
 const penaltyError = ref('')
 const attendanceError = ref('')
+const declineReason = ref('')
 const attendanceSaving = ref(false)
 const bulkAttendanceSaving = ref(false)
 const attendanceFinalizing = ref(false)
 const attendanceForm = ref({})
+const attendanceRevision = ref(0)
 const checkInSubmitting = ref(false)
 const checkInManualToken = ref('')
 const checkInMessage = ref('')
@@ -53,19 +51,11 @@ const detailCopy = computed(() => ({
 }[String(locale.value).split(/[-_]/)[0]] || { to: 'bis', occupied: 'Plätze belegt', unlimited: 'Ohne Teilnehmerlimit · Zusagen:', late: 'Verspätet', participation: 'Teilnahme', participants: 'Teilnehmer', scheduled: 'Geplant', cancelled: 'Abgesagt', private: 'Team-intern', organization: 'Verein/Organisation', public: 'Öffentlich' }))
 const completedLabel = computed(() => ({ de: 'Abgeschlossen', en: 'Completed', fr: 'Terminé', ar: 'مكتمل' }[String(locale.value).split(/[-_]/)[0]] || 'Abgeschlossen'))
 
-const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-
 const typeLabels = {
     training: 'Training',
     match: 'Spiel',
     meeting: 'Meeting',
     public: 'Öffentliches Event',
-}
-
-const visibilityLabels = {
-    private: 'Team-intern',
-    organization: 'Verein/Organisation',
-    public: 'Öffentlich',
 }
 
 const statusLabels = computed(() => ({
@@ -74,88 +64,6 @@ const statusLabels = computed(() => ({
     fr: { yes: 'Présent', late: 'En retard', maybe: 'Peut-être', no: 'Refuser', waitlist: 'Liste d’attente' },
     ar: { yes: 'موافق', late: 'متأخر', maybe: 'ربما', no: 'اعتذار', waitlist: 'قائمة الانتظار' },
 }[String(locale.value).split(/[-_]/)[0]] || { yes: 'Zusage', late: 'Verspätet', maybe: 'Vielleicht', no: 'Absage', waitlist: 'Warteliste' }))
-
-const recurrenceOptions = [
-    { value: '', label: 'Keine' },
-    { value: 'daily', label: 'Täglich' },
-    { value: 'weekly', label: 'Wöchentlich' },
-    { value: 'biweekly', label: 'Alle zwei Wochen' },
-    { value: 'monthly', label: 'Monatlich' },
-]
-
-const weekdayOptions = [
-    { value: 1, label: 'Mo' },
-    { value: 2, label: 'Di' },
-    { value: 3, label: 'Mi' },
-    { value: 4, label: 'Do' },
-    { value: 5, label: 'Fr' },
-    { value: 6, label: 'Sa' },
-    { value: 0, label: 'So' },
-]
-
-const toLocalInput = (value) => {
-    if (!value) return ''
-
-    const date = new Date(value)
-    const offset = date.getTimezoneOffset()
-    const local = new Date(date.getTime() - offset * 60 * 1000)
-
-    return local.toISOString().slice(0, 16)
-}
-
-const toLocalDate = (value) => {
-    if (!value) return ''
-
-    const date = new Date(value)
-    const offset = date.getTimezoneOffset()
-    const local = new Date(date.getTime() - offset * 60 * 1000)
-
-    return local.toISOString().slice(0, 10)
-}
-
-const editForm = useForm({
-    club_id: props.event.club_id || props.event.team?.club_id || '',
-    team_id: props.event.team_id || '',
-    sport_route_id: props.event.sport_route_id || '',
-    training_session_id: props.event.training_session_id || '',
-    title: props.event.title || '',
-    type: props.event.type || 'training',
-    visibility: props.event.visibility || 'private',
-    start_time: toLocalInput(props.event.start_time),
-    end_time: toLocalInput(props.event.end_time),
-    location: props.event.location || '',
-    location_name: props.event.location_name || '',
-    location_street: props.event.location_street || '',
-    location_house_number: props.event.location_house_number || '',
-    location_postal_code: props.event.location_postal_code || '',
-    location_city: props.event.location_city || '',
-    location_country: props.event.location_country || 'DE',
-    max_participants: props.event.max_participants || '',
-    uses_penalty_catalog: Boolean(props.event.uses_penalty_catalog),
-    qr_check_in_enabled: Boolean(props.event.qr_check_in_enabled),
-    notes: props.event.notes || '',
-    recurring: props.event.recurring || '',
-    recurrence_days: props.event.recurrence_days || [],
-    recurrence_ends_at: toLocalDate(props.event.recurrence_ends_at),
-    reminder_at: toLocalInput(props.event.reminder_at),
-    event_timezone: browserTimeZone(),
-})
-
-const filteredTeams = computed(() => {
-    if (!editForm.club_id) return props.teams
-
-    return props.teams.filter((team) => Number(team.club_id) === Number(editForm.club_id))
-})
-
-watch(() => editForm.club_id, () => {
-    if (editForm.team_id && !filteredTeams.value.some((team) => Number(team.id) === Number(editForm.team_id))) {
-        editForm.team_id = ''
-    }
-})
-
-watch(() => editForm.visibility, (visibility) => {
-    if (visibility === 'public') editForm.qr_check_in_enabled = false
-})
 
 watch(() => props.event, (next) => {
     eventState.value = JSON.parse(JSON.stringify(next))
@@ -197,8 +105,64 @@ const formatFileSize = (bytes) => {
 }
 
 const event = computed(() => eventState.value)
+const replacementId = ref('')
+const replacementFailed = ref(false)
+const replacements = computed(() => (event.value.participants || []).filter(person => person.pivot?.status === 'waitlist'))
+const transferLabels = {
+    de: {
+        label: 'Ersatzperson von der Warteliste',
+        select: 'Person auswählen',
+        action: 'Platz übertragen',
+        notice: 'Du gibst deinen Platz verbindlich an die ausgewählte Person ab.',
+        done: 'Platz übertragen. Deine Teilnahme ist beendet.',
+        failed: 'Übertragung nicht möglich. Bitte prüfe die aktuelle Warteliste.',
+    },
+    en: {
+        label: 'Replacement from the waitlist',
+        select: 'Select a person',
+        action: 'Transfer place',
+        notice: 'You permanently give your place to the selected person.',
+        done: 'Place transferred. Your participation has ended.',
+        failed: 'Transfer unavailable. Please check the current waitlist.',
+    },
+    fr: {
+        label: 'Remplaçant sur liste d’attente',
+        select: 'Choisir une personne',
+        action: 'Céder ma place',
+        notice: 'Vous cédez définitivement votre place à la personne choisie.',
+        done: 'Place cédée. Votre participation est terminée.',
+        failed: 'Transfert impossible. Vérifiez la liste d’attente.',
+    },
+    ar: {
+        label: 'البديل من قائمة الانتظار',
+        select: 'اختر شخصًا',
+        action: 'نقل المقعد',
+        notice: 'ستتنازل عن مقعدك نهائيًا للشخص المختار.',
+        done: 'تم نقل المقعد وانتهت مشاركتك.',
+        failed: 'تعذر نقل المقعد. راجع قائمة الانتظار الحالية.',
+    },
+}
+const transferCopy = computed(() => transferLabels[localeCode.value.slice(0, 2)] || transferLabels.de)
+
+const transferSeat = async () => {
+    if (attendanceSaving.value || !replacementId.value || !props.participationPolicy.can_substitute) return
+    attendanceSaving.value = true
+    replacementFailed.value = false
+    try {
+        await window.axios.post(`/api/v1/events/${event.value.id}/participation/substitute`, {
+            replacement_user_id: replacementId.value,
+            from_waitlist: true,
+        })
+    } catch {
+        replacementFailed.value = true
+    }
+    replacementId.value = ''
+    router.reload({
+        only: ['event', 'currentParticipantStatus', 'participationPolicy'],
+        onFinish: () => { attendanceSaving.value = false },
+    })
+}
 const metadataClubId = computed(() => event.value.club_id || event.value.team?.club_id || null)
-const selectedEditRoute = computed(() => props.sportRoutes.find((item) => Number(item.id) === Number(editForm.sport_route_id)) || null)
 const routeEndpointsLabel = (sportRoute) => [sportRoute?.start_name, sportRoute?.end_name].filter(Boolean).join(' → ')
 const routeDistanceLabel = (sportRoute) => sportRoute?.distance_meters
     ? `${(Number(sportRoute.distance_meters) / 1000).toLocaleString(locale.value, { maximumFractionDigits: 1 })} km`
@@ -214,17 +178,8 @@ const timeRange = computed(() => {
 
 const recurrenceDaysLabel = computed(() => {
     const days = Array.isArray(event.value.recurrence_days) ? event.value.recurrence_days : []
-    const labels = {
-        0: 'So',
-        1: 'Mo',
-        2: 'Di',
-        3: 'Mi',
-        4: 'Do',
-        5: 'Fr',
-        6: 'Sa',
-    }
-
-    return days.map((day) => labels[Number(day)] || day).join(', ')
+    const formatter = new Intl.DateTimeFormat(localeCode.value, { weekday: 'short', timeZone: 'UTC' })
+    return days.map(day => formatter.format(new Date(Date.UTC(2023, 0, 1 + Number(day))))).join(', ')
 })
 
 const yesCount = computed(() => event.value.participants?.filter((participant) => participant.pivot?.status === 'yes').length || 0)
@@ -299,7 +254,9 @@ const applyOptimisticStatus = (status) => {
     const participants = [...(eventState.value.participants || [])]
     const index = participants.findIndex((participant) => Number(participant.id) === Number(userId))
 
-    if (index >= 0) {
+    if (index >= 0 && !status) {
+        participants.splice(index, 1)
+    } else if (index >= 0) {
         participants[index] = {
             ...participants[index],
             pivot: {
@@ -327,10 +284,16 @@ const setStatus = (status) => {
     const previousStatus = currentParticipantStatus.value
     attendanceError.value = ''
     attendanceSaving.value = true
-    applyOptimisticStatus(status)
+    const withdrawing = previousStatus === status
+    const payload = { status }
+    if (status === 'no' && !withdrawing && event.value.participant_response_required) {
+        payload.response_reason = declineReason.value.trim()
+    }
+    applyOptimisticStatus(withdrawing ? null : status)
 
-    router.post(route('auth.events.join', props.event.id), { status }, {
+    router.post(route('auth.events.join', props.event.id), payload, {
         preserveScroll: true,
+        onSuccess: () => { declineReason.value = '' },
         onError: (errors) => {
             eventState.value = previousEvent
             currentParticipantStatus.value = previousStatus
@@ -346,6 +309,7 @@ const saveBulkAttendance = () => {
     if (bulkAttendanceSaving.value) return
 
     const attendance = attendanceRoster.value
+        .filter(member => attendanceForm.value[member.id] !== member.attendance_status)
         .map((member) => ({
             user_id: member.id,
             attendance_status: attendanceForm.value[member.id],
@@ -363,6 +327,7 @@ const saveBulkAttendance = () => {
 
     router.put(route('auth.events.attendance.update', props.event.id), { attendance }, {
         preserveScroll: true,
+        onSuccess: () => { attendanceRevision.value++ },
         onError: (errors) => {
             attendanceError.value = errors.attendance
                 || Object.values(errors || {})[0]
@@ -434,6 +399,7 @@ const submitCheckInToken = async () => {
             ? `${name} war bereits eingecheckt. Die Anwesenheit wurde bestätigt.`
             : `${name} wurde erfolgreich eingecheckt.`
         checkInManualToken.value = ''
+        attendanceRevision.value++
         router.reload({ only: ['event', 'currentParticipantStatus'], preserveScroll: true })
     } catch (error) {
         checkInError.value = error.response?.data?.message || 'Check-in-Code konnte nicht geprüft werden.'
@@ -529,31 +495,6 @@ const submitComment = () => {
     })
 }
 
-const updateEvent = () => {
-    if (editForm.type !== 'training') editForm.training_session_id = ''
-    editForm.event_timezone = browserTimeZone()
-    editForm.location = [
-        editForm.location_name,
-        [editForm.location_street, editForm.location_house_number].filter(Boolean).join(' '),
-        [editForm.location_postal_code, editForm.location_city].filter(Boolean).join(' '),
-    ].filter(Boolean).join(', ')
-
-    editForm.put(route('auth.events.update', props.event.id), {
-        preserveScroll: true,
-        onSuccess: () => {
-            showEditModal.value = false
-        },
-    })
-}
-
-const toggleWeekday = (day) => {
-    const days = editForm.recurrence_days.map(Number)
-
-    editForm.recurrence_days = days.includes(day)
-        ? days.filter((value) => value !== day)
-        : [...days, day].sort((a, b) => a - b)
-}
-
 const deleteEvent = () => {
     router.delete(route('auth.events.destroy', props.event.id), {
         preserveScroll: true,
@@ -572,9 +513,6 @@ const cancelEvent = () => {
 }
 
 onMounted(() => {
-    if (props.can.update && page.url.includes('edit=1')) {
-        showEditModal.value = true
-    }
     if (props.event.uses_penalty_catalog) {
         loadEventPenalties()
     }
@@ -630,7 +568,7 @@ onMounted(() => {
                     {{ $t('events.files.open') }} ({{ fileContext.count }})
                 </Link>
                 <Link
-                    v-if="event.conversation_id || event.team_id"
+                    v-if="event.can_open_chat"
                     :href="route('auth.events.chat', event.id)"
                     class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted"
                 >
@@ -642,7 +580,7 @@ onMounted(() => {
                     :href="route('auth.events.edit', event.id)"
                     class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover"
                 >
-                    <i class="las la-edit mr-1"></i>
+                    <i class="las la-edit mr-1" aria-hidden="true"></i>
                     {{ $t('Event bearbeiten') }}
                 </Link>
                 <button
@@ -651,7 +589,7 @@ onMounted(() => {
                     class="rounded-lg border border-warning/40 px-4 py-2 text-sm font-semibold text-readable-amber hover:bg-warning/10"
                     @click="showCancelModal = true"
                 >
-                    <i class="las la-calendar-times mr-1"></i>
+                    <i class="las la-calendar-times mr-1" aria-hidden="true"></i>
                     {{ $t('Event absagen') }}
                 </button>
                 <button
@@ -675,7 +613,7 @@ onMounted(() => {
                 </p>
             </div>
 
-            <article class="rounded-lg border border-border bg-card p-5">
+            <article class="min-w-0 rounded-lg border border-border bg-card p-5" :class="{ 'lg:col-span-2': event.status === 'cancelled' }">
                 <div class="grid gap-4 md:grid-cols-2">
                     <div class="rounded-lg bg-inputBg p-4">
                         <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ $t('events.fields.start') }}</p>
@@ -787,7 +725,7 @@ onMounted(() => {
                     </div>
                     <div class="rounded-lg bg-muted p-3">
                         <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ $t('events.fields.recurrence') }}</p>
-                        <p class="mt-1 font-semibold text-primary">{{ event.recurring || $t('Keine') }}</p>
+                        <p class="mt-1 font-semibold text-primary">{{ event.recurring ? $t('events.recurrence.' + event.recurring) : $t('events.recurrence.none') }}</p>
                         <p v-if="recurrenceDaysLabel" class="mt-1 text-xs text-secondary">{{ recurrenceDaysLabel }}</p>
                     </div>
                     <div class="rounded-lg bg-muted p-3">
@@ -801,7 +739,7 @@ onMounted(() => {
                 </div>
             </article>
 
-            <aside class="space-y-4">
+            <aside v-if="event.status !== 'cancelled'" class="space-y-4">
                 <section class="rounded-lg border border-border bg-card p-5">
                     <h2 class="text-lg font-semibold text-primary">{{ detailCopy.participation }}</h2>
                     <p class="mt-1 text-sm text-secondary">{{ capacityLabel }}</p>
@@ -827,13 +765,22 @@ onMounted(() => {
                         </div>
                     </div>
 
+                    <label v-if="event.participant_response_required && currentParticipantStatus !== 'no' && event.status !== 'cancelled'"
+                        class="mt-4 block text-sm font-semibold text-primary">
+                        {{ $t('events.decline_reason') }}
+                        <input id="decline-reason" v-model="declineReason" type="text" maxlength="500"
+                            :disabled="attendanceSaving"
+                            class="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-primary">
+                    </label>
                     <div class="mt-4 flex flex-wrap gap-2">
                         <button
                             v-for="status in participantStatuses"
                             :key="status"
                             class="rounded-lg border px-4 py-2 text-sm font-semibold"
+                            :aria-pressed="currentParticipantStatus === status"
                             :class="currentParticipantStatus === status ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary' : 'border-border text-primary hover:bg-muted'"
-                            :disabled="attendanceSaving || event.status === 'cancelled' || (status === 'yes' && isFullForYes)"
+                            :disabled="attendanceSaving || participationPolicy.closed || participationPolicy.deadline_expired || event.status === 'cancelled' || (status === 'yes' && isFullForYes)
+                                || (status === 'no' && currentParticipantStatus !== 'no' && event.participant_response_required && !declineReason.trim())"
                             :title="event.status === 'cancelled' ? $t('Event ist abgesagt') : status === 'yes' && isFullForYes ? $t('Dieses Event ist voll') : ''"
                             @click="setStatus(status)"
                         >
@@ -843,6 +790,17 @@ onMounted(() => {
                     <p v-if="attendanceSaving" class="mt-2 text-xs font-semibold text-secondary">
                         {{ $t('Teilnahme wird gespeichert…') }}
                     </p>
+                    <p v-if="participationPolicy.transferred" role="status" class="mt-3 text-sm font-semibold text-primary">{{ transferCopy.done }}</p>
+                    <form v-else-if="participationPolicy.can_substitute && replacements.length" class="mt-4 grid min-w-0 gap-2 border-t border-border pt-3" @submit.prevent="transferSeat">
+                        <label for="event-replacement" class="text-sm font-semibold text-primary">{{ transferCopy.label }}</label>
+                        <select id="event-replacement" v-model="replacementId" :disabled="attendanceSaving" required class="min-w-0 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-primary">
+                            <option value="" disabled>{{ transferCopy.select }}</option>
+                            <option v-for="person in replacements" :key="person.id" :value="person.id">{{ person.name }}</option>
+                        </select>
+                        <p class="text-sm text-secondary">{{ transferCopy.notice }}</p>
+                        <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="!replacementId || attendanceSaving">{{ transferCopy.action }}</button>
+                    </form>
+                    <p v-if="replacementFailed" role="alert" class="mt-3 text-sm text-readable-red">{{ transferCopy.failed }}</p>
                 </section>
 
                 <section class="rounded-lg border border-border bg-card p-5">
@@ -868,8 +826,8 @@ onMounted(() => {
                             class="flex items-center gap-2 rounded-lg bg-inputBg px-3 py-2 text-sm"
                         >
                             <span class="min-w-0 flex-1 truncate font-medium text-primary">{{ member.name }}</span>
-                            <select v-model="attendanceForm[member.id]" class="rounded border border-border bg-card px-2 py-1 text-xs text-primary">
-                                <option value="">{{ $t('Offen') }}</option>
+                            <select v-model="attendanceForm[member.id]" :aria-label="member.name" class="min-w-0 max-w-[60%] rounded border border-border bg-card px-2 py-1 text-xs text-primary">
+                                <option value="" :disabled="!!member.attendance_status">{{ $t('Offen') }}</option>
                                 <option v-for="status in attendanceStatuses" :key="status.value" :value="status.value">
                                     {{ $t(status.label) }}
                                 </option>
@@ -896,8 +854,13 @@ onMounted(() => {
                         </p>
                     </form>
 
+                    <EventAttendanceHistory
+                        v-if="can.manage_attendance && event.type === 'training' && attendanceRoster.length"
+                        :key="event.id + '-' + attendanceRevision" :event-id="event.id" :members="attendanceRoster"
+                    />
+
                     <div
-                        v-if="can.manage_attendance && event.qr_check_in_enabled && attendanceRoster.length"
+                        v-if="can.manage_attendance && event.qr_check_in_enabled"
                         class="mt-4 space-y-3 border-t border-border pt-4"
                     >
                         <div>
@@ -1036,11 +999,13 @@ onMounted(() => {
             </div>
         </section>
 
+        <EventDecisions :key="event.id" :event-id="event.id" :can-manage="can.update" :cancelled="event.status === 'cancelled'" />
+
         <section class="rounded-lg border border-border bg-card p-5">
             <h2 class="text-lg font-semibold text-primary">{{ $t('Diskussion') }}</h2>
             <form class="mt-3 flex flex-col gap-2 sm:flex-row" @submit.prevent="submitComment">
-                <input v-model="commentForm.content" class="min-w-0 flex-1 rounded-lg border-border bg-inputBg text-primary" :placeholder="$t('Kommentar schreiben')" required />
-                <button class="rounded-lg bg-buttonPrimary px-4 py-2 font-semibold text-buttonTextPrimary" :disabled="commentForm.processing">
+                <input v-model="commentForm.content" :aria-label="$t('Kommentar schreiben')" maxlength="1500" class="min-w-0 flex-1 rounded-lg border-border bg-inputBg text-primary" :placeholder="$t('Kommentar schreiben')" required />
+                <button class="rounded-lg bg-buttonPrimary px-4 py-2 font-semibold text-buttonTextPrimary" :disabled="commentForm.processing || !commentForm.content.trim()">
                     {{ $t('Senden') }}
                 </button>
             </form>
@@ -1052,212 +1017,6 @@ onMounted(() => {
                 <div v-if="!event.comments?.length" class="py-4 text-sm text-secondary">{{ $t('Noch keine Kommentare.') }}</div>
             </div>
         </section>
-
-        <Teleport to="body">
-            <div v-if="showEditModal" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4" @click.self="showEditModal = false">
-                <form class="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-xl" @submit.prevent="updateEvent">
-                    <div class="flex items-start justify-between gap-4">
-                        <div>
-                            <h2 class="text-xl font-semibold text-primary">{{ $t('Event bearbeiten') }}</h2>
-                            <p class="mt-1 text-sm text-secondary">{{ $t('Änderungen gelten für dieses Event.') }}</p>
-                        </div>
-                        <button type="button" class="rounded-lg border border-border px-3 py-1 text-secondary hover:text-primary" @click="showEditModal = false">
-                            {{ $t('Schließen') }}
-                        </button>
-                    </div>
-
-                    <div class="mt-5 grid gap-4 md:grid-cols-2">
-                        <div class="rounded-lg border border-border bg-inputBg p-4 md:col-span-2">
-                            <label class="text-sm font-semibold text-primary" for="edit-sport-route">{{ $t('events.route.label') }}</label>
-                            <select id="edit-sport-route" v-model="editForm.sport_route_id" class="mt-2 w-full rounded-lg border-border bg-card text-primary">
-                                <option value="">{{ $t('events.route.none') }}</option>
-                                <option v-for="sportRoute in sportRoutes" :key="sportRoute.id" :value="sportRoute.id">
-                                    {{ sportRoute.title }}{{ routeDistanceLabel(sportRoute) ? ` · ${routeDistanceLabel(sportRoute)}` : '' }}
-                                </option>
-                            </select>
-                            <p v-if="selectedEditRoute && routeEndpointsLabel(selectedEditRoute)" class="mt-2 text-xs font-semibold text-primary">
-                                {{ routeEndpointsLabel(selectedEditRoute) }}
-                            </p>
-                            <p class="mt-2 text-xs leading-relaxed text-secondary">{{ $t('events.route.share_hint') }}</p>
-                            <p v-if="editForm.errors.sport_route_id" class="mt-2 text-sm text-readable-red">{{ editForm.errors.sport_route_id }}</p>
-                        </div>
-
-                        <div v-if="editForm.type === 'training'" class="rounded-lg border border-border bg-inputBg p-4 md:col-span-2">
-                            <label class="text-sm font-semibold text-primary" for="edit-training-session">{{ $t('Vorbereitete Trainingseinheit') }}</label>
-                            <select id="edit-training-session" v-model="editForm.training_session_id" class="mt-2 w-full rounded-lg border-border bg-card text-primary">
-                                <option value="">{{ $t('Keine Trainingseinheit verknüpfen') }}</option>
-                                <option v-for="session in trainingSessions" :key="session.id" :value="session.id">
-                                    {{ session.title }}{{ session.duration_minutes ? ` · ${session.duration_minutes} Min.` : '' }}
-                                </option>
-                            </select>
-                            <p v-if="editForm.errors.training_session_id" class="mt-2 text-sm text-readable-red">{{ editForm.errors.training_session_id }}</p>
-                        </div>
-
-                        <div class="md:col-span-2">
-                            <label class="text-sm font-semibold text-primary" for="edit-title">{{ $t('events.fields.title') }}</label>
-                            <input id="edit-title" v-model="editForm.title" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
-                            <p v-if="editForm.errors.title" class="mt-1 text-sm text-readable-red">{{ editForm.errors.title }}</p>
-                        </div>
-
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="edit-type">{{ $t('events.fields.type') }}</label>
-                            <select id="edit-type" v-model="editForm.type" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                                <option v-for="type in eventTypes" :key="type" :value="type">{{ $t(typeLabels[type] || type) }}</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="edit-visibility">{{ $t('events.fields.visibility') }}</label>
-                            <select id="edit-visibility" v-model="editForm.visibility" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                                <option v-for="visibility in visibilities" :key="visibility" :value="visibility">{{ $t(visibilityLabels[visibility] || visibility) }}</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="edit-club">{{ $t('events.fields.club') }}</label>
-                            <select id="edit-club" v-model="editForm.club_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                                <option value="">{{ $t('events.none.club') }}</option>
-                                <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="edit-team">{{ $t('events.fields.team') }}</label>
-                            <select id="edit-team" v-model="editForm.team_id" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                                <option value="">{{ $t('events.none.team') }}</option>
-                                <option v-for="team in filteredTeams" :key="team.id" :value="team.id">{{ team.name }}</option>
-                            </select>
-                            <p v-if="editForm.errors.team_id" class="mt-1 text-sm text-readable-red">{{ editForm.errors.team_id }}</p>
-                        </div>
-
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="edit-start">{{ $t('events.fields.start') }}</label>
-                            <input id="edit-start" v-model="editForm.start_time" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" required />
-                            <p v-if="editForm.errors.start_time" class="mt-1 text-sm text-readable-red">{{ editForm.errors.start_time }}</p>
-                        </div>
-
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="edit-end">{{ $t('events.fields.end') }}</label>
-                            <input id="edit-end" v-model="editForm.end_time" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                            <p v-if="editForm.errors.end_time" class="mt-1 text-sm text-readable-red">{{ editForm.errors.end_time }}</p>
-                        </div>
-
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="edit-reminder">{{ $t('events.fields.reminder') }}</label>
-                            <input id="edit-reminder" v-model="editForm.reminder_at" type="datetime-local" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                            <p v-if="editForm.errors.reminder_at" class="mt-1 text-sm text-readable-red">{{ editForm.errors.reminder_at }}</p>
-                        </div>
-
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="edit-recurring">{{ $t('events.fields.recurrence') }}</label>
-                            <select id="edit-recurring" v-model="editForm.recurring" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary">
-                                <option v-for="option in recurrenceOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="text-sm font-semibold text-primary" for="edit-recurrence-end">{{ $t('events.fields.recurrence_end') }}</label>
-                            <input id="edit-recurrence-end" v-model="editForm.recurrence_ends_at" type="date" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                            <p v-if="editForm.errors.recurrence_ends_at" class="mt-1 text-sm text-readable-red">{{ editForm.errors.recurrence_ends_at }}</p>
-                        </div>
-
-                        <div v-if="['weekly', 'biweekly'].includes(editForm.recurring)" class="md:col-span-2">
-                            <p class="text-sm font-semibold text-primary">{{ $t('events.fields.recurrence_days') }}</p>
-                            <div class="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-7">
-                                <button
-                                    v-for="day in weekdayOptions"
-                                    :key="day.value"
-                                    type="button"
-                                    class="rounded-lg border px-2 py-3 text-xs font-semibold transition"
-                                    :class="editForm.recurrence_days.map(Number).includes(day.value)
-                                        ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary'
-                                        : 'border-border bg-inputBg text-primary hover:bg-muted'"
-                                    @click="toggleWeekday(day.value)"
-                                >
-                                    {{ day.label }}
-                                </button>
-                            </div>
-                            <p v-if="editForm.errors.recurrence_days" class="mt-1 text-sm text-readable-red">{{ editForm.errors.recurrence_days }}</p>
-                        </div>
-
-                        <div class="md:col-span-2">
-                            <p class="text-sm font-semibold text-primary">{{ $t('Adresse') }}</p>
-                            <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div class="sm:col-span-2">
-                                    <label class="text-xs font-semibold uppercase text-secondary" for="edit-location-name">{{ $t('Ort / Treffpunkt') }}</label>
-                                    <input id="edit-location-name" v-model="editForm.location_name" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="$t('z. B. Waldhaus, Sporthalle, Vereinsheim')" />
-                                </div>
-                                <div>
-                                    <label class="text-xs font-semibold uppercase text-secondary" for="edit-location-street">{{ $t('Straße') }}</label>
-                                    <input id="edit-location-street" v-model="editForm.location_street" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                                </div>
-                                <div>
-                                    <label class="text-xs font-semibold uppercase text-secondary" for="edit-location-house-number">{{ $t('Nr.') }}</label>
-                                    <input id="edit-location-house-number" v-model="editForm.location_house_number" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                                </div>
-                                <div>
-                                    <label class="text-xs font-semibold uppercase text-secondary" for="edit-location-postal-code">{{ $t('PLZ') }}</label>
-                                    <input id="edit-location-postal-code" v-model="editForm.location_postal_code" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                                </div>
-                                <div>
-                                    <label class="text-xs font-semibold uppercase text-secondary" for="edit-location-city">{{ $t('Stadt') }}</label>
-                                    <input id="edit-location-city" v-model="editForm.location_city" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                                </div>
-                                <div>
-                                    <label class="text-xs font-semibold uppercase text-secondary" for="edit-location-country">{{ $t('Land') }}</label>
-                                    <input id="edit-location-country" v-model="editForm.location_country" maxlength="2" class="mt-1 w-full rounded-lg border-border bg-inputBg uppercase text-primary" placeholder="DE" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="md:col-span-2">
-                            <label class="text-sm font-semibold text-primary" for="edit-max-participants">{{ $t('Maximale Teilnehmerzahl') }}</label>
-                            <input id="edit-max-participants" v-model="editForm.max_participants" type="number" min="1" max="100000" inputmode="numeric" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" :placeholder="$t('Leer lassen = unbegrenzt')" />
-                            <p class="mt-1 text-xs text-secondary">{{ $t('Nur Zusagen zählen gegen diese Grenze. Vielleicht und Absagen bleiben möglich.') }}</p>
-                            <p v-if="editForm.errors.max_participants" class="mt-1 text-sm text-readable-red">{{ editForm.errors.max_participants }}</p>
-                        </div>
-
-                        <label class="flex items-start gap-3 rounded-lg border border-border bg-inputBg p-4 text-sm md:col-span-2" :class="editForm.visibility === 'private' && editForm.team_id ? 'text-primary' : 'opacity-60'">
-                            <input v-model="editForm.uses_penalty_catalog" type="checkbox" class="mt-1 rounded border-border bg-card" :disabled="editForm.visibility !== 'private' || !editForm.team_id">
-                            <span>
-                                <span class="block font-semibold">{{ $t('Mit Strafkatalog arbeiten') }}</span>
-                                <span class="mt-1 block text-secondary">
-                                    {{ $t('Berechtigte Teamrollen können während des Events Strafen an anwesende Spieler vergeben.') }}
-                                </span>
-                            </span>
-                        </label>
-
-                        <label class="flex items-start gap-3 rounded-lg border border-border bg-inputBg p-4 text-sm md:col-span-2" :class="editForm.visibility === 'public' ? 'opacity-60' : 'text-primary'">
-                            <input v-model="editForm.qr_check_in_enabled" type="checkbox" class="mt-1 rounded border-border bg-card" :disabled="editForm.visibility === 'public'">
-                            <span>
-                                <span class="block font-semibold">{{ $t('QR-Check-in mit Mitgliedskarte') }}</span>
-                                <span class="mt-1 block text-secondary">
-                                    {{ $t('Trainer scannen beim Termin den automatisch wechselnden QR-Code auf der Mitgliedskarte.') }}
-                                </span>
-                            </span>
-                        </label>
-
-                        <div class="md:col-span-2">
-                            <label class="text-sm font-semibold text-primary" for="edit-notes">{{ $t('events.fields.notes') }}</label>
-                            <textarea id="edit-notes" v-model="editForm.notes" rows="5" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
-                        </div>
-                    </div>
-
-                    <div v-if="editForm.errors.authorization" class="mt-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-readable-amber">
-                        {{ editForm.errors.authorization }}
-                    </div>
-
-                    <div class="mt-5 flex justify-end gap-3">
-                        <button type="button" class="rounded-lg border border-border px-4 py-2 text-primary hover:bg-muted" @click="showEditModal = false">
-                            {{ $t('Abbrechen') }}
-                        </button>
-                        <button class="rounded-lg bg-buttonPrimary px-4 py-2 font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover" :disabled="editForm.processing">
-                            {{ $t('Speichern') }}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </Teleport>
 
         <Modal :show="showCancelModal" max-width="lg" @close="showCancelModal = false">
             <form class="p-5" @submit.prevent="cancelEvent">

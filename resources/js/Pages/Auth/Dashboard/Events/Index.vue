@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { eventsOnDay } from '@/Components/Events/calendarWindow.js'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import AppEmptyState from '@/Components/UI/AppEmptyState.vue'
 import SavedViewBar from '@/Components/SavedViewBar.vue'
@@ -231,14 +232,6 @@ const calendarMonthLabel = computed(() => new Intl.DateTimeFormat(localeCode.val
     year: 'numeric',
 }).format(calendarCursor.value))
 
-const calendarEventsByDate = computed(() => calendarEventItems.value.reduce((days, event) => {
-    const key = dateKey(event.start_time)
-    days[key] ||= []
-    days[key].push(event)
-
-    return days
-}, {}))
-
 const calendarDays = computed(() => {
     const year = calendarCursor.value.getFullYear()
     const month = calendarCursor.value.getMonth()
@@ -258,12 +251,12 @@ const calendarDays = computed(() => {
             day: date.getDate(),
             isCurrentMonth: date.getMonth() === month,
             isToday: key === dateKey(new Date()),
-            events: calendarEventsByDate.value[key] || [],
+            events: eventsOnDay(calendarEventItems.value, date),
         }
     })
 })
 
-const selectedCalendarEvents = computed(() => [...(calendarEventsByDate.value[selectedCalendarDate.value] || [])]
+const selectedCalendarEvents = computed(() => eventsOnDay(calendarEventItems.value, new Date(`${selectedCalendarDate.value}T12:00:00`))
     .sort((a, b) => new Date(a.start_time) - new Date(b.start_time)))
 
 const moveCalendarMonth = (direction) => {
@@ -695,6 +688,11 @@ const setParticipation = (event, status) => {
     if (event.status === 'cancelled') return
     if (status === 'yes' && isEventFullForYes(event)) return
 
+    if (status === 'no' && event.participant_response_required && event.current_participant_status !== 'no') {
+        router.visit(route('auth.events.show', event.id) + '#decline-reason')
+        return
+    }
+
     router.post(route('auth.events.join', event.id), { status }, {
         preserveScroll: true,
         preserveState: true,
@@ -949,6 +947,7 @@ const resetFilters = () => {
                         @apply="applyEventSavedView"
                         @save="saveEventView"
                         @remove="eventSavedViews.remove"
+                        @renamed="eventSavedViews.replace"
                     />
 
                     <div v-if="filterPanelOpen" class="rounded-lg border border-border bg-inputBg p-3">
@@ -1194,7 +1193,10 @@ const resetFilters = () => {
                                         {{ eventDateTimeLabel(event) }}
                                     </p>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-card px-2 py-1 text-xs font-semibold text-secondary">
+                                <span v-if="event.status === 'cancelled'" class="shrink-0 rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red">
+                                    {{ $t('Abgesagt') }}
+                                </span>
+                                <span v-else class="shrink-0 rounded-full bg-card px-2 py-1 text-xs font-semibold text-secondary">
                                     {{ participantCapacityLabel(event) }}
                                 </span>
                             </div>
@@ -1884,7 +1886,7 @@ const resetFilters = () => {
                                 </p>
                             </div>
 
-                            <span class="shrink-0 rounded-full bg-inputBg px-2 py-1 text-xs text-secondary">
+                            <span v-if="event.status !== 'cancelled'" class="shrink-0 rounded-full bg-inputBg px-2 py-1 text-xs text-secondary">
                                 {{ participantCapacityLabel(event) }}
                             </span>
                         </div>
@@ -1909,7 +1911,7 @@ const resetFilters = () => {
                                 Bearbeitbar
                             </span>
                             <span v-if="event.status === 'cancelled'" class="rounded-full bg-error/10 px-2 py-1 text-xs font-semibold text-readable-red">
-                                Abgesagt
+                                {{ $t('Abgesagt') }}
                             </span>
                         </div>
 
@@ -1928,9 +1930,10 @@ const resetFilters = () => {
                             </p>
                         </div>
 
-                        <div class="mt-4 grid grid-cols-3 gap-2">
+                        <div v-if="event.status !== 'cancelled'" class="mt-4 grid grid-cols-3 gap-2">
                             <button v-for="option in rsvpOptions" :key="option.value" type="button"
                                 class="rounded-lg border px-2 py-2 text-xs font-semibold transition"
+                                :aria-pressed="event.current_participant_status === option.value"
                                 :class="rsvpButtonClass(event, option.value)"
                                 :disabled="event.status === 'cancelled' || (option.value === 'yes' && isEventFullForYes(event))"
                                 :title="event.status === 'cancelled' ? 'Event ist abgesagt' : option.value === 'yes' && isEventFullForYes(event) ? 'Dieses Event ist voll' : ''"
@@ -1949,7 +1952,7 @@ const resetFilters = () => {
                             </Link>
                             <Link
                                 v-if="event.can_update"
-                                :href="`${route('auth.events.show', event.id)}?edit=1`"
+                                :href="route('auth.events.edit', event.id)"
                                 class="inline-flex flex-1 items-center justify-center rounded-lg border border-border px-3 py-2 text-sm font-semibold text-primary transition hover:border-borderHover hover:bg-muted"
                             >
                                 <i class="las la-edit mr-1"></i>

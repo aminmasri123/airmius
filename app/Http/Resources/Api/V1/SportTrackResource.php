@@ -11,7 +11,7 @@ class SportTrackResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'sport_route_id' => $this->sport_route_id,
+            'sport_route_id' => $this->relationLoaded('route') ? $this->route?->id : null,
             'route' => $this->whenLoaded('route', fn () => $this->route ? [
                 'id' => $this->route->id,
                 'title' => $this->route->title,

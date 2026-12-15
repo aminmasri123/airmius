@@ -22,7 +22,7 @@ class MessageResource extends JsonResource
             'delivery_status' => $this->delivery_status,
             'read_at' => $this->read_at?->toJSON(),
             'scheduled_at' => $this->scheduled_at?->toJSON(),
-            'sender' => new UserResource($this->whenLoaded('sender')),
+            'sender' => new ChatUserResource($this->whenLoaded('sender')),
             'attachments' => $this->whenLoaded('attachments', fn () => $this->attachments->map(fn ($attachment) => [
                 'id' => $attachment->id,
                 'file_id' => $attachment->file_id,
@@ -36,7 +36,7 @@ class MessageResource extends JsonResource
                 'id' => $reaction->id,
                 'user_id' => $reaction->user_id,
                 'reaction' => $reaction->reaction,
-                'user' => new UserResource($reaction->user),
+                'user' => new ChatUserResource($reaction->user),
                 'created_at' => $reaction->created_at?->toJSON(),
             ])->values()),
             'receipts' => $this->whenLoaded('receipts', fn () => $this->receipts->map(fn ($receipt) => [

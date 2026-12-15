@@ -86,9 +86,11 @@ class ClubPrivacyBoundaryPhase34ContractTest extends TestCase
 
         $mobileContainer = $this->source('mobile/airmius_mobile/lib/core/airmius_service_container.dart');
         self::assertStringContainsString('await queuedTransport.clear()', $mobileContainer);
-        self::assertStringContainsString('ownerUserId: _activeUserId', $mobileContainer);
+        self::assertStringContainsString('final owner = _activeUserId;', $mobileContainer);
+        self::assertStringContainsString('ownerUserId: owner', $mobileContainer);
         self::assertStringContainsString("['authorization', 'cookie'].contains(key.toLowerCase())", $mobileContainer);
-        self::assertStringContainsString('item.ownerUserId != _activeUserId', $mobileContainer);
+        self::assertStringContainsString('version != _queueVersion || owner != _activeUserId', $mobileContainer);
+        self::assertStringContainsString('if (item.ownerUserId == owner)', $mobileContainer);
         self::assertStringContainsString("headers['Authorization'] = authorization", $mobileContainer);
     }
 

@@ -13,6 +13,29 @@ class ClubMemberNumberService
 {
     public function __construct(private ClubNumberRangeService $ranges) {}
 
+    /** A number identifies one record across registered and external members. */
+    public static function checkAvailable(Club $club, User|ClubExternalMember $member, ?string $number): void
+    {
+        if (blank($number)) {
+            return;
+        }
+
+        $registered = DB::table('club_user')->where('club_id', $club->id)
+            ->whereRaw('LOWER(member_number) = ?', [Str::lower($number)]);
+        $external = $club->externalMembers()->whereRaw('LOWER(member_number) = ?', [Str::lower($number)]);
+        if ($member instanceof User) {
+            $registered->where('user_id', '!=', $member->id);
+        } else {
+            $external->whereKeyNot($member->id);
+        }
+
+        if ($registered->exists() || $external->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'member_number' => __('organization.club.member_number_duplicate'),
+            ]);
+        }
+    }
+
     public function linkAllocation(ClubExternalMember $external, User $user): void
     {
         if (blank($external->member_number) || ! DB::table('club_user')

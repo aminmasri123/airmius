@@ -51,7 +51,7 @@ class TrainingSessionController extends Controller
 
     public function show(Request $request, TrainingSession $trainingSession)
     {
-        abort_unless($this->visibleTo($trainingSession, $request->user()), 404);
+        abort_unless($trainingSession->isVisibleTo($request->user()), 404);
 
         return response()->json([
             'data' => $this->payload(
@@ -242,21 +242,6 @@ class TrainingSessionController extends Controller
         ]);
     }
 
-    private function visibleTo(TrainingSession $session, User $user): bool
-    {
-        if ((int) $session->created_by === (int) $user->id && ! $session->club_id && ! $session->team_id) {
-            return true;
-        }
-
-        if ($session->team_id) {
-            return $this->canViewTeam($session->team()->with('club')->firstOrFail(), $user);
-        }
-
-        return $session->club_id
-            ? $this->canViewClub($session->club()->firstOrFail(), $user)
-            : false;
-    }
-
     private function canEdit(TrainingSession $session, User $user): bool
     {
         if ((int) $session->created_by === (int) $user->id && ! $session->club_id && ! $session->team_id) {
@@ -302,14 +287,6 @@ class TrainingSessionController extends Controller
         return ClubPermissions::allows($club, $user, ClubPermissions::TRAINING_SESSIONS_DELETE);
     }
 
-    private function canViewTeam(Team $team, User $user): bool
-    {
-        return $this->canViewClub($team->club, $user)
-            || ClubPermissions::allowsForTeam($team, $user, ClubPermissions::TRAINING_SESSIONS_VIEW)
-            || (! ClubPermissions::explicitlyDenies($team->club, $user, ClubPermissions::TRAINING_SESSIONS_VIEW)
-                && $team->users()->whereKey($user->id)->exists());
-    }
-
     private function canEditTeam(Team $team, User $user): bool
     {
         return $this->canEditClub($team->club, $user)
@@ -349,7 +326,7 @@ class TrainingSessionController extends Controller
                     ->orWhereHas('club.users', fn ($members) => $members->where('users.id', $user->id));
             })
             ->get()
-            ->filter(fn (Team $team) => $this->canViewTeam($team, $user))
+            ->filter(fn (Team $team) => TrainingSession::canViewTeamSessions($team, $user))
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->values();

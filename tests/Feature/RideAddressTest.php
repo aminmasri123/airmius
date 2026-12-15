@@ -111,6 +111,26 @@ class RideAddressTest extends TestCase
             ->assertJsonPath('data.contact_details', null);
     }
 
+    public function test_address_suggestions_leave_ride_feedback_for_the_next_inertia_page_only(): void
+    {
+        $this->actingAs($this->user());
+        $index = route('auth.rides.index');
+        $suggestions = route('auth.rides.locations', ['q' => 'Bahnhof']);
+        $this->from($index)->post(route('auth.rides.store'), [...$this->data(), 'to' => 'Bahnhof'])
+            ->assertRedirect($index)->assertSessionHasErrors(['from', 'to']);
+        $this->getJson($suggestions)->assertServiceUnavailable()->assertSessionMissing('_old_input');
+        $this->getJson($suggestions)->assertServiceUnavailable();
+        $this->get($index)->assertInertia(fn (Assert $page) => $page
+            ->has('errors.from')->has('errors.to')->has('rides', 0));
+        $this->get($index)->assertInertia(fn (Assert $page) => $page->has('errors', 0));
+
+        $this->from($index)->post(route('auth.rides.store'), $this->data())->assertRedirect($index);
+        $this->getJson($suggestions)->assertServiceUnavailable();
+        $this->get($index)->assertInertia(fn (Assert $page) => $page
+            ->where('flash.success', __('rides.flash.created'))->has('rides', 1));
+        $this->get($index)->assertInertia(fn (Assert $page) => $page->where('flash.success', null));
+    }
+
     public function test_web_saves_destination_and_old_edits_do_not_erase_it(): void
     {
         $user = $this->user();

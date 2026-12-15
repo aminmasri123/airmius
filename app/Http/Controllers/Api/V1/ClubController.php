@@ -137,10 +137,7 @@ class ClubController extends Controller
         $service = app(ClubDeletionService::class);
         $club = $service->request($club, $request->user(), $data['confirmation'], $data['code']);
 
-        return response()->json([
-            'message' => __('club_deletion.requested_title'),
-            'data' => $service->status($club, $request->user()),
-        ], 202);
+        return response()->json($service->requestResult($club, $request->user()), 202);
     }
 
     public function show(Request $request, Club $club)
@@ -149,20 +146,16 @@ class ClubController extends Controller
 
         $canManageMembership = $this->canManageMembership($request, $club);
 
-        $club->loadMissing([
-            'teams' => fn ($query) => $query
-                ->with([
-                    'users:id,name,email,profile_photo_path',
-                    'joinRequests' => fn ($requestQuery) => $requestQuery
-                        ->where('status', 'pending')
-                        ->with('user:id,name,email,profile_photo_path'),
-                ])
-                ->withCount(['users', 'events'])
-                ->orderBy('name'),
-        ])
-            ->loadCount(['users', 'teams', 'posts']);
-
         $profilePayload = $this->clubProfiles->forViewer($club, $request->user());
+        $viewer = $profilePayload['viewer'];
+        $publicOnly = ! $viewer['is_member'] && ! $viewer['can_manage']
+            && ! $viewer['can_manage_members'] && ! $viewer['can_view_finance'];
+        $listedTeams = $publicOnly ? $profilePayload['clubProfile']['teams']->values()->all() : null;
+        if ($publicOnly) {
+            // Keep the public profile and management subdocument on the same team whitelist.
+            $club->unsetRelation('teams');
+        }
+        $management = $this->managementPayload($request, $club, $canManageMembership, $listedTeams);
 
         return response()->json([
             'data' => [
@@ -170,17 +163,11 @@ class ClubController extends Controller
                 'profile' => $profilePayload['clubProfile'],
                 'posts' => $profilePayload['posts']->values(),
                 'viewer' => $profilePayload['viewer'],
-                'teams' => TeamResource::collection($club->teams)->resolve($request),
+                'teams' => $management['teams'],
+                'teams_count' => $profilePayload['clubProfile']['teams_count'],
                 'capabilities' => $this->planFeatures->capabilities($club),
-                'subscription' => [
-                    'plan' => $club->subscriptionPlan(),
-                    'member_usage' => $club->memberUsageCount(),
-                    'member_limit' => $club->subscriptionPlan()?->member_limit,
-                    'team_limit' => $club->subscriptionPlan()?->team_limit,
-                    'storage_bytes' => (int) $club->files()->sum('size'),
-                    'storage_gb' => $club->subscriptionPlan()?->storage_gb,
-                ],
-                'management' => $this->managementPayload($request, $club, $canManageMembership),
+                'subscription' => $management['subscription'],
+                'management' => $management,
             ],
         ]);
     }
@@ -560,7 +547,8 @@ class ClubController extends Controller
     {
         $token = (string) ($request->bearerToken() ?: $request->input('token', ''));
         $accessToken = $token !== '' ? PersonalAccessToken::findToken($token) : null;
-        $user = $accessToken?->tokenable;
+        abort_unless($accessToken?->can('*') && ! $accessToken->expires_at?->isPast(), 401);
+        $user = $accessToken->tokenable;
 
         abort_unless($user instanceof User, 401, 'Nicht authentifiziert. Bitte in Flutter abmelden und neu einloggen.');
 
@@ -694,6 +682,21 @@ class ClubController extends Controller
         ]);
     }
 
+    public function billingInvoice(Request $request, Club $club, int $invoice)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canViewFinance($request, $club), 403);
+
+        $entry = $club->invoices()
+            ->withSum('settledPayments', 'amount')
+            ->with(['user:id,name', 'membershipUser:id,name,email', 'externalMember:id,name,email',
+                'businessYearPeriod', 'contributionYearPeriod', 'paymentHistory'])
+            ->findOrFail($invoice);
+
+        return (new InvoiceResource($entry))->response()
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function billing(Request $request, Club $club)
     {
         $this->authorizeVisible($request, $club);
@@ -735,8 +738,6 @@ class ClubController extends Controller
         abort_unless($this->canManageFinance($request, $club), 403);
         abort_unless((int) $invoice->club_id === (int) $club->id, 404);
         $this->planFeatures->ensureAllows($club, 'payment_tracking');
-        abort_if($invoice->status === 'paid', 422, __('organization.club.paid_invoice_payment_forbidden'));
-
         $data = $request->validate([
             'amount' => ['nullable', 'numeric', 'min:0.01', 'max:999999.99'],
             'partial_payment' => ['nullable', 'boolean'],
@@ -752,7 +753,7 @@ class ClubController extends Controller
 
         if (array_key_exists('partial_payment', $data) && ! $data['partial_payment']) {
             unset($data['amount']);
-        } elseif (($data['partial_payment'] ?? false) && ! array_key_exists('amount', $data)) {
+        } elseif (($data['partial_payment'] ?? false) && ! isset($data['amount'])) {
             throw ValidationException::withMessages([
                 'amount' => __('organization.club.partial_payment_amount_required'),
             ]);
@@ -760,7 +761,7 @@ class ClubController extends Controller
 
         $payment = app(ClubInvoicePaymentService::class)->record($invoice, $data, $request->user());
 
-        if ($invoice->user_id) {
+        if ($invoice->user_id && $payment->wasRecentlyCreated) {
             defer(function () use ($invoice, $club, $payment): void {
                 try {
                     AppNotification::sendLocalized(
@@ -772,6 +773,7 @@ class ClubController extends Controller
                         [
                             'url' => '/club-memberships?tab=payments&club_id='.$club->id.'&invoice_id='.$invoice->id,
                             'invoice_id' => $invoice->id,
+                            'invoice_kind' => 'club_invoice',
                             'club_id' => $club->id,
                         ],
                         ['dedupe_key' => 'invoice-payment-'.$payment->id],
@@ -896,13 +898,10 @@ class ClubController extends Controller
 
         $data = $request->validate([
             'user_id' => ['required', 'integer', Rule::exists('users', 'id')],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999.99'],
-            'donation_type' => ['nullable', Rule::in(self::DONATION_TYPES)],
-            'donation_restriction' => ['nullable', 'string', 'max:255'],
-            'donation_campaign' => ['nullable', 'string', 'max:255'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
             'method' => ['nullable', 'string', Rule::in(['cash', 'bank_transfer', 'sepa_debit', 'manual'])],
             'reference' => ['nullable', 'string', 'max:255'],
-            'paid_at' => ['nullable', 'date'],
+            'paid_at' => ['nullable', 'date', 'before_or_equal:'.LocalDateTime::todayFor($request->user(), $request)],
             'coverage_start' => ['nullable', 'date'],
             'coverage_end' => ['nullable', 'date', 'after_or_equal:coverage_start'],
             'coverage_note' => ['nullable', 'string', 'max:255'],
@@ -910,7 +909,7 @@ class ClubController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $member = $club->users()->where('users.id', $data['user_id'])->firstOrFail();
+        $member = $club->users()->wherePivot('membership_status', 'active')->where('users.id', $data['user_id'])->firstOrFail();
         $coverageNote = $data['coverage_note'] ?? null;
         if (! filled($coverageNote) && filled($data['coverage_start'] ?? null)) {
             $coverageNote = ($data['coverage_start'] ?? '').(filled($data['coverage_end'] ?? null) ? ' bis '.$data['coverage_end'] : '');
@@ -1087,6 +1086,7 @@ class ClubController extends Controller
 
         $confirmed = $receipts->confirm($receiptUpload, $request->user(), [
             ...$data,
+            ...(empty($data['finance_entry_id']) ? app(ClubFinanceScopeService::class)->validate($request, $club) : []),
             'club_id' => $club->id,
             'category' => filled($data['category'] ?? null) ? trim($data['category']) : null,
             'title' => filled($data['title'] ?? null) ? trim($data['title']) : null,
@@ -1335,6 +1335,22 @@ class ClubController extends Controller
         );
     }
 
+    public function updateMemberStatuses(Request $request, Club $club, \App\Services\ClubMemberStatusService $statuses)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canManageMembership($request, $club), 403);
+        $data = $request->validate([
+            'membership_status' => ['required', Rule::in(WebClubMembershipController::MEMBERSHIP_STATUSES)],
+            'members' => ['required', 'array', 'min:1', 'max:100'],
+            'members.*' => ['required', 'array:type,id,previous_status'],
+            'members.*.id' => ['required', 'integer', 'min:1'],
+            'members.*.type' => ['required', Rule::in(['member', 'external_member'])],
+            'members.*.previous_status' => ['required', 'string', 'max:40'],
+        ]);
+
+        return response()->json(['data' => $statuses->change($club, $request->user(), $data['members'], $data['membership_status'])]);
+    }
+
     public function updateMemberDetails(Request $request, Club $club, User $user)
     {
         $this->authorizeVisible($request, $club);
@@ -1399,9 +1415,9 @@ class ClubController extends Controller
     {
         $this->authorizeVisible($request, $club);
         abort_unless($this->canManageMembership($request, $club), 403);
-        app(WebClubMembershipController::class)->importEmailMembers($request, $club);
+        $report = app(WebClubMembershipController::class)->importEmailMembers($request, $club, asReport: true);
 
-        return $this->membershipManagementResponse($request, $club, __('organization.club.members_imported'), 201);
+        return $this->membershipManagementResponse($request, $club, $report['summary'], 201, ['import_report' => $report]);
     }
 
     public function previewMemberImport(Request $request, Club $club)
@@ -1486,7 +1502,7 @@ class ClubController extends Controller
             'contribution_next_invoice_on' => ['nullable', 'date'],
             ...\App\Support\SepaData::mandateRules(''),
             'joined_on' => ['nullable', 'date'],
-            'membership_ends_on' => ['nullable', 'date'],
+            'membership_ends_on' => ['nullable', 'date', Rule::when($request->filled('joined_on'), 'after_or_equal:joined_on')],
             'membership_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -1515,41 +1531,49 @@ class ClubController extends Controller
         $previousFamilyGroupKey = $this->normalizeFamilyGroupKey($externalMember->family_group_key);
         $nextFamilyGroupKey = $this->normalizeFamilyGroupKey($data['family_group_key'] ?? null);
 
-        $externalMember->update([
-            'name' => trim((string) ($data['name'] ?? '')) ?: null,
-            'email' => strtolower(trim((string) $data['email'])),
-            'phone' => trim((string) ($data['phone'] ?? '')) ?: null,
-            'country' => strtoupper(trim((string) ($data['country'] ?? ''))) ?: null,
-            'street' => trim((string) ($data['street'] ?? '')) ?: null,
-            'house_number' => trim((string) ($data['house_number'] ?? '')) ?: null,
-            'postal_code' => trim((string) ($data['postal_code'] ?? '')) ?: null,
-            'city' => trim((string) ($data['city'] ?? '')) ?: null,
-            'role' => $data['role'] ?? $externalMember->role ?? 'member',
-            'membership_status' => $data['membership_status'],
-            'club_membership_type_id' => $data['club_membership_type_id'] ?? null,
-            'family_group_key' => $nextFamilyGroupKey,
-            'contribution_payer_user_id' => filled($data['contribution_payer_user_id'] ?? null)
-                ? (int) $data['contribution_payer_user_id']
-                : null,
-            'member_number' => trim((string) ($data['member_number'] ?? '')) ?: null,
-            'athlete_license_number' => trim((string) ($data['athlete_license_number'] ?? '')) ?: null,
-            'athlete_license_valid_until' => $data['athlete_license_valid_until'] ?? null,
-            'contribution_amount' => $data['contribution_amount'] ?? null,
-            'contribution_interval' => $data['contribution_interval'] ?? 'none',
-            'payment_method' => $data['payment_method'] ?? null,
-            'contribution_next_invoice_on' => ClubMembershipInput::normalizedNextInvoiceDate($data),
-            'contribution_last_invoice_at' => null,
-            'sepa_iban' => $this->normalizeIbanValue($data['sepa_iban'] ?? null),
-            'sepa_bic' => $this->normalizeBicValue($data['sepa_bic'] ?? null),
-            'sepa_mandate_reference' => trim((string) ($data['sepa_mandate_reference'] ?? '')) ?: null,
-            'sepa_mandate_signed_on' => $data['sepa_mandate_signed_on'] ?? null,
-            'sepa_mandate_active' => (bool) ($data['sepa_mandate_active'] ?? false),
-            'joined_on' => $data['joined_on'] ?? null,
-            'membership_ends_on' => $data['membership_ends_on'] ?? null,
-            'membership_end_notified_at' => null,
-            'membership_ended_at' => null,
-            'membership_notes' => trim((string) ($data['membership_notes'] ?? '')) ?: null,
-        ]);
+        DB::transaction(function () use ($club, $externalMember, $data, $nextFamilyGroupKey) {
+            if (filled($data['member_number'] ?? null)) {
+                Club::query()->lockForUpdate()->findOrFail($club->id);
+                \App\Services\ClubMemberNumberService::checkAvailable($club, $externalMember, $data['member_number']);
+            }
+            $externalMember->update([
+                'name' => trim((string) ($data['name'] ?? '')) ?: null,
+                'email' => strtolower(trim((string) $data['email'])),
+                'phone' => trim((string) ($data['phone'] ?? '')) ?: null,
+                'country' => strtoupper(trim((string) ($data['country'] ?? ''))) ?: null,
+                'street' => trim((string) ($data['street'] ?? '')) ?: null,
+                'house_number' => trim((string) ($data['house_number'] ?? '')) ?: null,
+                'postal_code' => trim((string) ($data['postal_code'] ?? '')) ?: null,
+                'city' => trim((string) ($data['city'] ?? '')) ?: null,
+                'role' => $data['role'] ?? $externalMember->role ?? 'member',
+                'membership_status' => $data['membership_status'],
+                'club_membership_type_id' => $data['club_membership_type_id'] ?? null,
+                'family_group_key' => $nextFamilyGroupKey,
+                'contribution_payer_user_id' => filled($data['contribution_payer_user_id'] ?? null)
+                    ? (int) $data['contribution_payer_user_id']
+                    : null,
+                ...(array_key_exists('member_number', $data)
+                    ? ['member_number' => trim((string) $data['member_number']) ?: null]
+                    : []),
+                'athlete_license_number' => trim((string) ($data['athlete_license_number'] ?? '')) ?: null,
+                'athlete_license_valid_until' => $data['athlete_license_valid_until'] ?? null,
+                'contribution_amount' => $data['contribution_amount'] ?? null,
+                'contribution_interval' => $data['contribution_interval'] ?? 'none',
+                'payment_method' => $data['payment_method'] ?? null,
+                'contribution_next_invoice_on' => ClubMembershipInput::normalizedNextInvoiceDate($data),
+                'contribution_last_invoice_at' => null,
+                'sepa_iban' => $this->normalizeIbanValue($data['sepa_iban'] ?? null),
+                'sepa_bic' => $this->normalizeBicValue($data['sepa_bic'] ?? null),
+                'sepa_mandate_reference' => trim((string) ($data['sepa_mandate_reference'] ?? '')) ?: null,
+                'sepa_mandate_signed_on' => $data['sepa_mandate_signed_on'] ?? null,
+                'sepa_mandate_active' => (bool) ($data['sepa_mandate_active'] ?? false),
+                'joined_on' => $data['joined_on'] ?? null,
+                'membership_ends_on' => $data['membership_ends_on'] ?? null,
+                'membership_end_notified_at' => null,
+                'membership_ended_at' => null,
+                'membership_notes' => trim((string) ($data['membership_notes'] ?? '')) ?: null,
+            ]);
+        });
 
         $timelineAfter = [
             'membership_status' => $externalMember->membership_status,
@@ -1918,6 +1942,7 @@ class ClubController extends Controller
         $parsed = $mapper->inspect($data['file']->getRealPath(), $mapper->decodeMapping($data['mapping'] ?? null));
         $rows = [];
         $errors = [];
+        $firstRows = [];
         $stats = ['total' => 0, 'importable' => 0, 'matched' => 0, 'suggested' => 0, 'conflict' => 0, 'duplicates' => 0, 'invalid' => 0];
 
         foreach ($parsed['rows'] as $index => $rawRow) {
@@ -1932,10 +1957,15 @@ class ClubController extends Controller
                 continue;
             }
 
-            $duplicate = app(ClubMoneyAccountService::class)->isDuplicateTransaction((int) $club->id, $transaction['transaction_hash'], $accountId);
+            $hash = $transaction['transaction_hash'];
+            $firstRow = $firstRows[$hash] ?? null;
+            $duplicate = $firstRow !== null || app(ClubMoneyAccountService::class)->isDuplicateTransaction((int) $club->id, $hash, $accountId);
+            if (! $duplicate) {
+                $firstRows[$hash] = $rowNumber;
+            }
             $transaction['transaction_hash'] = app(ClubMoneyAccountService::class)->transactionHash($transaction['transaction_hash'], $accountId);
             $preview = $duplicate
-                ? ['status' => 'duplicate', 'confidence' => 100, 'reason' => __('organization.club.bank_preview_duplicate'), 'allocations' => [], 'allocated_cents' => 0, 'unallocated_cents' => 0, 'overpaid_cents' => 0, 'conflicts' => []]
+                ? ['status' => 'duplicate', 'confidence' => 100, 'reason' => $firstRow !== null ? __('organization.club.bank_preview_repeated_row', ['row' => $firstRow]) : __('organization.club.bank_preview_duplicate'), 'allocations' => [], 'allocated_cents' => 0, 'unallocated_cents' => 0, 'overpaid_cents' => 0, 'conflicts' => []]
                 : $bank->previewAllocations($club, $transaction);
             $status = $preview['status'] === 'unmatched' ? 'conflict' : $preview['status'];
             $stats[$duplicate ? 'duplicates' : $status]++;
@@ -2129,7 +2159,7 @@ class ClubController extends Controller
         })->values()->all();
     }
 
-    private function managementPayload(Request $request, Club $club, bool $canManageMembership): array
+    private function managementPayload(Request $request, Club $club, bool $canManageMembership, ?array $listedTeams = null): array
     {
         $actor = $request->user();
         $effectivePermissions = $actor instanceof User
@@ -2138,12 +2168,14 @@ class ClubController extends Controller
         $canManageMembers = (bool) ($effectivePermissions[ClubPermissions::MEMBERS_MANAGE] ?? false);
         $canViewFinance = (bool) ($effectivePermissions[ClubPermissions::FINANCE_VIEW] ?? false);
         $canAccessManagement = $canManageMembers || $canViewFinance;
-        $club->loadMissing([
-            'teams.users' => fn ($query) => $query
-                ->select('users.id', 'name', 'email', 'profile_photo_path')
-                ->orderBy('name'),
-        ]);
-        $subscription = [
+        if ($listedTeams === null) {
+            $club->loadMissing([
+                'teams.users' => fn ($query) => $query
+                    ->select('users.id', 'name', 'email', 'profile_photo_path')
+                    ->orderBy('name'),
+            ]);
+        }
+        $subscription = $listedTeams !== null ? [] : [
             'plan' => $club->subscriptionPlan(),
             'can_open_shop' => $actor && $club->canOpenShop($actor),
             'term' => $club->subscriptionTermFor($actor),
@@ -2157,6 +2189,7 @@ class ClubController extends Controller
         ];
 
         $base = [
+            'club_id' => $club->id,
             'can_manage' => $canAccessManagement,
             'can_manage_members' => $canManageMembers,
             'can_manage_finance' => (bool) ($effectivePermissions[ClubPermissions::FINANCE_MANAGE] ?? false),
@@ -2169,12 +2202,12 @@ class ClubController extends Controller
             ],
             'subscription' => $subscription,
             'capabilities' => $this->planFeatures->capabilities($club),
-            'teams' => TeamResource::collection($club->teams)->resolve($request),
+            'teams' => $listedTeams ?? TeamResource::collection($club->teams)->resolve($request),
             'onboarding' => $canAccessManagement ? $this->clubOnboarding->forClub($club) : null,
         ];
 
         if (! $canAccessManagement) {
-            $activeLinkedMembers = $club->users()
+            $activeLinkedMembers = $listedTeams !== null ? 0 : $club->users()
                 ->where('users.id', '!=', $club->owner_id)
                 ->where(fn ($query) => $query
                     ->where('club_user.membership_status', 'active')
@@ -2190,7 +2223,7 @@ class ClubController extends Controller
 
             return [
                 ...$base,
-                'summary' => [
+                'summary' => $listedTeams !== null ? [] : [
                     'active_members_count' => $activeLinkedMembers
                         + $club->externalMembers()->where('membership_status', 'active')->count(),
                     'linked_people_count' => $club->users()->count() + $club->externalMembers()->count(),
@@ -2244,12 +2277,15 @@ class ClubController extends Controller
             'policyDocuments' => fn ($query) => $query->where('type', 'contribution_model')->orderByDesc('valid_from'),
         ]);
 
-        $membershipRequests = ClubMembershipRequest::query()
-            ->where('club_id', $club->id)
-            ->whereIn('status', ['pending', 'information_requested', 'waitlisted'])
-            ->with(['club', 'user', 'membershipType:id,name', 'department:id,name'])
-            ->latest('id')
-            ->get();
+        $canReviewRequests = $canManageMembers || ($effectivePermissions[ClubPermissions::MEMBERS_APPROVE] ?? false);
+        $membershipRequests = $canReviewRequests
+            ? ClubMembershipRequest::query()
+                ->where('club_id', $club->id)
+                ->whereIn('status', ['pending', 'information_requested', 'waitlisted'])
+                ->with(['club', 'user', 'membershipType:id,name', 'department:id,name'])
+                ->latest('id')
+                ->get()
+            : collect();
 
         $invoices = Invoice::query()
             ->withSum('settledPayments', 'amount')
@@ -2352,15 +2388,15 @@ class ClubController extends Controller
             'pending_team_join_requests' => $pendingTeamJoinRequests,
             'pending_requests' => $pendingTeamJoinRequests,
             'settings' => [
-                'sepa_creditor_id' => $club->sepa_creditor_id,
-                'sepa_account_holder' => $club->sepa_account_holder,
-                'sepa_iban' => $club->sepa_iban,
-                'sepa_bic' => $club->sepa_bic,
-                'datev_consultant_number' => $club->datev_consultant_number,
-                'datev_client_number' => $club->datev_client_number,
-                'datev_revenue_account' => $club->datev_revenue_account,
-                'datev_bank_account' => $club->datev_bank_account,
-                'datev_fee_account' => $club->datev_fee_account,
+                'sepa_creditor_id' => $canViewFinance ? $club->sepa_creditor_id : null,
+                'sepa_account_holder' => $canViewFinance ? $club->sepa_account_holder : null,
+                'sepa_iban' => $canViewFinance ? $club->sepa_iban : null,
+                'sepa_bic' => $canViewFinance ? $club->sepa_bic : null,
+                'datev_consultant_number' => $canViewFinance ? $club->datev_consultant_number : null,
+                'datev_client_number' => $canViewFinance ? $club->datev_client_number : null,
+                'datev_revenue_account' => $canViewFinance ? $club->datev_revenue_account : null,
+                'datev_bank_account' => $canViewFinance ? $club->datev_bank_account : null,
+                'datev_fee_account' => $canViewFinance ? $club->datev_fee_account : null,
                 'membership_requests_enabled' => $club->membership_requests_enabled,
                 'member_pause_requests_enabled' => $club->member_pause_requests_enabled,
                 'member_pause_max_months' => (int) ($club->member_pause_max_months ?: 1),
@@ -2464,7 +2500,7 @@ class ClubController extends Controller
             'invoice_summary' => $invoiceSummary,
             'payments' => PaymentResource::collection($payments)->resolve($request),
             'donor_options' => $canViewFinance ? app(ClubDonationDonorService::class)->options($club) : [],
-            'audit_logs' => ClubAuditLog::forClub($club),
+            'audit_logs' => ClubAuditLog::forClub($club, includeFinance: $canViewFinance),
             'finance_entries' => ClubFinanceEntryResource::collection($financeEntries)->resolve($request),
             'receipt_uploads' => $receiptUploads->map(fn (ClubReceiptUpload $upload) => $this->receiptUploadPayload($upload))->values(),
             'bank_transactions' => $bankTransactions->map(fn (BankTransaction $transaction) => [
@@ -2598,7 +2634,6 @@ class ClubController extends Controller
             'booked_on' => $data['booked_on'] ?? now()->toDateString(),
             'reference' => filled($data['reference'] ?? null) ? trim($data['reference']) : null,
             'description' => filled($data['description'] ?? null) ? trim($data['description']) : null,
-            'receipt_file_id' => $data['receipt_file_id'] ?? null,
         ];
     }
 

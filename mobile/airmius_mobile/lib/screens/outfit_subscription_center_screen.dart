@@ -78,7 +78,9 @@ class _OutfitSubscriptionCenterScreenState
 
   void _commitData(Map<String, dynamic> data) {
     _data = data;
-    setState(() => _future = Future.value(_data));
+    setState(() {
+      _future = Future.value(_data);
+    });
   }
 
   void _replaceProfile(dynamic result) {
@@ -173,7 +175,11 @@ class _OutfitSubscriptionCenterScreenState
           return RefreshIndicator(
             onRefresh: () async {
               final next = await _load();
-              if (mounted) setState(() => _future = Future.value(next));
+              if (mounted) {
+                setState(() {
+                  _future = Future.value(next);
+                });
+              }
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),

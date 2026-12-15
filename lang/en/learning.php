@@ -29,6 +29,7 @@ return [
         'quiz_failed' => 'Quiz not passed. You can try again.',
     ],
     'errors' => [
+        'coupon_invalid' => 'This coupon is invalid, has expired or has reached its redemption limit.',
         'access_revoked' => 'Your access to this course was removed. Please contact the course instructor.',
         'paid_course' => 'This is a paid course and cannot be joined for free.',
         'tutor_self_enroll' => 'Course tutors do not need to enroll themselves.',

@@ -45,11 +45,11 @@ class AdminClubWorkspaceController extends Controller
                 ->where(fn ($available) => $available->where('is_active', true)->where('target_actor', 'verein'))
                 ->orWhere('id', $club->currentSubscription?->subscription_plan_id))
                 ->orderBy('name')->get(['id', 'name']) : [],
-            'members' => $club->users()->orderBy('users.name')->paginate(25, ['users.id', 'users.name', 'users.email'])->through(fn ($user) => [
+            'members' => $club->users()->orderBy('users.name')->orderBy('users.id')->paginate(25, ['users.id', 'users.name', 'users.email'])->through(fn ($user) => [
                 'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
                 'role' => $user->pivot->role,
             ]),
-            'teams' => $club->teams()->orderBy('name')->paginate(25, ['id', 'name', 'sport_type'], 'teams_page'),
+            'teams' => $club->teams()->orderBy('name')->orderBy('id')->paginate(25, ['id', 'name', 'sport_type'], 'teams_page'),
             'invoices' => $billing ? SubscriptionInvoice::query()->where('club_id', $club->id)->latest('id')->paginate(25, ['id', 'number', 'status', 'amount_cents', 'currency', 'issued_at'], 'invoices_page') : null,
             'history' => array_map(fn ($entry) => array_intersect_key($entry, array_flip(['id', 'label', 'actor', 'created_at'])), ClubAuditLog::forClub($club)),
         ];

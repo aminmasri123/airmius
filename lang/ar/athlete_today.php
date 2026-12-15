@@ -19,7 +19,7 @@ return [
     'steps' => [
         'training' => ['title' => 'التدريب', 'documented' => 'تم تسجيل تدريب اليوم', 'plan' => 'خطط لحصة قصيرة اليوم', 'goal' => 'هدف :minutes دقيقة', 'completed' => ':minutes دقيقة · :distance', 'document' => 'تسجيل الحصة', 'start' => 'بدء التدريب'],
         'route' => ['title' => 'المسار', 'plan' => 'خطط لمسار جديد', 'meta' => 'GPX والتتبع والخريطة الرياضية', 'open' => 'فتح المسار', 'create' => 'تخطيط مسار'],
-        'nutrition' => ['title' => 'التغذية', 'meals' => ':count وجبات اليوم', 'meta' => ':current / :target سعرة', 'cta' => 'إضافة'],
+        'nutrition' => ['title' => 'التغذية', 'one_meal' => 'وجبة واحدة اليوم', 'meals' => 'وجبات اليوم (:count)', 'meta' => ':current / :target سعرة', 'cta' => 'إضافة'],
         'hydration' => ['title' => 'الماء', 'body' => 'تم شرب :current مل', 'meta' => 'الهدف اليومي :target مل', 'cta' => 'تسجيل الماء'],
         'reminders' => ['title' => 'التذكيرات', 'unread' => ':count تنبيهات غير مقروءة', 'none' => 'لا توجد مواعيد مفتوحة', 'meta' => 'الوارد والتقويم', 'event_cta' => 'فتح الموعد', 'inbox_cta' => 'فتح الوارد'],
     ],

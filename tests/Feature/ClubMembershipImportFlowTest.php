@@ -147,6 +147,87 @@ class ClubMembershipImportFlowTest extends TestCase
         $this->assertDatabaseCount('club_external_members', 0);
     }
 
+    public function test_both_import_stages_use_the_same_real_source_lines_and_leave_existing_accounts_private(): void
+    {
+        $owner = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        ClubSubscription::updateOrCreate(['club_id' => $club->id], [
+            'subscription_plan_id' => SubscriptionPlan::where('slug', 'starter')->firstOrFail()->id, 'status' => 'active',
+        ]);
+        $outsider = User::factory()->create(['email' => 'outside@example.test']);
+        $member = User::factory()->create();
+        $club->users()->attach($member, ['role' => 'member', 'member_number' => 'ABC']);
+        $csv = implode("\n", [
+            'Name;Kontakt;Eintritt;Mitgliedsnummer', '',
+            'Änne;outside@example.test;01.12.2026;A1',
+            'Zweite;OUTSIDE@example.test;;',
+            'Fehler;invalid@example.test;31.02.2026;',
+            'Ohne Mail;;;',
+            'Schon da;'.$member->email.';;',
+            'Doppelt;other@example.test;;abc',
+            'In Datei;second@example.test;;a1',
+            'Fehler;datum@example.test;tomorrow;',
+        ]);
+        $input = fn () => [
+            'file' => UploadedFile::fake()->createWithContent('members.csv', $csv),
+            'mapping' => json_encode(['email' => 1], JSON_THROW_ON_ERROR),
+        ];
+        $route = "/api/v1/clubs/{$club->id}/members/import";
+        Sanctum::actingAs($outsider);
+        $this->postJson($route.'-preview', $input())->assertForbidden();
+        $this->postJson($route, $input())->assertForbidden();
+        Sanctum::actingAs($owner);
+        $preview = $this->postJson($route.'-preview', $input())
+            ->assertOk()->assertJsonPath('data.total_rows', 8)->assertJsonPath('data.valid_rows', 1)
+            ->assertJsonPath('data.rows.0.action', 'create_external_member')
+            ->assertJsonPath('data.rows.0.joined_on', '2026-12-01')
+            ->assertJsonMissingPath('data.rows.0.existing_user')
+            ->assertJsonMissing(['name' => $outsider->name])
+            ->assertJsonPath('data.rows.0.row', 3)->json('data');
+        $this->assertSame(range(4, 10), array_column($preview['errors'], 'row'));
+        $this->assertDatabaseCount('club_external_members', 0);
+        $report = $this->postJson($route, $input())->assertCreated()->json('import_report');
+        $this->assertSame($preview['errors'], $report['errors']);
+        $this->assertSame(1, $report['imported']);
+        $this->assertDatabaseMissing('club_user', ['club_id' => $club->id, 'user_id' => $outsider->id]);
+
+        $person = ClubExternalMember::where('club_id', $club->id)->sole();
+        $person->update(['contribution_amount' => 90, 'membership_notes' => 'Intern', 'membership_status' => 'paused']);
+        $this->postJson($route, ['file' => UploadedFile::fake()->createWithContent('partial.csv',
+            "E-Mail;Name\noutside@example.test;Anna")])->assertCreated();
+        $person->refresh();
+        $this->assertSame('Anna', $person->name);
+        $this->assertSame('A1', $person->member_number);
+        $this->assertSame('2026-12-01', $person->joined_on->toDateString());
+        $this->assertSame('Intern', $person->membership_notes);
+        $this->assertSame('paused', $person->membership_status);
+        $this->assertEquals(90, $person->contribution_amount);
+        $this->assertDatabaseCount('club_external_members', 1);
+    }
+
+    public function test_import_rejects_all_invalid_rows_and_reports_beyond_the_old_hundred_row_cutoff(): void
+    {
+        $owner = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        ClubSubscription::updateOrCreate(['club_id' => $club->id], [
+            'subscription_plan_id' => SubscriptionPlan::where('slug', 'starter')->firstOrFail()->id, 'status' => 'active',
+        ]);
+        Sanctum::actingAs($owner);
+        $route = "/api/v1/clubs/{$club->id}/members/import";
+        $csv = "E-Mail;Name\n";
+        foreach (range(1, 105) as $index) {
+            $csv .= "user{$index}@example.test;Müller\n;Ohne E-Mail\n";
+        }
+        $this->postJson($route.'-preview', ['file' => UploadedFile::fake()->createWithContent('long.csv', $csv)])
+            ->assertOk()->assertJsonCount(105, 'data.rows')->assertJsonCount(105, 'data.errors')
+            ->assertJsonPath('data.errors.104.row', 211);
+        $this->postJson($route, ['file' => UploadedFile::fake()->createWithContent('empty.csv', "E-Mail;Name\n;Fehlt")])
+            ->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->postJson($route, ['file' => UploadedFile::fake()->createWithContent('wrong.csv', $csv), 'mapping' => ['email' => 5]])
+            ->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->assertDatabaseCount('club_external_members', 0);
+    }
+
     public function test_downloaded_excel_template_places_helpful_dropdowns_in_the_correct_columns(): void
     {
         $owner = User::factory()->create();

@@ -17,6 +17,8 @@ class Ride extends Model
 
     public const MEMBER_STATUS_REJECTED = 'rejected';
 
+    public const ACTIVE_STATUSES = [self::MEMBER_STATUS_REQUESTED, self::MEMBER_STATUS_ACCEPTED];
+
     public const MEMBER_STATUS_PENDING = self::MEMBER_STATUS_REQUESTED;
 
     public const MEMBER_STATUS_CONFIRMED = self::MEMBER_STATUS_ACCEPTED;
@@ -90,6 +92,22 @@ class Ride extends Model
     public function acceptedUsers()
     {
         return $this->users()->wherePivot('status', self::MEMBER_STATUS_ACCEPTED);
+    }
+
+    public function activeUsers()
+    {
+        return $this->users()->wherePivotIn('status', self::ACTIVE_STATUSES);
+    }
+
+    public static function detailsFor(User $viewer): array
+    {
+        return [
+            'driver:id,name',
+            'users' => fn ($users) => $users->select(['users.id', 'users.name'])->wherePivotIn('status', self::ACTIVE_STATUSES),
+            'club:id,name',
+            'team:id,name',
+            'event' => fn ($event) => $event->visibleTo($viewer)->select(['id', 'title', 'start_time', 'club_id', 'team_id']),
+        ];
     }
 
     public function pendingUsers()

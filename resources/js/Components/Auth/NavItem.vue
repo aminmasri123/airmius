@@ -57,12 +57,12 @@ watch(isActive, (active) => {
             :class="{ 'bg-muted text-primary': isActive, 'bg-card': !isActive }"
         >
             <span class="flex min-w-0 items-center gap-3">
-                <i :class="icon" class="la-lg shrink-0"></i>
+                <i aria-hidden="true" :class="icon" class="la-lg shrink-0"></i>
                 <span class="truncate">
                 {{ $t(label) }}
                 </span>
             </span>
-            <i :class="isOpen ? 'las la-chevron-up' : 'las la-chevron-down'" class="la-lg shrink-0"></i>
+            <i aria-hidden="true" :class="isOpen ? 'las la-chevron-up' : 'las la-chevron-down'" class="la-lg shrink-0"></i>
         </button>
 
         <Link
@@ -74,7 +74,7 @@ watch(isActive, (active) => {
             :class="{ 'bg-muted text-primary': isActive }"
         >
             <span class="flex min-w-0 items-center gap-3">
-                <i :class="icon" class="la-lg shrink-0"></i>
+                <i aria-hidden="true" :class="icon" class="la-lg shrink-0"></i>
                 <span class="truncate">
                 {{ $t(label) }}
                 </span>

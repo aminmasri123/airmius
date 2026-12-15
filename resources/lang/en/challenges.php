@@ -6,6 +6,7 @@ return [
         'invitation_required' => 'An invitation is required for this private challenge.',
         'participant_required' => 'You must participate in the challenge.',
         'not_active' => 'This challenge is not active.',
+        'changed' => 'This challenge has changed. Load the latest version before saving again.',
         'automatic_only' => 'This challenge is tracked automatically only.',
         'invalid_date' => 'The date is outside the challenge period.',
         'official_forbidden' => 'Only admins can create official Airmius challenges.',

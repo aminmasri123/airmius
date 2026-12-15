@@ -4,11 +4,13 @@ import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
+import '../core/airmius_team_choices.dart';
 import '../core/airmius_theme.dart';
-import '../widgets/airmius_widgets.dart';
+import '../widgets/chat_contact_picker.dart';
+import '../widgets/session_boundary.dart';
 import 'chat_detail_screen.dart';
 
-class NewConversationScreen extends StatefulWidget {
+class NewConversationScreen extends StatelessWidget {
   const NewConversationScreen({
     super.key,
     this.initialUserId,
@@ -19,17 +21,32 @@ class NewConversationScreen extends StatefulWidget {
   final String? initialUserName;
 
   @override
-  State<NewConversationScreen> createState() => _NewConversationScreenState();
+  Widget build(BuildContext context) => SessionBoundary(
+    child: _ConversationDraft(
+      initialUserId: initialUserId,
+      initialUserName: initialUserName,
+    ),
+  );
 }
 
-class _NewConversationScreenState extends State<NewConversationScreen> {
+class _ConversationDraft extends StatefulWidget {
+  const _ConversationDraft({this.initialUserId, this.initialUserName});
+  final int? initialUserId;
+  final String? initialUserName;
+
+  @override
+  State<_ConversationDraft> createState() => _NewConversationScreenState();
+}
+
+class _NewConversationScreenState extends State<_ConversationDraft> {
   final TextEditingController _messageController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
   String _type = 'direct';
   final Set<int> _selectedUserIds = {};
   int? _selectedTeamId;
   DateTime? _scheduledAt;
-  Future<_ConversationChoices>? _choicesFuture;
+  Future<List<JsonMap>>? _teamsFuture;
+  String _teamSearch = '';
   bool _starting = false;
 
   String _t(String key) => AirmiusScope.of(context).t(key);
@@ -49,48 +66,29 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _choicesFuture ??= _loadChoices();
+  void initState() {
+    super.initState();
+    if (widget.initialUserId != null) {
+      _selectedUserIds.add(widget.initialUserId!);
+    }
   }
 
-  Future<_ConversationChoices> _loadChoices() async {
+  Future<List<JsonMap>> _loadTeams() {
     final services = AirmiusServicesScope.of(context);
-    final client = services.clientForSession(services.authState.session);
-    final results = await Future.wait([client.friends(), client.teams()]);
-    final friendData = results[0]['data'];
-    final teamData = results[1]['data'];
-    final friends = friendData is JsonMap && friendData['friends'] is List
-        ? (friendData['friends'] as List).whereType<JsonMap>().toList()
-        : const <JsonMap>[];
-    final teams = teamData is List
-        ? teamData.whereType<JsonMap>().toList()
-        : const <JsonMap>[];
-    final directContacts = [...friends];
-    final initialUserId = widget.initialUserId;
-    if (initialUserId != null &&
-        !directContacts.any(
-          (contact) => _asInt(contact['id']) == initialUserId,
-        )) {
-      directContacts.insert(0, {
-        'id': initialUserId,
-        'name': widget.initialUserName ?? _t('chat.contact'),
-        'email': '',
-      });
-    }
-    if (initialUserId != null) {
-      _selectedUserIds.add(initialUserId);
-    }
-    return _ConversationChoices(
-      friends: friends,
-      directContacts: directContacts,
-      teams: teams,
-    );
+    final session = services.authState.session;
+    return services
+        .clientForSession(session)
+        .teamChoices(
+          mode: TeamChoiceMode.chat,
+          stillActive: () => mounted && session == services.authState.session,
+        );
   }
 
   void _setType(String type) {
     setState(() {
+      if (type == _type) return;
       _type = type;
+      _teamSearch = '';
       _selectedUserIds.clear();
       _selectedTeamId = null;
     });
@@ -277,73 +275,83 @@ class _NewConversationScreenState extends State<NewConversationScreen> {
                     if (_type == 'team')
                       Padding(
                         padding: const EdgeInsets.all(12),
-                        child: FutureBuilder<_ConversationChoices>(
-                          future: _choicesFuture,
-                          builder: (context, snapshot) => _ChoicesList(
-                            loading:
-                                snapshot.connectionState ==
-                                ConnectionState.waiting,
-                            emptyLabel: t('chat.noTeams'),
-                            children:
-                                (snapshot.data?.teams ?? const <JsonMap>[])
-                                    .map(
-                                      (team) => _TeamSelectCard(
-                                        name:
-                                            '${team['name'] ?? t('chat.team')}',
-                                        selected:
-                                            _selectedTeamId ==
-                                            _asInt(team['id']),
-                                        onTap: () => setState(() {
-                                          final id = _asInt(team['id']);
-                                          _selectedTeamId =
-                                              _selectedTeamId == id ? null : id;
-                                        }),
-                                      ),
-                                    )
-                                    .toList(),
-                          ),
+                        child: FutureBuilder<List<JsonMap>>(
+                          future: _teamsFuture ??= _loadTeams(),
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return TextButton.icon(
+                                icon: const Icon(Icons.refresh),
+                                label: Text(t('common.retry')),
+                                onPressed: () => setState(() {
+                                  _teamsFuture = _loadTeams();
+                                }),
+                              );
+                            }
+                            final teams = snapshot.data ?? const <JsonMap>[];
+                            return Column(
+                              children: [
+                                if (teams.length > 8)
+                                  TextField(
+                                    decoration: InputDecoration(
+                                      labelText: t('chat.search'),
+                                      prefixIcon: const Icon(Icons.search),
+                                    ),
+                                    onChanged: (value) => setState(() {
+                                      _teamSearch = value.trim().toLowerCase();
+                                      _selectedTeamId = null;
+                                    }),
+                                  ),
+                                _ChoicesList(
+                                  loading:
+                                      snapshot.connectionState ==
+                                      ConnectionState.waiting,
+                                  emptyLabel: t('chat.noTeams'),
+                                  children: [
+                                    for (final team in teams)
+                                      if (teamChoiceLabel(
+                                        team,
+                                      ).toLowerCase().contains(_teamSearch))
+                                        _TeamSelectCard(
+                                          name: teamChoiceLabel(team),
+                                          selected:
+                                              _selectedTeamId ==
+                                              _asInt(team['id']),
+                                          onTap: () => setState(() {
+                                            final id = _asInt(team['id']);
+                                            _selectedTeamId =
+                                                _selectedTeamId == id
+                                                ? null
+                                                : id;
+                                          }),
+                                        ),
+                                  ],
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       )
                     else
                       Padding(
                         padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-                        child: FutureBuilder<_ConversationChoices>(
-                          future: _choicesFuture,
-                          builder: (context, snapshot) => _ChoicesList(
-                            loading:
-                                snapshot.connectionState ==
-                                ConnectionState.waiting,
-                            emptyLabel: t('chat.noContacts'),
-                            children:
-                                (snapshot.data?.directContacts ??
-                                        const <JsonMap>[])
-                                    .map((friend) {
-                                      final id = _asInt(friend['id']);
-                                      final name =
-                                          '${friend['name'] ?? t('chat.contact')}';
-                                      return _ParticipantCard(
-                                        initials: initialsFromName(
-                                          name,
-                                          fallback: '?',
-                                        ),
-                                        name: name,
-                                        email: '${friend['email'] ?? ''}',
-                                        selected: _selectedUserIds.contains(id),
-                                        onTap: () => setState(() {
-                                          if (_type == 'direct') {
-                                            _selectedUserIds
-                                              ..clear()
-                                              ..add(id);
-                                          } else if (!_selectedUserIds.add(
-                                            id,
-                                          )) {
-                                            _selectedUserIds.remove(id);
-                                          }
-                                        }),
-                                      );
-                                    })
-                                    .toList(),
-                          ),
+                        child: ChatContactPicker(
+                          key: ValueKey(_type),
+                          initialUserId: _type == 'direct'
+                              ? widget.initialUserId
+                              : null,
+                          initialUserName: widget.initialUserName,
+                          selected: _selectedUserIds,
+                          onToggle: _starting
+                              ? null
+                              : (id) => setState(() {
+                                  if (_type == 'direct') {
+                                    _selectedUserIds
+                                      ..clear()
+                                      ..add(id);
+                                  } else if (!_selectedUserIds.add(id)) {
+                                    _selectedUserIds.remove(id);
+                                  }
+                                }),
                         ),
                       ),
                     Container(height: 1, color: airmiusBorderColor(context)),
@@ -541,102 +549,6 @@ class _ConversationTypeTab extends StatelessWidget {
   }
 }
 
-class _ParticipantCard extends StatelessWidget {
-  const _ParticipantCard({
-    required this.initials,
-    required this.name,
-    required this.email,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String initials;
-  final String name;
-  final String email;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: selected
-              ? airmiusInputColor(context)
-              : airmiusSurfaceColor(context),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected
-                ? airmiusAccentColor(context)
-                : airmiusBorderColor(context),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: airmiusTextColor(context),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                initials,
-                style: TextStyle(
-                  color:
-                      Theme.of(context).appBarTheme.backgroundColor ??
-                      airmiusSurfaceColor(context),
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: airmiusTextColor(context),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    email,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: airmiusMutedColor(context),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              selected ? Icons.check_circle : Icons.circle_outlined,
-              color: selected
-                  ? AirmiusColors.green
-                  : airmiusMutedColor(context),
-              size: 22,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ScheduleConversationTile extends StatelessWidget {
   const _ScheduleConversationTile({
     required this.scheduledAt,
@@ -758,18 +670,6 @@ class _TeamSelectCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ConversationChoices {
-  const _ConversationChoices({
-    required this.friends,
-    required this.directContacts,
-    required this.teams,
-  });
-
-  final List<JsonMap> friends;
-  final List<JsonMap> directContacts;
-  final List<JsonMap> teams;
 }
 
 class _ChoicesList extends StatelessWidget {

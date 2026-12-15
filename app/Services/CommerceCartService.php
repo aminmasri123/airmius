@@ -43,12 +43,50 @@ class CommerceCartService
                 'items' => [],
             ];
         $summary = $this->applyCoupon($summary, $couponCode);
+        return $this->resourceFromSummary($cart, $summary);
+    }
+
+    public function quoteToken(CommerceCart $cart, array $summary): string
+    {
+        $lines = [];
+        foreach ($summary['items'] as $item) {
+            $quote = $item['quote'];
+            $lines[] = [
+                $item['cart_item']->id, $item['product']->id, $item['cart_item']->variant_key ?? '',
+                $item['quantity'], $item['product']->price_cents, $quote['currency'],
+                $quote['item_gross_cents'], $quote['shipping_gross_cents'] ?? 0, $quote['tax_cents'],
+            ];
+        }
+        sort($lines);
+
+        return hash_hmac('sha256', json_encode([
+            $cart->id, $cart->items->count(), $lines, $summary['currency'],
+            $summary['coupon_code'] ?? null, $summary['discount_cents'] ?? 0,
+            $summary['shipping_cents'], $summary['tax_cents'], $summary['amount_cents'],
+        ], JSON_THROW_ON_ERROR), config('app.key'));
+    }
+
+    public function resourceFromSummary(CommerceCart $cart, array $summary): array
+    {
         $summaryForClient = $summary;
         unset($summaryForClient['items']);
+
+        // Keep unavailable rows removable without adding them to the quote.
+        $quoted = array_column($summary['items'], 'cart_item');
+        $unavailable = $cart->items
+            ->reject(fn (CommerceCartItem $item) => in_array($item, $quoted, true))
+            ->map(fn (CommerceCartItem $item) => [
+                'id' => $item->id,
+                'quantity' => (int) $item->quantity,
+                'available' => false,
+                'product' => ['title' => $item->product?->status === 'published' && $item->product->moderation_status === 'approved'
+                    ? $item->product->title : null],
+            ]);
 
         return [
             'id' => $cart->id,
             'items_count' => $cart->items->count(),
+            'quote_token' => $this->quoteToken($cart, $summary),
             'items' => collect($summary['items'] ?? [])->map(function (array $summaryItem) {
                 /** @var CommerceCartItem $item */
                 $item = $summaryItem['cart_item'];
@@ -70,11 +108,11 @@ class CommerceCartService
                         'image_url' => $product->image_url,
                         'price_cents' => $product->price_cents,
                         'currency' => $product->currency,
-                        'stock_quantity' => $product->stock_quantity,
+                        'stock_quantity' => $summaryItem['max_quantity'],
                         'show_url' => route('auth.commerce.products.show', $product),
                     ],
                 ];
-            })->values(),
+            })->concat($unavailable)->values(),
             'summary' => $summaryForClient,
         ];
     }
@@ -92,13 +130,24 @@ class CommerceCartService
         $taxRate = 0.0;
 
         foreach ($cart->items as $cartItem) {
-            $product = $cartItem->product?->forVariant($cartItem->variant_key);
+            try {
+                $product = $cartItem->product?->forVariant($cartItem->variant_key);
+            } catch (ValidationException $exception) {
+                if (! isset($exception->errors()['variant_key'])) {
+                    throw $exception;
+                }
+                continue;
+            }
             $quantity = max(1, (int) $cartItem->quantity);
-            if (! $product || $product->status !== 'published' || ! $this->hasSellableStock($product, $country, $quantity)) {
+            if (! $product || $product->status !== 'published' || $product->moderation_status !== 'approved' || ! $this->hasSellableStock($product, $country, $quantity)) {
                 continue;
             }
 
-            $fulfillmentInventory = $this->fulfillmentInventoryFor($product, $country, $quantity);
+            $inventories = $this->availableInventories($product, $country);
+            $fulfillmentInventory = $inventories->first(fn ($row) => $row->availableQuantity() >= $quantity);
+            $maxQuantity = $product->manages_stock && ! $product->isDigitalDelivery() && $product->offer_type !== 'service'
+                ? ($inventories->max(fn ($row) => $row->availableQuantity()) ?? $product->availableDirectStock())
+                : null;
             $quote = $this->pricing->quote($product, $country, 'cart', [
                 ...$shippingAddress,
                 'origin_country' => $fulfillmentInventory?->warehouse?->country_code,
@@ -124,7 +173,7 @@ class CommerceCartService
             $net += (int) ($quote['net_cents'] ?? 0);
             $tax += (int) ($quote['tax_cents'] ?? 0);
             $commission += $this->pricing->commissionCents($product, (int) $quote['item_gross_cents']);
-            $items[] = ['cart_item' => $cartItem, 'product' => $product, 'quantity' => $quantity, 'quote' => $quote];
+            $items[] = ['max_quantity' => $maxQuantity, 'cart_item' => $cartItem, 'product' => $product, 'quantity' => $quantity, 'quote' => $quote];
         }
 
         return [
@@ -239,8 +288,14 @@ class CommerceCartService
 
     public function fulfillmentInventoryFor(MarketplaceProduct $product, ?string $country, int $quantity): ?MarketplaceProductInventory
     {
+        return $this->availableInventories($product, $country)
+            ->first(fn (MarketplaceProductInventory $inventory) => $inventory->availableQuantity() >= max(1, $quantity));
+    }
+
+    private function availableInventories(MarketplaceProduct $product, ?string $country): \Illuminate\Support\Collection
+    {
         if (! (bool) $product->manages_stock || $product->isDigitalDelivery()) {
-            return null;
+            return collect();
         }
 
         return $product->inventories()
@@ -249,7 +304,6 @@ class CommerceCartService
             ->when($product->getAttribute('selected_variant_key') !== null, fn ($q) => $q->where('variant_key', $product->getAttribute('selected_variant_key')))
             ->orderBy('lead_time_days')
             ->orderBy('id')
-            ->get()
-            ->first(fn (MarketplaceProductInventory $inventory) => $inventory->availableQuantity() >= max(1, $quantity));
+            ->get();
     }
 }

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'event_calendar_window.dart';
 import '../widgets/airmius_form.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
+import '../core/airmius_event_labels.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/saved_view_chip.dart';
 import 'training_event_detail_screen.dart';
 import 'training_plans_logs_screen.dart';
 
@@ -19,12 +22,14 @@ class TrainingCenterScreen extends StatefulWidget {
     super.key,
     this.initialSearch = '',
     this.initialClubId,
+    this.initialTeamId,
     this.openCreateOnStart = false,
     this.initialCreateType,
   });
 
   final String initialSearch;
   final int? initialClubId;
+  final int? initialTeamId;
   final bool openCreateOnStart;
   final String? initialCreateType;
 
@@ -59,6 +64,7 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen> {
     super.initState();
     _search = widget.initialSearch;
     _clubId = widget.initialClubId;
+    _teamId = widget.initialTeamId;
   }
 
   @override
@@ -233,7 +239,7 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen> {
       _type = '';
       _visibility = '';
       _clubId = widget.initialClubId;
-      _teamId = null;
+      _teamId = widget.initialTeamId;
       _period = _EventPeriod.upcoming;
       _listPage = 1;
       _workspaceFuture = _loadWorkspace();
@@ -295,12 +301,19 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen> {
     }
     if (status == 'yes' && _isFull(event)) return;
 
+    final withdrawing = event.myParticipationStatus == status;
+    String? reason;
+    if (!withdrawing && status == 'no' && event.participantResponseRequired) {
+      reason = await askEventDeclineReason(context);
+      if (!mounted || reason == null) return;
+    }
+
     setState(() => _savingEventId = event.id);
     try {
       final repository = AirmiusServicesScope.of(context).repositories.events;
-      final next = event.myParticipationStatus == status
+      final next = withdrawing
           ? await repository.leave(event.id)
-          : await repository.respond(event.id, status);
+          : await repository.respond(event.id, status, reason: reason);
       final currentFuture = _workspaceFuture;
       final workspace = currentFuture == null ? null : await currentFuture;
       if (!mounted) return;
@@ -344,6 +357,19 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen> {
       return;
     }
     if (!mounted) return;
+    final targetTeam = widget.initialTeamId == null ? null : _teamId;
+    if (targetTeam != null &&
+        (workspace == null ||
+            !workspace.visibilities.contains('private') ||
+            !workspace.teams.any((team) => team.id == targetTeam))) {
+      // A stale team shortcut must never open a public event by default.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AirmiusScope.of(context).t('teamDetail.loadFailed')),
+        ),
+      );
+      return;
+    }
     final payload = await showDialog<JsonMap>(
       context: context,
       builder: (context) => _CreateEventDialog(
@@ -351,6 +377,7 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen> {
             ? _selectedDate
             : null,
         initialClubId: widget.initialClubId,
+        initialTeamId: targetTeam,
         initialType: widget.initialCreateType,
         clubs: workspace?.clubs ?? const [],
         teams: workspace?.teams ?? const [],
@@ -478,7 +505,10 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen> {
             final visibleEvents = _filtered(events);
             final calendarEvents = workspace.calendarEvents;
             final selectedEvents = calendarEvents
-                .where((event) => _isSameDay(event.startsAt, _selectedDate))
+                .where(
+                  (event) =>
+                      eventOnDay(event.startsAt, event.endsAt, _selectedDate),
+                )
                 .toList();
 
             return Column(
@@ -530,10 +560,17 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen> {
                     runSpacing: 8,
                     children: _savedViews
                         .map(
-                          (view) => InputChip(
-                            avatar: const Icon(Icons.star, size: 16),
-                            label: Text(view.name),
+                          (view) => SavedViewChip(
+                            view: view,
                             onPressed: () => _applyEventView(view),
+                            onRenamed: (changed) => setState(() {
+                              _savedViews = _savedViews
+                                  .map(
+                                    (item) =>
+                                        item.id == changed.id ? changed : item,
+                                  )
+                                  .toList();
+                            }),
                             onDeleted: () => _deleteEventView(view),
                           ),
                         )
@@ -610,14 +647,9 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen> {
     final now = DateTime.now();
     final needle = _search.trim().toLowerCase();
     return events.where((event) {
-      if (_period == _EventPeriod.upcoming &&
-          event.startsAt.isBefore(DateTime(now.year, now.month, now.day))) {
-        return false;
-      }
-      if (_period == _EventPeriod.past &&
-          !event.startsAt.isBefore(DateTime(now.year, now.month, now.day))) {
-        return false;
-      }
+      final past = eventBeforeDay(event.startsAt, event.endsAt, now);
+      if (_period == _EventPeriod.upcoming && past) return false;
+      if (_period == _EventPeriod.past && !past) return false;
       if (_type.isNotEmpty && event.type != _type) return false;
       if (_visibility.isNotEmpty && event.visibility != _visibility) {
         return false;
@@ -811,7 +843,14 @@ class _EventSearchSheetState extends State<_EventSearchSheet> {
     _type = widget.initialType;
     _visibility = widget.initialVisibility;
     _clubId = widget.initialClubId;
-    _teamId = widget.initialTeamId;
+    _teamId =
+        widget.teams.any(
+          (team) =>
+              team.id == widget.initialTeamId &&
+              (_clubId == null || team.clubId == _clubId),
+        )
+        ? widget.initialTeamId
+        : null;
   }
 
   @override
@@ -925,7 +964,7 @@ class _EventSearchSheetState extends State<_EventSearchSheet> {
                       for (final item in widget.eventTypes)
                         DropdownMenuItem(
                           value: item,
-                          child: Text(_typeLabel(context, item)),
+                          child: Text(eventTypeLabel(context, item)),
                         ),
                     ],
                     onChanged: (value) => setState(() => _type = value ?? ''),
@@ -944,7 +983,7 @@ class _EventSearchSheetState extends State<_EventSearchSheet> {
                       for (final item in widget.visibilities)
                         DropdownMenuItem(
                           value: item,
-                          child: Text(_visibilityLabel(context, item)),
+                          child: Text(eventVisibilityLabel(context, item)),
                         ),
                     ],
                     onChanged: (value) =>
@@ -1408,10 +1447,14 @@ class _CalendarView extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = AirmiusScope.of(context);
     final localizations = MaterialLocalizations.of(context);
-    final days = _calendarDays(cursor);
+    final days = eventCalendarDays(cursor);
     final byDate = <DateTime, List<AirmiusEvent>>{};
     for (final event in events) {
-      byDate.putIfAbsent(_dateOnly(event.startsAt), () => []).add(event);
+      for (final day in days) {
+        if (eventOnDay(event.startsAt, event.endsAt, day)) {
+          byDate.putIfAbsent(day, () => []).add(event);
+        }
+      }
     }
 
     return Column(
@@ -1669,8 +1712,12 @@ class _SelectedDayEvent extends StatelessWidget {
             ),
           ),
           StatusPill(
-            _capacityLabel(context, event),
-            color: airmiusMutedColor(context),
+            event.status == 'cancelled'
+                ? scope.t('events.cancelledFilter')
+                : _capacityLabel(context, event),
+            color: event.status == 'cancelled'
+                ? Theme.of(context).colorScheme.error
+                : airmiusMutedColor(context),
           ),
         ],
       ),
@@ -1718,10 +1765,11 @@ class _EventCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    StatusPill(
-                      _capacityLabel(context, event),
-                      color: airmiusMutedColor(context),
-                    ),
+                    if (event.status != 'cancelled')
+                      StatusPill(
+                        _capacityLabel(context, event),
+                        color: airmiusMutedColor(context),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 5),
@@ -1738,11 +1786,11 @@ class _EventCard extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     StatusPill(
-                      _typeLabel(context, event.type),
+                      eventTypeLabel(context, event.type),
                       color: airmiusAccentColor(context),
                     ),
                     StatusPill(
-                      _visibilityLabel(context, event.visibility),
+                      eventVisibilityLabel(context, event.visibility),
                       color: airmiusMutedColor(context),
                     ),
                     if (event.commentsCount > 0)
@@ -1778,7 +1826,7 @@ class _EventCard extends StatelessWidget {
                     color: airmiusAccentColor(context),
                     backgroundColor: airmiusSurfaceSoftColor(context),
                   )
-                else
+                else if (event.status != 'cancelled')
                   Row(
                     children: [
                       Expanded(
@@ -1931,6 +1979,7 @@ class _CreateEventDialog extends StatefulWidget {
   const _CreateEventDialog({
     this.initialDate,
     this.initialClubId,
+    this.initialTeamId,
     this.initialType,
     required this.clubs,
     required this.teams,
@@ -1945,6 +1994,7 @@ class _CreateEventDialog extends StatefulWidget {
   });
 
   final int? initialClubId;
+  final int? initialTeamId;
   final DateTime? initialDate;
   final String? initialType;
 
@@ -2010,7 +2060,13 @@ class _CreateEventDialogState extends State<_CreateEventDialog> {
     if (widget.initialType != null && widget.initialType!.isNotEmpty) {
       _type = widget.initialType!;
     }
-    if (_clubId != null) _visibility = 'organization';
+    if (widget.initialTeamId != null) {
+      _teamId = widget.initialTeamId;
+      _clubId = null;
+      _visibility = 'private';
+    } else if (_clubId != null) {
+      _visibility = 'organization';
+    }
   }
 
   AirmiusSportRouteReference? get _selectedSportRoute {
@@ -2358,7 +2414,7 @@ class _CreateEventDialogState extends State<_CreateEventDialog> {
             for (final item in _eventTypeOptions)
               DropdownMenuItem(
                 value: item,
-                child: Text(_typeLabel(context, item)),
+                child: Text(eventTypeLabel(context, item)),
               ),
           ],
           onChanged: (value) => setState(() => _type = value ?? 'training'),
@@ -2372,7 +2428,7 @@ class _CreateEventDialogState extends State<_CreateEventDialog> {
             for (final item in _visibilityOptions)
               DropdownMenuItem(
                 value: item,
-                child: Text(_visibilityLabel(context, item)),
+                child: Text(eventVisibilityLabel(context, item)),
               ),
           ],
           onChanged: (value) => setState(() {
@@ -2880,11 +2936,11 @@ class _CreateEventDialogState extends State<_CreateEventDialog> {
               ),
               _ReviewLine(
                 label: AirmiusScope.of(context).t('events.type'),
-                value: _typeLabel(context, _type),
+                value: eventTypeLabel(context, _type),
               ),
               _ReviewLine(
                 label: scope.t('events.visibility'),
-                value: _visibilityLabel(context, _visibility),
+                value: eventVisibilityLabel(context, _visibility),
               ),
               if (clubName != null)
                 _ReviewLine(label: scope.t('events.club'), value: clubName),
@@ -3309,16 +3365,6 @@ List<AirmiusEvent> _replaceEvent(List<AirmiusEvent> events, AirmiusEvent next) {
 String _calendarMonthValue(DateTime value) =>
     '${value.year}-${value.month.toString().padLeft(2, '0')}';
 
-List<DateTime> _calendarDays(DateTime cursor) {
-  final first = DateTime(cursor.year, cursor.month);
-  final mondayOffset = first.weekday - DateTime.monday;
-  final start = first.subtract(Duration(days: mondayOffset));
-  return List.generate(
-    42,
-    (index) => _dateOnly(start.add(Duration(days: index))),
-  );
-}
-
 bool _isToday(DateTime value) => _isSameDay(value, DateTime.now());
 
 bool _isSameDay(DateTime a, DateTime b) =>
@@ -3363,13 +3409,3 @@ String _weekdayShort(BuildContext context, DateTime value) =>
     MaterialLocalizations.of(context).narrowWeekdays[value.weekday % 7];
 
 String _monthShort(DateTime value) => value.month.toString().padLeft(2, '0');
-
-String _typeLabel(BuildContext context, String value) {
-  final translated = AirmiusScope.of(context).t('events.type.$value');
-  return translated == 'events.type.$value' ? value : translated;
-}
-
-String _visibilityLabel(BuildContext context, String value) {
-  final translated = AirmiusScope.of(context).t('events.visibility.$value');
-  return translated == 'events.visibility.$value' ? value : translated;
-}

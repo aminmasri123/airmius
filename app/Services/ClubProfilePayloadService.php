@@ -24,9 +24,33 @@ class ClubProfilePayloadService
         private UserSocialProfileService $social,
     ) {}
 
+    /** Limit both Inertia entry points to the fields used by the teams workspace. */
+    public static function limitTeamWorkspace(Club $club, User $viewer): void
+    {
+        $club->setVisible([
+            'id', 'owner_id', 'verification_status', 'is_official', 'logo', 'cover_image',
+            ...ClubProfilePermissions::PROFILE_FIELDS,
+            ...($club->can_manage && ClubPermissions::allows($club, $viewer, ClubPermissions::CLUB_LEGAL_EDIT)
+                ? ['official_club_number', 'requested_official_club_number', 'sepa_account_holder', 'sepa_iban', 'sepa_bic']
+                : []),
+            'users', 'teams', 'sponsors', 'jobs', 'yearPeriods', 'departments',
+            'has_member_card', 'can_manage', 'can_view_communication', 'can_review_sponsor_partnerships',
+            'can_view_recruiting', 'can_manage_jobs', 'can_edit_jobs', 'can_publish_jobs', 'can_delete_jobs',
+            'can_edit_teams', 'can_create_teams_globally', 'team_creation_departments', 'can_delete',
+            'subscription_capabilities',
+        ]);
+        foreach ($club->users as $member) {
+            $member->pivot?->setVisible(['role', 'roles']);
+            if (! $club->can_manage) {
+                $member->makeHidden('email');
+            }
+        }
+    }
+
     public function forViewer(Club $club, User $viewer): array
     {
         $isMember = ClubActiveMembership::allows($club, $viewer);
+        $membership = $isMember ? $club->users()->whereKey($viewer->id)->first(['users.id'])?->pivot : null;
         $canManage = $viewer->can('update', $club);
         $profileCapabilities = ClubProfilePermissions::capabilities($club, $viewer);
         $canViewMetadata = ClubPermissions::allows($club, $viewer, ClubPermissions::METADATA_VIEW);
@@ -63,12 +87,13 @@ class ClubProfilePayloadService
 
         $club->loadCount(['users', 'teams', 'posts']);
         $club->load([
-            'owner:id,name,email,profile_photo_path',
+            'owner:id,name,profile_photo_path',
             'admins:id,name,profile_photo_path',
             'users' => fn ($query) => $query
                 ->select('users.id', 'name', 'profile_photo_path')
                 ->orderBy('name'),
             'teams' => fn ($query) => $query
+                ->when(! $isMember && ! $canManage && ! $club->teams_are_listed, fn ($hidden) => $hidden->whereRaw('1 = 0'))
                 ->withCount('users')
                 ->orderBy('name')
                 ->limit(12),
@@ -109,12 +134,13 @@ class ClubProfilePayloadService
                 'membership_request' => $pendingMembershipRequests->get('membership'),
                 'has_pending_pause_request' => $pendingMembershipRequests->has('pause'),
                 'has_pending_membership_change_request' => $pendingMembershipRequests->has('membership_change'),
-                'membership_type_id' => $isMember
-                    ? $club->users()->whereKey($viewer->id)->first()?->pivot?->club_membership_type_id
+                'membership_type_id' => $membership?->club_membership_type_id,
+                'membership_type_name' => $membership?->club_membership_type_id
+                    ? $club->membershipTypes()->whereKey($membership->club_membership_type_id)->value('name')
                     : null,
-                'club_department_id' => $isMember
-                    ? $club->users()->whereKey($viewer->id)->first()?->pivot?->club_department_id
-                    : null,
+                'member_number' => $membership?->member_number,
+                'membership_status' => $membership?->membership_status,
+                'club_department_id' => $membership?->club_department_id,
                 'has_pending_termination_request' => $pendingMembershipRequests->has('termination'),
                 'requested_termination_on' => $pendingMembershipRequests->get('termination')?->requested_termination_on?->toDateString(),
                 'application_prefill' => ClubMembershipApplication::prefillFor($viewer),
@@ -167,10 +193,7 @@ class ClubProfilePayloadService
             'name' => $club->name,
             'sport_type' => $club->sport_type,
             'is_official' => (bool) $club->is_official,
-            'official_club_number' => $club->official_club_number,
             'verification_status' => $club->verification_status,
-            'requested_official_club_number' => $club->requested_official_club_number,
-            'verification_notes' => $club->verification_notes,
             'logo' => $club->logo,
             'cover_image' => $club->cover_image,
             'brand_primary_color' => $club->brand_primary_color,
@@ -201,6 +224,9 @@ class ClubProfilePayloadService
                 'document_templates' => $club->document_templates ?? [],
             ] : []),
             ...($profileCapabilities['legal'] ? [
+                'official_club_number' => $club->official_club_number,
+                'requested_official_club_number' => $club->requested_official_club_number,
+                'verification_notes' => $club->verification_notes,
                 'registry_authority' => $club->registry_authority,
                 'registry_number' => $club->registry_number,
                 'federation_affiliations' => $club->federation_affiliations ?? [],
@@ -211,7 +237,7 @@ class ClubProfilePayloadService
                 'tax_exemption_valid_until' => $club->tax_exemption_valid_until?->format('Y-m-d'),
             ] : []),
             'users_count' => $club->users_count,
-            'teams_count' => $club->teams_count,
+            'teams_count' => $isMember || $canManage || $club->teams_are_listed ? $club->teams_count : 0,
             'posts_count' => $club->posts_count,
             'membership_requests_enabled' => $club->membership_requests_enabled,
             'member_pause_requests_enabled' => $club->member_pause_requests_enabled,
@@ -227,7 +253,7 @@ class ClubProfilePayloadService
             'teams_are_listed' => (bool) $club->teams_are_listed,
             'members_can_post_to_club' => (bool) $club->members_can_post_to_club,
             'members_can_post_to_teams' => (bool) $club->members_can_post_to_teams,
-            'admins' => $club->admins,
+            'admins' => $club->admins->map->only(['id', 'name', 'profile_photo_url', 'profile_photo_thumb'])->values(),
             'members' => ($isMember || $canManage)
                 ? $club->users->map(fn (User $member) => [
                     'id' => $member->id,
@@ -243,7 +269,9 @@ class ClubProfilePayloadService
                     ],
                 ])->values()
                 : collect(),
-            'teams' => ($isMember || $canManage || $club->teams_are_listed) ? $club->teams : collect(),
+            'teams' => $isMember || $canManage
+                ? $club->teams
+                : $club->teams->map(fn ($team) => $team->only(['id', 'club_id', 'name', 'sport_type'])),
             'membership_types' => $this->membershipTypes($club),
             'gamification' => $this->gamification->summaryFor($club, 'verein'),
             'badges' => UserBadge::query()

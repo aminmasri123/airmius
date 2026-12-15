@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\AdminClubController;
 use App\Models\Club;
 use App\Models\ClubSubscription;
 use App\Models\File;
@@ -11,8 +12,10 @@ use App\Models\User;
 use App\Services\ClubDataErasureService;
 use App\Services\ClubService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -96,6 +99,36 @@ class AdminClubManagementTest extends TestCase
             ->assertRedirect(route('admin.clubs.index'))
             ->assertSessionHasErrors('confirmation_name');
 
+        $this->assertDatabaseHas('clubs', ['id' => $club->id]);
+    }
+
+    public function test_admin_must_confirm_the_locked_name_after_a_concurrent_rename(): void
+    {
+        $admin = $this->platformUser('super_admin');
+        $this->actingAs($admin);
+        $bound = Club::factory()->create(['name' => 'Verein bei Seitenaufruf', 'owner_id' => User::factory()->create()->id]);
+        $request = Request::create(route('admin.clubs.destroy', $bound), 'DELETE', ['confirmation_name' => $bound->name]);
+        $request->setUserResolver(fn () => $admin);
+        $request->headers->set('Accept', 'application/json');
+        // Change the record after route binding, before the controller acquires its row lock.
+        $bound->fresh()->update(['name' => 'Aktueller Verein']);
+
+        try {
+            app(AdminClubController::class)->destroy($request, $bound);
+            $this->fail('A previous name must not authorize deletion.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('confirmation_name', $error->errors());
+        }
+        $this->assertDatabaseHas('clubs', ['id' => $bound->id, 'name' => 'Aktueller Verein']);
+    }
+
+    public function test_malformed_confirmation_is_a_validation_error_and_preserves_club(): void
+    {
+        $admin = $this->platformUser('super_admin');
+        $club = Club::factory()->create(['name' => 'Verein', 'owner_id' => User::factory()->create()->id]);
+        $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->deleteJson(route('admin.clubs.destroy', $club), ['confirmation_name' => [$club->name]])
+            ->assertUnprocessable()->assertJsonValidationErrors('confirmation_name');
         $this->assertDatabaseHas('clubs', ['id' => $club->id]);
     }
 

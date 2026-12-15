@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\VerifiesSearchActor;
 use App\Models\SavedView;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 class SavedViewController extends Controller
 {
+    use VerifiesSearchActor;
+
     public const WORKSPACES = [
         'global_search',
         'members',
@@ -22,6 +25,7 @@ class SavedViewController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $this->verifySearchActor($request);
         $validated = $request->validate([
             'workspace' => ['required', 'string', Rule::in(self::WORKSPACES)],
         ]);
@@ -35,11 +39,17 @@ class SavedViewController extends Controller
             ->get()
             ->map(fn (SavedView $view): array => $this->payload($view));
 
-        return response()->json(['data' => $views]);
+        $response = response()->json(['data' => $views]);
+        if ($request->routeIs('auth.saved-views.index') && $validated['workspace'] === 'global_search') {
+            $response->header('Cache-Control', 'private, no-store');
+        }
+
+        return $response;
     }
 
     public function store(Request $request): JsonResponse
     {
+        $this->verifySearchActor($request);
         $validated = $this->validated($request);
         $count = SavedView::query()
             ->where('user_id', $request->user()->id)
@@ -83,17 +93,23 @@ class SavedViewController extends Controller
         $userId = (int) $request->user()->id;
         $workspace = (string) $request->input('workspace', $savedView?->workspace);
 
+        $nameRules = [
+            'required',
+            'string',
+            'max:80',
+            Rule::unique('saved_views')->where(fn ($query) => $query
+                ->where('user_id', $userId)
+                ->where('workspace', $workspace))
+                ->ignore($savedView?->id),
+        ];
+        // A rename must not overwrite more recent filters saved by another client.
+        if ($savedView !== null && ! $request->hasAny(['workspace', 'configuration', 'is_favorite', 'sort_order'])) {
+            return $request->validate(['name' => $nameRules]);
+        }
+
         $validated = $request->validate([
             'workspace' => ['required', 'string', Rule::in(self::WORKSPACES)],
-            'name' => [
-                'required',
-                'string',
-                'max:80',
-                Rule::unique('saved_views')->where(fn ($query) => $query
-                    ->where('user_id', $userId)
-                    ->where('workspace', $workspace))
-                    ->ignore($savedView?->id),
-            ],
+            'name' => $nameRules,
             'configuration' => ['required', 'array', 'max:20'],
             'configuration.query' => ['nullable', 'string', 'max:100'],
             'configuration.types' => ['nullable', 'array', 'max:10'],

@@ -131,7 +131,7 @@ const submitMembershipRequest = () => {
                         </div>
                         <div class="min-w-0">
                             <div class="flex min-w-0 items-center gap-2">
-                                <Link :href="club.detail_url" class="truncate text-lg font-bold text-primary hover:text-readable-accent hover:underline">{{ club.name }}</Link>
+                                <Link :href="club.detail_url" class="min-w-0 break-words text-lg font-bold text-primary hover:text-readable-accent hover:underline">{{ club.name }}</Link>
                                 <span v-if="club.is_official" class="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-readable-emerald">{{ $t('Offiziell') }}</span>
                             </div>
                             <p class="text-sm text-secondary">{{ sportLabel(club.sport_type) }}</p>
@@ -142,11 +142,14 @@ const submitMembershipRequest = () => {
                             </p>
                         </div>
                     </div>
-                    <div class="mt-4 flex items-center justify-between">
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
                         <span class="text-sm text-secondary">{{ club.teams_count }} {{ $t('Teams') }}</span>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
+                            <Link v-if="page.props.auth?.user && club.open_profile" :href="route('auth.clubs.show', club.id)" class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover">
+                                {{ $t('Profil') }}
+                            </Link>
                             <button
-                                v-if="club.membership_requests_enabled"
+                                v-else-if="club.membership_requests_enabled"
                                 type="button"
                                 class="rounded-lg bg-buttonPrimary px-3 py-2 text-sm font-semibold text-buttonTextPrimary"
                                 @click="openMembershipRequest(club)"

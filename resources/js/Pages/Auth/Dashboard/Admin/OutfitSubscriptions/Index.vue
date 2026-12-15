@@ -20,6 +20,8 @@ const props = defineProps({
     sports: { type: Array, default: () => [] },
     subscriptions: { type: Array, default: () => [] },
     deliveries: { type: Array, default: () => [] },
+    pagination: { type: Object, default: () => ({}) },
+    selectedTab: { type: String, default: 'payments' },
     summary: { type: Object, default: () => ({}) },
     visuals: { type: Object, default: () => ({}) },
 })
@@ -44,7 +46,26 @@ const deleteSubscriptionModal = ref({ open: false, subscription: null, confirmat
 const deleteDeliveryModal = ref({ open: false, delivery: null, confirmation: '' })
 const newSportQuery = ref('')
 const editSportQueries = ref({})
-const activeTab = ref('payments')
+const activeTab = ref(props.selectedTab)
+const pageKey = computed(() => ({ payments: 'subscriptions', deliveries: 'deliveries' })[activeTab.value])
+const pageInfo = computed(() => props.pagination[pageKey.value])
+const paging = ref(false)
+const movePage = (delta) => {
+    if (paging.value || !pageInfo.value) return
+    const target = pageInfo.value.current_page + delta
+    if (target < 1 || target > pageInfo.value.last_page) return
+    paging.value = true
+    router.get(route('admin.outfit-subscriptions.index'), {
+        tab: activeTab.value,
+        subscriptions_page: props.pagination.subscriptions.current_page,
+        deliveries_page: props.pagination.deliveries.current_page,
+        [pageKey.value + '_page']: target,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+        onFinish: () => { paging.value = false },
+    })
+}
 
 const newPlan = useForm({
     sponsor_id: '',
@@ -210,17 +231,23 @@ const filteredSports = (query, form) => {
     const selected = new Set(selectedSports(form))
 
     return sportOptions.value
-        .filter((sport) => !selected.has(sport.slug))
+        .filter((sport) => ![sport.slug, sport.name, String(sport.id)].some(value => selected.has(value)))
         .filter((sport) => {
             if (!search) return true
 
             return [
+                String(sport.id),
                 sportLabel(sport.slug),
                 sport.name,
                 sport.slug,
                 sportCategoryLabel(sport),
                 sport.category,
             ].filter(Boolean).some((value) => String(value).toLowerCase().includes(search))
+        })
+        .sort((a, b) => {
+            const exact = sport => [sport.slug, sport.name, String(sport.id)]
+                .some(value => value && value.toLowerCase() === search)
+            return Number(exact(b)) - Number(exact(a))
         })
         .slice(0, 18)
 }
@@ -319,6 +346,8 @@ const savePlan = (plan) => {
         preserveScroll: true,
         onSuccess: () => {
             editingPlanId.value = null
+            delete editForms.value[plan.id]
+            delete editSportQueries.value[plan.id]
         },
     })
 }
@@ -497,11 +526,17 @@ const markSubscriptionPaid = () => {
     })
 }
 
+const reminderPending = ref(null)
+const reminderError = ref('')
 const remindPayment = (subscription) => {
-    if (!subscription?.can_send_payment_reminder) return
+    if (!subscription?.can_send_payment_reminder || reminderPending.value) return
+    reminderPending.value = subscription.id
+    reminderError.value = ''
 
     router.post(route('admin.outfit-subscriptions.payment-reminder', subscription.id), {}, {
         preserveScroll: true,
+        onError: (errors) => { reminderError.value = errors.payment_reminder || '' },
+        onFinish: () => { reminderPending.value = null },
     })
 }
 
@@ -600,6 +635,14 @@ const deleteSubscription = () => {
     <div class="space-y-6 p-4 sm:p-6">
         <AdminOutfitPageHeader :summary="summary" />
         <AdminOutfitTabNav v-model:active-tab="activeTab" :tabs="tabs" />
+        <p v-if="activeTab === 'payments' && reminderError" role="alert" class="text-sm text-readable-red">{{ reminderError }}</p>
+        <div v-if="pageInfo?.last_page > 1" class="flex flex-wrap items-center justify-center gap-3">
+            <button type="button" class="rounded-lg border border-border px-3 py-2 disabled:opacity-50"
+                :disabled="paging || pageInfo.current_page <= 1" @click="movePage(-1)">{{ t('files.back') }}</button>
+            <span aria-live="polite" dir="ltr">{{ pageInfo.current_page }} / {{ pageInfo.last_page }}</span>
+            <button type="button" class="rounded-lg border border-border px-3 py-2 disabled:opacity-50"
+                :disabled="paging || pageInfo.current_page >= pageInfo.last_page" @click="movePage(1)">{{ t('files.next') }}</button>
+        </div>
 
         <AdminOutfitVisualsPanel
             :active-tab="activeTab"
@@ -662,6 +705,7 @@ const deleteSubscription = () => {
             :shipping-address-modal="shippingAddressModal"
             :status-label="statusLabel"
             :subscriptions="subscriptions"
+            :total="pagination.subscriptions?.total"
         />
 
         <AdminOutfitPlansPanel
@@ -690,6 +734,7 @@ const deleteSubscription = () => {
             :delete-delivery="deleteDelivery"
             :delete-delivery-modal="deleteDeliveryModal"
             :deliveries="deliveries"
+            :total="pagination.deliveries?.total"
             :delivery-modal="deliveryModal"
             :form-for-delivery="formForDelivery"
             :format-date="formatDate"

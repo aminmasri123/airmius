@@ -354,8 +354,9 @@ class ClubStaffSchedulingTest extends TestCase
     public function test_team_only_member_can_open_and_use_staff_shift_self_service_without_management_access(): void
     {
         [$manager, $club, $coach, $team] = $this->clubWithCoach();
+        $secondTeam = Team::factory()->create(['club_id' => $club->id]);
         $member = User::factory()->create();
-        $team->users()->attach($member->id, ['role' => 'player']);
+        $secondTeam->users()->attach($member->id, ['role' => 'player']);
 
         Sanctum::actingAs($manager);
         $shiftId = $this->postJson("/api/v1/clubs/{$club->id}/staff-scheduling/assignments", [
@@ -365,7 +366,7 @@ class ClubStaffSchedulingTest extends TestCase
             'role' => 'Sommerfest Aufbau',
             'status' => 'open',
             'visibility_scope' => 'teams',
-            'audience_team_ids' => [$team->id],
+            'audience_team_ids' => [$team->id, $secondTeam->id],
         ])->assertCreated()->json('data.id');
 
         $this->actingAs($member)
@@ -393,6 +394,12 @@ class ClubStaffSchedulingTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.user_id', $member->id)
             ->assertJsonPath('data.status', 'confirmed');
+        $this->getJson('/api/v1/family-calendar?month=2026-10')
+            ->assertOk()->assertJsonPath('data.services.0.title', 'Sommerfest Aufbau');
+        $this->postJson("/api/v1/clubs/{$club->id}/staff-scheduling/assignments/{$shiftId}/release")
+            ->assertOk();
+        $this->getJson('/api/v1/family-calendar?month=2026-10')
+            ->assertOk()->assertJsonCount(0, 'data.services');
     }
 
     public function test_staff_lifecycle_enforces_roles_and_conflicts_for_substitutes(): void
@@ -533,6 +540,36 @@ class ClubStaffSchedulingTest extends TestCase
         $this->deleteJson("/api/v1/clubs/{$club->id}/staff-scheduling/assignments/{$cakeSlot}")
             ->assertOk();
         $this->assertDatabaseMissing('club_staff_assignments', ['shift_key' => $cake->json('data.shift_key')]);
+    }
+
+    public function test_parallel_shifts_keep_separate_waitlists_and_enforce_team_and_deadline(): void
+    {
+        [$manager, $club, $coach, $team] = $this->clubWithCoach();
+        $other = Team::factory()->create(['club_id' => $club->id]);
+        $member = User::factory()->create();
+        $other->users()->attach($member->id, ['role' => 'player']);
+        $url = "/api/v1/clubs/{$club->id}/staff-scheduling/assignments";
+        Sanctum::actingAs($manager);
+        $create = fn (array $teams) => $this->postJson($url, [
+            'starts_at' => now()->addDays(3)->startOfDay()->toISOString(),
+            'ends_at' => now()->addDays(3)->startOfDay()->addHours(2)->toISOString(),
+            'role' => 'Einlass',
+            'status' => 'open',
+            'visibility_scope' => 'teams',
+            'audience_team_ids' => $teams,
+        ])->assertCreated()->json('data.id');
+        $first = $create([$team->id]);
+        $second = $create([$team->id, $other->id]);
+        Sanctum::actingAs($coach);
+        $this->postJson("$url/$first/signup")->assertOk();
+        Sanctum::actingAs($member);
+        $this->postJson("$url/$first/waitlist")->assertForbidden();
+        $waiting = $this->postJson("$url/$second/waitlist")->assertSuccessful()->json('data.id');
+        Sanctum::actingAs($coach);
+        $this->postJson("$url/$first/release")->assertOk()->assertJsonPath('data.promoted_assignment', null);
+        $this->assertDatabaseHas('club_staff_assignments', ['id' => $waiting, 'status' => 'waitlisted']);
+        ClubStaffAssignment::findOrFail($first)->update(['signup_deadline' => now()->subMinute()]);
+        $this->postJson("$url/$first/waitlist")->assertUnprocessable();
     }
 
     private function clubWithCoach(): array

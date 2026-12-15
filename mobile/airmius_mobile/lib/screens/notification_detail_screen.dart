@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'carpool_ride_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../core/airmius_api_client.dart';
 import '../core/airmius_api_models.dart';
 import '../core/airmius_l10n.dart';
+import '../core/airmius_notification_sync.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../core/airmius_theme_mode_scope.dart';
@@ -46,17 +48,76 @@ class NotificationDetailScreen extends StatefulWidget {
 
 class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
   bool _busy = false;
+  bool _checking = false;
+  late bool _unread;
+  AirmiusNotificationSync? _sync;
   late String _serviceHourResponseStatus;
 
   @override
   void initState() {
     super.initState();
+    _unread = widget.notification.unread;
     _serviceHourResponseStatus =
         '${widget.notification.data['member_response_status'] ?? 'pending'}';
     if (widget.notification.unread) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _markRead(silent: true);
+        if (mounted && _unread) _markRead(silent: true);
       });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync ??= AirmiusNotificationSync.of(AirmiusServicesScope.of(context))
+      ..add(_onBadge);
+  }
+
+  @override
+  void dispose() {
+    _sync?.remove(_onBadge);
+    super.dispose();
+  }
+
+  void _onBadge(AirmiusPage<AirmiusNotification> page) {
+    if (!mounted || _busy) return;
+    for (final item in page.items) {
+      if (item.id == widget.notification.id) {
+        if (_unread != item.unread) setState(() => _unread = item.unread);
+        return;
+      }
+    }
+    // Older entries can fall outside the first page loaded by the shell.
+    if (!_checking && ModalRoute.isCurrentOf(context) == true) {
+      unawaited(_checkOlderItem());
+    }
+  }
+
+  Future<void> _checkOlderItem() async {
+    final revision = _sync!.revision;
+    _checking = true;
+    try {
+      final item = await AirmiusServicesScope.of(
+        context,
+      ).repositories.notifications.notification(widget.notification.id);
+      if (!mounted ||
+          _busy ||
+          _sync!.revision != revision ||
+          item.id != widget.notification.id) {
+        return;
+      }
+      if (_unread != item.unread) setState(() => _unread = item.unread);
+    } on AirmiusApiException catch (error) {
+      if (mounted &&
+          const {403, 404, 410}.contains(error.statusCode) &&
+          ModalRoute.isCurrentOf(context) == true) {
+        widget.onChanged();
+        if (mounted) Navigator.maybePop(context);
+      }
+    } catch (_) {
+      // Offline refresh is best effort. Preserve the last confirmed state.
+    } finally {
+      _checking = false;
     }
   }
 
@@ -131,7 +192,8 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
     setState(() => _busy = true);
     try {
       final services = AirmiusServicesScope.of(context);
-      await services.clientForSession(services.authState.session)
+      await services
+          .clientForSession(services.authState.session)
           .respondToClubServiceHourRecord(
             _intFromDynamic(widget.notification.data['club_id'])!,
             _intFromDynamic(
@@ -171,15 +233,19 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
   }
 
   Future<void> _markRead({bool silent = false}) async {
-    if (_busy) return;
+    if (_busy || !_unread) return;
     setState(() => _busy = true);
     try {
       await AirmiusServicesScope.of(
         context,
       ).repositories.notifications.markAsRead(widget.notification.id);
-      widget.onChanged();
+      _sync?.invalidate();
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _unread = false;
+      });
+      widget.onChanged();
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -312,10 +378,10 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                     children: [
                       StatusPill(widget.typeLabel),
                       StatusPill(
-                        widget.notification.unread
+                        _unread
                             ? scope.t('messages.unread')
-                            : scope.t('status.ready'),
-                        color: widget.notification.unread
+                            : scope.t('deepLink.previewRead'),
+                        color: _unread
                             ? Theme.of(context).colorScheme.secondary
                             : accent,
                       ),
@@ -383,9 +449,7 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                       : scope.t('notifications.markRead'),
                   icon: Icons.mark_email_read_outlined,
                   secondary: true,
-                  onPressed: _busy || !widget.notification.unread
-                      ? null
-                      : _markRead,
+                  onPressed: _busy || !_unread ? null : _markRead,
                 ),
                 AirmiusButton(
                   label: scope.t('notifications.delete'),

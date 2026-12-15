@@ -178,6 +178,33 @@ class ClubFundingProgramStatusMachineTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_funding_program_enforces_business_year_active_contact_and_reviewed_amounts(): void
+    {
+        $owner = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $inactive = User::factory()->create();
+        $club->users()->attach($inactive->id, ['role' => 'member', 'membership_status' => 'inactive']);
+        $sport = $club->yearPeriods()->create([
+            'type' => 'sport', 'name' => 'Sportjahr', 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31',
+        ]);
+        Sanctum::actingAs($owner);
+        $url = "/api/v1/clubs/{$club->id}/funding-programs";
+        $this->postJson($url, $this->payload([
+            'club_year_period_id' => $sport->id,
+            'responsible_user_id' => $inactive->id,
+            'approved_amount_cents' => 999,
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['club_year_period_id', 'responsible_user_id', 'approved_amount_cents']);
+
+        $id = $this->postJson($url, $this->payload(['status' => 'ready']))->assertCreated()->json('data.id');
+        $this->putJson("{$url}/{$id}", $this->payload(['paid_out_amount_cents' => 500]))
+            ->assertUnprocessable()->assertJsonValidationErrors(['paid_out_amount_cents']);
+        $this->putJson("{$url}/{$id}/status", ['status' => 'submitted', 'approved_amount_cents' => 500])
+            ->assertUnprocessable()->assertJsonValidationErrors(['approved_amount_cents']);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.programs.0.status', 'ready')
+            ->assertJsonPath('data.programs.0.approved_amount_cents', 0)
+            ->assertJsonPath('data.programs.0.paid_out_amount_cents', 0);
+    }
+
     private function payload(array $overrides = []): array
     {
         return array_replace([

@@ -1,5 +1,6 @@
 ﻿<script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import AdminAssignmentPicker from '@/Components/Admin/AdminAssignmentPicker.vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
 import { confirmDialog } from '@/services/dialogService'
@@ -7,7 +8,7 @@ import { useI18n } from 'vue-i18n'
 
 defineOptions({ layout: AppLayout })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const tx = (key, fallback, values = {}) => {
     const translated = t(key, values)
     return translated === key ? fallback : translated
@@ -21,8 +22,6 @@ const paginationLabel = (label) => String(label || '')
 const props = defineProps({
     invoices: { type: Object, required: true },
     summary: { type: Object, default: () => ({}) },
-    clubs: { type: Array, default: () => [] },
-    users: { type: Array, default: () => [] },
     invoiceTypes: { type: Array, default: () => [] },
 })
 
@@ -49,13 +48,16 @@ const statusForm = useForm({
 })
 
 const selectedType = computed(() => props.invoiceTypes.find((type) => type.value === form.source))
-const selectedRecipientLabel = computed(() => {
-    if (recipientMode.value === 'person') {
-        return props.users.find((user) => String(user.id) === String(form.user_id))?.name || 'Person wählen'
-    }
-
-    return props.clubs.find((club) => String(club.id) === String(form.club_id))?.name || 'Verein wählen'
-})
+const recipient = ref(null)
+const recipientLabels = computed(() => ({
+    de: ['Empfänger', 'Person', 'Verein'],
+    en: ['Recipient', 'Person', 'Club'],
+    fr: ['Destinataire', 'Personne', 'Club'],
+    ar: ['المستلم', 'شخص', 'النادي'],
+}[locale.value] || ['Recipient', 'Person', 'Club']))
+const selectedRecipientLabel = computed(() => recipient.value
+    ? [recipient.value.name, recipient.value.email, '#' + recipient.value.id].filter(Boolean).join(' · ')
+    : '–')
 
 const exampleTitles = {
     account_subscription: 'Konto-Abo / Upgrade',
@@ -76,17 +78,22 @@ watch(() => form.source, (source) => {
     }
 })
 
-watch(recipientMode, (mode) => {
-    if (mode === 'person') form.club_id = ''
-    if (mode === 'club') form.user_id = ''
-})
+const clearRecipient = () => {
+    recipient.value = null
+    form.club_id = ''
+    form.user_id = ''
+    form.clearErrors('club_id', 'user_id')
+}
+watch(recipientMode, clearRecipient, { flush: 'sync' })
 
 const submit = () => {
+    if (!recipient.value || form.processing) return
     form.post(route('invoices.store'), {
         preserveScroll: true,
         onSuccess: () => {
             const source = form.source
             form.reset()
+            clearRecipient()
             form.source = source
             form.status = 'open'
             form.due_date = today
@@ -108,6 +115,7 @@ const openCreateModal = () => {
 const closeCreateModal = () => {
     if (form.processing) return
 
+    clearRecipient()
     createModalOpen.value = false
 }
 
@@ -136,10 +144,6 @@ const submitStatus = () => {
         onSuccess: closeStatusModal,
     })
 }
-
-const userLabel = (user) => user.email
-    ? `${user.name || user.email} (${user.email})`
-    : (user.name || `Nutzer #${user.id}`)
 
 const recipientLabel = (invoice) => {
     if (invoice.club?.name && invoice.user?.name) return `${invoice.user.name} / ${invoice.club.name}`
@@ -497,37 +501,23 @@ const deleteInvoice = async (invoice) => {
                                 <section class="rounded-2xl border border-border bg-inputBg p-4">
                                     <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                                         <div>
-                                            <p class="text-sm font-bold text-primary">Empfänger</p>
-                                            <p class="mt-1 text-xs text-secondary">Sportler, Trainer, Sponsor, Kursanbieter oder Verein.</p>
+                                            <p class="text-sm font-bold text-primary">{{ recipientLabels[0] }}</p>
                                         </div>
                                         <div class="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card p-1">
                                             <button type="button" class="rounded-lg px-3 py-2 text-sm font-bold" :class="recipientMode === 'person' ? 'bg-buttonPrimary text-buttonTextPrimary' : 'text-secondary hover:text-primary'" @click="recipientMode = 'person'">
-                                                Person
+                                                {{ recipientLabels[1] }}
                                             </button>
                                             <button type="button" class="rounded-lg px-3 py-2 text-sm font-bold" :class="recipientMode === 'club' ? 'bg-buttonPrimary text-buttonTextPrimary' : 'text-secondary hover:text-primary'" @click="recipientMode = 'club'">
-                                                Verein
+                                                {{ recipientLabels[2] }}
                                             </button>
                                         </div>
                                     </div>
 
                                     <div class="mt-4 grid gap-4 lg:grid-cols-2">
-                                        <label v-if="recipientMode === 'person'" class="block">
-                                            <span class="text-sm font-semibold text-primary">Person auswählen</span>
-                                            <select v-model="form.user_id" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
-                                                <option value="">Sportler, Trainer, Sponsor oder Kursanbieter wählen</option>
-                                                <option v-for="user in users" :key="user.id" :value="user.id">{{ userLabel(user) }}</option>
-                                            </select>
-                                            <p v-if="form.errors.user_id" class="mt-1 text-xs text-readable-red">{{ form.errors.user_id }}</p>
-                                        </label>
-
-                                        <label v-if="recipientMode === 'club'" class="block">
-                                            <span class="text-sm font-semibold text-primary">Verein auswählen</span>
-                                            <select v-model="form.club_id" class="mt-1 w-full rounded-xl border-border bg-card text-primary">
-                                                <option value="">Verein wählen</option>
-                                                <option v-for="club in clubs" :key="club.id" :value="club.id">{{ club.name }}</option>
-                                            </select>
-                                            <p v-if="form.errors.club_id" class="mt-1 text-xs text-readable-red">{{ form.errors.club_id }}</p>
-                                        </label>
+                                        <AdminAssignmentPicker v-if="recipientMode === 'person'" v-model="form.user_id" field="user_id"
+                                            :label-text="recipientLabels[1]" :endpoint="route('invoices.index')" :error="form.errors.user_id" @selected="recipient = $event" />
+                                        <AdminAssignmentPicker v-else v-model="form.club_id" field="club_id"
+                                            :label-text="recipientLabels[2]" :endpoint="route('invoices.index')" :error="form.errors.club_id" @selected="recipient = $event" />
 
                                         <label class="block">
                                             <span class="text-sm font-semibold text-primary">Status</span>
@@ -591,8 +581,8 @@ const deleteInvoice = async (invoice) => {
                                         <p class="mt-1 font-bold text-primary">{{ selectedType?.label || '-' }}</p>
                                     </div>
                                     <div class="rounded-xl bg-card p-3">
-                                        <p class="text-xs uppercase text-secondary">Empfänger</p>
-                                        <p class="mt-1 font-bold text-primary">{{ selectedRecipientLabel }}</p>
+                                        <p class="text-xs uppercase text-secondary">{{ recipientLabels[0] }}</p>
+                                        <p class="mt-1 font-bold text-primary [overflow-wrap:anywhere]">{{ selectedRecipientLabel }}</p>
                                     </div>
                                     <div class="grid grid-cols-2 gap-3">
                                         <div class="rounded-xl bg-card p-3">
@@ -616,7 +606,7 @@ const deleteInvoice = async (invoice) => {
                         <button
                             type="submit"
                             class="inline-flex items-center justify-center gap-2 rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-black text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="form.processing"
+                            :disabled="form.processing || !recipient"
                         >
                             <i class="las la-file-invoice text-lg"></i>
                             {{ tx('admin_finance.create_invoice', 'Rechnung erstellen') }}

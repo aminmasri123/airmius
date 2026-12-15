@@ -4,17 +4,23 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../core/airmius_chat_attachment_service.dart';
+import '../core/airmius_api_client.dart' show AirmiusApiException;
 import '../core/airmius_api_models.dart';
 import '../core/airmius_chat_visibility.dart';
 import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
+import '../core/pending_submission.dart';
 import '../widgets/airmius_widgets.dart';
+import '../widgets/chat_contact_picker.dart';
+import '../widgets/session_boundary.dart';
+import '../widgets/media_picker_error.dart';
+import '../widgets/profile_avatar_image.dart';
 import 'global_search_screen.dart';
 import 'notifications_center_screen.dart';
 import 'profile_screen.dart';
 
-class ChatDetailScreen extends StatefulWidget {
+class ChatDetailScreen extends StatelessWidget {
   const ChatDetailScreen({
     super.key,
     required this.conversationId,
@@ -31,16 +37,34 @@ class ChatDetailScreen extends StatefulWidget {
   final VoidCallback? onConversationRemoved;
 
   @override
-  State<ChatDetailScreen> createState() => _ChatDetailScreenState();
+  Widget build(BuildContext context) => SessionBoundary(
+    child: _SessionChat(key: ValueKey(conversationId), source: this),
+  );
 }
 
-class _ChatDetailScreenState extends State<ChatDetailScreen>
+class _SessionChat extends StatefulWidget {
+  const _SessionChat({super.key, required this.source});
+  final ChatDetailScreen source;
+  int get conversationId => source.conversationId;
+  String get title => source.title;
+  String get kind => source.kind;
+  VoidCallback? get onRead => source.onRead;
+  VoidCallback? get onConversationRemoved => source.onConversationRemoved;
+
+  @override
+  State<_SessionChat> createState() => _ChatDetailScreenState();
+}
+
+class _ChatDetailScreenState extends State<_SessionChat>
     with WidgetsBindingObserver {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _messagesScrollController = ScrollController();
   late Future<AirmiusPage<AirmiusMessage>> _messagesFuture;
   List<AirmiusMessage>? _messages;
   List<AirmiusMessage> _scheduledMessages = const [];
+  final _scheduledBusy = <int>{};
+  int _planRevision = 0;
+  bool _accessLost = false;
   AirmiusConversation? _conversation;
   List<String> _typingUsers = const [];
   Timer? _refreshTimer;
@@ -49,6 +73,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   int _lastReadMessageId = 0;
   bool _messagesLoaded = false;
   bool _sending = false;
+  bool _pickingAttachments = false;
+  final _pendingSend = PendingSubmission();
   bool _markingRead = false;
   bool _refreshingRealtime = false;
   bool _initialScrollScheduled = false;
@@ -56,6 +82,26 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   List<PlatformFile> _attachments = const [];
 
   String _t(String key) => AirmiusScope.of(context).t(key);
+
+  String get _cannotSend => switch (AirmiusScope.of(context).language) {
+    AirmiusLanguage.de =>
+      'Du kannst dieser Person derzeit keine Nachrichten senden.',
+    AirmiusLanguage.en => 'You cannot send messages to this person right now.',
+    AirmiusLanguage.fr =>
+      'Vous ne pouvez pas envoyer de message à cette personne pour le moment.',
+    AirmiusLanguage.ar => 'لا يمكنك إرسال رسائل إلى هذا الشخص حاليًا.',
+  };
+
+  String get _sendFailed => switch (AirmiusScope.of(context).language) {
+    AirmiusLanguage.de =>
+      'Versand nicht bestätigt. Prüfe den Verlauf vor dem erneuten Senden.',
+    AirmiusLanguage.en =>
+      'Delivery unconfirmed. Check the conversation before sending again.',
+    AirmiusLanguage.fr =>
+      'Envoi non confirmé. Vérifiez la conversation avant de renvoyer le message.',
+    AirmiusLanguage.ar =>
+      'لم يتم تأكيد الإرسال. راجع المحادثة قبل إعادة إرسال الرسالة.',
+  };
 
   void _openProfile() {
     Navigator.push(
@@ -135,7 +181,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   }
 
   Future<AirmiusPage<AirmiusMessage>> _loadMessages() async {
+    final revision = _planRevision;
     final snapshot = await _fetchMessages();
+    if (!mounted || revision != _planRevision) return snapshot.page;
+    _accessLost = false;
     _messages = snapshot.page.items;
     _typingUsers = snapshot.typingUsers;
     _scheduledMessages = snapshot.scheduledMessages;
@@ -162,8 +211,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
       };
       for (final message in _messages ?? <AirmiusMessage>[]) {
         final status = statuses[message.id];
-        if (status is String)
+        if (status is String) {
           updated.add(message.copyWith(status: status, read: status == 'read'));
+        }
       }
     }
     return _MessagesSnapshot(
@@ -182,7 +232,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     final scheduled = chat is JsonMap ? chat['scheduled_messages'] : null;
     final data = scheduled is JsonMap ? scheduled['data'] : scheduled;
     return data is List
-        ? data.whereType<JsonMap>().map(AirmiusMessage.fromJson).toList()
+        ? data
+              .whereType<JsonMap>()
+              .map(AirmiusMessage.fromJson)
+              .where((m) => m.mine && m.conversationId == widget.conversationId)
+              .toList()
         : const <AirmiusMessage>[];
   }
 
@@ -203,9 +257,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   Future<void> _refreshRealtime() async {
     if (_refreshingRealtime ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
-        ModalRoute.of(context)?.isCurrent != true)
+        ModalRoute.of(context)?.isCurrent != true) {
       return;
+    }
     final shouldFollow = _atLatest;
+    final revision = _planRevision;
     final useDelta = _messages != null && ++_refreshCycle % 12 != 0;
     _refreshingRealtime = true;
     try {
@@ -217,6 +273,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
             )
           : null;
       final snapshot = await _fetchMessages(afterId: afterId);
+      if (!mounted || revision != _planRevision) return;
       final nextMessages = useDelta
           ? <int, AirmiusMessage>{
               for (final message in _messages ?? <AirmiusMessage>[])
@@ -245,11 +302,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         _typingUsers = snapshot.typingUsers;
         if (!useDelta) _scheduledMessages = snapshot.scheduledMessages;
       });
-      if (messagesChanged)
+      if (messagesChanged) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(_markRead());
         });
+      }
       if (hasNewMessage && shouldFollow) _scheduleScrollToLatest();
+    } on AirmiusApiException catch (error) {
+      if (mounted &&
+          revision == _planRevision &&
+          const {401, 403, 404}.contains(error.statusCode)) {
+        setState(() {
+          _planRevision++;
+          _accessLost = true;
+          _scheduledMessages = const [];
+          _messages = const [];
+          _conversation = null;
+        });
+      }
     } catch (_) {
       // Keep the current chat view during transient realtime refresh failures.
     } finally {
@@ -290,9 +360,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     if (newest <= _lastReadMessageId) return;
     _markingRead = true;
     try {
-      await AirmiusServicesScope.of(
-        context,
-      ).repositories.conversations.markRead(widget.conversationId);
+      await AirmiusServicesScope.of(context).repositories.conversations
+          .markRead(widget.conversationId, throughMessageId: newest);
       _lastReadMessageId = newest;
       widget.onRead?.call();
     } catch (_) {
@@ -404,6 +473,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
   Future<void> _send() async {
     final message = _messageController.text.trim();
     if ((message.isEmpty && _attachments.isEmpty) ||
+        _pickingAttachments ||
         _sending ||
         !(_conversation?.canSendMessages ?? true)) {
       return;
@@ -412,10 +482,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     setState(() => _sending = true);
     try {
       final services = AirmiusServicesScope.of(context);
+      final clientId = _pendingSend.forPayload({
+        'conversation_id': widget.conversationId,
+        'message': message,
+      });
       if (_attachments.isEmpty) {
         await services.repositories.conversations.sendMessage(
           widget.conversationId,
           message,
+          clientId: clientId,
         );
       } else {
         await AirmiusChatAttachmentService(
@@ -425,11 +500,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
               services.authState.session?.locale ?? services.environment.locale,
         ).send(
           conversationId: widget.conversationId,
+          clientId: clientId,
           message: message.isEmpty ? null : message,
           attachments: _attachments,
         );
       }
       if (!mounted) return;
+      _pendingSend.clear();
       _messageController.clear();
       setState(() {
         _attachments = const [];
@@ -441,38 +518,72 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     } catch (_) {
       if (!mounted) return;
       setState(() => _sending = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AirmiusScope.of(context).t('messages.error'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_sendFailed)));
     }
   }
 
   Future<void> _pickAttachments() async {
-    if (_sending) return;
+    if (_sending || _pickingAttachments) return;
     if (_conversation?.isMessageRequest ?? true) {
       _showActionResult(_t('chat_request.hint'));
       return;
     }
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      withData: true,
-      type: FileType.any,
-    );
+    if (_attachments.length >= 5) {
+      _showActionResult(_t('chat.attachmentLimit'));
+      return;
+    }
+    _pickingAttachments = true;
+    final FilePickerResult? result;
+    try {
+      result = await pickMediaWithRecovery<FilePickerResult>(
+        context,
+        stillCurrent: () =>
+            !_accessLost &&
+            (_conversation?.canSendMessages ?? false) &&
+            !(_conversation?.isMessageRequest ?? true),
+        files: () async {
+          final selected = await FilePicker.platform.pickFiles(
+            allowMultiple: true,
+            withData: true,
+            type: FileType.any,
+          );
+          if (selected != null &&
+              selected.files.any(
+                (file) =>
+                    file.size <= 0 ||
+                    (file.bytes?.isEmpty ??
+                        (file.path?.trim().isEmpty ?? true)),
+              )) {
+            throw const FormatException();
+          }
+          return selected;
+        },
+      );
+    } finally {
+      _pickingAttachments = false;
+    }
     if (result == null || !mounted) return;
     final accepted = result.files
         .where((file) => file.size <= 10 * 1024 * 1024)
-        .take(5)
         .toList();
     if (accepted.length != result.files.length) {
       _showActionResult(_t('chat.attachmentTooLarge'));
     }
-    if (accepted.isEmpty) return;
+    if (_attachments.length + accepted.length > 5) {
+      _showActionResult(_t('chat.attachmentLimit'));
+    }
+    if (accepted.isEmpty || _sending || _attachments.length >= 5) return;
+    // A replacement may have the same name and size but different bytes.
+    _pendingSend.clear();
     setState(
       () => _attachments = [..._attachments, ...accepted].take(5).toList(),
     );
   }
 
   void _removeAttachment(PlatformFile file) {
+    _pendingSend.clear();
     setState(
       () => _attachments = _attachments.where((item) => item != file).toList(),
     );
@@ -586,41 +697,57 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     }
   }
 
-  Future<void> _cancelScheduledMessage(AirmiusMessage message) async {
-    try {
-      await AirmiusServicesScope.of(context)
-          .clientForSession(AirmiusServicesScope.of(context).authState.session)
-          .deleteMessage(message.id);
-      if (!mounted) return;
-      setState(
-        () => _scheduledMessages = _scheduledMessages
-            .where((item) => item.id != message.id)
-            .toList(),
-      );
-      _showActionResult(_t('chat.scheduledCancelled'));
-    } catch (_) {
-      if (!mounted) return;
-      _showActionResult(_t('chat.scheduledCancelFailed'));
+  Future<void> _changePlan(AirmiusMessage message, {required bool send}) async {
+    if (!message.mine ||
+        message.conversationId != widget.conversationId ||
+        !_scheduledMessages.any((m) => m.id == message.id) ||
+        !_scheduledBusy.add(message.id)) {
+      return;
     }
-  }
-
-  Future<void> _sendScheduledNow(AirmiusMessage message) async {
+    setState(() {});
+    final services = AirmiusServicesScope.of(context);
+    final session = services.authState.session;
+    final client = services.clientForSession(session);
+    bool active() =>
+        mounted &&
+        !_accessLost &&
+        services.authState.session?.token == session?.token;
     try {
-      final services = AirmiusServicesScope.of(context);
-      await services
-          .clientForSession(services.authState.session)
-          .sendScheduledMessageNow(message.id);
-      if (!mounted) return;
-      setState(
-        () => _scheduledMessages = _scheduledMessages
+      final result = send
+          ? await client.sendScheduledMessageNow(message.id)
+          : await client.deleteMessage(message.id, scheduledOnly: true);
+      if (!active()) return;
+      final data = result['data'];
+      final sent = send && data is JsonMap
+          ? AirmiusMessage.fromJson(data)
+          : null;
+      if (send &&
+          (sent == null ||
+              !sent.mine ||
+              sent.conversationId != widget.conversationId)) {
+        _showActionResult(_sendFailed);
+        _reload();
+        return;
+      }
+      setState(() {
+        _planRevision++;
+        _scheduledMessages = _scheduledMessages
             .where((item) => item.id != message.id)
-            .toList(),
+            .toList();
+        if (sent != null) {
+          _messages = [sent, ...?_messages?.where((item) => item.id != sent.id)]
+            ..sort((a, b) => b.id.compareTo(a.id));
+        }
+      });
+      _showActionResult(
+        _t(send ? 'chat.scheduledSent' : 'chat.scheduledCancelled'),
       );
-      _showActionResult(_t('chat.scheduledSent'));
-      unawaited(_refreshRealtime());
     } catch (_) {
-      if (!mounted) return;
-      _showActionResult(_t('chat.scheduledSendFailed'));
+      if (!active()) return;
+      _showActionResult(send ? _sendFailed : _t('chat.scheduledCancelFailed'));
+      _reload();
+    } finally {
+      if (mounted) setState(() => _scheduledBusy.remove(message.id));
     }
   }
 
@@ -667,9 +794,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
       final action = await showModalBottomSheet<String>(
         context: context,
         showDragHandle: true,
+        isScrollControlled: true,
         builder: (context) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: ListView(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
             children: [
               ListTile(
                 leading: Icon(Icons.notifications_off_outlined),
@@ -760,7 +889,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
       if (action == 'edit') {
         await _editConversation(current);
       } else if (action == 'invite') {
-        await _inviteMembers(current);
+        await _inviteMembers();
       } else if (action == 'members') {
         await _manageMembers(current);
       } else if (action == 'mute') {
@@ -772,7 +901,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
         await _deleteConversationForMe(repo);
         return;
       } else if (action == 'leave') {
-        final left = await _confirmLeaveGroup(repo);
+        final left = await _confirmLeaveGroup(repo, current);
         if (left) return;
       } else if (action == 'delete_group') {
         await _deleteGroup(repo);
@@ -788,12 +917,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     }
   }
 
-  Future<bool> _confirmLeaveGroup(AirmiusConversationRepository repo) async {
+  Future<bool> _confirmLeaveGroup(
+    AirmiusConversationRepository repo,
+    AirmiusConversation conversation,
+  ) async {
+    final lastMember =
+        (conversation.membersCount ?? conversation.members.length) == 1;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(_t('chat.leaveGroupTitle')),
-        content: Text(_t('chat.leaveGroupBody')),
+        content: Text(
+          _t(lastMember ? 'chat.leaveLastBody' : 'chat.leaveGroupBody'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -801,7 +937,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(_t('chat.leave')),
+            child: Text(_t(lastMember ? 'chat.leaveLast' : 'chat.leave')),
           ),
         ],
       ),
@@ -931,6 +1067,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     } else {
       await client.blockUser(peerId);
     }
+    if (!mounted) return;
+    await _loadConversation();
     if (mounted) {
       _showActionResult(
         _t(hasBlocked ? 'chat.personUnblocked' : 'chat.personBlocked'),
@@ -1015,71 +1153,51 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
     description.dispose();
   }
 
-  Future<void> _inviteMembers(AirmiusConversation conversation) async {
+  Future<void> _inviteMembers() async {
     final services = AirmiusServicesScope.of(context);
-    final client = services.clientForSession(services.authState.session);
+    final token = services.authState.session?.token;
+    final conversationId = widget.conversationId;
     try {
-      final response = await client.friends();
-      if (!mounted) return;
-      final data = response['data'];
-      final friends = data is JsonMap && data['friends'] is List
-          ? (data['friends'] as List).whereType<JsonMap>().toList()
-          : const <JsonMap>[];
-      final memberIds = conversation.members
-          .map((member) => _chatInt(member['id']))
-          .toSet();
-      final choices = friends
-          .where((friend) => !memberIds.contains(_chatInt(friend['id'])))
-          .toList();
-      if (choices.isEmpty) {
-        _showActionResult(_t('chat.allFriendsMembers'));
-        return;
-      }
       final selected = <int>{};
       final userIds = await showDialog<List<int>>(
         context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: Text(_t('chat.inviteMembers')),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final friend in choices)
-                    CheckboxListTile(
-                      value: selected.contains(_chatInt(friend['id'])),
-                      title: Text(
-                        friend['name']?.toString() ?? _t('chat.contact'),
-                      ),
-                      onChanged: (checked) => setDialogState(() {
-                        final id = _chatInt(friend['id']);
-                        if (checked == true) {
-                          selected.add(id);
-                        } else {
-                          selected.remove(id);
-                        }
-                      }),
-                    ),
-                ],
+        builder: (dialogContext) => SessionBoundary(
+          child: StatefulBuilder(
+            builder: (context, setDialogState) => AlertDialog(
+              scrollable: true,
+              title: Text(_t('chat.inviteMembers')),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: ChatContactPicker(
+                  conversationId: conversationId,
+                  selected: selected,
+                  onToggle: (id) => setDialogState(() {
+                    if (!selected.add(id)) selected.remove(id);
+                  }),
+                ),
               ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(_t('common.cancel')),
+                ),
+                FilledButton(
+                  onPressed: selected.isEmpty
+                      ? null
+                      : () => Navigator.pop(dialogContext, selected.toList()),
+                  child: Text(_t('chat.invite')),
+                ),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(_t('common.cancel')),
-              ),
-              FilledButton(
-                onPressed: selected.isEmpty
-                    ? null
-                    : () => Navigator.pop(dialogContext, selected.toList()),
-                child: Text(_t('chat.invite')),
-              ),
-            ],
           ),
         ),
       );
-      if (userIds == null || !mounted) return;
+      if (userIds == null ||
+          !mounted ||
+          token != services.authState.session?.token ||
+          conversationId != widget.conversationId) {
+        return;
+      }
       await services.repositories.conversations.inviteConversationMembers(
         widget.conversationId,
         userIds,
@@ -1293,226 +1411,279 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
       fallback: initialsFromName(authState.user?.name, fallback: ''),
     );
 
+    final available =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom -
+        MediaQuery.paddingOf(context).vertical;
+    final compact = available < 420;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor:
-            Theme.of(context).appBarTheme.backgroundColor ??
-            airmiusSurfaceColor(context),
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          tooltip: scope.t('chat.menu'),
-          icon: Icon(Icons.menu, color: airmiusTextColor(context)),
-          onPressed: () => Navigator.maybePop(context),
-        ),
-        titleSpacing: 0,
-        title: Text(
-          scope.t('chat.title'),
-          style: TextStyle(
-            color: airmiusTextColor(context),
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: scope.t('chat.search'),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => GlobalSearchScreen()),
-            ),
-            icon: Icon(Icons.search, color: airmiusTextColor(context)),
-          ),
-          IconButton(
-            tooltip: scope.t('chat.chats'),
-            onPressed: () => Navigator.pop(context),
-            icon: Icon(
-              Icons.chat_bubble_outline,
-              color: airmiusTextColor(context),
-            ),
-          ),
-          IconButton(
-            tooltip: scope.t('chat.notifications'),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => NotificationsCenterScreen()),
-            ),
-            icon: Icon(
-              Icons.notifications_none,
-              color: airmiusTextColor(context),
-            ),
-          ),
-          UserBubble(
-            label: userLabel.isEmpty ? 'ZK' : userLabel,
-            imageUrl: authState.user?.avatarUrl,
-            onTap: _openProfile,
-          ),
-          Icon(Icons.keyboard_arrow_down, color: airmiusMutedColor(context)),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Container(
-            margin: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: airmiusSurfaceColor(context),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: airmiusBorderColor(context)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _ConversationHeader(
-                  title: widget.title,
-                  subtitle: _conversationSubtitle(),
-                  onSettings: _openConversationSettings,
+      appBar: compact
+          ? null
+          : AppBar(
+              backgroundColor:
+                  Theme.of(context).appBarTheme.backgroundColor ??
+                  airmiusSurfaceColor(context),
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              leading: IconButton(
+                tooltip: scope.t('chat.menu'),
+                icon: Icon(Icons.menu, color: airmiusTextColor(context)),
+                onPressed: () => Navigator.maybePop(context),
+              ),
+              titleSpacing: 0,
+              title: Text(
+                scope.t('chat.title'),
+                style: TextStyle(
+                  color: airmiusTextColor(context),
+                  fontWeight: FontWeight.w900,
                 ),
-                Container(height: 1, color: airmiusBorderColor(context)),
-                Expanded(
-                  child: FutureBuilder<AirmiusPage<AirmiusMessage>>(
-                    future: _messagesFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: _LoadingMessages(),
-                        );
-                      }
-                      if (snapshot.hasError) {
-                        return Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: _ErrorMessages(onRetry: _reload),
-                        );
-                      }
-
-                      final messages =
-                          _messages ??
-                          snapshot.data?.items ??
-                          const <AirmiusMessage>[];
-                      final scheduledMessages = _scheduledMessages;
-                      if (messages.isEmpty && scheduledMessages.isEmpty) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              scope.t('messages.noMessages'),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: airmiusMutedColor(context),
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-
-                      if (!_initialScrollScheduled) {
-                        _initialScrollScheduled = true;
-                        _scheduleScrollToLatest(animated: false);
-                      }
-
-                      return ListView.separated(
-                        controller: _messagesScrollController,
-                        reverse: true,
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-                        itemCount:
-                            messages.length +
-                            (scheduledMessages.isEmpty ? 0 : 1),
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          if (scheduledMessages.isNotEmpty && index == 0) {
-                            return _ScheduledMessagesCard(
-                              messages: scheduledMessages,
-                              onSendNow: _sendScheduledNow,
-                              onCancel: _cancelScheduledMessage,
-                            );
-                          }
-                          final messageIndex =
-                              index - (scheduledMessages.isEmpty ? 0 : 1);
-                          if (messageIndex < messages.length) {
-                            return _ChatBubble(
-                              message: messages[messageIndex],
-                              onReact: _reactToMessage,
-                              onHide: _hideMessage,
-                              onDelete: _deleteMessage,
-                              onReport: _reportMessage,
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        },
-                      );
-                    },
+              ),
+              actions: [
+                IconButton(
+                  tooltip: scope.t('chat.search'),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => GlobalSearchScreen()),
+                  ),
+                  icon: Icon(Icons.search, color: airmiusTextColor(context)),
+                ),
+                IconButton(
+                  tooltip: scope.t('chat.chats'),
+                  onPressed: () => Navigator.pop(context),
+                  icon: Icon(
+                    Icons.chat_bubble_outline,
+                    color: airmiusTextColor(context),
                   ),
                 ),
-                Container(height: 1, color: airmiusBorderColor(context)),
-                if (_conversation?.isMessageRequest ?? false)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        Text(
-                          _t('chat_request.title'),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          _t(
-                            _conversation?.requestStatus == 'declined'
-                                ? 'chat_request.declined'
-                                : (_conversation?.canRespondToRequest ??
-                                          false) ||
-                                      (_conversation?.canSendMessages ?? false)
-                                ? 'chat_request.hint'
-                                : 'chat_request.waiting',
-                          ),
-                        ),
-                        if (_conversation?.canRespondToRequest ?? false)
-                          Wrap(
-                            spacing: 12,
-                            children: [
-                              FilledButton(
-                                onPressed: _respondingToRequest
-                                    ? null
-                                    : () => _respondToRequest('accepted'),
-                                child: Text(_t('chat_request.accept')),
-                              ),
-                              OutlinedButton(
-                                onPressed: _respondingToRequest
-                                    ? null
-                                    : () => _respondToRequest('declined'),
-                                child: Text(_t('chat_request.decline')),
-                              ),
-                            ],
-                          ),
-                      ],
+                IconButton(
+                  tooltip: scope.t('chat.notifications'),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => NotificationsCenterScreen(),
                     ),
                   ),
-                if (_conversation?.canSendMessages ?? false)
-                  _MessageComposer(
-                    controller: _messageController,
-                    sending: _sending,
-                    onSend: _send,
-                    attachments: _attachments,
-                    onAttach: _pickAttachments,
-                    onRemoveAttachment: _removeAttachment,
-                  )
-                else if (!(_conversation?.isMessageRequest ?? false))
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      scope.t('chat.managementOnlyCanWrite'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: airmiusMutedColor(context),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                  icon: Icon(
+                    Icons.notifications_none,
+                    color: airmiusTextColor(context),
                   ),
+                ),
+                UserBubble(
+                  label: userLabel.isEmpty ? 'ZK' : userLabel,
+                  imageUrl: authState.user?.avatarUrl,
+                  onTap: _openProfile,
+                ),
+                Icon(
+                  Icons.keyboard_arrow_down,
+                  color: airmiusMutedColor(context),
+                ),
+                const SizedBox(width: 8),
               ],
             ),
-          ),
+      body: SafeArea(
+        top: compact,
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            // Scaffold has already subtracted the keyboard from these bounds.
+            final typingOnly = bounds.maxHeight < 180;
+            final inset = compact ? 0.0 : 12.0;
+            final contentHeight = (bounds.maxHeight - 2 * inset - 2).clamp(
+              0.0,
+              bounds.maxHeight,
+            );
+            final canCompose = _conversation?.canSendMessages ?? false;
+            return Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: compact ? 760 : 420),
+                child: Container(
+                  margin: EdgeInsets.all(inset),
+                  decoration: BoxDecoration(
+                    color: airmiusSurfaceColor(context),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: airmiusBorderColor(context)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!typingOnly) ...[
+                        _ConversationHeader(
+                          title: widget.title,
+                          subtitle: _conversationSubtitle(),
+                          onSettings: _openConversationSettings,
+                          compact: compact,
+                        ),
+                        Divider(height: 1, color: airmiusBorderColor(context)),
+                      ],
+                      Expanded(
+                        key: const ValueKey('chat-timeline'),
+                        child: _timeline(scope),
+                      ),
+                      if (!typingOnly)
+                        Divider(height: 1, color: airmiusBorderColor(context)),
+                      // Keep the editor mounted while the keyboard opens or the phone rotates.
+                      ConstrainedBox(
+                        key: const ValueKey('chat-controls'),
+                        constraints: BoxConstraints(
+                          maxHeight: typingOnly
+                              ? contentHeight
+                              : contentHeight * .55,
+                        ),
+                        child: SingleChildScrollView(
+                          reverse: canCompose,
+                          child: _chatControls(scope, compact),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
+    );
+  }
+
+  Widget _chatControls(AirmiusScope scope, bool compact) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_conversation?.isMessageRequest ?? false)
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Text(
+                _t('chat_request.title'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Text(
+                _t(
+                  _conversation?.requestStatus == 'declined'
+                      ? 'chat_request.declined'
+                      : (_conversation?.canRespondToRequest ?? false) ||
+                            (_conversation?.canSendMessages ?? false)
+                      ? 'chat_request.hint'
+                      : 'chat_request.waiting',
+                ),
+              ),
+              if (_conversation?.canRespondToRequest ?? false)
+                Wrap(
+                  spacing: 12,
+                  children: [
+                    FilledButton(
+                      onPressed: _respondingToRequest
+                          ? null
+                          : () => _respondToRequest('accepted'),
+                      child: Text(_t('chat_request.accept')),
+                    ),
+                    OutlinedButton(
+                      onPressed: _respondingToRequest
+                          ? null
+                          : () => _respondToRequest('declined'),
+                      child: Text(_t('chat_request.decline')),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      if (_conversation?.canSendMessages ?? false)
+        _MessageComposer(
+          compact: compact,
+          controller: _messageController,
+          sending: _sending,
+          onSend: _send,
+          attachments: _attachments,
+          onAttach: _pickAttachments,
+          onRemoveAttachment: _removeAttachment,
+        )
+      else if (_conversation != null && !_conversation!.isMessageRequest)
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            _conversation!.kind == 'direct'
+                ? _cannotSend
+                : scope.t('chat.managementOnlyCanWrite'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: airmiusMutedColor(context),
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _timeline(AirmiusScope scope) {
+    return FutureBuilder<AirmiusPage<AirmiusMessage>>(
+      future: _messagesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SingleChildScrollView(
+            padding: EdgeInsets.all(12),
+            child: _LoadingMessages(),
+          );
+        }
+        if (snapshot.hasError || _accessLost) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: _ErrorMessages(onRetry: _reload),
+          );
+        }
+
+        final messages =
+            _messages ?? snapshot.data?.items ?? const <AirmiusMessage>[];
+        final scheduledMessages = _scheduledMessages;
+        if (messages.isEmpty && scheduledMessages.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                scope.t('messages.noMessages'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: airmiusMutedColor(context),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          );
+        }
+
+        if (!_initialScrollScheduled) {
+          _initialScrollScheduled = true;
+          _scheduleScrollToLatest(animated: false);
+        }
+
+        return ListView.separated(
+          controller: _messagesScrollController,
+          reverse: true,
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+          itemCount: messages.length + (scheduledMessages.isEmpty ? 0 : 1),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            if (scheduledMessages.isNotEmpty && index == 0) {
+              return _ScheduledMessagesCard(
+                messages: scheduledMessages,
+                busy: _scheduledBusy,
+                onSendNow: (message) => _changePlan(message, send: true),
+                onCancel: (message) => _changePlan(message, send: false),
+              );
+            }
+            final messageIndex = index - (scheduledMessages.isEmpty ? 0 : 1);
+            if (messageIndex < messages.length) {
+              return _ChatBubble(
+                message: messages[messageIndex],
+                onReact: _reactToMessage,
+                onHide: _hideMessage,
+                onDelete: _deleteMessage,
+                onReport: _reportMessage,
+              );
+            }
+            return const SizedBox.shrink();
+          },
+        );
+      },
     );
   }
 
@@ -1546,11 +1717,13 @@ class _MessagesSnapshot {
 class _ScheduledMessagesCard extends StatelessWidget {
   const _ScheduledMessagesCard({
     required this.messages,
+    required this.busy,
     required this.onSendNow,
     required this.onCancel,
   });
 
   final List<AirmiusMessage> messages;
+  final Set<int> busy;
   final Future<void> Function(AirmiusMessage message) onSendNow;
   final Future<void> Function(AirmiusMessage message) onCancel;
 
@@ -1599,8 +1772,12 @@ class _ScheduledMessagesCard extends StatelessWidget {
             for (final message in messages) ...[
               _ScheduledMessageTile(
                 message: message,
-                onSendNow: () => onSendNow(message),
-                onCancel: () => onCancel(message),
+                onSendNow: busy.contains(message.id)
+                    ? null
+                    : () => onSendNow(message),
+                onCancel: busy.contains(message.id)
+                    ? null
+                    : () => onCancel(message),
               ),
               if (message != messages.last) const SizedBox(height: 10),
             ],
@@ -1619,8 +1796,8 @@ class _ScheduledMessageTile extends StatelessWidget {
   });
 
   final AirmiusMessage message;
-  final VoidCallback onSendNow;
-  final VoidCallback onCancel;
+  final VoidCallback? onSendNow;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -1941,13 +2118,14 @@ class _GroupActionSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: danger
-            ? AirmiusColors.red.withValues(alpha: 0.06)
-            : airmiusInputColor(context),
+    return Material(
+      color: danger
+          ? AirmiusColors.red.withValues(alpha: 0.06)
+          : airmiusInputColor(context),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
+        side: BorderSide(
           color: danger
               ? AirmiusColors.red.withValues(alpha: 0.25)
               : airmiusBorderColor(context),
@@ -2048,6 +2226,7 @@ class _RoleCountChip extends StatelessWidget {
 
 class _ConversationHeader extends StatelessWidget {
   const _ConversationHeader({
+    required this.compact,
     required this.title,
     required this.subtitle,
     required this.onSettings,
@@ -2056,12 +2235,15 @@ class _ConversationHeader extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onSettings;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 6)
+          : const EdgeInsets.fromLTRB(12, 14, 12, 14),
       child: Row(
         children: [
           IconButton(
@@ -2084,17 +2266,18 @@ class _ConversationHeader extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: airmiusMutedColor(context),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                if (!compact) const SizedBox(height: 3),
+                if (!compact)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: airmiusMutedColor(context),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -2111,6 +2294,7 @@ class _ConversationHeader extends StatelessWidget {
 
 class _MessageComposer extends StatelessWidget {
   const _MessageComposer({
+    required this.compact,
     required this.controller,
     required this.sending,
     required this.onSend,
@@ -2124,13 +2308,14 @@ class _MessageComposer extends StatelessWidget {
   final VoidCallback onSend;
   final List<PlatformFile> attachments;
   final VoidCallback onAttach;
+  final bool compact;
   final ValueChanged<PlatformFile> onRemoveAttachment;
 
   @override
   Widget build(BuildContext context) {
     final t = AirmiusScope.of(context).t;
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(compact ? 4 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2155,19 +2340,24 @@ class _MessageComposer extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
+                  readOnly: sending,
                   minLines: 1,
-                  maxLines: 4,
+                  keyboardType: TextInputType.multiline,
+                  textInputAction: TextInputAction.newline,
+                  maxLines: compact ? 1 : 4,
                   style: TextStyle(
                     color: airmiusTextColor(context),
                     fontWeight: FontWeight.w800,
                   ),
                   decoration: InputDecoration(
                     hintText: t('chat.writeMessage'),
+                    hintMaxLines: 1,
+                    isDense: compact,
                     filled: true,
                     fillColor: airmiusInputColor(context),
-                    contentPadding: const EdgeInsets.symmetric(
+                    contentPadding: EdgeInsets.symmetric(
                       horizontal: 14,
-                      vertical: 16,
+                      vertical: compact ? 6 : 16,
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -2220,7 +2410,10 @@ class _MessageComposer extends StatelessWidget {
                                 airmiusSurfaceColor(context),
                           ),
                         )
-                      : Icon(Icons.send_outlined),
+                      : Icon(
+                          Icons.send_outlined,
+                          semanticLabel: t('chat.sendMessage'),
+                        ),
                 ),
               ),
             ],
@@ -2288,6 +2481,12 @@ class _ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMine = message.mine;
+    final delivered = message.status == 'delivered' || message.read;
+    final receipt = message.read
+        ? 'chat.receiptRead'
+        : delivered
+        ? 'chat.receiptDelivered'
+        : 'chat.receiptSent';
     final colors = Theme.of(context).colorScheme;
     final bubbleColor = isMine
         ? colors.primaryContainer
@@ -2335,18 +2534,21 @@ class _ChatBubble extends StatelessWidget {
                       CircleAvatar(
                         radius: 12,
                         backgroundColor: airmiusSurfaceColor(context),
-                        foregroundImage: senderAvatarUrl == null
-                            ? null
-                            : NetworkImage(senderAvatarUrl),
-                        onForegroundImageError: senderAvatarUrl == null
-                            ? null
-                            : (_, _) {},
-                        child: Text(
-                          initialsFromName(message.senderName),
-                          style: TextStyle(
-                            color: primaryText,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w900,
+                        child: ClipOval(
+                          child: SizedBox.expand(
+                            child: ProfileAvatarImage(
+                              url: senderAvatarUrl,
+                              fallback: Center(
+                                child: Text(
+                                  initialsFromName(message.senderName),
+                                  style: TextStyle(
+                                    color: primaryText,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -2461,10 +2663,31 @@ class _ChatBubble extends StatelessWidget {
                   const SizedBox(height: 4),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: Icon(
-                      Icons.done_all,
-                      size: 14,
-                      color: message.read ? AirmiusColors.green : secondaryText,
+                    child: Tooltip(
+                      message: AirmiusScope.of(context).t(receipt),
+                      excludeFromSemantics: true,
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 4,
+                        children: [
+                          if (message.read)
+                            Text(
+                              AirmiusScope.of(context).t(receipt),
+                              style: TextStyle(
+                                color: primaryText,
+                                fontSize: 11,
+                              ),
+                            ),
+                          Icon(
+                            delivered ? Icons.done_all : Icons.done,
+                            semanticLabel: message.read
+                                ? null
+                                : AirmiusScope.of(context).t(receipt),
+                            size: 16,
+                            color: message.read ? primaryText : secondaryText,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -2880,11 +3103,13 @@ class _LoadingMessages extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              scope.t('status.loading'),
-              style: TextStyle(
-                color: airmiusMutedColor(context),
-                fontWeight: FontWeight.w800,
+            Flexible(
+              child: Text(
+                scope.t('status.loading'),
+                style: TextStyle(
+                  color: airmiusMutedColor(context),
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],

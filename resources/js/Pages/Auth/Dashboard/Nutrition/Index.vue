@@ -1,7 +1,10 @@
 ﻿<script setup>
+import { pendingSubmission } from '@/utils/pendingSubmission'
+import { formTextLimits, trimFormText } from '@/utils/formTextLimits'
+import { useDraftLeave } from '@/composables/useDraftLeave'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 defineOptions({ layout: AppLayout })
@@ -24,6 +27,8 @@ const props = defineProps({
 })
 
 const { locale, messages, te, t } = useI18n({ useScope: 'global' })
+const vTextLimit = formTextLimits(locale)
+const characterCount = value => Array.from(trimFormText(value)).length
 
 const tAutoPattern = (source) => {
     const patterns = messages.value?.[locale.value]?.auto_patterns || []
@@ -452,30 +457,103 @@ const normalizeDrinkSearch = (value) => String(value || '')
     .toLowerCase()
     .trim()
 
+const changingDay = ref(false)
+const savingEntry = ref(false)
+const diaryLocked = computed(() => changingDay.value || savingEntry.value || mealForm.processing ||
+    pendingDrinkEntries.value.length > 0 || deletingDrinkEntries.value.length > 0)
+
 const changeDate = () => {
+    if (diaryLocked.value) return
     router.get(route('auth.nutrition.index'), { date: selectedDateValue.value, section: activeSection.value }, {
         preserveScroll: true,
         preserveState: false,
+        onStart: () => { changingDay.value = true },
+        onFinish: () => {
+            changingDay.value = false
+            selectedDateValue.value = props.selectedDate
+        },
     })
+    // A cancelled Inertia before event calls neither onStart nor onFinish.
+    nextTick(() => { selectedDateValue.value = props.selectedDate })
 }
 
 const goToToday = () => {
-    selectedDateValue.value = props.todayDate
+    if (diaryLocked.value) return
+    selectedDateValue.value = null
     changeDate()
 }
 
 const shiftDate = (days) => {
+    if (diaryLocked.value) return
     const date = new Date(selectedDateValue.value || props.selectedDate)
     date.setUTCDate(date.getUTCDate() + days)
     selectedDateValue.value = date.toISOString().slice(0, 10)
     changeDate()
 }
 
+// A single measured product has a known base. Mixed meals remain editable by hand.
+const portion = ref(null)
+const mealDetails = ref(null)
+const mealSnapshot = ref(JSON.stringify(mealForm.data()))
+const mealChanged = () => JSON.stringify(mealForm.data()) !== mealSnapshot.value ||
+    Number(portion.value?.amount) < 0.01
+const confirmLeave = useDraftLeave(() => mealChanged() || Boolean(aiMealImageFile.value), locale)
+
+// Inertia's before hook does not run when traversing same-document history.
+const guardHistory = event => {
+    if (event.navigationType === 'traverse' && event.destination.sameDocument &&
+        event.cancelable && !confirmLeave()) event.preventDefault()
+}
+
+const toggleMealDetails = () => {
+    const invalid = mealDetails.value?.querySelector(':invalid')
+    if (invalid) {
+        invalid.reportValidity()
+        return
+    }
+    showAdvancedMeal.value = !showAdvancedMeal.value
+}
+const portionFields = ['calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g', 'water_ml']
+const rememberPortion = () => {
+    portion.value = null
+    if (mealForm.items.length !== 1) return
+    const item = mealForm.items[0]
+    const match = /^(\d+(?:[.,]\d+)?)\s*(g|ml)$/i.exec(item.amount.trim())
+    if (!match) return
+    const base = Number(match[1].replace(',', '.'))
+    if (base <= 0) return
+    portion.value = {
+        base, amount: base, unit: match[2].toLowerCase(),
+        values: Object.fromEntries(portionFields.map(key => [key, mealForm[key]])),
+        micronutrients: item.micronutrients || [],
+    }
+}
+
+const changePortion = (value) => {
+    const product = portion.value
+    product.amount = value
+    const amount = Number(value)
+    if (!Number.isFinite(amount) || amount <= 0) return
+    const factor = amount / product.base
+    for (const [key, base] of Object.entries(product.values)) {
+        if (base === '' || base == null) continue
+        const precision = key === 'calories' || key === 'water_ml' ? 1 : 10
+        mealForm[key] = Math.round(base * factor * precision) / precision
+    }
+    mealForm.items[0].amount = `${amount} ${product.unit}`
+    mealForm.items[0].micronutrients = product.micronutrients.map(nutrient => ({
+        ...nutrient, amount: Math.round(nutrient.amount * factor * 100) / 100,
+    }))
+}
+
 const addItemRow = () => {
+    if (mealForm.items.length >= 30) return
+    portion.value = null
     mealForm.items.push({ name: '', amount: '' })
 }
 
 const removeItemRow = (index) => {
+    portion.value = null
     mealForm.items.splice(index, 1)
     if (!mealForm.items.length) {
         mealForm.items = emptyItems()
@@ -483,6 +561,13 @@ const removeItemRow = (index) => {
 }
 
 const resetMealForm = () => {
+    portion.value = null
+    aiMealConsent.value = false
+    aiMealSuggestion.value = null
+    aiMealError.value = ''
+    aiMealImageFile.value = null
+    if (aiMealImageInput.value) aiMealImageInput.value.value = ''
+    mealForm.clearErrors()
     editingMealId.value = null
     showAdvancedMeal.value = false
     mealForm.reset()
@@ -490,26 +575,50 @@ const resetMealForm = () => {
     mealForm.meal_type = 'breakfast'
     mealForm.source = 'manual'
     mealForm.items = emptyItems()
+    mealSnapshot.value = JSON.stringify(mealForm.data())
 }
 
+const selectSection = section => {
+    if (diaryLocked.value || section === activeSection.value) return
+    if (activeSection.value === 'add') {
+        if (!confirmLeave()) return
+        resetMealForm()
+    }
+    activeSection.value = section
+}
+
+const mealSubmission = pendingSubmission()
+const drinkSubmission = pendingSubmission()
 const submitMeal = () => {
+    if (diaryLocked.value) return
+    savingEntry.value = true
     const options = {
-        preserveScroll: true,
+        preserveScroll: 'errors',
+        onFinish: () => { savingEntry.value = false },
+        onError: () => { showAdvancedMeal.value = true },
         onSuccess: () => {
+            mealSubmission.clear()
+            selectedDateValue.value = props.selectedDate
             resetMealForm()
             activeSection.value = 'today'
         },
     }
 
     if (editingMealId.value) {
-        mealForm.patch(route('auth.nutrition.meals.update', editingMealId.value), options)
+        // The API may withhold micronutrients. Never replace unedited ingredients
+        // with their filtered representation during an unrelated change.
+        const original = JSON.parse(mealSnapshot.value)
+        mealForm.transform(data => Object.fromEntries(Object.entries(data)
+            .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(original[key]))))
+            .patch(route('auth.nutrition.meals.update', editingMealId.value), options)
         return
     }
 
-    mealForm.post(route('auth.nutrition.meals.store'), options)
+    mealForm.transform(mealSubmission.prepare).post(route('auth.nutrition.meals.store'), options)
 }
 
 const editMeal = (meal) => {
+    resetMealForm()
     activeSection.value = 'add'
     showAdvancedMeal.value = true
     editingMealId.value = meal.id
@@ -533,9 +642,12 @@ const editMeal = (meal) => {
         }))
         : emptyItems()
     mealForm.notes = meal.notes || ''
+    if (mealForm.source === 'barcode') rememberPortion()
+    mealSnapshot.value = JSON.stringify(mealForm.data())
 }
 
 const onAiMealImageSelected = (event) => {
+    aiMealConsent.value = false
     aiMealImageFile.value = event.target.files?.[0] || null
     aiMealError.value = ''
     aiMealSuggestion.value = null
@@ -562,7 +674,8 @@ const analyzeMealImage = async () => {
     aiMealSuggestion.value = null
 
     const payload = new FormData()
-    payload.append('image', aiMealImageFile.value)
+    const file = aiMealImageFile.value
+    payload.append('image', file)
     payload.append('ai_consent', '1')
     payload.append('meal_type', mealForm.meal_type || '')
     payload.append('diet_style', goalForm.diet_style || '')
@@ -572,12 +685,13 @@ const analyzeMealImage = async () => {
             headers: { 'Content-Type': 'multipart/form-data' },
         })
 
+        if (file !== aiMealImageFile.value) return
         aiMealSuggestion.value = response.data?.data || null
         if (aiMealSuggestion.value) {
             applyAiMealSuggestion()
         }
     } catch (error) {
-        aiMealError.value = error.response?.data?.message || tAuto('Bildanalyse konnte nicht abgeschlossen werden.')
+        if (file === aiMealImageFile.value) aiMealError.value = error.response?.data?.message || tAuto('Bildanalyse konnte nicht abgeschlossen werden.')
     } finally {
         aiMealAnalyzing.value = false
     }
@@ -585,16 +699,14 @@ const analyzeMealImage = async () => {
 
 const applyAiMealSuggestion = () => {
     const suggestion = aiMealSuggestion.value
-    if (!suggestion) return
+    if (!suggestion || (mealChanged() && !confirmLeave())) return
 
-    mealForm.title = suggestion.title || mealForm.title
-    mealForm.calories = suggestion.calories ?? mealForm.calories
-    mealForm.protein_g = suggestion.protein_g ?? mealForm.protein_g
-    mealForm.carbs_g = suggestion.carbs_g ?? mealForm.carbs_g
-    mealForm.fat_g = suggestion.fat_g ?? mealForm.fat_g
-    mealForm.fiber_g = suggestion.fiber_g ?? mealForm.fiber_g
-    mealForm.sugar_g = suggestion.sugar_g ?? mealForm.sugar_g
-    mealForm.water_ml = suggestion.water_ml ?? mealForm.water_ml
+    portion.value = null
+    editingMealId.value = null
+    mealForm.training_context = ''
+    mealForm.clearErrors()
+    mealForm.title = suggestion.title || ''
+    for (const key of portionFields) mealForm[key] = suggestion[key] ?? ''
     mealForm.source = 'photo_estimate'
     mealForm.items = suggestion.items?.length
         ? suggestion.items.map((item) => ({
@@ -602,7 +714,7 @@ const applyAiMealSuggestion = () => {
             amount: item.amount || '',
             micronutrients: item.micronutrients || [],
         }))
-        : mealForm.items
+        : emptyItems()
     mealForm.notes = [
         suggestion.notes,
         ...(suggestion.warnings || []),
@@ -652,11 +764,12 @@ const clearDrinkSearch = () => {
 }
 
 const submitDrink = (amount = null, title = null) => {
+    if (diaryLocked.value) return
     const selectedAmount = Number(amount || drinkForm.amount_ml || 0)
     const selectedTitle = String(title || drinkForm.title || 'Wasser').trim() || 'Wasser'
-    const selectedDate = selectedDateValue.value || props.selectedDate
+    const selectedDate = props.selectedDate
 
-    if (!selectedAmount || selectedAmount < 1 || selectedAmount > 5000) {
+    if (!Number.isInteger(selectedAmount) || selectedAmount < 1 || selectedAmount > 5000) {
         drinkError.value = tAuto('Bitte Menge zwischen 1 und 5000 ml eingeben.')
         return
     }
@@ -668,7 +781,12 @@ const submitDrink = (amount = null, title = null) => {
     drinkForm.title = selectedTitle
     drinkSearchQuery.value = selectedTitle
 
-    const pendingId = `pending-drink-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const submission = drinkSubmission.prepare({
+        eaten_on: selectedDate,
+        amount_ml: selectedAmount,
+        title: selectedTitle,
+    })
+    const pendingId = `pending-drink-${submission.submission_id}`
     pendingDrinkEntries.value.unshift({
         id: pendingId,
         title: selectedTitle,
@@ -678,14 +796,16 @@ const submitDrink = (amount = null, title = null) => {
         is_pending: true,
     })
 
-    router.post(route('auth.nutrition.water.store'), {
-        eaten_on: selectedDate,
-        amount_ml: selectedAmount,
-        title: selectedTitle,
-    }, {
+    router.post(route('auth.nutrition.water.store'), submission, {
         preserveScroll: true,
         preserveState: true,
+        onFinish: () => {
+            if (!pendingDrinkEntries.value.some(entry => entry.id === pendingId)) return
+            removePendingDrinkEntry(pendingId)
+            drinkError.value = tAuto('Trinken konnte nicht gespeichert werden. Bitte versuche es erneut.')
+        },
         onSuccess: () => {
+            drinkSubmission.clear()
             removePendingDrinkEntry(pendingId)
             drinkForm.amount_ml = amount || selectedAmount || 250
             drinkForm.title = 'Wasser'
@@ -693,6 +813,8 @@ const submitDrink = (amount = null, title = null) => {
             activeSection.value = 'drink'
         },
         onError: () => {
+            // A rejected key cannot be retried after a deletion or a conflict.
+            drinkSubmission.clear()
             removePendingDrinkEntry(pendingId)
             drinkError.value = tAuto('Trinken konnte nicht gespeichert werden. Bitte versuche es erneut.')
         },
@@ -737,6 +859,8 @@ const deleteDrinkEntry = (entry) => {
 }
 
 const applyRecipe = (recipe) => {
+    if (diaryLocked.value) return
+    resetMealForm()
     activeSection.value = 'add'
     showAdvancedMeal.value = true
     editingMealId.value = null
@@ -753,6 +877,7 @@ const applyRecipe = (recipe) => {
 }
 
 const applyTrainingSuggestion = (suggestion) => {
+    resetMealForm()
     activeSection.value = 'add'
     showAdvancedMeal.value = true
     mealForm.meal_type = suggestion.meal_type || 'snack'
@@ -761,6 +886,10 @@ const applyTrainingSuggestion = (suggestion) => {
 }
 
 const applyFoodResult = (food) => {
+    if (!confirmLeave()) return
+    const type = mealForm.meal_type
+    resetMealForm()
+    mealForm.meal_type = type
     activeSection.value = 'add'
     editingMealId.value = null
     mealForm.eaten_on = props.selectedDate
@@ -778,6 +907,11 @@ const applyFoodResult = (food) => {
         micronutrients: food.micronutrients || [],
     }]
     mealForm.notes = `Quelle: ${food.attribution || 'Open Food Facts'}. Werte bitte prüfen, da offene Daten unvollständig sein können.`
+    rememberPortion()
+    if (portion.value?.unit === 'ml') {
+        mealForm.water_ml = Math.round(portion.value.base)
+        portion.value.values.water_ml = portion.value.base
+    }
 }
 
 const searchFoods = async () => {
@@ -810,7 +944,7 @@ const lookupBarcode = async () => {
     foodLookupError.value = ''
     foodSearchResults.value = []
 
-    if (foodBarcode.value.trim().length < 6) {
+    if (!/^\d{6,32}$/.test(foodBarcode.value.replace(/[\s-]/g, ''))) {
         foodLookupError.value = tAuto('Bitte einen gültigen Barcode eingeben.')
         return
     }
@@ -823,7 +957,6 @@ const lookupBarcode = async () => {
         })
         if (response.data?.data) {
             foodSearchResults.value = [response.data.data]
-            applyFoodResult(response.data.data)
         }
     } catch (error) {
         foodLookupError.value = error.response?.data?.message || tAuto('Barcode konnte nicht gefunden werden.')
@@ -850,10 +983,12 @@ const closeDrinkSelectOnOutsideClick = (event) => {
 }
 
 onMounted(() => {
+    window.navigation?.addEventListener('navigate', guardHistory)
     document.addEventListener('pointerdown', closeDrinkSelectOnOutsideClick)
 })
 
 onBeforeUnmount(() => {
+    window.navigation?.removeEventListener('navigate', guardHistory)
     document.removeEventListener('pointerdown', closeDrinkSelectOnOutsideClick)
 })
 </script>
@@ -861,7 +996,7 @@ onBeforeUnmount(() => {
 <template>
     <Head :title="tAuto('Ernährung')" />
 
-    <div class="space-y-4">
+    <fieldset class="min-w-0 space-y-4" :disabled="diaryLocked" :aria-busy="diaryLocked" :aria-label="tAuto('Ernährung')">
         <section class="rounded-2xl border border-border bg-card p-3 sm:p-4 lg:p-5">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div class="min-w-0">
@@ -871,7 +1006,7 @@ onBeforeUnmount(() => {
                         {{ tAuto('Heute sehen, schnell erfassen, Ziele ruhig anpassen. Keine überladene Arbeitsfläche mehr.') }}
                     </p>
                 </div>
-                <div class="flex w-full flex-wrap gap-2 sm:w-auto">
+                <div class="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto">
                     <button type="button" class="min-h-11 w-11 shrink-0 rounded-xl border border-border text-primary hover:bg-muted" :aria-label="tAuto('Vorheriger Tag')" :title="tAuto('Vorheriger Tag')" @click="shiftDate(-1)">
                         <span aria-hidden="true">←</span>
                     </button>
@@ -881,7 +1016,7 @@ onBeforeUnmount(() => {
                     <button type="button" class="min-h-11 w-11 shrink-0 rounded-xl border border-border text-primary hover:bg-muted" :aria-label="tAuto('Nächster Tag')" :title="tAuto('Nächster Tag')" @click="shiftDate(1)">
                         <span aria-hidden="true">→</span>
                     </button>
-                    <input v-model="selectedDateValue" type="date" class="min-w-0 flex-1 rounded-xl border border-border bg-inputBg px-3 py-2 text-sm text-primary sm:w-44" @change="changeDate">
+                    <input v-model="selectedDateValue" type="date" :aria-label="tAuto('Datum')" class="min-w-0 flex-1 rounded-xl border border-border bg-inputBg px-3 py-2 text-sm text-primary sm:w-44" @change="changeDate">
                     <button type="button" class="rounded-xl bg-buttonPrimary px-4 py-2 text-sm font-bold text-buttonTextPrimary" @click="changeDate">
                         {{ tAuto('Laden') }}
                     </button>
@@ -901,7 +1036,7 @@ onBeforeUnmount(() => {
                         ? 'border-air-blue bg-air-blue/15 text-primary shadow-lg shadow-air-blue/10'
                         : 'border-transparent text-secondary hover:border-border hover:bg-inputBg'
                 ]"
-                @click="activeSection = section.key"
+                @click="selectSection(section.key)"
             >
                 <i :class="[section.icon, 'text-xl sm:text-xl']"></i>
                 <span class="min-w-0">
@@ -967,7 +1102,7 @@ onBeforeUnmount(() => {
                                     :key="amount"
                                     type="button"
                                     class="rounded-xl border border-air-blue/40 bg-card px-3 py-2 text-sm font-bold text-primary hover:bg-air-blue/15 disabled:opacity-60"
-                                    :disabled="drinkForm.processing"
+                                    :disabled="diaryLocked"
                                     @click="submitDrink(amount)"
                                 >
                                     +{{ amount }} ml
@@ -1019,7 +1154,7 @@ onBeforeUnmount(() => {
                                     <i :class="[mealTypeMeta(meal.meal_type).icon, 'me-1']"></i>
                                     {{ tAuto(mealTypeMeta(meal.meal_type).label) }}
                                 </p>
-                            <h3 class="mt-1 truncate text-base font-bold text-primary">{{ meal.title }}</h3>
+                            <h3 dir="auto" class="mt-1 text-base font-bold text-primary [overflow-wrap:anywhere]">{{ meal.title }}</h3>
                             <p class="mt-1 text-sm text-secondary">{{ tAuto(`${formatNumber(meal.calories)} kcal - ${formatNumber(meal.protein_g, 1)} g Protein`) }}</p>
                             <div v-if="mealMicronutrients(meal).length" class="mt-2 flex flex-wrap gap-1.5">
                                 <span
@@ -1054,24 +1189,29 @@ onBeforeUnmount(() => {
         </section>
         </section>
 
-        <section v-if="activeSection === 'add'" class="grid gap-4 xl:grid-cols-[minmax(0,0.85fr),minmax(340px,0.65fr)]">
-            <form class="rounded-2xl border border-border bg-card p-4 lg:p-5" @submit.prevent="submitMeal">
-                <div class="flex items-start justify-between gap-3">
+        <section v-if="activeSection === 'add'" class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,0.85fr),minmax(340px,0.65fr)]">
+            <form class="min-w-0 rounded-2xl border border-border bg-card p-4 lg:p-5" @submit.prevent="submitMeal">
+                <div class="flex flex-col items-start justify-between gap-3 sm:flex-row">
                     <div>
                         <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('Mahlzeit') }}</p>
                         <h2 class="mt-1 text-xl font-bold text-primary">{{ editingMealId ? tAuto('Mahlzeit bearbeiten') : tAuto('Schnell erfassen') }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ tAuto('Nur Name und Kalorien sind Pflicht. Details bleiben optional.') }}</p>
                     </div>
-                    <button v-if="editingMealId" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-bold text-primary hover:bg-muted" @click="resetMealForm">
-                        {{ tAuto('Neu') }}
-                    </button>
+                    <div class="flex shrink-0 flex-wrap gap-2">
+                        <button type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-bold text-primary hover:bg-muted" @click="selectSection('today')">
+                            {{ tAuto('Abbrechen') }}
+                        </button>
+                        <button v-if="editingMealId" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-bold text-primary hover:bg-muted" @click="confirmLeave() && resetMealForm()">
+                            {{ tAuto('Neu') }}
+                        </button>
+                    </div>
                 </div>
 
                 <section class="mt-4 rounded-2xl border border-air-blue/25 bg-air-blue/10 p-4">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                             <p class="text-xs font-bold uppercase text-readable-accent">{{ tAuto('KI-Fotoanalyse') }}</p>
-                            <h3 class="mt-1 text-base font-black text-primary">{{ tAuto('Kalorien aus Bild schützen') }}</h3>
+                            <h3 class="mt-1 text-base font-black text-primary">{{ tAuto('Bild analysieren') }}</h3>
                             <p class="mt-1 text-sm leading-6 text-secondary">
                                 {{ tAuto('Bild wird verkleinert, EXIF wird entfernt. Ergebnis bleibt ein Vorschlag und muss von dir bestätigt werden.') }}
                             </p>
@@ -1156,26 +1296,30 @@ onBeforeUnmount(() => {
 
                 <div class="mt-4 grid gap-3 sm:grid-cols-2">
                     <label class="block text-sm font-bold text-primary sm:col-span-2">{{ tAuto('Was hast du gegessen?') }}
-                        <input v-model="mealForm.title" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="tAuto('z. B. Bowl, Banane, Proteinshake')" required>
+                        <bdi dir="ltr" class="ms-2 text-xs font-normal text-secondary">{{ characterCount(mealForm.title) }}/160</bdi>
+                        <input v-model="mealForm.title" v-text-limit="160" dir="auto" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="tAuto('z. B. Bowl, Banane, Proteinshake')" required>
+                    </label>
+                    <label class="block text-sm font-bold text-primary sm:col-span-2">{{ tAuto('Mahlzeit') }} · {{ tAuto('Datum') }}
+                        <input v-model="mealForm.eaten_on" type="date" required min="0001-01-01" max="9999-12-31" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary">
+                    </label>
+                    <label v-if="portion" class="block text-sm font-bold text-primary sm:col-span-2">{{ tAuto('Menge') }} ({{ portion.unit }})
+                        <input :value="portion.amount" type="number" min="0.01" step="any" required class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" @input="changePortion($event.target.value)">
                     </label>
                     <label class="block text-sm font-bold text-primary">{{ tAuto('Kalorien') }}
-                        <input v-model="mealForm.calories" type="number" min="0" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="tAuto('z. B. 520')" required>
+                        <input v-model="mealForm.calories" type="number" min="0" max="20000" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="tAuto('z. B. 520')" required>
                     </label>
                     <label class="block text-sm font-bold text-primary">{{ tAuto('Protein optional') }}
-                        <input v-model="mealForm.protein_g" type="number" min="0" step="0.1" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="tAuto('z. B. 32')">
+                        <input v-model="mealForm.protein_g" type="number" min="0" max="1000" step="any" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="tAuto('z. B. 32')">
                     </label>
                 </div>
 
-                <button type="button" class="mt-4 flex w-full items-center justify-between rounded-xl border border-border bg-inputBg px-4 py-3 text-sm font-bold text-primary hover:bg-muted" @click="showAdvancedMeal = !showAdvancedMeal">
+                <button type="button" class="mt-4 flex w-full items-center justify-between rounded-xl border border-border bg-inputBg px-4 py-3 text-sm font-bold text-primary hover:bg-muted" :aria-expanded="showAdvancedMeal" @click="toggleMealDetails">
                     <span>{{ tAuto('Mehr Details') }}</span>
-                    <i :class="[showAdvancedMeal ? 'las la-angle-up' : 'las la-angle-down', 'text-lg']"></i>
+                    <i aria-hidden="true" :class="[showAdvancedMeal ? 'las la-angle-up' : 'las la-angle-down', 'text-lg']"></i>
                 </button>
 
-                <div v-if="showAdvancedMeal" class="mt-4 space-y-4 rounded-2xl border border-border bg-inputBg p-3">
+                <div v-if="showAdvancedMeal" ref="mealDetails" class="mt-4 space-y-4 rounded-2xl border border-border bg-inputBg p-3">
                     <div class="grid gap-3 sm:grid-cols-2">
-                        <label class="block text-sm font-bold text-primary">{{ tAuto('Datum') }}
-                            <input v-model="mealForm.eaten_on" type="date" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary">
-                        </label>
                         <label class="block text-sm font-bold text-primary">{{ tAuto('Training-Bezug') }}
                             <select v-model="mealForm.training_context" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary">
                                 <option value="">{{ tAuto('Ohne Bezug') }}</option>
@@ -1185,28 +1329,29 @@ onBeforeUnmount(() => {
                             </select>
                         </label>
                         <label class="block text-sm font-bold text-primary">{{ tAuto('Kohlenhydrate g') }}
-                            <input v-model="mealForm.carbs_g" type="number" min="0" step="0.1" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary">
+                            <input v-model="mealForm.carbs_g" type="number" min="0" max="1500" step="any" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary">
                         </label>
                         <label class="block text-sm font-bold text-primary">{{ tAuto('Fett g') }}
-                            <input v-model="mealForm.fat_g" type="number" min="0" step="0.1" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary">
+                            <input v-model="mealForm.fat_g" type="number" min="0" max="1000" step="any" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary">
                         </label>
                         <label class="block text-sm font-bold text-primary">{{ tAuto('Wasser ml') }}
-                            <input v-model="mealForm.water_ml" type="number" min="0" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary">
+                            <input v-model="mealForm.water_ml" type="number" min="0" max="10000" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary">
                         </label>
                     </div>
 
                     <div>
                         <div class="flex items-center justify-between gap-3">
-                            <p class="text-sm font-bold text-primary">{{ tAuto('Zutaten / Portionen') }}</p>
-                            <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-primary hover:bg-muted" @click="addItemRow">
+                            <p class="text-sm font-bold text-primary">{{ tAuto('Zutaten / Portionen') }} <bdi dir="ltr">{{ mealForm.items.length }}/30</bdi></p>
+                            <button type="button" :disabled="mealForm.items.length >= 30" class="rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-primary hover:bg-muted disabled:opacity-60" @click="addItemRow">
                                 {{ tAuto('Zeile') }}
                             </button>
                         </div>
                         <div class="mt-3 space-y-2">
                             <div v-for="(item, index) in mealForm.items" :key="index" class="grid gap-2 sm:grid-cols-[minmax(0,1fr),130px,auto]">
-                                <input v-model="item.name" class="rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" :placeholder="tAuto('Lebensmittel')">
-                                <input v-model="item.amount" class="rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" :placeholder="tAuto('Menge')">
-                                <button type="button" class="rounded-lg border border-border px-3 py-2 text-sm text-readable-red hover:bg-danger/10" @click="removeItemRow(index)">
+                                <input v-model="item.name" v-text-limit="120" class="min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" :placeholder="tAuto('Lebensmittel')">
+                                <span v-if="portion" class="self-center text-sm text-secondary">{{ item.amount }}</span>
+                                <input v-else v-model="item.amount" v-text-limit="80" class="min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm text-primary" :placeholder="tAuto('Menge')">
+                                <button type="button" :aria-label="tAuto('Löschen')" class="rounded-lg border border-border px-3 py-2 text-sm text-readable-red hover:bg-danger/10" @click="removeItemRow(index)">
                                     <i class="las la-trash"></i>
                                 </button>
                             </div>
@@ -1214,12 +1359,9 @@ onBeforeUnmount(() => {
                     </div>
 
                     <label class="block text-sm font-bold text-primary">{{ tAuto('Notiz') }}
-                        <textarea v-model="mealForm.notes" rows="3" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary" :placeholder="tAuto('Gefühl, Hunger, Timing, Besonderheiten')"></textarea>
+                        <bdi dir="ltr" class="ms-2 text-xs font-normal text-secondary">{{ characterCount(mealForm.notes) }}/1200</bdi>
+                        <textarea v-model="mealForm.notes" v-text-limit="1200" rows="3" class="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-primary" :placeholder="tAuto('Gefühl, Hunger, Timing, Besonderheiten')"></textarea>
                     </label>
-                </div>
-
-                <div v-if="Object.keys(mealForm.errors).length" class="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-readable-red">
-                    {{ tAuto('Bitte prüfe die Eingaben.') }}
                 </div>
 
                 <button type="submit" class="mt-4 w-full rounded-xl bg-buttonPrimary px-4 py-3 text-sm font-bold text-buttonTextPrimary disabled:opacity-60" :disabled="mealForm.processing">
@@ -1343,7 +1485,7 @@ onBeforeUnmount(() => {
                             :key="`mobile-${amount}`"
                             type="button"
                             class="rounded-xl border border-border bg-inputBg px-2 py-3 text-sm font-black text-primary hover:border-air-blue hover:bg-air-blue/10 disabled:opacity-60"
-                            :disabled="drinkForm.processing"
+                            :disabled="diaryLocked"
                             @click="submitDrink(amount)"
                         >
                             +{{ amount }}
@@ -1366,7 +1508,7 @@ onBeforeUnmount(() => {
                             type="button"
                             class="group rounded-2xl border bg-inputBg p-3 text-left transition hover:-translate-y-0.5 hover:bg-air-blue/10 disabled:opacity-60"
                             :class="vessel.ring"
-                            :disabled="drinkForm.processing"
+                            :disabled="diaryLocked"
                             @click="submitDrinkVessel(vessel)"
                         >
                             <div class="flex items-start justify-between gap-2">
@@ -1402,7 +1544,7 @@ onBeforeUnmount(() => {
                             :key="amount"
                             type="button"
                             class="rounded-xl border border-border bg-inputBg px-4 py-4 text-base font-black text-primary hover:border-air-blue hover:bg-air-blue/10 disabled:opacity-60"
-                            :disabled="drinkForm.processing"
+                            :disabled="diaryLocked"
                             @click="submitDrink(amount)"
                         >
                             +{{ amount }} ml
@@ -1484,7 +1626,7 @@ onBeforeUnmount(() => {
                     <label class="block text-sm font-bold text-primary">{{ tAuto('Menge in ml') }}
                         <input v-model="drinkForm.amount_ml" type="number" min="1" max="5000" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" placeholder="250">
                     </label>
-                    <button type="submit" class="self-end rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-bold text-buttonTextPrimary disabled:opacity-60" :disabled="drinkForm.processing">
+                    <button type="submit" class="self-end rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-bold text-buttonTextPrimary disabled:opacity-60" :disabled="diaryLocked">
                         {{ tAuto('Eintragen') }}
                     </button>
                 </div>
@@ -1832,5 +1974,5 @@ onBeforeUnmount(() => {
                 </footer>
             </section>
         </div>
-    </div>
+    </fieldset>
 </template>

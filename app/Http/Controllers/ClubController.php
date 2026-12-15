@@ -66,6 +66,7 @@ class ClubController extends Controller
                         'users.id', 'users.name', 'users.email', 'users.profile_photo_path'
                     )]);
                 }
+                ClubProfilePayloadService::limitTeamWorkspace($club, $user);
             });
 
         return Inertia::render('Auth/Dashboard/Teams/Index', [

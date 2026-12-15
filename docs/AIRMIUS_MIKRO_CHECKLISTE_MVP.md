@@ -1,6 +1,332 @@
 # 54 -> 25
 # AIRMIUS Mikro-Checkliste fuer den stabilen MVP
 
+## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
+
+- [x] Eigene Daten und fremde Einträge bei identischer Kontaktadresse in beiden Auskunftswegen und bei der Löschung getrennt.
+- [x] Gespeicherte Zahlungsreferenz, Wiederholung, ausstehende Bestätigung und gekürzte Fehlerdiagnosen getestet.
+- [x] Elf Listen in Abos, Sponsoring und Mailcenter vertieft.
+- [ ] [Restfälle](qa/runde-49.md) mit Geräten, externen Diensten und weiteren Detailaktionen nachweisen.
+
+## 15.12.2026 · Trainerfreigabe und Arbeitsbereichwechsel
+
+- [x] T15-01 Trainerrolle erst nach Freigabe, Status und Begründung nach Anmeldung geprüft.
+- [x] T34-05 Vereins- und Kontowechsel mit Offline-Verlauf, privaten Dateien, Rechnungen und Suche geprüft. [Nachweise](qa/freigabe-und-wechsel.md).
+
+## 15.12.2026 · Runde 48 · Chat und Verwaltung
+
+[Runde 48](qa/runde-48.md) · Gruppenrollen wechseln, Stummschaltung privat halten, Anhang öffnen und nach Ausblenden erneut prüfen. Konten von der zweiten Seite öffnen und zur gefilterten Auswahl zurückkehren. Die letzte Rollenzuweisung entziehen und in Flutter wieder hinzufügen. Sportart mit laufender Partnersuche vor dem Löschen schützen.
+
+## 15.12.2026 · Runde 47 · Handelsverwaltung und Gesamtprüfung
+
+- [x] Suchfeld und Seiten in aufgeklappten Flutter-Katalogen prüfen. Versandfreigrenze und Länder beim Speichern erhalten.
+- [x] Kontaktanfrage im Web und in Flutter bearbeiten, erneutes Speichern mit veralteter Version abweisen.
+- [x] Web-, PHP- und Flutter-Prüfungen zusammen starten und bedingte Fälle in getrenntem Prozess prüfen.
+- [ ] Vollständige Abnahme aller Rollen, Geräte und externen Dienste gemäß [Runde 47](qa/runde-47.md).
+
+## 15.12.2026 · Runde 46 · Verwaltung auf kleinen Geräten
+
+- [x] Sechs zusätzliche Verwaltungswege aus Flutter über den lokalen Server öffnen und wieder verlassen.
+- [x] OSS für Euro und US-Dollar getrennt in Edge und Flutter prüfen.
+- [ ] Alle Listen mit mehr als einer Seite je Rolle einschließlich Export und Detailaktion abschließen. [Abnahme](qa/runde-46.md).
+
+## 15.12.2026 · Runde 45 · Sammelprüfung
+
+- [x] [Chatkontakt nach Platz 100](qa/runde-45.md) auswählen und Seiten wechseln.
+- [x] Meldung über zweite Sitzung erneut ungelesen setzen und aus dem Android-Systemfach öffnen.
+- [x] [Vereinsrechte und private Ansichten](qa/context-switch-r45.md) bei Sitzungswechsel erneut prüfen.
+- [x] Ältere Verwarnungen und verknüpfte Blogkategorien in Web und App prüfen.
+- [ ] Echte externe Anmeldung, Providerzustellung und physische Geräte ergänzen.
+
+## 15.12.2026 · Runde 44 · Erneute Prüfung
+
+- [x] [Kasse, Rechte, Zuordnung sowie Kamera und Dateien](qa/runde-44.md) lokal nachgeprüft.
+- [ ] Externe Anmeldung und Zustellung, physische Geräte, native iOS-Prüfung sowie die übrigen dokumentierten Teilnachweise.
+
+## 15.12.2026 · Runde 43 · Vereinsgründung und persönliche Schlüssel
+
+- [x] T02-12 · Schlüssel in Web und App mit Passwort ausstellen, persönlich widerrufen und serverseitig getrennte Rechte nachweisen.
+- [x] T17-01 · Erste Gründung mit `club_owner` gemäß Entscheidung vom 15.12.2026, ausstehender Vereinsprüfung und verweigerter Selbstfreigabe.
+- [x] T17-05 · Ablehnung, Korrektur und Freigabe mit getrennter Prüfperson auf drei Breiten.
+- [ ] [Restliche Fachfälle](qa/runde-43.md) mit Anbieteranmeldung, realen Geräten und den noch fehlenden Rollen- und Oberflächenprüfungen.
+
+## 15.12.2026 · Runde 42 · Teststand und Reihenfolge
+
+- [x] [Anmeldung](qa/social-login-r42.md), [Profil](qa/profile-recommendations-r42.md) und [Produktliste](qa/product-import-r42.md) mit lokalem Web und Flutter geprüft.
+- [x] [Geplante Nachrichten](qa/chat-scheduled-r42.md) und [Empfängerprüfung während der Zustellung](qa/push-batch-r42.md) mit widerrufenen Rechten geprüft.
+- [ ] Vor Auslieferung die [Push-Migrationen](PUSH_NOTIFICATIONS_RUNBOOK.md) und einen gemeinsamen Cache für den Codeaustausch sicherstellen. Server und Web vor der neuen App bereitstellen.
+- [ ] Echte Provideranmeldung und Geräteübergabe abnehmen. [Teilprüfungen](qa/parallel-16-r41.md) und Rollen getrennt entscheiden.
+
+## 15.12.2026 · Runde 41 · Lokale Einzelprüfung
+
+[Alle 16 teilbelegten Fälle](qa/parallel-16-r41.md) in vier Arbeitsbäumen erneut geprüft. Bei der Abnahme insbesondere Kontowechsel, Freigabelinks, die sechste Vereinsseite, Abbruch einer Notiz, Antwortweg bei Schutzmeldungen, Inhaberwechsel und Standortwiderruf beachten. Die Checkliste bleibt bei 473 bestandenen Fällen. 16 Fälle benötigen weitere Nachweise, T01-14 einen externen Testzugang.
+
+## 15.12.2026 · Runde 40 · Lokale Nachprüfung
+
+- [x] Alte Versandaufträge bei neuer Sitzung sperren und bei erneuerter Adresse derselben Sitzung zustellen.
+- [x] Meldung am Android-Emulator in drei App-Zuständen öffnen, Doppeltippen, Kontowechsel und Gastzeit prüfen.
+- [x] Support in Web und App bis Seite fünf, zurück nach Statuswechsel und mit entzogener Berechtigung prüfen.
+- [x] Privaten Verlauf mit fehlendem WebCrypto und gesperrtem Browserspeicher in Edge prüfen.
+- [ ] Tatsächliche Pushzustellung, iOS-Build, zusätzliche Browser und externe Testanmeldung nachweisen.
+
+## 15.12.2026 · Runde 39 · Ergänzende lokale Abnahme
+
+- [x] Rollenänderung im Web mit demselben Prüfkonto in Flutter nachlesen. Siebtes geschütztes Recht sichtbar.
+- [x] Zwei Antragsarten derselben Person getrennt prüfen. Entzug des Verwaltungsrechts in beiden Oberflächen wirksam.
+- [x] Browserhistorie nach Vereinswechsel, Abmeldung und zweiter Anmeldung in Edge prüfen.
+- [x] Nicht benötigte Bankdaten aus der Listenansicht entfernen. Medienzugriff mit Widerruf im Android-Emulator prüfen.
+- [ ] Die 16 teilweise belegten und den einen blockierten [Fachfall](qa/airmius-web-pruefmatrix.csv) abschließen.
+
+## 15.12.2026 · Runde 38 · Lokale Teilprüfungen
+
+- [x] Zwei Konten und zwei Vereine in der Suche mit verzögerter Antwort und Öffnen der korrekten Rechnung geprüft.
+- [x] 2.000 Testbelege, Seitenwechsel, Abgleich mehrsprachiger Altbelege und getrennte Währungen geprüft.
+- [x] Alle sieben Mailstatus, Rechteentzug, Schutz geplanter Zustellungen und gefilterte Diagnosefelder geprüft.
+- [ ] Externe Anmeldung, echte Geräte und Zustellung, weitere Oberflächen und betriebliche Lastprüfung. Die Freischaltung von Trainern und die erste Vereinsrolle bleiben bis zur Produktentscheidung unverändert.
+
+## 15.12.2026 · Runde 37 · Ernährung und Redaktion
+
+- [x] Tageswechsel am Konto, Sommerzeit, 91 Einträge in sieben Tagen und Ziel vor und nach dem ersten Tagebuchaufruf verglichen.
+- [x] Fehler beim Speichern, Verwerfen, Kontowechsel, Export mit und ohne Tagebuch und App-Vorschau nach Abmeldung lokal geprüft.
+- [x] Ältesten Entwurf aus 61 Treffern in Web und App geöffnet und Status geändert.
+- [ ] Echte Dateidialoge, große Auskünfte unter Last und übrige Verwaltungslisten prüfen. [Nachweise](TEST_RESULTS.md).
+
+## 15.12.2026 · Runde 36 · Mehrere Sitzungen
+
+- [x] [Webglocke](qa/notifications-web-r36.md) bei wiederholtem Hinweis, Offline-Rückkehr, Kontowechsel und 640 × 320 prüfen.
+- [x] [App-Detailseite](qa/notifications-app-r36.md) mit zweiter Anmeldung und [Versand](qa/notifications-server-r36.md) mit simulierten Zustellungen, Widerruf und verspäteten Aufrufen prüfen.
+- [x] [Abostatus und Referenz](qa/admin-parity-r36.md) in getrennten Web- und App-Sitzungen im selben Testbestand finden.
+- [ ] Echte Endgeräte, externe Zustellung und parallele MariaDB-Prozesse bestätigen.
+
+## 15.12.2026 · Runde 35 · Websiteprojekt
+
+- [x] T45-06 lokal mit zwei privaten Dateien, gesperrtem Fremdkonto, zwei Bearbeitungssitzungen und Antwort im richtigen Projekt geprüft.
+- [x] 73 Arbeitsbäume auf zusätzliche Modulberichte abgeglichen. Routen- und Oberflächeninventar aktualisiert.
+- [ ] 16 teilweise belegte Fälle und einen blockierten Fall aus der [Webmatrix](qa/airmius-web-pruefmatrix.csv) weiterverfolgen.
+
+## 15.12.2026 · Runde 34 · Prüfpunkte
+
+- [x] Getrennte Konten für Teamsammelbestellungen mit 51 Auswahlwerten und 26 Aufträgen geprüft.
+- [x] Kontowechsel bei Rechnungen, Teamdialog mit Tastatur, lange Namen, „Hilfreich“ und Android-Berechtigungen geprüft.
+- [x] Vereinsabläufe über 136 Sportarten und fünf Vereine mit insgesamt 300 Sportlern im Zusatzlauf geprüft.
+- [ ] 17 Teilnachweise und externe Anmeldung gemäß [Webabnahme](qa/AIRMIUS_WEB_ABNAHME.md) klären.
+
+## 15.12.2026 · Runde 33 · Lokale Nachprüfung
+
+- [x] Team 51 im Chat finden und nach Vereinswechsel die Sammelbestellung mit den richtigen IDs an den Testtransport übermitteln.
+- [x] Sponsor 501 bearbeiten, Zahlungszuordnung prüfen und Vertragszuständigkeit vergeben und entfernen.
+- [x] Abbruch und Rückkehr in Challenge, Profil und Training für die [belegten Abläufe](qa/draft-navigation-followup.md) prüfen.
+- [ ] Die verbleibenden 18 Fälle der [Prüfmatrix](qa/airmius-web-pruefmatrix.csv) abschließen.
+
+## 15.12.2026 · Runde 32 · Lokale Nachweise
+
+- [x] T36-03 lokal mit 38 festen Befehlen, KI-Worker-Varianten und Mitternachtslauf geprüft.
+- [x] Team 51 auf schmalem Display geöffnet, zurückgekehrt und Verein ohne alte Liste gewechselt.
+- [x] Anspruch auf eine Push-Meldung vor dem Öffnen über die API geprüft. Doppelte und verspätete Zustellung simuliert.
+- [ ] Echte FCM- und APNs-Zustellung, externe Anmeldung, übrige Listen und Eingaben sowie Last auf Geräten nachweisen. [Prüfstand](qa/AIRMIUS_WEB_ABNAHME.md)
+
+## 15.12.2026 · Runde 31 · 471 von 490 bestanden
+
+- [x] Direktchat zwischen Web und installiertem Android-Testgerät einschließlich Rückantwort, Lesestatus und Zähler im Hoch- und Querformat geprüft.
+- [x] Zuvor abgeschnittene Outfitlisten und fehlgeschlagene Warnungsübergabe mit Wiederholung geprüft.
+- [ ] 18 Teilnachweise und einen blockierten externen Login weiterverfolgen. [Prüfstand](qa/AIRMIUS_WEB_ABNAHME.md).
+
+## 15.12.2026 · Runde 30 · 470 von 490 bestanden
+
+- [x] T02-04, T34-04, T37-07 und T46-05 mit Browser, API und den dokumentierten Android-Prüfungen abgeglichen.
+- [x] T36-01 nach Inventarvorgabe vollständig zugeordnet. Ausführungsnachweise separat protokolliert.
+- [ ] 19 teilweise belegte Fälle und einen blockierten externen Login weiterverfolgen. [Prüfstand](qa/AIRMIUS_WEB_ABNAHME.md).
+
+## 15.12.2026 · Runde 29 · 465 von 490 bestanden
+
+- [x] T06-04 und T06-07 mit erzeugten Nachrichten und getrennten Vereinskontexten.
+- [x] T11-05 und T14-04 mit installierter Android-Test-App und lokalem Server.
+- [x] T23-11 und T37-04 für Teamnavigation, T30-06 mit simulierter Anbieterantwort, T37-02 mit Teilzahlung.
+- [ ] 24 Teilnachweise und externer Login gemäß [Prüfmatrix](qa/airmius-web-pruefmatrix.csv).
+
+## 15.12.2026 · Runde 28
+
+- [x] Anmeldung, Abmeldung, alter Link, Fokus auf Pflichtfehler, TalkBack-Ausgabe und Eventzusage im Android-Emulator kontrolliert.
+- [x] Entzug von Teamzuständigkeit bei offenem Plan, getrennte Antragsentscheidungen und Korrektur einer abgelehnten Vereinsnummer geprüft.
+- [x] Sponsorlogos im hellen und dunklen Design, älterer Einzelvertrag und entzogener Zugriff geprüft.
+- [x] Zwei Käuferkonten, mehrseitige Rechnung, Teilgutschrift, Teststeuer, Versand und Gutscheinwiederholung geprüft.
+- [ ] Rollenregeln und Zeitpunkt der erlaubten Websiteanhänge mit der Abnahmevorgabe abstimmen. Externe Anmeldung, weitere Systemberechtigungen und tatsächliche Push-Zustellung nachweisen.
+
+## 15.12.2026 · Runde 27
+
+- [x] T27-03 und T46-04 mit virtueller Android-Kamera, nachträglicher Systemfreigabe, gültigem, ersetztem und widerrufenem Code geprüft.
+- [x] T35-16 und T46-06 mit bestehender Anmeldung, lokalem App-Zustand und drei Altbeständen in Android vor und nach dem Update geprüft.
+- [x] T33-13, T33-15 und T33-16 mit getrennten Konten im lokalen Web geprüft. Keine echten Auszahlungen oder externen Werbeaufträge.
+- [ ] 39 Teilbelege, zwei offene Bildschirmleserfälle und eine fehlende externe Testanbindung laut [Prüfmatrix](qa/airmius-web-pruefmatrix.csv).
+
+## 15.12.2026 · Runde 26 · Web und App
+
+- [x] Alte Chatverbindung nach Austritt und gespeicherte Links nach Rechteentzug prüfen.
+- [x] Wiederaufnahme nach eigenem Teamaustritt und alte Einladung bei laufendem Ausschluss prüfen.
+- [x] Sportprofil in vier Sprachen und Privatsphäre nach Wechsel zwischen Web und App prüfen.
+- [x] Begründung bei Terminabsage, Rückzug und abgesagten Kalendereintrag in Web und App prüfen.
+- [ ] Bei Freigabe Chat-Server und Webdateien gemeinsam bereitstellen, anschließend die App aktualisieren. Geräte-, Anbieter- und Lastnachweise separat abschließen.
+
+## 15.12.2026 · Runde 25 · Gemeinsame Nachweise
+
+- [x] Inhaber, Status und Rolle nach Profiländerung vergleichen. Sitzungsablauf und Kontowechsel mit offenem Dialog prüfen.
+- [x] Einspruch und Supportantwort über Web und Flutter prüfen. Finanzrolle vom Vereinseingang trennen.
+- [x] Zwei gleichzeitige Zugriffe auf das letzte Stück und getrennte Wiederherstellung einer verschlüsselten Sicherung lokal belegen.
+- [ ] Laufende Echtzeitabonnements nach Rechtewechsel sowie sechs Gerätefälle offen. Ein externer Zugang blockiert T01-14.
+- [ ] Bei einer späteren Freigabe Server vor App aktualisieren und die [Betriebsanleitung](BACKUP_RESTORE_RUNBOOK.md) mit dem tatsächlichen Speicher abgleichen.
+
+## 15.12.2026 · Runde 24 · Abgleich Web und Flutter
+
+- [x] Direktchat und Gruppenaustritt mit unabhängigen Konten zwischen Web und Flutter geprüft.
+- [x] KI-Vorschau mit 65 Einheiten abgebrochen, übernommen und in Flutter geöffnet. Doppelte Übernahme derselben neuen Erzeugung abgefangen.
+- [x] Teilnehmerwechsel und alte Teamzuweisung bei Einzelplänen geprüft. Teilnehmerdialog auf drei Breiten bedienbar.
+- [x] Kontolöschung, Zugangswechsel, Vereinswechsel, Kursfreigabe und Teamlistenmessung mit Testdaten geprüft.
+- [ ] Geräte-, Provider- und Lastnachweise sowie weitere offene Punkte laut [Matrix](qa/airmius-web-pruefmatrix.csv). Aktuell 430 bestanden, 45 teilbelegt, 14 offen und einer blockiert.
+
+## 15.12.2026 · Runde 23 · Vereinsabläufe, App-Abgleich und Wiederholungen
+
+Die Webmatrix enthält 418 bestandene, 52 teilweise belegte, 19 offene Fälle und einen blockierten Fall. Von 38 erneut geprüften Fällen sind jetzt 33 bestanden und fünf teilweise belegt. 18 Fälle sind erstmals vollständig belegt.
+
+- [x] Elternablauf mit zwei Vereinen einschließlich widerrufenem Kartencode und erneuter Zustimmung geprüft.
+- [x] Löschantrag, Vorstandsinformation, Finanzsperre, Rücknahme und Fehlerwiederholung im lokalen Testverbund geprüft.
+- [x] Gastwege und KI-Formulierungshilfe mit getrennter Veröffentlichung geprüft.
+- [x] Benachrichtigung in Flutter und Web über mehrere Sitzungen abgeglichen. Temporäre Ablehnung und unterbrochene Auslieferung mit Wiederholung geprüft.
+- [ ] Alle inventarisierten Schedulerbefehle mit passenden Daten prüfen. Externe Dienste und physische Geräte gesondert nachweisen.
+
+## 14.12.2026 · Runde 22 · Rechnungen, Vereinswechsel, Eingaben und Redaktion
+
+Die Webmatrix enthält 400 bestandene, 55 teilweise belegte, 34 offene und einen blockierten Fall. 27 Fälle wurden erneut geprüft, davon sind jetzt 18 bestanden und neun teilweise belegt. 16 Fälle sind erstmals vollständig belegt.
+
+- [x] Getrennte Konten, Rechnung, Teilzahlung, vollständige Zahlung und PDF-Abruf über beide Plattformrichtungen geprüft.
+- [x] Externes Mitglied mit bestehender Rechnung verknüpft und Datentrennung bei gleichnamigen Teams geprüft.
+- [x] Aufgaben bei vergrößerter Schrift, konkurrierende Entwürfe, Wiederholung nach Verbindungsverlust, Redaktion und Medien geprüft.
+- [ ] Reale Pushzustellung, native PDF-Darstellung, Systemschrift, Bildschirmleser und externe Dienste separat bestätigen.
+
+## 14.12.2026 · Runde 21 · Vereinsfinanzen, Organisation, Abos und Administration
+
+- [x] Förderantrag bis zur Auszahlung, Jahresvergleich und Trennung der drei Zahlungsarten prüfen.
+- [x] Finanzrecht und Tarif getrennt mit berechtigten und eingeschränkten Konten prüfen.
+- [x] Sportjahreswechsel, Buchungskonflikt, Schichttausch, Stundenkorrektur und Benachrichtigung nach Teilausfall nachweisen.
+- [x] Gutschein zwischen offenen Web- und App-Aufträgen reservieren, nach Abbruch freigeben und Verlängerung nur einmal verbuchen.
+- [x] Änderung des Vereinsstatus in Flutter auslösen und im Web mit einem zweiten Verein vergleichen.
+- [ ] Gleichzeitige Datenbankverbindungen, physische Kamera und externe Anbieter unter geeigneten Testbedingungen prüfen.
+
+## 14.12.2026 · Runde 20 · Konten, Vereinsverwaltung, Finanzen und Marktplatz
+
+- [x] Sichtbarkeit neu gespeicherter Profilfotos und Miniaturen mit mehreren Sitzungen und Direktabruf prüfen.
+- [x] Zwischen zwei Vereinen wechseln, Rollen entziehen, Vertretung widerrufen und Nummern bei Namensänderung behalten.
+- [x] Beleg prüfen, Doppelerfassung verhindern, Budget zuordnen und Rechnung außerhalb der ersten 60 Zeilen nachladen.
+- [x] Reservierung des letzten Artikels, positionsbezogene Retoure, Teilgutschrift und Auszahlungsprofil prüfen.
+- [ ] Altbilder, externe Zahlungen und Anmeldung, echte Geräte, parallele MariaDB-Transaktionen und offene Jahresberichte gesondert nachweisen.
+
+## 14.12.2026 · Runde 19 · Vereinsbeiträge, Sportkarte, Sponsoren und Gastzugang
+
+- [x] Getrennte Konten für öffentliche Vereinsansicht, Kartenerneuerung, Tarifwechsel und ausbleibende Sichtbarkeit privater Teams geprüft.
+- [x] Taggenaue Beiträge mit Eintritt und Austritt sowie unmittelbar bezahlte Rechnung mit Web, App und Server lokal geprüft.
+- [x] Private Routen, GPS-Abbruch, Gastbestätigung und Projektanhänge mit positiven und negativen Fällen geprüft.
+- [x] Sponsorprofil, Anfrage, Nachweis, Auslieferung und Widerruf der Messung verbunden geprüft.
+- [ ] Sieben Teilbelege der Runde abschließen. Gerätegrenzen und Umstellung des Gastzugangs siehe [Backlog](BACKLOG.md).
+
+## 14.12.2026 · Runde 18 · Vereinsanträge, Teams, Benachrichtigungen und Lernstudio
+
+- [x] Aufnahme, Rückfrage, Warteliste, Rückzug, Entscheidung und Widerspruch mit getrennten Konten geprüft.
+- [x] Mitgliederfilter, zweite Seite, Sammelvorschau, veraltete Auswahl und Verwaltung der Qualifikationen geprüft.
+- [x] Teamwechsel und Entzug von Chat-, Datei- und Trainingsrechten im Zielkontext geprüft.
+- [x] Lernstudio mit Vorschau, Gutscheinen, Quizgrenzen, Freigabe und Belegerhalt nach Kurslöschung geprüft.
+- [x] Lokalen Versand mit Gerätewechsel, Widerruf und Wochenendruhe simuliert.
+- [ ] Physische Push-Geräte, erforderlicher Vereinswechsel, Einzelaufgabenfokus, vollständiger Vergleich der Prüfmasken und alle Teamaktionen auf dem Mobilgerät.
+
+## 14.12.2026 · Runde 17 · Community, Trainer, Vereine und Mitglieder
+
+- [x] Story-Ablauf in offener Ansicht, Sperren, Freundschaften und Einspruch lokal geprüft.
+- [x] Trainerwechsel, Vorlagenrechte und Vereinswechsel mit getrennten Konten geprüft.
+- [x] Spaltenzuordnung, Einladungsannahme, Dubletten, Verlauf und Interessenten über Seitengrenzen geprüft.
+- [ ] T15-01 und T17-01 betreffen bestehende Rollenregeln bei der Registrierung, die vom Prüfkatalog abweichen. T15-09 benötigt einen nachträglichen Teilnehmerwechsel, T15-12 den administrativen Entzug mit Exportprüfung und T17-05 einen separaten Nachweis-Upload.
+
+## 14.12.2026 · Runde 16 · Chat, Training, Vereinskommunikation, Veranstaltungen und Mitfahrten
+
+- [x] Getrennte Konten und Bildschirmgrößen für Chat, Sportprofil, Training, Termine, Mitfahrten und Vereinskommunikation lokal geprüft. 25 weitere Fälle der Webabnahme bestanden.
+- [x] Empfängerkreis, Lesebestätigung und Stimmrecht geprüft. Newsletter nach einer Abmeldung und einer dauerhaften Sperre erneut an die verbleibende Testadresse versendet. Ausschließlich speicherinterner Testtransport.
+- [x] Zwei überlappende Transaktionen um den letzten Platz auf SQLite geprüft.
+- [ ] T05-01/08/10 auf Geräten und direkt in Flutter abschließen. T26-08 separat prüfen. Konkurrenz mit MariaDB nachweisen.
+
+## 14.12.2026 · Runde 15 · Dateien, Ernährung, Kurse und Elternfreigaben
+
+- [x] T07-01 bis T07-08 und T10-01 bis T10-08 im lokalen Web geprüft.
+- [x] T14-02/03 und T14-06 bis T14-09, T16-04/05 und T41-01/02 einschließlich Bewertung geprüft.
+- [x] T32-01 bis T32-08 mit getrennten Familien, Widerruf und tatsächlicher Chat-Oberfläche geprüft.
+- [ ] T14-04 auf zwei physischen Geräten nachstellen. Zwei getrennte Browsersitzungen sind belegt.
+- [ ] Ältere Freigaben und Medienbestände gesondert bewerten. [Grenzen und Stand](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 14 · Feed, Support, Finanzen, Mitfahren und Versand
+
+- [x] T04-01 bis T04-05 einschließlich privater Medien, Änderungen und Löschung lokal geprüft.
+- [x] T20-01, T20-04 bis T20-08, T20-11, T20-13, T21-03/04 und T42-01/02 mit zwei Rechnungen, Konten, PDF und Zahlungsjournal geprüft.
+- [x] T39-01 bis T39-07 mit Rollen, Rechtewechsel, unterbrochener Bestätigung und Antworten zwischen Web und Flutter geprüft.
+- [x] T43-01 bis T43-06 mit erneuter Preiszustimmung, reservierten Plätzen, Lagergrenzen, Länderwechsel und Teillieferung geprüft.
+- [ ] Altmedien, echte Geräte, externe Dienste und konkurrierende Datenbankzugriffe gesondert nachweisen. [Prüfprotokoll](TEST_RESULTS.md)
+
+## 14.12.2026 · Runde 13 · Termine, Wettkampf, Sport-Matching, Mitfahrten und Bewerbungen
+
+- [x] Terminänderung, Absage, Anwesenheitsverlauf, Kalenderdatei und Abstimmung mit getrennten Sitzungen prüfen.
+- [x] Partner- und Stellensuche sowie Fahrtbuchungen mit berechtigtem und fremdem Konto vergleichen.
+- [x] Nominierung, Antwort, Gebühr und die vier Kombinationen von Meldefrist und Lizenz prüfen.
+- [ ] T25-08 mit Ersatz im Browser sowie T25-09 und T38-04 mit getrennten Datenbankschreibvorgängen abschließen.
+
+## 14.12.2026 · Runde 12 · Vereinskalender, Wettkampf, Recruiting und Mitfahrten
+
+- [x] Kalender aus Seitenleiste und Übersicht im selben Verein öffnen, Fristen und Termine unterscheiden, Kalenderposition bei Rückkehr erhalten.
+- [x] Aufgabe im Web verschieben, abschließen und löschen. Mit zweitem Konto in Flutter vor und nach dem Löschen prüfen.
+- [x] Kalenderdialoge mit Tastatur einschließlich 200 Prozent Browserzoom sowie Normaljahr, Schaltjahr, Mitternacht und Zeitumstellung prüfen.
+- [x] Zwei Aufstellungen getrennt speichern, wieder öffnen und Fremdzugriff verweigern.
+- [x] Zugriffe auf Mitfahrten nach Widerruf sowie Schreib- und Benachrichtigungsrechte bei Bewerbungen auf Serverebene prüfen.
+- [ ] Die offenen Mehrpersonenabläufe für Fahrten und Bewerbungen mit verbundenen Clients abschließen. Letzten Platz mit echter Konkurrenz auf MariaDB prüfen.
+
+## 14.12.2026 · Runde 11 · Fehlende Bestätigungen und Vereinsrechte
+
+- [x] T34-06 · Bestehende Aufgabe speichern, Mitgliedschaft zwischen Erstellen und Dateiversand beenden, Rechteverlust während einer Übertragung von zwei Dateien simulieren. Kein neuer Dateizugriff und keine Rückstände im Test.
+- [x] T46-01 · Nach dem erfolgreichen Speichern die Antwort abfangen, Liste erneut abrufen, Eintrag erneut senden und Anzahl prüfen. Bewusst identischen zweiten Kommentar als neue Aktion zulassen. Web und gerenderte Flutter-Ansicht mit lokalem Server vergleichen.
+- [ ] Neustart, parallele Sitzungen auf MariaDB, abgebrochene Prozesse und echte Mobilgeräte prüfen. [Testprotokoll](TEST_RESULTS.md)
+
+## 14.12.2026 · Runde 10 · Challenges und Auszeichnungen
+
+- [x] T13-01 bis T13-05 · Einladen, Beitreten, Fortschrittskorrekturen, private Diskussion, Ende und bestätigte Absage lokal geprüft.
+- [x] T13-06 · Privates Training, Auszeichnung in Web und Flutter, Ereigniswiederholung und Zugriff durch ein zweites Konto lokal geprüft.
+- [ ] Reale Endgeräte und parallele Schreibzugriffe auf einer isolierten MariaDB prüfen. [Testprotokoll](TEST_RESULTS.md)
+
+## 14.12.2026 · Runde 9 · Vereinsaufgaben in Web und App
+
+- [x] T24-01 bis T24-12 mit Formular, Sichtbarkeit, Konflikten, Checkliste, Kalender und getrennten Vereinsvorgängen im lokalen Web geprüft.
+- [x] T37-05 vom Web über eine Flutter-Testoberfläche am lokalen Server und zurück in den Webkalender geprüft.
+- [ ] Physische Geräte und konkurrierende Datenbankzugriffe auf MariaDB. [Testprotokoll](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 8 · Navigation und Vereinsaufgaben
+
+T03-01 und T24-01, 07, 08 und 09 lokal bestanden. T35-12 und T37-05 sind teilbelegt. Die Einzelabnahme umfasst 30 bestanden, 68 teilbelegt, 391 offen und 1 blockiert. [Testaufbau](TEST_RESULTS.md).
+
+## 14.12.2026 · Runde 7 · Web und Flutter
+
+- [x] Drei Webbreiten und zwei getrennte Sitzungen für Verwaltungszugriffe, Rechteentzug und Vereinswechsel geprüft.
+- [x] Gefilterte Ansicht im Web speichern, per Flutter umbenennen, wieder im Browser öffnen und nach einer weiteren Änderung aus der App löschen.
+- [x] Acht Trefferarten im Web und die Beleganzeige im Flutter-Widget geprüft.
+- [ ] Alle verbleibenden Menüwege, physische Geräte und externe Dienste gesondert abnehmen. [Stand](qa/AIRMIUS_WEB_ABNAHME.md).
+
+- [x] 14.12.2026 · T02-06, T02-10, T02-11, T03-02 und T03-03 lokal im Web nachgewiesen. Wechsel mit Flutter-Client und synthetischen Konten, Adressentwurf bei Ladefehler, Sportler- und Vereinsnavigation.
+- [ ] T02-03, T02-04 und T03-01 weiter prüfen. Ländervorgaben und Altbestand, Systemdesign und Kontraste, sämtliche Menüeinträge und Rückwege sowie Geräteabnahme bleiben offen.
+
+- [x] 14.12.2026 – T05-07, T13-01, T14-01, T14-05, T16-06, T41-04 und T41-05. Nachweis der Webschritte auf Desktop, Tablet und Smartphone mit lokalen Konten. Kurskauf simuliert.
+- [ ] 14.12.2026 – Sechzehn neu teilbelegte Abläufe gemäß [Webmatrix](qa/airmius-web-pruefmatrix.csv) vervollständigen. Physische Geräte, Medien, echter Zahlungsweg, Parallelbetrieb und externe Zustellung separat abnehmen.
+
+- [x] 14.12.2026 – T09-05. Uhrzeit im Entwurf und abgeschlossenen Training in zwei Zeitzonen und drei Webbreiten geprüft. Flutter-Umrechnung getestet. T20-14. Grund für einen gesperrten Teamaustritt im Dialog in drei Webbreiten geprüft.
+
+- [x] 14.12.2026 – Chat, private Challenge und Sportprofil jeweils mit derselben lokalen Datenbank in Web und Flutter-Client auf drei Browserbreiten geprüft. Abgleich der Vereinsrollen bei Aufnahme sowie der Rechnungen beim Teamaustritt über Web und API. [Testergebnisse](TEST_RESULTS.md).
+
+- [x] 14.12.2026 – Trinkeintrag mit erneuter Übermittlung und Tageswechsel, identische und abweichende Zahlungsbestätigung, mehrtägige Termine und Monatsgrenzen in der gemeinsamen Arbeitskopie geprüft. Android 36 mit synthetischem Sportlerkonto bis zur Rücknahme eines Trinkeintrags getestet.
+
+- [x] 14.12.2026 – Zweiter gemeinsamer Durchlauf über 19 Modulstände und zehn Gegenprüfungen. Lokaler Web-Flutter-Abgleich für Mahlzeiten und Wiederholungen, Menürechte, Vereinswechsel bei verweigertem Zugriff und zusammengeführte Regressionstests. Die Gesamtabnahme, physische Geräte und die Produktionsfreigabe sind offen.
+
+- [x] 14.12.2026 – Sechs zusätzliche Suchziele im Web und in Flutter verknüpft und mit API- und Widget-Tests geprüft. Vollständige Modulabnahme bleibt offen.
+
 - [x] 13.12.2026 – Gym Mode im Web und in Flutter mit Satzerfassung, Übungstausch, Pausentimer und Wiederaufnahme umgesetzt. Lokale Prüfungen siehe TEST_RESULTS.md.
 
 - [x] 13.12.2026 – Tutor-Studio mit separater Kurserstellung, Entwurfsassistent und berechtigungsgeprüfter Kurskopie im Web.
@@ -133,7 +459,7 @@ Arbeitsregel: Nach jeder weiteren Bearbeitung wird diese Datei aktualisiert, dam
 - [x] `GET /api/v1/billing/invoices`: Rechnungen fuer Nutzer/Verein listen.
 - [x] `GET /api/v1/dashboard/daily-flow`: mobile Startseite mit Feed, Events, Tasks, Notifications.
 - [x] `POST /api/v1/mobile/push-devices`: Push-Geraet registrieren.
-- [x] `POST /api/v1/mobile/sync`: Offline-Aktionen synchronisieren.
+- [x] `GET` und `POST /api/v1/mobile/sync` liefern den aktuellen Status. Änderungen gehen über die jeweiligen Fachendpunkte. Der Abgleich weist nicht unterstützte Sammelaktionen zurück.
 
 ## Testplan (8)
 
@@ -160,7 +486,7 @@ Arbeitsregel: Nach jeder weiteren Bearbeitung wird diese Datei aktualisiert, dam
 
 ### Bearbeitung 2026-07-17: Flutter Repository Tests API-Fehler/Offline/Token Refresh
 - [x] API-Fehler-Test ergaenzt: `AirmiusApiAuthRepository.currentUser()` reicht Status, Pfad und erste Validierungsmeldung weiter.
-- [x] Offline-Test ergaenzt: `/api/v1/mobile/sync` wird offline gequeued und spaeter sauber geflusht.
+- [x] Offline-Test mit echtem Fachendpunkt für die Lesemarkierung und mit Statusabgleich über `/api/v1/mobile/sync` ergänzt.
 - [x] Token-Refresh-Test ergaenzt: gespeicherter Token wird bei `restore()` gegen `/api/v1/me` aktualisiert.
 - [x] Auth-State verbessert: refreshed User wird beim Restore wieder im TokenStore persistiert.
 - [x] Verifiziert: `flutter test test/widget_test.dart` = 23 passed.

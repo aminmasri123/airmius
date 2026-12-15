@@ -58,8 +58,13 @@ final class CommunicationRecipientSegment
 
     public function visibleTo(Club $club, string $audienceType, ?int $teamId, User $user): bool
     {
-        return $this->recipientIds($club, $audienceType, $teamId)
-            ->contains((int) $user->id);
+        return $club->users()->whereKey($user->id)
+            ->where(fn ($query) => $query->whereNull('club_user.membership_status')
+                ->orWhere('club_user.membership_status', 'active'))
+            ->when($audienceType === self::TEAM, fn ($query) =>
+                $query->whereHas('teams', fn ($teams) => $teams
+                    ->where('teams.club_id', $club->id)->whereKey($teamId)))
+            ->exists();
     }
 
     private function normalizeAudienceType(string $audienceType): string
@@ -75,7 +80,7 @@ final class CommunicationRecipientSegment
         return $club->users()
             ->where(function ($query): void {
                 $query->whereNull('club_user.membership_status')
-                    ->orWhereNotIn('club_user.membership_status', ['former', 'paused', 'pending']);
+                    ->orWhere('club_user.membership_status', 'active');
             })
             ->pluck('users.id')
             ->unique()

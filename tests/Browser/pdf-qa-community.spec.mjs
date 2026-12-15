@@ -71,9 +71,178 @@ const test = base.extend({
     },
 })
 
+test('Login loads its own assets without prefetching unrelated modules', async ({ page, request }) => {
+    const health = await request.get('/up', { maxRedirects: 0 })
+    expect(health.headers()['x-airmius-browser-qa']).toBe('isolated-sqlite')
+    const origin = new URL(health.url()).origin
+    await page.route('**/*', route =>
+        new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+    const background = []
+    page.on('request', request => {
+        if (request.headers()['sec-purpose']?.includes('prefetch')) background.push(request.url())
+    })
+    const response = await page.goto('/login?locale=de')
+    const html = await response.text()
+    await expect(page.locator('#email')).toBeVisible()
+    await expect(page.locator('link[rel="prefetch"]')).toHaveCount(0)
+    expect(background).toEqual([])
+    expect(html).not.toContain('loadNext(JSON.parse(')
+})
+
+async function openAllGroups(page) {
+    const menu = page.locator('#app-navigation')
+    await expect(menu).toBeAttached()
+    if (!await menu.isVisible()) await page.locator('button[aria-controls="app-navigation"]').click()
+    await expect(menu).toBeInViewport()
+    await menu.locator('nav button[aria-expanded="false"]').evaluateAll(buttons => buttons.forEach(button => button.click()))
+    await expect(menu.locator('nav button[aria-expanded="false"]')).toHaveCount(0)
+    return menu.locator('nav a')
+}
+
+for (const account of ['sportler', 'verein', 'admin', 'trainer', 'sponsor', 'elternteil', 'kind', 'sicherheit']) {
+    test('T03-01 Jede sichtbare Seitenleistenaktion öffnet ihr Ziel und führt zurück für ' + account, async ({ signIn }) => {
+        test.setTimeout(360_000)
+        const staff = ['admin', 'sicherheit'].includes(account)
+        const fixture = staff && await seed('seed-pdf-qa-moderation', 'BROWSER_QA_MODERATION')
+        const page = account === 'admin'
+            ? await signIn(fixture.moderator_email, { recoveryCode: fixture.recovery_code })
+            : account === 'sicherheit'
+                ? await signIn(fixture.limited_email, { recoveryCode: fixture.limited_code })
+                : await signIn(account + '@airmius.test')
+        const errors = []
+        page.on('pageerror', e => errors.push(e.message))
+        const start = '/settings?locale=de&tab=design'
+        await page.goto(start)
+        const origin = page.url()
+        const entries = await (await openAllGroups(page)).evaluateAll(links =>
+            links.map(link => ({ href: link.href, name: link.innerText.trim().split('\n')[0], storage: link.parentElement.tagName === 'NAV' })))
+        expect(entries.length).toBeGreaterThan(5)
+        const destinations = entries.filter(entry => !entry.storage).map(entry => entry.href)
+        expect(new Set(destinations).size).toBe(destinations.length)
+        for (const [index, { href, name }] of entries.entries()) {
+            await test.step(name + ' ' + new URL(href).pathname, async () => {
+                const link = (await openAllGroups(page)).nth(index)
+                await expect(link).toHaveJSProperty('href', href)
+                const target = new URL(href)
+                await Promise.all([
+                    page.waitForURL(url => url.href !== origin && url.pathname === target.pathname &&
+                        [...target.searchParams].every(([key, value]) => url.searchParams.get(key) === value),
+                    { waitUntil: 'domcontentloaded', timeout: 15_000 }),
+                    link.click(),
+                ])
+                const main = page.locator('main').first()
+                await expect(main).toBeVisible()
+                await expect(main).toHaveText(/\S/)
+                await expect(main).not.toContainText(/Du hast dafür keine Berechtigung|Server Error|Page Not Found|creator\.title/i)
+                if (target.pathname === '/learning/my-courses') {
+                    await expect(main.getByRole('link', { name: 'Kurs-Creator werden', exact: true })).toBeVisible()
+                }
+                const width = page.viewportSize().width
+                if (['/vereine', '/marketplace', '/abos', '/blog', '/'].includes(target.pathname)) {
+                    if (target.pathname === '/') {
+                        await expect(page.locator('#nav button[aria-current="page"]')).toBeVisible()
+                    } else {
+                        if (width < 1024 && target.pathname === '/blog') {
+                            await page.locator('[aria-controls="guest-mobile-menu"]').click()
+                        } else if (width < 768 && target.pathname === '/marketplace') {
+                            await page.locator('[aria-controls="guest-mobile-subnav"]').click()
+                        } else if (width < 768 && target.pathname === '/abos') {
+                            await page.locator('[role="navigation"] button[aria-haspopup="dialog"]').first().click()
+                        }
+                        await expect(page.locator('a[aria-current="page"]:visible').first()).toHaveJSProperty('href', href)
+                    }
+                } else {
+                    if (width < 768) await expect(page.locator('#app-navigation')).toBeHidden()
+                    await openAllGroups(page)
+                    const current = page.locator('#app-navigation nav a[aria-current="page"]')
+                    await expect(current).toHaveCount(1)
+                    await expect(current).toHaveJSProperty('href', href)
+                    if (width < 768) await page.keyboard.press('Escape')
+                }
+                await page.goBack({ waitUntil: 'domcontentloaded' })
+                await expect(page).toHaveURL(origin)
+                await expect(page.locator('main').first()).toContainText('Einstellungen')
+                await openAllGroups(page)
+                await expect(page.locator('#app-navigation nav a[aria-current="page"]')).toHaveAttribute('href', /\/settings$/)
+                expect(errors).toEqual([])
+            })
+        }
+        console.log('T03-01', account, entries.length, 'Hin- und Rückwege')
+    })
+}
+
 const mutationResponse = (page, method, path) => page.waitForResponse(item =>
     item.request().method() === method && new URL(item.url()).pathname === path,
 { timeout: 30_000 })
+
+for (const [login, clubs, moderation] of [
+    ['admin', true, true],
+    ['sicherheit', false, true],
+    ['verein', false, false],
+]) {
+    test('T03-04 Administration reflects actual permissions for ' + login, async ({ signIn }) => {
+        const fixture = await seed('seed-pdf-qa-moderation', 'BROWSER_QA_MODERATION')
+        const page = login === 'admin'
+            ? await signIn(fixture.moderator_email, { recoveryCode: fixture.recovery_code })
+            : login === 'sicherheit'
+                ? await signIn(fixture.limited_email, { recoveryCode: fixture.limited_code })
+                : await signIn('verein@airmius.test')
+        await page.goto('/feed?locale=de')
+        const side = page.locator('#app-navigation')
+        await expect(side).toBeAttached()
+        if (page.viewportSize().width < 768) await page.locator('button[aria-controls="app-navigation"]').click()
+        for (const section of await side.locator('nav button[aria-expanded]').all()) {
+            if (await section.getAttribute('aria-expanded') === 'false') await section.click()
+        }
+        for (const [path, allowed] of [['/admin/clubs', clubs], ['/admin/moderation', moderation]]) {
+            const item = side.locator('nav a[href$="' + path + '"]')
+            if (allowed) await expect(item.first(), path).toBeVisible()
+            else await expect(item, path).toHaveCount(0)
+        }
+        if (moderation) {
+            await side.locator('nav a[href$="/admin/moderation"]').first().click()
+            await expect(page).toHaveURL(url => url.pathname === '/admin/moderation')
+            await expect(page.locator('main')).not.toContainText(/keine Berechtigung|Server Error/i)
+        }
+        for (const [path, allowed] of [['/admin/clubs', clubs], ['/admin/moderation', moderation]]) {
+            const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
+            expect(response.status(), login + ' ' + path).toBe(allowed ? 200 : 403)
+        }
+    })
+}
+
+test('T03-09 Revoking a role while moderation is open also removes its navigation', async ({ signIn }) => {
+    test.setTimeout(100000)
+    const fixture = await seed('seed-pdf-qa-moderation', 'BROWSER_QA_MODERATION')
+    const page = await signIn(fixture.moderator_email, { recoveryCode: fixture.recovery_code })
+    await page.goto('/admin/moderation?locale=de')
+    const user = await signIn(fixture.limited_email, { recoveryCode: fixture.limited_code })
+    const allowed = await user.goto('/admin/moderation?locale=de')
+    expect(allowed.status()).toBe(200)
+    const side = user.locator('#app-navigation')
+    const item = side.locator('nav a[href$="/admin/moderation"]')
+    const expand = async () => {
+        await expect(side).toBeAttached()
+        if (user.viewportSize().width < 768) await user.locator('button[aria-controls="app-navigation"]').click()
+        for (const section of await side.locator('nav button[aria-expanded]').all()) {
+            if (await section.getAttribute('aria-expanded') === 'false') await section.click()
+        }
+    }
+    await expand()
+    await expect(item.first()).toBeVisible()
+    const roles = await page.evaluate(async id => {
+        const result = await window.axios.patch('/admin/role-assignments/' + id, {
+            expected_roles: ['security_admin'], roles: ['player'],
+        })
+        return result.data.data.roles
+    }, fixture.limited_id)
+    expect(roles).toEqual(['player'])
+    expect((await user.reload()).status()).toBe(403)
+    await user.goto('/feed?locale=de')
+    await expand()
+    await expect(item).toHaveCount(0)
+    expect((await user.goto('/admin/moderation')).status()).toBe(403)
+})
 
 test('T48-02 Beitrag melden, Entfernung begründen und Einspruch des Autors entscheiden', async ({ signIn }, testInfo) => {
     test.setTimeout(150_000)

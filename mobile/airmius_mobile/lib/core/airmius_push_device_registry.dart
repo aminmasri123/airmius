@@ -114,6 +114,9 @@ class AirmiusPushDeviceRegistry {
   final String? appVersion;
   final String? buildNumber;
   final String Function() _deviceIdFactory;
+  // An old permission prompt or token retry may complete after logout.
+  int _revision = 0;
+  static const _disabled = AirmiusPushRegistrationResult(status: 'disabled');
 
   Future<bool> optInEnabled() async {
     return (await store.readString(optInStorageKey)) == 'true';
@@ -123,9 +126,14 @@ class AirmiusPushDeviceRegistry {
   /// granted. The authenticated session callback performs the API
   /// registration once a valid access token is available.
   Future<bool> enableIfPermissionGranted() async {
+    final revision = _revision;
     try {
       final token = await tokenProvider.currentToken();
-      if (token == null || token.token.trim().isEmpty) return false;
+      if (revision != _revision ||
+          token == null ||
+          token.token.trim().isEmpty) {
+        return false;
+      }
 
       await store.writeString(optInStorageKey, 'true');
       return true;
@@ -154,20 +162,25 @@ class AirmiusPushDeviceRegistry {
     required bool enabled,
     required AirmiusApiClient client,
   }) async {
+    final revision = ++_revision;
     await store.writeString(optInStorageKey, enabled ? 'true' : 'false');
+    if (revision != _revision) return _disabled;
     if (!enabled) {
       return unregister(client, clearOptIn: false);
     }
-    return registerOrRefresh(client, userInitiated: true);
+    final result = await registerOrRefresh(client, userInitiated: true);
+    if (revision == _revision && !result.isRegistered) {
+      await store.writeString(optInStorageKey, 'false');
+    }
+    return result;
   }
 
   Future<AirmiusPushRegistrationResult> registerIfOptedIn(
     AirmiusApiClient client,
   ) async {
+    final revision = _revision;
     final storedOptIn = await store.readString(optInStorageKey);
-    if (storedOptIn == 'false') {
-      return const AirmiusPushRegistrationResult(status: 'disabled');
-    }
+    if (revision != _revision || storedOptIn == 'false') return _disabled;
 
     // Older installations may already have granted the Android notification
     // permission but have no push preference stored yet. Reuse that consent
@@ -181,6 +194,7 @@ class AirmiusPushDeviceRegistry {
       }
     }
 
+    if (revision != _revision) return _disabled;
     return registerOrRefresh(client);
   }
 
@@ -190,6 +204,7 @@ class AirmiusPushDeviceRegistry {
     Duration initialDelay = const Duration(seconds: 2),
   }) async {
     var delay = initialDelay;
+    final revision = _revision;
     var result = await registerIfOptedIn(client);
     for (
       var attempt = 1;
@@ -197,6 +212,7 @@ class AirmiusPushDeviceRegistry {
       attempt += 1
     ) {
       await Future<void>.delayed(delay);
+      if (revision != _revision) return _disabled;
       result = await registerIfOptedIn(client);
       delay *= 2;
     }
@@ -207,9 +223,11 @@ class AirmiusPushDeviceRegistry {
     AirmiusApiClient client, {
     bool userInitiated = false,
   }) async {
+    final revision = _revision;
     final pushToken = userInitiated
         ? await tokenProvider.requestToken()
         : await tokenProvider.currentToken();
+    if (revision != _revision) return _disabled;
     final token = pushToken?.token.trim() ?? '';
     if (token.isEmpty) {
       return const AirmiusPushRegistrationResult(
@@ -219,6 +237,7 @@ class AirmiusPushDeviceRegistry {
     }
 
     final deviceId = await _deviceId();
+    if (revision != _revision) return _disabled;
     final platform = _platform();
     final provider = pushToken?.provider?.trim().isNotEmpty == true
         ? pushToken!.provider!.trim()
@@ -238,6 +257,7 @@ class AirmiusPushDeviceRegistry {
       'permissions': {'notifications': true},
     });
 
+    if (revision != _revision) return _disabled;
     final data = response['data'];
     final device = data is Map ? data['device'] : null;
     final status = data is Map ? data['status']?.toString() : null;
@@ -264,12 +284,15 @@ class AirmiusPushDeviceRegistry {
     AirmiusApiClient client, {
     bool clearOptIn = true,
   }) async {
+    final revision = ++_revision;
     if (clearOptIn) await store.writeString(optInStorageKey, 'false');
 
     final deviceId = await _storedDeviceId();
     if (deviceId == null) {
-      await store.writeString(registrationStorageKey, '');
-      return const AirmiusPushRegistrationResult(status: 'disabled');
+      if (revision == _revision) {
+        await store.writeString(registrationStorageKey, '');
+      }
+      return _disabled;
     }
 
     try {
@@ -278,8 +301,10 @@ class AirmiusPushDeviceRegistry {
       if (error.statusCode != 404) rethrow;
     }
 
-    await store.writeString(registrationStorageKey, '');
-    return const AirmiusPushRegistrationResult(status: 'disabled');
+    if (revision == _revision) {
+      await store.writeString(registrationStorageKey, '');
+    }
+    return _disabled;
   }
 
   Future<String> _deviceId() async {

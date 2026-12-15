@@ -126,6 +126,118 @@ class DatabaseBackupRestoreTest extends TestCase
         }
     }
 
+    public function test_encrypted_restore_includes_committed_wal_changes_and_keeps_source_separate(): void
+    {
+        $disk = Storage::fake('drill');
+        $source = $disk->path('source.sqlite');
+        $target = $disk->path('separate.sqlite');
+        $writer = new PDO('sqlite:'.$source);
+        $writer->exec('CREATE TABLE teams (id INTEGER PRIMARY KEY, title TEXT NOT NULL)');
+        $writer->exec("INSERT INTO teams VALUES (1, 'West')");
+        $this->assertSame('wal', $writer->query('PRAGMA journal_mode=WAL')->fetchColumn());
+        $writer->exec('PRAGMA wal_autocheckpoint=0');
+        $writer->exec("INSERT INTO teams VALUES (2, 'Nord')");
+        $writer->exec("UPDATE teams SET title = 'Süd' WHERE id = 1");
+        $this->assertFileExists($source.'-wal');
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => $source,
+            'airmius_backup.encryption_enabled' => true,
+        ]);
+        DB::purge('sqlite');
+
+        $this->artisan('airmius:backup-database', [
+            '--disk' => 'drill', '--path' => 'snapshot.sqlite',
+        ])->assertSuccessful();
+        $writer->exec("INSERT INTO teams VALUES (3, 'Später')");
+        $this->artisan('airmius:restore-database', [
+            'backup' => 'snapshot.sqlite.enc', '--disk' => 'drill', '--target' => $target,
+        ])->assertSuccessful();
+        $reader = new PDO('sqlite:'.$target);
+        $this->assertSame('ok', $reader->query('PRAGMA integrity_check')->fetchColumn());
+        $this->assertSame(['Süd', 'Nord'], $reader->query('SELECT title FROM teams ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame(3, (int) $writer->query('SELECT COUNT(*) FROM teams')->fetchColumn());
+        $writer = null;
+
+        $this->artisan('airmius:restore-database', [
+            'backup' => $disk->path('snapshot.sqlite.enc'), '--disk' => 'drill',
+            '--target' => $disk->path('absolute.sqlite'),
+        ])->assertSuccessful();
+        $this->assertSame(hash_file('sha256', $target), hash_file('sha256', $disk->path('absolute.sqlite')));
+        $this->artisan('airmius:restore-database', [
+            'backup' => 'snapshot.sqlite.enc', '--disk' => 'drill', '--target' => $source, '--force' => true,
+        ])->assertFailed();
+        $this->assertSame(3, (int) (new PDO('sqlite:'.$source))->query('SELECT COUNT(*) FROM teams')->fetchColumn());
+    }
+
+    public function test_failed_backup_writes_are_reported_for_the_data_and_the_manifest(): void
+    {
+        $disk = Storage::fake('drill');
+        $source = $disk->path('test.sqlite');
+        (new PDO('sqlite:'.$source))->exec('CREATE TABLE sample (id INTEGER PRIMARY KEY)');
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $source]);
+        DB::purge('sqlite');
+        foreach ([false, true] as $canWriteData) {
+            $storage = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+            $storage->shouldReceive('put')->once()->with('test.sqlite', \Mockery::type('resource'))->andReturn($canWriteData);
+            if ($canWriteData) {
+                $storage->shouldReceive('put')->once()->with('test.sqlite.json', \Mockery::type('string'))->andReturn(false);
+            }
+            Storage::set('unavailable', $storage);
+            $this->artisan('airmius:backup-database', [
+                '--disk' => 'unavailable', '--path' => 'test.sqlite',
+            ])->assertFailed();
+        }
+    }
+
+    public function test_a_verified_hash_alone_does_not_make_an_sql_dump_a_sqlite_database(): void
+    {
+        $disk = Storage::fake('drill');
+        $data = "SELECT 1;\n";
+        $disk->put('dump.sql', $data);
+        foreach (['mysql', 'sqlite'] as $driver) {
+            $disk->put('dump.sql.json', json_encode([
+                'schema' => 'airmius.database-backup.v3',
+                'database' => ['driver' => $driver],
+                'backup' => ['sha256' => hash('sha256', $data)],
+            ], JSON_THROW_ON_ERROR));
+            $this->artisan('airmius:restore-database', [
+                'backup' => 'dump.sql', '--disk' => 'drill', '--target' => $disk->path('target.sqlite'),
+            ])->assertFailed();
+            $disk->assertMissing('target.sqlite');
+        }
+    }
+
+    public function test_native_mariadb_uses_the_sql_dump_format_and_refuses_the_source_as_a_target(): void
+    {
+        $disk = Storage::fake('drill');
+        config([
+            'database.default' => 'mariadb',
+            'database.connections.mariadb' => ['driver' => 'mariadb', 'database' => 'qa_source'],
+            'airmius_backup.path' => 'snapshots',
+        ]);
+        $command = new class extends \App\Console\Commands\CreateDatabaseBackup
+        {
+            protected function dumpMysql(string $connection, string $target): string
+            {
+                file_put_contents($target, 'SELECT 1;');
+
+                return config("database.connections.{$connection}.database");
+            }
+        };
+        $this->app->make(\Illuminate\Contracts\Console\Kernel::class)->registerCommand($command);
+
+        $this->artisan('airmius:backup-database', ['--disk' => 'drill'])->assertSuccessful();
+        $objects = array_values(preg_grep('/\.sql$/', $disk->files('snapshots')));
+        $this->assertCount(1, $objects);
+        $manifest = json_decode($disk->get($objects[0].'.json'), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('mariadb', $manifest['database']['driver']);
+        $this->assertSame('qa_source', $manifest['database']['source']);
+        $this->artisan('airmius:restore-database', [
+            'backup' => $objects[0], '--disk' => 'drill', '--target-database' => 'qa_source', '--force' => true,
+        ])->expectsOutputToContain('Refusing to restore')->assertFailed();
+    }
+
     public function test_backup_pruning_removes_only_expired_database_backup_objects(): void
     {
         Storage::fake('local');
@@ -138,6 +250,36 @@ class DatabaseBackupRestoreTest extends TestCase
 
         Storage::disk('local')->assertMissing('backups/database/expired.sql');
         Storage::disk('local')->assertExists('backups/database/current.sql');
+    }
+
+    public function test_pruning_refuses_the_storage_root_and_an_invalid_retention_period(): void
+    {
+        $disk = Storage::fake('pruning');
+        $disk->put('unrelated.txt', 'keep');
+        touch($disk->path('unrelated.txt'), now()->subDays(31)->getTimestamp());
+        foreach (['/', '.', 'backups/..', '\\'] as $path) {
+            $this->artisan('airmius:prune-database-backups', [
+                '--disk' => 'pruning', '--path' => $path,
+            ])->assertFailed();
+            $disk->assertExists('unrelated.txt');
+        }
+        $this->artisan('airmius:prune-database-backups', [
+            '--disk' => 'pruning', '--days' => '0',
+        ])->assertFailed();
+    }
+
+    public function test_pruning_reports_failed_deletions_and_never_deletes_in_dry_run(): void
+    {
+        $path = 'backups/database/expired.sql.enc';
+        $disk = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+        $disk->shouldReceive('allFiles')->twice()->with('backups/database')->andReturn([$path]);
+        $disk->shouldReceive('lastModified')->twice()->with($path)->andReturn(now()->subDays(31)->getTimestamp());
+        $disk->shouldReceive('delete')->once()->with([$path])->andReturn(false);
+        Storage::set('unavailable', $disk);
+        $options = ['--disk' => 'unavailable', '--path' => 'backups/database', '--days' => 30];
+        $this->artisan('airmius:prune-database-backups', $options + ['--dry-run' => true])
+            ->expectsOutput($path)->assertSuccessful();
+        $this->artisan('airmius:prune-database-backups', $options)->assertFailed();
     }
 
     public function test_restore_requires_explicit_absolute_target(): void

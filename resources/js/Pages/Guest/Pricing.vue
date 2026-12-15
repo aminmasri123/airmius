@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import Nav from '@/Components/Guest/Nav.vue'
@@ -198,6 +198,14 @@ const newRequestId = () => {
 }
 
 const checkoutNeedsClub = computed(() => checkoutModal.value.plan?.target_actor === 'verein')
+const selectableClubs = plan => props.checkoutClubs.filter(club => !plan?.active_club_ids?.includes(club.id))
+const yearlyAvailable = plan => plan?.slug !== 'verein-komplett' && Number(plan?.yearly_price_cents) > 0
+watch(() => [checkoutModal.value.interval, checkoutModal.value.clubId, checkoutModal.value.provider, couponCode.value], () => {
+    if (!checkoutModal.value.open || checkoutModal.value.processing) return
+    checkoutModal.value.accepted = false
+    checkoutModal.value.requestId = newRequestId()
+    checkoutModal.value.error = ''
+})
 const checkoutCanSubmit = computed(() => checkoutModal.value.accepted
     && !checkoutModal.value.processing
     && (!checkoutNeedsClub.value || Boolean(checkoutModal.value.clubId)))
@@ -212,15 +220,19 @@ const requestCheckout = (plan, provider) => {
         return
     }
 
+    const requestedClub = new URL(page.url, 'http://localhost').searchParams.get('club_id')
+    const clubs = selectableClubs(plan)
+    couponCode.value = ''
     checkoutModal.value = {
         open: true,
         plan,
         provider,
+        interval: 'monthly',
         accepted: false,
         processing: false,
         error: '',
         clubId: plan.target_actor === 'verein'
-            ? (props.checkoutClubs.find(club => String(club.id) === new URL(page.url, 'http://localhost').searchParams.get('club_id'))?.id || props.checkoutClubs[0]?.id || '')
+            ? (clubs.find(club => String(club.id) === requestedClub)?.id || (!requestedClub && clubs.length === 1 ? clubs[0].id : ''))
             : '',
         requestId: newRequestId(),
     }
@@ -299,7 +311,7 @@ const refreshCsrfToken = async () => {
 
 const createCheckout = (plan, token) => axios.post(route('subscription-checkout.store', plan.id), {
         provider: checkoutModal.value.provider,
-        billing_interval: 'monthly',
+        billing_interval: checkoutModal.value.interval,
         coupon_code: couponCode.value,
         accepted_terms: checkoutModal.value.accepted,
         club_id: checkoutModal.value.clubId || null,
@@ -416,7 +428,7 @@ const startCheckout = async () => {
                                 <strong>{{ plan.slug === 'enterprise-verband' ? tx('individuell') : formatPrice(plan.monthly_price_cents, plan.currency) }}</strong>
                                 <span v-if="plan.slug !== 'enterprise-verband'">{{ tx(priceCaption(plan)) }}</span>
                             </div>
-                            <p v-if="plan.yearly_price_cents" class="plan-price-note">{{ formatPrice(plan.yearly_price_cents, plan.currency) }} {{ tx('pro Jahr') }}</p>
+                            <p v-if="yearlyAvailable(plan)" class="plan-price-note">{{ formatPrice(plan.yearly_price_cents, plan.currency) }} {{ tx('pro Jahr') }}</p>
                             <p v-if="plan.localized_price" class="plan-price-note">{{ tx('Lokaler Preis für {country}', { country: plan.pricing_country }) }}</p>
 
                             <dl class="plan-limits">
@@ -502,7 +514,12 @@ const startCheckout = async () => {
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <span class="text-secondary">{{ tx('Preis') }}</span>
-                            <span class="font-semibold text-primary">{{ formatPrice(checkoutModal.plan.monthly_price_cents, checkoutModal.plan.currency) }} {{ tx('pro Monat') }}</span>
+                            <select v-if="yearlyAvailable(checkoutModal.plan)" v-model="checkoutModal.interval"
+                                :aria-label="tx('Preis')" :disabled="checkoutModal.processing" class="min-w-0 rounded-lg border-border bg-card text-sm font-semibold text-primary">
+                                <option value="monthly">{{ formatPrice(checkoutModal.plan.monthly_price_cents, checkoutModal.plan.currency) }} {{ tx('pro Monat') }}</option>
+                                <option value="yearly">{{ formatPrice(checkoutModal.plan.yearly_price_cents, checkoutModal.plan.currency) }} {{ tx('pro Jahr') }}</option>
+                            </select>
+                            <span v-else class="font-semibold text-primary">{{ formatPrice(checkoutModal.plan.monthly_price_cents, checkoutModal.plan.currency) }} {{ tx('pro Monat') }}</span>
                         </div>
                         <fieldset :disabled="checkoutModal.processing">
                             <legend class="text-secondary">{{ tx('Zahlungsart') }}</legend>
@@ -521,7 +538,7 @@ const startCheckout = async () => {
                                 :aria-label="checkoutText('club')"
                             >
                                 <option value="">{{ checkoutText('choose_club') }}</option>
-                                <option v-for="club in checkoutClubs" :key="club.id" :value="club.id">{{ club.name }}</option>
+                                <option v-for="club in selectableClubs(checkoutModal.plan)" :key="club.id" :value="club.id">{{ club.name }}</option>
                             </select>
                             <span v-if="!checkoutClubs.length" class="text-xs leading-5 text-readable-amber">{{ checkoutText('no_club') }}</span>
                         </label>

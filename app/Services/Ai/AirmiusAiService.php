@@ -9,6 +9,7 @@ use App\Services\Training\TrainingInstructionService;
 use App\Support\Roles;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -682,7 +683,8 @@ PROMPT;
             'channel' => $context['channel'] ?? 'app',
             'instructions' => $context['instructions'] ?? '',
             'source_context' => $this->normalizeDraftSources($context['source_context'] ?? []),
-            'gateway' => $gatewayContext,
+            // Internal account and membership IDs belong in the usage record only.
+            'gateway' => Arr::except($gatewayContext, ['tenant_scope']),
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         return <<<PROMPT

@@ -17,14 +17,18 @@ class _MediaState extends State<AdminMediaScreen> {
   Future<AirmiusJson>? _future;
   final Map<String, TextEditingController> _sources = {};
   final List<TextEditingController> _slides = [];
+  final Map<String, String> _slideUrls = {};
   final Map<String, PlatformFile> _uploads = {};
   bool _busy = false;
+  bool _serverAllowsChanges = false;
   String? _error;
   String t(String key) => AirmiusScope.of(context).t(key);
 
   bool get _canManage {
     final user = AirmiusServicesScope.of(context).authState.user;
-    return user?.can('blog.manage') == true || user?.can('system.manage') == true;
+    return _serverAllowsChanges &&
+        (user?.can('blog.manage') == true ||
+            user?.can('system.manage') == true);
   }
 
   AirmiusApiClient get _client {
@@ -44,6 +48,7 @@ class _MediaState extends State<AdminMediaScreen> {
     }
     _sources.clear();
     _slides.clear();
+    _slideUrls.clear();
   }
 
   @override
@@ -58,13 +63,20 @@ class _MediaState extends State<AdminMediaScreen> {
     );
     if (!mounted) return data;
     _disposeFields();
+    _serverAllowsChanges = data['canManage'] == true;
     for (final item in (data['visuals'] as List? ?? []).whereType<Map>()) {
       _sources['${item['key']}'] = TextEditingController(
         text: '${item['source'] ?? ''}',
       );
     }
     for (final item in (data['loginSlider'] as List? ?? []).whereType<Map>()) {
-      _slides.add(TextEditingController(text: '${item['source'] ?? ''}'));
+      final source = '${item['source'] ?? ''}';
+      _slides.add(TextEditingController(text: source));
+      if (source.isNotEmpty &&
+          item['url'] is String &&
+          item['url'].isNotEmpty) {
+        _slideUrls[source] = item['url'] as String;
+      }
     }
     return data;
   }
@@ -88,6 +100,7 @@ class _MediaState extends State<AdminMediaScreen> {
   }
 
   Future<void> _save() async {
+    if (_busy || !_canManage) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -106,6 +119,7 @@ class _MediaState extends State<AdminMediaScreen> {
         fragment: '',
       );
       final request = http.MultipartRequest('POST', uri)
+        ..followRedirects = false
         ..headers.addAll({
           'Accept': 'application/json',
           'X-Airmius-Locale': api.locale,
@@ -114,6 +128,7 @@ class _MediaState extends State<AdminMediaScreen> {
       for (final entry in _sources.entries) {
         request.fields['sources[${entry.key}]'] = entry.value.text.trim();
       }
+      if (_slides.isEmpty) request.fields['login_slider_sources[0]'] = '';
       for (var index = 0; index < _slides.length; index++) {
         request.fields['login_slider_sources[$index]'] = _slides[index].text
             .trim();
@@ -146,7 +161,9 @@ class _MediaState extends State<AdminMediaScreen> {
       }
       if (mounted) {
         _uploads.clear();
-        setState(() => _future = _load());
+        setState(() {
+          _future = _load();
+        });
       }
     } catch (error) {
       if (mounted) {
@@ -198,6 +215,26 @@ class _MediaState extends State<AdminMediaScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   children: [
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _slides[index],
+                      builder: (context, value, _) {
+                        final url = _slideUrls[value.text.trim()];
+                        if (url == null) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: Image.network(
+                            url,
+                            width: 64,
+                            height: 48,
+                            fit: BoxFit.contain,
+                            semanticLabel:
+                                '${t('adminNative.loginSlides')} ${index + 1}',
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.broken_image_outlined),
+                          ),
+                        );
+                      },
+                    ),
                     Expanded(
                       child: TextField(
                         controller: _slides[index],

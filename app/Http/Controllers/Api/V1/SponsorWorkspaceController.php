@@ -24,7 +24,7 @@ class SponsorWorkspaceController extends Controller
         abort_unless($this->workspace->canOpen($request->user()), 403);
 
         return response()->json([
-            'data' => $this->workspace->payload($request->user(), $request->integer('sponsor_id') ?: null),
+            'data' => $this->workspace->payload($request->user(), $request->integer('sponsor_id') ?: null, $request->integer('partnership_id') ?: null),
         ]);
     }
 
@@ -97,6 +97,7 @@ class SponsorWorkspaceController extends Controller
             'package_code' => $record->package_code,
             'rights_package' => $record->rights_package ?? [],
             'individual_offer_terms' => $record->individual_offer_terms,
+            'response_note' => $record->response_note,
             'renewal_deadline' => $record->renewal_deadline?->toDateString(),
             'budget_cents' => $record->budget_cents,
         ]]);

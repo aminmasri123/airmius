@@ -1,17 +1,19 @@
 # Datenbank-Backup und Wiederherstellung
 
-Stand: 15.10.2026
+Stand 15.12.2026
 
 ## Produktionsstandard
 
-Airmius unterstützt konsistente SQLite- und MySQL-Backups. In Produktion muss `BACKUP_DISK` auf einen externen, privaten Objektspeicher wie Cloudflare R2 oder S3 zeigen. Der Scheduler erstellt täglich um 02:30 Uhr ein Backup. MySQL wird mit `mysqldump --single-transaction` einschließlich Routinen, Triggern und Events gesichert.
+Airmius unterstützt SQLite sowie die Laravel-Treiber `mysql` und `mariadb`. In Produktion muss `BACKUP_DISK` auf einen externen, privaten Objektspeicher wie Cloudflare R2 oder S3 zeigen. Der Scheduler plant täglich um 02:30 Uhr UTC die Sicherung ein. MySQL und MariaDB werden mit `mysqldump --single-transaction` einschließlich Routinen, Triggern und Events gesichert.
 
-Jedes Backup besitzt ein JSON-Manifest (`airmius.database-backup.v2`) mit SHA-256-Prüfsumme, Größe, Datenbanktreiber, Umgebung und einer konfigurierten Aufbewahrungsdauer. **Der Wert `BACKUP_RETENTION_DAYS` ist derzeit nur Manifest-Metadatum; der Backup-Befehl und der Scheduler löschen damit keine alten Kopien.** Datenbankpasswörter werden nur über eine temporäre Datei mit Modus `0600` an die MySQL-Werkzeuge übergeben und erscheinen nicht in der Prozessliste.
+Jedes Backup besitzt ein JSON-Manifest (`airmius.database-backup.v3`, Wiederherstellung weiterhin auch mit v2) mit SHA-256-Prüfsumme, Größe, Datenbanktreiber, Umgebung und einer konfigurierten Aufbewahrungsdauer. Um 03:00 Uhr UTC ist `airmius:prune-database-backups` eingeplant. Unterhalb von `BACKUP_PATH` erfasst der Befehl alle Objekte, deren letzte Änderung mehr als `BACKUP_RETENTION_DAYS` Tage zurückliegt. Deshalb einen eigenen Ordner nur für Datenbanksicherungen verwenden. Das Löschprotokoll und andere Dateien müssen außerhalb dieses Ordners liegen. Fehlgeschlagene Löschungen meldet der Befehl als Fehler. Datenbankpasswörter werden nur über eine temporäre Datei mit Modus `0600` an die MySQL-Werkzeuge übergeben und erscheinen nicht in der Prozessliste.
 
-Erforderliche Produktionswerte:
+In Produktion sind `r2_backup` und die Verschlüsselung voreingestellt. `BACKUP_ENCRYPTION_KEY` muss aus 32 zufälligen Bytes bestehen, die als Base64 kodiert sind. Für Wiederherstellungen die jeweils verwendeten Schlüssel getrennt vom Speicher aufbewahren. Beispielwerte für die Produktion
 
 ```dotenv
-BACKUP_DISK=r2
+BACKUP_DISK=r2_backup
+BACKUP_ENCRYPTION_ENABLED=true
+BACKUP_ENCRYPTION_KEY=<separater-Base64-Schluessel>
 BACKUP_PATH=backups/database
 BACKUP_RETENTION_DAYS=30
 BACKUP_PROCESS_TIMEOUT=900
@@ -42,18 +44,20 @@ php artisan airmius:backup-database
 Für einen manuellen Pfad:
 
 ```bash
-php artisan airmius:backup-database --disk=r2 --path=backups/database/manual.sql
+php artisan airmius:backup-database --disk=r2_backup --path=backups/database/manual.sql
 ```
 
-Ein erfolgreicher Exit-Code allein genügt nicht. Monitoring muss zusätzlich Existenz, Größe und Alter des letzten Manifests sowie die tatsächliche Löschung abgelaufener Backup-Dateien **und ihrer Versionen** kontrollieren. Der Befehl selbst erzwingt diese Löschung bislang nicht.
+Ein erfolgreicher Exit-Code allein genügt nicht. Monitoring muss zusätzlich Existenz, Größe und Alter des letzten Manifests sowie die tatsächliche Löschung abgelaufener Backup-Dateien **und ihrer Versionen** kontrollieren. Mit `php artisan airmius:prune-database-backups --dry-run` die Auswahl ohne Löschung prüfen. Eine erfolgreiche Bereinigung aktueller Objekte belegt keine Löschung älterer Versionen im Bucket.
 
-## MySQL-Restore-Drill
+## Wiederherstellung mit MySQL oder MariaDB
+
+Den tatsächlichen Objektnamen einschließlich `.enc` bei verschlüsselten Sicherungen und die konfigurierte Verbindung verwenden. Das Beispiel nimmt eine Verbindung namens `mysql` an.
 
 Ein Restore darf niemals direkt in die aktuell konfigurierte Anwendungsdatenbank erfolgen. Zuerst eine leere, getrennte Datenbank anlegen und dann:
 
 ```bash
-php artisan airmius:restore-database backups/database/airmius-mysql-TIMESTAMP.sql \
-  --disk=r2 \
+php artisan airmius:restore-database backups/database/airmius-mysql-TIMESTAMP.sql.enc \
+  --disk=r2_backup \
   --connection=mysql \
   --target-database=airmius_restore_drill \
   --force
@@ -81,4 +85,8 @@ php artisan airmius:restore-database backups/database/test.sqlite \
   --force
 ```
 
-Auch hierbei wird die Manifest-Prüfsumme vor Abschluss kontrolliert.
+Für SQLite nutzt die Sicherung `VACUUM INTO` ab SQLite 3.27. Damit werden auch bestätigte Änderungen aus dem Write-Ahead-Log übernommen. Die Wiederherstellung prüft die Manifest-Prüfsumme und die SQLite-Struktur mit `PRAGMA quick_check`. Selbst mit `--force` darf die konfigurierte Quelldatei nicht das Ziel sein. Nach jeder Wiederherstellung die erwarteten Nutzdaten prüfen.
+
+## Lokale Probe vom 15.12.2026
+
+Auf isolierter MariaDB 10.11.14 wurden mit beiden Laravel-Treibern verschlüsselte Sicherungen in getrennte leere Zielschemata zurückgespielt. 518 Migrationen und ein definierter Testwert wurden verglichen. SQLite wurde zusätzlich mit noch nicht in die Hauptdatei geschriebenen, bestätigten Änderungen geprüft. Die Befunde gelten für lokale Testdaten. Ein eigenständiger MySQL-Server, Hostinger, produktive Laufzeiten, externe Schlüssel und tatsächliche Löschfristen im Objektspeicher stehen als eigene Nachweise aus.

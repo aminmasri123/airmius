@@ -56,9 +56,13 @@ class _GuestClubDirectoryScreenState extends State<GuestClubDirectoryScreen> {
         .toList();
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
-  void _applyFilters() => setState(() => _future = _load());
+  void _applyFilters() => setState(() {
+    _future = _load();
+  });
 
   @override
   Widget build(BuildContext context) {

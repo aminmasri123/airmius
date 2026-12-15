@@ -1,18 +1,20 @@
-﻿<script setup>
+<script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
+import SavedViewRename from '@/Components/SavedViewRename.vue'
 import AppSearchResults from '@/Components/Auth/Layouts/AppSearchResults.vue'
 
 const props = defineProps({
     open: { type: Boolean, default: false },
+    actorHeaders: { type: Object, default: () => ({}) },
     searchTerm: { type: String, default: '' },
     searchLoading: { type: Boolean, default: false },
     searchResults: { type: Array, default: () => [] },
     searchError: { type: String, default: '' },
 })
 
-const emit = defineEmits(['update:searchTerm', 'close', 'request-join', 'retry'])
+const emit = defineEmits(['update:searchTerm', 'close', 'request-join', 'retry', 'session-changed'])
 const { t } = useI18n()
 const dialog = ref(null)
 const input = ref(null)
@@ -21,10 +23,15 @@ const selectedType = ref('all')
 const savedViews = ref([])
 const savedViewsLoading = ref(false)
 const savedViewsError = ref('')
+const loadFailed = ref(false)
 const saveFormOpen = ref(false)
 const saveName = ref('')
 const savingView = ref(false)
+const deletingView = ref(false)
+const viewsBusy = computed(() => savedViewsLoading.value || savingView.value || deletingView.value)
+let loadSequence = 0
 let previousFocus = null
+const controller = new AbortController()
 
 const searchTypes = ['all', 'user', 'club', 'team', 'event', 'course', 'product', 'file', 'invoice', 'module']
 const visibleResults = computed(() => selectedType.value === 'all'
@@ -54,21 +61,23 @@ const openActive = () => {
     const result = visibleResults.value[activeIndex.value]
     if (!result?.url) return
     emit('close')
-    router.visit(result.url)
+    if (result.type === 'file') window.open(result.url, '_blank', 'noopener,noreferrer')
+    else router.visit(result.url)
 }
 
 const handleKeydown = (event) => {
+    if (event.isComposing) return
     if (event.key === 'Escape') {
         event.preventDefault()
         emit('close')
         return
     }
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'ArrowDown' && event.target === input.value) {
         event.preventDefault()
         moveActive(1)
         return
     }
-    if (event.key === 'ArrowUp') {
+    if (event.key === 'ArrowUp' && event.target === input.value) {
         event.preventDefault()
         moveActive(-1)
         return
@@ -103,25 +112,39 @@ watch(() => props.open, (open) => {
         previousFocus.focus()
         previousFocus = null
     }
-})
+}, { immediate: true })
 
 watch(visibleResults, (results) => {
     activeIndex.value = results.length ? 0 : -1
 })
 
-const loadSavedViews = async () => {
+async function loadSavedViews() {
+    if (savingView.value || deletingView.value) return
+    const sequence = ++loadSequence
+    savedViews.value = []
+    loadFailed.value = false
     savedViewsLoading.value = true
     savedViewsError.value = ''
     try {
         const response = await window.axios.get(route('auth.saved-views.index'), {
             params: { workspace: 'global_search' },
+            headers: props.actorHeaders,
+            signal: controller.signal,
         })
-        savedViews.value = response.data.data || []
-    } catch {
-        savedViewsError.value = t('search.saved_views_error')
+        if (sequence === loadSequence) savedViews.value = response.data.data || []
+    } catch (error) {
+        if (sequence === loadSequence) {
+            if (error.response?.data?.code === 'search_actor_changed') return emit('session-changed')
+            loadFailed.value = true
+            savedViewsError.value = t('search.saved_views_error')
+        }
     } finally {
-        savedViewsLoading.value = false
+        if (sequence === loadSequence) savedViewsLoading.value = false
     }
+}
+
+const replaceSavedView = (updated) => {
+    savedViews.value = savedViews.value.map(view => view.id === updated.id ? updated : view)
 }
 
 const applySavedView = (view) => {
@@ -132,7 +155,7 @@ const applySavedView = (view) => {
 
 const storeSavedView = async () => {
     const name = saveName.value.trim()
-    if (!name || savingView.value) return
+    if (!name || viewsBusy.value || loadFailed.value) return
     savingView.value = true
     savedViewsError.value = ''
     try {
@@ -144,11 +167,12 @@ const storeSavedView = async () => {
                 types: selectedType.value === 'all' ? [] : [selectedType.value],
             },
             is_favorite: true,
-        })
+        }, { headers: props.actorHeaders })
         savedViews.value = [response.data.data, ...savedViews.value]
         saveName.value = ''
         saveFormOpen.value = false
     } catch (error) {
+        if (error.response?.data?.code === 'search_actor_changed') return emit('session-changed')
         savedViewsError.value = error?.response?.data?.message || t('search.saved_views_error')
     } finally {
         savingView.value = false
@@ -156,16 +180,22 @@ const storeSavedView = async () => {
 }
 
 const removeSavedView = async (view) => {
+    if (viewsBusy.value) return
+    deletingView.value = true
     savedViewsError.value = ''
     try {
         await window.axios.delete(route('auth.saved-views.destroy', view.id))
         savedViews.value = savedViews.value.filter((candidate) => candidate.id !== view.id)
     } catch {
         savedViewsError.value = t('search.saved_views_error')
+    } finally {
+        deletingView.value = false
     }
 }
 
 onBeforeUnmount(() => {
+    loadSequence++
+    controller.abort()
     if (previousFocus instanceof HTMLElement) previousFocus.focus()
 })
 </script>
@@ -180,10 +210,10 @@ onBeforeUnmount(() => {
             aria-labelledby="airmius-command-title"
             @mousedown.self="emit('close')"
         >
-            <div ref="dialog" class="mx-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-hidden rounded-3xl border border-border bg-card shadow-2xl sm:max-h-[min(46rem,calc(100dvh-4rem))]" @keydown="handleKeydown">
+            <div ref="dialog" class="mx-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl sm:max-h-[min(46rem,calc(100dvh-4rem))]" @keydown="handleKeydown">
                 <div class="border-b border-border bg-gradient-to-r from-air-blue/10 via-card to-emerald-400/10 p-4 sm:p-5">
                     <div class="mb-3 flex items-start justify-between gap-4">
-                        <div>
+                        <div class="min-w-0 break-words">
                             <h2 id="airmius-command-title" class="text-base font-black text-primary sm:text-lg">{{ t('search.command_title') }}</h2>
                             <p class="mt-0.5 text-xs text-secondary">{{ t('search.command_hint') }}</p>
                         </div>
@@ -232,21 +262,22 @@ onBeforeUnmount(() => {
 
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         <span class="text-xs font-bold text-secondary">{{ t('search.saved_views') }}</span>
-                        <span v-if="savedViewsLoading" class="text-xs text-secondary">{{ t('search.loading') }}</span>
+                        <span v-if="savedViewsLoading" role="status" class="text-xs text-secondary">{{ t('search.loading') }}</span>
                         <div
                             v-for="view in savedViews"
                             :key="view.id"
-                            class="group inline-flex items-center gap-1 rounded-lg border border-border bg-inputBg px-2 py-1 text-xs font-semibold text-primary"
+                            class="group inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-inputBg px-2 py-1 text-xs font-semibold text-primary"
                         >
-                            <button type="button" class="inline-flex items-center gap-1" @click="applySavedView(view)">
+                            <button type="button" class="inline-flex min-w-0 items-center gap-1" @click="applySavedView(view)">
                                 <i class="las la-star text-readable-amber" aria-hidden="true"></i>
-                                <span>{{ view.name }}</span>
+                                <span class="min-w-0 [overflow-wrap:anywhere]">{{ view.name }}</span>
                             </button>
+                            <SavedViewRename :view="view" :disabled="viewsBusy" @renamed="replaceSavedView" />
                             <button
                                 type="button"
-                                class="ms-1 text-secondary hover:text-readable-red"
+                                class="inline-flex min-h-9 min-w-9 items-center justify-center text-lg text-secondary hover:text-readable-red"
                                 :aria-label="t('search.delete_saved_view', { name: view.name })"
-                                @click="removeSavedView(view)"
+                                :disabled="viewsBusy" @click="removeSavedView(view)"
                             >×</button>
                         </div>
                         <button type="button" class="rounded-lg border border-dashed border-air-blue px-2 py-1 text-xs font-bold text-readable-accent" @click="saveFormOpen = !saveFormOpen">
@@ -255,10 +286,13 @@ onBeforeUnmount(() => {
                     </div>
 
                     <form v-if="saveFormOpen" class="mt-3 flex gap-2" @submit.prevent="storeSavedView">
-                        <input v-model="saveName" class="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-inputBg px-3 text-sm text-primary" maxlength="80" :placeholder="t('search.saved_view_name')">
-                        <button type="submit" class="rounded-lg bg-air-blue px-3 text-sm font-bold text-on-accent disabled:opacity-50" :disabled="!saveName.trim() || savingView">{{ t('search.save') }}</button>
+                        <input v-model="saveName" class="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-inputBg px-3 text-sm text-primary" maxlength="80" :aria-label="t('search.saved_view_name')" :placeholder="t('search.saved_view_name')">
+                        <button type="submit" class="rounded-lg bg-air-blue px-3 text-sm font-bold text-on-accent disabled:opacity-50" :disabled="!saveName.trim() || viewsBusy || loadFailed">{{ t('search.save') }}</button>
                     </form>
-                    <p v-if="savedViewsError" class="mt-2 text-xs text-readable-red" role="alert">{{ savedViewsError }}</p>
+                    <p v-if="savedViewsError" class="mt-2 text-xs text-readable-red" role="alert">
+                        {{ savedViewsError }}
+                        <button v-if="loadFailed" type="button" class="font-bold underline" @click="loadSavedViews">{{ t('search.retry') }}</button>
+                    </p>
                 </div>
 
                 <div id="airmius-command-results">

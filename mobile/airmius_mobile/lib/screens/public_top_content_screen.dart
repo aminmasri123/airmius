@@ -70,7 +70,11 @@ class _PublicTopContentScreenState extends State<PublicTopContentScreen> {
     return _PublicTopBundle(items: items);
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

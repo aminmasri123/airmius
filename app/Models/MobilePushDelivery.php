@@ -6,7 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class MobilePushDelivery extends Model
 {
+    protected $hidden = ['personal_access_token_id'];
+
     protected $fillable = [
+        'personal_access_token_id',
         'notification_id',
         'mobile_device_token_id',
         'user_id',

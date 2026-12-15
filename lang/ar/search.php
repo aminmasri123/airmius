@@ -43,6 +43,12 @@ return [
         'users' => 'المستخدمون والأعضاء',
         'roles' => 'الأدوار والصلاحيات',
         'commerce' => 'التجارة والمدفوعات',
+        'rides' => 'مشاركة الرحلات',
+        'family_calendar' => 'تقويم العائلة',
+        'notifications' => 'الإشعارات',
+        'exercises' => 'مكتبة التمارين',
+        'availability' => 'أوقات التفرغ للتدريب',
+        'subscriptions' => 'الاشتراكات والأسعار',
     ],
     'subtitles' => [
         'private_profile' => 'ملف شخصي خاص',

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Club;
 use App\Models\ExternalProviderUsageEvent;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -86,6 +88,8 @@ class AiCommunicationDraftApiTest extends TestCase
 
             return $request->url() === 'https://api.openai.com/v1/responses'
                 && data_get($payload, 'model') === 'gpt-test'
+                && ! str_contains(data_get($payload, 'input.0.content.0.text'), 'tenant_scope')
+                && ! str_contains(data_get($payload, 'input.0.content.0.text'), 'allowed_club_ids')
                 && str_contains(data_get($payload, 'input.0.content.0.text'), 'ausschließlich einen bearbeitbaren Entwurf')
                 && str_contains(data_get($payload, 'input.0.content.0.text'), 'darf keine Nachricht senden');
         });
@@ -98,6 +102,31 @@ class AiCommunicationDraftApiTest extends TestCase
             'status' => 'ok',
         ]);
         $this->assertSame(1, ExternalProviderUsageEvent::query()->count());
+    }
+
+    public function test_club_draft_requires_editor_rights_for_the_exact_target_before_contacting_a_provider(): void
+    {
+        Http::preventStrayRequests();
+        $owner = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        $member = User::factory()->create();
+        $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
+        $foreign = Club::factory()->create(['owner_id' => User::factory()]);
+        $path = '/api/v1/ai/communication-drafts';
+        $data = [
+            'type' => 'message', 'audience' => 'Team', 'purpose' => 'Helfertreffen',
+            'source_context' => [['excerpt' => 'Freitag 18 Uhr']],
+        ];
+        Sanctum::actingAs($member);
+        $this->postJson($path, $data + ['club_id' => $club->id])->assertForbidden();
+        $this->postJson($path, $data + ['club_id' => $club->id, 'team_id' => $team->id])->assertForbidden();
+        Sanctum::actingAs($owner);
+        $this->postJson($path, $data + ['team_id' => $team->id])->assertJsonValidationErrors(['club_id']);
+        $this->postJson($path, $data + ['club_id' => $foreign->id, 'team_id' => $team->id])->assertNotFound();
+        $this->postJson($path, $data + ['club_id' => $foreign->id])->assertForbidden();
+        $this->assertDatabaseCount('club_announcements', 0);
+        Http::assertNothingSent();
     }
 
     public function test_communication_draft_requires_source_context(): void

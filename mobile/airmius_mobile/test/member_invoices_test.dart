@@ -20,6 +20,7 @@ final _invoice = <String, dynamic>{
   'amount_cents': 3600,
   'currency': 'EUR',
   'received_amount': '10.00',
+  'is_partially_paid': true,
   'outstanding_amount': '26.00',
   'issued_at': '2026-10-09',
   'due_at': '2026-10-31',
@@ -30,9 +31,21 @@ final _invoice = <String, dynamic>{
 
 class _Transport implements AirmiusApiTransport {
   final requests = <AirmiusApiRequest>[];
+  bool failNextList = false;
+  Map<String, dynamic>? refreshed;
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
     requests.add(request);
+    if (request.path == '/api/v1/billing/invoices/7') {
+      return AirmiusApiResponse(
+        statusCode: 200,
+        body: jsonEncode({'data': refreshed}),
+      );
+    }
+    if (failNextList) {
+      failNextList = false;
+      return const AirmiusApiResponse(statusCode: 403, body: '{}');
+    }
     return AirmiusApiResponse(
       statusCode: 200,
       body: jsonEncode(
@@ -42,6 +55,12 @@ class _Transport implements AirmiusApiTransport {
                 'data': [
                   {
                     ..._invoice,
+                    if (request.query['page'] == '2') ...{
+                      'is_partially_paid': false,
+                      'status_label': 'Offen',
+                      'received_amount': '0.00',
+                      'outstanding_amount': '36.00',
+                    },
                     'number': request.query['page'] == '2'
                         ? 'V-2026-8'
                         : 'V-2026-7',
@@ -60,8 +79,10 @@ class _Transport implements AirmiusApiTransport {
 Future<void> _pump(
   WidgetTester tester,
   Widget screen,
-  _Transport transport,
-) async {
+  _Transport transport, {
+  AirmiusLanguage language = AirmiusLanguage.de,
+  double scale = 1,
+}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -75,11 +96,25 @@ Future<void> _pump(
   );
   await tester.pumpWidget(
     AirmiusScope(
-      language: AirmiusLanguage.de,
+      language: language,
       setLanguage: (_) {},
       child: AirmiusServicesScope(
         container: services,
-        child: MaterialApp(theme: AirmiusTheme.dark(), home: screen),
+        child: MaterialApp(
+          theme: AirmiusTheme.dark(),
+          home: screen,
+          builder: (context, child) => Directionality(
+            textDirection: language.isRtl
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -97,13 +132,98 @@ BillingDetailScreen _detail(Map<String, dynamic> json) => BillingDetailScreen(
 
 void main() {
   testWidgets(
+    'a mismatched refresh keeps the right invoice and its draft, a confirmed change updates both views',
+    (tester) async {
+      final transport = _Transport()
+        ..refreshed = {
+          ..._invoice,
+          'kind': 'subscription_invoice',
+          'number': 'Not this one',
+        };
+      await _pump(tester, const MemberInvoicesScreen(), transport);
+      await tester.tap(find.text('V-2026-7'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Eine Frage zur Rechnung');
+      await tester.tap(find.byTooltip('Rechnung aktualisieren'));
+      await tester.pumpAndSettle();
+      expect(transport.requests.last.query['kind'], 'club_invoice');
+      expect(find.text('Not this one'), findsNothing);
+      expect(
+        find.textContaining('Aktualisieren fehlgeschlagen'),
+        findsOneWidget,
+      );
+      expect(find.text('26,00 EUR'), findsOneWidget);
+      transport.refreshed = {
+        ..._invoice,
+        'status': 'paid',
+        'status_label': 'Bezahlt',
+        'outstanding_amount': '0.00',
+        'received_amount': '36.00',
+        'is_partially_paid': false,
+      };
+      await tester.tap(find.byTooltip('Rechnung aktualisieren'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Aktualisieren fehlgeschlagen'), findsNothing);
+      expect(find.text('Eine Frage zur Rechnung'), findsOneWidget);
+      expect(find.text('0,00 EUR'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Bezahlt'), findsOneWidget);
+      expect(find.textContaining('26,00 EUR'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'retrying a failed refresh replaces the list instead of loading the next page',
+    (tester) async {
+      final transport = _Transport();
+      await _pump(tester, const MemberInvoicesScreen(), transport);
+      transport.failNextList = true;
+      tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Erneut versuchen'));
+      await tester.pumpAndSettle();
+      expect(transport.requests.last.query['page'], '1');
+      expect(find.text('V-2026-7'), findsOneWidget);
+      expect(find.text('V-2026-8'), findsNothing);
+    },
+  );
+  for (final (language, label, download) in [
+    (AirmiusLanguage.de, 'Meine Rechnungen', 'Rechnung herunterladen'),
+    (AirmiusLanguage.en, 'My invoices', 'Download invoice'),
+    (AirmiusLanguage.fr, 'Mes factures', 'Télécharger la facture'),
+    (AirmiusLanguage.ar, 'فواتيري', 'تنزيل الفاتورة'),
+  ]) {
+    testWidgets(
+      'T37-07 large text permits invoice selection and reading in ${language.name}',
+      (tester) async {
+        await _pump(
+          tester,
+          const MemberInvoicesScreen(),
+          _Transport(),
+          language: language,
+          scale: 2,
+        );
+        expect(find.text(label), findsOneWidget);
+        await tester.tap(find.text('V-2026-7'));
+        await tester.pumpAndSettle();
+        final action = find.text(download);
+        await tester.ensureVisible(action);
+        await tester.pumpAndSettle();
+        expect(action.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+  testWidgets(
     'real invoice details replace subscription placeholder controls',
     (tester) async {
       await _pump(tester, _detail(_invoice), _Transport());
       expect(find.text('01.01.2026 - 31.12.2026'), findsOneWidget);
       expect(find.text('31.10.2026'), findsOneWidget);
       expect(find.text('Restbetrag'), findsOneWidget);
-      expect(find.text('26.00 EUR'), findsOneWidget);
+      expect(find.text('26,00 EUR'), findsOneWidget);
       expect(find.text('Rechnung herunterladen'), findsOneWidget);
       expect(find.byType(Switch), findsNothing);
       expect(find.textContaining('Kündigen'), findsNothing);
@@ -143,10 +263,13 @@ void main() {
     final transport = _Transport();
     await _pump(tester, const MemberInvoicesScreen(), transport);
     expect(find.text('V-2026-7'), findsOneWidget);
+    expect(find.text('Restbetrag: 26,00 EUR'), findsOneWidget);
     await tester.tap(find.text('Weitere laden'));
     await tester.pumpAndSettle();
     expect(transport.requests.last.query['page'], '2');
     expect(find.text('V-2026-8'), findsOneWidget);
+    expect(find.textContaining('Restbetrag:'), findsOneWidget);
+    expect(find.text('Restbetrag: 36,00 EUR'), findsNothing);
     await tester.tap(find.text('V-2026-8'));
     await tester.pumpAndSettle();
     expect(find.text('Rechnung herunterladen'), findsOneWidget);

@@ -198,8 +198,8 @@ export function useCommerceWorkspace(props) {
         tax_number: props.payoutProfile?.tax_number || '',
         country_code: props.payoutProfile?.country_code || 'DE',
         tax_status: props.payoutProfile?.tax_status || '',
-        beneficial_owner_confirmed: Boolean(props.payoutProfile?.beneficial_owner_confirmed),
-        payout_terms_accepted: Boolean(props.payoutProfile?.terms_version),
+        beneficial_owner_confirmed: false,
+        payout_terms_accepted: false,
         notes: props.payoutProfile?.notes || '',
     })
     const payoutRequestForm = useForm({
@@ -342,15 +342,22 @@ export function useCommerceWorkspace(props) {
     const orderIsDelivered = (order) => order.status === 'completed' && order.shipping_status === 'delivered'
     const orderHasShippableItems = (order) => (order.items || []).some((item) => item.is_shippable)
     const orderCanCancel = (order) => ['marketplace_product', 'marketplace_cart'].includes(order.type)
+        && !Number(order.refunded_cents || 0)
         && orderHasShippableItems(order)
         && ['pending', 'awaiting_transfer', 'completed'].includes(order.status)
         && !['shipped', 'delivered'].includes(order.shipping_status || 'open')
+        && !order.items.some(item => ['shipped', 'delivered'].includes(item.shipping_status))
     const orderCanReportIssue = (order) => orderSupport(order).can_report_issue ?? order.status === 'completed'
     const orderCanReturn = (order) => orderSupport(order).can_request_return ?? (orderIsDelivered(order) && orderHasShippableItems(order))
 
     const formatPercent = (value) => `${Number(value || 0).toFixed(2).replace('.', ',')} %`
 
-    const cartItems = computed(() => props.cart?.items || [])
+    const reviewCart = ref(props.cart)
+    watch(() => props.cart, cart => {
+        reviewCart.value = cart
+        cartCheckoutForm.accepted_terms = false
+    })
+    const cartItems = computed(() => reviewCart.value?.items || [])
     const cartItemCount = computed(() => cartItems.value.length)
     const selectedAddonActor = computed(() => selectedClubId.value ? 'verein' : 'sportler')
     const visibleAddons = computed(() => props.addons.filter((addon) => (addon.target_actor || 'verein') === selectedAddonActor.value))
@@ -628,7 +635,7 @@ export function useCommerceWorkspace(props) {
     }
 
     const updateCartItem = (item, quantity) => {
-        const stock = Number(item.product?.stock_quantity || 1)
+        const stock = Number(item.product?.stock_quantity ?? Infinity)
         const nextQuantity = Math.min(Math.max(1, Number(quantity || 1)), stock)
 
         router.put(route('auth.commerce.cart.items.update', item.id), { quantity: nextQuantity }, { preserveScroll: true })
@@ -646,7 +653,7 @@ export function useCommerceWorkspace(props) {
     }
 
     const checkoutCart = async () => {
-        if (cartCheckoutProcessing.value) return
+        if (cartCheckoutProcessing.value || !cartCheckoutForm.accepted_terms || cartItems.value.some(item => item.available === false)) return
 
         cartCheckoutProcessing.value = true
         checkoutError.value = ''
@@ -655,7 +662,7 @@ export function useCommerceWorkspace(props) {
         try {
             const response = await postIdempotentCheckout(
                 route('auth.commerce.cart.checkout'),
-                cartCheckoutForm.data(),
+                { ...cartCheckoutForm.data(), quote_token: reviewCart.value.quote_token },
                 cartCheckoutRequestId.value,
             )
             const redirectUrl = checkoutRedirectUrl(response)
@@ -666,12 +673,16 @@ export function useCommerceWorkspace(props) {
             }
 
             checkoutError.value = checkoutFallback(locale.value, 'missing_redirect')
-            cartCheckoutRequestId.value = createCheckoutRequestId('commerce-cart')
         } catch (error) {
+            const updated = error.response?.data?.cart
+            if (updated?.quote_token && error.response?.data?.errors?.quote_token) {
+                reviewCart.value = updated
+                cartCheckoutForm.accepted_terms = false
+            }
             checkoutError.value = applyCheckoutValidationErrors(cartCheckoutForm, error)
                 || checkoutFallback(locale.value, 'start_failed')
 
-            if (hasKnownCheckoutResponse(error)) {
+            if (hasKnownCheckoutResponse(error) && error.response.status === 422) {
                 cartCheckoutRequestId.value = createCheckoutRequestId('commerce-cart')
             }
         } finally {
@@ -688,7 +699,7 @@ export function useCommerceWorkspace(props) {
         { key: 'ads', label: tx('commerce.tabs.ads', 'Ads'), icon: 'las la-bullhorn', count: props.myCampaigns.length },
         { key: 'websites', label: 'Webseite', icon: 'las la-globe', count: props.websiteRequests.filter(item => !item.request_type || item.request_type === 'website').length },
         { key: 'design', label: 'Design & Druck', icon: 'las la-palette', count: props.websiteRequests.filter(item => item.request_type && item.request_type !== 'website').length },
-        { key: 'create', label: tx('commerce.tabs.create', 'Verkaufen'), icon: 'las la-plus-circle', count: props.myProducts.length + props.websiteRequests.length },
+        { key: 'create', label: tx('commerce.tabs.create', 'Verkaufen'), icon: 'las la-plus-circle', count: (props.myProductsMeta?.total ?? props.myProducts.length) + props.websiteRequests.length },
         { key: 'provider', label: tx('commerce.tabs.provider', 'Anbieterprofil'), icon: 'las la-store', count: props.providerLocations.length },
         { key: 'payouts', label: tx('commerce.tabs.payouts', 'Auszahlung'), icon: 'las la-wallet', count: props.payoutSummary.pending_orders || 0 },
     ])
@@ -1190,7 +1201,11 @@ export function useCommerceWorkspace(props) {
     }
 
     const openIssueModal = (order, mode = 'issue') => {
-        issueModal.value = { open: true, order, note: '', mode }
+        const items = orderSupport(order).returnable_items || []
+        issueModal.value = {
+            open: true, order, note: '', mode, items, itemId: items.length === 1 ? items[0].id : '',
+            quantity: 1, processing: false, error: '',
+        }
     }
 
     const closeIssueModal = () => {
@@ -1202,7 +1217,7 @@ export function useCommerceWorkspace(props) {
     }
 
     const submitOrderRequest = () => {
-        if (!issueModal.value.order || !issueModal.value.note.trim()) {
+        if (issueModal.value.processing || !issueModal.value.order || !issueModal.value.note.trim()) {
             return
         }
 
@@ -1210,12 +1225,18 @@ export function useCommerceWorkspace(props) {
             ? route('auth.commerce.orders.returns.store', issueModal.value.order.id)
             : route('auth.commerce.orders.issue', issueModal.value.order.id)
 
-        router.post(url, {
-            reason: issueModal.value.note,
-            issue_note: issueModal.value.note,
-        }, {
+        const modal = issueModal.value
+        modal.processing = true
+        modal.error = ''
+        router.post(url, modal.mode === 'return' ? {
+            reason: modal.note,
+            commerce_order_item_id: modal.itemId,
+            quantity: modal.quantity,
+        } : { issue_note: modal.note }, {
             preserveScroll: true,
             onSuccess: closeIssueModal,
+            onError: errors => { modal.error = Object.values(errors).find(Boolean) },
+            onFinish: () => { modal.processing = false },
         })
     }
 
@@ -1370,6 +1391,7 @@ export function useCommerceWorkspace(props) {
         orderCanReportIssue,
         orderCanReturn,
         formatPercent,
+        reviewCart,
         cartItems,
         cartItemCount,
         selectedAddonActor,

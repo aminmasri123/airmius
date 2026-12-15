@@ -29,6 +29,7 @@ return [
         'quiz_failed' => 'Quiz nicht bestanden. Du kannst es erneut versuchen.',
     ],
     'errors' => [
+        'coupon_invalid' => 'Dieser Gutschein ist ungültig, abgelaufen oder bereits aufgebraucht.',
         'access_revoked' => 'Dein Zugang zu diesem Kurs wurde entzogen. Bitte wende dich an die Kursleitung.',
         'paid_course' => 'Dieser Kurs ist kostenpflichtig und kann nicht kostenlos eingeschrieben werden.',
         'tutor_self_enroll' => 'Kursleitungen müssen sich nicht selbst einschreiben.',

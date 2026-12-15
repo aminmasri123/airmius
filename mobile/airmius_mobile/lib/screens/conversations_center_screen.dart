@@ -22,6 +22,26 @@ class ConversationsCenterScreen extends StatefulWidget {
       _ConversationsCenterScreenState();
 }
 
+class _InboxPage extends AirmiusPage<AirmiusConversation> {
+  const _InboxPage({
+    required super.items,
+    required super.currentPage,
+    required super.lastPage,
+    required this.counts,
+    super.unreadCount,
+  });
+
+  final Map<String, int> counts;
+
+  _InboxPage withItems(List<AirmiusConversation> messages) => _InboxPage(
+    items: {for (final item in messages) item.id: item}.values.toList(),
+    currentPage: currentPage,
+    lastPage: lastPage,
+    counts: counts,
+    unreadCount: unreadCount,
+  );
+}
+
 class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
   Timer? _refreshTimer;
   int _ticks = 0;
@@ -34,8 +54,9 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
       if (!mounted ||
           !_conversationsLoaded ||
           WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
-          ModalRoute.of(context)?.isCurrent != true)
+          ModalRoute.of(context)?.isCurrent != true) {
         return;
+      }
       setState(
         () {},
       ); // Expiry changes the icon, badge colour and sorting locally.
@@ -46,31 +67,26 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
   Future<void> _refreshQuietly() async {
     if (_refreshing || _loadingMore) return;
     _refreshing = true;
-    final filter = _filter;
+    final previous = _conversationsFuture;
     try {
       var page = await _loadConversations();
       final items = [...page.items];
       for (var n = 2; n <= _visiblePages && n <= page.lastPage; n++) {
+        if (!mounted || previous != _conversationsFuture) return;
         page = await _loadConversations(page: n);
         items.addAll(page.items);
       }
-      if (!mounted || filter != _filter) return;
-      setState(
-        () => _conversationsFuture = Future.value(
-          AirmiusPage<AirmiusConversation>(
-            items: {for (final item in items) item.id: item}.values.toList(),
-            currentPage: page.currentPage,
-            lastPage: page.lastPage,
-            unreadCount: page.unreadCount,
-          ),
-        ),
-      );
+      if (!mounted || previous != _conversationsFuture || _loadingMore) return;
+      setState(() {
+        _conversationsFuture = Future.value(page.withItems(items));
+      });
     } catch (_) {
       /* Preserve the visible list on transient failures. */
     } finally {
@@ -78,12 +94,11 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
     }
   }
 
-  String _query = '';
+  final _search = TextEditingController();
   String _filter = 'all';
-  int _requestCount = 0;
   bool _loadingMore = false;
   bool _conversationsLoaded = false;
-  late Future<AirmiusPage<AirmiusConversation>> _conversationsFuture;
+  late Future<_InboxPage> _conversationsFuture;
   late Future<JsonMap> _invitationsFuture;
 
   String _t(String key) => AirmiusScope.of(context).t(key);
@@ -104,42 +119,48 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
     _invitationsFuture = _loadInvitations();
   }
 
-  Future<AirmiusPage<AirmiusConversation>> _loadConversations({
-    int page = 1,
-  }) async {
+  Future<_InboxPage> _loadConversations({int page = 1}) async {
     final services = AirmiusServicesScope.of(context);
     final client = services.clientForSession(services.authState.session);
     final json = await client.conversations(
       page: page,
       requests: _filter == 'requests',
+      inboxFilter: _filter,
     );
     final meta = json['meta'];
-    if (meta is JsonMap) {
-      _requestCount = (meta['request_count'] as num?)?.toInt() ?? 0;
-    }
-    return AirmiusPage<AirmiusConversation>.fromJson(
+    final totals = meta is JsonMap ? meta['filter_counts'] : null;
+    final result = AirmiusPage<AirmiusConversation>.fromJson(
       json,
       AirmiusConversation.fromJson,
     );
+    return _InboxPage(
+      items: result.items,
+      currentPage: result.currentPage,
+      lastPage: result.lastPage,
+      unreadCount: result.unreadCount,
+      counts: {
+        if (meta is JsonMap)
+          'requests': _conversationInt(meta['request_count']),
+        if (totals is JsonMap)
+          for (final entry in totals.entries)
+            entry.key: _conversationInt(entry.value),
+      },
+    );
   }
 
-  Future<void> _loadMore(AirmiusPage<AirmiusConversation> previous) async {
+  Future<void> _loadMore(_InboxPage previous) async {
     if (_loadingMore) return;
     setState(() => _loadingMore = true);
-    final filter = _filter;
+    final before = _conversationsFuture;
     try {
       final next = await _loadConversations(page: previous.currentPage + 1);
-      if (!mounted || filter != _filter) return;
+      if (!mounted || before != _conversationsFuture) return;
       _visiblePages = next.currentPage;
-      setState(
-        () => _conversationsFuture = Future.value(
-          AirmiusPage<AirmiusConversation>(
-            items: [...previous.items, ...next.items],
-            currentPage: next.currentPage,
-            lastPage: next.lastPage,
-          ),
-        ),
-      );
+      setState(() {
+        _conversationsFuture = Future.value(
+          next.withItems([...previous.items, ...next.items]),
+        );
+      });
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -241,9 +262,13 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
           IconButton(
             tooltip: scope.t('chat.refresh'),
             onPressed: _reload,
-            icon: Icon(
-              Icons.chat_bubble_outline,
-              color: airmiusMutedColor(context),
+            icon: FutureBuilder<_InboxPage>(
+              future: _conversationsFuture,
+              builder: (context, snapshot) => AirmiusCountBadgeIcon(
+                icon: Icons.chat_bubble_outline,
+                count: snapshot.data?.unreadCount ?? 0,
+                semanticLabel: scope.t('chat.unread'),
+              ),
             ),
           ),
           IconButton(
@@ -283,7 +308,8 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
         _reload();
         await _conversationsFuture;
       },
-      child: FutureBuilder<AirmiusPage<AirmiusConversation>>(
+      child: FutureBuilder<_InboxPage>(
+        key: ValueKey(_filter),
         future: _conversationsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
@@ -302,7 +328,7 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
               final order = b.sortTimeAt(now).compareTo(a.sortTimeAt(now));
               return order != 0 ? order : b.id.compareTo(a.id);
             });
-          final normalized = _query.trim().toLowerCase();
+          final normalized = _search.text.trim().toLowerCase();
           final conversations = allConversations.where((item) {
             if (_filter != 'requests' && item.isMessageRequest) return false;
             final matchesFilter =
@@ -318,20 +344,15 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
                 item.kind.toLowerCase().contains(normalized);
             return matchesFilter && matchesSearch;
           }).toList();
+          final regular = allConversations.where(
+            (item) => !item.isMessageRequest,
+          );
           final counts = {
-            'requests': _requestCount,
-            'unread': allConversations
-                .where((item) => item.unreadCount > 0)
-                .length,
-            'direct': allConversations
-                .where((item) => _typeKey(item.kind) == 'direct')
-                .length,
-            'team': allConversations
-                .where((item) => _typeKey(item.kind) == 'team')
-                .length,
-            'group': allConversations
-                .where((item) => _typeKey(item.kind) == 'group')
-                .length,
+            'all': regular.length,
+            'unread': regular.where((item) => item.unreadCount > 0).length,
+            for (final type in ['direct', 'team', 'group', 'event'])
+              type: regular.where((item) => _typeKey(item.kind) == type).length,
+            ...?snapshot.data?.counts,
           };
 
           return _ScrollableInbox(
@@ -356,6 +377,26 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
                     );
                   },
                 ),
+                _ChatListPanel(
+                  onRead: _reload,
+                  conversations: conversations,
+                  currentUserId: currentUserId,
+                  allConversationsCount: counts['all']!,
+                  counts: counts,
+                  activeFilter: _filter,
+                  onFilterChanged: (value) {
+                    setState(() => _filter = value);
+                    _reload();
+                  },
+                  search: _search,
+                  onSearchChanged: (_) => setState(() {}),
+                  onNewConversation: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const NewConversationScreen(),
+                    ),
+                  ),
+                ),
                 if (snapshot.data != null &&
                     snapshot.data!.currentPage < snapshot.data!.lastPage)
                   TextButton(
@@ -364,25 +405,6 @@ class _ConversationsCenterScreenState extends State<ConversationsCenterScreen> {
                         : () => _loadMore(snapshot.data!),
                     child: Text(_t('chat_request.more')),
                   ),
-                _ChatListPanel(
-                  onRead: _reload,
-                  conversations: conversations,
-                  currentUserId: currentUserId,
-                  allConversationsCount: allConversations.length,
-                  counts: counts,
-                  activeFilter: _filter,
-                  onFilterChanged: (value) {
-                    setState(() => _filter = value);
-                    _reload();
-                  },
-                  onSearchChanged: (value) => setState(() => _query = value),
-                  onNewConversation: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const NewConversationScreen(),
-                    ),
-                  ),
-                ),
               ],
             ),
           );
@@ -493,6 +515,7 @@ class _ChatListPanel extends StatelessWidget {
     required this.counts,
     required this.activeFilter,
     required this.onFilterChanged,
+    required this.search,
     required this.onSearchChanged,
     required this.onNewConversation,
     required this.currentUserId,
@@ -504,6 +527,7 @@ class _ChatListPanel extends StatelessWidget {
   final Map<String, int> counts;
   final String activeFilter;
   final ValueChanged<String> onFilterChanged;
+  final TextEditingController search;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onNewConversation;
   final int? currentUserId;
@@ -529,6 +553,7 @@ class _ChatListPanel extends StatelessWidget {
                   children: [
                     Expanded(
                       child: SearchBox(
+                        controller: search,
                         hint: t('chat.searchPeople'),
                         onChanged: onSearchChanged,
                       ),
@@ -596,7 +621,8 @@ class _ChatListPanel extends StatelessWidget {
                         active: activeFilter == 'group',
                         onTap: () => onFilterChanged('group'),
                       ),
-                      if ((counts['team'] ?? 0) > 0) ...[
+                      if ((counts['team'] ?? 0) > 0 ||
+                          activeFilter == 'team') ...[
                         const SizedBox(width: 8),
                         _FilterButton(
                           icon: Icons.groups_outlined,
@@ -604,6 +630,17 @@ class _ChatListPanel extends StatelessWidget {
                           count: counts['team'] ?? 0,
                           active: activeFilter == 'team',
                           onTap: () => onFilterChanged('team'),
+                        ),
+                      ],
+                      if ((counts['event'] ?? 0) > 0 ||
+                          activeFilter == 'event') ...[
+                        const SizedBox(width: 8),
+                        _FilterButton(
+                          icon: Icons.event_outlined,
+                          label: t('messages.event'),
+                          count: counts['event'] ?? 0,
+                          active: activeFilter == 'event',
+                          onTap: () => onFilterChanged('event'),
                         ),
                       ],
                     ],
@@ -908,6 +945,7 @@ class _ConversationCard extends StatelessWidget {
 
 String _typeKey(String rawKind) {
   final kind = rawKind.toLowerCase();
+  if (kind.contains('event')) return 'event';
   if (kind.contains('team') || kind.contains('training')) return 'team';
   if (kind.contains('group') || kind.contains('gruppe')) return 'group';
   return 'direct';

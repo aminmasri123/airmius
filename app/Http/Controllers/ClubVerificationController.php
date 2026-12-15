@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Club;
 use App\Notifications\ClubVerificationStatusUpdated;
+use App\Support\AdminListPages;
 use App\Support\AppNotification;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,28 +15,34 @@ class ClubVerificationController extends Controller
     {
         abort_unless($request->user()->can('system.manage'), 403);
 
+        $input = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'query' => ['nullable', 'string', 'max:120'],
+            'verification' => ['nullable', 'in:pending_verification,verified,rejected'],
+        ]);
+        $search = trim((string) ($input['query'] ?? ''));
+        $status = $input['verification'] ?? '';
+        $matches = Club::query()->when($search !== '', function ($query) use ($search) {
+            $like = '%'.$search.'%';
+            $query->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('city', 'like', $like)
+                ->orWhere('official_club_number', 'like', $like)
+                ->orWhere('requested_official_club_number', 'like', $like)
+                ->orWhere('registry_number', 'like', $like)
+                ->orWhereHas('owner', fn ($owner) => $owner->where('name', 'like', $like)->orWhere('email', 'like', $like)));
+        });
+
         return Inertia::render('Auth/Dashboard/Admin/ClubVerifications/Index', [
-            'clubs' => Club::query()
-                ->with('owner:id,name,email')
-                ->latest('verification_requested_at')
-                ->latest('id')
-                ->limit(100)
-                ->get([
-                    'id',
-                    'name',
-                    'sport_type',
-                    'country',
-                    'city',
-                    'owner_id',
-                    'is_official',
-                    'official_club_number',
-                    'requested_official_club_number',
-                    'verification_status',
-                    'verification_notes',
-                    'verification_requested_at',
-                    'verified_at',
-                    'rejected_at',
-                ]),
+            'query' => $search,
+            'verification' => $status,
+            'pendingCount' => (clone $matches)->where('verification_status', 'pending_verification')->count(),
+            'clubs' => AdminListPages::paginate($matches->with('owner:id,name,email')
+                ->when($status, fn ($query) => $query->where('verification_status', $status))
+                ->latest('verification_requested_at')->latest('id')
+                ->select([
+                    'id', 'name', 'sport_type', 'country', 'city', 'owner_id', 'is_official',
+                    'official_club_number', 'requested_official_club_number', 'registry_authority', 'registry_number',
+                    'verification_status', 'verification_notes', 'verification_requested_at', 'verified_at', 'rejected_at',
+                ]), 'page', 25)->withQueryString(),
         ]);
     }
 

@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'water_source' => [
+        'automatic' => 'Automatisch nach Gewicht und Training',
+        'manual' => 'Manuell festgelegt',
+    ],
     'notifications' => [
         'water_title' => 'Zeit für eine Trinkpause',
         'water_body' => 'Möchtest du etwas trinken oder ein Getränk eintragen?',

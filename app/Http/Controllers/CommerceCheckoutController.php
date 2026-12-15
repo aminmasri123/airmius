@@ -99,6 +99,7 @@ class CommerceCheckoutController extends Controller
     public function index(Request $request)
     {
         $sponsorContext = $this->sponsorContext($request);
+        [$products, $productsMeta] = $this->ownProductPage($request, 20);
         $sellerApplication = MarketplaceSellerApplication::query()
             ->where('user_id', $request->user()->id)
             ->latest('id')
@@ -169,13 +170,8 @@ class CommerceCheckoutController extends Controller
                     return $order;
                 }),
             'purchaseHistory' => $this->purchaseHistoryFor($request->user()),
-            'myProducts' => MarketplaceProduct::query()
-                ->where('user_id', $request->user()->id)
-                ->with(['inventories.warehouse:id,name,country_code,city,postal_code'])
-                ->withCount('stockMovements')
-                ->latest('id')
-                ->limit(20)
-                ->get(),
+            'myProducts' => $products,
+            'myProductsMeta' => $productsMeta,
             'sellerApplication' => MarketplaceSellerApplication::query()
                 ->where('user_id', $request->user()->id)
                 ->latest('id')
@@ -220,7 +216,7 @@ class CommerceCheckoutController extends Controller
                 ->where('user_id', $request->user()->id)
                 ->first(),
             'providerProfile' => $this->marketplaceProviderProfileResource(
-                MarketplaceProviderProfile::query()->where('user_id', $request->user()->id)->first(),
+                MarketplaceProviderProfile::query()->where('user_id', $request->user()->id)->whereNull('club_id')->first(),
                 $request->user(),
             ),
             'providerLocations' => $this->providerLocationsForUser($request->user()),
@@ -300,6 +296,26 @@ class CommerceCheckoutController extends Controller
         return $request->expectsJson() ? response()->json(['data' => $item->only('id', 'club_fulfillment_status')]) : back();
     }
 
+    private function ownProductPage(Request $request, int $perPage): array
+    {
+        $query = MarketplaceProduct::query()->where('user_id', $request->user()->id);
+        $total = $query->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min($lastPage, max(1, $request->integer('products_page', 1)));
+        $products = $query->with(['inventories.warehouse:id,name,country_code,city,postal_code'])
+            ->withCount('stockMovements')
+            ->latest('id')
+            ->forPage($page, $perPage)
+            ->get();
+
+        return [$products, [
+            'current_page' => $page,
+            'last_page' => $lastPage,
+            'per_page' => $perPage,
+            'total' => $total,
+        ]];
+    }
+
     public function sellerDashboard(Request $request)
     {
         $user = $request->user();
@@ -309,13 +325,11 @@ class CommerceCheckoutController extends Controller
             ->latest('id')
             ->first();
 
-        $products = MarketplaceProduct::query()
-            ->where('user_id', $user->id)
-            ->with(['inventories.warehouse:id,name,country_code,city,postal_code'])
-            ->withCount('stockMovements')
-            ->latest('id')
-            ->limit(100)
-            ->get();
+        // Keep the original first 100 products for clients without pagination.
+        [$products, $productsMeta] = $this->ownProductPage(
+            $request,
+            min(100, max(1, $request->integer('products_per_page', 100))),
+        );
 
         $orders = CommerceOrder::query()
             ->with([
@@ -356,6 +370,7 @@ class CommerceCheckoutController extends Controller
                 'seller_can_sell' => $this->userCanSellInMarketplace($user),
                 'category_commissions' => $this->marketplaceCategoryCommissionsForSeller(),
                 'products' => $products,
+                'products_meta' => $productsMeta,
                 'orders' => $orders,
                 'payout_profile' => PayoutProfile::query()
                     ->where('user_id', $user->id)
@@ -368,7 +383,7 @@ class CommerceCheckoutController extends Controller
                     ->limit(100)
                     ->get(),
                 'provider_profile' => $this->marketplaceProviderProfileResource(
-                    MarketplaceProviderProfile::query()->where('user_id', $user->id)->first(),
+                    MarketplaceProviderProfile::query()->where('user_id', $user->id)->whereNull('club_id')->first(),
                     $user,
                 ),
                 'provider_locations' => $this->providerLocationsForUser($user),
@@ -984,7 +999,7 @@ class CommerceCheckoutController extends Controller
             'quantity' => ['required', 'integer', 'min:1'],
         ]);
 
-        $product = $item->product;
+        $product = $item->product?->forVariant($item->variant_key);
         $country = strtoupper((string) ($request->user()?->country ?: 'DE'));
         abort_unless($product && $this->cartService->hasSellableStock($product, $country), 404);
         if (! $this->cartService->hasSellableStock($product, $country, (int) $data['quantity'])) {
@@ -1090,6 +1105,7 @@ class CommerceCheckoutController extends Controller
     {
         $guest = $request->routeIs('api.v1.public.commerce.cart.checkout');
         $data = $request->validate([
+            'quote_token' => ['sometimes', 'required', 'string', 'size:64'],
             'guest_name' => [$guest ? 'required' : 'nullable', 'string', 'max:255'],
             'guest_email' => [$guest ? 'required' : 'nullable', 'email', 'max:255'],
             'coupon_code' => ['nullable', 'string', 'max:80'],
@@ -1113,9 +1129,6 @@ class CommerceCheckoutController extends Controller
         }
         $cart = $guest ? null : $this->cartService->cartFor($request->user());
         $shippingAddress = $this->checkoutPayload->shippingAddressForAuthenticatedUser($request, $data);
-        if (! $guest) {
-            $this->saveShippingAddressIfRequested($request, $data, $shippingAddress);
-        }
         $customer = $this->checkoutPayload->customerFromData($data);
 
         [$order, $summary] = DB::transaction(function () use ($request, $cart, $data, $shippingAddress, $customer, $guest) {
@@ -1145,7 +1158,22 @@ class CommerceCheckoutController extends Controller
             }
             $lockedCart->setRelation('items', $items);
             $summary = $this->cartService->quote($lockedCart, $shippingAddress, $customer);
+            abort_unless(count($summary['items']) === $items->count(), 422, __('commerce.validation.stock_unavailable'));
             $summary = $this->cartService->applyCoupon($summary, $data['coupon_code'] ?? null, reserve: true);
+
+            // Older clients omit the token. Never trust a client-supplied amount.
+            if (isset($data['quote_token']) && ! hash_equals($this->cartService->quoteToken($lockedCart, $summary), $data['quote_token'])) {
+                $message = __('commerce.validation.quote_changed');
+                // Throw inside the transaction so coupon usage is rolled back as well.
+                throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
+                    'message' => $message,
+                    'errors' => ['quote_token' => [$message]],
+                    'cart' => $this->cartService->resourceFromSummary($lockedCart, $summary),
+                ], 422));
+            }
+            if (! $guest) {
+                $this->saveShippingAddressIfRequested($request, $data, $shippingAddress);
+            }
 
             $order = CommerceOrder::create([
                 ...($guest ? [
@@ -1565,7 +1593,7 @@ class CommerceCheckoutController extends Controller
         }
 
         $data = $request->validate([
-            'import_file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:8192'],
+            'import_file' => ['required', 'file', 'extensions:xlsx,csv,txt', 'mimes:xlsx,csv,txt', 'max:8192'],
         ]);
 
         $file = $data['import_file'];
@@ -1578,27 +1606,29 @@ class CommerceCheckoutController extends Controller
         }
 
         $errors = [];
-        $created = 0;
+        $products = [];
+        foreach ($rows as $row) {
+            $products[] = $this->productImport->productDataFromRow(
+                $row,
+                $request->user(),
+                fn (mixed $clubId) => $this->authorizedCommerceClub(
+                    $request,
+                    $clubId,
+                    ClubPermissions::COMMERCE_PRODUCTS_EDIT,
+                ),
+                $row['_import_line'],
+                $errors,
+            );
+        }
 
-        DB::transaction(function () use ($rows, $request, &$errors, &$created) {
-            foreach ($rows as $index => $row) {
-                $line = $index + 2;
-                $prepared = $this->productImport->productDataFromRow(
-                    $row,
-                    $request->user(),
-                    fn (mixed $clubId) => $this->authorizedCommerceClub(
-                        $request,
-                        $clubId,
-                        ClubPermissions::COMMERCE_PRODUCTS_EDIT,
-                    ),
-                    $line,
-                    $errors,
-                );
+        if ($errors !== []) {
+            throw ValidationException::withMessages([
+                'import_file' => implode(' ', array_slice($errors, 0, 8)),
+            ]);
+        }
 
-                if (! $prepared) {
-                    continue;
-                }
-
+        DB::transaction(function () use ($products, $request) {
+            foreach ($products as $prepared) {
                 $product = app(ClubShopProductNumberService::class)->create($prepared, $request->user());
                 $this->moderation->flagIfNeeded(
                     $product,
@@ -1613,18 +1643,11 @@ class CommerceCheckoutController extends Controller
                         'rejection_reason' => 'Automatische Ablehnung wegen schwerem Moderationsrisiko. Der Fall wurde für Admins markiert.',
                     ])->save();
                 }
-
-                $created++;
-            }
-
-            if ($errors !== []) {
-                throw ValidationException::withMessages([
-                    'import_file' => implode(' ', array_slice($errors, 0, 8)),
-                ]);
             }
         });
 
-        return back()->with('success', $created.' Produkte wurden importiert und automatisch geprüft.');
+        return redirect()->route('auth.commerce.index', ['tab' => 'create'])
+            ->with('success', count($products).' Produkte wurden importiert und automatisch geprüft.');
     }
 
     public function updateOwnProduct(Request $request, MarketplaceProduct $product)
@@ -1900,7 +1923,13 @@ class CommerceCheckoutController extends Controller
         abort_unless($hasShippableItems || $hasLearningProduct, 422, __('commerce.validation.order_cancellation_unsupported'));
 
         DB::transaction(function () use ($order, $request) {
-            if ($order->status === 'completed' && $order->items->contains(fn (CommerceOrderItem $item) => (bool) $item->is_shippable)) {
+            $order = CommerceOrder::query()->lockForUpdate()->findOrFail($order->id);
+            abort_unless(in_array($order->status, ['pending', 'awaiting_transfer', 'completed'], true)
+                && ! $order->refunded_cents, 422, __('commerce.validation.order_not_cancellable'));
+            abort_if($order->items()->whereIn('shipping_status', ['shipped', 'delivered'])->exists()
+                || in_array($order->shipping_status, ['shipped', 'delivered'], true), 422, __('commerce.validation.order_already_shipped'));
+            $previousStatus = $order->status;
+            if ($previousStatus === 'completed' && $order->items->contains(fn (CommerceOrderItem $item) => (bool) $item->is_shippable)) {
                 $this->restoreMarketplaceStock($order, 'Storno vor Versand Bestellung #'.$order->id);
             }
 
@@ -1919,7 +1948,7 @@ class CommerceCheckoutController extends Controller
                 'payout_status' => 'cancelled',
             ])->save();
 
-            $this->learningOrders->revokeAccessForOrder($order, 'cancelled');
+            $this->learningOrders->revokeAccessForOrder($order, $previousStatus, 'cancelled');
         });
 
         AppNotification::sendLocalized(
@@ -1948,32 +1977,7 @@ class CommerceCheckoutController extends Controller
     public function requestReturn(Request $request, CommerceOrder $order)
     {
         abort_unless($order->user_id === $request->user()->id, 403);
-        abort_unless($order->status === 'completed', 422, __('commerce.validation.paid_order_required'));
-
-        $support = $this->orderSupport->summary($order->loadMissing(['items.orderable', 'returnRequests']));
-        abort_unless($support['can_request_return'], 422, $this->orderSupport->returnBlockedReasonMessage($support['return_blocked_reason'] ?? null));
-
-        $data = $request->validate([
-            'reason' => ['required', 'string', 'max:2000'],
-            'commerce_order_item_id' => ['nullable', 'integer', Rule::exists('commerce_order_items', 'id')],
-            'quantity' => ['nullable', 'integer', 'min:1'],
-        ]);
-
-        $item = $order->items()->when($data['commerce_order_item_id'] ?? null, fn ($query, $id) => $query->whereKey($id))->first();
-        abort_if($item && ! $item->is_shippable, 422, __('commerce.validation.return_not_required'));
-        abort_if($item && ! $this->orderSupport->itemStillReturnable($item), 422, __('commerce.validation.return_expired'));
-
-        CommerceReturnRequest::create([
-            'commerce_order_id' => $order->id,
-            'commerce_order_item_id' => $item?->id,
-            'user_id' => $request->user()->id,
-            'status' => 'requested',
-            'reason' => $data['reason'],
-            'quantity' => (int) ($data['quantity'] ?? 1),
-            'requested_amount_cents' => $item?->total_cents ?: $order->amount_cents,
-            'currency' => $order->currency,
-            'requested_at' => now(),
-        ]);
+        $this->createItemReturn($request, $order);
 
         if ($request->expectsJson()) {
             return $this->orderJsonResponse(
@@ -1993,6 +1997,7 @@ class CommerceCheckoutController extends Controller
         return response($this->documents->pdf($order, 'invoice'), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="'.$order->invoice_number.'.pdf"',
+            'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }
 
@@ -2004,6 +2009,7 @@ class CommerceCheckoutController extends Controller
         return response($this->documents->pdf($order, 'credit_note'), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="'.$order->credit_note_number.'.pdf"',
+            'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }
 
@@ -2683,29 +2689,49 @@ class CommerceCheckoutController extends Controller
     public function guestReturn(Request $request, CommerceOrder $order, string $token)
     {
         $this->authorizeGuestOrder($order, $token);
-        abort_unless($order->status === 'completed', 422, 'Rücksendungen sind nur für bezahlte Bestellungen möglich.');
-
-        $support = $this->orderSupport->summary($order->loadMissing(['items.orderable', 'returnRequests']));
-        abort_unless($support['can_request_return'], 422, $this->orderSupport->returnBlockedReasonMessage($support['return_blocked_reason'] ?? null));
-
-        $data = $request->validate([
-            'reason' => ['required', 'string', 'max:2000'],
-        ]);
-        $item = $order->items->first(fn (CommerceOrderItem $item) => $item->is_shippable && $this->orderSupport->itemStillReturnable($item));
-
-        CommerceReturnRequest::create([
-            'commerce_order_id' => $order->id,
-            'commerce_order_item_id' => $item?->id,
-            'guest_email' => $order->guest_email,
-            'status' => 'requested',
-            'reason' => $data['reason'],
-            'quantity' => 1,
-            'requested_amount_cents' => $item?->total_cents ?: $order->amount_cents,
-            'currency' => $order->currency,
-            'requested_at' => now(),
-        ]);
+        $this->createItemReturn($request, $order);
 
         return back()->with('success', __('commerce.flash.return_requested'));
+    }
+
+    private function createItemReturn(Request $request, CommerceOrder $order): void
+    {
+        DB::transaction(function () use ($request, $order) {
+            $locked = CommerceOrder::query()->lockForUpdate()->findOrFail($order->id);
+            abort_unless($locked->status === 'completed', 422, __('commerce.validation.paid_order_required'));
+            $support = $this->orderSupport->summary($locked);
+            abort_unless($support['can_request_return'], 422, $this->orderSupport->returnBlockedReasonMessage($support['return_blocked_reason']));
+
+            $eligible = collect($support['returnable_items'])->keyBy('id');
+            $data = $request->validate([
+                'reason' => ['required', 'string', 'max:2000'],
+                'commerce_order_item_id' => [
+                    Rule::requiredIf($eligible->count() > 1), 'nullable', 'integer', Rule::in($eligible->keys()->all()),
+                ],
+            ]);
+            // Older clients omit the item when there is a single eligible line.
+            $itemId = $data['commerce_order_item_id'] ?? $eligible->keys()->first();
+            $item = $locked->items->find($itemId);
+            $remaining = $eligible->get($itemId)['quantity'];
+            $request->validate(['quantity' => ['nullable', 'integer', 'min:1', 'max:'.$remaining]]);
+            $quantity = $request->integer('quantity') ?: 1;
+
+            // Allocate any fractional cent once across successive partial returns.
+            $returned = $item->quantity - $remaining;
+            $amount = (int) round($item->total_cents * ($returned + $quantity) / $item->quantity)
+                - (int) round($item->total_cents * $returned / $item->quantity);
+            $locked->returnRequests()->create([
+                'commerce_order_item_id' => $item->id,
+                'user_id' => $locked->user_id,
+                'guest_email' => $locked->user_id ? null : $locked->guest_email,
+                'status' => 'requested',
+                'reason' => $data['reason'],
+                'quantity' => $quantity,
+                'requested_amount_cents' => $amount,
+                'currency' => $locked->currency,
+                'requested_at' => now(),
+            ]);
+        });
     }
 
     public function activeAd(Request $request)
@@ -2773,6 +2799,22 @@ class CommerceCheckoutController extends Controller
         $this->loadCreativeDeliverySignals($campaign);
         if ($sessionKey) \Illuminate\Support\Facades\Cache::put($sessionKey, array_slice([...$excludedCampaigns, $campaign->id], -200), now()->addHours(2));
         $creative = $this->chooseCreativeForDelivery($campaign);
+        $imageUrl = $this->creativeImageUrl($creative) ?: (UploadStorage::url($campaign->creative_image_path) ?: $campaign->creative_image_url);
+        $logoVariants = [];
+        if ($imageUrl && $campaign->sponsor_id) {
+            $sponsor = $campaign->sponsor()->publiclyVerified()
+                ->whereNull('club_id')
+                ->where(fn ($query) => $query->whereNull('starts_at')->orWhereDate('starts_at', '<=', today()))
+                ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', today()))
+                ->first(['logo', 'logo_light', 'logo_dark']);
+            // A standalone creative must never be replaced by a sponsor logo.
+            if ($sponsor && $imageUrl === UploadStorage::url($sponsor->logo)) {
+                $logoVariants = [
+                    'image_light_url' => UploadStorage::url($sponsor->logo_light) ?: $imageUrl,
+                    'image_dark_url' => UploadStorage::url($sponsor->logo_dark ?: $sponsor->logo_light) ?: $imageUrl,
+                ];
+            }
+        }
         $deferred = $request->boolean('defer_impression');
         if (! $deferred) $this->recordAdEvent($request, $campaign, 'impression', 0, [], $creative);
 
@@ -2795,7 +2837,8 @@ class CommerceCheckoutController extends Controller
             'placement' => $campaign->placement,
             'creative_format' => $creative?->creative_format ?: $campaign->creative_format,
             'ends_at' => $campaign->ends_at?->toIso8601String(),
-            'image_url' => $this->creativeImageUrl($creative) ?: (UploadStorage::url($campaign->creative_image_path) ?: $campaign->creative_image_url),
+            'image_url' => $imageUrl,
+            ...$logoVariants,
             'click_url' => route('ads.click', array_filter(['campaign' => $campaign->id, 'c' => $creative?->id])),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -4225,6 +4268,9 @@ class CommerceCheckoutController extends Controller
 
                     abort_unless($item->stock_reserved || $this->cartService->hasSellableStock($product), 422, $product->title.' ist nicht mehr verfügbar.');
 
+                    if ($item->stock_reserved && ! $item->marketplace_product_inventory_id) {
+                        $item->forceFill(['stock_reserved' => false])->save();
+                    }
                     if (! (bool) $product->manages_stock) {
                         continue;
                     }
@@ -4845,7 +4891,7 @@ class CommerceCheckoutController extends Controller
             } catch (\Throwable $exception) {
                 Log::warning('Bank transfer order email could not be sent.', [
                     'order_id' => $order->id,
-                    'message' => $exception->getMessage(),
+                    'exception' => $exception::class,
                 ]);
 
                 return;
@@ -4963,6 +5009,9 @@ class CommerceCheckoutController extends Controller
             ])->values(),
             'return_requests' => $order->returnRequests->map(fn (CommerceReturnRequest $return) => [
                 'id' => $return->id,
+                'commerce_order_item_id' => $return->commerce_order_item_id,
+                'quantity' => $return->quantity,
+                'resolution_note' => $return->resolution_note,
                 'status' => $return->status,
                 'reason' => $return->reason,
             ])->values(),
@@ -5112,7 +5161,7 @@ class CommerceCheckoutController extends Controller
         }
 
         $user = $request->user();
-        return MarketplaceProviderProfile::query()->firstOrCreate(
+        $profile = MarketplaceProviderProfile::query()->firstOrCreate(
             ['user_id' => $user->id],
             [
                 'display_name' => $user->name,
@@ -5127,6 +5176,10 @@ class CommerceCheckoutController extends Controller
                 'status' => 'draft',
             ],
         );
+        // A legacy mixed assignment occupies the unique user_id. Never mutate it as a personal profile.
+        abort_if($profile->club_id !== null, 403, __('commerce.validation.provider_account_conflict'));
+
+        return $profile;
     }
 
     private function marketplaceProviderProfileResource(?MarketplaceProviderProfile $profile, ?User $user = null): array
@@ -5158,6 +5211,7 @@ class CommerceCheckoutController extends Controller
     {
         $profile = MarketplaceProviderProfile::query()
             ->where('user_id', $user->id)
+            ->whereNull('club_id')
             ->first();
 
         if (! $profile) {

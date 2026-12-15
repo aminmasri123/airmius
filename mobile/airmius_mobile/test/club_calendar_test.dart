@@ -8,11 +8,13 @@ import 'package:airmius/core/airmius_l10n.dart';
 import 'package:airmius/core/airmius_service_container.dart';
 import 'package:airmius/core/airmius_services_scope.dart';
 import 'package:airmius/screens/club_tasks_screen.dart';
+import 'package:airmius/screens/training_event_detail_screen.dart';
 
 Future<void> openCalendar(
   WidgetTester tester,
   AirmiusLanguage language, {
   double textScale = 1,
+  AirmiusApiResponse? Function(AirmiusApiRequest)? onRequest,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -23,7 +25,7 @@ Future<void> openCalendar(
       apiBaseUrl: 'https://example.test',
       enableOfflineQueue: false,
     ),
-    transport: _CalendarTransport(),
+    transport: _CalendarTransport(onRequest),
   );
   await tester.pumpWidget(
     AirmiusScope(
@@ -53,7 +55,26 @@ void main() {
   testWidgets(
     'month grid selects days, preserves all entries and keeps add button outside content',
     (tester) async {
-      await openCalendar(tester, AirmiusLanguage.en);
+      var requests = 0;
+      await openCalendar(
+        tester,
+        AirmiusLanguage.en,
+        onRequest: (request) {
+          if (request.path != '/api/v1/events/20') return null;
+          requests++;
+          return AirmiusApiResponse(
+            statusCode: 200,
+            body: jsonEncode({
+              'data': {
+                'id': 20,
+                'title': 'Updated event details',
+                'type': 'training',
+                'start_time': DateTime.now().toIso8601String(),
+              },
+            }),
+          );
+        },
+      );
       final now = DateTime.now();
       final loc = MaterialLocalizations.of(
         tester.element(find.byType(ClubTasksScreen)),
@@ -101,6 +122,15 @@ void main() {
         find.byKey(const ValueKey('calendar-add-task')),
       );
       expect(lastEntry.bottom, lessThan(footer.top));
+      await tester.tap(find.text('Calendar event'));
+      await tester.pumpAndSettle();
+      expect(requests, 1);
+      expect(find.byType(TrainingEventDetailScreen), findsOneWidget);
+      expect(find.text('Updated event details'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('calendar-month-grid')), findsOneWidget);
+      expect(find.text(loc.formatFullDate(now)), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -149,6 +179,94 @@ void main() {
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a revoked calendar event never falls back to public details', (
+    tester,
+  ) async {
+    var denied = true;
+    await openCalendar(
+      tester,
+      AirmiusLanguage.en,
+      onRequest: (request) {
+        if (request.path != '/api/v1/events/20') return null;
+        if (denied) {
+          return const AirmiusApiResponse(
+            statusCode: 403,
+            body: '{"message":"Access denied."}',
+          );
+        }
+        return AirmiusApiResponse(
+          statusCode: 200,
+          body: jsonEncode({
+            'data': {
+              'id': 20,
+              'title': 'Restored event',
+              'visibility': 'organization',
+              'start_time': DateTime.now().toIso8601String(),
+            },
+          }),
+        );
+      },
+    );
+    final event = find.text('Calendar event');
+    await tester.ensureVisible(event);
+    await tester.pumpAndSettle();
+    await tester.tap(event);
+    await tester.pumpAndSettle();
+    expect(find.byType(TrainingEventDetailScreen), findsOneWidget);
+    expect(event, findsNothing);
+    expect(find.text('public'), findsNothing);
+    expect(find.text('Public'), findsNothing);
+    expect(find.text('Add to calendar'), findsNothing);
+    denied = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Restored event'), findsOneWidget);
+    expect(find.text('Club'), findsOneWidget);
+    expect(find.text('organization'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'a calendar event crossing midnight appears only on occupied days',
+    (tester) async {
+      final day = DateUtils.dateOnly(DateTime.now());
+      final start = DateTime(day.year, day.month, day.day - 1, 23, 30);
+      final end = DateTime(day.year, day.month, day.day + 1);
+      await openCalendar(
+        tester,
+        AirmiusLanguage.en,
+        onRequest: (request) {
+          if (!request.path.endsWith('/tasks')) return null;
+          return AirmiusApiResponse(
+            statusCode: 200,
+            body: jsonEncode({
+              'data': [],
+              'meta': {
+                'calendar_events': [
+                  {
+                    'id': 12,
+                    'title': 'Overnight',
+                    'start_time': start.toUtc().toIso8601String(),
+                    'end_time': end.toUtc().toIso8601String(),
+                  },
+                ],
+              },
+            }),
+          );
+        },
+      );
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Day'));
+      await tester.pumpAndSettle();
+      expect(find.text('Overnight'), findsOneWidget);
+      final loc = MaterialLocalizations.of(
+        tester.element(find.byType(ClubTasksScreen)),
+      );
+      await tester.tap(find.byTooltip(loc.nextPageTooltip));
+      await tester.pumpAndSettle();
+      expect(find.text('Overnight'), findsNothing);
     },
   );
 
@@ -320,8 +438,13 @@ void main() {
 }
 
 class _CalendarTransport implements AirmiusApiTransport {
+  _CalendarTransport(this.onRequest);
+  final AirmiusApiResponse? Function(AirmiusApiRequest)? onRequest;
+
   @override
   Future<AirmiusApiResponse> send(AirmiusApiRequest request) async {
+    final response = onRequest?.call(request);
+    if (response != null) return response;
     final now = DateTime.now();
     final date =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';

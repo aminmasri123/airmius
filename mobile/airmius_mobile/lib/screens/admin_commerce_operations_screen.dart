@@ -6,6 +6,11 @@ import '../widgets/commerce_product_variants_editor.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../widgets/session_boundary.dart';
+import 'admin_ad_report_screen.dart';
+import 'admin_club_payouts_screen.dart';
+import 'admin_commerce_locations_screen.dart';
+import 'admin_oss_report_screen.dart';
 import 'product_logistics_screen.dart';
 import 'website_project_screen.dart';
 import '../core/website_project_copy.dart';
@@ -22,7 +27,7 @@ import '../core/airmius_l10n.dart';
 import '../core/airmius_services_scope.dart';
 import '../widgets/airmius_widgets.dart';
 
-class AdminCommerceOperationsScreen extends StatefulWidget {
+class AdminCommerceOperationsScreen extends StatelessWidget {
   const AdminCommerceOperationsScreen({
     super.key,
     this.initialSection = 'catalog',
@@ -31,12 +36,21 @@ class AdminCommerceOperationsScreen extends StatefulWidget {
   final String initialSection;
 
   @override
-  State<AdminCommerceOperationsScreen> createState() =>
+  Widget build(BuildContext context) => SessionBoundary(
+    child: _AdminCommerceContent(initialSection: initialSection),
+  );
+}
+
+class _AdminCommerceContent extends StatefulWidget {
+  const _AdminCommerceContent({required this.initialSection});
+  final String initialSection;
+
+  @override
+  State<_AdminCommerceContent> createState() =>
       _AdminCommerceOperationsScreenState();
 }
 
-class _AdminCommerceOperationsScreenState
-    extends State<AdminCommerceOperationsScreen> {
+class _AdminCommerceOperationsScreenState extends State<_AdminCommerceContent> {
   Future<_CommerceOpsData>? _future;
   _CommerceOpsData? _lastData;
   late String _section = widget.initialSection;
@@ -94,8 +108,17 @@ class _AdminCommerceOperationsScreenState
       list,
       () => TextEditingController(text: _queries['${list}_search'] ?? ''),
     );
-    final statuses = _commerceListStatuses[list] ?? const <String>[];
+    final statuses = list == 'seller_reports'
+        ? <String>{
+            if (meta['statuses'] is List)
+              for (final status in meta['statuses']) _text(status),
+            if (_queries['seller_reports_status']?.isNotEmpty == true)
+              _queries['seller_reports_status']!,
+          }.toList()
+        : _commerceListStatuses[list] ?? const <String>[];
     return Padding(
+      // The enclosing ExpansionTile stores a bool. Its search field restores a scroll offset.
+      key: PageStorageKey('commerce-$list-controls'),
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         children: [
@@ -150,6 +173,8 @@ class _AdminCommerceOperationsScreenState
                           ? t('commerceOps.active')
                           : status == '0'
                           ? t('commerceOps.inactive')
+                          : list == 'public_contact_requests'
+                          ? _leadStatus(status)
                           : list == 'website_requests'
                           ? t('commerceAdv.websiteStatus.$status')
                           : status,
@@ -232,16 +257,25 @@ class _AdminCommerceOperationsScreenState
     try {
       final response = await action();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            success ?? _text(_map(_map(response)['data'])['message']),
+      final confirmation =
+          success ?? _text(_map(_map(response)['data'])['message']);
+      if (confirmation.trim().isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(confirmation),
+            duration: const Duration(seconds: 2),
           ),
-        ),
-      );
+        );
+      }
       _reload();
     } on AirmiusApiException catch (error) {
       if (mounted) {
+        if (error.statusCode == 403 ||
+            error.statusCode == 401 ||
+            error.statusCode == 409) {
+          _lastData = null;
+          _reload();
+        }
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.userMessage)));
@@ -363,12 +397,16 @@ class _AdminCommerceOperationsScreenState
               snapshot.hasData) {
             _lastData = snapshot.data;
           }
+          final error = snapshot.error;
+          if (error is AirmiusApiException &&
+              (error.statusCode == 401 || error.statusCode == 403)) {
+            _lastData = null;
+          }
           final data = snapshot.data ?? _lastData;
           if (data == null) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
-            final error = snapshot.error;
             return _Failure(
               message: error is AirmiusApiException
                   ? error.userMessage
@@ -395,7 +433,11 @@ class _AdminCommerceOperationsScreenState
                 ],
                 _hero(data),
                 const SizedBox(height: 14),
-                _sectionPicker(),
+                if (data.catalog['can_view_commerce_reports'] == true) ...[
+                  _reports(),
+                  const SizedBox(height: 14),
+                ],
+                _sectionPicker(data),
                 if (_busy ||
                     snapshot.connectionState != ConnectionState.done) ...[
                   const SizedBox(height: 10),
@@ -408,6 +450,7 @@ class _AdminCommerceOperationsScreenState
                   'payouts' => _payouts(data),
                   'campaigns' => _campaigns(data),
                   'applications' => _applications(data),
+                  'seller_reports' => _sellerReports(data),
                   'audit' => _audit(data),
                   'settings' => _settings(data),
                   _ => _catalog(data),
@@ -470,7 +513,67 @@ class _AdminCommerceOperationsScreenState
     );
   }
 
-  Widget _sectionPicker() {
+  Widget _reports() {
+    final labels = commerceReportLabels(context);
+    return AirmiusPanel(
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: Text(
+          labels.admin,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        children: [
+          for (final (icon, label, builder)
+              in <(IconData, String, WidgetBuilder)>[
+                (
+                  Icons.warehouse_outlined,
+                  labels.warehouse,
+                  (_) => const AdminCommerceLocationsScreen(warehouses: true),
+                ),
+                (
+                  Icons.storefront_outlined,
+                  labels.provider,
+                  (_) => const AdminCommerceLocationsScreen(warehouses: false),
+                ),
+                (
+                  Icons.receipt_long_outlined,
+                  labels.title,
+                  (_) => const AdminOssReportScreen(),
+                ),
+                (
+                  Icons.insights_outlined,
+                  labels.ads,
+                  (_) => const AdminAdReportScreen(),
+                ),
+                (
+                  Icons.account_balance_outlined,
+                  labels.clubs,
+                  (_) => const AdminClubPayoutsScreen(),
+                ),
+              ])
+            Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(icon),
+                title: Text(label),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (context) =>
+                              SessionBoundary(child: builder(context)),
+                        ),
+                      ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionPicker(_CommerceOpsData data) {
     final sections = {
       'catalog': (Icons.inventory_2_outlined, t('commerceOps.catalog')),
       'leads': (Icons.contact_mail_outlined, t('commerceOps.leads')),
@@ -487,6 +590,8 @@ class _AdminCommerceOperationsScreenState
         Icons.storefront_outlined,
         t('adminHub.sellerApplications'),
       ),
+      if (data.catalog.containsKey('seller_reports'))
+        'seller_reports': (Icons.inventory_outlined, _reportLabels.title),
       'audit': (Icons.history_outlined, t('release.auditActivityTimeline')),
       'settings': (Icons.tune_outlined, t('commerceOps.settings')),
     };
@@ -640,7 +745,7 @@ class _AdminCommerceOperationsScreenState
                 ? t('commerceOps.active')
                 : t('commerceOps.inactive'),
             subtitle:
-                '${_text(item['country_code'], fallback: t('commerceOps.allCountries'))} · ${_money(_int(item['amount_cents']))}',
+                '${_text(item['country_code'], fallback: t('commerceOps.allCountries'))} · ${_money(_int(item['amount_cents']), _text(item['currency']))}',
             onEdit: () => _editShippingRate(item),
           ),
         ),
@@ -667,6 +772,7 @@ class _AdminCommerceOperationsScreenState
           ...leads.map((lead) {
             final created = _text(lead['created_at']);
             final details = [
+              _text(lead['name']),
               _text(lead['email']),
               _text(lead['category']),
               _text(lead['platform']),
@@ -730,6 +836,7 @@ class _AdminCommerceOperationsScreenState
       () => _client.adminUpdatePublicContactRequest(_int(lead['id']), {
         'status': values['status'],
         'internal_notes': _nullable(values['internal_notes']),
+        if (lead['revision'] != null) 'revision': lead['revision'],
       }),
       success: t('commerceOps.leadSaved'),
     );
@@ -1029,7 +1136,10 @@ class _AdminCommerceOperationsScreenState
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _empty(Icons.savings_outlined, t('commerceOps.noPayoutCandidates')),
+              _empty(
+                Icons.savings_outlined,
+                t('commerceOps.noPayoutCandidates'),
+              ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: null,
@@ -1335,6 +1445,104 @@ class _AdminCommerceOperationsScreenState
     );
   }
 
+  String _payoutAuditSummary(Map<String, dynamic> item) {
+    if (!const [
+      'payout.requested',
+      'payout.prepared',
+      'payout.paid',
+    ].contains(item['action'])) {
+      return '';
+    }
+    final after = _map(item['after']);
+    return [
+      _text(after['reference'], fallback: '#${item['auditable_id']}'),
+      if (after['amount_cents'] != null)
+        _money(_int(after['amount_cents']), _text(after['currency'])),
+    ].join(' · ');
+  }
+
+  ({String title, String stock, String unlimited, String low, String available})
+  get _reportLabels => switch (AirmiusScope.of(context).language) {
+    AirmiusLanguage.de => (
+      title: 'Verkäuferbericht',
+      stock: 'Bestand',
+      unlimited: 'unbegrenzt',
+      low: 'Niedriger Bestand',
+      available: 'Verfügbar',
+    ),
+    AirmiusLanguage.en => (
+      title: 'Seller report',
+      stock: 'Stock',
+      unlimited: 'unlimited',
+      low: 'Low stock',
+      available: 'Available',
+    ),
+    AirmiusLanguage.fr => (
+      title: 'Rapport des vendeurs',
+      stock: 'Stock',
+      unlimited: 'illimité',
+      low: 'Stock faible',
+      available: 'Disponible',
+    ),
+    AirmiusLanguage.ar => (
+      title: 'تقرير البائعين',
+      stock: 'المخزون',
+      unlimited: 'غير محدود',
+      low: 'مخزون منخفض',
+      available: 'المتاح',
+    ),
+  };
+
+  Widget _sellerReports(_CommerceOpsData data) {
+    if (!data.catalog.containsKey('seller_reports')) {
+      return _empty(Icons.lock_outline, t('adminHub.loadFailed'));
+    }
+    final labels = _reportLabels;
+    final reports = _list(data.catalog['seller_reports']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _listControls('seller_reports', data),
+        if (reports.isEmpty)
+          _empty(Icons.inventory_outlined, t('commerceOps.noEntries')),
+        for (final item in reports)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AirmiusPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _text(item['title']),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    "${_text(item['seller'], fallback: 'Airmius')} · ${_text(item['status'])}",
+                  ),
+                  Text(
+                    "${labels.stock} · ${item['manages_stock'] == true ? _int(item['stock_quantity']) : labels.unlimited}",
+                  ),
+                  if (item['low_stock'] == true)
+                    Text(
+                      labels.low,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  for (final row in _list(item['inventories']))
+                    Text(
+                      [
+                        _text(row['warehouse_name']),
+                        _text(row['country_code']),
+                        "${labels.available} ${_int(row['available_quantity'])}",
+                      ].where((part) => part.isNotEmpty).join(' · '),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _audit(_CommerceOpsData data) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -1346,6 +1554,7 @@ class _AdminCommerceOperationsScreenState
           title: Text(_text(item['action'])),
           subtitle: Text(
             [
+              _payoutAuditSummary(item),
               _text(_map(item['user'])['email']),
               _text(item['created_at']),
               _text(item['note']),
@@ -1451,7 +1660,7 @@ class _AdminCommerceOperationsScreenState
             childrenPadding: const EdgeInsets.only(top: 4),
             leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
             title: Text(
-              '$title (${items.length})',
+              '$title (${_map(_map(data.catalog['pagination'])[listKey])['total'] ?? items.length})',
               style: const TextStyle(fontWeight: FontWeight.w900),
             ),
             trailing: IconButton(
@@ -2186,6 +2395,10 @@ class _AdminCommerceOperationsScreenState
 
   Future<void> _editAddon([Map<String, dynamic>? item]) async {
     final creating = item == null;
+    final features = item?['features'];
+    final editableFeatures =
+        features == null ||
+        (features is List && features.every((value) => value is String));
     final values = await _form(t('commerceOps.addon'), [
       _Field.text(
         'slug',
@@ -2222,11 +2435,12 @@ class _AdminCommerceOperationsScreenState
         initial: _text(item?['target_actor'], fallback: 'user'),
         required: true,
       ),
-      _Field.multiline(
-        'features',
-        t('commerceOps.features'),
-        initial: _stringList(item?['features']).join('\n'),
-      ),
+      if (editableFeatures)
+        _Field.multiline(
+          'features',
+          t('commerceOps.features'),
+          initial: _stringList(features).join('\n'),
+        ),
       _Field.toggle(
         'is_active',
         t('commerceOps.active'),
@@ -2241,7 +2455,7 @@ class _AdminCommerceOperationsScreenState
       'monthly_price_cents': _cents(values['monthly']),
       'yearly_price_cents': _cents(values['yearly']),
       'target_actor': values['target_actor'],
-      'features': _lines(values['features']),
+      if (editableFeatures) 'features': _lines(values['features']),
       'is_active': values['is_active'],
     };
     await _run(
@@ -2344,12 +2558,12 @@ class _AdminCommerceOperationsScreenState
       _Field.text(
         'origin_country_code',
         t('commerceOps.originCountry'),
-        initial: _text(item?['origin_country_code'], fallback: 'DE'),
+        initial: creating ? 'DE' : _text(item['origin_country_code']),
       ),
       _Field.text(
         'country_code',
         t('commerceOps.destinationCountry'),
-        initial: _text(item?['country_code'], fallback: 'DE'),
+        initial: creating ? 'DE' : _text(item['country_code']),
       ),
       _Field.text(
         'postal_code_prefix',

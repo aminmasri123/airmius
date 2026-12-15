@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'water_source' => [
+        'automatic' => 'Based on weight and training',
+        'manual' => 'Set manually',
+    ],
     'notifications' => [
         'water_title' => 'Time for a drink break',
         'water_body' => 'Would you like a drink or to log one?',

@@ -32,6 +32,7 @@ function harness(response) {
     }
     const context = {
         document, window,
+        useTheme: () => ({ isDark: { value: false } }),
         defineProps: () => ({ placement: 'feed', variant: 'card', fallback: false, excludePosts: [] }),
         ref: (value) => ({ value }),
         computed: (fn) => ({ get value() { return fn() } }),
@@ -46,7 +47,7 @@ function harness(response) {
             disconnect() { hooks.disconnected = true }
         },
     }
-    runInNewContext(`${script}\nglobalThis.slot = { ad, hasAd, imageRatio, slotElement, fetchAd }`, context)
+    runInNewContext(`${script}\nglobalThis.slot = { ad, hasAd, imageRatio, imageUrl, isDark, slotElement, fetchAd }`, context)
     context.slot.slotElement.value = { getBoundingClientRect: () => ({ width: 500 }) }
     hooks.mount()
     return {
@@ -57,6 +58,20 @@ function harness(response) {
 }
 
 const ad = (attributes = {}) => ({ id: 17, headline: 'Sport im Verein', click_url: '/ads/17/click', ...attributes })
+
+test('theme changes switch sponsor logos without reloading or replacing independent creatives', async () => {
+    const slot = harness(ad({ image_url: '/base.png', image_light_url: '/light.png', image_dark_url: '/dark.png' }))
+    await slot.enter()
+    assert.equal(slot.imageUrl.value, '/light.png')
+    slot.isDark.value = true
+    assert.equal(slot.imageUrl.value, '/dark.png')
+    assert.equal(slot.calls.length, 1)
+    slot.setResponse(ad({ image_url: '/campaign.jpg' }))
+    await slot.fetchAd()
+    assert.equal(slot.imageUrl.value, '/campaign.jpg')
+    slot.isDark.value = false
+    assert.equal(slot.imageUrl.value, '/campaign.jpg')
+})
 
 test('web waits for a visible placement and renders every configured image format', async () => {
     const slot = harness(ad())

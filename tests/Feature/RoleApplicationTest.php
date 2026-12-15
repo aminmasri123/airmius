@@ -17,6 +17,61 @@ class RoleApplicationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_trainer_approval_survives_a_new_web_login_and_preserves_unicode(): void
+    {
+        $this->seed(RolesPermissionsSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('player');
+        $admin = User::factory()->create(['two_factor_secret' => 'test', 'two_factor_confirmed_at' => now()]);
+        $admin->assignRole('admin');
+        $this->actingAs($user);
+        $form = route('auth.trainer-applications.create');
+        $this->get($form)->assertOk();
+        $this->assertCount(0, $user->roleApplications);
+        $note = str_repeat('äÉ🏀م', 500);
+        $this->postJson(route('auth.role-applications.store'), ['type' => 'trainer', 'message' => $note.'x'])
+            ->assertUnprocessable()->assertJsonValidationErrors('message');
+        $this->assertSame(0, $user->roleApplications()->count());
+        $this->post(route('auth.role-applications.store'), ['type' => 'trainer', 'message' => $note])->assertRedirect();
+        $this->get($form)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('application.status', 'pending')->where('application.message', $note));
+        $this->get(route('auth.trainer-cockpit.index'))->assertForbidden();
+        $application = $user->roleApplications()->sole();
+        $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->put(route('admin.trainer-applications.approve', $application))->assertRedirect();
+        $this->post('/logout');
+        $this->assertGuest();
+        auth()->forgetGuards();
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect();
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame('approved', $application->fresh()->status);
+        $this->get($form)->assertOk()->assertInertia(fn ($page) => $page->component('Auth/Dashboard/RoleApplications/Trainer')->where('application.status', 'approved'));
+        $this->get(route('auth.trainer-cockpit.index'))->assertOk();
+    }
+
+    public function test_rejection_preserves_an_independent_coach_role_and_explains_the_decision(): void
+    {
+        $this->seed(RolesPermissionsSeeder::class);
+        $coach = User::factory()->create();
+        $coach->assignRole('coach');
+        Sanctum::actingAs($coach);
+        $this->postJson('/api/v1/role-applications', ['type' => 'trainer'])->assertCreated();
+        $request = $coach->roleApplications()->sole();
+        $admin = User::factory()->create();
+        $admin->givePermissionTo('system.manage');
+        Sanctum::actingAs($admin);
+        $url = '/api/v1/admin/trainer-applications/'.$request->id.'/reject';
+        foreach (['', '   ', str_repeat('a', 2001)] as $invalid) {
+            $this->putJson($url, ['review_notes' => $invalid])->assertUnprocessable();
+            $this->assertSame('pending', $request->fresh()->status);
+        }
+        $this->putJson($url, ['review_notes' => 'Nachweis fehlt'])->assertOk();
+        Sanctum::actingAs($coach->fresh());
+        $this->getJson('/api/v1/role-applications')->assertOk()
+            ->assertJsonPath('data.0.status', 'rejected')->assertJsonPath('data.0.review_notes', 'Nachweis fehlt');
+        $this->assertTrue($coach->fresh()->hasRole('coach'));
+    }
+
     public function test_admin_notification_opens_only_the_requested_trainer_application(): void
     {
         $this->seed(RolesPermissionsSeeder::class);
@@ -43,7 +98,7 @@ class RoleApplicationTest extends TestCase
     }
 
 
-    public function test_athlete_gets_immediate_trainer_access_while_application_is_pending(): void
+    public function test_athlete_has_no_new_trainer_access_while_application_is_pending(): void
     {
         $this->seed(RolesPermissionsSeeder::class);
 
@@ -58,12 +113,12 @@ class RoleApplicationTest extends TestCase
         $response->assertRedirect();
         $athlete->refresh();
 
-        $this->assertTrue($athlete->hasRole('coach'));
+        $this->assertFalse($athlete->hasRole('coach'));
         $this->assertDatabaseHas('user_role_applications', [
             'user_id' => $athlete->id,
             'type' => UserRoleApplication::TYPE_TRAINER,
             'status' => UserRoleApplication::STATUS_PENDING,
-            'role_activated' => true,
+            'role_activated' => false,
         ]);
         $this->assertDatabaseHas('notifications', [
             'user_id' => $athlete->id,
@@ -88,7 +143,19 @@ class RoleApplicationTest extends TestCase
             ->assertJsonPath('data.application.type', 'trainer')
             ->assertJsonPath('data.application.status', 'pending');
 
+        $this->assertFalse($athlete->fresh()->hasRole('coach'));
+        $this->getJson('/api/v1/trainer-cockpit')->assertForbidden();
+        $this->postJson('/api/v1/role-applications', ['type' => 'trainer'])->assertOk();
+        $application = $athlete->roleApplications()->sole();
+        $url = '/api/v1/admin/trainer-applications/'.$application->id.'/approve';
+        $this->putJson($url)->assertForbidden();
+        $admin = User::factory()->create();
+        $admin->givePermissionTo('system.manage');
+        Sanctum::actingAs($admin);
+        $this->putJson($url)->assertOk()->assertJsonPath('data.application.status', 'approved');
+        Sanctum::actingAs($athlete->fresh());
         $this->assertTrue($athlete->fresh()->hasRole('coach'));
+        $this->getJson('/api/v1/trainer-cockpit')->assertOk();
     }
 
     public function test_sponsor_application_still_requires_explicit_confirmations(): void

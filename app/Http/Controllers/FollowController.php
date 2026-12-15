@@ -13,6 +13,7 @@ class FollowController extends Controller
     {
         abort_unless($request->user()->can('follow.user'), 403);
         abort_if($request->user()->is($user), 422, __('platform.social.self_follow'));
+        abort_if($request->user()->hasBlocked($user) || $user->hasBlocked($request->user()), 403);
 
         $follow = Follow::firstOrCreate([
             'follower_id' => $request->user()->id,

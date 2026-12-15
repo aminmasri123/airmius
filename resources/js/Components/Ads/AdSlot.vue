@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import PromotedPost from './PromotedPost.vue'
+import { useTheme } from '@/services/useTheme'
 
 const props = defineProps({
     excludePosts: { type: Array, default: () => [] },
@@ -23,6 +24,10 @@ const props = defineProps({
 })
 
 const ad = ref(null)
+const { isDark } = useTheme()
+const imageUrl = computed(() => (isDark.value ? ad.value?.image_dark_url : ad.value?.image_light_url) || ad.value?.image_url)
+const imageFailed = ref(false)
+watch(imageUrl, () => { imageFailed.value = false })
 const loading = ref(true)
 const failed = ref(false)
 const slotElement = ref(null)
@@ -145,7 +150,8 @@ onBeforeUnmount(() => {
     >
         <img
             v-if="ad.image_url"
-            :src="ad.image_url"
+            :src="imageFailed ? ad.image_url : imageUrl"
+            @error="imageFailed = true"
             :alt="ad.headline || ad.name || 'Anzeige'"
             class="w-full object-contain"
             :style="{ aspectRatio: imageRatio, maxHeight: isBanner ? '24rem' : undefined }"
@@ -153,7 +159,7 @@ onBeforeUnmount(() => {
 
         <div class="flex flex-col justify-between p-5">
             <div>
-                <div class="mb-3 inline-flex rounded-full bg-buttonPrimary/90 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-buttonTextPrimary">
+                <div class="mb-3 inline-flex rounded-full bg-buttonPrimary px-3 py-1 text-[11px] font-black uppercase tracking-wide text-buttonTextPrimary">
                     Anzeige
                 </div>
                 <p class="font-heading text-xl font-900 leading-tight" :class="isBanner ? 'max-w-xl text-2xl md:text-3xl' : ''">

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\GuardianAccessCodeRequested;
 use App\Services\GuardianChildRelationshipService;
 use App\Support\AppNotification;
+use App\Support\GuardianConsentState;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -404,20 +405,7 @@ class GuardianAccessController extends Controller
             $this->assertCanManageChild($request, $managedChild, $email);
             $this->assertChildMinor($managedChild);
 
-            $managedChild->forceFill([
-                'guardian_consent_at' => null,
-                'guardian_consent_rejected_at' => null,
-                'guardian_consent_revoked_at' => now(),
-                'guardian_consent_revoked_by_email' => $email,
-            ])->save();
-
-            if ($managedChild->hasRole('minor_player')) {
-                $managedChild->removeRole('minor_player');
-            }
-
-            if (! $managedChild->hasRole('minor_pending_consent')) {
-                $managedChild->assignRole('minor_pending_consent');
-            }
+            GuardianConsentState::revoke($managedChild, $email);
         });
 
         AppNotification::sendLocalized(

@@ -200,27 +200,38 @@ class LegalStatusCenterScreen extends StatelessWidget {
     BuildContext context,
     _PublicDocument document,
   ) async {
-    if (document.path == '/konto-loeschen' || document.path == '/verein-loeschen') {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => DeletionGuideScreen(
-          kind: document.path == '/konto-loeschen'
-              ? DeletionGuideKind.account
-              : DeletionGuideKind.club,
+    if (document.path == '/konto-loeschen' ||
+        document.path == '/verein-loeschen') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => DeletionGuideScreen(
+            kind: document.path == '/konto-loeschen'
+                ? DeletionGuideKind.account
+                : DeletionGuideKind.club,
+          ),
         ),
-      ));
+      );
       return;
     }
     final origin = AirmiusServicesScope.of(
       context,
     ).environment.apiBaseUrl.trim();
-    final uri = legalPublicUri(origin, document.path);
+    final uri = legalPublicUri(
+      origin,
+      document.path,
+      language: AirmiusScope.of(context).language,
+    );
     if (uri == null) {
       _showError(context);
       return;
     }
 
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && context.mounted) _showError(context);
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } on Exception {
+      // Some platforms throw when no application can open the link.
+    }
+    if (context.mounted) _showError(context);
   }
 
   void _showError(BuildContext context) {
@@ -231,12 +242,19 @@ class LegalStatusCenterScreen extends StatelessWidget {
 }
 
 @visibleForTesting
-Uri? legalPublicUri(String configuredOrigin, String path) {
+Uri? legalPublicUri(
+  String configuredOrigin,
+  String path, {
+  AirmiusLanguage? language,
+}) {
   final base = safeExternalHttpUrl(configuredOrigin, httpsOnly: false);
   if (base == null || !path.startsWith('/') || path.startsWith('//')) {
     return null;
   }
-  return base.replace(path: path, query: null, fragment: null);
+  return Uri.parse(base.origin).replace(
+    path: path,
+    queryParameters: language == null ? null : {'locale': language.code},
+  );
 }
 
 class _DocumentSection extends StatelessWidget {
@@ -310,8 +328,14 @@ class _DocumentTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(document.path == '/konto-loeschen' || document.path == '/verein-loeschen'
-                  ? Icons.chevron_right : Icons.open_in_new_outlined, color: muted, size: 20),
+              Icon(
+                document.path == '/konto-loeschen' ||
+                        document.path == '/verein-loeschen'
+                    ? Icons.chevron_right
+                    : Icons.open_in_new_outlined,
+                color: muted,
+                size: 20,
+              ),
             ],
           ),
         ),

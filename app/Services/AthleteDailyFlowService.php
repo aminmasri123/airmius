@@ -5,12 +5,13 @@ namespace App\Services;
 use App\Models\Event;
 use App\Models\File;
 use App\Models\NutritionGoal;
-use App\Models\NutritionMeal;
 use App\Models\SportRoute;
 use App\Models\TrainingLog;
 use App\Models\TrainingPlan;
 use App\Models\TrainingPlanItem;
 use App\Models\User;
+use App\Services\Training\TrainingResourceService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -18,7 +19,7 @@ class AthleteDailyFlowService
 {
     public function forUser(User $user): array
     {
-        $teamIds = $user->teams()->pluck('teams.id');
+        $teamIds = app(TrainingResourceService::class)->planMemberTeamIds($user);
         $now = now();
         $weekStart = $now->copy()->startOfWeek();
         $weekEnd = $now->copy()->endOfWeek();
@@ -59,7 +60,9 @@ class AthleteDailyFlowService
             ->limit(4)
             ->get(['id', 'type', 'data', 'read', 'created_at']);
 
-        return $this->fromDashboardData($user, $weekLogs, $upcomingItems, $upcomingEvents, $latestNotifications, $weekItems);
+        return $this->fromDashboardData($user, $weekLogs, $upcomingItems, $upcomingEvents, $latestNotifications, $weekItems, [
+            'training_logs' => $trainingLogs,
+        ]);
     }
 
     public function fromDashboardData(
@@ -71,12 +74,18 @@ class AthleteDailyFlowService
         ?Collection $weekItems = null,
         array $prefetched = [],
     ): array {
-        $todayStart = now()->copy()->startOfDay();
-        $todayEnd = now()->copy()->endOfDay();
-        $todayLogs = $weekLogs->filter(fn (TrainingLog $log) => $log->performed_at && $log->performed_at->betweenIncluded($todayStart, $todayEnd));
+        $day = $prefetched['nutrition_day'] ?? NutritionDiary::day($user);
+        $logs = $prefetched['training_logs'] ?? null;
+        // A Monday in the member's timezone can still be Sunday on the server.
+        // Fall back to the full local day if the preloaded list reached its cap.
+        $todayLogs = $logs !== null && $logs->count() < 120
+            ? $logs->filter(fn (TrainingLog $log) => $log->performed_at
+                && $log->performed_at->betweenIncluded($day, $day->endOfDay())
+                && ! in_array($log->status, ['draft', 'planned', 'missed'], true))
+            : NutritionDiary::training($user, $day)->get();
         $todayTrainingMinutes = (int) $todayLogs->sum('duration_minutes');
         $todayTrainingDistance = (int) $todayLogs->sum('distance_meters');
-        $nutrition = $this->nutritionSummary($user, $todayLogs, $prefetched);
+        $nutrition = $this->nutritionSummary($user, $day, $todayLogs, $prefetched);
         $nextItem = $upcomingItems->first();
         $nextEvent = $upcomingEvents->first();
         $lastRoute = array_key_exists('last_route', $prefetched)
@@ -161,7 +170,9 @@ class AthleteDailyFlowService
                 [
                     'key' => 'nutrition',
                     'title' => __('athlete_today.steps.nutrition.title'),
-                    'body' => __('athlete_today.steps.nutrition.meals', ['count' => (int) $nutrition['meals_today']]),
+                    'body' => $nutrition['meals_today'] === 1
+                        ? __('athlete_today.steps.nutrition.one_meal')
+                        : __('athlete_today.steps.nutrition.meals', ['count' => (int) $nutrition['meals_today']]),
                     'meta' => __('athlete_today.steps.nutrition.meta', ['current' => (int) $nutrition['today_calories'], 'target' => $calorieGoal]),
                     'progress' => $progress['nutrition'],
                     'href' => route('auth.nutrition.index'),
@@ -292,40 +303,19 @@ class AthleteDailyFlowService
         ];
     }
 
-    private function nutritionSummary(User $user, Collection $todayLogs, array $prefetched = []): array
+    private function nutritionSummary(User $user, CarbonImmutable $day, Collection $todayLogs, array $prefetched): array
     {
-        $today = now()->toDateString();
-        $weekStart = now()->copy()->subDays(6)->startOfDay();
-        $todayEnd = now()->copy()->endOfDay();
-        $meals = $prefetched['nutrition_meals'] ?? NutritionMeal::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('eaten_on', [$weekStart, $todayEnd])
-            ->latest('eaten_on')
-            ->limit(80)
-            ->get();
-        $todayMeals = $meals->filter(fn (NutritionMeal $meal) => $meal->eaten_on?->toDateString() === $today);
+        $summary = $prefetched['nutrition_summary'] ?? NutritionDiary::dashboard($user, $day);
         $goal = array_key_exists('nutrition_goal', $prefetched)
             ? $prefetched['nutrition_goal']
             : NutritionGoal::query()->where('user_id', $user->id)->first();
-        $calorieGoal = max(800, (int) ($goal?->daily_calories_target ?: 2200));
-        $waterMode = $goal?->water_target_mode ?: 'manual';
-        $manualWaterGoal = max(1000, (int) ($goal?->water_target_ml ?: 2500));
-        $baseWaterGoal = $goal?->body_weight_kg
-            ? $this->roundWater((float) $goal->body_weight_kg * 33)
-            : 2500;
-        $trainingWaterExtra = min(2000, (int) $todayLogs->sum(fn (TrainingLog $log) => $this->trainingWaterExtra($log)));
-        $waterGoal = $waterMode === 'auto'
-            ? min(10000, max(1000, $baseWaterGoal + $trainingWaterExtra))
-            : min(10000, $manualWaterGoal);
+        $goal ??= new NutritionGoal(['water_target_mode' => 'auto']);
+        $water = app(NutritionWaterTarget::class)->forDay($user, $goal, $day, $todayLogs);
 
-        return [
-            'today_calories' => (int) $todayMeals->sum('calories'),
-            'today_water_ml' => (int) $todayMeals->sum('water_ml'),
-            'meals_today' => $todayMeals->count(),
-            'week_calories' => (int) $meals->sum('calories'),
-            'calorie_goal' => $calorieGoal,
-            'water_goal_ml' => $waterGoal,
-            'water_mode' => $waterMode,
+        return $summary + [
+            'calorie_goal' => max(800, (int) ($goal->daily_calories_target ?: 2200)),
+            'water_goal_ml' => $water['target_ml'],
+            'water_mode' => $water['mode'],
         ];
     }
 
@@ -512,23 +502,6 @@ class AthleteDailyFlowService
             'api_target' => $apiTarget,
             'deep_link' => $deepLink,
         ];
-    }
-
-    private function trainingWaterExtra(TrainingLog $log): int
-    {
-        $minutes = max(0, (int) $log->duration_minutes);
-        $multiplier = match ((string) $log->intensity) {
-            'hart', 'hard' => 1.25,
-            'locker', 'easy', 'recovery' => 0.75,
-            default => 1.0,
-        };
-
-        return min(1500, $this->roundWater(($minutes / 60) * 500 * $multiplier));
-    }
-
-    private function roundWater(float|int $millilitres): int
-    {
-        return (int) (round($millilitres / 50) * 50);
     }
 
     private function distanceLabel(int $meters): string

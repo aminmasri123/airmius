@@ -50,7 +50,7 @@ final class SubscriptionProviderSyncService
                 : $request->delete($this->stripeSubscriptionUrl($subscription));
 
             if ($response->failed()) {
-                $this->logFailure('Stripe subscription cancellation failed.', $subscription, $response->status(), $response->json());
+                $this->logFailure('Stripe subscription cancellation failed.', $subscription, $response->status());
             }
         } catch (Throwable $exception) {
             $this->logException('Stripe subscription cancellation request failed.', $subscription, $exception);
@@ -69,7 +69,7 @@ final class SubscriptionProviderSyncService
             ]);
 
             if ($response->failed()) {
-                $this->logFailure('Stripe subscription reinstatement failed.', $subscription, $response->status(), $response->json());
+                $this->logFailure('Stripe subscription reinstatement failed.', $subscription, $response->status());
 
                 return false;
             }
@@ -111,7 +111,7 @@ final class SubscriptionProviderSyncService
                 ]);
 
             if ($tokenResponse->failed() || blank($tokenResponse->json('access_token'))) {
-                $this->logFailure('PayPal subscription token request failed.', $subscription, $tokenResponse->status(), $tokenResponse->json());
+                $this->logFailure('PayPal subscription token request failed.', $subscription, $tokenResponse->status());
 
                 return false;
             }
@@ -123,7 +123,7 @@ final class SubscriptionProviderSyncService
                 ->post($this->payPalBaseUrl().'/v1/billing/subscriptions/'.$subscription->provider_subscription_id.'/'.$action);
 
             if ($response->failed()) {
-                $this->logFailure("PayPal subscription {$action} failed.", $subscription, $response->status(), $response->json());
+                $this->logFailure("PayPal subscription {$action} failed.", $subscription, $response->status());
 
                 return false;
             }
@@ -160,15 +160,12 @@ final class SubscriptionProviderSyncService
         string $message,
         ClubSubscription|UserSubscription $subscription,
         int $status,
-        mixed $body,
     ): void {
         Log::warning($message, [
             'subscription_type' => $subscription instanceof ClubSubscription ? 'club' : 'user',
             'subscription_id' => $subscription->id,
             'payment_provider' => $subscription->payment_provider,
-            'provider_subscription_id' => $subscription->provider_subscription_id,
             'status' => $status,
-            'body' => $body,
         ]);
     }
 
@@ -181,8 +178,7 @@ final class SubscriptionProviderSyncService
             'subscription_type' => $subscription instanceof ClubSubscription ? 'club' : 'user',
             'subscription_id' => $subscription->id,
             'payment_provider' => $subscription->payment_provider,
-            'provider_subscription_id' => $subscription->provider_subscription_id,
-            'message' => $exception->getMessage(),
+            'exception' => $exception::class,
         ]);
     }
 }

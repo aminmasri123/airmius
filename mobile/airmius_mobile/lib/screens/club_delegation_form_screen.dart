@@ -32,6 +32,7 @@ class _ClubDelegationFormScreenState extends State<ClubDelegationFormScreen> {
   String _scopeType = 'club';
   int? _scopeId;
   late DateTime _startsAt, _endsAt;
+  bool _startImmediately = true;
   bool _saving = false;
   String? _error;
 
@@ -58,7 +59,8 @@ class _ClubDelegationFormScreenState extends State<ClubDelegationFormScreen> {
     if (value == null || !mounted) return;
     setState(() {
       if (start) {
-        _startsAt = DateUtils.isSameDay(value, now)
+        _startImmediately = DateUtils.isSameDay(value, now);
+        _startsAt = _startImmediately
             ? now
             : DateTime(value.year, value.month, value.day, 12);
         if (!_endsAt.isAfter(_startsAt)) {
@@ -87,8 +89,10 @@ class _ClubDelegationFormScreenState extends State<ClubDelegationFormScreen> {
         'permissions': _selected.toList(),
         'scope_type': _scopeType,
         'scope_id': _scopeType == 'club' ? null : _scopeId,
-        'starts_at': _startsAt.toIso8601String(),
-        'ends_at': _endsAt.toIso8601String(),
+        'starts_at': (_startImmediately ? DateTime.now() : _startsAt)
+            .toUtc()
+            .toIso8601String(),
+        'ends_at': _endsAt.toUtc().toIso8601String(),
       });
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {

@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api\V1;
 
 use App\Models\User;
+use App\Services\ClubDeletionService;
 use App\Services\PlanFeatureService;
 use App\Support\ClubActiveMembership;
 use App\Support\ClubPermissions;
@@ -24,6 +25,9 @@ class ClubResource extends JsonResource
 
         $planFeatureService = app(PlanFeatureService::class);
         $canManage = (bool) ($request->user()?->can('update', $this->resource) ?? false);
+        $deletion = $canManage && ($this->deletion_requested_at || $this->deletion_scheduled_at)
+            ? app(ClubDeletionService::class)->status($this->resource)
+            : null;
         $profileCapabilities = $request->user()
             ? ClubProfilePermissions::capabilities($this->resource, $request->user())
             : ['profile' => false, 'legal' => false, 'contact' => false, 'branding' => false];
@@ -185,7 +189,8 @@ class ClubResource extends JsonResource
             'can_manage_training_exercises' => $canEditTrainingExercises
                 && $planFeatureService->allows($this->resource, 'exercise_library_custom'),
             'can_delete' => (int) $this->owner_id === (int) $request->user()?->id,
-            'deletion_scheduled_at' => $canManage ? $this->deletion_scheduled_at?->toIso8601String() : null,
+            'deletion_requested_at' => $deletion['requested_at'] ?? null,
+            'deletion_scheduled_at' => $deletion['scheduled_at'] ?? null,
             'membership' => $membershipPivot ? [
                 'role' => $membershipPivot->role ?? null,
                 'status' => $membershipPivot->membership_status ?? null,
@@ -212,7 +217,9 @@ class ClubResource extends JsonResource
                 'paused_until' => isset($membershipPivot->paused_until) ? (string) $membershipPivot->paused_until : null,
             ] : null,
             'users_count' => $this->whenCounted('users'),
-            'teams_count' => $this->whenCounted('teams'),
+            'teams_count' => $this->whenCounted('teams', fn () => $this->teams_are_listed || $canManage
+                || ($request->user() && \App\Support\ClubActiveMembership::allows($this->resource, $request->user()))
+                ? (int) $this->teams_count : 0),
             'posts_count' => $this->whenCounted('posts'),
             'teams' => TeamResource::collection($this->whenLoaded('teams')),
             'open_jobs' => $request->routeIs('api.v1.clubs.show')

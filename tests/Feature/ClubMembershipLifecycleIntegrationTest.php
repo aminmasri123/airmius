@@ -421,6 +421,32 @@ class ClubMembershipLifecycleIntegrationTest extends TestCase
         $this->assertStringNotContainsString("route('auth.club-memberships.leave'", $source);
     }
 
+    public function test_exit_details_in_the_review_inbox_require_membership_management_or_approval(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $finance = User::factory()->create();
+        $club = $this->club($owner);
+        $club->users()->attach($member->id, ['role' => 'member', 'membership_status' => 'active']);
+        $club->users()->attach($finance->id, ['role' => 'financial_controller', 'membership_status' => 'active']);
+        $date = today()->addWeek()->toDateString();
+        $this->actingAs($member)->post(route('auth.club-membership-termination-requests.store', $club), [
+            'requested_termination_on' => $date, 'termination_reason' => 'Privater Umzug',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $inbox = route('auth.club-memberships.index', ['club_id' => $club->id, 'tab' => 'requests']);
+        $this->actingAs($owner)->get($inbox)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('clubs.0.club_requests.0.type', 'termination')
+            ->where('clubs.0.club_requests.0.requested_termination_on', $date)
+            ->where('clubs.0.club_requests.0.message', 'Privater Umzug'));
+        $this->actingAs($finance)->get($inbox)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('clubs.0.can_view_finance', true)
+            ->has('clubs.0.club_requests', 0))->assertDontSee('Privater Umzug');
+        $club->users()->updateExistingPivot($finance->id, ['permission_overrides' => [ClubPermissions::MEMBERS_APPROVE => true]]);
+        $this->actingAs($finance)->get($inbox)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('clubs.0.club_requests.0.requested_termination_on', $date));
+    }
+
     public function test_membership_manager_cannot_approve_their_own_membership_change_request(): void
     {
         $owner = User::factory()->create();

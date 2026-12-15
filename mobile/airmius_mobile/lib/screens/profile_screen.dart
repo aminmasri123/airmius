@@ -15,6 +15,7 @@ import 'account_management_screen.dart';
 import 'edit_form_screen.dart';
 import 'feed_center_screen.dart';
 import 'sport_profile_detail_screen.dart';
+import 'profile_skill_recommendation_screen.dart';
 import 'user_profile_detail_screen.dart';
 import 'member_card_screen.dart';
 import 'registration_onboarding_screen.dart';
@@ -170,6 +171,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String role,
   }) async {
     final t = AirmiusScope.of(context).t;
+    final token = authState.session?.token;
+    final applications = authState.isAuthenticated
+        ? _client.roleApplications()
+        : null;
     final shouldSignOut = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: airmiusSurfaceColor(context),
@@ -254,26 +259,88 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     );
                   },
                 ),
-                if (authState.isAuthenticated &&
-                    !(authState.user?.hasAnyRole(const [
-                          'coach',
-                          'assistant_coach',
-                          'performance_coach',
-                          'fitness_coach',
-                          'team_manager',
-                        ]) ??
-                        false)) ...[
-                  const SizedBox(height: 10),
-                  AirmiusButton(
-                    label: t('registrationOnboarding.submitTrainer'),
-                    icon: Icons.sports_outlined,
-                    secondary: true,
-                    onPressed: () async {
-                      Navigator.pop(sheetContext);
-                      await _submitTrainerApplication(authState);
-                    },
+                if (applications != null)
+                  ListenableBuilder(
+                    listenable: authState,
+                    builder: (_, _) => authState.session?.token != token
+                        ? const SizedBox.shrink()
+                        : FutureBuilder<AirmiusJson>(
+                            future: applications,
+                            builder: (_, snapshot) {
+                              if (snapshot.connectionState ==
+                                  ConnectionState.waiting) {
+                                return const LinearProgressIndicator();
+                              }
+                              final rows = snapshot.data?['data'];
+                              final trainer = rows is List
+                                  ? rows
+                                        .whereType<Map>()
+                                        .where(
+                                          (row) => row['type'] == 'trainer',
+                                        )
+                                        .firstOrNull
+                                  : null;
+                              final status = trainer?['status'];
+                              final note =
+                                  trainer?['review_notes']?.toString().trim() ??
+                                  '';
+                              final active =
+                                  authState.user?.hasAnyRole(const [
+                                    'coach',
+                                    'assistant_coach',
+                                    'performance_coach',
+                                    'fitness_coach',
+                                    'team_manager',
+                                  ]) ??
+                                  false;
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (snapshot.hasError)
+                                    Text(
+                                      _safeRoleApplicationError(
+                                        context,
+                                        snapshot.error!,
+                                      ),
+                                    ),
+                                  if (const [
+                                    'approved',
+                                    'pending',
+                                    'rejected',
+                                  ].contains(status))
+                                    ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(
+                                        "${t('accountType.coach')} · ${t('adminNative.$status')}",
+                                      ),
+                                      subtitle:
+                                          note.isNotEmpty && status != 'pending'
+                                          ? Text(note)
+                                          : null,
+                                    ),
+                                  if (!active &&
+                                      status != 'pending' &&
+                                      !snapshot.hasError) ...[
+                                    const SizedBox(height: 10),
+                                    AirmiusButton(
+                                      label: t(
+                                        'registrationOnboarding.submitTrainer',
+                                      ),
+                                      icon: Icons.sports_outlined,
+                                      secondary: true,
+                                      onPressed: () async {
+                                        Navigator.pop(sheetContext);
+                                        await _submitTrainerApplication(
+                                          authState,
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
                   ),
-                ],
                 const SizedBox(height: 10),
                 AirmiusButton(
                   label: t('profile.signOut'),
@@ -1464,8 +1531,12 @@ class _RecommendationsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (user.id > 0) ...[
+            ProfileFeedbackButton(userId: user.id),
+            const SizedBox(height: 16),
+          ],
           _SectionHeader(
-            title: t('profile.recommendations'),
+            title: t('profile.badges'),
             subtitle: t('profile.recommendationsBody'),
           ),
           const SizedBox(height: 12),

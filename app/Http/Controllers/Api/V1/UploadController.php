@@ -19,6 +19,7 @@ use App\Support\AppNotification;
 use App\Support\ClubActiveMembership;
 use App\Support\ClubFileAudience;
 use App\Support\ClubPermissions;
+use App\Support\FileWorkspaceQuery;
 use App\Support\UploadStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -75,6 +76,7 @@ class UploadController extends Controller
         ]);
 
         $filesQuery = File::query()
+            ->outsideClubTasks()
             ->with(['club', 'team', 'event'])
             ->where($scope)
             ->whereDoesntHave('messages')
@@ -113,7 +115,7 @@ class UploadController extends Controller
                 ->findOrFail($request->integer('folder_id'));
         }
 
-        $search = trim((string) $request->input('search', ''));
+        $search = FileWorkspaceQuery::normalize((string) $request->input('search', ''));
         $sort = $this->sort($request);
         $perPage = $this->perPage($request);
 
@@ -121,13 +123,15 @@ class UploadController extends Controller
             ->withCount('files')
             ->where($scope)
             ->where('parent_id', $currentFolder?->id)
-            ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', '%'.$search.'%'));
+            ->when($search !== '', fn (Builder $query) => $query->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [FileWorkspaceQuery::literalPattern($search)]));
 
         $files = File::query()
+            ->outsideClubTasks()
             ->with(['club', 'team', 'event', 'folder:id,name'])
             ->withExists([
                 'externalShares as has_public_shares' => fn (Builder $query) => $query
                     ->where('email', 'public-link')
+                    ->where('shared_by_user_id', $request->user()->id)
                     ->where(fn (Builder $query) => $query
                         ->whereNull('expires_at')
                         ->orWhere('expires_at', '>', now())),
@@ -135,7 +139,7 @@ class UploadController extends Controller
             ->where($scope)
             ->where('folder_id', $currentFolder?->id)
             ->whereDoesntHave('messages')
-            ->when($search !== '', fn (Builder $query) => $query->where('display_name', 'like', '%'.$search.'%'));
+            ->when($search !== '', fn (Builder $query) => $query->whereRaw("LOWER(display_name) LIKE ? ESCAPE '!'", [FileWorkspaceQuery::literalPattern($search)]));
 
         if (! empty($scope['club_id'])) {
             $club = Club::find($scope['club_id']);
@@ -182,6 +186,7 @@ class UploadController extends Controller
                         'id' => $team->id,
                         'name' => $team->name,
                         'club_id' => $team->club_id,
+                        'description' => $team->club->name,
                     ])
                     ->values(),
                 'search' => $search,
@@ -317,9 +322,14 @@ class UploadController extends Controller
                 : ClubFileAudience::MEMBERS,
         ]));
 
-        return (new FileResource($file->loadMissing(['club', 'team', 'event'])))
-            ->response()
-            ->setStatusCode(201);
+        $resource = new FileResource($file->loadMissing(['club', 'team', 'event']));
+        if ($data['scope'] === 'user') {
+            $resource->additional(['meta' => [
+                'storage_usage' => $this->planFeatures->userStorageSummary($request->user()),
+            ]]);
+        }
+
+        return $resource->response()->setStatusCode(201);
     }
 
     public function update(Request $request, File $file)
@@ -415,6 +425,7 @@ class UploadController extends Controller
     /** Create a revocable public preview link for logged-out recipients. */
     public function publicShare(Request $request, File $file)
     {
+        $this->checkShareActor($request);
         Gate::authorize('share', $file);
 
         $data = $request->validate([
@@ -441,11 +452,12 @@ class UploadController extends Controller
                 'token' => $token,
                 'expires_at' => $expiresAt->toJSON(),
             ],
-        ], 201);
+        ], 201, ['Cache-Control' => 'private, no-store']);
     }
 
     public function revokePublicShares(Request $request, File $file)
     {
+        $this->checkShareActor($request);
         Gate::authorize('share', $file);
 
         $deleted = FileShare::query()
@@ -461,6 +473,14 @@ class UploadController extends Controller
                 'count' => $deleted,
             ],
         ]);
+    }
+
+    private function checkShareActor(Request $request): void
+    {
+        // A web tab can still show the previous account after another tab signs in.
+        if ($request->hasHeader('X-Airmius-File-Actor')) {
+            abort_unless($request->header('X-Airmius-File-Actor') === (string) $request->user()->id, 403);
+        }
     }
 
     public function storeFolder(Request $request)
@@ -515,12 +535,14 @@ class UploadController extends Controller
 
     private function authorizeScope(Request $request, array $data): array
     {
-        return match ($data['scope'] ?? 'user') {
+        $scope = match ($data['scope'] ?? 'user') {
             'club' => $this->clubScope($request, $data['club_id'] ?? null),
             'team' => $this->teamScope($request, $data['team_id'] ?? null),
             'event' => $this->eventScope($request, $data['event_id'] ?? null),
             default => ['user_id' => $request->user()->id, 'club_id' => null, 'team_id' => null, 'event_id' => null],
         };
+
+        return FileWorkspaceQuery::checkParents($data, $scope);
     }
 
     private function clubScope(Request $request, $clubId = null): array
@@ -695,16 +717,16 @@ class UploadController extends Controller
 
         foreach ($dispositionParts as $part) {
             if (in_array($part, self::DISALLOWED_FILE_EXTENSIONS, true)) {
-                throw ValidationException::withMessages(['file_name' => 'Dieser Dateityp ist aus SicherheitsGründen nicht erlaubt.']);
+                throw ValidationException::withMessages(['file_name' => __('file_manager.blocked_type')]);
             }
         }
 
         if ($extension !== '' && in_array($extension, self::DISALLOWED_FILE_EXTENSIONS, true)) {
-            throw ValidationException::withMessages(['file_name' => 'Dieser Dateityp ist aus SicherheitsGründen nicht erlaubt.']);
+            throw ValidationException::withMessages(['file_name' => __('file_manager.blocked_type')]);
         }
 
         if (in_array(strtolower($mimeType), self::DISALLOWED_MIME_TYPES, true)) {
-            throw ValidationException::withMessages(['mime_type' => 'Dieser Dateityp ist aus SicherheitsGründen nicht erlaubt.']);
+            throw ValidationException::withMessages(['mime_type' => __('file_manager.blocked_type')]);
         }
     }
 
@@ -725,12 +747,12 @@ class UploadController extends Controller
 
         foreach ($dispositionParts as $part) {
             if (in_array($part, self::DISALLOWED_FILE_EXTENSIONS, true)) {
-                throw ValidationException::withMessages(['file' => 'Dieser Dateityp ist aus SicherheitsGründen nicht erlaubt.']);
+                throw ValidationException::withMessages(['file' => __('file_manager.blocked_type')]);
             }
         }
 
         if ($extension !== '' && in_array($extension, self::DISALLOWED_FILE_EXTENSIONS, true)) {
-            throw ValidationException::withMessages(['file' => 'Dieser Dateityp ist aus SicherheitsGründen nicht erlaubt.']);
+            throw ValidationException::withMessages(['file' => __('file_manager.blocked_type')]);
         }
 
         $mimes = array_filter([
@@ -740,7 +762,7 @@ class UploadController extends Controller
 
         foreach ($mimes as $mime) {
             if (in_array($mime, self::DISALLOWED_MIME_TYPES, true)) {
-                throw ValidationException::withMessages(['file' => 'Dieser Dateityp ist aus SicherheitsGründen nicht erlaubt.']);
+                throw ValidationException::withMessages(['file' => __('file_manager.blocked_type')]);
             }
         }
 

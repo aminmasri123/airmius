@@ -13,9 +13,11 @@ class BadgeController extends Controller
     {
         return Inertia::render('Auth/Dashboard/Badges/Index', [
             'badges' => Badge::query()
+                ->withCount('users')
                 ->orderBy('actor_type')
                 ->orderBy('trigger')
                 ->orderBy('threshold')
+                ->orderBy('id')
                 ->get(),
             'actorTypes' => ['sportler', 'trainer', 'verein', 'team'],
             'triggers' => ['xp', 'level', 'streak', 'reason'],

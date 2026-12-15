@@ -134,6 +134,59 @@ class ClubMembershipTerminationTest extends TestCase
         );
     }
 
+    public function test_leaving_one_club_preserves_other_training_and_own_invoice_history_in_both_clubs(): void
+    {
+        $member = User::factory()->create();
+        $clubs = [];
+        foreach (['A', 'B'] as $name) {
+            $owner = User::factory()->create();
+            $club = Club::factory()->create(['owner_id' => $owner->id]);
+            $club->users()->attach($member, ['role' => 'member', 'membership_status' => 'active']);
+            $team = Team::factory()->create(['club_id' => $club->id]);
+            $team->users()->attach($member, ['role' => 'member']);
+            $event = \App\Models\Event::create([
+                'club_id' => $club->id, 'team_id' => $team->id, 'user_id' => $owner->id,
+                'title' => 'Training '.$name, 'type' => 'training', 'visibility' => 'private',
+                'start_time' => today()->addDays(15), 'status' => 'scheduled',
+            ]);
+            $invoice = \App\Models\Invoice::create([
+                'club_id' => $club->id, 'user_id' => $member->id, 'membership_user_id' => $member->id,
+                'title' => 'Beitrag '.$name, 'number' => 'T08-10-'.$name, 'amount' => '12.00',
+                'issued_at' => today(), 'due_date' => today(), 'status' => 'open', 'claim_status' => 'open',
+            ]);
+            app(\App\Services\ClubInvoicePaymentService::class)->record($invoice, ['method' => 'cash'], $owner);
+            $clubs[$name] = compact('owner', 'club', 'event', 'invoice', 'team');
+        }
+        $a = $clubs['A'];
+        Sanctum::actingAs($member);
+        foreach ($clubs as $data) {
+            $this->getJson('/api/v1/events/'.$data['event']->id)->assertOk();
+        }
+        $exit = today()->addDays(5);
+        $url = '/api/v1/clubs/'.$a['club']->id;
+        $id = $this->postJson($url.'/termination-requests', [
+            'requested_termination_on' => $exit->toDateString(), 'termination_reason' => 'Umzug',
+        ])->assertCreated()->json('data.id');
+        Sanctum::actingAs($a['owner']);
+        $this->postJson($url.'/membership-requests/'.$id.'/approve')->assertOk();
+        Sanctum::actingAs($member);
+        $this->artisan('airmius:process-membership-terminations', ['--date' => $exit->copy()->subDay()->toDateString()])->assertSuccessful();
+        $this->getJson('/api/v1/events/'.$a['event']->id)->assertOk();
+        $this->travelTo($exit);
+        $this->artisan('airmius:process-membership-terminations', ['--date' => $exit->toDateString()])->assertSuccessful();
+        $this->getJson('/api/v1/events/'.$a['event']->id)->assertNotFound();
+        $this->getJson('/api/v1/events/'.$clubs['B']['event']->id)->assertOk();
+        $this->assertDatabaseHas('club_user', ['user_id' => $member->id, 'club_id' => $clubs['B']['club']->id, 'membership_status' => 'active']);
+        $this->getJson('/api/v1/billing/invoices')->assertOk()->assertJsonCount(2, 'data');
+        foreach ($clubs as $name => $data) {
+            $id = $data['invoice']->id;
+            $this->getJson("/api/v1/billing/invoices/{$id}?kind=club_invoice")
+                ->assertOk()->assertJsonPath('data.number', 'T08-10-'.$name)->assertJsonPath('data.status', 'paid');
+            $this->get("/api/v1/billing/invoices/club_invoice/{$id}/download")
+                ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        }
+    }
+
     public function test_open_invoice_blocks_termination_request_and_owner_cannot_request_one(): void
     {
         $owner = User::factory()->create();

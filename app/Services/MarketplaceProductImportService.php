@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\MarketplaceProduct;
 use App\Models\User;
 use App\Support\MarketplaceProductInput;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class MarketplaceProductImportService
 {
@@ -19,39 +21,59 @@ class MarketplaceProductImportService
 
     public function productDataFromRow(array $row, User $user, callable $clubResolver, int $line, array &$errors): ?array
     {
-        $title = trim((string) ($row['titel'] ?? $row['title'] ?? ''));
+        $previousErrorCount = count($errors);
+        $title = Str::trim((string) ($row['titel'] ?? $row['title'] ?? ''));
+        $description = Str::trim((string) ($row['beschreibung'] ?? $row['description'] ?? ''));
+        $sku = Str::trim((string) ($row['artikelnummer'] ?? $row['sku'] ?? ''));
         $priceCents = $this->moneyToCents($row['preis_eur'] ?? $row['preis'] ?? $row['price_eur'] ?? null);
         $offerType = $this->normalizeOfferType($row['angebotstyp'] ?? $row['offer_type'] ?? 'physical_product');
-        $productType = $this->normalizeProductType($row['produkt_typ'] ?? $row['product_type'] ?? 'single');
+        $productType = $this->normalizeProductType($row['produkttyp'] ?? $row['produkt_typ'] ?? $row['product_type'] ?? 'single');
         $category = $this->categoryForOffer($offerType, $row['kategorie'] ?? $row['category'] ?? null);
         $stockQuantity = trim((string) ($row['lagerbestand'] ?? $row['bestand'] ?? $row['stock_quantity'] ?? ''));
         $imageUrl = trim((string) ($row['hauptbild_url'] ?? $row['image_url'] ?? ''));
 
         if ($title === '') {
             $errors[] = "Zeile {$line}: Titel fehlt.";
+        } elseif (mb_strlen($title) > 255) {
+            $errors[] = "Zeile {$line}: Titel darf höchstens 255 Zeichen lang sein.";
+        }
+
+        if (mb_strlen($description) > 2000) {
+            $errors[] = "Zeile {$line}: Beschreibung darf höchstens 2000 Zeichen lang sein.";
+        }
+
+        if (mb_strlen($sku) > 80) {
+            $errors[] = "Zeile {$line}: Artikelnummer darf höchstens 80 Zeichen lang sein.";
         }
 
         if ($priceCents === null) {
             $errors[] = "Zeile {$line}: Preis fehlt oder ist ungültig.";
         }
 
-        if ($imageUrl !== '' && ! filter_var($imageUrl, FILTER_VALIDATE_URL)) {
+        if ($imageUrl !== '' && (mb_strlen($imageUrl) > 2048 || ! filter_var($imageUrl, FILTER_VALIDATE_URL))) {
             $errors[] = "Zeile {$line}: Hauptbild-URL ist ungültig.";
         }
 
-        if ($offerType === 'physical_product' && $productType !== 'digital' && ((int) $stockQuantity) < 1) {
-            $errors[] = "Zeile {$line}: Lagerbestand muss mindestens 1 sein.";
+        if ($offerType === 'physical_product' && $productType !== 'digital'
+            && (! ctype_digit($stockQuantity) || (int) $stockQuantity < 1 || (int) $stockQuantity > 2147483647)) {
+            $errors[] = "Zeile {$line}: Lagerbestand muss eine ganze Zahl zwischen 1 und 2147483647 sein.";
         }
 
         if ($offerType === 'service') {
             $errors[] = "Zeile {$line}: Dienstleistungen werden aktuell nur intern von Airmius angelegt.";
         }
 
-        if ($title === '' || $priceCents === null || $offerType === 'service' || ($imageUrl !== '' && ! filter_var($imageUrl, FILTER_VALIDATE_URL))) {
+        if (count($errors) > $previousErrorCount) {
             return null;
         }
 
-        $club = $clubResolver($row['verein_id'] ?? $row['club_id'] ?? null);
+        try {
+            $club = $clubResolver($row['verein_id'] ?? $row['club_id'] ?? null);
+        } catch (ValidationException $exception) {
+            $errors[] = "Zeile {$line}: ".$exception->getMessage();
+
+            return null;
+        }
         $galleryImages = collect(preg_split('/\r\n|\r|\n|;|\|/', (string) ($row['galerie_bild_urls'] ?? $row['gallery_image_urls'] ?? '')))
             ->map(fn (string $url) => trim($url))
             ->filter(fn (string $url) => $url !== '' && filter_var($url, FILTER_VALIDATE_URL))
@@ -74,7 +96,7 @@ class MarketplaceProductImportService
             'user_id' => $user->id,
             'club_id' => $club?->id,
             'title' => $title,
-            'description' => trim((string) ($row['beschreibung'] ?? $row['description'] ?? '')),
+            'description' => $description,
             'product_attributes' => MarketplaceProductInput::attributesFromText((string) ($row['merkmale'] ?? $row['attributes_text'] ?? '')),
             'attribute_options' => [],
             'variants' => [],
@@ -83,7 +105,7 @@ class MarketplaceProductImportService
             'category' => $category,
             'offer_type' => $offerType,
             'product_type' => $isDigital ? 'digital' : $productType,
-            'sku' => trim((string) ($row['artikelnummer'] ?? $row['sku'] ?? '')) ?: null,
+            'sku' => $sku !== '' ? $sku : null,
             'is_shippable' => $isDigital ? false : $this->boolFromImport($row['versandpflichtig'] ?? $row['is_shippable'] ?? true),
             'manages_stock' => $managesStock,
             'stock_quantity' => $managesStock ? max(1, (int) $stockQuantity) : null,
@@ -106,7 +128,7 @@ class MarketplaceProductImportService
 
     public function buildTemplate(array $categoryCommissions): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'airmius-products-').'.xlsx';
+        $path = tempnam(sys_get_temp_dir(), 'airmius-products-');
         $zip = new \ZipArchive();
         $zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
 
@@ -175,10 +197,8 @@ XML);
         $delimiter = str_contains($firstLine, ';') ? ';' : (str_contains($firstLine, "\t") ? "\t" : ',');
         $tableRows = [];
 
-        while (($values = fgetcsv($handle, 0, $delimiter)) !== false) {
-            if ($values !== [null] && $values !== false) {
-                $tableRows[] = $values;
-            }
+        while (($values = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
+            $tableRows[] = $values;
         }
 
         fclose($handle);
@@ -196,7 +216,12 @@ XML);
         $sharedStrings = [];
         $sharedStringsXml = $zip->getFromName('xl/sharedStrings.xml');
         if ($sharedStringsXml !== false) {
-            $xml = simplexml_load_string($sharedStringsXml);
+            $xml = simplexml_load_string($sharedStringsXml, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+            if ($xml === false) {
+                $zip->close();
+
+                return [];
+            }
             foreach ($xml->si ?? [] as $string) {
                 $text = isset($string->t) ? (string) $string->t : '';
                 foreach ($string->r ?? [] as $run) {
@@ -213,7 +238,10 @@ XML);
             return [];
         }
 
-        $xml = simplexml_load_string($sheetXml);
+        $xml = simplexml_load_string($sheetXml, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        if ($xml === false) {
+            return [];
+        }
         $tableRows = [];
 
         foreach ($xml->sheetData->row ?? [] as $row) {
@@ -236,7 +264,7 @@ XML);
 
             if ($values !== []) {
                 ksort($values);
-                $tableRows[] = $values;
+                $tableRows[((int) $row['r'] ?: count($tableRows) + 1) - 1] = $values;
             }
         }
 
@@ -262,7 +290,11 @@ XML);
         }
 
         $rows = [];
-        foreach (array_slice($tableRows, $headerIndex + 1) as $values) {
+        foreach ($tableRows as $record => $values) {
+            if ($record <= $headerIndex) {
+                continue;
+            }
+
             $row = [];
             foreach ($headers as $index => $header) {
                 if ($header !== '') {
@@ -270,12 +302,21 @@ XML);
                 }
             }
 
+            // A spreadsheet program can cache a commission even on unused template rows.
+            unset($row['airmius_provision_'], $row['airmius_provision_eur'], $row['auszahlung_eur']);
             if (array_filter($row, fn ($value) => filled($value))) {
+                if (count($rows) >= 100) {
+                    throw ValidationException::withMessages([
+                        'import_file' => 'Pro Datei sind höchstens 100 Produkte möglich. Bitte teile die Datei auf.',
+                    ]);
+                }
+
+                $row['_import_line'] = $record + 1;
                 $rows[] = $row;
             }
         }
 
-        return array_slice($rows, 0, 100);
+        return $rows;
     }
 
     private function buildSheetXml(array $categoryCommissions): string
@@ -387,27 +428,17 @@ XML);
 
     private function moneyToCents(mixed $value): ?int
     {
-        $value = trim((string) $value);
-
-        if ($value === '') {
+        $value = Str::trim((string) $value);
+        // Never reinterpret a minus sign, stray letters or excess decimal places as another price.
+        if (! preg_match('/^(?:(?:EUR|€)\h*)?([0-9]+(?:[.,][0-9]{1,2})?|[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]{1,2}|[0-9]{1,3}(?:,[0-9]{3})+\.[0-9]{1,2})(?:\h*(?:€|EUR))?$/iuD', $value, $matches)) {
             return null;
         }
 
-        $value = preg_replace('/[^0-9,.\-]/', '', $value);
-        if ($value === '' || $value === '-') {
-            return null;
-        }
+        $parts = preg_split('/[.,](?=[0-9]{1,2}$)/', $matches[1]);
+        $whole = str_replace([',', '.'], '', $parts[0]);
+        $cents = (int) ($whole.str_pad($parts[1] ?? '', 2, '0'));
 
-        $lastComma = strrpos($value, ',');
-        $lastDot = strrpos($value, '.');
-        if ($lastComma !== false && ($lastDot === false || $lastComma > $lastDot)) {
-            $value = str_replace('.', '', $value);
-            $value = str_replace(',', '.', $value);
-        } else {
-            $value = str_replace(',', '', $value);
-        }
-
-        return is_numeric($value) ? (int) round(((float) $value) * 100) : null;
+        return $cents <= 4294967295 ? $cents : null;
     }
 
     private function normalizeOfferType(mixed $value): string

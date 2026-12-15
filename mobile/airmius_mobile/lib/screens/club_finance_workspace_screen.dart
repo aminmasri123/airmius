@@ -506,6 +506,8 @@ class _ClubFinanceWorkspaceScreenState
       'phone': value.remove('contact_phone'),
     }..removeWhere((_, item) => item == null || '$item'.isEmpty);
     value['application_snapshot'] = {
+      if (application['requirements'] != null)
+        'requirements': application['requirements'],
       'reference': value.remove('reference'),
       'channel': value.remove('channel'),
     }..removeWhere((_, item) => item == null || '$item'.isEmpty);
@@ -560,10 +562,7 @@ class _ClubFinanceWorkspaceScreenState
       if (nextStatus == 'approved') ...{
         'approved_on': today(),
         'approved_amount':
-            ((program['approved_amount_cents'] as num? ??
-                program['requested_amount_cents'] as num? ??
-                0) /
-            100),
+            (program['requested_amount_cents'] as num? ?? 0) / 100,
       },
       if (nextStatus == 'own_contribution_secured')
         'own_contribution':
@@ -571,10 +570,7 @@ class _ClubFinanceWorkspaceScreenState
       if (nextStatus == 'paid_out') ...{
         'paid_out_on': today(),
         'paid_out_amount':
-            ((program['paid_out_amount_cents'] as num? ??
-                program['approved_amount_cents'] as num? ??
-                0) /
-            100),
+            (program['approved_amount_cents'] as num? ?? 0) / 100,
       },
     });
     if (value == null || !mounted) return;
@@ -905,8 +901,11 @@ class _ClubFinanceWorkspaceScreenState
 
   Future<void> _close(Map<String, dynamic> period) async {
     final end = DateTime.parse('${period['ends_on']}');
-    final nextStart = DateTime.utc(end.year, end.month, end.day + 1)
-        .toIso8601String().substring(0, 10);
+    final nextStart = DateTime.utc(
+      end.year,
+      end.month,
+      end.day + 1,
+    ).toIso8601String().substring(0, 10);
     final value = await form('Jahresabschluss', [
       select(
         'next_period_id',
@@ -1681,6 +1680,17 @@ class _FinanceDialogState extends State<_FinanceDialog> {
                           validator: (value) {
                             if (field.required &&
                                 (value ?? '').trim().isEmpty) {
+                              return field.label;
+                            }
+                            if (const {
+                                  'requested_amount',
+                                  'own_contribution',
+                                  'approved_amount',
+                                  'paid_out_amount',
+                                }.contains(field.key) &&
+                                !RegExp(
+                                  r'^[0-9]{1,7}([.,][0-9]{1,2})?$',
+                                ).hasMatch((value ?? '').trim())) {
                               return field.label;
                             }
                             if (field.number &&

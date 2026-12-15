@@ -8,6 +8,7 @@ use App\Models\Ride;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\RideAddressService;
+use App\Services\RideAudience;
 use App\Services\RidePricingService;
 use App\Services\RideService;
 use App\Support\AppNotification;
@@ -27,37 +28,19 @@ class RideController extends Controller
     {
         $this->authorize('viewAny', Ride::class);
         $user = $request->user();
-        $friendIds = $user->friendships()->pluck('friend_id');
-        $clubIds = $this->relatedClubIds($user);
-        $teamIds = $this->relatedTeamIds($user);
-        $canManageAllRides = $this->canManageAllRides($user);
+        $audience = RideAudience::forUser($user);
+        $clubIds = $audience->clubIds;
+        $teamIds = $audience->teamIds;
 
         $rides = Ride::query()
-            ->with(['driver:id,name', 'users:id,name', 'club:id,name', 'team:id,name', 'event:id,title,start_time,club_id,team_id'])
-            ->when(! $canManageAllRides, function ($query) use ($user, $friendIds, $clubIds, $teamIds) {
-                $query
-                    ->where(function ($query) use ($user, $friendIds, $clubIds, $teamIds) {
-                        $query
-                            ->where('driver_id', $user->id)
-                            ->orWhereHas('users', fn ($users) => $users->where('users.id', $user->id))
-                            ->orWhere('visibility', 'public')
-                            ->orWhere(fn ($query) => $query
-                                ->where('visibility', 'friends')
-                                ->whereIn('driver_id', $friendIds))
-                            ->orWhere(fn ($query) => $query
-                                ->where('visibility', 'club')
-                                ->whereIn('club_id', $clubIds))
-                            ->orWhere(fn ($query) => $query
-                                ->where('visibility', 'team')
-                                ->whereIn('team_id', $teamIds));
-                    });
-            })
+            ->with(Ride::detailsFor($user))
+            ->when(! $this->canManageAllRides($user), fn ($query) => $audience->restrict($query, $user))
             ->tap(fn ($query) => app(RideAddressService::class)->filter($query, $request))
             ->orderBy('departure_time')
             ->orderByDesc('created_at')
             ->get()
             ->filter(fn (Ride $ride) => app(RideAddressService::class)->matchesRadius($ride, $request))
-            ->map(function (Ride $ride) use ($user) {
+            ->map(function (Ride $ride) use ($user, $audience) {
                 $isDriver = (int) $ride->driver_id === (int) $user->id;
                 $acceptedUsers = $ride->users->filter(fn (User $member) => $member->pivot?->status === Ride::MEMBER_STATUS_ACCEPTED)->values();
                 $pendingUsers = $ride->users->filter(fn (User $member) => $member->pivot?->status === Ride::MEMBER_STATUS_REQUESTED)->values();
@@ -72,6 +55,7 @@ class RideController extends Controller
                     $isDriver,
                     $isJoined,
                     $hasPendingRequest,
+                    $audience,
                 );
                 $canSeePrivateDetails = $isDriver || $isJoined || $canUpdate;
 
@@ -81,7 +65,7 @@ class RideController extends Controller
                     'team_id' => $ride->team_id,
                     'club' => $ride->club,
                     'team' => $ride->team,
-                    'event_id' => $ride->event_id,
+                    'event_id' => $ride->event?->id,
                     'event' => $ride->event,
                     'driver_id' => $ride->driver_id,
                     'driver' => $ride->driver,
@@ -156,8 +140,7 @@ class RideController extends Controller
 
         $data = $this->validatedRideData($request);
 
-        $ride = $this->service->create($request->user(), $data);
-        $this->service->join($ride, $request->user());
+        $this->service->create($request->user(), $data);
 
         return back()->with('success', __('rides.flash.created'));
     }
@@ -178,7 +161,7 @@ class RideController extends Controller
         ]);
 
         $this->notifyParticipants(
-            $ride->fresh(['users', 'driver']),
+            $ride->fresh(['activeUsers']),
             'ride.updated',
             'rides.notifications.updated_title',
             'rides.notifications.updated_body',
@@ -227,6 +210,10 @@ class RideController extends Controller
             return back()->with('error', __('rides.flash.full'));
         }
 
+        if (in_array($result, [RideService::RESULT_PAST, RideService::RESULT_NOT_ALLOWED], true)) {
+            return back()->with('error', $this->joinBlockMessage($result));
+        }
+
         if ($result === RideService::RESULT_ALREADY_JOINED) {
             return back()->with('success', __('rides.flash.already_joined'));
         }
@@ -273,29 +260,23 @@ class RideController extends Controller
     public function leave(Ride $ride)
     {
         $user = auth()->user();
-        $ownPivot = $ride->users()
-            ->where('users.id', $user->id)
-            ->first()?->pivot;
-
         if ((int) $ride->driver_id === (int) $user->id) {
             return back()->with('error', __('rides.flash.driver_cannot_leave'));
         }
 
-        if (! $ownPivot) {
+        $status = $this->service->detachParticipant($ride, $user);
+        if ($status === null) {
             return back()->with('error', __('rides.flash.not_participant'));
         }
 
-        if ($ownPivot->status === Ride::MEMBER_STATUS_REQUESTED) {
-            $ride->users()->detach($user->id);
-
+        if ($status === Ride::MEMBER_STATUS_REQUESTED) {
             return back()->with('success', __('rides.flash.request_withdrawn'));
         }
 
-        if ($ownPivot->status !== Ride::MEMBER_STATUS_ACCEPTED) {
+        if ($status !== Ride::MEMBER_STATUS_ACCEPTED) {
             return back()->with('error', __('rides.flash.action_unavailable'));
         }
 
-        $ride->users()->detach($user->id);
         AppNotification::sendLocalized(
             $ride->driver_id,
             'ride.left',
@@ -320,6 +301,14 @@ class RideController extends Controller
             return back()->with('error', __('rides.flash.full'));
         }
 
+        if ($result === RideService::RESULT_PAST) {
+            return back()->with('error', $this->joinBlockMessage('past'));
+        }
+
+        if ($result === RideService::RESULT_NOT_ALLOWED) {
+            return back()->with('error', __('rides.flash.action_unavailable'));
+        }
+
         if ($result !== RideService::RESULT_APPROVED) {
             return back()->with('error', __('rides.flash.request_not_found'));
         }
@@ -342,23 +331,26 @@ class RideController extends Controller
     public function rejectRequest(Ride $ride, User $user)
     {
         $this->authorize('update', $ride);
+        $mayNotify = $user->can('view', $ride);
         $updated = $this->service->rejectRequest($ride, $user);
 
         if (! $updated) {
             return back()->with('error', __('rides.flash.request_not_found'));
         }
 
-        AppNotification::sendLocalized(
-            $user,
-            'ride.request_rejected',
-            'rides.notifications.rejected_title',
-            'rides.notifications.rejected_body',
-            ['from' => $ride->from, 'to' => $ride->to],
-            [
-                'ride_id' => $ride->id,
-                'url' => route('auth.rides.index'),
-            ],
-        );
+        if ($mayNotify) {
+            AppNotification::sendLocalized(
+                $user,
+                'ride.request_rejected',
+                'rides.notifications.rejected_title',
+                'rides.notifications.rejected_body',
+                ['from' => $ride->from, 'to' => $ride->to],
+                [
+                    'ride_id' => $ride->id,
+                    'url' => route('auth.rides.index'),
+                ],
+            );
+        }
 
         return back()->with('success', __('rides.flash.request_rejected'));
     }
@@ -366,35 +358,33 @@ class RideController extends Controller
     public function removeMember(Ride $ride, User $user)
     {
         $this->authorize('update', $ride);
-        $memberPivot = $ride->users()
-            ->where('users.id', $user->id)
-            ->first()?->pivot;
-
-        if (! $memberPivot) {
-            return back()->with('error', __('rides.flash.active_member_not_found'));
-        }
-
+        $mayNotify = $user->can('view', $ride);
         if ((int) $user->id === (int) $ride->driver_id) {
             return back()->with('error', __('rides.flash.driver_cannot_be_removed'));
         }
 
-        if ($memberPivot->status !== Ride::MEMBER_STATUS_ACCEPTED) {
+        $status = $this->service->detachParticipant($ride, $user, acceptedOnly: true);
+        if ($status === null) {
+            return back()->with('error', __('rides.flash.active_member_not_found'));
+        }
+
+        if ($status !== Ride::MEMBER_STATUS_ACCEPTED) {
             return back()->with('error', __('rides.flash.only_active_member'));
         }
 
-        $ride->users()->detach($user->id);
-
-        AppNotification::sendLocalized(
-            $user,
-            'ride.member_removed',
-            'rides.notifications.removed_title',
-            'rides.notifications.removed_body',
-            ['from' => $ride->from, 'to' => $ride->to],
-            [
-                'ride_id' => $ride->id,
-                'url' => route('auth.rides.index'),
-            ],
-        );
+        if ($mayNotify) {
+            AppNotification::sendLocalized(
+                $user,
+                'ride.member_removed',
+                'rides.notifications.removed_title',
+                'rides.notifications.removed_body',
+                ['from' => $ride->from, 'to' => $ride->to],
+                [
+                    'ride_id' => $ride->id,
+                    'url' => route('auth.rides.index'),
+                ],
+            );
+        }
 
         return back()->with('success', __('rides.flash.member_removed'));
     }
@@ -404,6 +394,9 @@ class RideController extends Controller
         $this->authorize('delete', $ride);
         $participants = $ride->users()->where('users.id', '!=', $ride->driver_id)->wherePivotIn('status', [Ride::MEMBER_STATUS_REQUESTED, Ride::MEMBER_STATUS_ACCEPTED])->get();
         foreach ($participants as $participant) {
+            if ($participant->cannot('view', $ride)) {
+                continue;
+            }
             AppNotification::sendLocalized(
                 $participant,
                 'ride.deleted',
@@ -448,8 +441,9 @@ class RideController extends Controller
             'team_id' => [$data['visibility'] === 'team' ? 'required' : 'nullable'],
         ]);
 
-        $clubIds = $this->relatedClubIds($request->user());
-        $teamIds = $this->relatedTeamIds($request->user());
+        $audience = RideAudience::forUser($request->user());
+        $clubIds = $audience->clubIds;
+        $teamIds = $audience->teamIds;
 
         if (! empty($data['club_id']) && ! $clubIds->contains((int) $data['club_id'])) {
             abort(403);
@@ -501,42 +495,6 @@ class RideController extends Controller
         return $parts ? implode(' - ', $parts) : null;
     }
 
-    private function relatedClubIds(User $user)
-    {
-        return $user->clubs()
-            ->pluck('clubs.id')
-            ->merge($this->managedChildren($user)
-                ->load(['clubs:id', 'teams:id,club_id'])
-                ->flatMap(fn (User $child) => $child->clubs->pluck('id')
-                    ->merge($child->teams->pluck('club_id')->filter())))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values();
-    }
-
-    private function relatedTeamIds(User $user)
-    {
-        return $user->teams()
-            ->pluck('teams.id')
-            ->merge($this->managedChildren($user)
-                ->load('teams:id')
-                ->flatMap(fn (User $child) => $child->teams->pluck('id')))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values();
-    }
-
-    private function managedChildren(User $user)
-    {
-        return User::query()
-            ->whereDate('birth_date', '>', now()->subYears(16)->toDateString())
-            ->where(function ($query) use ($user) {
-                $query->where('guardian_user_id', $user->id)
-                    ->orWhere('guardian_email', mb_strtolower((string) $user->email));
-            })
-            ->get();
-    }
-
     private function pickupPrivateLabel(Ride $ride): ?string
     {
         $street = trim(implode(' ', array_filter([
@@ -569,8 +527,8 @@ class RideController extends Controller
         array $data,
         ?int $excludeUserId = null,
     ): void {
-        foreach ($ride->users as $participant) {
-            if ((int) $participant->id === (int) $excludeUserId) {
+        foreach ($ride->activeUsers as $participant) {
+            if ((int) $participant->id === (int) $excludeUserId || $participant->cannot('view', $ride)) {
                 continue;
             }
 
@@ -585,9 +543,16 @@ class RideController extends Controller
             || $user->can('rides.manage');
     }
 
-    private function resolveJoinState(Ride $ride, User $user, int $acceptedCount, bool $isDriver, bool $isJoined, bool $hasPendingRequest): array
-    {
-        $canJoinByPolicy = $user->can('join', $ride);
+    private function resolveJoinState(
+        Ride $ride,
+        User $user,
+        int $acceptedCount,
+        bool $isDriver,
+        bool $isJoined,
+        bool $hasPendingRequest,
+        ?RideAudience $audience = null,
+    ): array {
+        $canJoinByPolicy = $user->can('join', [$ride, $audience]);
         $isRideFull = $acceptedCount >= (int) $ride->seats;
         $isPastRide = (bool) $ride->departure_time && now()->gt($ride->departure_time);
 

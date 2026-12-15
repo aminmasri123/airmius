@@ -20,6 +20,12 @@ class ConversationResource extends JsonResource
                 : $this->resource->roleFor($viewerId));
         $isOwner = $viewerRole === Conversation::ROLE_OWNER;
         $canManage = $isOwner || $viewerRole === Conversation::ROLE_MODERATOR;
+        $canPost = $this->type === 'group'
+            ? $this->posting_policy !== Conversation::POSTING_MANAGEMENT || $canManage
+            : $this->resource->canSendMessages($viewerId);
+        $directDetail = $this->type === 'direct' && $request->route('conversation')
+            && $request->user() && $this->resource->relationLoaded('users');
+        $peer = $directDetail ? $this->users->first(fn ($user) => (int) $user->id !== $viewerId) : null;
 
         return [
             'id' => $this->id,
@@ -27,7 +33,8 @@ class ConversationResource extends JsonResource
             'request_sender_id' => $this->request_sender_id,
             'can_respond_to_request' => $this->type === 'direct' && $this->request_status === 'pending'
                 && (int) $this->request_sender_id !== $viewerId,
-            'can_send_messages' => $this->resource->canSendMessages($viewerId),
+            'can_send_messages' => $canPost
+                && (! $directDetail || $peer?->allowsDirectMessagesFrom($request->user())),
             'club_id' => $this->club_id,
             'team_id' => $this->team_id,
             'owner_id' => $this->owner_id,
@@ -36,9 +43,9 @@ class ConversationResource extends JsonResource
             'description' => $this->description,
             'posting_policy' => $this->posting_policy ?? 'all',
             'scheduled_at' => $this->scheduled_at?->toJSON(),
-            'owner' => new UserResource($this->whenLoaded('owner')),
-            'team' => new TeamResource($this->whenLoaded('team')),
-            'users' => UserResource::collection($this->whenLoaded('users')),
+            'owner' => new ChatUserResource($this->whenLoaded('owner')),
+            'team' => $this->whenLoaded('team', fn () => $this->team->only(['id', 'club_id', 'name'])),
+            'users' => ChatUserResource::collection($this->whenLoaded('users')),
             'viewer_role' => $this->when(
                 $request->user() && $this->type === 'group',
                 fn () => $viewerRole,
@@ -50,17 +57,12 @@ class ConversationResource extends JsonResource
                     'can_manage_members' => $canManage,
                     'can_manage_roles' => $isOwner,
                     'can_delete_group' => $isOwner,
-                    'can_send_messages' => $this->posting_policy !== Conversation::POSTING_MANAGEMENT || $canManage,
+                    'can_send_messages' => $canPost,
                 ],
             ),
             'direct_peer_has_blocked' => $this->when(
-                $this->type === 'direct'
-                    && $request->route('conversation')
-                    && $request->user()
-                    && $this->resource->relationLoaded('users'),
-                fn () => (bool) $request->user()->hasBlocked(
-                    $this->users->first(fn ($user) => (int) $user->id !== (int) $request->user()->id)
-                ),
+                $directDetail,
+                fn () => (bool) $request->user()->hasBlocked($peer),
             ),
             'messages_count' => $this->whenCounted('messages'),
             'unread_messages_count' => $this->when(isset($this->unread_messages_count), $this->unread_messages_count),

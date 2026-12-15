@@ -1,0 +1,93 @@
+import { execFile } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { promisify } from 'node:util'
+import { expect, test } from '@playwright/test'
+import { login } from './bridge-session.mjs'
+import { state, withFlutter, useApp } from './flutter-client.mjs'
+
+test('T09-11 coach reviews 65 units and explicitly accepts before the plan appears on mobile', async ({ page, request, baseURL }) => {
+    test.setTimeout(120000)
+    page.setDefaultTimeout(9000)
+    expect(baseURL).toMatch(/^http:\/\/127\.0\.0\.1:[0-9]+$/)
+    const health = await request.get('/up', { maxRedirects: 0 })
+    expect(health.headers()['x-airmius-browser-qa']).toBe('isolated-sqlite')
+    const { stdout } = await promisify(execFile)(process.execPath, ['scripts/browser-qa.mjs', 'seed-ai-training'])
+    const trainer = JSON.parse(stdout.split(/\r?\n/).find(line => line.startsWith('BROWSER_QA_AI_TRAINING=')).split('=')[1])
+    const db = new DatabaseSync(join(state, 'airmius.sqlite'), { readOnly: true })
+    const key = randomBytes(16).toString('hex')
+    const title = 'Laufplan ' + key.slice(0, 8)
+    const plans = () => db.prepare('select id,title,status,starts_on from training_plans where created_by=?').all(trainer.id)
+    const button = name => page.getByRole('button', { name, exact: true })
+    try {
+        await login(page, baseURL, trainer.email)
+        await page.setExtraHTTPHeaders({ 'X-Airmius-QA-Training': 'local' })
+        await page.goto('/training/plans/ai/create')
+        await page.getByLabel('Planname', { exact: true }).fill(title)
+        await page.getByLabel('Trainingsziel', { exact: true }).fill('Regelmäßiges Laufen für mehr Ausdauer')
+        await button('Laufen').click()
+        await expect(button('Laufen')).toHaveAttribute('aria-pressed', 'true')
+        await button('Weiter').click()
+        await page.getByLabel(/^Niveau/).selectOption('intermediate')
+        const numbers = page.getByRole('spinbutton')
+        await numbers.nth(0).fill('27')
+        await expect(button('Plan generieren')).toBeDisabled()
+        await numbers.nth(0).fill('13')
+        await numbers.nth(1).fill('5')
+        await numbers.nth(2).fill('40')
+        const start = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10)
+        await page.getByLabel('Startdatum', { exact: true }).fill(start)
+        await expect(page.getByText('65 geplante Einheiten', { exact: false })).toBeVisible()
+        const preview = () => page.waitForResponse(r => r.url().endsWith('/training/ai/plans/preview'))
+        const first = preview()
+        await button('Plan generieren').click()
+        const missing = await first
+        expect(missing.status()).toBe(422)
+        expect((await missing.json()).profile_estimate_allowed).toBe(true)
+        expect(plans()).toHaveLength(0)
+        const accepted = preview()
+        const result = page.waitForResponse(r => r.url().includes('/training/ai/generations/') && r.ok())
+        await button('Ich kenne sie nicht - vorsichtig generieren').click()
+        expect((await accepted).status()).toBe(202)
+        const snapshot = await (await result).json()
+        expect(snapshot.status, snapshot.message).toBe('completed')
+        expect(snapshot.plan.items).toHaveLength(65)
+        expect(snapshot.plan.settings.starts_on).toBe(start)
+        const confirm = button('Plan bestätigen & speichern')
+        await expect(confirm).toBeDisabled()
+        await expect(page.getByText('Mit Schätzungen erstellt', { exact: true })).toBeVisible()
+        expect(plans()).toHaveLength(0)
+        const agreement = page.getByRole('checkbox', { name: /Ich habe die Warnungen/ })
+        await agreement.check()
+        await button('Zurück').click()
+        await numbers.first().fill('9')
+        await expect(page.getByRole('button', { name: /Schritt 3/i })).toBeDisabled()
+        await page.reload()
+        await expect(confirm).toBeDisabled()
+        await expect(agreement).not.toBeChecked()
+        await expect(page.locator('time[datetime="' + start + '"]').first()).toBeVisible()
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        if (withFlutter) {
+            await useApp(baseURL, key, 'start', 'ai_plan', trainer.email)
+            expect(plans()).toHaveLength(0)
+        }
+        await agreement.check()
+        const save = page.waitForResponse(r => r.url().endsWith('/training/ai/plans') && r.request().method() === 'POST')
+        await confirm.click()
+        expect((await save).ok()).toBe(true)
+        await expect(page).not.toHaveURL(/\/ai\/create/)
+        expect(plans()).toHaveLength(1)
+        const plan = plans()[0]
+        expect(plan.title).toBe(title)
+        expect(plan.status).toBe('published')
+        expect(plan.starts_on.slice(0, 10)).toBe(start)
+        await page.goto('/training/plans/ai/create')
+        await expect(page.getByLabel('Planname', { exact: true })).toBeEnabled()
+        await expect(confirm).toHaveCount(0)
+        expect(db.prepare('select count(*) n from training_plan_items where training_plan_id=?').get(plan.id).n).toBe(65)
+        if (withFlutter) await useApp(baseURL, key + ':' + plan.id, 'verify', 'ai_plan', trainer.email)
+    } finally {
+        db.close()
+    }
+})

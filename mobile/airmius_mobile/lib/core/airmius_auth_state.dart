@@ -164,23 +164,7 @@ class AirmiusAuthState extends ChangeNotifier {
         password: password,
         deviceName: _mobileDeviceName,
       );
-      final data = json['data'];
-      if (data is JsonMap && _truthy(data['two_factor_required'])) {
-        final challengeToken = data['challenge_token']?.toString().trim() ?? '';
-        if (challengeToken.isEmpty) {
-          _error = _authMessage('auth.error.unexpected');
-          _setPhase(AirmiusAuthPhase.error);
-          return;
-        }
-        _twoFactorChallengeToken = challengeToken;
-        final methods = data['available_methods'];
-        _twoFactorAvailableMethods = methods is List
-            ? methods.map((method) => method.toString()).toSet()
-            : const {};
-        _twoFactorLocale = locale;
-        _setPhase(AirmiusAuthPhase.twoFactorRequired);
-        return;
-      }
+      if (_startTwoFactor(json, locale)) return;
       await _completeTokenSignIn(
         json,
         locale: locale,
@@ -341,6 +325,59 @@ class AirmiusAuthState extends ChangeNotifier {
     }
   }
 
+  bool _startTwoFactor(JsonMap json, String locale) {
+    final data = json['data'];
+    if (data is JsonMap && _truthy(data['two_factor_required'])) {
+      final challengeToken = data['challenge_token']?.toString().trim() ?? '';
+      if (challengeToken.isEmpty) {
+        _error = _authMessage('auth.error.unexpected');
+        _setPhase(AirmiusAuthPhase.error);
+        return true;
+      }
+      _twoFactorChallengeToken = challengeToken;
+      final methods = data['available_methods'];
+      _twoFactorAvailableMethods = methods is List
+          ? methods.map((method) => method.toString()).toSet()
+          : const {};
+      _twoFactorLocale = locale;
+      _setPhase(AirmiusAuthPhase.twoFactorRequired);
+      return true;
+    }
+    return false;
+  }
+
+  void socialLoginError(String? reason, String locale) {
+    if (isAuthenticated) return;
+    _locale = locale;
+    _error = _authMessage(switch (reason) {
+      'cancelled' => 'auth.social.cancelled',
+      'link' => 'auth.social.link',
+      _ => 'auth.social.failed',
+    });
+    _setPhase(AirmiusAuthPhase.error);
+  }
+
+  Future<void> exchangeSocialLogin({
+    required String code,
+    required String verifier,
+    required String locale,
+  }) async {
+    if (isAuthenticated) return;
+    _locale = locale;
+    _error = null;
+    _setPhase(AirmiusAuthPhase.loading);
+    try {
+      final json = await clientFactory(
+        null,
+      ).exchangeSocialLogin(code: code, verifier: verifier);
+      if (_phase != AirmiusAuthPhase.loading || isAuthenticated) return;
+      if (_startTwoFactor(json, locale)) return;
+      await signInWithToken(token: _tokenFrom(json), locale: locale);
+    } catch (_) {
+      if (_phase == AirmiusAuthPhase.loading) socialLoginError(null, locale);
+    }
+  }
+
   Future<void> signInWithToken({
     required String token,
     String locale = 'de',
@@ -377,10 +414,10 @@ class AirmiusAuthState extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshUser() async {
+  Future<void> refreshUser({bool inBackground = false}) async {
     final current = _session;
     if (current == null || !current.isAuthenticated) return;
-    _setPhase(AirmiusAuthPhase.loading);
+    if (!inBackground) _setPhase(AirmiusAuthPhase.loading);
     try {
       final repos = AirmiusRepositoryBundle.api(clientFactory(current));
       final user = await repos.auth.currentUser();
@@ -395,6 +432,7 @@ class AirmiusAuthState extends ChangeNotifier {
         return;
       }
       if (_session?.token != current.token) return;
+      if (inBackground) rethrow;
       _error = _authMessage('auth.error.unexpected');
       _setPhase(AirmiusAuthPhase.error);
     }
@@ -537,7 +575,9 @@ class AirmiusAuthState extends ChangeNotifier {
     final callback = onAuthenticated;
     if (callback == null) return;
     unawaited(
-      callback(session).then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+      callback(
+        session,
+      ).then<void>((_) {}, onError: (Object _, StackTrace _) {}),
     );
   }
 

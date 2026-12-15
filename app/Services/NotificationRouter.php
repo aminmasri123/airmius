@@ -90,7 +90,7 @@ final class NotificationRouter
                 'notification_id' => $notification->id,
                 'user_id' => $notification->user_id,
                 'type' => $notification->type,
-                'message' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
 
@@ -101,7 +101,7 @@ final class NotificationRouter
                 'notification_id' => $notification->id,
                 'user_id' => $notification->user_id,
                 'type' => $notification->type,
-                'message' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }

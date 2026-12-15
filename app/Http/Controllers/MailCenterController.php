@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Invoice;
 use App\Models\MailDelivery;
 use App\Models\MailSenderAudit;
 use App\Models\MailSenderSetting;
@@ -12,14 +11,16 @@ use App\Notifications\AdminInvoiceCreated;
 use App\Notifications\AdminInvoiceStatusUpdated;
 use App\Notifications\ClubInvoiceCreated;
 use App\Notifications\InactiveAccountNotice;
+use App\Support\AdminMailDeliveryList;
+use App\Support\MailInvoiceRecipient;
 use App\Support\QueueInspection;
 use App\Support\TransactionalMail;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
+use Illuminate\Notifications\Channels\MailChannel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,45 +28,17 @@ class MailCenterController extends Controller
 {
     public function index(Request $request): Response
     {
-        $filters = $request->validate([
-            'status' => ['nullable', 'string', Rule::in(['sent', 'failed', 'skipped', 'resolved'])],
-            'type' => ['nullable', 'string', 'max:120'],
-        ]);
-
-        $deliveries = MailDelivery::query()
-            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
-            ->when($filters['type'] ?? null, fn ($query, string $type) => $query->where('mail_type', $type))
-            ->latest()
-            ->paginate(20)
-            ->withQueryString()
-            ->through(fn (MailDelivery $delivery) => [
-                'id' => $delivery->id,
-                'mail_type' => $delivery->mail_type,
-                'status' => $delivery->status,
-                'recipient' => [
-                    'name' => $delivery->recipient_name,
-                    'email' => $delivery->recipient_email,
-                ],
-                'from_address' => $delivery->from_address,
-                'mailer' => $delivery->mailer,
-                'used_category' => $delivery->used_category,
-                'primary_category' => $delivery->primary_category,
-                'fallback_category' => $delivery->fallback_category,
-                'error_message' => $delivery->error_message,
-                'context' => $delivery->context ?: [],
-                'resendable' => $this->resendable($delivery),
-                'sent_at' => $delivery->sent_at?->toIso8601String(),
-                'created_at' => $delivery->created_at?->toIso8601String(),
-            ]);
+        $deliveries = AdminMailDeliveryList::page($request)->withQueryString();
+        $filters = $request->only(['status', 'type']);
 
         return Inertia::render('Auth/Dashboard/Admin/MailCenter/Index', [
             'deliveries' => $deliveries,
             'summary' => $this->summary(),
-            'queue' => $this->queueSummary(),
+            'queue' => app(QueueInspection::class)->summary($request),
             'senders' => $this->senders(),
             'preferences' => $this->preferences(),
             'canManageSecrets' => $this->canManageSecrets($request),
-            'audits' => $this->audits(),
+            ...AdminMailDeliveryList::audits($request),
             'categories' => array_keys(config('airmius_mail.senders', [])),
             'types' => MailDelivery::query()->select('mail_type')->distinct()->orderBy('mail_type')->pluck('mail_type')->values(),
             'filters' => [
@@ -124,11 +97,11 @@ class MailCenterController extends Controller
         $setting->fill([
             'mailer' => $defaults['mailer'] ?? 'smtp',
             'from_address' => $data['from_address'],
-            'from_name' => $data['from_name'] ?: config('mail.from.name'),
-            'host' => $data['host'] ?: config('mail.mailers.'.($defaults['mailer'] ?? 'smtp').'.host'),
-            'port' => $data['port'] ?: config('mail.mailers.'.($defaults['mailer'] ?? 'smtp').'.port'),
-            'username' => $data['username'] ?: $data['from_address'],
-            'scheme' => $data['scheme'] ?: null,
+            'from_name' => ($data['from_name'] ?? null) ?: config('mail.from.name'),
+            'host' => ($data['host'] ?? null) ?: config('mail.mailers.'.($defaults['mailer'] ?? 'smtp').'.host'),
+            'port' => ($data['port'] ?? null) ?: config('mail.mailers.'.($defaults['mailer'] ?? 'smtp').'.port'),
+            'username' => ($data['username'] ?? null) ?: $data['from_address'],
+            'scheme' => ($data['scheme'] ?? null) ?: null,
             'active' => (bool) ($data['active'] ?? false),
             'updated_by' => $request->user()->id,
         ]);
@@ -149,71 +122,113 @@ class MailCenterController extends Controller
 
     public function testSender(Request $request, string $category)
     {
-        $this->authorizeSecrets($request);
+        $this->sendTest($request, $category);
 
+        return back()->with('success', 'Testmail wurde gesendet.');
+    }
+
+    public function sendTest(Request $request, string $category): void
+    {
+        $this->authorizeSecrets($request);
         abort_unless(array_key_exists($category, config('airmius_mail.senders', [])), 404);
 
-        $transport = app(TransactionalMail::class)->transportFor($category);
-
         try {
-            Mail::mailer($transport['mailer'])
+            $transport = app(TransactionalMail::class)->transportFor($category);
+            $sent = Mail::mailer($transport['mailer'])
                 ->raw('Dies ist eine Testmail für die Mailbox-Kategorie '.$category.'.', function ($message) use ($request, $transport, $category) {
                     $message
                         ->to($request->user()->email)
                         ->from($transport['address'], $transport['name'])
                         ->subject('Airmius Testmail: '.$category);
                 });
-
-            $this->auditSender($request, $category, 'sender.test_sent', null, [
-                'category' => $category,
-                'mailer' => $transport['mailer'],
-                'from_address' => $transport['address'],
-                'test_recipient' => $request->user()->email,
-            ]);
-
-            return back()->with('success', 'Testmail wurde gesendet.');
-        } catch (\Throwable $exception) {
-            $this->auditSender($request, $category, 'sender.test_failed', null, [
-                'category' => $category,
-                'mailer' => $transport['mailer'],
-                'from_address' => $transport['address'],
-                'error' => str($exception->getMessage())->limit(180)->toString(),
-            ]);
-
-            return back()->with('error', 'Testmail ist fehlgeschlagen.');
+        } catch (\Throwable) {
+            $sent = null;
         }
+
+        $snapshot = [
+            'category' => $category,
+            'mailer' => $transport['mailer'] ?? null,
+            'from_address' => $transport['address'] ?? null,
+        ];
+        if (! $sent) {
+            $this->auditSender($request, $category, 'sender.test_failed', null, $snapshot + ['error' => 'sender.test_failed']);
+            throw ValidationException::withMessages(['sender_test' => __('mail_delivery.failed')]);
+        }
+
+        $this->auditSender($request, $category, 'sender.test_sent', null, $snapshot + [
+            'test_recipient' => $request->user()->email,
+        ]);
     }
 
     public function resend(Request $request, MailDelivery $mailDelivery)
     {
-        $categories = array_keys(config('airmius_mail.senders', []));
+        $this->retryDelivery($request, $mailDelivery);
 
+        return back()->with('success', 'Mail wurde erneut gesendet.');
+    }
+
+    public function retryDelivery(Request $request, MailDelivery $mailDelivery): void
+    {
         $data = $request->validate([
-            'category' => ['required', Rule::in($categories)],
+            'category' => ['required', Rule::in(array_keys(config('airmius_mail.senders', [])))],
         ]);
 
-        $recipient = $mailDelivery->recipient_id
-            ? User::query()->find($mailDelivery->recipient_id)
-            : null;
+        // Reserve before any SMTP operation. A second request (or a manual resolve)
+        // must never see a retryable row while the outcome of this send is unknown.
+        [$delivery, $recipient, $notification] = DB::transaction(function () use ($mailDelivery) {
+            $delivery = MailDelivery::query()->lockForUpdate()->findOrFail($mailDelivery->id);
+            if (! AdminMailDeliveryList::canResolve($delivery)) {
+                throw ValidationException::withMessages(['resend' => __('mail_delivery.not_retryable')]);
+            }
 
-        if (! $recipient?->email) {
-            return back()->with('error', 'Empfänger konnte nicht gefunden werden.');
-        }
+            $recipient = User::query()->find($delivery->recipient_id);
+            if (! $recipient?->email || ! hash_equals(strtolower($recipient->email), strtolower((string) $delivery->recipient_email))) {
+                throw ValidationException::withMessages(['resend' => __('mail_delivery.recipient')]);
+            }
 
-        $notification = $this->notificationFor($mailDelivery);
+            $notification = $this->notificationFor($delivery);
+            if (! $notification) {
+                throw ValidationException::withMessages(['resend' => __('mail_delivery.not_retryable')]);
+            }
 
-        if (! $notification) {
-            return back()->with('error', 'Diese Mail-Art kann noch nicht automatisch erneut gesendet werden.');
-        }
+            $reserved = MailDelivery::query()->whereKey($delivery->id)
+                ->whereIn('status', ['failed', 'skipped'])
+                ->update([
+                    'status' => 'processing',
+                    'attempts' => DB::raw('attempts + 1'),
+                    'last_attempt_at' => now(),
+                ]);
+            if (! $reserved) {
+                throw ValidationException::withMessages(['resend' => __('mail_delivery.not_retryable')]);
+            }
 
-        $transport = app(TransactionalMail::class)->transportFor($data['category']);
+            return [$delivery->refresh(), $recipient, $notification];
+        });
 
         try {
-            $recipient->notify($notification($transport));
+            $transport = app(TransactionalMail::class)->transportFor($data['category']);
+            // These synchronous, mail-only notifications need the transport receipt.
+            // notify() returns void even if a MessageSending listener cancels delivery.
+            $sent = app(MailChannel::class)->send($recipient, $notification($transport));
+        } catch (\Throwable) {
+            $sent = null;
+        }
 
+        if (! $sent) {
+            $delivery->update([
+                'status' => 'failed', 'failed_at' => now(), 'error_message' => 'manual_resend_failed',
+                'provider_status' => 'failed',
+            ]);
+            throw ValidationException::withMessages(['resend' => __('mail_delivery.failed')]);
+        }
+
+        // If recording the receipt fails, the reservation remains in place. Do not retry
+        // a message already accepted by the transport as if sending itself had failed.
+        DB::transaction(function () use ($delivery, $recipient, $transport, $data, $request) {
             MailDelivery::create([
-                'dedupe_key' => 'manual-resend:'.$mailDelivery->id.':'.now()->timestamp,
-                'mail_type' => $mailDelivery->mail_type,
+                'dedupe_key' => 'manual-resend:'.$delivery->id,
+                'mail_type' => $delivery->mail_type,
+                'club_id' => $delivery->club_id,
                 'recipient_id' => $recipient->id,
                 'recipient_email' => $recipient->email,
                 'recipient_name' => $recipient->name,
@@ -222,47 +237,34 @@ class MailCenterController extends Controller
                 'used_category' => $transport['category'],
                 'mailer' => $transport['mailer'],
                 'from_address' => $transport['address'],
-                'context' => ($mailDelivery->context ?: []) + [
-                    'resent_from_delivery_id' => $mailDelivery->id,
-                    'manual_resend' => true,
-                ],
+                'context' => ['resent_from_delivery_id' => $delivery->id, 'manual_resend' => true],
                 'sent_at' => now(),
             ]);
-
-            return back()->with('success', 'Mail wurde erneut gesendet.');
-        } catch (\Throwable $exception) {
-            MailDelivery::create([
-                'dedupe_key' => 'manual-resend-failed:'.$mailDelivery->id.':'.now()->timestamp,
-                'mail_type' => $mailDelivery->mail_type,
-                'recipient_id' => $recipient->id,
-                'recipient_email' => $recipient->email,
-                'recipient_name' => $recipient->name,
-                'status' => 'failed',
-                'primary_category' => $data['category'],
-                'used_category' => $transport['category'],
-                'mailer' => $transport['mailer'],
-                'from_address' => $transport['address'],
-                'error_message' => $exception->getMessage(),
-                'context' => ($mailDelivery->context ?: []) + [
-                    'resent_from_delivery_id' => $mailDelivery->id,
-                    'manual_resend' => true,
-                ],
+            $delivery->update([
+                'status' => 'resolved',
+                'context' => array_merge($delivery->context ?: [], [
+                    'resolved_by' => $request->user()->id,
+                    'resolved_at' => now()->toIso8601String(),
+                ]),
             ]);
-
-            return back()->with('error', 'Erneuter Versand ist fehlgeschlagen.');
-        }
+        });
     }
 
     public function resolve(MailDelivery $mailDelivery)
     {
-        $mailDelivery->update([
-            'status' => 'resolved',
-            'error_message' => $mailDelivery->error_message ?: 'Manuell erledigt.',
-            'context' => ($mailDelivery->context ?: []) + [
-                'resolved_by' => auth()->id(),
-                'resolved_at' => now()->toIso8601String(),
-            ],
-        ]);
+        DB::transaction(function () use ($mailDelivery) {
+            $delivery = MailDelivery::query()->lockForUpdate()->findOrFail($mailDelivery->id);
+            abort_unless(AdminMailDeliveryList::canResolve($delivery), 409);
+
+            $delivery->update([
+                'status' => 'resolved',
+                'error_message' => $delivery->error_message ?: 'Manuell erledigt.',
+                'context' => ($delivery->context ?: []) + [
+                    'resolved_by' => auth()->id(),
+                    'resolved_at' => now()->toIso8601String(),
+                ],
+            ]);
+        });
 
         return back()->with('success', 'Mail-Eintrag wurde erledigt.');
     }
@@ -279,24 +281,6 @@ class MailCenterController extends Controller
         ];
     }
 
-    private function queueSummary(): array
-    {
-        return app(QueueInspection::class)->summary() + [
-            'failed_jobs' => Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0,
-            'recent_failed_jobs' => Schema::hasTable('failed_jobs')
-                ? DB::table('failed_jobs')
-                    ->latest('failed_at')
-                    ->limit(5)
-                    ->get(['id', 'queue', 'exception', 'failed_at'])
-                    ->map(fn ($job) => [
-                        'id' => $job->id,
-                        'queue' => $job->queue,
-                        'failed_at' => $job->failed_at ? Carbon::parse($job->failed_at)->toIso8601String() : null,
-                        'error' => str($job->exception)->before("\n")->limit(180)->toString(),
-                    ])
-                : [],
-        ];
-    }
 
     private function senders(): array
     {
@@ -329,23 +313,6 @@ class MailCenterController extends Controller
             ->all();
     }
 
-    private function audits(): array
-    {
-        return MailSenderAudit::query()
-            ->latest()
-            ->limit(20)
-            ->get()
-            ->map(fn (MailSenderAudit $audit) => [
-                'id' => $audit->id,
-                'category' => $audit->category,
-                'action' => $audit->action,
-                'actor_id' => $audit->actor_id,
-                'before' => $audit->before,
-                'after' => $audit->after,
-                'created_at' => $audit->created_at?->toIso8601String(),
-            ])
-            ->all();
-    }
 
     private function preferences(): array
     {
@@ -438,24 +405,6 @@ class MailCenterController extends Controller
         ]);
     }
 
-    private function resendable(MailDelivery $delivery): bool
-    {
-        if (! $delivery->recipient_id) {
-            return false;
-        }
-
-        if (str_starts_with((string) $delivery->mail_type, 'inactive_account.')) {
-            return true;
-        }
-
-        return in_array($delivery->mail_type, [
-            'invoice.created',
-            'invoice.status_updated',
-            'club.invoice.created',
-            'recurring_contribution.invoice.created',
-        ], true) && $delivery->recipient_id && ($delivery->context['invoice_id'] ?? null);
-    }
-
     private function notificationFor(MailDelivery $delivery): ?\Closure
     {
         if (str_starts_with((string) $delivery->mail_type, 'inactive_account.')) {
@@ -471,7 +420,9 @@ class MailCenterController extends Controller
         }
 
         $invoiceId = $delivery->context['invoice_id'] ?? null;
-        $invoice = $invoiceId ? Invoice::query()->find($invoiceId) : null;
+        $invoice = is_numeric($invoiceId) && ctype_digit((string) $invoiceId)
+            ? MailInvoiceRecipient::find((int) $invoiceId, (int) $delivery->recipient_id)
+            : null;
 
         if (! $invoice) {
             return null;

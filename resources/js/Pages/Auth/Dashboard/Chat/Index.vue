@@ -1,4 +1,5 @@
 <script setup>
+import ChatContactPicker from '@/Components/Chat/ChatContactPicker.vue'
 import ChatMessageRequestPanel from '@/Components/Chat/ChatMessageRequestPanel.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import AppButton from '@/Components/UI/AppButton.vue'
@@ -11,6 +12,12 @@ import { sortChats } from '@/utils/chatMute'
 
 const { t, locale } = useI18n()
 const tx = (key, params = {}) => t(key, params)
+const directUnavailable = computed(() => ({
+    de: 'Du kannst dieser Person derzeit keine Nachrichten senden.',
+    en: 'You cannot send messages to this person right now.',
+    fr: 'Vous ne pouvez pas envoyer de message à cette personne pour le moment.',
+    ar: 'لا يمكنك إرسال رسائل إلى هذا الشخص حاليًا.',
+}[locale.value] || 'You cannot send messages to this person right now.'))
 
 const props = defineProps({
     conversations: {
@@ -24,10 +31,6 @@ const props = defineProps({
     directPeerHasBlocked: {
         type: Boolean,
         default: false,
-    },
-    users: {
-        type: Array,
-        default: () => [],
     },
     teams: {
         type: Array,
@@ -118,7 +121,6 @@ const conversationFilters = [
     { key: 'team', label: tx('chat.filters.team'), icon: 'las la-users' },
     { key: 'event', label: tx('chat.filters.event'), icon: 'las la-calendar' },
 ]
-const conversationsByTypeKeys = ['direct', 'team', 'group', 'event']
 
 const messageForm = useForm({
     conversation_id: props.selectedConversation?.id ?? null,
@@ -133,9 +135,7 @@ const conversationForm = useForm({
     message: '',
 })
 
-const leaveConversationForm = useForm({
-    delete_conversation: false,
-})
+const leaveConversationForm = useForm({})
 const clearConversationForm = useForm({})
 const deleteConversationForMeForm = useForm({})
 const blockPeerForm = useForm({})
@@ -254,13 +254,16 @@ const latestMessagePreviewFor = (conversation) => {
 }
 
 const conversationsByType = computed(() => {
-    const counts = conversationsByTypeKeys.reduce((result, key) => {
-        result[key] = props.conversations.filter((conversation) => conversation.type === key).length
-        return result
-    }, {})
-
-    counts.requests = props.conversations.filter(isMessageRequest).length
-    counts.unread = props.conversations.filter((conversation) => conversation.unread_count > 0).length
+    const counts = { all: 0, requests: 0, unread: 0, direct: 0, team: 0, group: 0, event: 0 }
+    for (const conversation of props.conversations) {
+        if (isMessageRequest(conversation)) {
+            counts.requests++
+            continue
+        }
+        counts.all++
+        if (conversation.unread_count > 0) counts.unread++
+        if (Object.hasOwn(counts, conversation.type)) counts[conversation.type]++
+    }
     return counts
 })
 
@@ -299,7 +302,8 @@ const selectedMessages = computed(() => {
 })
 const scheduledMessages = computed(() => {
     return (props.selectedConversation?.scheduled_messages || [])
-        .filter((message) => !message.deleted_at && String(message.sender_id ?? '') === String(authUser?.id ?? ''))
+        .filter((message) => !message.deleted_at && authUser?.id === page.props.auth?.user?.id
+            && message.conversation_id === props.selectedConversation?.id && isCurrentUser(message.sender_id))
         .sort((left, right) => new Date(left.scheduled_at || 0) - new Date(right.scheduled_at || 0))
 })
 const galleryAttachments = computed(() => selectedMessages.value.flatMap((message) => {
@@ -351,6 +355,7 @@ const canManageSelectedMembers = computed(() => {
         && ['owner', 'moderator'].includes(currentGroupRole.value)
 })
 const canWriteSelectedConversation = computed(() => {
+    if (props.selectedConversation?.can_send_direct_message === false) return false
     if (isMessageRequest(props.selectedConversation)) {
         return props.selectedConversation.request_status === 'pending'
             && isCurrentUser(props.selectedConversation.request_sender_id)
@@ -381,11 +386,6 @@ const remainingMembersAfterLeave = computed(() => Math.max(0, selectedUsers.valu
 const canLeaveConversation = computed(() => {
     return !!props.selectedConversation && props.selectedConversation.type !== 'direct'
 })
-const availableUsersToAdd = computed(() => {
-    const currentIds = new Set(selectedUsers.value.map((user) => String(user.id)))
-
-    return props.users.filter((user) => !currentIds.has(String(user.id)))
-})
 const canCreateConversation = computed(() => {
     if (conversationForm.type === 'team') {
         return !!conversationForm.team_id
@@ -413,6 +413,7 @@ const optimisticAttachmentsFor = (temporaryId, attachments) => attachments.map((
 const postOptimisticMessage = (optimisticMessage, text, attachments) => {
     const payload = new FormData()
     payload.append('conversation_id', optimisticMessage.conversation_id)
+    if (optimisticMessage.client_id) payload.append('client_id', optimisticMessage.client_id)
     payload.append('message', text)
     attachments.forEach((file) => payload.append('attachments[]', file))
     optimisticMessage.abort_controller = new AbortController()
@@ -452,9 +453,12 @@ const sendMessage = () => {
 
     const text = messageForm.message.trim()
     const attachments = [...messageForm.attachments]
-    const temporaryId = `local-${Date.now()}`
+    const clientId = Array.from(window.crypto.getRandomValues(new Uint8Array(16)),
+        byte => byte.toString(16).padStart(2, '0')).join('')
+    const temporaryId = `local-${clientId}`
     const optimisticMessage = {
         id: temporaryId,
+        client_id: clientId,
         conversation_id: props.selectedConversation.id,
         sender_id: authUser?.id,
         sender: authUser,
@@ -480,7 +484,7 @@ const sendMessage = () => {
     isPinnedToBottom.value = true
     scrollMessagesToBottom()
 
-    postOptimisticMessage(optimisticMessage, text, attachments)
+    postOptimisticMessage(optimisticMessages.value.at(-1), text, attachments)
 }
 
 const retryMessage = (message) => {
@@ -532,7 +536,6 @@ const setType = (type) => {
 const openLeaveConversationModal = () => {
     if (!canLeaveConversation.value) return
 
-    leaveConversationForm.delete_conversation = remainingMembersAfterLeave.value <= 1
     showLeaveConversationModal.value = true
 }
 
@@ -644,7 +647,7 @@ const addMembersToConversation = () => {
 
     addMembersForm.post(route('auth.conversations.members.store', props.selectedConversation.id), {
         preserveScroll: true,
-        only: ['conversations', 'selectedConversation', 'messagePage', 'users', 'groupInvitations', 'flash', 'errors'],
+        only: ['conversations', 'selectedConversation', 'messagePage', 'groupInvitations', 'flash', 'errors'],
         onSuccess: () => {
             showAddMembersModal.value = false
             addMembersForm.reset('participant_ids')
@@ -674,7 +677,7 @@ const removeGroupMember = (member) => {
         user: member.id,
     }), {
         preserveScroll: true,
-        only: ['conversations', 'selectedConversation', 'messagePage', 'users', 'groupInvitations', 'flash', 'errors'],
+        only: ['conversations', 'selectedConversation', 'messagePage', 'groupInvitations', 'flash', 'errors'],
     })
 }
 
@@ -696,7 +699,7 @@ const updateGroupMemberRole = (member, role) => {
         user: member.id,
     }), { role }, {
         preserveScroll: true,
-        only: ['conversations', 'selectedConversation', 'messagePage', 'users', 'flash', 'errors'],
+        only: ['conversations', 'selectedConversation', 'messagePage', 'flash', 'errors'],
     })
 }
 
@@ -718,7 +721,6 @@ const deleteSelectedGroup = () => {
 const closeLeaveConversationModal = () => {
     if (leaveConversationForm.processing) return
 
-    leaveConversationForm.reset('delete_conversation')
     showLeaveConversationModal.value = false
 }
 
@@ -857,11 +859,19 @@ const selectConversation = () => {
 }
 
 const markSelectedConversationAsRead = () => {
-    if (!props.selectedConversation?.id || document.hidden || !document.hasFocus()
+    if (!props.selectedConversation?.id || isMessageRequest(props.selectedConversation)
+        || document.hidden || !document.hasFocus()
         || !isPinnedToBottom.value || (window.innerWidth < 1024 && !showChatOnMobile.value)) return
+
+    const through = selectedMessages.value.reduce((latest, message) => {
+        const id = Number(message.id)
+        return Number.isSafeInteger(id) && id > latest ? id : latest
+    }, 0)
+    if (!through) return
 
     window.axios.post(route('auth.messages.read'), {
         conversation_id: props.selectedConversation.id,
+        through_message_id: through,
     }).then(() => {
         router.reload({ only: ['conversations', 'unreadChatsCount', 'notificationCenter'] })
     }).catch(() => { })
@@ -897,11 +907,11 @@ const pollNewMessages = async () => {
 }
 
 const bindChatRealtime = () => {
-    if (!window.Echo || !props.selectedConversation?.id) return
+    if (!window.Echo || !authUser?.id || !props.selectedConversation?.id) return
 
     unbindChatRealtime()
 
-    chatChannelName = `chat.conversation.${props.selectedConversation.id}`
+    chatChannelName = `chat.conversation.${props.selectedConversation.id}.user.${authUser.id}`
 
     window.Echo.private(chatChannelName)
         .subscribed(() => { chatSubscribed = true })
@@ -1118,34 +1128,38 @@ const hideMessageForMe = (message) => {
         .catch(() => { })
 }
 
-const cancelScheduledMessage = (message) => {
-    if (!message.id || message.status !== 'scheduled' || !isOwnMessage(message)) return
+const scheduledBusy = ref(new Set())
+const scheduledErrors = ref({})
+watch([() => page.props.auth?.user?.id, () => props.selectedConversation?.id], () => {
+    scheduledErrors.value = {}
+})
+const changeScheduledMessage = async (message, send) => {
+    const id = message.id
+    const conversation = props.selectedConversation?.id
+    const current = () => conversation === props.selectedConversation?.id && page.props.auth?.user?.id === authUser?.id
+    if (!current() || !id || scheduledBusy.value.has(id) || message.status !== 'scheduled'
+        || message.deleted_at || !isOwnMessage(message) || message.conversation_id !== conversation) return
 
-    window.axios.delete(route('auth.messages.destroy', message.id))
-        .then(() => {
-            message.deleted_at = new Date().toISOString()
-            router.reload({
-                only: ['conversations', 'selectedConversation', 'messagePage', 'typingUsers', 'flash'],
-                data: chatReloadData({
-                    message_limit: props.messagePage?.limit || 50,
-                    message_search: chatMessageSearch.value.trim(),
-                }),
-                preserveScroll: true,
-                preserveState: true,
-            })
-        })
-        .catch(() => { })
-}
-
-const sendScheduledMessageNow = (message) => {
-    if (!message.id || message.status !== 'scheduled' || !isOwnMessage(message)) return
-
-    window.axios.post(route('auth.messages.send-now', message.id))
-        .then(() => {
-            message.deleted_at = new Date().toISOString()
-            refreshChat()
-        })
-        .catch(() => { })
+    scheduledBusy.value.add(id)
+    delete scheduledErrors.value[id]
+    try {
+        if (send) {
+            await window.axios.post(route('auth.messages.send-now', id))
+        } else {
+            await window.axios.delete(route('auth.messages.destroy', id), { params: { scheduled_only: 1 } })
+        }
+        if (!current()) return
+        const plan = scheduledMessages.value.find((row) => row.id === id)
+        if (plan) plan.deleted_at = new Date().toISOString()
+        refreshChat()
+    } catch (error) {
+        if (!current()) return
+        scheduledErrors.value[id] = error.response?.status === 403 && props.selectedConversation.type === 'direct'
+            ? directUnavailable.value : tx('chat.errors.send_failed')
+        if ([403, 404, 422].includes(error.response?.status)) refreshChat()
+    } finally {
+        scheduledBusy.value.delete(id)
+    }
 }
 
 const openMediaPreview = (attachment) => {
@@ -1361,10 +1375,9 @@ onUnmounted(() => {
                         >
                             <i :class="filter.icon"></i>
                             <span>{{ filter.label }}</span>
-                            <span v-if="filter.key !== 'all'" class="text-xs opacity-75">
+                            <span class="text-xs opacity-75">
                                 {{ conversationsByType[filter.key] || 0 }}
                             </span>
-                            <span v-else class="text-xs opacity-75">{{ conversations.length }}</span>
                         </button>
                     </div>
                 </div>
@@ -1654,7 +1667,7 @@ onUnmounted(() => {
                                         class="block w-full"
                                         :title="tx('chat.ui.view_attachment', { name: attachmentLabel(attachment) })"
                                         :aria-label="tx('chat.ui.view_attachment', { name: attachmentLabel(attachment) })"
-                                        @click="openMediaPreview(attachment)"
+                                        @click.stop="openMediaPreview(attachment)"
                                     >
                                         <img
                                             :src="fileUrl(attachment.file)"
@@ -1841,7 +1854,8 @@ onUnmounted(() => {
                                         <button
                                             type="button"
                                             class="inline-flex items-center gap-1 rounded border border-border px-2 py-1.5 text-[11px] font-semibold text-secondary transition hover:bg-inputBg hover:text-primary"
-                                            @click="cancelScheduledMessage(message)"
+                                            :disabled="scheduledBusy.has(message.id)"
+                                            @click="changeScheduledMessage(message, false)"
                                         >
                                             <i class="las la-times"></i>
                                             Abbrechen
@@ -1849,13 +1863,17 @@ onUnmounted(() => {
                                         <button
                                             type="button"
                                             class="inline-flex items-center gap-1 rounded bg-buttonPrimary px-2 py-1.5 text-[11px] font-semibold text-buttonTextPrimary transition hover:brightness-110"
-                                            @click="sendScheduledMessageNow(message)"
+                                            :disabled="scheduledBusy.has(message.id)"
+                                            @click="changeScheduledMessage(message, true)"
                                         >
                                             <i class="las la-paper-plane"></i>
                                             Jetzt senden
                                         </button>
                                     </div>
                                 </div>
+                                <p v-if="scheduledErrors[message.id]" role="alert" class="mt-2 text-sm text-readable-red">
+                                    {{ scheduledErrors[message.id] }}
+                                </p>
                             </div>
                         </div>
                     </div>
@@ -1920,6 +1938,9 @@ onUnmounted(() => {
                     </div>
                 </form>
 
+                <p v-else-if="selectedConversation?.can_send_direct_message === false" role="status" class="border-t border-border bg-inputBg px-4 py-4 text-center text-sm text-secondary">
+                    {{ directUnavailable }}
+                </p>
                 <div v-else-if="selectedConversation && !isMessageRequest(selectedConversation)" class="border-t border-border bg-inputBg px-4 py-4 text-center">
                     <p class="text-sm font-medium text-primary">{{ tx('chat.ui.posting_restricted') }}</p>
                     <p class="mt-1 text-xs text-secondary">{{ tx('chat.ui.posting_restricted_hint') }}</p>
@@ -2193,7 +2214,7 @@ onUnmounted(() => {
         </div>
 
         <div v-if="showAddMembersModal" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-3">
-            <div class="flex max-h-[calc(100vh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xl">
+            <div class="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-y-auto rounded-lg border border-border bg-card shadow-2xl">
                 <div class="border-b border-border p-4">
                     <div class="flex items-center justify-between gap-3">
                         <div>
@@ -2206,34 +2227,14 @@ onUnmounted(() => {
                     </div>
                 </div>
 
-                <form class="flex min-h-0 flex-1 flex-col" @submit.prevent="addMembersToConversation">
-                    <div class="min-h-0 flex-1 overflow-y-auto p-2 custom-scrollbar">
-                        <button
-                            v-for="member in availableUsersToAdd"
-                            :key="member.id"
-                            type="button"
-                            class="mb-2 flex w-full items-center gap-3 rounded-lg border p-3 text-left transition"
-                            :class="addMembersForm.participant_ids.includes(member.id)
-                                ? 'border-primary bg-inputBg'
-                                : 'border-border hover:bg-inputBg'"
-                            @click="toggleAddMember(member.id)"
-                        >
-                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary text-sm font-semibold text-buttonTextPrimary">
-                                {{ initials(member.name) }}
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-primary">{{ member.name }}</p>
-                            </div>
-                            <i
-                                class="las text-xl"
-                                :class="addMembersForm.participant_ids.includes(member.id) ? 'la-check-circle text-readable-emerald' : 'la-circle text-secondary'"
-                            ></i>
-                        </button>
-
-                        <p v-if="availableUsersToAdd.length === 0" class="p-6 text-center text-sm text-secondary">
-                            {{ tx('chat.ui.no_more_people') }}
-                        </p>
-                    </div>
+                <form class="flex min-h-64 flex-1 flex-col" @submit.prevent="addMembersToConversation">
+                    <ChatContactPicker
+                        :key="page.props.auth?.user?.id"
+                        :conversation-id="selectedConversation?.id"
+                        :selected="addMembersForm.participant_ids"
+                        :disabled="addMembersForm.processing"
+                        @toggle="toggleAddMember"
+                    />
 
                     <div class="border-t border-border p-3">
                         <div class="flex gap-2">
@@ -2258,7 +2259,7 @@ onUnmounted(() => {
         </div>
 
         <div v-if="showNewConversationModal" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-3">
-            <div class="flex max-h-[calc(100vh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xl">
+            <div class="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-y-auto rounded-lg border border-border bg-card shadow-2xl">
                 <div class="border-b border-border p-4">
                     <div class="flex items-center justify-between gap-3">
                         <div>
@@ -2300,7 +2301,7 @@ onUnmounted(() => {
                     </div>
                 </div>
 
-                <form class="flex min-h-0 flex-1 flex-col" @submit.prevent="createConversationAndOpen">
+                <form class="flex min-h-64 flex-1 flex-col" @submit.prevent="createConversationAndOpen">
                     <div v-if="conversationForm.type === 'team'" class="p-3">
                         <select
                             v-model="conversationForm.team_id"
@@ -2311,29 +2312,12 @@ onUnmounted(() => {
                         </select>
                     </div>
 
-                    <div v-else class="min-h-0 flex-1 overflow-y-auto p-2 custom-scrollbar">
-                        <button
-                            v-for="member in users"
-                            :key="member.id"
-                            type="button"
-                            class="mb-2 flex w-full items-center gap-3 rounded-lg border p-3 text-left transition"
-                            :class="conversationForm.participant_ids.includes(member.id)
-                                ? 'border-primary bg-inputBg'
-                                : 'border-border hover:bg-inputBg'"
-                            @click="toggleParticipant(member.id)"
-                        >
-                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-buttonPrimary text-sm font-semibold text-buttonTextPrimary">
-                                {{ initials(member.name) }}
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-primary">{{ member.name }}</p>
-                            </div>
-                            <i
-                                class="las text-xl"
-                                :class="conversationForm.participant_ids.includes(member.id) ? 'la-check-circle text-readable-emerald' : 'la-circle text-secondary'"
-                            ></i>
-                        </button>
-                    </div>
+                    <ChatContactPicker v-else
+                        :key="page.props.auth?.user?.id"
+                        :selected="conversationForm.participant_ids"
+                        :disabled="conversationForm.processing"
+                        @toggle="toggleParticipant"
+                    />
 
                     <div class="border-t border-border p-3">
                         <textarea
@@ -2343,8 +2327,8 @@ onUnmounted(() => {
                             class="mb-3 w-full resize-none rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary placeholder-secondary focus:border-primary focus:ring-primary"
                         />
 
-                        <div class="flex gap-2">
-                            <div v-if="conversationForm.type === 'group'" class="flex flex-1 items-center text-xs text-secondary">
+                        <div class="flex flex-wrap gap-2">
+                            <div v-if="conversationForm.type === 'group'" class="flex w-full items-center text-xs text-secondary sm:w-auto sm:flex-1">
                                 {{ tx('chat.ui.people_selected', { count: conversationForm.participant_ids.length }) }}
                             </div>
                             <button
@@ -2442,19 +2426,9 @@ onUnmounted(() => {
                         {{ tx('chat.ui.remaining_members', { count: remainingMembersAfterLeave }) }}
                     </div>
 
-                    <label
-                        v-if="remainingMembersAfterLeave <= 1"
-                        class="flex gap-3 rounded-lg border border-border p-3 text-sm text-primary"
-                    >
-                        <input
-                            v-model="leaveConversationForm.delete_conversation"
-                            type="checkbox"
-                            class="mt-1 rounded border-border text-readable-accent focus:ring-buttonPrimary"
-                        >
-                        <span>
-                            {{ tx('chat.ui.delete_group_hint') }}
-                        </span>
-                    </label>
+                    <p v-if="remainingMembersAfterLeave === 0" class="text-sm text-readable-red">
+                        {{ tx('chat.ui.delete_group_description') }}
+                    </p>
                 </div>
 
                 <div class="flex gap-2 border-t border-border p-4">
@@ -2471,7 +2445,7 @@ onUnmounted(() => {
                         class="flex-1 rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                         @click="leaveSelectedConversation"
                     >
-                        {{ leaveConversationForm.delete_conversation ? tx('chat.ui.leave_and_delete') : tx('chat.leave_group') }}
+                        {{ remainingMembersAfterLeave === 0 ? tx('chat.ui.leave_and_delete') : tx('chat.leave_group') }}
                     </button>
                 </div>
             </div>

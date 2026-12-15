@@ -8,6 +8,7 @@ use App\Models\TeamRoleOffer;
 use App\Models\User;
 use App\Support\AppNotification;
 use App\Support\TeamRoles;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -95,15 +96,28 @@ class TeamRoleOfferService
 
     public function visible(Team $team, User $viewer): array
     {
-        $manager = $viewer->can('updateMemberRole', $team);
+        return $this->visibleForTeams(collect([$team]), $viewer)[$team->id] ?? [];
+    }
 
-        return TeamRoleOffer::where('team_id', $team->id)->where('status', 'pending')->where('expires_at', '>', now())
-            ->when(! $manager, fn ($q) => $q->where('recipient_id', $viewer->id))
-            ->with('recipient:id,name')->get()->map(fn ($offer) => [
+    /** @param Collection<int, Team> $teams */
+    public function visibleForTeams(Collection $teams, User $viewer): array
+    {
+        if ($teams->isEmpty()) {
+            return [];
+        }
+
+        $managed = $teams->filter(fn (Team $team) => $viewer->can('updateMemberRole', $team))->pluck('id')->all();
+
+        return TeamRoleOffer::whereIn('team_id', $teams->pluck('id'))
+            ->where('status', 'pending')->where('expires_at', '>', now())
+            ->where(fn ($query) => $query->where('recipient_id', $viewer->id)->orWhereIn('team_id', $managed))
+            ->with('recipient:id,name')->get()
+            ->groupBy('team_id')
+            ->map(fn ($offers) => $offers->map(fn (TeamRoleOffer $offer) => [
                 'id' => $offer->id, 'recipient_id' => $offer->recipient_id, 'recipient_name' => $offer->recipient?->name,
                 'role' => $offer->role, 'previous_role' => $offer->previous_role, 'expires_at' => $offer->expires_at->toJSON(),
-                'can_respond' => $offer->recipient_id === $viewer->id, 'can_cancel' => $manager,
-            ])->all();
+                'can_respond' => $offer->recipient_id === $viewer->id, 'can_cancel' => in_array($offer->team_id, $managed, true),
+            ])->all())->all();
     }
 
     private function notify(Team $team, User $recipient, string $event, string $previous, string $role, ?TeamRoleOffer $offer = null): void
