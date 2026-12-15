@@ -13,6 +13,9 @@ const temporaryRoot = path.resolve(os.tmpdir())
 const environment = { ...process.env, APP_ENV: 'testing', DB_CONNECTION: 'sqlite', CACHE_STORE: 'array', SESSION_DRIVER: 'array', QUEUE_CONNECTION: 'sync', MAIL_MAILER: 'array', BROADCAST_CONNECTION: 'log' }
 
 function run(command, args, cwd = root, env = environment) {
+    // Some local PHP distributions ship mbstring but leave it disabled in the
+    // CLI configuration. Laravel's Str helpers require mb_split during boot.
+    if (command === php) args = ['-d', 'extension=mbstring', ...args]
     const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' })
     if (result.error) throw new Error(`Cannot run ${command}: ${result.error.message}`)
     if (result.status !== 0) throw new Error(`${path.basename(command)} ${args.join(' ')} failed (${result.status ?? result.signal}).`)
