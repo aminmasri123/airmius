@@ -72,7 +72,14 @@ try {
         console.log('Preparing isolated dependencies and test database…')
         fs.cpSync(path.join(root, 'vendor'), path.join(snapshot, 'vendor'), { recursive: true })
         // Vite can share the installed packages without changing them.
-        fs.symlinkSync(path.join(root, 'node_modules'), path.join(snapshot, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+        const nodeModules = path.join(snapshot, 'node_modules')
+        try {
+            fs.symlinkSync(path.join(root, 'node_modules'), nodeModules, process.platform === 'win32' ? 'junction' : 'dir')
+        } catch (error) {
+            if (process.platform !== 'win32' || !['EPERM', 'EACCES'].includes(error?.code)) throw error
+            console.warn('Symlinks are unavailable on Windows; copying node_modules for the isolated check.')
+            fs.cpSync(path.join(root, 'node_modules'), nodeModules, { recursive: true })
+        }
         fs.copyFileSync(path.join(snapshot, '.env.example'), path.join(snapshot, '.env'))
         fs.mkdirSync(path.join(snapshot, 'database'), { recursive: true })
         const database = path.join(snapshot, 'database', 'database.sqlite')
