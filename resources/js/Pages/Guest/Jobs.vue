@@ -7,8 +7,14 @@ import SeoHead from '@/Components/Guest/SeoHead.vue'
 import Modal from '@/Components/Modal.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { computed, ref, watch } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+defineOptions({
+    layout: (render, page) => page.props.auth?.user
+        ? render(AppLayout, {}, () => page)
+        : page,
+})
 
 const props = defineProps({
     canLogin: Boolean,
@@ -281,7 +287,7 @@ const submitInterest = () => {
         :description="t('guest.jobs.meta_description')"
     />
 
-    <component :is="user ? AppLayout : 'div'" :class="!user && 'min-h-screen bg-bg text-primary'">
+    <div class="min-h-screen bg-bg text-primary">
         <Nav v-if="!user" :canLogin="canLogin" :canRegister="canRegister" />
         <Subnav v-if="!user" />
 
@@ -734,5 +740,5 @@ const submitInterest = () => {
                 </div>
             </form>
         </Modal>
-    </component>
+    </div>
 </template>
