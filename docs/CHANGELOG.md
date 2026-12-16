@@ -770,3 +770,7 @@ Bei einer neuen Bewerbung erhalten der Vereinsinhaber und die Vereinsadministrat
 ### 13.12.2026 – Challenge-Kommentarzähler
 
 Nach dem erfolgreichen Absenden eines Challenge-Kommentars wird der sichtbare Kommentarzähler sofort im lokalen Challenge-Zustand erhöht. Eine Seitenaktualisierung ist dafür nicht mehr erforderlich.
+### 16.12.2026 – Jobs und Ehrenamt im Bereich „Entdecken"
+
+Angemeldete Nutzer sehen in der Sidebar unter „Entdecken“ jetzt getrennte Links für professionelle Jobs und Ehrenamtsangebote. Beide Links öffnen das bestehende Verzeichnis bereits mit dem passenden Filter; die Navigation bleibt bei direkter URL-Nutzung korrekt markiert. Übersetzungen für Deutsch, Englisch, Französisch und Arabisch wurden ergänzt.
+

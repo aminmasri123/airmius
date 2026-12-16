@@ -142,7 +142,21 @@ test('ordinary athletes can discover clubs without team management permissions',
     const organization = navigation.groups.value.find(group => group.key === 'organization')
     const discover = navigation.groups.value.find(group => group.key === 'discover')
     assert.ok(discover.items.some(item => item.key === 'club-discovery' && item.href === '/guest.vereine'))
+    assert.ok(discover.items.some(item => item.key === 'jobs' && item.href === '/guest.jobs?type=professional'))
+    assert.ok(discover.items.some(item => item.key === 'volunteer' && item.href === '/guest.jobs?type=volunteer'))
     assert.ok(!organization.items.some(item => item.key === 'teams'))
+})
+
+test('jobs and volunteering links keep their own filter active in discover', () => {
+    const page = reactive({ url: '/jobs?type=volunteer', props: { auth: { user: {} } } })
+    const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+        computed, matchesNavigation, usePage: () => page,
+        usePermissions: () => ({ can: () => false, hasAny: () => false, hasAnyRole: () => false }),
+        route: name => `/${name}`,
+    })
+    const discover = navigation.groups.value.find(group => group.key === 'discover')
+    assert.equal(discover.items.find(item => item.key === 'volunteer').active, true)
+    assert.equal(discover.items.find(item => item.key === 'jobs').active, false)
 })
 
 test('mobile web footer follows the saved app footer order', () => {
