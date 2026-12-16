@@ -10,9 +10,10 @@ defineOptions({ layout: AppLayout })
 const { locale } = useI18n()
 const labels = {
     services: ['Helferdienste', 'Volunteer shifts'], substitute: ['Vertretung', 'Substitute'], reserve: ['Ersatzplatz', 'Reserve'],
-    title: ['Familienkalender', 'Family Calendar'], planning: ['Saison & Wettkampf', 'Season & Competition'],
+    title: ['Termine', 'Appointments'], planning: ['Saison & Wettkampf', 'Season & Competition'],
     month: ['Monat', 'Month'], person: ['Person', 'Person'], all: ['Alle', 'All'], self: ['Eigener Termin', 'My Appointment'],
-    private: ['Private Termine', 'Private Appointments'], events: ['Vereins- und Teamtermine', 'Club and Team Events'],
+    private: ['Private Termine', 'Private Appointments'], events: ['Vereins-, Team- und sonstige Termine', 'Club, Team and Other Appointments'],
+    filter: ['Terminart', 'Appointment type'], filterAll: ['Alle Terminarten', 'All types'], training: ['Training', 'Training'], competition: ['Wettkampf', 'Competition'], season: ['Saison', 'Season'], other: ['Sonstige', 'Other'],
     new: ['Privater Termin', 'Private Appointment'], name: ['Titel', 'Title'], start: ['Beginn', 'Start'], end: ['Ende', 'End'],
     location: ['Ort', 'Location'], save: ['Speichern', 'Save'], cancel: ['Abbrechen', 'Cancel'], edit: ['Bearbeiten', 'Edit'],
     remove: ['Löschen', 'Delete'], confirmDelete: ['Privaten Termin löschen?', 'Delete this private appointment?'],
@@ -34,7 +35,7 @@ const localizedLabels = {
     fr: {
         cancelled: 'Événement annulé',
         services: 'Permanences', substitute: 'Remplacement', reserve: 'Réserve',
-        title: 'Calendrier familial', planning: 'Saison et compétition', month: 'Mois', person: 'Personne', all: 'Tous', self: 'Mon rendez-vous',
+        title: 'Rendez-vous', planning: 'Saison et compétition', month: 'Mois', person: 'Personne', all: 'Tous', self: 'Mon rendez-vous', filter: 'Type', filterAll: 'Tous les types', training: 'Entraînement', competition: 'Compétition', season: 'Saison', other: 'Autre',
         private: 'Rendez-vous privés', events: 'Événements du club et de l’équipe', new: 'Rendez-vous privé', name: 'Titre', start: 'Début', end: 'Fin', location: 'Lieu',
         save: 'Enregistrer', cancel: 'Annuler', edit: 'Modifier', remove: 'Supprimer', confirmDelete: 'Supprimer le rendez-vous privé ?', reload: 'Recharger',
         previous: 'Mois précédent', next: 'Mois suivant', empty: 'Aucun rendez-vous ce mois-ci', loading: 'Chargement', saved: 'Enregistré', respond: 'Répondre à l’événement',
@@ -44,7 +45,7 @@ const localizedLabels = {
     ar: {
         cancelled: 'أُلغيت الفعالية',
         services: 'مناوبات التطوع', substitute: 'بديل', reserve: 'احتياطي',
-        title: 'تقويم العائلة', planning: 'الموسم والمنافسات', month: 'الشهر', person: 'الشخص', all: 'الكل', self: 'موعدي',
+        title: 'المواعيد', planning: 'الموسم والمنافسات', month: 'الشهر', person: 'الشخص', all: 'الكل', self: 'موعدي', filter: 'النوع', filterAll: 'كل الأنواع', training: 'تدريب', competition: 'منافسة', season: 'موسم', other: 'أخرى',
         private: 'المواعيد الخاصة', events: 'فعاليات النادي والفريق', new: 'موعد خاص', name: 'العنوان', start: 'البداية', end: 'النهاية', location: 'المكان',
         save: 'حفظ', cancel: 'إلغاء', edit: 'تعديل', remove: 'حذف', confirmDelete: 'حذف الموعد الخاص؟', reload: 'إعادة التحميل', previous: 'الشهر السابق', next: 'الشهر التالي', empty: 'لا توجد مواعيد هذا الشهر', loading: 'جارٍ التحميل', saved: 'تم الحفظ', respond: 'الرد على الفعالية',
         yes: 'حاضر', no: 'لن أحضر', maybe: 'ربما', late: 'متأخر', waitlist: 'قائمة الانتظار', unanswered: 'دون رد', response: 'الرد', responseReason: 'تعليق', absenceReason: 'سبب الغياب',
@@ -58,7 +59,7 @@ const shiftMonth = shiftQuery.get('shift_month')
 const month = ref(/^\d{4}-(0[1-9]|1[0-2])$/.test(shiftMonth) ? shiftMonth : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
 const emptyCalendar = () => ({ self: null, children: [], events: [], entries: [] })
 const calendar = ref(emptyCalendar()), loading = ref(false), busy = ref(false), error = ref(''), success = ref('')
-const person = ref('all'), entryForm = ref(null), responseForm = ref(null)
+const person = ref('all'), type = ref('all'), entryForm = ref(null), responseForm = ref(null)
 const services = computed(() => (calendar.value.services || [])
     .filter(row => person.value === 'all' || row.person_id === Number(person.value))
     .sort((a, b) => Number(b.id === Number(shiftQuery.get('shift_id'))) - Number(a.id === Number(shiftQuery.get('shift_id')))))
@@ -72,6 +73,8 @@ const eventDays = computed(() => {
     const days = new Map()
     for (const event of calendar.value.events) {
         if (person.value !== 'all' && event.person_id !== Number(person.value)) continue
+        const category = event.type === 'training' ? 'training' : ['match', 'competition'].includes(event.type) ? 'competition' : event.type === 'season' ? 'season' : 'event'
+        if (type.value !== 'all' && category !== type.value) continue
         const key = localDateTime(event.starts_at).slice(0, 10)
         if (!days.has(key)) days.set(key, [])
         days.get(key).push(event)
@@ -167,6 +170,7 @@ onUnmounted(() => window.removeEventListener('pageshow', restoreShifts))
             <label class="text-sm">{{ l('month') }}<input v-model="month" required type="month" :disabled="busy || loading" class="ml-2 max-w-full rounded border-border bg-inputBg" /></label>
             <button type="button" :disabled="busy || loading" :title="l('next')" :aria-label="l('next')" @click="moveMonth(1)"><i class="las la-angle-right text-xl" /></button>
             <label v-if="calendar.self" class="text-sm">{{ l('person') }}<select v-model="person" class="ml-2 max-w-full rounded border-border bg-inputBg"><option value="all">{{ l('all') }}</option><option :value="calendar.self.id">{{ calendar.self.name }}</option><option v-for="child in people" :key="child.id" :value="child.id">{{ child.name }}</option></select></label>
+            <label class="text-sm">{{ l('filter') }}<select v-model="type" class="ml-2 max-w-full rounded border-border bg-inputBg"><option value="all">{{ l('filterAll') }}</option><option value="training">{{ l('training') }}</option><option value="competition">{{ l('competition') }}</option><option value="season">{{ l('season') }}</option><option value="event">{{ l('other') }}</option></select></label>
             <button type="button" :disabled="busy || loading" :title="l('reload')" :aria-label="l('reload')" @click="load"><i class="las la-sync text-xl" /></button>
             <button v-if="calendar.self" type="button" :disabled="busy || loading" class="rounded bg-buttonPrimary px-3 py-2 text-sm text-buttonTextPrimary" @click="editEntry()"><i class="las la-plus" /> {{ l('new') }}</button>
         </div>

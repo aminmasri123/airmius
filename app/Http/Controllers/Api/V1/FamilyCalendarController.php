@@ -37,7 +37,7 @@ class FamilyCalendarController extends Controller
                 ->orderBy('start_time')->get()
                 ->map(fn (Event $event) => [
                     'id' => $event->id, 'person_id' => $person->id, 'person_name' => $person->name,
-                    'title' => $event->title, 'starts_at' => $event->start_time?->toJSON(), 'ends_at' => $event->end_time?->toJSON(),
+                    'title' => $event->title, 'type' => $event->type, 'club_id' => $event->club_id, 'team_id' => $event->team_id, 'starts_at' => $event->start_time?->toJSON(), 'ends_at' => $event->end_time?->toJSON(),
                     'location' => $event->location_name ?: $event->location, 'status' => $event->status,
                     'response_status' => $event->participantRecords->first()?->status,
                     'can_respond' => Gate::forUser($person)->allows('join', $event) && ! $event->participant_response_deadline_at?->isPast(),

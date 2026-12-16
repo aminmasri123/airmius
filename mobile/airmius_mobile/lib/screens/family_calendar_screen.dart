@@ -17,10 +17,23 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
   late AirmiusApiClient client;
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   AirmiusJson data = {};
-  String? person, error;
+  String? person, type, error;
   bool initialized = false, loading = true, busy = false, blocked = false;
   int generation = 0;
   String t(String key) => planningText(context, key);
+  String typeLabel(String value) => switch (value) {
+        'training' => 'Training',
+        'competition' => 'Wettkampf',
+        'season' => 'Saison',
+        _ => 'Sonstige',
+      };
+  String eventCategory(AirmiusJson event) {
+    final value = '${event['type'] ?? ''}'.toLowerCase();
+    if (value == 'training') return 'training';
+    if (value == 'match' || value == 'competition') return 'competition';
+    if (value == 'season') return 'season';
+    return 'event';
+  }
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -240,10 +253,11 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
   }
 
   bool visibleEvent(AirmiusJson e) =>
-      person == null ||
+      (person == null ||
       (person == 'self'
           ? e['person_id'] == (data['self'] as Map)['id']
-          : '${e['person_id']}' == person!.split(':').first);
+          : '${e['person_id']}' == person!.split(':').first)) &&
+      (type == null || eventCategory(e) == type);
   bool visibleEntry(AirmiusJson e) =>
       person == null ||
       (person == 'self'
@@ -278,7 +292,7 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(t('family')),
+      title: const Text('Termine'),
       actions: [
         IconButton(
           tooltip: t('refresh'),
@@ -352,6 +366,18 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
                   ? null
                   : (v) => setState(() => person = v),
             ),
+          DropdownButtonFormField<String>(
+            key: ValueKey('type:$type'),
+            initialValue: type,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Terminart'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Alle Terminarten')),
+              for (final value in ['training', 'competition', 'season', 'event'])
+                DropdownMenuItem(value: value, child: Text(typeLabel(value))),
+            ],
+            onChanged: loading || busy ? null : (v) => setState(() => type = v),
+          ),
           if (error != null) PlanningError(error!),
           if (loading || busy) const Center(child: CircularProgressIndicator()),
           if (data.isNotEmpty) ...[
