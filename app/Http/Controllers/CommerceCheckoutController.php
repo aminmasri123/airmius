@@ -1593,7 +1593,11 @@ class CommerceCheckoutController extends Controller
         }
 
         $data = $request->validate([
-            'import_file' => ['required', 'file', 'extensions:xlsx,csv,txt', 'mimes:xlsx,csv,txt', 'max:8192'],
+            // Validate the client extension here and let the importer validate the
+            // actual workbook/CSV contents. Some valid XLSX uploads (including
+            // browser/API uploads) do not provide a reliable MIME type; applying
+            // `mimes` first hides the useful row-level validation errors.
+            'import_file' => ['required', 'file', 'extensions:xlsx,csv,txt', 'max:8192'],
         ]);
 
         $file = $data['import_file'];
