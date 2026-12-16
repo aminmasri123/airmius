@@ -784,5 +784,7 @@ Bei einer neuen Bewerbung erhalten der Vereinsinhaber und die Vereinsadministrat
 Nach dem erfolgreichen Absenden eines Challenge-Kommentars wird der sichtbare Kommentarzähler sofort im lokalen Challenge-Zustand erhöht. Eine Seitenaktualisierung ist dafür nicht mehr erforderlich.
 ### 16.12.2026 – Jobs und Ehrenamt im Bereich „Entdecken"
 
+Die authentifizierte Sidebar öffnet Jobs und Ehrenamtsangebote jetzt über die geschützte Route `/auth/jobs` mit ihrem jeweiligen Filter. Dadurch landen angemeldete Nutzer nicht mehr zunächst auf der Gast-Route.
+
 Angemeldete Nutzer sehen in der Sidebar unter „Entdecken“ jetzt getrennte Links für professionelle Jobs und Ehrenamtsangebote. Beide Links öffnen das bestehende Verzeichnis bereits mit dem passenden Filter; die Navigation bleibt bei direkter URL-Nutzung korrekt markiert. Übersetzungen für Deutsch, Englisch, Französisch und Arabisch wurden ergänzt.
 

@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile",
+    "proposal",
+    "lesson",
+    "nextTest"
+  ],
+  "properties": {
+    "profile": {
+      "type": "string"
+    },
+    "proposal": {
+      "type": "string"
+    },
+    "lesson": {
+      "type": "string"
+    },
+    "nextTest": {
+      "type": "string",
+      "enum": [
+        "",
+        "heading",
+        "links",
+        "images"
+      ]
+    }
+  }
+}

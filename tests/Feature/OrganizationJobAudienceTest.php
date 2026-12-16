@@ -74,6 +74,10 @@ class OrganizationJobAudienceTest extends TestCase
 
         $this->get(route('guest.jobs'))->assertInertia(fn (Assert $page) => $page
             ->component('Guest/Jobs')->has('jobs.data', 1)->where('jobs.data.0.id', $public->id));
+        foreach ([$members, $draft] as $hidden) {
+            $this->get(route('guest.jobs', ['job_id' => $hidden->id]))
+                ->assertInertia(fn (Assert $page) => $page->has('jobs.data', 0));
+        }
         $directory = $this->getJson($api)->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $public->id);
         $this->assertStringContainsString('private', $directory->headers->get('Cache-Control'));
@@ -81,6 +85,9 @@ class OrganizationJobAudienceTest extends TestCase
         $this->post(route('guest.jobs.interest', $members), $form)->assertNotFound();
         $this->postJson("$api/{$members->id}/interest", $form, ['Idempotency-Key' => 'members-guest-denied'])->assertNotFound();
         $this->postJson("$api/{$public->id}/interest", $form, ['Idempotency-Key' => 'public-guest-allowed'])->assertCreated();
+
+        $this->actingAs($member)->get(route('guest.jobs', ['job_id' => $members->id]))
+            ->assertInertia(fn (Assert $page) => $page->has('jobs.data', 1)->where('jobs.data.0.id', $members->id));
 
         foreach ([$external, $formerMember] as $viewer) {
             $this->actingAs($viewer)->getJson($api)->assertOk()

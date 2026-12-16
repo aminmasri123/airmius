@@ -2163,5 +2163,7 @@ Windows, PHP 8.4.28, SQLite `:memory:` und Array-Cache. `php vendor/bin/phpunit 
 Die Vue-Änderung wurde per Diff- und Syntaxprüfung kontrolliert. Der bestehende Kommentar-Submit hängt den Serverdatensatz weiterhin an die Detailansicht an und erhöht zusätzlich `comments_count` der sichtbaren Challenge. Ein dedizierter Browserlauf wurde nicht ausgeführt.
 ### 16.12.2026 – Navigation Jobs und Ehrenamt
 
+Windows, PHP 8.4, Node.js, lokaler Arbeitsstand. `php -l routes/auth.php` und `git diff --check` erfolgreich. `node --test tests/Frontend/navigationUx.test.mjs` bestand mit **12 Tests und 0 Fehlern** nach Anpassung der erwarteten authentifizierten Route. Geprüft wurden die Sidebar-Ziele `/auth/jobs?type=professional` und `/auth/jobs?type=volunteer` sowie die aktive Markierung bei `/jobs?type=volunteer`. Kein produktiver Datenzugriff und kein Browserlauf.
+
 Windows, Node.js, lokaler Arbeitsstand. `node --test tests/Frontend/navigationUx.test.mjs` bestand mit **12 Tests und 0 Fehlern**. Geprüft wurden die Sichtbarkeit beider Links für angemeldete Sportler, die getrennten Filterziele `professional` und `volunteer` sowie die aktive Markierung bei `/jobs?type=volunteer`. Kein produktiver Datenzugriff und kein Browserlauf gegen die Live-Seite.
 

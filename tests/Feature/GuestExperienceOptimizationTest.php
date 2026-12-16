@@ -158,6 +158,16 @@ class GuestExperienceOptimizationTest extends TestCase
 
             $source = File::get($page->getPathname());
 
+            if ($page->getRelativePathname() === 'Jobs.vue') {
+                // AppLayout already provides the focusable main landmark for signed-in users.
+                $this->assertStringContainsString('layout: (render, page)', $source);
+                $this->assertStringContainsString("page.props.auth?.user", $source);
+                $this->assertStringContainsString('<div class="min-h-screen bg-bg text-primary">', $source);
+                $this->assertStringNotContainsString('<main', $source);
+                $this->assertStringNotContainsString('id="main-content"', $source);
+                $source = File::get(resource_path('js/Components/Auth/Layouts/AppLayout.vue'));
+            }
+
             $this->assertStringContainsString('<main', $source, $page->getRelativePathname());
             $this->assertSame(1, substr_count($source, 'id="main-content"'), $page->getRelativePathname());
             $this->assertStringContainsString('tabindex="-1"', $source, $page->getRelativePathname());

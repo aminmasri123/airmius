@@ -44,6 +44,7 @@ class OrganizationJobDirectoryService
             })
             ->published()
             ->forAudience($memberClubIds)
+            ->when(isset($filters['job_id']), fn ($query) => $query->whereKey($filters['job_id']))
             ->when($filters['club_id'] ?? null, fn ($query, $clubId) => $query
                 ->where('club_id', $clubId)
                 ->where(fn ($dates) => $dates->whereNull('ends_at')

@@ -63,6 +63,10 @@ class OrganizationJobController extends Controller
     {
         $filters = $directory->filters($request->only(['sport_type', 'address', 'type', 'sort']));
 
+        if ($request->has('job_id')) {
+            $filters['job_id'] = $request->integer('job_id');
+        }
+
         return Inertia::render('Guest/Jobs', [
             'canLogin' => Route::has('login'),
             'canRegister' => Route::has('register'),
