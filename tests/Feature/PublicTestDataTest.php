@@ -34,12 +34,18 @@ class PublicTestDataTest extends TestCase
         DB::statement("INSERT INTO clubs VALUES (26,'Verein Test',1,NULL),(27,'Teststadt',1,NULL),(28,'Verein Test',1,NULL)");
         DB::statement("INSERT INTO events VALUES (147,'T25-15 testserie','public','scheduled',NULL)");
         DB::statement("INSERT INTO blog_posts VALUES (3,'Test 33-10 Artikel löschen Sport treiben','published',NULL)");
-        $products = MarketplaceDemoSeeder::products();
-        $products->next();
-        $this->assertStringContainsString('Fußball', $products->key());
-        $data = array_intersect_key($products->current(), array_flip(['category','price_cents','description','status']));
+        $footballProduct = null;
+        foreach (MarketplaceDemoSeeder::products() as $title => $attributes) {
+            if (str_starts_with($title, 'Fußball ')) {
+                $footballProduct = [$title, $attributes];
+                break;
+            }
+        }
+        $this->assertNotNull($footballProduct);
+        [$title, $attributes] = $footballProduct;
+        $data = array_intersect_key($attributes, array_flip(['category','price_cents','description','status']));
         foreach ([1 => null, 2 => 55] as $id => $owner) {
-            DB::table('marketplace_products')->insert($data + ['id' => $id, 'title' => str_replace('ß', 'ss', $products->key()), 'user_id' => $owner]);
+            DB::table('marketplace_products')->insert($data + ['id' => $id, 'title' => str_replace('ß', 'ss', $title), 'user_id' => $owner]);
         }
         $command = 'airmius:hide-public-test-data';
         $this->artisan($command)->expectsOutput('Preview: 4. No changes made.')->assertSuccessful();

@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 16.12.2026 · Gemeinsame Demo-Produktquelle
+
+- GitHub Actions [MVP-CI-Lauf 49926205205](https://github.com/aminmasri123/airmius/actions/runs/49926205205), Commit `1bae4ae80fe62bee8280ba8a05b9394ea759d649`: 4.591 Tests bestanden, 7 übersprungen, `PublicTestDataTest::test_only_reviewed_unchanged_matches_are_hidden_atomically` fehlgeschlagen. `MarketplaceDemoSeeder::products()` fehlte, obwohl der Test und `HidePublicTestData` die Methode aufrufen.
+- Die Demo-Produktdefinitionen werden im Seeder jetzt gemeinsam über `products()` erzeugt. Der Regressionstest wählt den Fußball-Datensatz explizit aus. Der gezielte Laravel-Test ist lokal nicht ausführbar, weil `vendor/autoload.php` fehlt; PHP-OpenSSL fehlt ebenfalls für Composer.
+- Hostinger-SSH wurde in diesem Arbeitsgang nicht kontaktiert. Der zuvor beobachtete SSH-Timeout ist damit weiterhin ungeklärt; es wurde kein Deployment ausgelöst.
+- `git diff --check`: bestanden. CI-Nachprüfung der Korrektur steht aus.
+
 ## 16.12.2026 · SQLite-Isolation in CI und Deployment
 
 - GitHub Actions [Hostinger-Lauf 49922228884](https://github.com/aminmasri123/airmius/actions/runs/49922228884), Commit `768b8897a519915a8eac80714fbebe069f5a8a01`: 4.591 Tests bestanden, 7 übersprungen, `PublicTestDataTest::test_only_reviewed_unchanged_matches_are_hidden_atomically` fehlgeschlagen. Das Deployment-Workflow-Override setzte `database/database.sqlite` statt `:memory:`; Paketierung und Veröffentlichung wurden übersprungen. In diesem Lauf wurde Hostinger nicht kontaktiert.

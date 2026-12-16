@@ -1,5 +1,9 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 16.12.2026 · Fehlender Seeder-Produktkatalog-Helper
+
+**Bestätigt durch MVP-CI-Lauf 49926205205:** `MarketplaceDemoSeeder::products()` fehlte, obwohl `PublicTestDataTest` und `HidePublicTestData` darauf zugreifen. Der CI-Testfehler wurde im aktuellen Arbeitsstand behoben, indem Seeder und Kommando dieselbe Produktquelle verwenden; die Nachprüfung durch CI steht noch aus. Der frühere Hostinger-SSH-Timeout ist ein separater, ungeklärter Verbindungsfehler und wird durch diese Codekorrektur nicht bestätigt oder behoben.
+
 ## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
 
 Lokal reproduziert und behoben wurden eine falsche Zuordnung bei gleicher Kontaktadresse, unnötige Angaben in Exporten und Zahlungsdiagnosen, eine unpassende Zahlungsbestätigung sowie fehlerhafte Listenwechsel. Historische Protokolle und früher erteilte Rechte bleiben unberührt. Einige native Tarifaktionen sind weiterhin offen. [Belege](qa/runde-49.md).

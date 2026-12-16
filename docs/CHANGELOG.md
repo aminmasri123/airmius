@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 16.12.2026 · Gemeinsame Demo-Produktquelle
+
+Der Marktplatz-Demo-Seeder und der sichere CLI-Befehl zum Ausblenden geprüfter Testdaten nutzen jetzt dieselbe zentrale Produktquelle. Der CI-Regressionstest prüft gezielt ein unverändertes Fußballprodukt.
+
 ## 16.12.2026 · Isolierte SQLite-Testdatenbank in CI
 
 Die Laravel-Tests in MVP-CI und Hostinger-Deployment verwenden jetzt die in `phpunit.xml` definierte SQLite-In-Memory-Datenbank. Ein Workflow-Override auf eine gemeinsame Datei entfällt; der Isolationsvertrag für Testdaten bleibt auch im Deployment-Gate wirksam.
