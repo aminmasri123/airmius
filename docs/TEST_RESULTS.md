@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 16.12.2026 · Landingpage Hero und Mehrsprachigkeit
+
+- `node --test tests/Frontend/navigationUx.test.mjs`: **12/12 bestanden**.
+- JSON-Syntaxprüfung für `de`, `en`, `fr` und `ar`: **bestanden**.
+- Kein verbundener Browserlauf auf Desktop/Tablet/Smartphone durchgeführt; responsive CSS-Regeln und die Mehrsprachigkeit wurden statisch sowie per Node-Test geprüft.
+
 ## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
 
 Im gemeinsamen Arbeitsbaum prüfte `php scripts/qa-local.php` sechs Laravel-Prozesse, vier gesonderte Konfigurationsfälle, Webtests, Build, Flutter-Tests und Analyse. Die beiden zunächst fehlgeschlagenen Webtests im Mailcenter sind korrigiert. [Runde 49](qa/runde-49.md) dokumentiert Summen, Gegenproben und die zusätzlichen Tests mit lokalem Server.

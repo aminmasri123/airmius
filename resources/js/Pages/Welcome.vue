@@ -546,9 +546,10 @@ const onBannerSecondaryCtaClick = () => {
         <main id="main-content">
 
         <!-- HERO -->
-        <section id="hero" class="pt-16 pb-14 sm:pt-36 sm:pb-20 px-4 min-h-[calc(100dvh-5rem)] sm:min-h-[calc(100dvh-7rem)] flex items-center">
-            <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-12 lg:gap-32">
-                <div class="flex-1 text-center lg:text-left">
+        <section id="hero" class="landing-hero relative isolate pt-16 pb-14 sm:pt-36 sm:pb-20 px-4 min-h-[calc(100dvh-5rem)] sm:min-h-[calc(100dvh-7rem)] flex items-center">
+            <div class="landing-hero__backdrop" aria-hidden="true"></div>
+            <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-12 lg:gap-32 relative z-10">
+                <div class="flex-1 text-center lg:text-left landing-hero__copy">
                     <div
                         class="anim-fade inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 text-xs font-medium text-readable-emerald mb-6">
                         <span class="pulse-dot bg-air-green"></span> {{ heroCopy.badge }}
@@ -562,6 +563,11 @@ const onBannerSecondaryCtaClick = () => {
                         class="anim-fade-d2 mt-5 text-secondary text-lg sm:text-xl max-w-xl mx-auto lg:mx-0 leading-relaxed">
                         {{ heroCopy.subtitle }}
                     </p>
+                    <div class="anim-fade-d2 mt-6 flex flex-wrap justify-center lg:justify-start gap-2" :aria-label="t('guest.welcome.hero.audience_label')">
+                        <span v-for="tab in tabs.slice(0, 3)" :key="tab.key" class="audience-pill">
+                            {{ t(tab.labelKey) }}
+                        </span>
+                    </div>
                     <div class="anim-fade-d3 mt-8 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
                         <a :href="heroPrimaryCta" :aria-label="heroPrimaryCtaLabel" @click="onHeroPrimaryCtaClick"
                             class="bg-air-blue hover:bg-blue-600 glow-blue text-on-accent font-bold px-8 py-3.5 rounded-full text-center transition hover:text-white">
@@ -1010,6 +1016,55 @@ const onBannerSecondaryCtaClick = () => {
     </div>
 </template>
 <style scoped>
+.landing-hero {
+    overflow: hidden;
+    background: linear-gradient(110deg, rgba(247, 251, 255, .98) 0%, rgba(247, 251, 255, .92) 52%, rgba(247, 251, 255, .72) 100%);
+}
+
+.landing-hero__backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: linear-gradient(90deg, rgba(247, 251, 255, .96) 0%, rgba(247, 251, 255, .82) 48%, rgba(247, 251, 255, .3) 100%), url('/img/login/airmius-auth-team-platform.png');
+    background-position: center, right center;
+    background-size: cover;
+    opacity: .48;
+}
+
+.landing-hero__copy {
+    max-width: 700px;
+}
+
+.audience-pill {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(148, 163, 184, .45);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, .78);
+    color: #334155;
+    font-size: .875rem;
+    font-weight: 600;
+    padding: .5rem .85rem;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .05);
+}
+
+@media (max-width: 639px) {
+    .landing-hero {
+        background: rgba(247, 251, 255, .96);
+    }
+
+    .landing-hero__backdrop {
+        background-image: linear-gradient(180deg, rgba(247, 251, 255, .94), rgba(247, 251, 255, .98)), url('/img/login/airmius-auth-team-platform.png');
+        background-position: center;
+        opacity: .3;
+    }
+
+    .audience-pill {
+        font-size: .8rem;
+        padding: .4rem .7rem;
+    }
+}
+
 /* 1. Mockup schwebt dauerhaft */
 @keyframes floatLoop {
 

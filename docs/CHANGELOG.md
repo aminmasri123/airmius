@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 16.12.2026 · Landingpage und Zielgruppen
+
+Hero-Bereich für Sportler, Trainer und Vereine geschärft: klare Zielgruppen-Pills, dezentes Sportbild mit lesbarem Overlay und responsive Darstellung ergänzt. Übersetzungen für Deutsch, Englisch, Französisch und Arabisch aktualisiert.
+
 ## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
 
 Kontogrenzen beim Datenexport und beim Löschen präzisiert. Zahlungsbestätigungen mit dem gespeicherten Auftrag abgeglichen. Diagnosemeldungen gekürzt. In Web und App sind Seitenwechsel und Filter bei Abos, Sponsoring und Mailcenter verbessert. [Änderungen und Einführung](qa/runde-49.md).
