@@ -17,18 +17,34 @@ jobs:
     if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services:
-      mariadb:
-        image: mariadb:10.11
-        env:
-          MARIADB_DATABASE: airmius_test
-          MARIADB_ROOT_PASSWORD: airmius_ci_only
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
-          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
+      - name: Start MariaDB 10.11 for logistics tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for registry in public.ecr.aws/docker/library mirror.gcr.io/library docker.io/library; do
+            image="$registry/mariadb:10.11"
+            if timeout 90s docker pull "$image"; then
+              docker run --detach --pull=never --name logistics-db \
+                --publish 127.0.0.1:3306:3306 \
+                --env MARIADB_DATABASE=airmius_test \
+                --env MARIADB_ROOT_PASSWORD=airmius_ci_only "$image"
+              break
+            fi
+            echo "::warning::Could not pull $image"
+          done
+          if ! docker inspect logistics-db >/dev/null 2>&1; then
+            echo "::error::All MariaDB image sources failed"
+            exit 1
+          fi
+          for attempt in {1..20}; do
+            if docker exec logistics-db healthcheck.sh --connect --innodb_initialized; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::MariaDB did not become ready"
+          exit 1
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
