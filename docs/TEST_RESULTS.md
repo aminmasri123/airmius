@@ -3,9 +3,10 @@
 ## 16.12.2026 · Gemeinsame Demo-Produktquelle
 
 - GitHub Actions [MVP-CI-Lauf 49926205205](https://github.com/aminmasri123/airmius/actions/runs/49926205205), Commit `1bae4ae80fe62bee8280ba8a05b9394ea759d649`: 4.591 Tests bestanden, 7 übersprungen, `PublicTestDataTest::test_only_reviewed_unchanged_matches_are_hidden_atomically` fehlgeschlagen. `MarketplaceDemoSeeder::products()` fehlte, obwohl der Test und `HidePublicTestData` die Methode aufrufen.
-- Die Demo-Produktdefinitionen werden im Seeder jetzt gemeinsam über `products()` erzeugt. Der Regressionstest wählt den Fußball-Datensatz explizit aus. Der gezielte Laravel-Test ist lokal nicht ausführbar, weil `vendor/autoload.php` fehlt; PHP-OpenSSL fehlt ebenfalls für Composer.
-- Hostinger-SSH wurde in diesem Arbeitsgang nicht kontaktiert. Der zuvor beobachtete SSH-Timeout ist damit weiterhin ungeklärt; es wurde kein Deployment ausgelöst.
-- `git diff --check`: bestanden. CI-Nachprüfung der Korrektur steht aus.
+- Korrektur auf Commit `1155c3f47`: Seeder und CLI-Befehl verwenden dieselbe Produktquelle; der Regressionstest wählt ein Fußballprodukt gezielt aus. GitHub Actions [MVP-CI-Lauf 49930421340](https://github.com/aminmasri123/airmius/actions/runs/49930421340) bestätigt `PublicTestDataTest` und die Laravel-Suite: 4.592 bestanden, 7 übersprungen, 122.626 Assertions. Inertia/Vite-Build ebenfalls bestanden.
+- Derselbe CI-Lauf bleibt wegen `training_live_workout_widget_test.dart` rot: 1.486 Flutter-Tests bestanden, der Golden-Test `goldens/live_workout_phone.png` meldet 2,07 % bzw. 6.826 abweichende Pixel. Playwright wurde abgebrochen; kein Ergebnis. Die betroffenen Flutter- und Webdateien wurden in dieser Korrektur nicht geändert.
+- Windows: `php -l database/seeders/MarketplaceDemoSeeder.php`, `php -l tests/Feature/PublicTestDataTest.php` und `git diff --check` bestanden. `php artisan test --filter=PublicTestDataTest` lokal nicht ausführbar: `vendor/autoload.php` fehlt; Composer kann mit der lokalen PHP-Installation ohne OpenSSL nicht eingerichtet werden.
+- Hostinger-SSH wurde nicht kontaktiert. Der zuvor beobachtete SSH-Timeout ist ungeklärt; es wurde kein Deployment ausgelöst.
 
 ## 16.12.2026 · SQLite-Isolation in CI und Deployment
 
