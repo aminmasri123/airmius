@@ -543,6 +543,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('auth.posts.destroy');
     Route::post('/posts/{post}/helpful', [PostHelpfulController::class, 'toggle'])->name('auth.posts.helpful');
 
+    // JOBS
+    Route::get('/jobs', [OrganizationJobController::class, 'publicIndex'])->name('auth.jobs.index');
+
     // STORIES
     Route::post('/stories', [StoryController::class, 'store'])->name('auth.stories.store');
     Route::post('/stories/{story}/viewed', [StoryController::class, 'viewed'])->name('auth.stories.viewed');
