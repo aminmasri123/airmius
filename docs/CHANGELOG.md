@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 16.12.2026 · Isolierte SQLite-Testdatenbank in CI
+
+Die Laravel-Tests in MVP-CI und Hostinger-Deployment verwenden jetzt die in `phpunit.xml` definierte SQLite-In-Memory-Datenbank. Ein Workflow-Override auf eine gemeinsame Datei entfällt; der Isolationsvertrag für Testdaten bleibt auch im Deployment-Gate wirksam.
+
 ## 16.12.2026 · Event-Datumsformat
 
 Die Event-Detailansicht zeigt Start, Ende und Sportjahr jetzt lokalisiert ohne Wochentags-/Zeitzonen-Suffixe als `TT.MM.JJJJ, HH:MM Uhr` in Deutsch; andere Sprachen verwenden ihr lokales Zahlenformat.

@@ -109,14 +109,12 @@ jobs:
       - name: Test backend against the complete build
         env:
           DB_CONNECTION: sqlite
-          DB_DATABASE: database/database.sqlite
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
           MAIL_MAILER: array
           BROADCAST_CONNECTION: log
         run: |
-          touch database/database.sqlite
           php artisan test --log-junit backend-results.xml
       - uses: actions/upload-artifact@v4
         if: always()

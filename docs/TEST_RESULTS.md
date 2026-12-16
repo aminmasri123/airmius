@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 16.12.2026 · SQLite-Isolation in CI und Deployment
+
+- GitHub Actions [Hostinger-Lauf 49922228884](https://github.com/aminmasri123/airmius/actions/runs/49922228884), Commit `768b8897a519915a8eac80714fbebe069f5a8a01`: 4.591 Tests bestanden, 7 übersprungen, `PublicTestDataTest::test_only_reviewed_unchanged_matches_are_hidden_atomically` fehlgeschlagen. Das Deployment-Workflow-Override setzte `database/database.sqlite` statt `:memory:`; Paketierung und Veröffentlichung wurden übersprungen. In diesem Lauf wurde Hostinger nicht kontaktiert.
+- Windows, PHP 8.4.28: `php artisan test --filter=PublicTestDataTest` blockiert, weil `vendor/autoload.php` im Arbeitsbaum fehlt. Der Composer-Installer konnte wegen der fehlenden PHP-OpenSSL-Erweiterung nicht ausgeführt werden. Kein Datenbank- oder Providerzugriff.
+- `git diff --check`: bestanden. Geändert werden die Test-DB-Overrides in MVP-CI und Hostinger-Workflow; der gezielte Laravel-Test ist lokal noch nicht ausgeführt.
+
 ## 16.12.2026 · Event-Datumsformat
 
 - Statische Prüfung der Event-Detailansicht: Start-/Endzeit verwenden lokalisierte numerische Datums- und Zeitfelder; Sportjahr-Daten werden nicht mehr als rohe ISO-Werte ausgegeben.
