@@ -35,7 +35,7 @@ const formatStorage = (bytes) => {
         class="fixed inset-y-0 top-0 z-[60] flex h-dvh w-[min(19rem,100vw)] flex-col border-border bg-card shadow-2xl transition-transform duration-200 md:w-72 md:translate-x-0 md:shadow-none"
         :class="[
             isRtl ? 'right-0 border-l' : 'left-0 border-r',
-            !open && 'invisible md:visible',
+            !open && 'invisible md:visible md:translate-x-0',
             open ? 'translate-x-0' : (isRtl ? 'translate-x-full' : '-translate-x-full')
         ]"
         :aria-label="$t('shell.navigation_label')"
