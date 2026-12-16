@@ -30,6 +30,14 @@ return [
         'target_checked_in' => 'L’arrivée de cette personne est déjà enregistrée.',
         'target_cancelled' => 'Cette personne avait annulé auparavant.',
     ],
+    'validation' => [
+        'mode_required' => 'Choisissez un mode de mise en relation.', 'sport_required' => 'Choisissez un sport.', 'sport_invalid' => 'Le sport sélectionné n’est pas disponible.',
+        'city_required' => 'Indiquez un lieu.', 'country_required' => 'Choisissez un pays.', 'country_invalid' => 'Le pays est invalide.',
+        'radius_required' => 'Choisissez un rayon.', 'radius_min' => 'Le rayon doit être d’au moins 1 km.', 'radius_max' => 'Le rayon ne peut pas dépasser 500 km.',
+        'starts_at_required' => 'Indiquez le début de la recherche.', 'starts_at_invalid' => 'L’heure de début est invalide.', 'starts_at_after' => '« Commence le » doit être dans le futur.',
+        'ends_at_invalid' => 'L’heure de fin est invalide.', 'ends_at_after' => 'La fin doit être après le début.',
+        'participants_required' => 'Indiquez le nombre de personnes recherchées.', 'participants_min' => 'Recherchez au moins une personne.', 'participants_max' => 'Vous pouvez rechercher au maximum 500 personnes.', 'skill_required' => 'Choisissez un niveau.',
+    ],
     'defaults' => [
         'sport' => 'Sport',
         'team_title' => 'Adversaire recherché en :sport',

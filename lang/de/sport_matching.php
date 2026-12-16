@@ -30,6 +30,14 @@ return [
         'target_checked_in' => 'Diese Person ist bereits als angekommen markiert.',
         'target_cancelled' => 'Diese Person hat vorher abgesagt.',
     ],
+    'validation' => [
+        'mode_required' => 'Bitte wähle einen Modus aus.', 'sport_required' => 'Bitte wähle eine Sportart aus.', 'sport_invalid' => 'Die ausgewählte Sportart ist nicht verfügbar.',
+        'city_required' => 'Bitte gib einen Ort an.', 'country_required' => 'Bitte wähle ein Land aus.', 'country_invalid' => 'Das Land ist ungültig.',
+        'radius_required' => 'Bitte wähle einen Umkreis aus.', 'radius_min' => 'Der Umkreis muss mindestens 1 km betragen.', 'radius_max' => 'Der Umkreis darf höchstens 500 km betragen.',
+        'starts_at_required' => 'Bitte gib an, wann die Suche startet.', 'starts_at_invalid' => 'Der Startzeitpunkt ist ungültig.', 'starts_at_after' => '„Startet am“ muss in der Zukunft liegen.',
+        'ends_at_invalid' => 'Der Endzeitpunkt ist ungültig.', 'ends_at_after' => 'Das Ende muss nach dem Start liegen.',
+        'participants_required' => 'Bitte gib die gewünschte Anzahl an Personen an.', 'participants_min' => 'Mindestens eine Person muss gesucht werden.', 'participants_max' => 'Es können höchstens 500 Personen gesucht werden.', 'skill_required' => 'Bitte wähle ein Niveau aus.',
+    ],
     'defaults' => [
         'sport' => 'Sport',
         'team_title' => ':sport-Teamgegner gesucht',

@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 16.12.2026 · Sport-Matching-Validierung
+
+Fehlermeldungen der Sportpartner-Suche werden jetzt in der aktiven Sprache ausgegeben. Startzeitpunkte in der Vergangenheit werden serverseitig abgelehnt und das Web-Datumsfeld verhindert diese Auswahl bereits ab heute.
+
 ## 16.12.2026 · Landingpage und Zielgruppen
 
 Hero-Bereich für Sportler, Trainer und Vereine geschärft: klare Zielgruppen-Pills, dezentes Sportbild mit lesbarem Overlay und responsive Darstellung ergänzt. Übersetzungen für Deutsch, Englisch, Französisch und Arabisch aktualisiert.

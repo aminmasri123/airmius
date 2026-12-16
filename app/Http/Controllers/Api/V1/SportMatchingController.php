@@ -478,6 +478,25 @@ class SportMatchingController extends Controller
             'own_team_size' => ['nullable', 'integer', 'min:1', 'max:500'],
             'opponent_size_type' => ['nullable', Rule::in(['exact', 'minimum'])],
             'skill_level' => ['required', Rule::in(SportMatching::SKILL_LEVELS)],
+        ], [
+            'mode.required' => __('sport_matching.validation.mode_required'),
+            'sport_id.required' => __('sport_matching.validation.sport_required'),
+            'sport_id.exists' => __('sport_matching.validation.sport_invalid'),
+            'city.required' => __('sport_matching.validation.city_required'),
+            'country_code.required' => __('sport_matching.validation.country_required'),
+            'country_code.size' => __('sport_matching.validation.country_invalid'),
+            'radius_km.required' => __('sport_matching.validation.radius_required'),
+            'radius_km.min' => __('sport_matching.validation.radius_min'),
+            'radius_km.max' => __('sport_matching.validation.radius_max'),
+            'starts_at.required' => __('sport_matching.validation.starts_at_required'),
+            'starts_at.date' => __('sport_matching.validation.starts_at_invalid'),
+            'starts_at.after' => __('sport_matching.validation.starts_at_after'),
+            'ends_at.date' => __('sport_matching.validation.ends_at_invalid'),
+            'ends_at.after' => __('sport_matching.validation.ends_at_after'),
+            'participants_needed.required' => __('sport_matching.validation.participants_required'),
+            'participants_needed.min' => __('sport_matching.validation.participants_min'),
+            'participants_needed.max' => __('sport_matching.validation.participants_max'),
+            'skill_level.required' => __('sport_matching.validation.skill_required'),
         ]);
     }
 

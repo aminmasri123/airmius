@@ -30,6 +30,14 @@ return [
         'target_checked_in' => 'تم تسجيل وصول هذا الشخص بالفعل.',
         'target_cancelled' => 'ألغى هذا الشخص حضوره مسبقاً.',
     ],
+    'validation' => [
+        'mode_required' => 'يرجى اختيار وضع المطابقة.', 'sport_required' => 'يرجى اختيار رياضة.', 'sport_invalid' => 'الرياضة المحددة غير متاحة.',
+        'city_required' => 'يرجى إدخال الموقع.', 'country_required' => 'يرجى اختيار الدولة.', 'country_invalid' => 'الدولة غير صالحة.',
+        'radius_required' => 'يرجى اختيار النطاق.', 'radius_min' => 'يجب ألا يقل النطاق عن كيلومتر واحد.', 'radius_max' => 'لا يمكن أن يتجاوز النطاق 500 كيلومتر.',
+        'starts_at_required' => 'يرجى تحديد وقت بدء البحث.', 'starts_at_invalid' => 'وقت البدء غير صالح.', 'starts_at_after' => 'يجب أن يكون وقت البدء في المستقبل.',
+        'ends_at_invalid' => 'وقت الانتهاء غير صالح.', 'ends_at_after' => 'يجب أن يكون الانتهاء بعد البدء.',
+        'participants_required' => 'يرجى إدخال عدد الأشخاص المطلوبين.', 'participants_min' => 'يجب البحث عن شخص واحد على الأقل.', 'participants_max' => 'يمكن البحث عن 500 شخص كحد أقصى.', 'skill_required' => 'يرجى اختيار المستوى.',
+    ],
     'defaults' => [
         'sport' => 'رياضة',
         'team_title' => 'مطلوب فريق منافس في :sport',

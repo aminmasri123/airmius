@@ -30,6 +30,14 @@ return [
         'target_checked_in' => 'This person is already marked as arrived.',
         'target_cancelled' => 'This person cancelled beforehand.',
     ],
+    'validation' => [
+        'mode_required' => 'Please choose a matching mode.', 'sport_required' => 'Please choose a sport.', 'sport_invalid' => 'The selected sport is unavailable.',
+        'city_required' => 'Please enter a location.', 'country_required' => 'Please choose a country.', 'country_invalid' => 'The country is invalid.',
+        'radius_required' => 'Please choose a radius.', 'radius_min' => 'The radius must be at least 1 km.', 'radius_max' => 'The radius may not exceed 500 km.',
+        'starts_at_required' => 'Please choose when the search starts.', 'starts_at_invalid' => 'The start time is invalid.', 'starts_at_after' => '“Starts at” must be in the future.',
+        'ends_at_invalid' => 'The end time is invalid.', 'ends_at_after' => 'The end must be after the start.',
+        'participants_required' => 'Please enter how many people you are looking for.', 'participants_min' => 'You must look for at least one person.', 'participants_max' => 'You can look for at most 500 people.', 'skill_required' => 'Please choose a skill level.',
+    ],
     'defaults' => [
         'sport' => 'Sport',
         'team_title' => ':sport team opponent wanted',

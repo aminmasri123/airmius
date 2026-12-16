@@ -44,6 +44,20 @@ class SportMatchingFeatureTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['starts_before']);
     }
 
+    public function test_creation_rejects_past_start_with_localized_message(): void
+    {
+        $host = User::factory()->create();
+        $sport = Sport::query()->create(['name' => 'Laufen', 'slug' => 'laufen', 'category' => 'endurance', 'is_active' => true]);
+        app()->setLocale('de');
+
+        $this->actingAs($host)->postJson('/api/v1/sport-matching', [
+            'mode' => 'partner', 'sport_id' => $sport->id, 'title' => 'Abendlauf',
+            'city' => 'Saarbrücken', 'country_code' => 'DE', 'radius_km' => 25,
+            'starts_at' => now()->subMinute()->toIso8601String(), 'participants_needed' => 1, 'skill_level' => 'all',
+        ])->assertUnprocessable()
+            ->assertJsonPath('errors.starts_at.0', '„Startet am“ muss in der Zukunft liegen.');
+    }
+
     public function test_new_matches_respect_pending_and_declined_chat_requests_and_notify_once(): void
     {
         $host = User::factory()->create();

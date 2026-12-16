@@ -71,6 +71,8 @@ const form = useForm({
     longitude: null,
     skill_level: 'all',
 })
+const today = new Date()
+const todayInput = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 const applicationMessages = ref({})
 const selectedTeams = ref({})
 const applicationTeamSizes = ref({})
@@ -408,7 +410,7 @@ const goToPage = (pageNumber) => router.get(route('auth.sport-matching.index'), 
                 </div>
                 <div v-else class="min-w-0">
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="rounded-2xl border border-border bg-inputBg/50 p-3"><p class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.start') }}</p><div class="mt-2 grid gap-2 min-[450px]:grid-cols-2"><input v-model="form.start_date" required type="date" :aria-label="t('sport_matching.form.wizard.date')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /><input v-model="form.start_time" required type="time" :aria-label="t('sport_matching.form.wizard.time')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /></div></div>
+                        <div class="rounded-2xl border border-border bg-inputBg/50 p-3"><p class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.start') }}</p><div class="mt-2 grid gap-2 min-[450px]:grid-cols-2"><input v-model="form.start_date" required type="date" :min="todayInput" :aria-label="t('sport_matching.form.wizard.date')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /><input v-model="form.start_time" required type="time" :aria-label="t('sport_matching.form.wizard.time')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /></div></div>
                         <div class="rounded-2xl border border-border bg-inputBg/50 p-3"><p class="text-xs font-black uppercase tracking-wide text-secondary">{{ t('sport_matching.form.end') }} <span class="font-normal normal-case tracking-normal">{{ t('sport_matching.form.optional') }}</span></p><div class="mt-2 grid gap-2 min-[450px]:grid-cols-2"><input v-model="form.end_date" type="date" :aria-label="t('sport_matching.form.wizard.date')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /><input v-model="form.end_time" type="time" :aria-label="t('sport_matching.form.wizard.time')" class="h-11 min-w-0 w-full rounded-xl border-border bg-card text-sm text-primary" /></div></div>
                     </div>
                 </div>

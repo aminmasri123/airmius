@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 16.12.2026 · Sport-Matching-Validierung
+
+- PHP-Syntaxprüfung für Controller und Regressionstest: bestanden.
+- JSON-Syntaxprüfung für die vier Web-Sprachkataloge: bestanden.
+- `SportMatchingFeatureTest` konnte im Arbeitsbaum nicht ausgeführt werden, weil `vendor/autoload.php` in diesem Worktree fehlt; der bestehende Pre-Push-Lauf bleibt der vollständige Nachweis.
+
 ## 16.12.2026 · Landingpage Hero und Mehrsprachigkeit
 
 - `node --test tests/Frontend/navigationUx.test.mjs`: **12/12 bestanden**.
