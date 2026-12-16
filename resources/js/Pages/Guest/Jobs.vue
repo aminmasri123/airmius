@@ -1,4 +1,5 @@
 ﻿<script setup>
+import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import Nav from '@/Components/Guest/Nav.vue'
 import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
@@ -280,11 +281,16 @@ const submitInterest = () => {
         :description="t('guest.jobs.meta_description')"
     />
 
-    <div class="min-h-screen bg-bg text-primary">
-        <Nav :canLogin="canLogin" :canRegister="canRegister" />
-        <Subnav />
+    <component :is="user ? AppLayout : 'div'" :class="!user && 'min-h-screen bg-bg text-primary'">
+        <Nav v-if="!user" :canLogin="canLogin" :canRegister="canRegister" />
+        <Subnav v-if="!user" />
 
-        <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1">
+        <component
+            :is="user ? 'div' : 'main'"
+            :id="user ? undefined : 'main-content'"
+            :class="user ? 'min-w-0 text-primary' : 'px-4 pt-36 md:pt-44'"
+            :tabindex="user ? undefined : -1"
+        >
             <section v-if="filters.job_id == null" class="mx-auto max-w-6xl text-center">
                 <span class="text-sm font-semibold uppercase tracking-wider text-readable-emerald">{{ $t('Jobs') }}</span>
                 <h1 class="mx-auto mt-3 max-w-4xl font-heading text-4xl font-900 leading-tight sm:text-5xl">
@@ -533,9 +539,9 @@ const submitInterest = () => {
                     </Link>
                 </nav>
             </section>
-        </main>
+        </component>
 
-        <Footer />
+        <Footer v-if="!user" />
 
         <Modal :show="Boolean(selectedJob)" max-width="lg" aria-labelledby="jobs-interest-title" aria-describedby="jobs-interest-intro jobs-selected-summary" @close="closeInterestModal">
             <form
@@ -728,5 +734,5 @@ const submitInterest = () => {
                 </div>
             </form>
         </Modal>
-    </div>
+    </component>
 </template>
