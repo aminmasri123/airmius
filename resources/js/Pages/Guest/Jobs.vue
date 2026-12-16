@@ -285,7 +285,7 @@ const submitInterest = () => {
         <Subnav />
 
         <main id="main-content" class="px-4 pt-36 md:pt-44" tabindex="-1">
-            <section class="mx-auto max-w-6xl text-center">
+            <section v-if="filters.job_id == null" class="mx-auto max-w-6xl text-center">
                 <span class="text-sm font-semibold uppercase tracking-wider text-readable-emerald">{{ $t('Jobs') }}</span>
                 <h1 class="mx-auto mt-3 max-w-4xl font-heading text-4xl font-900 leading-tight sm:text-5xl">
                     {{ $t('guest.jobs.hero.title') }}
@@ -295,7 +295,7 @@ const submitInterest = () => {
                 </p>
             </section>
 
-            <section class="mx-auto mt-14 grid max-w-6xl gap-5 lg:grid-cols-3">
+            <section v-if="filters.job_id == null" class="mx-auto mt-14 grid max-w-6xl gap-5 lg:grid-cols-3">
                 <div v-for="[icon, title, text] in values" :key="title" class="surface-card p-5 text-center">
                     <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-inputBg">
                         <i :class="[icon, 'text-2xl text-readable-emerald']"></i>
@@ -307,6 +307,7 @@ const submitInterest = () => {
             </section>
 
             <section class="mx-auto mt-14 max-w-6xl pb-20">
+                <Link v-if="filters.job_id != null" :href="route('guest.jobs')" class="mb-5 inline-block font-semibold underline">← {{ t('guest.jobs.open_roles') }}</Link>
                 <div class="mb-6">
                     <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                         <div>
@@ -333,6 +334,7 @@ const submitInterest = () => {
                 </div>
 
                 <form
+                    v-if="filters.job_id == null"
                     class="mb-6 grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
                     @submit.prevent="applyFilters"
                 >

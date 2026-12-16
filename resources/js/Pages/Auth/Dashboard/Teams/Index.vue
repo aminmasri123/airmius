@@ -1525,7 +1525,8 @@ onMounted(() => {
                     <article
                         v-for="job in club.jobs"
                         :key="job.id"
-                        class="rounded-lg border border-border bg-card p-4"
+                        class="relative isolate min-w-0 rounded-lg border border-border bg-card p-4 [overflow-wrap:anywhere] [&_button]:relative [&_button]:z-10"
+                        :class="job.is_published && 'transition hover:border-air-blue hover:shadow-sm focus-within:ring-2 focus-within:ring-air-blue'"
                     >
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div class="min-w-0">
@@ -1539,7 +1540,14 @@ onMounted(() => {
                                 </span>
 
                                 <h3 class="mt-3 font-semibold text-primary">
-                                    {{ job.title }}
+                                    <Link
+                                        v-if="job.is_published"
+                                        :href="route('guest.jobs', { job_id: job.id })"
+                                        class="text-readable-accent underline underline-offset-4 after:absolute after:inset-0"
+                                    >
+                                        {{ job.title }} <span aria-hidden="true">→</span>
+                                    </Link>
+                                    <template v-else>{{ job.title }}</template>
                                 </h3>
 
                                 <p class="mt-1 break-words text-xs text-secondary">
@@ -1567,7 +1575,7 @@ onMounted(() => {
                             <a
                                 v-if="job.contact_email"
                                 :href="`mailto:${job.contact_email}`"
-                                class="rounded-full border border-border px-3 py-1 text-secondary hover:bg-muted hover:text-primary"
+                                class="relative z-10 rounded-full border border-border px-3 py-1 text-secondary hover:bg-muted hover:text-primary"
                             >
                                 {{ tAuto('Kontakt') }}: {{ job.contact_email }}
                             </a>
@@ -1576,7 +1584,7 @@ onMounted(() => {
                                 :href="job.application_url"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="rounded-full border border-air-blue/30 px-3 py-1 text-readable-accent hover:bg-air-blue/10"
+                                class="relative z-10 rounded-full border border-air-blue/30 px-3 py-1 text-readable-accent hover:bg-air-blue/10"
                             >
                                 {{ tAuto('Bewerbungslink prüfen') }}
                             </a>
