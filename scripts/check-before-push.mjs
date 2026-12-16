@@ -70,7 +70,7 @@ try {
         // Composer's generated autoloader derives application paths from its
         // own location. Copy vendor so it loads this snapshot's PHP sources.
         console.log('Preparing isolated dependencies and test database…')
-        fs.cpSync(path.join(root, 'vendor'), path.join(snapshot, 'vendor'), { recursive: true })
+        fs.cpSync(path.join(root, 'vendor'), path.join(snapshot, 'vendor'), { recursive: true, dereference: true })
         // Vite can share the installed packages without changing them.
         const nodeModules = path.join(snapshot, 'node_modules')
         try {
