@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 16.12.2026 · Event-Datumsformat
+
+Die Event-Detailansicht zeigt Start, Ende und Sportjahr jetzt lokalisiert ohne Wochentags-/Zeitzonen-Suffixe als `TT.MM.JJJJ, HH:MM Uhr` in Deutsch; andere Sprachen verwenden ihr lokales Zahlenformat.
+
 ## 16.12.2026 · Sport-Matching-Validierung
 
 Fehlermeldungen der Sportpartner-Suche werden jetzt in der aktiven Sprache ausgegeben. Startzeitpunkte in der Vergangenheit werden serverseitig abgelehnt und das Web-Datumsfeld verhindert diese Auswahl bereits ab heute.

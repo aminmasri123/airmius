@@ -1,5 +1,10 @@
 # Airmius – Testergebnisse
 
+## 16.12.2026 · Event-Datumsformat
+
+- Statische Prüfung der Event-Detailansicht: Start-/Endzeit verwenden lokalisierte numerische Datums- und Zeitfelder; Sportjahr-Daten werden nicht mehr als rohe ISO-Werte ausgegeben.
+- Kein verbundener Browserlauf in diesem Durchgang ausgeführt.
+
 ## 16.12.2026 · Sport-Matching-Validierung
 
 - PHP-Syntaxprüfung für Controller und Regressionstest: bestanden.

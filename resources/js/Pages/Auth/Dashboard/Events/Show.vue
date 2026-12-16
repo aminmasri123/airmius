@@ -76,15 +76,16 @@ watch(() => props.currentParticipantStatus, (next) => {
 const formatDateTime = (date) => {
     if (!date) return '-'
 
-    return new Intl.DateTimeFormat(localeCode.value, {
-        weekday: 'short',
+    const formatted = new Intl.DateTimeFormat(localeCode.value, {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-        timeZoneName: 'short',
+        hour12: false,
     }).format(new Date(date))
+
+    return String(locale.value).split(/[-_]/)[0] === 'de' ? `${formatted} Uhr` : formatted
 }
 
 const formatDate = (date) => {
@@ -662,7 +663,7 @@ onMounted(() => {
                     <div v-if="event.club_id || event.team_id" class="rounded-lg bg-inputBg p-4">
                         <p class="text-xs font-semibold uppercase tracking-wide text-secondary">{{ $t('Sportjahr') }}</p>
                         <p class="mt-2 text-sm font-semibold text-primary">{{ event.sport_year_period?.name || $t('Historisch unzugeordnet') }}</p>
-                        <p v-if="event.sport_year_period" class="mt-1 text-xs text-secondary">{{ event.sport_year_period.starts_on }} – {{ event.sport_year_period.ends_on }}</p>
+                        <p v-if="event.sport_year_period" class="mt-1 text-xs text-secondary">{{ formatDate(event.sport_year_period.starts_on) }} – {{ formatDate(event.sport_year_period.ends_on) }}</p>
                     </div>
 
                     <div class="rounded-lg bg-inputBg p-4">
