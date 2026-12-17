@@ -2291,6 +2291,7 @@ POST;;training/exercises;auth.training.exercises.store;App\Http\Controllers\Trai
 GET;;training/exercises/create;auth.training.exercises.create;App\Http\Controllers\TrainingExercisePageController@create;T15-08
 HEAD;;training/exercises/create;auth.training.exercises.create;App\Http\Controllers\TrainingExercisePageController@create;T15-08
 PUT;;training/exercises/{trainingExercise};auth.training.exercises.update;App\Http\Controllers\TrainingExercisePageController@update;T15-08
+DELETE;;training/exercises/{trainingExercise};auth.training.exercises.destroy;App\Http\Controllers\TrainingExercisePageController@destroy;T15-08
 POST;;training/exercises/{trainingExercise}/add-to-plan;auth.training.exercises.add-to-plan;App\Http\Controllers\TrainingExercisePageController@addToPlan;T15-08
 GET;;training/exercises/{trainingExercise}/edit;auth.training.exercises.edit;App\Http\Controllers\TrainingExercisePageController@edit;T15-08
 HEAD;;training/exercises/{trainingExercise}/edit;auth.training.exercises.edit;App\Http\Controllers\TrainingExercisePageController@edit;T15-08

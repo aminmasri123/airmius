@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Übung in der Web-Übungsbibliothek löschen
+
+- Geändert: `routes/auth.php`, `app/Http/Controllers/TrainingExercisePageController.php`, `tests/Fixtures/route_cases.csv`, `resources/js/support/exerciseContent.js`, `resources/js/Pages/Auth/Dashboard/Training/ExerciseLibrary.vue`, `resources/js/Pages/Auth/Dashboard/Training/ExerciseEdit.vue`, `tests/Feature/TrainingExerciseLibraryTest.php`, `tests/Frontend/trainingPlanBuilder.test.mjs`.
+- `php -l` für `routes/auth.php`, `app/Http/Controllers/TrainingExercisePageController.php` und `tests/Feature/TrainingExerciseLibraryTest.php`: **bestanden**.
+- `node --test tests/Frontend/trainingPlanBuilder.test.mjs tests/Deployment/buildManifest.test.mjs`: **8/8 bestanden**.
+- `npm.cmd run build`: **bestanden** (1.262 Module, `✓ built in 18.25s`).
+- `php scripts/deploy/verify-build.php public/build/manifest.json` und `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `vendor/bin/phpunit` (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum), manuelle Browser-/Viewportprüfung. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · Trainingsplan anlegen & bearbeiten entschlackt (Web & Flutter)
 
 - Geändert: `resources/js/Components/Training/TrainingPlanCreateModal.vue`, `resources/js/Components/Training/TrainingPlanEditForm.vue`, `resources/js/Components/Training/TrainingModalStack.vue`, `resources/js/Components/Training/TrainingPlanItemForm.vue`, `resources/js/Pages/Auth/Dashboard/Training/PlanItemEdit.vue`, `resources/js/composables/useTrainingWorkspace.js`, `mobile/airmius_mobile/lib/screens/training_plans_logs_screen.dart`, `tests/Frontend/trainingPlanBuilder.test.mjs`, `tests/Unit/TrainingModalArchitectureContractTest.php`.

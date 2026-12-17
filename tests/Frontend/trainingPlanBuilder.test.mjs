@@ -55,3 +55,19 @@ test('PlannedExerciseBuilder supports sets, modes, weight, rest quick-chips, and
     assert.match(editPageSource, /planned_exercises:/)
     assert.match(editPageSource, /<details/)
 })
+
+test('web exercise library and editor expose permission-gated delete confirmation', () => {
+    const librarySource = fs.readFileSync('resources/js/Pages/Auth/Dashboard/Training/ExerciseLibrary.vue', 'utf8')
+    const exerciseEditSource = fs.readFileSync('resources/js/Pages/Auth/Dashboard/Training/ExerciseEdit.vue', 'utf8')
+    const exerciseCopySource = fs.readFileSync('resources/js/support/exerciseContent.js', 'utf8')
+
+    for (const source of [librarySource, exerciseEditSource]) {
+        assert.match(source, /ConfirmationModal/)
+        assert.match(source, /can_delete/)
+        assert.match(source, /auth\.training\.exercises\.destroy/)
+        assert.match(source, /router\.delete/)
+    }
+
+    assert.equal((exerciseCopySource.match(/deleteTitle:/g) || []).length, 4)
+    assert.equal((exerciseCopySource.match(/deleteBody:/g) || []).length, 4)
+})

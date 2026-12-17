@@ -1,5 +1,6 @@
 <script setup>
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
+import ConfirmationModal from '@/Components/ConfirmationModal.vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -25,6 +26,8 @@ const content = computed(() => language.value === form.original_locale ? form : 
 const previews = ref(Object.fromEntries((source.explanation_images || []).map((image) => [image.id, image.url])))
 const urls = new Set()
 const imageError = ref('')
+const showDeleteConfirm = ref(false)
+const deleting = ref(false)
 let stopNavigation
 let saved = false
 const beforeUnload = (event) => { if (form.isDirty && !saved) { event.preventDefault(); event.returnValue = '' } }
@@ -44,12 +47,21 @@ const submit = () => {
     if (form.processing) return
     form.transform((data) => ({ ...data, name: data.title, content_empty_arrays: [...['todos', 'equipment', 'muscle_groups'].filter((key) => !data[key].trim()), ...(!data.sport_types.length ? ['sport_types'] : [])], todos: data.todos.split(/\r?\n/).map((text) => text.trim()).filter(Boolean), equipment: list(data.equipment), muscle_groups: list(data.muscle_groups), translations: Object.fromEntries(Object.entries(data.translations).filter(([code]) => code !== data.original_locale)), scope: data.scope.split(':')[0], ...(data.scope.startsWith('club:') ? { club_id: Number(data.scope.split(':')[1]) } : {}), ...(data.scope.startsWith('team:') ? { team_id: Number(data.scope.split(':')[1]) } : {}), explanation_images_empty: data.explanation_images.length ? '0' : '1', ...(source.id ? { _method: 'put' } : {}) })).post(source.id ? route('auth.training.exercises.update', source.id) : route('auth.training.exercises.store'), { forceFormData: true, onSuccess: () => { saved = true } })
 }
+const confirmDelete = () => {
+    if (!source.id || deleting.value) return
+    deleting.value = true
+    saved = true
+    router.delete(route('auth.training.exercises.destroy', source.id), {
+        onError: () => { saved = false },
+        onFinish: () => { deleting.value = false; showDeleteConfirm.value = false },
+    })
+}
 </script>
 
 <template>
     <Head :title="ec(source.id ? 'edit' : 'create')" />
     <div class="mx-auto max-w-4xl space-y-5 pb-16">
-        <header class="flex flex-wrap justify-between gap-3"><h1 class="text-2xl font-semibold text-primary">{{ ec(source.id ? 'edit' : 'create') }}</h1><button type="button" :disabled="form.processing" class="rounded-xl border border-border px-4 py-2 text-primary" @click="router.visit(route('auth.training.exercises.index'))">{{ ec('cancel') }}</button></header>
+        <header class="flex flex-wrap justify-between gap-3"><h1 class="text-2xl font-semibold text-primary">{{ ec(source.id ? 'edit' : 'create') }}</h1><div class="flex flex-wrap gap-2"><button v-if="source.id && source.can_delete" type="button" :disabled="form.processing || deleting" class="rounded-xl border border-danger/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-danger/10 disabled:opacity-50" @click="showDeleteConfirm = true">{{ ec('delete') }}</button><button type="button" :disabled="form.processing || deleting" class="rounded-xl border border-border px-4 py-2 text-primary" @click="router.visit(route('auth.training.exercises.index'))">{{ ec('cancel') }}</button></div></header>
         <div v-if="Object.keys(form.errors).length" role="alert" class="rounded-xl border border-danger p-4 text-readable-red"><p v-for="(error, key) in form.errors" :key="key">{{ error }}</p></div>
         <form class="space-y-5 rounded-2xl border border-border bg-card p-5" @submit.prevent="submit">
             <div class="grid gap-4 sm:grid-cols-2">
@@ -76,4 +88,16 @@ const submit = () => {
             <button type="submit" :disabled="form.processing" class="w-full rounded-xl bg-buttonPrimary px-4 py-3 font-semibold text-buttonTextPrimary disabled:opacity-50">{{ ec('save') }}<span v-if="form.progress"> · {{ form.progress.percentage }}%</span></button>
         </form>
     </div>
+
+    <ConfirmationModal :show="showDeleteConfirm" @close="!deleting && (showDeleteConfirm = false)">
+        <template #title>{{ ec('deleteTitle') }}</template>
+        <template #content>
+            <p v-if="form.title" class="font-semibold text-primary">{{ form.title }}</p>
+            <p class="mt-2">{{ ec('deleteBody') }}</p>
+        </template>
+        <template #footer>
+            <button type="button" :disabled="deleting" class="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-muted disabled:opacity-50" @click="showDeleteConfirm = false">{{ ec('cancel') }}</button>
+            <button type="button" :disabled="deleting" class="rounded-xl bg-danger px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50" @click="confirmDelete">{{ ec('deleteConfirm') }}</button>
+        </template>
+    </ConfirmationModal>
 </template>

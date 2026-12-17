@@ -412,6 +412,36 @@ class TrainingExerciseLibraryTest extends TestCase
         return ['name' => $name, 'difficulty' => 'intermediate'];
     }
 
+    public function test_web_exercise_library_destroy_removes_own_exercise_and_forbids_outsider(): void
+    {
+        $owner = User::factory()->create();
+        $outsider = User::factory()->create();
+        $exercise = TrainingExercise::query()->create([
+            'created_by' => $owner->id,
+            'name' => 'Persönliche Mobilisation',
+            'difficulty' => 'all',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($outsider)
+            ->delete(route('auth.training.exercises.destroy', $exercise))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('training_exercises', [
+            'id' => $exercise->id,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($owner)
+            ->delete(route('auth.training.exercises.destroy', $exercise))
+            ->assertRedirect(route('auth.training.exercises.index'));
+
+        $this->assertDatabaseHas('training_exercises', [
+            'id' => $exercise->id,
+            'is_active' => false,
+        ]);
+    }
+
     private function teamExercise(User $owner, Team $team, string $name): TrainingExercise
     {
         return TrainingExercise::query()->create([

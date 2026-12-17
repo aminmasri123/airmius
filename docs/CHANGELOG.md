@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Übung in der Web-Übungsbibliothek löschen
+
+In der Web-Übungsbibliothek (`/training/exercises`) sowie in der Bearbeitungsansicht (`/training/exercises/{id}/edit`) gibt es jetzt bei vorhandener Löschberechtigung (`can_delete`) einen **Löschen**-Button mit Bestätigungsdialog (`ConfirmationModal`, DE/EN/FR/AR). Im Backend wurde die Route `DELETE /training/exercises/{trainingExercise}` (`auth.training.exercises.destroy`) ergänzt, die an `Api\V1\TrainingExerciseController::destroy()` delegiert (`is_active = false`, bestehende Kopien in Trainingsplänen bleiben erhalten) und im Routeninventar unter `T15-08` erfasst ist.
+
 ## 17.12.2026 · Trainingsplan anlegen & bearbeiten entschlackt (Web & Flutter)
 
 Die Formulare zum Anlegen und Bearbeiten von Trainingsplänen und -einheiten wurden aus Trainer-, Sportler- und UX/UI-Sicht bereinigt:

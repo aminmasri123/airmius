@@ -12,6 +12,7 @@ const messages = {
         save: 'Übung speichern', cancel: 'Abbrechen', leave: 'Ungespeicherte Änderungen verwerfen?',
         fallback: 'Einige Inhalte werden in der Originalsprache angezeigt:', limit: 'Bitte höchstens 12 Bilder mit jeweils maximal 5 MB auswählen.',
         legacyImage: 'Bisheriges Bild', replaceImage: 'Bisheriges Bild ersetzen', progress: 'Wird hochgeladen',
+        delete: 'Löschen', deleteTitle: 'Übung löschen?', deleteBody: 'Die Übung wird aus der Übungsbibliothek entfernt. Bereits in Trainingspläne übernommene Einheiten bleiben erhalten.', deleteConfirm: 'Übung löschen',
     },
     en: {
         library: 'Exercise library', personal: 'Personal', muscles: 'Muscle groups', empty: 'No exercises yet.', plan: 'Training plan', addToPlan: 'Add to training plan',
@@ -23,6 +24,7 @@ const messages = {
         save: 'Save exercise', cancel: 'Cancel', leave: 'Discard unsaved changes?',
         fallback: 'Some content is displayed in its original language:', limit: 'Please select at most 12 images, each no larger than 5 MB.',
         legacyImage: 'Existing image', replaceImage: 'Replace existing image', progress: 'Uploading',
+        delete: 'Delete', deleteTitle: 'Delete exercise?', deleteBody: 'The exercise will be removed from the library. Sessions already copied into training plans remain unchanged.', deleteConfirm: 'Delete exercise',
     },
     fr: {
         library: 'Bibliothèque d’exercices', personal: 'Personnel', muscles: 'Groupes musculaires', empty: 'Aucun exercice pour le moment.', plan: 'Plan d’entraînement', addToPlan: 'Ajouter au plan d’entraînement',
@@ -34,6 +36,7 @@ const messages = {
         save: 'Enregistrer l’exercice', cancel: 'Annuler', leave: 'Abandonner les modifications non enregistrées ?',
         fallback: 'Certains contenus sont affichés dans leur langue originale :', limit: 'Sélectionnez au maximum 12 images de 5 Mo chacune.',
         legacyImage: 'Image existante', replaceImage: 'Remplacer l’image existante', progress: 'Envoi en cours',
+        delete: 'Supprimer', deleteTitle: 'Supprimer l’exercice ?', deleteBody: 'L’exercice sera retiré de la bibliothèque. Les séances déjà copiées dans des plans d’entraînement restent intactes.', deleteConfirm: 'Supprimer l’exercice',
     },
     ar: {
         library: 'مكتبة التمارين', personal: 'شخصي', muscles: 'المجموعات العضلية', empty: 'لا توجد تمارين بعد.', plan: 'خطة التدريب', addToPlan: 'إضافة إلى خطة التدريب',
@@ -45,6 +48,7 @@ const messages = {
         save: 'حفظ التمرين', cancel: 'إلغاء', leave: 'هل تريد تجاهل التغييرات غير المحفوظة؟',
         fallback: 'يُعرض بعض المحتوى بلغته الأصلية:', limit: 'اختر 12 صورة كحد أقصى، ولا يتجاوز حجم كل صورة 5 ميغابايت.',
         legacyImage: 'الصورة الحالية', replaceImage: 'استبدال الصورة الحالية', progress: 'جارٍ الرفع',
+        delete: 'حذف', deleteTitle: 'حذف التمرين؟', deleteBody: 'سيتم إزالة التمرين من مكتبة التمارين. تبقى الجلسات التي تم نسخها مسبقاً إلى خطط التدريب دون تغيير.', deleteConfirm: 'حذف التمرين',
     },
 }
 

@@ -57,6 +57,13 @@ class TrainingExercisePageController extends Controller
         return redirect()->route('auth.training.exercises.index')->with('success', __('server.training.item_updated'));
     }
 
+    public function destroy(Request $request, TrainingExercise $trainingExercise)
+    {
+        $this->api->destroy($request, $trainingExercise);
+
+        return redirect()->route('auth.training.exercises.index')->with('success', __('platform.training.exercise_removed'));
+    }
+
     public function addToPlan(Request $request, TrainingExercise $trainingExercise)
     {
         $item = $this->api->addToPlan($request, $trainingExercise)->getData(true)['data'];

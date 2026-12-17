@@ -183,6 +183,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/training/exercises', [TrainingExercisePageController::class, 'store'])->name('auth.training.exercises.store');
     Route::get('/training/exercises/{trainingExercise}/edit', [TrainingExercisePageController::class, 'edit'])->name('auth.training.exercises.edit');
     Route::put('/training/exercises/{trainingExercise}', [TrainingExercisePageController::class, 'update'])->name('auth.training.exercises.update');
+    Route::delete('/training/exercises/{trainingExercise}', [TrainingExercisePageController::class, 'destroy'])->name('auth.training.exercises.destroy');
     Route::post('/training/exercises/{trainingExercise}/add-to-plan', [TrainingExercisePageController::class, 'addToPlan'])->name('auth.training.exercises.add-to-plan');
     Route::get('/training/plans/{plan}/items/create', [TrainingController::class, 'createPlanItem'])->name('auth.training.plans.items.create');
     Route::get('/training/plans/{plan}/items/{item}/edit', [TrainingController::class, 'editPlanItem'])->name('auth.training.plans.items.edit');
