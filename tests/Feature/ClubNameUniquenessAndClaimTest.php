@@ -287,7 +287,7 @@ class ClubNameUniquenessAndClaimTest extends TestCase
     public function test_club_registration_in_app_notifications_still_arrive_when_mail_delivery_fails(): void
     {
         $applicant = User::factory()->create();
-        $applicant->givePermissionTo(['club.create']);
+        $applicant->givePermissionTo(['clubs.create']);
         $admin = User::factory()->create();
         $admin->givePermissionTo(['system.manage']);
 
@@ -301,11 +301,11 @@ class ClubNameUniquenessAndClaimTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->assertDatabaseHas('app_notifications', [
+        $this->assertDatabaseHas('notifications', [
             'user_id' => $applicant->id,
             'type' => 'club.registration_submitted',
         ]);
-        $this->assertDatabaseHas('app_notifications', [
+        $this->assertDatabaseHas('notifications', [
             'user_id' => $admin->id,
             'type' => 'club.registration_review_requested',
         ]);
