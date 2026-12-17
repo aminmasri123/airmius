@@ -143,6 +143,23 @@ const externalMemberForm = useForm({
     role: 'member',
     membership_status: 'active',
     club_membership_type_id: '',
+    family_group_key: '',
+    contribution_payer_user_id: '',
+    member_number: '',
+    athlete_license_number: '',
+    athlete_license_valid_until: '',
+    contribution_amount: '',
+    contribution_interval: 'none',
+    payment_method: '',
+    contribution_next_invoice_on: '',
+    sepa_iban: '',
+    sepa_bic: '',
+    sepa_mandate_reference: '',
+    sepa_mandate_signed_on: '',
+    sepa_mandate_active: false,
+    joined_on: '',
+    membership_ends_on: '',
+    membership_notes: '',
 })
 const createEmailMemberRow = () => ({
     name: '',
@@ -2593,9 +2610,26 @@ const deleteTimelineEntry = async (entry) => {
 
 const openExternalMemberEdit = (member) => {
     externalMemberEdit.value = member
-    for (const field of ['name', 'email', 'phone', 'country', 'street', 'house_number', 'postal_code', 'city', 'role', 'membership_status', 'club_membership_type_id']) {
-        externalMemberForm[field] = member[field] ?? ''
+    const dateFields = ['athlete_license_valid_until', 'contribution_next_invoice_on', 'sepa_mandate_signed_on', 'joined_on', 'membership_ends_on']
+    for (const field of [
+        'name', 'email', 'phone', 'country', 'street', 'house_number', 'postal_code', 'city',
+        'role', 'membership_status', 'club_membership_type_id',
+        'family_group_key', 'contribution_payer_user_id',
+        'member_number', 'athlete_license_number', 'athlete_license_valid_until',
+        'contribution_amount', 'contribution_interval', 'payment_method', 'contribution_next_invoice_on',
+        'sepa_iban', 'sepa_bic', 'sepa_mandate_reference', 'sepa_mandate_signed_on',
+        'joined_on', 'membership_ends_on', 'membership_notes',
+    ]) {
+        const raw = member[field]
+        if (dateFields.includes(field)) {
+            externalMemberForm[field] = raw ? String(raw).slice(0, 10) : ''
+        } else if (field === 'contribution_interval') {
+            externalMemberForm[field] = raw || 'none'
+        } else {
+            externalMemberForm[field] = raw ?? ''
+        }
     }
+    externalMemberForm.sepa_mandate_active = Boolean(member.sepa_mandate_active)
     externalMemberForm.clearErrors()
 }
 
@@ -2612,12 +2646,30 @@ const saveExternalMember = async () => {
     externalMemberForm.clearErrors()
     try {
         const member = externalMemberEdit.value
+        const formData = externalMemberForm.data()
         const response = await window.axios.put(
             route('api.v1.clubs.external-members.update', [selectedClub.value.id, member.id]),
             {
                 ...member,
-                ...externalMemberForm.data(),
-                club_membership_type_id: externalMemberForm.club_membership_type_id || null,
+                ...formData,
+                club_membership_type_id: formData.club_membership_type_id || null,
+                family_group_key: formData.family_group_key || null,
+                contribution_payer_user_id: formData.contribution_payer_user_id || null,
+                member_number: formData.member_number || null,
+                athlete_license_number: formData.athlete_license_number || null,
+                athlete_license_valid_until: formData.athlete_license_valid_until || null,
+                contribution_amount: formData.contribution_amount === '' ? null : formData.contribution_amount,
+                contribution_interval: formData.contribution_interval || null,
+                payment_method: formData.payment_method || null,
+                contribution_next_invoice_on: formData.contribution_next_invoice_on || null,
+                sepa_iban: formData.sepa_iban || null,
+                sepa_bic: formData.sepa_bic || null,
+                sepa_mandate_reference: formData.sepa_mandate_reference || null,
+                sepa_mandate_signed_on: formData.sepa_mandate_signed_on || null,
+                sepa_mandate_active: Boolean(formData.sepa_mandate_active),
+                joined_on: formData.joined_on || null,
+                membership_ends_on: formData.membership_ends_on || null,
+                membership_notes: formData.membership_notes || null,
             },
             { headers: { Accept: 'application/json' } },
         )
@@ -3173,7 +3225,8 @@ const removeExternalMember = async (member) => {
             </Modal>
 
             <Modal :show="Boolean(externalMemberEdit)" max-width="2xl" @close="closeExternalMemberEdit">
-                <form v-if="externalMemberEdit" class="space-y-5 p-6" @submit.prevent="saveExternalMember">
+                <div v-if="externalMemberEdit" class="max-h-[85vh] overflow-y-auto">
+                <form class="space-y-5 p-6" @submit.prevent="saveExternalMember">
                     <div>
                         <h2 class="text-xl font-bold text-primary">{{ tx('club_memberships.workspace.external_record', 'Externe Personenakte bearbeiten') }}</h2>
                         <p class="mt-1 text-sm text-secondary">{{ tx('club_memberships.workspace.external_record_hint', 'Kontaktdaten und Mitgliedschaft bleiben auch ohne Airmius-Konto vollständig pflegbar.') }}</p>
@@ -3205,6 +3258,80 @@ const removeExternalMember = async (member) => {
                                 <option v-for="role in clubRoles" :key="role.value" :value="role.value">{{ role.label }}</option>
                             </select>
                         </label>
+                        <label class="text-sm text-primary">{{ tx('club_memberships.workspace.joined', 'Eintritt') }}
+                            <input v-model="externalMemberForm.joined_on" type="date" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                            <span v-if="externalMemberForm.errors.joined_on" class="mt-1 block text-xs text-readable-red">{{ externalMemberForm.errors.joined_on }}</span>
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('auto.Ende der Mitgliedschaft', 'Ende der Mitgliedschaft') }}
+                            <input v-model="externalMemberForm.membership_ends_on" type="date" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                            <span v-if="externalMemberForm.errors.membership_ends_on" class="mt-1 block text-xs text-readable-red">{{ externalMemberForm.errors.membership_ends_on }}</span>
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('auto.Mitgliedsnummer', 'Mitgliedsnummer') }}
+                            <input v-model.trim="externalMemberForm.member_number" maxlength="80" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                            <span v-if="externalMemberForm.errors.member_number" class="mt-1 block text-xs text-readable-red">{{ externalMemberForm.errors.member_number }}</span>
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('club_memberships.workspace.license', 'Lizenznummer') }}
+                            <input v-model.trim="externalMemberForm.athlete_license_number" maxlength="120" :placeholder="tx('auto.z. B. Spielerpass- oder Verbandsnummer', 'z. B. Spielerpass- oder Verbandsnummer')" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('auto.Lizenz gültig bis', 'Lizenz gültig bis') }}
+                            <input v-model="externalMemberForm.athlete_license_valid_until" type="date" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('club_memberships.workspace.household', 'Familie / Haushalt') }}
+                            <input v-model.trim="externalMemberForm.family_group_key" maxlength="80" :placeholder="tx('club_memberships.workspace.household_placeholder', 'z. B. Familie-Mustermann')" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                            <span v-if="externalMemberForm.errors.family_group_key" class="mt-1 block text-xs text-readable-red">{{ externalMemberForm.errors.family_group_key }}</span>
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('club_memberships.workspace.contribution_payer', 'Beitragszahler') }}
+                            <select v-model="externalMemberForm.contribution_payer_user_id" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                                <option value="">{{ tx('club_memberships.workspace.pays_self', 'Mitglied zahlt selbst') }}</option>
+                                <option v-for="payer in selectedClub.members" :key="payer.id" :value="payer.id">
+                                    {{ payer.name }} · {{ payer.email }}
+                                </option>
+                            </select>
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('club_memberships.workspace.contribution', 'Beitrag') }}
+                            <input v-model="externalMemberForm.contribution_amount" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('club_memberships.workspace.interval_label', 'Intervall') }}
+                            <select v-model="externalMemberForm.contribution_interval" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                                <option v-for="interval in contributionIntervals" :key="interval" :value="interval">{{ intervalLabel(interval) }}</option>
+                            </select>
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('club_memberships.workspace.payment_method_label', 'Zahlmethode') }}
+                            <select
+                                v-model="externalMemberForm.payment_method"
+                                class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2"
+                                @change="externalMemberForm.sepa_mandate_active = externalMemberForm.payment_method === 'sepa_debit'"
+                            >
+                                <option value="">{{ tx('auto.Offen', 'Offen') }}</option>
+                                <option v-for="method in selectedClub.membership_payment_method_options" :key="method.value" :value="method.value">{{ method.label }}</option>
+                            </select>
+                        </label>
+                        <label class="text-sm text-primary">{{ tx('club_memberships.workspace.next_invoice', 'Nächste automatische Rechnung') }}
+                            <input v-model="externalMemberForm.contribution_next_invoice_on" type="date" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                        </label>
+                        <template v-if="externalMemberForm.payment_method === 'sepa_debit'">
+                            <p class="text-xs text-secondary md:col-span-2">{{ tx('club_memberships.workspace.sepa_payer_hint', 'Nur mit unterschriebenem Mandat aktivieren. Referenz: maximal 35 SEPA-Zeichen, je Zahlungspflichtigem eindeutig. Das Mandatsdatum darf nicht in der Zukunft liegen. Bei abweichendem Beitragszahler werden dessen Name und Mandat für seine Rechnung verwendet.') }}</p>
+                            <label class="text-sm text-primary">{{ tx('club_memberships.workspace.sepa_iban', 'SEPA IBAN') }}
+                                <input v-model.trim="externalMemberForm.sepa_iban" placeholder="DE..." class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                                <span v-if="externalMemberForm.errors.sepa_iban" class="mt-1 block text-xs text-readable-red">{{ externalMemberForm.errors.sepa_iban }}</span>
+                            </label>
+                            <label class="text-sm text-primary">{{ tx('club_memberships.workspace.sepa_bic', 'SEPA BIC optional') }}
+                                <input v-model.trim="externalMemberForm.sepa_bic" placeholder="GENODE..." class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                                <span v-if="externalMemberForm.errors.sepa_bic" class="mt-1 block text-xs text-readable-red">{{ externalMemberForm.errors.sepa_bic }}</span>
+                            </label>
+                            <label class="text-sm text-primary">{{ tx('club_memberships.workspace.mandate_reference', 'Mandatsreferenz') }}
+                                <input v-model.trim="externalMemberForm.sepa_mandate_reference" placeholder="MANDAT-1001" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                                <span v-if="externalMemberForm.errors.sepa_mandate_reference" class="mt-1 block text-xs text-readable-red">{{ externalMemberForm.errors.sepa_mandate_reference }}</span>
+                            </label>
+                            <label class="text-sm text-primary">{{ tx('club_memberships.workspace.mandate_date', 'Mandatsdatum') }}
+                                <input v-model="externalMemberForm.sepa_mandate_signed_on" type="date" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2">
+                                <span v-if="externalMemberForm.errors.sepa_mandate_signed_on" class="mt-1 block text-xs text-readable-red">{{ externalMemberForm.errors.sepa_mandate_signed_on }}</span>
+                            </label>
+                            <label class="flex items-center gap-2 rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary md:col-span-2">
+                                <input v-model="externalMemberForm.sepa_mandate_active" type="checkbox" class="rounded border-border bg-bg">
+                                {{ tx('auto.SEPA-Mandat aktiv', 'SEPA-Mandat aktiv') }}
+                            </label>
+                        </template>
                         <label class="text-sm text-primary md:col-span-2">{{ tx('auto.Straße', 'Straße') }}
                             <div class="mt-1 grid grid-cols-[1fr_8rem] gap-2">
                                 <input v-model.trim="externalMemberForm.street" maxlength="255" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2">
@@ -3220,13 +3347,17 @@ const removeExternalMember = async (member) => {
                         <label class="text-sm text-primary">{{ tx('auto.Land', 'Land') }}
                             <input v-model.trim="externalMemberForm.country" maxlength="2" placeholder="DE" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 uppercase">
                         </label>
+                        <label class="text-sm text-primary md:col-span-2">{{ tx('auto.Notiz', 'Notiz') }}
+                            <textarea v-model="externalMemberForm.membership_notes" rows="3" maxlength="2000" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2"></textarea>
+                        </label>
                     </div>
                     <div class="flex justify-end gap-2">
                         <button type="button" class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary" :disabled="externalMemberForm.processing" @click="closeExternalMemberEdit">{{ tx('auto.Abbrechen', 'Abbrechen') }}</button>
                         <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="externalMemberForm.processing">{{ tx('auto.Speichern', 'Speichern') }}</button>
                     </div>
                 </form>
-                <ClubMetadataSubjectEditor v-if="externalMemberEdit && selectedClub.can_view_metadata" direct class="p-6 pt-0" :club-id="selectedClub.id" subject-type="external_member" :subject-id="externalMemberEdit.id" :subject-label="externalMemberEdit.name || externalMemberEdit.email" />
+                <ClubMetadataSubjectEditor v-if="selectedClub.can_view_metadata" direct class="p-6 pt-0" :club-id="selectedClub.id" subject-type="external_member" :subject-id="externalMemberEdit.id" :subject-label="externalMemberEdit.name || externalMemberEdit.email" />
+                </div>
             </Modal>
 
             <section v-if="activeTab === 'requests'" class="surface-card p-5">

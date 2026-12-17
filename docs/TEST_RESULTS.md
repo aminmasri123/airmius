@@ -1,9 +1,12 @@
 # Airmius – Testergebnisse
 
-## 18.12.2026 · Externe Mitglieder ohne Verknüpfung im Web entfernen (`ClubMemberships/Index.vue`)
+## 18.12.2026 · Externe Mitglieder ohne Verknüpfung im Web entfernen & vollständige Bearbeitungsmaske (`ClubMemberships/Index.vue`)
 
-- Geändert: `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue` (`removeExternalMember`, Entfernen-Button im Bereich „Externe Mitglieder ohne Verknüpfung“, angebunden an `DELETE /api/v1/clubs/{club}/external-members/{externalMember}` mit `selectedClub.can_remove_members`, Bestätigungs- und Begründungsdialog).
-- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 24.73s`).
+- Geändert: `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`
+  - `removeExternalMember` + Entfernen-Button im Bereich „Externe Mitglieder ohne Verknüpfung“ (angebunden an `DELETE /api/v1/clubs/{club}/external-members/{externalMember}` mit `selectedClub.can_remove_members`, Bestätigungs- und Begründungsdialog).
+  - `tx`-Helper interpoliert `{placeholder}`-Werte nun auch in Fallback-Texten.
+  - Modal „Externe Personenakte bearbeiten“ um alle bereits im Backend unterstützten Felder erweitert (`joined_on`, `membership_ends_on`, `member_number`, `athlete_license_number`, `athlete_license_valid_until`, `family_group_key`, `contribution_payer_user_id`, `contribution_amount`, `contribution_interval`, `payment_method`, `contribution_next_invoice_on`, SEPA-Mandatsfelder, `membership_notes`) inkl. scrollbarem Modal-Body und Validierungsfehleranzeige.
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 16.77s`).
 - Nicht ausgeführt / blockiert: `php artisan test tests/Feature/ClubMemberRemovalTest.php` (`Call to undefined function Illuminate\Support\mb_split()` – der lokalen PHP-Installation fehlt `mbstring`), manuelle Browserprüfung. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
 
 ## 17.12.2026 · Datenbank-Übungsbibliothek im Plan- & Einheiten-Builder

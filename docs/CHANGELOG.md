@@ -1,8 +1,10 @@
 # Airmius – Changelog
 
-## 18.12.2026 · Externe Mitglieder ohne Verknüpfung im Web direkt entfernen
+## 18.12.2026 · Externe Mitglieder ohne Verknüpfung im Web: Entfernen & vollständige Bearbeitungsmaske
 
-Im Bereich „Externe Mitglieder ohne Verknüpfung“ auf `/club-memberships` (`resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`) steht Berechtigten (`can_remove_members`) jetzt der Button **Entfernen** zur Verfügung. Analog zu regulären Mitgliedern öffnet er einen Bestätigungs- sowie Begründungsdialog (mind. 3 Zeichen) und ruft den bestehenden Backend-Endpunkt `DELETE /api/v1/clubs/{club}/external-members/{externalMember}` auf.
+- **Entfernen im Web:** Im Bereich „Externe Mitglieder ohne Verknüpfung“ auf `/club-memberships` (`resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`) steht Berechtigten (`can_remove_members`) jetzt der Button **Entfernen** zur Verfügung (Bestätigungs- und Begründungsdialog, `DELETE /api/v1/clubs/{club}/external-members/{externalMember}`).
+- **Vollständige Bearbeitungsmaske:** Das Modal „Externe Personenakte bearbeiten“ enthält jetzt zusätzlich Eintritt, Ende der Mitgliedschaft, Mitgliedsnummer, Lizenznummer & Gültigkeit, Familie/Haushalt, Beitragszahler, Beitrag, Intervall, Zahlmethode, nächste automatische Rechnung, SEPA-Mandatsfelder sowie Notiz – passend zum bestehenden Backend-Endpunkt `PUT /api/v1/clubs/{club}/external-members/{externalMember}`.
+- **Fallback-Platzhalter:** Der `tx`-Helper in `ClubMemberships/Index.vue` ersetzt `{token}`-Platzhalter nun auch in Fallback-Texten zuverlässig.
 
 ## 17.12.2026 · Datenbank-Übungsbibliothek direkt im Plan- & Einheiten-Builder eingebunden
 
