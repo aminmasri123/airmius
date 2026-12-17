@@ -30,6 +30,13 @@ class MarketplaceDemoSeeder extends Seeder
             ])
             ->delete();
 
+        foreach (self::products() as $title => $attributes) {
+            MarketplaceProduct::query()->updateOrCreate(['title' => $title], $attributes);
+        }
+    }
+
+    public static function products(): \Generator
+    {
         $sports = [
             ['Laufen', 'Runner', 'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fit=crop&w=1200&q=80'],
             ['Fußball', 'Pitch', 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&w=1200&q=80'],
@@ -102,9 +109,7 @@ class MarketplaceDemoSeeder extends Seeder
             $title = "{$sport} {$offer} {$brand} {$variant}";
             $price = (int) round($basePrice * $factor / 10) * 10;
 
-            MarketplaceProduct::query()->updateOrCreate(
-                ['title' => $title],
-                [
+            yield $title => [
                     'description' => "{$description} Diese {$variant}-Variante ist {$variantText}.",
                     'image_url' => $imageUrl,
                     'category' => $category,
@@ -114,8 +119,7 @@ class MarketplaceDemoSeeder extends Seeder
                     'moderation_status' => 'approved',
                     'commission_percent' => 10,
                     'payout_status' => 'pending_sales',
-                ],
-            );
+                ];
         }
     }
 }
