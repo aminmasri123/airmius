@@ -151,7 +151,10 @@ class AccountRoleApplicationController extends Controller
     ) {
         abort_unless($request->user()->can('system.manage'), 403);
         $this->ensureApplicationType($request, $application);
-        abort_unless($application->status === UserRoleApplication::STATUS_PENDING, 409, 'Dieser Antrag wurde bereits bearbeitet.');
+        $allowedStatuses = $application->type === UserRoleApplication::TYPE_TRAINER
+            ? [UserRoleApplication::STATUS_PENDING, UserRoleApplication::STATUS_REJECTED]
+            : [UserRoleApplication::STATUS_PENDING];
+        abort_unless(in_array($application->status, $allowedStatuses, true), 409, 'Dieser Antrag wurde bereits bearbeitet.');
         abort_if((int) $application->user_id === (int) $request->user()->id, 422, __('validation.approval_second_person'));
 
         $data = $request->validate([

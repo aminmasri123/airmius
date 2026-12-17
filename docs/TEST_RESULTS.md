@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Abgelehnte Traineranträge nachträglich freigeben
+
+- Geändert: `AccountRoleApplicationController::approve` erlaubt für `type = trainer` jetzt neben `pending` auch `rejected`. In `TrainerApplications/Index.vue` und `AdminTrainerApplicationsScreen` erscheint bei abgelehnten Traineranträgen der Button **„Nachträglich freigeben“** (DE/EN/FR/AR). Regressionstests in `tests/Feature/RoleApplicationTest.php` und `tests/Feature/MobilePlatformAdminApiTest.php` ergänzt; keine neuen Routen und keine neuen unlokalisierten PHP-Strings eingeführt.
+- `php -l` für `app/Http/Controllers/AccountRoleApplicationController.php`, `tests/Feature/RoleApplicationTest.php` und `tests/Feature/MobilePlatformAdminApiTest.php`: **bestanden** (PHP 8.4.28).
+- `npm.cmd run build`, `node --test tests/Deployment/buildManifest.test.mjs` und `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden**.
+- `php artisan test`: **blockiert** (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum). `flutter analyze`: **nicht ausgeführt** (Flutter-CLI lokal nicht installiert). Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · Trainerrolle über Admin-Traineranträge entziehen
 
 - Geändert: Neuer Endpunkt `PUT /admin/trainer-applications/{application}/revoke` und `PUT /api/v1/admin/trainer-applications/{application}/revoke` (`AccountRoleApplicationController::revoke`), Web-Button **„Trainerrolle entziehen“** mit Pflichtbegründung unter `/admin/trainer-applications` sowie Flutter-Aktion in `AdminTrainerApplicationsScreen` (`adminRevokeTrainer`). Regressionstests in `tests/Feature/RoleApplicationTest.php` und `tests/Feature/MobilePlatformAdminApiTest.php` ergänzt.

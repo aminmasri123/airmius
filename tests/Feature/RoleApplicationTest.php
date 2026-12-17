@@ -480,5 +480,17 @@ class RoleApplicationTest extends TestCase
                 'review_notes' => 'Erneut widerrufen',
             ])
             ->assertStatus(409);
+
+        // A rejected trainer application can be approved afterwards
+        $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->put(route('admin.trainer-applications.approve', $application), [
+                'review_notes' => 'Lizenz wurde nachgereicht.',
+            ])
+            ->assertRedirect();
+
+        $application->refresh();
+        $this->assertSame(UserRoleApplication::STATUS_APPROVED, $application->status);
+        $this->assertSame('Lizenz wurde nachgereicht.', $application->review_notes);
+        $this->assertTrue($coach->fresh()->hasRole('coach'));
     }
 }

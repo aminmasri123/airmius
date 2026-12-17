@@ -34,6 +34,7 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
     String total,
     String revokeRole,
     String revoked,
+    String approveReopen,
   })
   get _labels => switch (AirmiusScope.of(context).language) {
     AirmiusLanguage.de => (
@@ -43,6 +44,7 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
       total: 'Gesamt',
       revokeRole: 'Trainerrolle entziehen',
       revoked: 'Trainerrolle wurde entzogen.',
+      approveReopen: 'Nachträglich freigeben',
     ),
     AirmiusLanguage.en => (
       reviewed: 'Reviewed',
@@ -51,6 +53,7 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
       total: 'Total',
       revokeRole: 'Revoke trainer role',
       revoked: 'Trainer role revoked.',
+      approveReopen: 'Approve anyway',
     ),
     AirmiusLanguage.fr => (
       reviewed: 'Traités',
@@ -59,6 +62,7 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
       total: 'Total',
       revokeRole: 'Retirer le rôle d’entraîneur',
       revoked: 'Rôle d’entraîneur retiré.',
+      approveReopen: 'Approuver finalement',
     ),
     AirmiusLanguage.ar => (
       reviewed: 'تمت المراجعة',
@@ -67,6 +71,7 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
       total: 'الإجمالي',
       revokeRole: 'سحب دور المدرب',
       revoked: 'تم سحب دور المدرب.',
+      approveReopen: 'الموافقة لاحقاً',
     ),
   };
 
@@ -448,6 +453,19 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
                                       : () => _review(item, false, revoke: true),
                                   icon: const Icon(Icons.person_remove_outlined),
                                   label: Text(_labels.revokeRole),
+                                ),
+                              ),
+                            if (!widget.sponsor && item['status'] == 'rejected')
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: FilledButton.icon(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _review(item, true),
+                                  icon: const Icon(Icons.check),
+                                  label: Text(_labels.approveReopen),
                                 ),
                               ),
                             if (item['status'] == 'pending')

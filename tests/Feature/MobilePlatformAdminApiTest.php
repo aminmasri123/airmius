@@ -149,6 +149,9 @@ class MobilePlatformAdminApiTest extends TestCase
         $this->putJson("/api/v1/admin/trainer-applications/{$application->id}/revoke", ['review_notes' => 'Again'])
             ->assertConflict()
             ->assertJsonPath('message', __('organization.runtime_copy.trainer_role_revoke_requires_approved'));
+        $this->putJson("/api/v1/admin/trainer-applications/{$application->id}/approve", ['review_notes' => 'Re-approved'])
+            ->assertOk()->assertJsonPath('data.application.status', 'approved');
+        $this->assertTrue($applicant->fresh()->hasRole('coach'));
         Sanctum::actingAs($applicant);
         $this->getJson('/api/v1/admin/trainer-applications')->assertForbidden();
         $this->putJson("/api/v1/admin/trainer-applications/{$application->id}/revoke", ['review_notes' => 'Denied'])->assertForbidden();
