@@ -21,6 +21,7 @@ use App\Services\Training\TrainingPlanNotificationService;
 use App\Services\Training\TrainingResourceService;
 use App\Services\Training\TrainingRouteLinkService;
 use App\Support\AppNotification;
+use App\Support\PlannedExerciseSupport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -891,60 +892,12 @@ class TrainingController extends Controller
 
     private function plannedExerciseRules(string $key): array
     {
-        return [
-            $key => [
-                'nullable',
-                'array',
-                'max:20',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    $setCount = collect(is_array($value) ? $value : [])
-                        ->sum(fn ($exercise) => count(is_array($exercise['sets'] ?? null) ? $exercise['sets'] : []));
-
-                    if ($setCount > 40) {
-                        $fail(__('validation.max.array', ['attribute' => $attribute, 'max' => 40]));
-                    }
-                },
-            ],
-            "$key.*.exercise_key" => ['required', 'string', 'max:64'],
-            "$key.*.title" => ['required', 'string', 'max:160'],
-            "$key.*.tracking_mode" => ['required', Rule::in(['reps', 'time', 'distance', 'rounds'])],
-            "$key.*.notes" => ['nullable', 'string', 'max:2000'],
-            "$key.*.sets" => ['required', 'array', 'min:1', 'max:20'],
-            "$key.*.sets.*.set_index" => ['nullable', 'integer', 'min:1', 'max:20'],
-            "$key.*.sets.*.reps" => ['nullable', 'integer', 'min:0', 'max:10000'],
-            "$key.*.sets.*.weight_kg" => ['nullable', 'numeric', 'min:0', 'max:2000'],
-            "$key.*.sets.*.duration_minutes" => ['nullable', 'numeric', 'min:0', 'max:14400'],
-            "$key.*.sets.*.distance_km" => ['nullable', 'numeric', 'min:0', 'max:10000'],
-            "$key.*.sets.*.rounds" => ['nullable', 'integer', 'min:0', 'max:10000'],
-            "$key.*.sets.*.rest_seconds" => ['nullable', 'integer', 'min:0', 'max:3600'],
-        ];
+        return PlannedExerciseSupport::rules($key, requireMetadata: true);
     }
 
     private function normalizePlannedExercises(array $exercises): array
     {
-        return collect($exercises)->map(function (array $exercise): array {
-            $mode = $exercise['tracking_mode'] ?? 'reps';
-
-            return [
-                'exercise_key' => trim((string) ($exercise['exercise_key'] ?? '')),
-                'title' => trim((string) ($exercise['title'] ?? '')),
-                'tracking_mode' => $mode,
-                'notes' => filled($exercise['notes'] ?? null) ? trim((string) $exercise['notes']) : null,
-                'sets' => collect($exercise['sets'] ?? [])->values()->map(function (array $set, int $index) use ($mode): array {
-                    return array_filter([
-                        'set_index' => $set['set_index'] ?? $index + 1,
-                        'reps' => $mode === 'reps' ? ($set['reps'] ?? null) : null,
-                        'weight_kg' => $mode === 'reps' ? ($set['weight_kg'] ?? null) : null,
-                        'duration_minutes' => in_array($mode, ['time', 'distance', 'rounds'], true)
-                            ? ($set['duration_minutes'] ?? null)
-                            : null,
-                        'distance_km' => $mode === 'distance' ? ($set['distance_km'] ?? null) : null,
-                        'rounds' => $mode === 'rounds' ? ($set['rounds'] ?? null) : null,
-                        'rest_seconds' => $set['rest_seconds'] ?? null,
-                    ], fn ($value) => $value !== null && $value !== '');
-                })->all(),
-            ];
-        })->values()->all();
+        return PlannedExerciseSupport::normalize($exercises);
     }
 
     private function normalizeTodos(array $data): array

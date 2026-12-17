@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Moderne Trainingsplan-Erstellung & Aufgaben-Builder (Web)
+
+Der Wizard unter `/training/plans/create` wurde auf 4 Schritte verdichtet (`Basis & Ziel` → `Freigabe` → `Einheit & Aufgaben` → `Prüfung`). Statt flacher Einheiten-Metriken und Todo-Liste gibt es jetzt für Erstellen und Bearbeiten den gemeinsamen `PlannedExerciseBuilder` mit Sätzen, Messarten (`Wiederholungen`, `Zeit`, `Distanz`, `Runden`), Gewicht (kg), Pausenzeit-Quick-Chips (30s/60s/90s/120s), „Alle wie Satz 1“ und Übungsbibliothek-Suche.
+
 ## 17.12.2026 · Klickbare Team-Karten in der Trainer-Cockpit-Übersicht
 
 Im Tab „Übersicht“ auf `/trainer-cockpit` verlinken die Team-Karten (`coachWeekly.team_cards`) jetzt direkt auf die jeweilige Team-Detailseite (`/teams/{id}`).

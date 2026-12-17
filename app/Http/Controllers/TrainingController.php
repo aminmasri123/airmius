@@ -25,6 +25,7 @@ use App\Services\Training\TrainingPlanQualityService;
 use App\Services\Training\TrainingResourceService;
 use App\Services\Training\TrainingRouteLinkService;
 use App\Support\AppNotification;
+use App\Support\PlannedExerciseSupport;
 use App\Support\Roles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -854,11 +855,7 @@ class TrainingController extends Controller
             'additional_items.*.title' => ['required', 'string', 'max:160'],
             'additional_items.*.scheduled_at' => ['nullable', 'date'],
             'additional_items.*.duration_minutes' => ['nullable', 'integer', 'between:0,1440'],
-            'item_exercises' => ['nullable', 'array', 'max:20'],
-            'item_exercises.*.title' => ['required', 'string', 'max:160'],
-            'item_exercises.*.sets' => ['required', 'array', 'min:1', 'max:20'],
-            'item_exercises.*.sets.*' => ['array'],
-            'item_exercises.*.sets.*.reps' => ['nullable', 'integer', 'between:0,10000'],
+            ...PlannedExerciseSupport::rules('item_exercises', requireMetadata: false),
             'item_sport_type' => ['nullable', 'string', 'max:80'],
             'item_description' => ['nullable', 'string', 'max:3000'],
             'item_scheduled_at' => ['nullable', 'date'],
@@ -930,15 +927,7 @@ class TrainingController extends Controller
                     ->all(),
                 'metrics' => [
                     ...$this->cleanMetrics($data['item_metrics'] ?? []),
-                    ...(! empty($data['item_exercises']) ? ['planned_exercises' => collect($data['item_exercises'])->values()->map(fn ($exercise, $index) => [
-                        'exercise_key' => 'exercise-'.($index + 1),
-                        'title' => $exercise['title'],
-                        'tracking_mode' => 'reps',
-                        'sets' => collect($exercise['sets'])->values()->map(fn ($set, $n) => array_filter([
-                            'set_index' => $n + 1,
-                            'reps' => isset($set['reps']) ? (int) $set['reps'] : null,
-                        ], fn ($value) => $value !== null))->all(),
-                    ])->all()] : []),
+                    ...(! empty($data['item_exercises']) ? ['planned_exercises' => PlannedExerciseSupport::normalize($data['item_exercises'])] : []),
                     ...array_filter([
                         'Woche' => $data['item_week'] ?? null,
                         'Belastung' => $data['item_load'] ?? null,
@@ -1030,9 +1019,18 @@ class TrainingController extends Controller
 
         $payload = $this->planItemPayload($data, $imagePath);
         $payload = [...$payload, ...app(TrainingExerciseContentService::class)->payload($request, $data, $item)];
-        $plannedExercises = data_get($item->metrics, 'planned_exercises');
-        if (is_array($plannedExercises)) {
-            $payload['metrics']['planned_exercises'] = $plannedExercises;
+        if (array_key_exists('planned_exercises', $data)) {
+            $normalized = PlannedExerciseSupport::normalize($data['planned_exercises'] ?? []);
+            if ($normalized !== []) {
+                $payload['metrics']['planned_exercises'] = $normalized;
+            } else {
+                unset($payload['metrics']['planned_exercises']);
+            }
+        } else {
+            $plannedExercises = data_get($item->metrics, 'planned_exercises');
+            if (is_array($plannedExercises)) {
+                $payload['metrics']['planned_exercises'] = $plannedExercises;
+            }
         }
 
         $item->update($payload);
@@ -1608,6 +1606,7 @@ class TrainingController extends Controller
             'video_url' => ['nullable', 'url', 'max:2048'],
             'metrics' => ['nullable', 'array'],
             'metrics.*' => ['nullable', 'string', 'max:120'],
+            ...PlannedExerciseSupport::rules('planned_exercises', requireMetadata: false),
         ]);
     }
 
@@ -1632,6 +1631,7 @@ class TrainingController extends Controller
                 ->all(),
             'metrics' => [
                 ...$this->cleanMetrics($data['metrics'] ?? []),
+                ...(! empty($data['planned_exercises']) ? ['planned_exercises' => PlannedExerciseSupport::normalize($data['planned_exercises'])] : []),
                 ...array_filter([
                     'Woche' => $data['week'] ?? null,
                     'Belastung' => $data['load'] ?? null,

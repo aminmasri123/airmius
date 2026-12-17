@@ -135,12 +135,10 @@ export const trainingSections = [
 ]
 
 export const planWizardSteps = [
-    { label: 'Basis', hint: 'Name & Rhythmus', icon: 'las la-clipboard-list' },
-    { label: 'Ziel', hint: 'Zeitraum & Niveau', icon: 'las la-bullseye' },
+    { label: 'Basis & Ziel', hint: 'Name, Rhythmus & Zeitraum', icon: 'las la-clipboard-list' },
     { label: 'Freigabe', hint: 'Team & Sportler', icon: 'las la-user-friends' },
-    { label: 'Einheit', hint: 'Erstes Training', icon: 'las la-running' },
-    { label: 'Übungen', icon: 'las la-list' },
-    { label: 'Zusammenfassung', icon: 'las la-check-circle' },
+    { label: 'Einheit & Aufgaben', hint: 'Training, Sätze & Pause', icon: 'las la-dumbbell' },
+    { label: 'Prüfung', hint: 'Überblick & speichern', icon: 'las la-check-circle' },
 ]
 
 export const aiPlanSteps = [

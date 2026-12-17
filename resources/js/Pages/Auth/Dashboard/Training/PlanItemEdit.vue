@@ -30,6 +30,14 @@ const form = useForm({
     level: Object.entries(levelLabels).find(([key, label]) => [key, label].includes(item.metrics?.Niveau))?.[0] || props.plan.settings?.level || 'intermediate',
     equipment: item.metrics?.Equipment || '', sport_route_id: item.sport_route_id || '', image: null, video_url: item.video_url || '',
     metrics: Object.fromEntries(Object.entries(item.metrics || {}).filter(([key, value]) => !structuredMetricKeys.includes(key) && typeof value !== 'object')),
+    planned_exercises: Array.isArray(item.metrics?.planned_exercises)
+        ? item.metrics.planned_exercises.map((ex, idx) => ({
+            ...ex,
+            exercise_key: ex.exercise_key || `exercise-${idx + 1}`,
+            tracking_mode: ex.tracking_mode || 'reps',
+            sets: Array.isArray(ex.sets) && ex.sets.length ? ex.sets.map((s) => ({ ...s })) : [{ reps: 10, rest_seconds: 60 }],
+        }))
+        : [],
 })
 const contentLanguage = ref(form.original_locale)
 const content = computed(() => contentLanguage.value === form.original_locale ? form : form.translations[contentLanguage.value])

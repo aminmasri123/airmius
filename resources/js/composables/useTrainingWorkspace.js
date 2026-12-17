@@ -178,6 +178,7 @@ export function useTrainingWorkspace(props) {
         image: null,
         video_url: '',
         metrics: {},
+        planned_exercises: [],
         sport_route_id: '',
     })
 
@@ -201,6 +202,7 @@ export function useTrainingWorkspace(props) {
         image: null,
         video_url: '',
         metrics: {},
+        planned_exercises: [],
         sport_route_id: '',
     })
 
@@ -571,7 +573,7 @@ export function useTrainingWorkspace(props) {
     const canOpenPlanWizardStep = (index) => {
         if (index === 0) return true
         if (!planForm.title?.trim()) return false
-        if (index >= 3) return planAudienceCanContinue.value
+        if (index >= 2) return planAudienceCanContinue.value
         return true
     }
     const goToPlanWizardStep = (index) => {
@@ -581,7 +583,7 @@ export function useTrainingWorkspace(props) {
 
     const planWizardCanContinue = computed(() => {
         if (planWizardStep.value === 0) return Boolean(planForm.title?.trim())
-        if (planWizardStep.value === 2) return planAudienceCanContinue.value
+        if (planWizardStep.value === 1) return planAudienceCanContinue.value
 
         return true
     })
@@ -720,6 +722,14 @@ export function useTrainingWorkspace(props) {
             editItemForm.image = null
             editItemForm.video_url = item.video_url || ''
             editItemForm.metrics = customMetrics(item.metrics)
+            editItemForm.planned_exercises = Array.isArray(item.metrics?.planned_exercises)
+                ? item.metrics.planned_exercises.map((ex, idx) => ({
+                    ...ex,
+                    exercise_key: ex.exercise_key || `exercise-${idx + 1}`,
+                    tracking_mode: ex.tracking_mode || 'reps',
+                    sets: Array.isArray(ex.sets) && ex.sets.length ? ex.sets.map((s) => ({ ...s })) : [{ reps: 10, rest_seconds: 60 }],
+                }))
+                : []
             editItemForm.clearErrors()
         }
         if (name === 'item-missed' && plan && item) {
@@ -848,7 +858,7 @@ export function useTrainingWorkspace(props) {
             return
         }
         if (!planAudienceCanContinue.value) {
-            planWizardStep.value = 2
+            planWizardStep.value = 1
             return
         }
 

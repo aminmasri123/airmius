@@ -1,5 +1,6 @@
 ﻿<script setup>
 import { Link } from '@inertiajs/vue3'
+import PlannedExerciseBuilder from '@/Components/Training/PlannedExerciseBuilder.vue'
 
 defineProps({
     contentEditor: { type: Boolean, default: false },
@@ -154,6 +155,13 @@ const emit = defineEmits(['apply-template', 'set-image', 'submit'])
         <label class="block text-sm font-semibold text-primary">{{ $t('Fokus') }}
             <input v-model="form.focus" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" />
         </label>
+        <div class="md:col-span-2">
+            <PlannedExerciseBuilder
+                v-model="form.planned_exercises"
+                :exercise-library="exerciseLibrary"
+                :sport-label="sportLabel"
+            />
+        </div>
         <label v-if="!contentEditor" class="block text-sm font-semibold text-primary md:col-span-2">{{ $t('Beschreibung') }}
             <textarea v-model="form.description" rows="3" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2 text-primary" />
         </label>

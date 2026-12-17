@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Trainingsplan-Erstellung & Aufgaben-Builder (Web)
+
+- Geändert: Gemeinsame Validierung/Normalisierung `App\Support\PlannedExerciseSupport` für Web (`TrainingController`) und API (`Api\V1\TrainingController`). Neue Komponente `PlannedExerciseBuilder.vue` (Sätze, Tracking-Modi `reps`/`time`/`distance`/`rounds`, Gewicht, Pausenzeit-Quick-Chips, „Alle wie Satz 1“, Duplizieren, Bibliothek-Suche) eingebunden in `TrainingPlanCreateModal.vue` (auf 4 Schritte verdichtet, ohne flache Satz-Metriken/Todo-Liste) und `TrainingPlanItemForm.vue` / `PlanItemEdit.vue`.
+- `php -l` für `PlannedExerciseSupport.php`, `TrainingController.php`, `Api/V1/TrainingController.php` und `WebTrainingPlanExercisesTest.php`: **bestanden** (PHP 8.4.28).
+- `npm.cmd run build`: **bestanden** (`✓ built in 22.82s`).
+- `node --test tests/Frontend/trainingPlanBuilder.test.mjs tests/Deployment/buildManifest.test.mjs`: **6/6 bestanden**.
+- `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden**.
+- `php artisan test` (`WebTrainingPlanExercisesTest`): **blockiert** (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum). Browser-/Viewportprüfung nicht ausgeführt.
+
 ## 17.12.2026 · Klickbare Team-Karten in der Trainer-Cockpit-Übersicht
 
 - Geändert: Team-Karten (`coachWeekly.team_cards`) in `resources/js/Pages/Auth/Dashboard/TrainerCockpit/Index.vue` (Tab „Übersicht“) von `<article>` auf `<Link :href="route('auth.teams.show', team.team_id)">` umgestellt.
