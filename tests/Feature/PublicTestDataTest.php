@@ -26,6 +26,8 @@ class PublicTestDataTest extends TestCase
 
     public function test_only_reviewed_unchanged_matches_are_hidden_atomically(): void
     {
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        DB::purge('sqlite');
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
         DB::statement('CREATE TABLE clubs (id INTEGER, name TEXT, is_listed INTEGER, updated_at TEXT)');
         DB::statement('CREATE TABLE events (id INTEGER, title TEXT, visibility TEXT, status TEXT, updated_at TEXT)');

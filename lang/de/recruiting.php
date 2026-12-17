@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'statuses' => ['new' => 'Neu', 'reviewing' => 'In Prüfung', 'contacted' => 'Kontaktiert', 'interview' => 'Vorstellungsgespräch', 'offered' => 'Angebot', 'hired' => 'Angenommen', 'rejected' => 'Abgelehnt'],
     'flash' => [
         'created' => 'Stelle erstellt.',
         'updated' => 'Stelle aktualisiert.',
@@ -24,6 +25,8 @@ return [
         'description' => 'Geschützter Chat zur Bewerbung. Teile nur Informationen, die für das Verfahren notwendig sind.',
     ],
     'notifications' => [
+        'status_title' => 'Bewerbungsstatus aktualisiert',
+        'status_body' => ':club hat den Status deiner Bewerbung für „:title“ auf „:status“ geändert.',
         'application_received_title' => 'Neue Bewerbung eingegangen',
         'application_received_body' => ':name hat sich für „:title“ beworben.',
         'chat_title' => 'Bewerbungs-Chat geöffnet',

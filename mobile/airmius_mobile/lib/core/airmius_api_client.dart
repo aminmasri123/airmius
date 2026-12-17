@@ -2785,8 +2785,8 @@ class AirmiusApiClient {
     },
   );
 
-  Future<AirmiusJson> challenge(int challengeId) =>
-      _json('GET', '/api/v1/challenges/$challengeId');
+  Future<AirmiusJson> challenge(int challengeId, {int? commentId}) =>
+      _json('GET', '/api/v1/challenges/$challengeId${commentId == null ? '' : '?comment_id=$commentId'}');
 
   Future<AirmiusJson> createChallenge(
     AirmiusJson body, {

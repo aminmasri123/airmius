@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'statuses' => ['new' => 'Nouvelle', 'reviewing' => 'En cours', 'contacted' => 'Contacté', 'interview' => 'Entretien', 'offered' => 'Offre', 'hired' => 'Acceptée', 'rejected' => 'Refusée'],
     'flash' => [
         'created' => 'Offre créée.',
         'updated' => 'Offre mise à jour.',
@@ -24,6 +25,8 @@ return [
         'description' => 'Chat de candidature protégé. Partage uniquement les informations nécessaires à cette procédure.',
     ],
     'notifications' => [
+        'status_title' => 'Statut de candidature mis à jour',
+        'status_body' => ':club a modifié le statut de votre candidature pour « :title » en « :status ».',
         'application_received_title' => 'Nouvelle candidature reçue',
         'application_received_body' => ':name a postulé à « :title ».',
         'chat_title' => 'Chat de candidature ouvert',

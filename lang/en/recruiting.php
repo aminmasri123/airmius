@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'statuses' => ['new' => 'New', 'reviewing' => 'Under review', 'contacted' => 'Contacted', 'interview' => 'Interview', 'offered' => 'Offer', 'hired' => 'Hired', 'rejected' => 'Rejected'],
     'flash' => [
         'created' => 'Position created.',
         'updated' => 'Position updated.',
@@ -24,6 +25,8 @@ return [
         'description' => 'Protected application chat. Share only information needed for this process.',
     ],
     'notifications' => [
+        'status_title' => 'Application status updated',
+        'status_body' => ':club changed your application for “:title” to “:status”.',
         'application_received_title' => 'New application received',
         'application_received_body' => ':name applied for “:title”.',
         'chat_title' => 'Application chat opened',

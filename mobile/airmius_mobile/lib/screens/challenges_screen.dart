@@ -375,8 +375,9 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
 }
 
 class ChallengeDetailScreen extends StatefulWidget {
-  const ChallengeDetailScreen({super.key, required this.challengeId});
+  const ChallengeDetailScreen({super.key, required this.challengeId, this.commentId});
   final int challengeId;
+  final int? commentId;
 
   @override
   State<ChallengeDetailScreen> createState() => _ChallengeDetailScreenState();
@@ -387,6 +388,8 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
   final Set<String> _drafts = {};
   String? _selectedDay;
   final _comment = TextEditingController();
+  final _targetCommentKey = GlobalKey();
+  bool _targetRevealed = false;
   final _scroll = ScrollController(keepScrollOffset: false);
   bool _revealComment = false;
   final _commentAttempt = PendingSubmission();
@@ -440,7 +443,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(_c('Challenge', 'Challenge', 'Défi', 'التحدي'))),
     body: FutureBuilder<AirmiusJson>(
-      future: _future ??= _client.challenge(widget.challengeId),
+      future: _future ??= _client.challenge(widget.challengeId, commentId: widget.commentId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -459,6 +462,15 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
             ? challenge['progress'] as AirmiusJson
             : const <String, dynamic>{};
         final comments = _maps(challenge['comments']);
+        if (widget.commentId != null && !_targetRevealed) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final target = _targetCommentKey.currentContext;
+            if (mounted && target != null) {
+              _targetRevealed = true;
+              Scrollable.ensureVisible(target, alignment: 0.5);
+            }
+          });
+        }
         final participants = _maps(challenge['participants']);
         final checkins = _maps(challenge['my_checkins']);
         final last = DateTime.parse(challenge['checkin_today'] ?? _today());
@@ -783,6 +795,8 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
               ),
             for (final item in comments)
               ListTile(
+                key: item['id'] == widget.commentId ? _targetCommentKey : null,
+                selected: item['id'] == widget.commentId,
                 contentPadding: EdgeInsets.zero,
                 leading: const CircleAvatar(child: Icon(Icons.person_outline)),
                 title: Text(

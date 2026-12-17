@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'statuses' => ['new' => 'جديد', 'reviewing' => 'قيد المراجعة', 'contacted' => 'تم التواصل', 'interview' => 'مقابلة', 'offered' => 'عرض', 'hired' => 'مقبول', 'rejected' => 'مرفوض'],
     'flash' => [
         'created' => 'تم إنشاء الفرصة.',
         'updated' => 'تم تحديث الفرصة.',
@@ -24,6 +25,8 @@ return [
         'description' => 'محادثة طلب محمية. شارك فقط المعلومات اللازمة لهذا الإجراء.',
     ],
     'notifications' => [
+        'status_title' => 'تحديث حالة طلبك',
+        'status_body' => 'غيّر :club حالة طلبك لوظيفة «:title» إلى «:status».',
         'application_received_title' => 'تم استلام طلب جديد',
         'application_received_body' => 'تقدّم :name بطلب إلى «:title».',
         'chat_title' => 'تم فتح محادثة الطلب',

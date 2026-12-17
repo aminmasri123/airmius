@@ -166,7 +166,7 @@ class RecruitingPipelineService
             return [$locked->fresh(['job.club', 'job.sport', 'user', 'statusChangedBy']), $changed];
         });
 
-        if ($result->user && $changed && in_array($result->status, ['offered', 'hired'], true)) {
+        if ($result->user && $changed) {
             $this->notifyCandidateStatus($result);
         }
 
@@ -416,6 +416,27 @@ class RecruitingPipelineService
 
     private function notifyCandidateStatus(OrganizationJobInterest $interest): void
     {
+        if (! in_array($interest->status, ['offered', 'hired'], true)) {
+            AppNotification::sendLocalized(
+                $interest->user,
+                'recruiting.status_changed',
+                'recruiting.notifications.status_title',
+                'recruiting.notifications.status_body',
+                [
+                    'title' => $interest->job->title,
+                    'club' => $interest->job->club->name,
+                    'status' => AppNotification::translatedReplacement('recruiting.statuses.'.$interest->status, $interest->status),
+                ],
+                [
+                    'job_id' => $interest->organization_job_id,
+                    'application_id' => $interest->id,
+                    'status' => $interest->status,
+                    'url' => route('guest.jobs', ['job_id' => $interest->organization_job_id]),
+                ],
+            );
+
+            return;
+        }
         $titleKey = $interest->status === 'hired'
             ? 'recruiting.notifications.hired_title'
             : 'recruiting.notifications.offer_title';

@@ -55,6 +55,9 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const challenges = ref([])
+const notificationTarget = new URLSearchParams(window.location.search)
+const targetChallenge = Number(notificationTarget.get('challenge_id'))
+const targetComment = Number(notificationTarget.get('comment_id'))
 const meta = ref({ sports: [], friends: [], clubs: [], teams: [], can_create_public: false })
 const showCreate = ref(false)
 const staleDraft = ref(false)
@@ -163,6 +166,7 @@ const unitDefaults = computed(() => ({ steps: t('challenges.units.steps'), dista
 const filterOptions = computed(() => ['public', 'mine', 'invited', 'club_team'].map((key) => [key, t(`challenges.filters.${key}`)]))
 
 const visibleChallenges = computed(() => challenges.value.filter((item) => {
+    if (item.id === targetChallenge) return true
     if (filter.value === 'public') return ['public', 'official'].includes(item.visibility) && item.status !== 'draft'
     if (filter.value === 'mine') return Number(item.creator?.id) === Number(viewerId)
     if (filter.value === 'invited') return Number(item.creator?.id) !== Number(viewerId) && ['pending', 'accepted'].includes(item.my_participation?.status)
@@ -434,7 +438,7 @@ async function openDetails(challenge, force = false) {
     delete details[id]
     delete comments[id]
     try {
-        const response = await window.axios.get(`/api/v1/challenges/${id}`)
+        const response = await window.axios.get(`/api/v1/challenges/${id}`, { params: { comment_id: id === targetChallenge ? targetComment : undefined } })
         if (request !== detailRequest || expanded.value !== id) return
         const data = response.data.data
         Object.assign(challenge, data)
@@ -559,7 +563,24 @@ const dateLocale = computed(() => ({ de: 'de-DE', en: 'en-US', fr: 'fr-FR', ar: 
 const formatDate = (date) => new Intl.DateTimeFormat(dateLocale.value, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(`${date}T12:00:00`))
 const formatTime = (date) => new Intl.DateTimeFormat(dateLocale.value, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(date))
 
-onMounted(load)
+onMounted(async () => {
+    await load()
+    if (!targetChallenge) return
+    const challenge = challenges.value.find(item => item.id === targetChallenge) || { id: targetChallenge }
+    await openDetails(challenge, true)
+    if (!details[targetChallenge]) return
+    if (!challenges.value.some(item => item.id === targetChallenge)) challenges.value.unshift(challenge)
+    await nextTick()
+    const list = commentLists[targetChallenge]
+    const index = (comments[targetChallenge] || []).findIndex(item => item.id === targetComment)
+    const element = index >= 0 ? list?.children[index] : list
+    element?.scrollIntoView({ block: 'center' })
+    if (index >= 0) {
+        element.style.outline = '2px solid currentColor'
+        element.setAttribute('tabindex', '-1')
+        element.focus({ preventScroll: true })
+    }
+})
 </script>
 
 <template>
