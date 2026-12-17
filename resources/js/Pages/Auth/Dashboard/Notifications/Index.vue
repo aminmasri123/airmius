@@ -150,6 +150,13 @@ const notificationActionUrl = (notification) => {
         return `/club-memberships?tab=requests&club_id=${encodeURIComponent(clubId)}`
     }
 
+    if (notification.type === 'club.membership_invitation' && !notification.data?.action_unavailable) {
+        const token = notification.data?.invitation_token
+        if (token) {
+            return `/club-member-invitations/token/${encodeURIComponent(token)}`
+        }
+    }
+
     return notification.action_url || notification.url || notification.data?.action_url || notification.data?.url || null
 }
 

@@ -35,6 +35,7 @@ return [
         'name_claim_new_body' => 'قدّم :user مطالبة باسم النادي «:name» للمراجعة.',
         'name_claim_owner_renamed_title' => 'تعديل اسم النادي بعد المراجعة',
         'name_claim_owner_renamed_body' => 'تم تغيير اسم ناديك من «:previous» إلى «:next» بعد مراجعة إدارية للاسم.:reason',
+        'invitation_no_longer_open' => 'لم تعد هذه الدعوة مفتوحة (تم قبولها أو رفضها أو لم تعد صالحة).',
         'name_claim_statuses' => [
             'open' => 'مفتوح',
             'in_review' => 'قيد المراجعة',

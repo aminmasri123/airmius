@@ -35,6 +35,7 @@ return [
         'name_claim_new_body' => ':user a soumis une revendication pour le nom de club « :name ».',
         'name_claim_owner_renamed_title' => 'Nom du club modifié après vérification',
         'name_claim_owner_renamed_body' => 'Le nom de votre club a été modifié de « :previous » à « :next » suite à une vérification administrative.:reason',
+        'invitation_no_longer_open' => 'Cette invitation n’est plus ouverte (déjà acceptée, refusée ou expirée).',
         'name_claim_statuses' => [
             'open' => 'Ouvert',
             'in_review' => 'En examen',

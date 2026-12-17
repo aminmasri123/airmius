@@ -1748,8 +1748,106 @@ class ClubMembershipController extends Controller
         return back()->with('success', __('organization.club.duplicate_merged'));
     }
 
+    public function showExternalInvitation(Request $request, string $token)
+    {
+        $user = $request->user();
+        $externalMember = ClubExternalMember::query()
+            ->with('club:id,name,city,country,sport_type')
+            ->where('invitation_token', $token)
+            ->first();
+
+        if (! $externalMember) {
+            return Inertia::render('Auth/Dashboard/Clubs/ExternalInvitation', [
+                'token' => $token,
+                'state' => 'unavailable',
+                'invitation' => null,
+            ]);
+        }
+
+        if (strtolower((string) $user->email) !== strtolower((string) $externalMember->email)) {
+            return Inertia::render('Auth/Dashboard/Clubs/ExternalInvitation', [
+                'token' => $token,
+                'state' => 'wrong_account',
+                'invitation' => null,
+            ]);
+        }
+
+        if ($externalMember->invitation_status === 'pending' && $externalMember->invitationExpired()) {
+            $externalMember->markInvitationExpired();
+        }
+
+        $alreadyMember = $externalMember->club
+            ? $externalMember->club->users()->where('users.id', $user->id)->exists()
+            : false;
+
+        $state = match (true) {
+            $externalMember->invitation_status === 'declined' => 'declined',
+            $externalMember->invitation_status === 'expired' => 'expired',
+            $externalMember->invitation_status !== 'pending' => 'unavailable',
+            $alreadyMember => 'already_member',
+            default => 'pending',
+        };
+
+        return Inertia::render('Auth/Dashboard/Clubs/ExternalInvitation', [
+            'token' => $token,
+            'state' => $state,
+            'invitation' => [
+                'id' => $externalMember->id,
+                'club_id' => $externalMember->club_id,
+                'club_name' => $externalMember->club?->name,
+                'club_city' => $externalMember->club?->city,
+                'club_country' => $externalMember->club?->country,
+                'club_sport_type' => $externalMember->club?->sport_type,
+                'role' => $externalMember->role,
+                'email' => $externalMember->email,
+                'status' => $externalMember->invitation_status,
+                'expires_at' => $externalMember->invitation_expires_at?->toIso8601String(),
+                'club_url' => $externalMember->club_id ? route('auth.clubs.show', $externalMember->club_id) : null,
+            ],
+        ]);
+    }
+
+    public function declineExternalInvitation(Request $request, string $token)
+    {
+        $user = $request->user();
+        $externalMember = ClubExternalMember::query()
+            ->where('invitation_token', $token)
+            ->where('invitation_status', 'pending')
+            ->first();
+
+        if (! $externalMember) {
+            return redirect()
+                ->route('auth.club-member-invitations.show', $token)
+                ->with('message', __('organization.club.invitation_no_longer_open'));
+        }
+
+        abort_unless(strtolower((string) $user->email) === strtolower($externalMember->email), 403);
+
+        if ($externalMember->invitationExpired()) {
+            $externalMember->markInvitationExpired();
+
+            return redirect()
+                ->route('auth.club-member-invitations.show', $token)
+                ->with('error', __('organization.club.invitation_expired'));
+        }
+
+        $externalMember->update([
+            'invitation_status' => 'declined',
+        ]);
+
+        $this->markInvitationNotificationsHandled($user, $token);
+
+        return redirect()
+            ->route('auth.notifications.index')
+            ->with('success', __('organization.club.invitation_declined'));
+    }
+
     public function acceptExternalInvitation(Request $request, string $token)
     {
+        if ($request->isMethod('GET') && $request->header('X-Inertia')) {
+            return redirect()->route('auth.club-member-invitations.show', $token);
+        }
+
         $externalMember = ClubExternalMember::query()
             ->where('invitation_token', $token)
             ->where('invitation_status', 'pending')
@@ -1822,9 +1920,29 @@ class ClubMembershipController extends Controller
             $externalMember->delete();
         });
 
+        $this->markInvitationNotificationsHandled($request->user(), $token);
+
         return redirect()
             ->route('auth.clubs.show', $externalMember->club_id)
             ->with('success', __('organization.club.membership_linked'));
+    }
+
+    private function markInvitationNotificationsHandled(User $user, string $token): void
+    {
+        $user->appNotifications()
+            ->where('type', 'club.membership_invitation')
+            ->get()
+            ->filter(fn ($notification) => ($notification->data['invitation_token'] ?? null) === $token)
+            ->each(function ($notification): void {
+                $data = is_array($notification->data) ? $notification->data : [];
+                unset($data['url'], $data['action_url']);
+                $data['action_unavailable'] = true;
+
+                $notification->forceFill([
+                    'read_at' => $notification->read_at ?? now(),
+                    'data' => $data,
+                ])->save();
+            });
     }
 
     private function validateManualInvoice(Request $request): array

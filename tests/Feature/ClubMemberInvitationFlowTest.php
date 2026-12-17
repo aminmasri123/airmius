@@ -11,6 +11,7 @@ use App\Support\ClubRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -270,5 +271,60 @@ class ClubMemberInvitationFlowTest extends TestCase
             'user_id' => $invitee->id,
             'role' => ClubRoles::primary(['trainer']),
         ]);
+    }
+
+    public function test_web_invitation_page_shows_confirmation_and_supports_decline_without_404(): void
+    {
+        $owner = User::factory()->create();
+        $invitee = User::factory()->create(['email' => 'confirm@example.org']);
+        $club = Club::factory()->create(['owner_id' => $owner->id, 'name' => 'Bestätigungs-Verein']);
+        $externalMember = ClubExternalMember::query()->create([
+            'club_id' => $club->id,
+            'created_by' => $owner->id,
+            'name' => 'Bestätigung Test',
+            'email' => $invitee->email,
+            'role' => 'member',
+            'membership_status' => 'active',
+        ]);
+        $externalMember->issueInvitation(now()->addDays(3));
+
+        $this->actingAs($invitee)
+            ->get(route('auth.club-member-invitations.show', $externalMember->invitation_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Dashboard/Clubs/ExternalInvitation')
+                ->where('state', 'pending')
+                ->where('invitation.club_name', 'Bestätigungs-Verein')
+            );
+
+        $this->assertDatabaseMissing('club_user', [
+            'club_id' => $club->id,
+            'user_id' => $invitee->id,
+        ]);
+
+        $this->actingAs($invitee)
+            ->post(route('auth.club-member-invitations.decline', $externalMember->invitation_token))
+            ->assertRedirect(route('auth.notifications.index'));
+
+        $this->assertDatabaseHas('club_external_members', [
+            'id' => $externalMember->id,
+            'invitation_status' => 'declined',
+        ]);
+
+        $this->actingAs($invitee)
+            ->get(route('auth.club-member-invitations.show', $externalMember->invitation_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Dashboard/Clubs/ExternalInvitation')
+                ->where('state', 'declined')
+            );
+
+        $this->actingAs($invitee)
+            ->get(route('auth.club-member-invitations.show', 'non-existent-token-12345'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Dashboard/Clubs/ExternalInvitation')
+                ->where('state', 'unavailable')
+            );
     }
 }

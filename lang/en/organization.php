@@ -36,6 +36,7 @@ return [
         'name_claim_new_body' => ':user submitted a legal name claim for ":name".',
         'name_claim_owner_renamed_title' => 'Club name updated after review',
         'name_claim_owner_renamed_body' => 'Your club name was changed from ":previous" to ":next" following an administrative name review.:reason',
+        'invitation_no_longer_open' => 'This invitation is no longer open (already accepted, declined, or no longer valid).',
         'name_claim_statuses' => [
             'open' => 'Open',
             'in_review' => 'In review',

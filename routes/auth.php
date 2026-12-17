@@ -462,7 +462,10 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/clubs/{club}/club-external-members/{externalMember}/merge/{user}', [ClubMembershipController::class, 'mergeExternalMember'])->name('auth.club-memberships.external-members.merge');
     Route::post('/clubs/{club}/member-timeline', [ClubMemberTimelineController::class, 'store'])->name('auth.club-memberships.timeline.store');
     Route::delete('/clubs/{club}/member-timeline/{timelineEntry}', [ClubMemberTimelineController::class, 'destroy'])->name('auth.club-memberships.timeline.destroy');
+    Route::get('/club-member-invitations/token/{token}', [ClubMembershipController::class, 'showExternalInvitation'])->name('auth.club-member-invitations.show');
     Route::get('/club-member-invitations/token/{token}/accept', [ClubMembershipController::class, 'acceptExternalInvitation'])->name('auth.club-member-invitations.accept');
+    Route::post('/club-member-invitations/token/{token}/accept', [ClubMembershipController::class, 'acceptExternalInvitation'])->name('auth.club-member-invitations.accept.store');
+    Route::post('/club-member-invitations/token/{token}/decline', [ClubMembershipController::class, 'declineExternalInvitation'])->name('auth.club-member-invitations.decline');
     Route::put('/clubs/{club}/membership/{user}', [ClubMembershipController::class, 'updateMember'])->name('auth.club-memberships.members.update');
     Route::delete('/clubs/{club}/membership/{user}', [ClubMembershipController::class, 'removeMember'])->name('auth.club-memberships.members.destroy');
     Route::post('/clubs/{club}/membership/{user}/member-number', [ClubMembershipController::class, 'generateMemberNumber'])->name('auth.club-memberships.members.member-number');

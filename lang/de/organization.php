@@ -36,6 +36,7 @@ return [
         'name_claim_new_body' => ':user beansprucht den Vereinsnamen „:name“ zur Prüfung.',
         'name_claim_owner_renamed_title' => 'Vereinsname nach Prüfung angepasst',
         'name_claim_owner_renamed_body' => 'Der Name deines Vereins wurde nach einer administrativen Namensprüfung von „:previous“ auf „:next“ geändert.:reason',
+        'invitation_no_longer_open' => 'Diese Einladung ist nicht mehr offen (bereits angenommen, abgelehnt oder nicht mehr gültig).',
         'name_claim_statuses' => [
             'open' => 'Offen',
             'in_review' => 'In Prüfung',
