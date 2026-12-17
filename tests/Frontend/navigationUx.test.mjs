@@ -32,6 +32,26 @@ test('club overview, tasks and calendar have exactly one active tool, including 
     }
 })
 
+test('platform administrators have a sidebar link to trainer applications', () => {
+    const page = reactive({ url: '/admin/trainer-applications', props: { auth: { user: {} } } })
+    const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+        computed, matchesNavigation, usePage: () => page,
+        usePermissions: () => ({
+            can: permission => permission === 'system.manage',
+            hasAny: permissions => permissions.includes('system.manage'),
+            hasAnyRole: roles => roles.includes('admin'),
+        }),
+        route: name => name === 'admin.trainer-applications.index' ? '/admin/trainer-applications' : `/${name}`,
+    })
+    const trainerApplications = navigation.groups.value
+        .find(group => group.key === 'operations')
+        ?.items.find(item => item.key === 'trainer-applications')
+
+    assert.ok(trainerApplications)
+    assert.equal(trainerApplications.href, '/admin/trainer-applications')
+    assert.equal(trainerApplications.active, true)
+})
+
 test('platform administrators can open the tutor studio from management without activating My Courses', () => {
     const page = reactive({ url: '/learning/studio?course=4', props: { auth: { user: {} } } })
     for (const role of ['super_admin', 'admin', 'club_admin', 'player']) {

@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Web-Sidebar für Traineranträge
+
+- Geändert: Die Desktop-Sidebar enthält für Berechtigungen mit `system.manage` den Eintrag „Traineranträge“ mit Ziel `/admin/trainer-applications`.
+- Regressionstest in `tests/Frontend/navigationUx.test.mjs` ergänzt.
+- `node --test tests/Frontend/navigationUx.test.mjs`: **13/13 bestanden** am 17.12.2026. Kein produktiver Datenbankzugriff.
+
 ## 17.12.2026 · Challenge-Rechte
 - Geändert: Öffentliche Challenges berücksichtigen den Ersteller bei Bearbeiten und Löschen. Abgebrochene Challenges bleiben gesperrt für Änderungen, können aber vom Ersteller gelöscht werden.
 - `php -l` für Controller und Regressionstest: bestanden (PHP 8.4.28).

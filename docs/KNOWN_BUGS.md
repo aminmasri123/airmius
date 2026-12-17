@@ -1,5 +1,9 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 17.12.2026 · Fehlender Traineranträge-Eintrag in der Web-Sidebar
+
+**Bestätigter Fehler, lokal korrigiert:** Die Verwaltungsroute `/admin/trainer-applications` und die App-Navigation waren vorhanden, der Eintrag fehlte jedoch in der Web-Sidebar. Die Desktop-Navigation zeigt ihn jetzt für Konten mit `system.manage` neben Vereinsprüfung und Sponsor-Anträgen.
+
 ## 17.12.2026 · Öffentliche Challenge durch Ersteller löschbar
 
 **Bestätigter Fehler, lokal korrigiert:** Der Ersteller einer öffentlichen Challenge erhielt trotz vorhandener Autorenschaft keine Löschfreigabe, weil `canEdit` für öffentliche Challenges nur Moderatoren berücksichtigte. Jetzt zählt der Ersteller zusätzlich als berechtigter Editor/Owner. Nach dem Abbrechen bleibt Bearbeitung gesperrt, das Löschen ist für den Ersteller weiterhin möglich.

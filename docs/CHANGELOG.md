@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Traineranträge in der Web-Sidebar
+
+Plattformadministratoren finden unter „Verwaltung“ jetzt zusätzlich den Eintrag „Traineranträge“. Der Eintrag erscheint nur mit dem Recht `system.manage` und führt zur Prüfwarteschlange.
+
 ## 17.12.2026 · Benachrichtigungen bei Recruiting-Statuswechseln
 
 Verknüpfte Bewerberkonten erhalten jetzt bei jedem tatsächlichen Statuswechsel einen lokalisierten Hinweis in Web und App. Statusmeldungen verlinken auf die betreffende öffentliche Stellenanzeige; Angebote und Zusagen behalten ihre bisherigen spezifischen Benachrichtigungen. Interne Notizen werden nicht offengelegt.
