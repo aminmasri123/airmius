@@ -416,50 +416,50 @@ class RecruitingPipelineService
 
     private function notifyCandidateStatus(OrganizationJobInterest $interest): void
     {
-        if (! in_array($interest->status, ['offered', 'hired'], true)) {
-            AppNotification::sendLocalized(
-                $interest->user,
-                'recruiting.status_changed',
-                'recruiting.notifications.status_title',
-                'recruiting.notifications.status_body',
-                [
-                    'title' => $interest->job->title,
-                    'club' => $interest->job->club->name,
-                    'status' => AppNotification::translatedReplacement('recruiting.statuses.'.$interest->status, $interest->status),
-                ],
-                [
-                    'job_id' => $interest->organization_job_id,
-                    'application_id' => $interest->id,
-                    'status' => $interest->status,
-                    'url' => route('guest.jobs', ['job_id' => $interest->organization_job_id]),
-                ],
+        $isOffer = $interest->status === 'offered';
+        $isHired = $interest->status === 'hired';
+        $titleKey = match (true) {
+            $isHired => 'recruiting.notifications.hired_title',
+            $isOffer => 'recruiting.notifications.offer_title',
+            default => 'recruiting.notifications.status_changed_title',
+        };
+        $bodyKey = match (true) {
+            $isHired => 'recruiting.notifications.hired_body',
+            $isOffer => 'recruiting.notifications.offer_body',
+            default => 'recruiting.notifications.status_changed_body',
+        };
+        $replace = [
+            'title' => $interest->job->title,
+            'club' => $interest->job->club->name,
+        ];
+        if (! $isOffer && ! $isHired) {
+            $replace['status'] = AppNotification::translatedReplacement(
+                'recruiting.statuses.'.$interest->status,
+                str_replace('_', ' ', ucfirst($interest->status)),
             );
-
-            return;
         }
-        $titleKey = $interest->status === 'hired'
-            ? 'recruiting.notifications.hired_title'
-            : 'recruiting.notifications.offer_title';
-        $bodyKey = $interest->status === 'hired'
-            ? 'recruiting.notifications.hired_body'
-            : 'recruiting.notifications.offer_body';
 
         AppNotification::sendLocalized(
             $interest->user,
             'recruiting.'.$interest->status,
             $titleKey,
             $bodyKey,
-            ['title' => $interest->job->title, 'club' => $interest->job->club->name],
+            $replace,
             [
                 'job_id' => $interest->organization_job_id,
                 'application_id' => $interest->id,
                 'club_id' => $interest->job->club_id,
-                'url' => route('auth.clubs.show', [
-                    'club' => $interest->job->club_id,
-                    'apply_membership' => 1,
-                    'recruiting_interest_id' => $interest->id,
-                ]),
-                'mobile_url' => 'airmius://clubs/'.$interest->job->club_id,
+                'status' => $interest->status,
+                'url' => ($isOffer || $isHired)
+                    ? route('auth.clubs.show', [
+                        'club' => $interest->job->club_id,
+                        'apply_membership' => 1,
+                        'recruiting_interest_id' => $interest->id,
+                    ])
+                    : route('guest.jobs', ['job_id' => $interest->organization_job_id]),
+                'mobile_url' => ($isOffer || $isHired)
+                    ? 'airmius://clubs/'.$interest->job->club_id
+                    : 'airmius://notifications',
             ],
         );
     }

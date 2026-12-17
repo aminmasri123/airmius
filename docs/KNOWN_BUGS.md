@@ -1,5 +1,14 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 17.12.2026 · Recruiting-Statusbenachrichtigungen
+
+**Bestätigter Fehler, Korrektur implementiert; Deployment-Prüfung offen:** Vorher wurden verknüpfte Bewerberkonten nur bei den Statuswechseln „Angebot“ und „Eingestellt“ benachrichtigt, nicht bei Prüfung, Kontakt, Vorstellungsgespräch oder Ablehnung. Jetzt erzeugt jeder tatsächliche Statuswechsel eine lokalisierte Web-/App-Benachrichtigung mit Link zur Stellenanzeige. Die Hostinger-CI fand anschließend eine veraltete Routenerwartung im Regressionstest; Korrektur und erneuter CI-Lauf stehen aus. Bewerbungen ohne verknüpftes Benutzerkonto können keine kontobasierte Web-/App-Benachrichtigung empfangen; E-Mail-Versand ist nicht Teil dieser Änderung.
+
+## 17.12.2026 · Hostinger-Veröffentlichung und Test-Baselines
+
+- **Bestätigter Betriebsfehler, Ursache offen:** In [Hostinger-Lauf 50033318350](https://github.com/aminmasri123/airmius/actions/runs/50033318350) bestanden Tests und Build, aber die SSH-Verbindung im Veröffentlichungsschritt lief in einen Timeout. Die Veröffentlichung dieses Commits ist nicht bestätigt. Hostinger-Erreichbarkeit, SSH-Port und zulässige GitHub-Runner-Netze müssen geprüft werden; keine Zugangsdaten in Protokolle oder Tickets übernehmen.
+- **Bestätigte CI-Testabweichung, Produktfehler nicht nachgewiesen:** [Lauf 50035518214](https://github.com/aminmasri123/airmius/actions/runs/50035518214) meldete eine Abweichung im `live_workout_phone.png`-Golden. Lokale Frontendtests melden außerdem 99 erwartete statt 100 vorhandene UI-Inventareinträge. Ursache und Zuständigkeit sind getrennt zu prüfen; weder Golden noch Inventar wurde ungeprüft aktualisiert.
+
 ## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
 
 Lokal reproduziert und behoben wurden eine falsche Zuordnung bei gleicher Kontaktadresse, unnötige Angaben in Exporten und Zahlungsdiagnosen, eine unpassende Zahlungsbestätigung sowie fehlerhafte Listenwechsel. Historische Protokolle und früher erteilte Rechte bleiben unberührt. Einige native Tarifaktionen sind weiterhin offen. [Belege](qa/runde-49.md).

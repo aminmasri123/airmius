@@ -1,5 +1,16 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Recruiting-Statusbenachrichtigungen
+
+- Am 17.12.2026 im Worktree auf `origin/main` plus Recruiting-Änderung geprüft: Web- und API-Statusänderungen verwenden denselben `RecruitingPipelineService`; zuvor wurden nur „offered“ und „hired“ versendet. Regressionstest ergänzt für Web-/API-Änderungen, lokalisierte Statusmeldungen, Ziel-URLs, Ausschluss interner Notizen und keine Doppelbenachrichtigung bei Statuswiederholung.
+- `php -l` für Service, Test und vier Sprachdateien: bestanden (PHP 8.4.28). `git diff --check`: nach Konfliktauflösung bestanden. `php artisan test --filter=RecruitingOpportunityContextTest`: blockiert, da `vendor/autoload.php` fehlt. Flutter nicht ausgeführt; für diesen Web-/Backend-Deploy nicht relevant. Kein produktiver Datenbankzugriff.
+- Hostinger-Lauf [50026411649](https://github.com/aminmasri123/airmius/actions/runs/50026411649): MariaDB-Logistiktests sowie Web-Build und Deployment-Erhaltungstest bestanden; die Laravel-Suite fand sechs `RouteNotFoundException`-Fehler für `auth.jobs.index`, daher wurden Paketierung und SSH-Veröffentlichung übersprungen.
+- Nach Korrektur des Benachrichtigungslinks auf `guest.jobs` scheiterte Lauf [50029729261](https://github.com/aminmasri123/airmius/actions/runs/50029729261) noch an der Regressionstest-Erwartung auf die alte Route. Diese Erwartung wird angepasst; lokale Ausführung bleibt mangels `vendor/autoload.php` blockiert. Kein Hostinger-Upload oder produktiver Datenbankzugriff.
+- Beim Abgleich am 17.12.2026 war `main` sauber, aber sieben Commits hinter `origin/main`; der lokale Commit wurde unter `backup/main-before-sync-20261217-7b1b08f` gesichert.
+- `php -l` für die geänderten PHP-Dateien und Sprachkataloge sowie `git diff --check`: bestanden. Gezielte Laravel-Tests starteten nicht, weil das lokale PHP 8.4 die erforderliche Erweiterung `mbstring` nicht enthält. PHPUnit ist auf SQLite `:memory:` konfiguriert; kein Produktionsdatenbankzugriff.
+- `node --test tests/Frontend/navigationUx.test.mjs`: **12/12 bestanden**. Der vollständige Lauf `node --test --test-concurrency=4 tests/Frontend/*.test.mjs` hatte einen Fehler in `uiInventory.test.mjs`: Inventar erwartet 99 Einträge, tatsächlich sind 100 vorhanden. Die übrigen Frontendtests bestanden.
+- GitHub-Lauf [50035518214](https://github.com/aminmasri123/airmius/actions/runs/50035518214) auf `8d7955617`: Laravel-Tests, Inertia/Vite-Build und Flutter-Analyse bestanden; 1.486 Flutter-Tests bestanden, ein bestehender Trainings-Golden-Test (`live_workout_phone.png`) wich um 2,07 % ab. Die geänderten Challenge-Deep-Link-Tests bestanden. Playwright wurde abgebrochen, nicht als bestanden gewertet.
+- Hostinger-Lauf [50033318350](https://github.com/aminmasri123/airmius/actions/runs/50033318350): Tests und Build bestanden, der Schritt „Connect and publish release“ scheiterte jedoch an einem SSH-Verbindungs-Timeout. Hosting-Veröffentlichung damit nicht bestätigt. Flutter-Tests lokal nicht ausgeführt, weil das Flutter-CLI fehlt.
 ## 16.12.2026 · Event-Datumsformat
 
 - Statische Prüfung der Event-Detailansicht: Start-/Endzeit verwenden lokalisierte numerische Datums- und Zeitfelder; Sportjahr-Daten werden nicht mehr als rohe ISO-Werte ausgegeben.
