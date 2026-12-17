@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Web-CI-Nachprüfung
+
+- GitHub Actions [MVP-CI-Lauf 49930421340, Versuch 2](https://github.com/aminmasri123/airmius/actions/runs/49930421340/job/153906843393): Laravel-Suite und Inertia/Vite-Build bestanden; der Browserjob startete 1.206 Playwright-Tests mit einem Worker und wurde nach dem 20-Minuten-Joblimit abgebrochen. Es gibt keinen abgeschlossenen E2E-Testbericht.
+- Flutter war in diesem Prüfumfang nicht relevant, wurde aber vom Gesamtworkflow weiterhin ausgeführt und schlug am bekannten Golden-Test fehl.
+- Für den Web-Deploy bleiben Browser-E2E-Abdeckung und der separate Hostinger-SSH-Timeout offen. Kein Deployment ausgelöst.
+
 ## 16.12.2026 · Gemeinsame Demo-Produktquelle
 
 - GitHub Actions [MVP-CI-Lauf 49926205205](https://github.com/aminmasri123/airmius/actions/runs/49926205205), Commit `1bae4ae80fe62bee8280ba8a05b9394ea759d649`: 4.591 Tests bestanden, 7 übersprungen, `PublicTestDataTest::test_only_reviewed_unchanged_matches_are_hidden_atomically` fehlgeschlagen. `MarketplaceDemoSeeder::products()` fehlte, obwohl der Test und `HidePublicTestData` die Methode aufrufen.

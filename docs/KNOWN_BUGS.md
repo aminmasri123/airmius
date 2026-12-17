@@ -2,11 +2,15 @@
 
 ## 16.12.2026 · Fehlender Seeder-Produktkatalog-Helper
 
-**Bestätigt und durch CI behoben:** `MarketplaceDemoSeeder::products()` fehlte, obwohl `PublicTestDataTest` und `HidePublicTestData` darauf zugreifen. Der Test und die Laravel-Suite bestehen jetzt in CI-Lauf 49930421340. Im selben Lauf scheitert weiterhin der unabhängige Flutter-Golden-Test `training_live_workout_widget_test.dart` mit 2,07 % Pixelabweichung; die Ursache ist nicht untersucht.
+**Bestätigt und durch CI behoben:** `MarketplaceDemoSeeder::products()` fehlte, obwohl `PublicTestDataTest` und `HidePublicTestData` darauf zugreifen. Der Test und die Laravel-Suite bestehen jetzt in CI-Lauf 49930421340.
 
 ## 16.12.2026 · Hostinger-SSH-Timeout
 
 **Bestätigter Verbindungsfehler, Ursache ungeklärt:** Der zuvor beobachtete Deployment-Lauf endete mit einem SSH-Timeout vor der Dateiübertragung. Host, Port, Allowlist und Netzwerkroute wurden in diesem Arbeitsgang nicht geprüft. Es wurde kein Deployment ausgelöst; die Laravel-CI-Korrektur behebt diesen separaten Verbindungsfehler nicht.
+
+## 17.12.2026 · Web-Playwright-Zeitlimit
+
+**Bestätigtes CI-Problem:** Der Web-Browserjob erreicht sein 20-Minuten-Limit, bevor die 1.206 Tests mit einem Worker abgeschlossen sind. Der Job liefert daher keinen vollständigen Web-E2E-Nachweis. Eine Änderung am Timeout oder Testumfang wurde noch nicht vorgenommen.
 
 ## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
 
