@@ -186,7 +186,7 @@ class RecruitingOpportunityContextTest extends TestCase
             'Club Horizon hat den Status deiner Bewerbung für „Athletik-Coach“ auf „In Prüfung“ geändert.',
             $webNotification->data['body'],
         );
-        $this->assertSame(route('auth.jobs.index'), $webNotification->data['url']);
+        $this->assertSame(route('guest.jobs', ['job_id' => $job->id]), $webNotification->data['url']);
         $this->assertSame('airmius://notifications', $webNotification->data['mobile_url']);
         $this->assertStringNotContainsString('Nur intern sichtbar', json_encode($webNotification->data, JSON_THROW_ON_ERROR));
 

@@ -4,6 +4,8 @@
 
 - Am 17.12.2026 im Worktree auf `origin/main` plus Recruiting-Änderung geprüft: Web- und API-Statusänderungen verwenden denselben `RecruitingPipelineService`; zuvor wurden nur „offered“ und „hired“ versendet. Regressionstest ergänzt für Web-/API-Änderungen, lokalisierte Statusmeldungen, Ziel-URLs, Ausschluss interner Notizen und keine Doppelbenachrichtigung bei Statuswiederholung.
 - `php -l` für Service, Test und vier Sprachdateien: bestanden (PHP 8.4.28). `git diff --check`: nach Konfliktauflösung bestanden. `php artisan test --filter=RecruitingOpportunityContextTest`: blockiert, da `vendor/autoload.php` fehlt. Flutter nicht ausgeführt; für diesen Web-/Backend-Deploy nicht relevant. Kein produktiver Datenbankzugriff.
+- Hostinger-Lauf [50026411649](https://github.com/aminmasri123/airmius/actions/runs/50026411649): MariaDB-Logistiktests sowie Web-Build und Deployment-Erhaltungstest bestanden; die Laravel-Suite fand sechs `RouteNotFoundException`-Fehler für `auth.jobs.index`, daher wurden Paketierung und SSH-Veröffentlichung übersprungen.
+- Nach Korrektur des Benachrichtigungslinks auf `guest.jobs` scheiterte Lauf [50029729261](https://github.com/aminmasri123/airmius/actions/runs/50029729261) noch an der Regressionstest-Erwartung auf die alte Route. Diese Erwartung wird angepasst; lokale Ausführung bleibt mangels `vendor/autoload.php` blockiert. Kein Hostinger-Upload oder produktiver Datenbankzugriff.
 ## 16.12.2026 · Event-Datumsformat
 
 - Statische Prüfung der Event-Detailansicht: Start-/Endzeit verwenden lokalisierte numerische Datums- und Zeitfelder; Sportjahr-Daten werden nicht mehr als rohe ISO-Werte ausgegeben.

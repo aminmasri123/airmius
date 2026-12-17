@@ -2,7 +2,7 @@
 
 ## 17.12.2026 · Benachrichtigungen bei Recruiting-Statuswechseln
 
-Verknüpfte Bewerberkonten erhalten jetzt bei jedem tatsächlichen Statuswechsel einen lokalisierten Hinweis in Web und App. Angebote und Zusagen behalten ihre bisherigen spezifischen Benachrichtigungen; interne Notizen werden nicht offengelegt.
+Verknüpfte Bewerberkonten erhalten jetzt bei jedem tatsächlichen Statuswechsel einen lokalisierten Hinweis in Web und App. Statusmeldungen verlinken auf die betreffende öffentliche Stellenanzeige; Angebote und Zusagen behalten ihre bisherigen spezifischen Benachrichtigungen. Interne Notizen werden nicht offengelegt.
 ## 16.12.2026 · Event-Datumsformat
 
 Die Event-Detailansicht zeigt Start, Ende und Sportjahr jetzt lokalisiert ohne Wochentags-/Zeitzonen-Suffixe als `TT.MM.JJJJ, HH:MM Uhr` in Deutsch; andere Sprachen verwenden ihr lokales Zahlenformat.
