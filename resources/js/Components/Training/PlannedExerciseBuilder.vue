@@ -208,10 +208,10 @@ function exerciseSummary(exercise) {
 const filteredLibrary = computed(() => {
     const q = search.value.trim().toLowerCase()
     const list = props.exerciseLibrary || []
-    if (!q) return list.slice(0, 8)
+    if (!q) return list.slice(0, 12)
     return list.filter((entry) =>
-        `${entry.title || ''} ${entry.focus || ''} ${entry.sport_type || ''}`.toLowerCase().includes(q)
-    ).slice(0, 8)
+        `${entry.title || ''} ${entry.focus || ''} ${entry.sport_type || ''} ${(entry.sport_types || []).join(' ')} ${entry.description || ''} ${entry.equipment || ''}`.toLowerCase().includes(q)
+    ).slice(0, 12)
 })
 
 function updateExercises(next) {
@@ -271,7 +271,7 @@ function addFromTemplate(template) {
             exercise_key: key,
             title: template.title,
             tracking_mode: mode,
-            notes: template.focus ? `${template.focus}` : '',
+            notes: template.notes || template.focus || '',
             sets,
         },
     ])

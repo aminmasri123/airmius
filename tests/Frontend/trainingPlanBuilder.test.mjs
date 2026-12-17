@@ -94,3 +94,15 @@ test('web exercise library and editor expose permission-gated delete confirmatio
         assert.equal(fs.existsSync(file), true, `Missing global exercise image: ${file}`)
     }
 })
+
+test('plan creation and item editing wire database libraryExercises into the builder', () => {
+    const planCreateSource = fs.readFileSync('resources/js/Pages/Auth/Dashboard/Training/PlanCreate.vue', 'utf8')
+    const indexSource = fs.readFileSync('resources/js/Pages/Auth/Dashboard/Training/Index.vue', 'utf8')
+    const workspaceSource = fs.readFileSync('resources/js/composables/useTrainingWorkspace.js', 'utf8')
+
+    assert.match(planCreateSource, /libraryExercises/)
+    assert.match(indexSource, /libraryExercises/)
+    assert.match(editPageSource, /libraryExercises/)
+    assert.match(editPageSource, /combinedExerciseLibrary/)
+    assert.match(workspaceSource, /mergedExerciseLibrary/)
+})

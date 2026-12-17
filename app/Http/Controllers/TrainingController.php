@@ -161,6 +161,7 @@ class TrainingController extends Controller
             'aiCapabilities' => fn () => $ai->capabilities($user),
             'sportRoutes' => fn () => $this->routeLinks->selectableRoutes($user),
             'sportRouteTracks' => fn () => $this->routeLinks->selectableTracks($user),
+            'libraryExercises' => fn () => app(\App\Http\Controllers\Api\V1\TrainingExerciseController::class)->visibleForBuilder($user),
         ];
         if ($request->routeIs('auth.training.plans.ai.create')) {
             abort_unless($props['canManageTrainingPlans'], 403);
@@ -173,7 +174,7 @@ class TrainingController extends Controller
         if ($request->routeIs('auth.training.plans.create')) {
             abort_unless($props['canCreatePersonalTrainingPlans'], 403);
             return Inertia::render('Auth/Dashboard/Training/PlanCreate', [
-                ...\Illuminate\Support\Arr::only($props, ['teams', 'privatePeople', 'sportCatalog', 'canManageTrainingPlans', 'canCreatePersonalTrainingPlans']),
+                ...\Illuminate\Support\Arr::only($props, ['teams', 'privatePeople', 'sportCatalog', 'canManageTrainingPlans', 'canCreatePersonalTrainingPlans', 'libraryExercises']),
                 'sport' => $request->string('sport')->toString(),
             ]);
         }
@@ -349,6 +350,7 @@ class TrainingController extends Controller
                 ])->all(),
             ] : null,
             'sportRoutes' => $this->routeLinks->selectableRoutes($request->user()),
+            'libraryExercises' => app(\App\Http\Controllers\Api\V1\TrainingExerciseController::class)->visibleForBuilder($request->user()),
         ]);
     }
 

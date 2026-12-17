@@ -67,6 +67,58 @@ class TrainingExerciseController extends Controller
             'can_create_global' => $this->canManageGlobalExercises($user)]);
     }
 
+    /**
+     * Compact exercise list for the web plan and session builders using the same visibility rules as index().
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function visibleForBuilder(User $user): array
+    {
+        $clubIds = $this->viewableClubIds($user);
+        $teamIds = $this->viewableTeamIds($user);
+        $contentService = app(TrainingExerciseContentService::class);
+        $suitability = app(TrainingExerciseSuitability::class);
+
+        return TrainingExercise::query()
+            ->with(['club:id,name', 'team:id,name'])
+            ->where('is_active', true)
+            ->where(function ($query) use ($user, $clubIds, $teamIds) {
+                $query
+                    ->where('is_global', true)
+                    ->orWhere('created_by', $user->id)
+                    ->orWhereIn('club_id', $clubIds)
+                    ->orWhereIn('team_id', $teamIds);
+            })
+            ->orderByDesc('is_global')
+            ->orderBy('name')
+            ->limit(100)
+            ->get()
+            ->map(function (TrainingExercise $exercise) use ($contentService, $suitability) {
+                $content = $contentService->present($exercise);
+                $sportTypes = $suitability->sportTypes($exercise);
+
+                return [
+                    'id' => $exercise->id,
+                    'source_exercise_id' => $exercise->id,
+                    'title' => $content['title'] ?: $exercise->name,
+                    'sport_type' => $exercise->sport_type ?: ($sportTypes[0] ?? 'laufen'),
+                    'sport_types' => $sportTypes,
+                    'focus' => is_array($exercise->focus_areas) && $exercise->focus_areas !== []
+                        ? implode(', ', $exercise->focus_areas)
+                        : ($exercise->category ?: ''),
+                    'description' => $content['description'] ?? $exercise->description,
+                    'notes' => $content['notes'] ?? $exercise->notes,
+                    'equipment' => implode(', ', $exercise->equipment ?? []),
+                    'scope' => $exercise->is_global ? 'global' : ($exercise->team_id ? 'team' : ($exercise->club_id ? 'club' : 'personal')),
+                    'is_global' => (bool) $exercise->is_global,
+                    'club_name' => $exercise->club?->name,
+                    'team_name' => $exercise->team?->name,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
     public function show(Request $request, TrainingExercise $trainingExercise)
     {
         abort_unless($this->visibleTo($trainingExercise, $request->user()), 404);

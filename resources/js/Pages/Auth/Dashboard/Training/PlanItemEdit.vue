@@ -8,7 +8,17 @@ import { equipmentPresets, exerciseLibrary, levelLabels, sports, structuredMetri
 import { exerciseLanguages, useExerciseCopy } from '@/support/exerciseContent'
 
 defineOptions({ layout: AppLayout })
-const props = defineProps({ plan: { type: Object, required: true }, item: { type: Object, default: null }, sportRoutes: { type: Array, default: () => [] } })
+const props = defineProps({
+    plan: { type: Object, required: true },
+    item: { type: Object, default: null },
+    sportRoutes: { type: Array, default: () => [] },
+    libraryExercises: { type: Array, default: () => [] },
+})
+const combinedExerciseLibrary = computed(() => {
+    const dbItems = Array.isArray(props.libraryExercises) ? props.libraryExercises : []
+    const seen = new Set(dbItems.map((entry) => String(entry.title || '').trim().toLowerCase()).filter(Boolean))
+    return [...dbItems, ...exerciseLibrary.filter((entry) => !seen.has(String(entry.title || '').trim().toLowerCase()))]
+})
 const { t, locale } = useI18n()
 const ec = useExerciseCopy()
 const item = props.item || {}
@@ -118,7 +128,7 @@ const submit = () => {
             <button type="button" class="rounded-xl border border-border px-4 py-2 text-primary" :disabled="form.processing" @click="router.visit(cancelUrl())">{{ ec('cancel') }}</button>
         </header>
         <div v-if="Object.keys(form.errors).length" role="alert" tabindex="-1" class="rounded-xl border border-danger p-4 text-readable-red"><ul class="list-inside list-disc"><li v-for="(error, key) in form.errors" :key="key">{{ error }}</li></ul></div>
-        <TrainingPlanItemForm class="rounded-2xl border border-border bg-card" :content-editor="true" :form="form" :exercise-library="exerciseLibrary" :sports="choices" :sport="sport" :sport-label="(key) => choices.find((choice) => choice.key === key)?.label || key" :training-session-blocks="trainingSessionBlocks.map((block) => ({ ...block, label: t(block.label) }))" :training-goals="trainingGoals.map((goal) => ({ ...goal, label: t(goal.label) }))" :equipment-presets="equipmentPresets.map((value) => t(value))" :sport-routes="sportRoutes" :submit-label="ec('save')" @apply-template="applyTemplate" @submit="submit">
+        <TrainingPlanItemForm class="rounded-2xl border border-border bg-card" :content-editor="true" :form="form" :exercise-library="combinedExerciseLibrary" :sports="choices" :sport="sport" :sport-label="(key) => choices.find((choice) => choice.key === key)?.label || key" :training-session-blocks="trainingSessionBlocks.map((block) => ({ ...block, label: t(block.label) }))" :training-goals="trainingGoals.map((goal) => ({ ...goal, label: t(goal.label) }))" :equipment-presets="equipmentPresets.map((value) => t(value))" :sport-routes="sportRoutes" :submit-label="ec('save')" @apply-template="applyTemplate" @submit="submit">
             <template #content>
                 <section class="space-y-4 rounded-xl border border-border p-4 md:col-span-2">
                     <div :dir="contentLanguage === 'ar' ? 'rtl' : 'ltr'" :lang="contentLanguage" class="space-y-4">

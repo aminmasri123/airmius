@@ -9,6 +9,7 @@ defineOptions({ layout: AppLayout })
 const props = defineProps({
     teams: Array, privatePeople: Array, sportCatalog: Array, sport: String,
     canManageTrainingPlans: Boolean, canCreatePersonalTrainingPlans: Boolean,
+    libraryExercises: { type: Array, default: () => [] },
 })
 const workspace = useTrainingWorkspace(props)
 workspace.activeSport.value = props.sport || 'all'

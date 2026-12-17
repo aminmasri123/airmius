@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Datenbank-Übungsbibliothek im Plan- & Einheiten-Builder
+
+- Geändert: `app/Http/Controllers/Api/V1/TrainingExerciseController.php` (`visibleForBuilder`), `app/Http/Controllers/TrainingController.php` (`libraryExercises` für `Index`, `PlanCreate`, `PlanItemEdit`), `resources/js/composables/useTrainingWorkspace.js` (`mergedExerciseLibrary`), `resources/js/Pages/Auth/Dashboard/Training/PlanCreate.vue`, `resources/js/Pages/Auth/Dashboard/Training/Index.vue`, `resources/js/Pages/Auth/Dashboard/Training/PlanItemEdit.vue`, `resources/js/Components/Training/PlannedExerciseBuilder.vue`, `tests/Frontend/trainingPlanBuilder.test.mjs`.
+- `php -l` für `TrainingExerciseController.php` und `TrainingController.php`: **bestanden**.
+- `node --test tests/Frontend/trainingPlanBuilder.test.mjs tests/Deployment/buildManifest.test.mjs`: **9/9 bestanden**.
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 19.26s`).
+- `php scripts/deploy/verify-build.php public/build/manifest.json` und `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `vendor/bin/phpunit` (`vendor/autoload.php` fehlt lokal), manuelle Browserprüfung. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · CI-Fix für Hostinger-Deploy #329 (`bad9ee3`)
 
 - Hostinger-Lauf [#329](https://github.com/aminmasri123/airmius/actions/runs/50150921124) auf `bad9ee3` geprüft: `mysql-logistics` bestanden; `release` scheiterte in Schritt 8 (`Test backend against the complete build`) mit **4 fehlgeschlagen, 7 übersprungen, 4.605 bestanden (123.000 Assertions)**.

@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Datenbank-Übungsbibliothek direkt im Plan- & Einheiten-Builder eingebunden
+
+`TrainingController` liefert über `TrainingExerciseController::visibleForBuilder()` jetzt alle für den jeweiligen Nutzer sichtbaren Datenbank-Übungen (`libraryExercises`: globale Standardübungen + eigene, Team- und Vereinsübungen) direkt an `Training/Index.vue`, `Training/PlanCreate.vue` und `Training/PlanItemEdit.vue`. Im `PlannedExerciseBuilder` erscheinen echte Bibliotheksübungen jetzt zuerst vor den statischen Fallback-Vorlagen, lassen sich nach Titel, Sportart, Beschreibung und Equipment durchsuchen und übernehmen beim Klick auch hinterlegte Hinweise (`notes`).
+
 ## 17.12.2026 · CI-Fix: ClubFactory-Eindeutigkeit, Sponsor-Sortierung & letztes Vue-Placeholder-Attribut
 
 - `ClubFactory` erzeugt eindeutige Vereinsnamen (`fake()->unique()->numberBetween(...)`), um Zufallskollisionen auf `clubs.normalized_name` in Tests auszuschließen.

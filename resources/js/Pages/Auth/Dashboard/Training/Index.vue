@@ -59,6 +59,7 @@ const props = defineProps({
     canCreatePersonalTrainingPlans: { type: Boolean, default: false },
     sportRoutes: { type: Array, default: () => [] },
     sportRouteTracks: { type: Array, default: () => [] },
+    libraryExercises: { type: Array, default: () => [] },
 })
 
 const {

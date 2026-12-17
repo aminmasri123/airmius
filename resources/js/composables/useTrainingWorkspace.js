@@ -218,6 +218,14 @@ export function useTrainingWorkspace(props) {
         return translated === key ? fallback : translated
     }
 
+    const mergedExerciseLibrary = computed(() => {
+        const dbItems = Array.isArray(props.libraryExercises) ? props.libraryExercises : []
+        const seen = new Set(dbItems.map((entry) => String(entry.title || '').trim().toLowerCase()).filter(Boolean))
+        const fallbacks = exerciseLibrary.filter((entry) => !seen.has(String(entry.title || '').trim().toLowerCase()))
+
+        return [...dbItems, ...fallbacks]
+    })
+
     const localizedSports = computed(() => sports.map((sport) => ({
         ...sport,
         label: localizedValue(`training_workspace.sports.${sport.key}`, sport.label),
@@ -1319,7 +1327,7 @@ export function useTrainingWorkspace(props) {
         cadenceLabels: localizedCadenceLabels,
         defaultTrainingTypeForSport,
         equipmentPresets,
-        exerciseLibrary,
+        exerciseLibrary: mergedExerciseLibrary,
         levelLabels: localizedLevelLabels,
         loadLabels: localizedLoadLabels,
         permissionLabels: localizedPermissionLabels,
