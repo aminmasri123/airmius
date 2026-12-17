@@ -24,7 +24,7 @@ final class AdminSponsorNavigationSamples
         $owner = User::factory()->create();
         $plan = SubscriptionPlan::firstOrCreate(['slug' => 'club'], ['name' => 'Club']);
         foreach (range(0, 100) as $i) {
-            $club = Club::factory()->create(['name' => "Verein Süd $key #$i", 'owner_id' => $owner->id]);
+            $club = Club::factory()->create(['name' => sprintf('Verein Süd %s #%03d', $key, $i), 'owner_id' => $owner->id]);
             if (in_array($i, [0, 100], true)) {
                 ClubSubscription::updateOrCreate(['club_id' => $club->id], [
                     'subscription_plan_id' => $plan->id,

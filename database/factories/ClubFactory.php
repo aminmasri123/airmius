@@ -19,7 +19,7 @@ class ClubFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->company(),
+            'name' => fake()->company().' '.fake()->unique()->numberBetween(1000, 999999),
             'owner_id' => User::factory(),
 
         ];

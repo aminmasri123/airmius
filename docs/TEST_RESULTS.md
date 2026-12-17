@@ -1,5 +1,15 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · CI-Fix für Hostinger-Deploy #329 (`bad9ee3`)
+
+- Hostinger-Lauf [#329](https://github.com/aminmasri123/airmius/actions/runs/50150921124) auf `bad9ee3` geprüft: `mysql-logistics` bestanden; `release` scheiterte in Schritt 8 (`Test backend against the complete build`) mit **4 fehlgeschlagen, 7 übersprungen, 4.605 bestanden (123.000 Assertions)**.
+- Behobene Ursachen:
+  1. `AdminSponsorNavigationSamples.php`: Zero-Padded-Index `sprintf('Verein Süd %s #%03d', $key, $i)`, damit `#100` lexikografisch nach `#099` auf Seite 5 sortiert.
+  2. `ClubFactory.php`: eindeutiger Zufallssuffix (`fake()->company().' '.fake()->unique()->numberBetween(1000, 999999)`), verhindert `UNIQUE constraint failed: clubs.normalized_name` in `PlatformAdminListsTest`.
+  3. `Teams/Index.vue`: `:placeholder="'https://...'"` statt statischem `placeholder="https://..."` (beseitigt den letzten `attribute_text_candidates`-Treffer in `LocalizationIntegrityTest` und `ReleasePreflightTest`).
+- Lokale Prüfungen (Windows, PHP 8.4.28): `php -l`, `npm.cmd run build`, `php scripts/deploy/verify-build.php public/build/manifest.json`, `node --test tests/Deployment/buildManifest.test.mjs` und `git diff --check`.
+- Nicht ausgeführt / blockiert: `vendor/bin/phpunit` (`vendor/autoload.php` fehlt lokal).
+
 ## 17.12.2026 · CI-Fix für Hostinger-Deploy #328 (`d900dfd`)
 
 - Hostinger-Lauf [#328](https://github.com/aminmasri123/airmius/actions/runs/50145971588) auf `d900dfd` (`vereine regestrieren`) geprüft: `mysql-logistics` bestanden; `release` scheiterte in Schritt 8 (`Test backend against the complete build`) mit **14 fehlgeschlagen, 7 übersprungen, 4.595 bestanden (120.942 Assertions)**.

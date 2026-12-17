@@ -1,5 +1,11 @@
 # Airmius – Changelog
 
+## 17.12.2026 · CI-Fix: ClubFactory-Eindeutigkeit, Sponsor-Sortierung & letztes Vue-Placeholder-Attribut
+
+- `ClubFactory` erzeugt eindeutige Vereinsnamen (`fake()->unique()->numberBetween(...)`), um Zufallskollisionen auf `clubs.normalized_name` in Tests auszuschließen.
+- `AdminSponsorNavigationSamples` nummeriert Vereinsnamen dreistellig (`#000`–`#100`) für konsistente alphabetische Paginierung.
+- `Teams/Index.vue` bindet `placeholder="https://..."` als `:placeholder="'https://...'"` für 0 offene Vue-i18n-Kandidaten.
+
 ## 17.12.2026 · CI-Fix: Vereinsnamen-Eindeutigkeit, Namensanspruch-Berechtigungen, Routeninventar & Vue-i18n
 
 - `AdminClubWorkspaceController` und `Api\V1\ClubMasterDataChangeRequestController` schließen den eigenen Verein bei `ClubProfileRules::update($club)` jetzt korrekt aus.

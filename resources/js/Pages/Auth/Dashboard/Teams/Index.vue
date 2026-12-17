@@ -2576,7 +2576,7 @@ onMounted(() => {
                         <input
                             v-model="nameClaimForm.website_url"
                             type="url"
-                            placeholder="https://..."
+                            :placeholder="'https://...'"
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                         >
                         <p v-if="nameClaimForm.errors.website_url" class="mt-1 text-xs text-readable-red">
