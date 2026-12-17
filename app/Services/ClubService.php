@@ -170,6 +170,8 @@ class ClubService
 
         unset($data['is_official'], $data['official_club_number'], $data['verification_status']);
 
+        $verificationRequested = false;
+
         if ($hasSubmittedClubNumber) {
             $data['requested_official_club_number'] = $submittedClubNumber !== '' ? $submittedClubNumber : null;
 
@@ -180,6 +182,7 @@ class ClubService
                 $data['verification_status'] = 'pending_verification';
                 $data['verification_requested_at'] = now();
                 $data['verification_notes'] = null;
+                $verificationRequested = true;
             }
         }
 
@@ -217,6 +220,10 @@ class ClubService
                 ]);
             }
         });
+
+        if ($verificationRequested) {
+            $this->notifyVerificationReviewersForClubNumberUpdate($club, $actor ?? $club->owner);
+        }
 
         return $club;
     }
@@ -285,6 +292,34 @@ class ClubService
         if ($reviewers->isNotEmpty()) {
             try {
                 Notification::send($reviewers, new ClubRegistrationReviewRequested($club, $user));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+    }
+
+    private function notifyVerificationReviewersForClubNumberUpdate(Club $club, ?User $actor): void
+    {
+        $reviewers = collect();
+        $actorName = $actor?->name ?: $club->name;
+
+        try {
+            $reviewers = User::permission('system.manage')->get();
+            $reviewers->each(fn (User $reviewer) => AppNotification::send($reviewer, 'club.verification_number_requested', [
+                'title' => 'Vereinsnummer zur Prüfung eingereicht',
+                'body' => $actorName.' hat für „'.$club->name.'“ eine Vereinsnummer zur Prüfung eingereicht ('.$club->requested_official_club_number.').',
+                'url' => route('admin.club-verifications.index'),
+                'club_id' => $club->id,
+                'requested_official_club_number' => $club->requested_official_club_number,
+                'verification_status' => $club->verification_status,
+            ]));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        if ($reviewers->isNotEmpty() && $actor) {
+            try {
+                Notification::send($reviewers, new ClubRegistrationReviewRequested($club, $actor));
             } catch (Throwable $exception) {
                 report($exception);
             }

@@ -311,6 +311,53 @@ class ClubNameUniquenessAndClaimTest extends TestCase
         ]);
     }
 
+    public function test_updating_official_club_number_notifies_admins_while_plain_profile_edits_stay_quiet(): void
+    {
+        Notification::fake();
+
+        $owner = User::factory()->create();
+        $admin = User::factory()->create();
+        $admin->givePermissionTo(['system.manage']);
+
+        $club = Club::factory()->create([
+            'owner_id' => $owner->id,
+            'name' => 'Prüfnummer Verein',
+            'country' => 'DE',
+            'verification_status' => 'verified',
+        ]);
+
+        // Plain address edit does not notify admins
+        $this->actingAs($owner)
+            ->put(route('auth.clubs.update', $club), [
+                'name' => 'Prüfnummer Verein',
+                'country' => 'DE',
+                'city' => 'Saarbrücken',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('notifications', [
+            'user_id' => $admin->id,
+            'type' => 'club.verification_number_requested',
+        ]);
+
+        // New official_club_number triggers pending_verification + admin notification
+        $this->actingAs($owner)
+            ->put(route('auth.clubs.update', $club), [
+                'name' => 'Prüfnummer Verein',
+                'country' => 'DE',
+                'official_club_number' => '11111111122',
+            ])
+            ->assertRedirect();
+
+        $club->refresh();
+        $this->assertSame('pending_verification', $club->verification_status);
+        $this->assertSame('11111111122', $club->requested_official_club_number);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $admin->id,
+            'type' => 'club.verification_number_requested',
+        ]);
+    }
+
     /**
      * @param  array<int, string>  $permissions
      */
