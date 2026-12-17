@@ -340,6 +340,28 @@ class LearningController extends Controller
             'body' => $data['body'],
         ]);
 
+        $course->loadMissing('tutor');
+        if ($course->tutor && (int) $course->user_id !== (int) $request->user()->id) {
+            AppNotification::sendLocalized(
+                $course->tutor,
+                'learning.note.created',
+                'learning.notifications.note_created_title',
+                'learning.notifications.note_created_body',
+                [
+                    'student' => $request->user()->name,
+                    'lesson' => $lesson->title,
+                    'course' => $course->title,
+                ],
+                [
+                    'course_id' => $course->id,
+                    'lesson_id' => $lesson->id,
+                    'note_id' => $note->id,
+                    'url' => route('auth.learning.studio.index', ['course' => $course->id]),
+                ],
+                ['dedupe_key' => 'learning-note:'.$note->id.':created'],
+            );
+        }
+
         return response()->json(['data' => $note, 'message' => __('learning.responses.note_saved')], 201);
     }
 

@@ -262,7 +262,7 @@ class LearningStudioController extends Controller
 
         $lesson = $course->lessons()->create([
             ...$data,
-            'attachments' => $this->attachments($request->input('attachments_text')),
+            'attachments' => $this->attachmentsFromRequest($request),
             'position' => $data['position'] ?? ($course->lessons()->where('learning_course_section_id', $data['learning_course_section_id'])->max('position') + 1),
         ]);
 
@@ -285,7 +285,7 @@ class LearningStudioController extends Controller
 
         $lesson->update([
             ...$this->lessonData($request, $course),
-            'attachments' => $this->attachments($request->input('attachments_text')),
+            'attachments' => $this->attachmentsFromRequest($request),
         ]);
 
         $this->recalculateCourseDuration($course);
@@ -968,7 +968,13 @@ class LearningStudioController extends Controller
             'position' => ['nullable', 'integer', 'min:1', 'max:10000'],
             'is_preview' => ['boolean'],
             'unlock_after_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'attachments' => ['nullable', 'array', 'max:50'],
+            'attachments.*.url' => ['required', 'string', 'max:1000'],
+            'attachments.*.name' => ['nullable', 'string', 'max:200'],
+            'attachments.*.mime_type' => ['nullable', 'string', 'max:120'],
         ]);
+
+        unset($data['attachments']);
 
         // Empty optional number fields are converted to null by Laravel. The
         // database columns intentionally use zero as their safe default, so do
@@ -1211,12 +1217,93 @@ class LearningStudioController extends Controller
             ->all();
     }
 
+    private function attachmentsFromRequest(Request $request): array
+    {
+        if ($request->has('attachments') && is_array($request->input('attachments'))) {
+            return collect($request->input('attachments'))
+                ->map(function ($item) {
+                    if (! is_array($item)) {
+                        return null;
+                    }
+
+                    $url = $this->safeAttachmentUrl((string) ($item['url'] ?? ''));
+                    if ($url === null) {
+                        return null;
+                    }
+
+                    $name = trim((string) ($item['name'] ?? ''));
+                    if ($name === '') {
+                        $name = basename(parse_url($url, PHP_URL_PATH) ?: $url);
+                    }
+
+                    $entry = [
+                        'name' => mb_substr($name, 0, 200),
+                        'url' => $url,
+                    ];
+
+                    $mimeType = trim((string) ($item['mime_type'] ?? ''));
+                    if ($mimeType !== '') {
+                        $entry['mime_type'] = mb_substr($mimeType, 0, 120);
+                    }
+
+                    return $entry;
+                })
+                ->filter()
+                ->values()
+                ->all();
+        }
+
+        return $this->attachments($request->input('attachments_text'));
+    }
+
     private function attachments(?string $value): array
     {
         return collect($this->lines($value))
-            ->map(fn ($url) => ['name' => basename(parse_url($url, PHP_URL_PATH) ?: $url), 'url' => $url])
+            ->map(function (string $line) {
+                $name = '';
+                $rawUrl = $line;
+
+                if (preg_match('/^(.+?)\s*\|\s*((?:https?:\/\/|\/)\S+)$/i', $line, $matches) === 1) {
+                    $name = trim($matches[1]);
+                    $rawUrl = trim($matches[2]);
+                }
+
+                $url = $this->safeAttachmentUrl($rawUrl);
+                if ($url === null) {
+                    return null;
+                }
+
+                if ($name === '') {
+                    $name = basename(parse_url($url, PHP_URL_PATH) ?: $url);
+                }
+
+                return [
+                    'name' => mb_substr($name, 0, 200),
+                    'url' => $url,
+                ];
+            })
+            ->filter()
             ->values()
             ->all();
+    }
+
+    private function safeAttachmentUrl(string $raw): ?string
+    {
+        $url = trim($raw);
+        if ($url === '' || mb_strlen($url) > 1000) {
+            return null;
+        }
+
+        if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
+            return $url;
+        }
+
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        if (in_array($scheme, ['http', 'https'], true) && filter_var($url, FILTER_VALIDATE_URL)) {
+            return $url;
+        }
+
+        return null;
     }
 
     private function publishChecklist(LearningCourse $course): array

@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import learningContentLocalization from '@/i18n/learningContentLocalization.json'
 import LearningAssessmentAnswers from '@/Components/Learning/LearningAssessmentAnswers.vue'
 import LearningAssignmentResponse from '@/Components/Learning/LearningAssignmentResponse.vue'
+import LearningLessonAttachments from '@/Components/Learning/LearningLessonAttachments.vue'
 import {assessmentText} from '@/support/learningAssessment'
 import { learningText, resumeLearningLesson } from '@/support/learningExperience'
 
@@ -595,11 +596,7 @@ onMounted(async () => {
                                     </div>
                                     <p class="mt-2 text-xs text-secondary">{{ t('Ab 80% Watch-Time wird die Lektion automatisch abgeschlossen.') }}</p>
                                 </div>
-                                <div v-if="selectedLesson.attachments?.length" class="grid gap-2">
-                                    <a v-for="attachment in selectedLesson.attachments" :key="attachment.url || attachment.name" :href="attachment.url" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-border bg-bg px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">
-                                        {{ attachment.name || t('Material öffnen') }}
-                                    </a>
-                                </div>
+                                <LearningLessonAttachments v-if="selectedLesson.attachments?.length" :attachments="selectedLesson.attachments" />
                                 <h3 v-if="selectedLesson.assignments?.length" class="text-lg font-bold">{{ room('tasks') }} · {{ selectedLesson.assignments.length }}</h3>
                                 <LearningAssignmentResponse v-for="assignment in selectedLesson.assignments || []" :key="assignment.id" :assignment="assignment" :drafts="assignmentDrafts" :can-submit="Boolean(enrollment)" @submit="submitAssignment(assignment,$event)" />
                                 <button

@@ -1,5 +1,15 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Benachrichtigung an Kurs-Ersteller bei Lektionsnotizen (Web & API)
+
+- Beim Erstellen einer Lektionsnotiz (`PublicLearningController::storeNote` und `Api\V1\LearningController::storeNote`) erhält der Kurs-Ersteller (`$course->user_id`, sofern nicht selbst Verfasser) jetzt eine lokalisierte In-App-Benachrichtigung (`learning.note.created`, DE/EN/FR/AR) mit Verlinkung ins Kurs-Studio.
+- **Datenschutz:** Der private Notiztext selbst wird dabei nicht in der Benachrichtigung ausgegeben.
+
+## 17.12.2026 · Kurs-Medien & Anhänge: Inline-Bilder, PDF-Karten und frei benennbare Titel (Web & Flutter)
+
+- **Lernraum (Web & Flutter):** Hochgeladene oder verlinkte Bilder in Lektionen werden jetzt direkt **inline** angezeigt (inkl. Klick-zum-Vergrößern / Lightbox im Web und Zoom-Dialog in Flutter), statt als kryptischer UUID-Link. PDFs und Dokumente erscheinen als strukturierte Karten mit Datei-Icon, Typ-Badge (`PDF`, `DOCX`, …) und vergebenem Titel; Audiodateien erhalten im Web direkt einen Audio-Player. In `lesson_detail_screen.dart` (Flutter) werden Lektionsanhänge jetzt ebenfalls gerendert.
+- **Kurs-Studio (Web & Flutter) & Backend:** `LearningStudioController` akzeptiert jetzt strukturierte `attachments` (`name`, `url`, `mime_type`) sowie rückwärtskompatibel `attachments_text` (inkl. `Titel | URL`-Format) und filtert unsichere URL-Schemata (`javascript:` usw.). Im Web-Studio ersetzt `LearningLessonAttachmentsEditor.vue` das rohe URL-Textfeld durch Karten mit Vorschau, vorbelegtem Original-Dateinamen (ohne UUID), frei editierbarem Titel und optionalem Formular für externe Links. Generierte UUID-Dateinamen bestehender Uploads werden in der Anzeige automatisch ausgeblendet.
+
 ## 17.12.2026 · CI-Fix: Web-Berechtigungs-Assertion beim Löschen einer Übung
 
 In `tests/Feature/TrainingExerciseLibraryTest.php` (`test_web_exercise_library_destroy_removes_own_exercise_and_forbids_outsider`) erwartet der unbefugte Web-`DELETE`-Aufruf jetzt `assertRedirect()->assertSessionHasErrors('authorization')` statt `assertForbidden()`, passend zum globalen Web-Exception-Handler in `bootstrap/app.php` (302-Redirect mit `authorization`-Fehler für Nicht-GET-Web-Requests).

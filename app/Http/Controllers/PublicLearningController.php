@@ -608,11 +608,32 @@ class PublicLearningController extends Controller
             'body' => ['required', 'string', 'max:5000'],
         ]);
 
-        LearningLessonNote::query()->create([
+        $note = LearningLessonNote::query()->create([
             'learning_lesson_id' => $lesson->id,
             'user_id' => $request->user()->id,
             'body' => $data['body'],
         ]);
+
+        if ((int) $course->user_id !== (int) $request->user()->id) {
+            AppNotification::sendLocalized(
+                $course->user_id,
+                'learning.note.created',
+                'learning.notifications.note_created_title',
+                'learning.notifications.note_created_body',
+                [
+                    'student' => $request->user()->name,
+                    'lesson' => $lesson->title,
+                    'course' => $course->title,
+                ],
+                [
+                    'course_id' => $course->id,
+                    'lesson_id' => $lesson->id,
+                    'note_id' => $note->id,
+                    'url' => route('auth.learning.studio.index', ['course' => $course->id]),
+                ],
+                ['dedupe_key' => 'learning-note:'.$note->id.':created'],
+            );
+        }
 
         return back()->with('success', __('learning.responses.note_saved'));
     }

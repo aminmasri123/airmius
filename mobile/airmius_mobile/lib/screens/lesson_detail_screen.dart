@@ -15,6 +15,7 @@ import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
 import '../widgets/airmius_inline_video.dart';
+import '../widgets/learning_lesson_attachments.dart';
 import 'badges_center_screen.dart';
 
 class LessonDetailScreen extends StatefulWidget {
@@ -827,6 +828,7 @@ class _LessonCard extends StatelessWidget {
     final locked = _lessonBool(lesson['locked']);
     final videoUrl = _lessonText(lesson['video_url']);
     final completed = _lessonBool(lesson['completed']);
+    final attachments = _lessonMaps(lesson['attachments']);
     final notes = _lessonMaps(lesson['notes']);
     final comments = _lessonMaps(lesson['comments']);
     return Container(
@@ -911,6 +913,10 @@ class _LessonCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ],
+                  if (attachments.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    LearningLessonAttachments(attachments: attachments),
                   ],
                   if (notes.isNotEmpty) ...[
                     const SizedBox(height: 12),

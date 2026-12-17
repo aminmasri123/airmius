@@ -14,7 +14,9 @@ import deletionCopy from '../../../../../data/learning-deletion-copy.json'
 import LearningAssessmentEditor from '@/Components/Learning/LearningAssessmentEditor.vue'
 import LearningQuizReview from '@/Components/Learning/LearningQuizReview.vue'
 import LearningAnswersSummary from '@/Components/Learning/LearningAnswersSummary.vue'
+import LearningLessonAttachmentsEditor from '@/Components/Learning/LearningLessonAttachmentsEditor.vue'
 import { assessmentText, newAssessmentQuestion, editableAssessmentQuestions, assessmentEditorError } from '@/support/learningAssessment'
+import { defaultAttachmentTitle, normalizeLessonAttachments } from '@/support/learningAttachments'
 
 defineOptions({ layout: AppLayout })
 
@@ -293,7 +295,14 @@ const uploadLessonAttachment = async (event) => {
     for (const file of files) {
         if (props.selectedCourse?.id !== courseId || editingLesson.value?.id !== lessonId) break
         const uploaded = await uploadLearningAsset('lesson_attachment', file, (asset) => {
-            lessonForm.attachments_text = [lessonForm.attachments_text, asset.url].filter(Boolean).join('\n')
+            lessonForm.attachments = [
+                ...(lessonForm.attachments || []),
+                {
+                    name: defaultAttachmentTitle(asset.name || file.name),
+                    url: asset.url,
+                    mime_type: asset.mime_type || file.type || '',
+                },
+            ]
         })
         if (!uploaded) break
     }
@@ -399,7 +408,7 @@ const lessonForm = useForm({
     summary: '',
     content: '',
     video_url: '',
-    attachments_text: '',
+    attachments: [],
     duration_minutes: '',
     position: '',
     is_preview: false,
@@ -671,7 +680,7 @@ const resetLessonForm = () => {
         summary: '',
         content: '',
         video_url: '',
-        attachments_text: '',
+        attachments: [],
         duration_minutes: '',
         position: '',
         is_preview: false,
@@ -692,7 +701,7 @@ const editLesson = (lesson) => {
         summary: lesson.summary || '',
         content: lesson.content || '',
         video_url: lesson.video_url || '',
-        attachments_text: (lesson.attachments || []).map((item) => item.url || item).join('\n'),
+        attachments: normalizeLessonAttachments(lesson.attachments),
         duration_minutes: lesson.duration_minutes || '',
         position: lesson.position || '',
         is_preview: Boolean(lesson.is_preview),
@@ -1231,16 +1240,15 @@ onMounted(async () => {
                                     <p v-if="assetUploading && uploadState.key === 'lesson_video'" class="text-xs text-secondary">{{ tx('learning_studio_form.video_uploading', 'Video wird hochgeladen...') }}</p>
                                     <p v-if="uploadState.error && uploadState.key === 'lesson_video'" class="text-xs text-readable-red">{{ uploadState.error }}</p>
                                 </div>
-                                <div class="grid gap-2">
-                                    <textarea v-model="lessonForm.attachments_text" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.attachment_urls', 'Anhang-URLs, je Zeile eine')"></textarea>
-                                    <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-bg px-4 py-2 text-sm font-semibold text-primary hover:bg-muted">
-                                        <i class="las la-paperclip"></i>
-                                        {{ tx('learning_studio_form.upload_material', 'Material hochladen') }}
-                                        <input type="file" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.mp4,.webm,.mov,.m4v,.mkv,.avi,.mp3,.wav,.ogg,.m4a" :disabled="assetUploading || lessonForm.processing" class="sr-only" @change="uploadLessonAttachment">
-                                    </label>
-                                    <p v-if="assetUploading && uploadState.key === 'lesson_attachment'" class="text-xs text-secondary">{{ tx('learning_studio_form.material_uploading', 'Material wird hochgeladen...') }}</p>
-                                    <p v-if="uploadState.error && uploadState.key === 'lesson_attachment'" class="text-xs text-readable-red">{{ uploadState.error }}</p>
-                                </div>
+                                <LearningLessonAttachmentsEditor
+                                    v-model="lessonForm.attachments"
+                                    :uploading="assetUploading && uploadState.key === 'lesson_attachment'"
+                                    :disabled="assetUploading || lessonForm.processing"
+                                    :error="uploadState.key === 'lesson_attachment' ? (uploadState.error || '') : ''"
+                                    :upload-label="tx('learning_studio_form.upload_material', 'Material hochladen')"
+                                    :uploading-label="tx('learning_studio_form.material_uploading', 'Material wird hochgeladen...')"
+                                    @upload="uploadLessonAttachment"
+                                />
                                 <div class="grid gap-3 sm:grid-cols-2">
                                     <input v-model="lessonForm.duration_minutes" type="number" min="0" :aria-label="tx('learning_studio_form.duration', 'Dauer in Minuten')" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.duration', 'Dauer in Minuten')">
                                     <input v-model="lessonForm.position" type="number" min="1" :aria-label="tx('learning_studio_form.position', 'Position')" class="rounded-lg border-border bg-inputBg text-sm text-primary" :placeholder="tx('learning_studio_form.position', 'Position')">

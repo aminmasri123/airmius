@@ -1,5 +1,21 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Benachrichtigung an Kurs-Ersteller bei Lektionsnotizen
+
+- Geändert: `app/Http/Controllers/PublicLearningController.php`, `app/Http/Controllers/Api/V1/LearningController.php`, `lang/{de,en,fr,ar}/learning.php`, `tests/Feature/LearningParticipationTest.php`.
+- `php -l` für alle 7 geänderten PHP-Dateien und `git diff --check`: **bestanden** (PHP 8.4).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/LearningParticipationTest.php` (lokale PHP-CLI ohne `mbstring`-Erweiterung: `Call to undefined function Illuminate\Support\mb_split()`). Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
+## 17.12.2026 · Kurs-Medien & Anhänge (Inline-Bilder, PDF-Karten, Titel im Studio)
+
+- Geändert / neu: `app/Http/Controllers/LearningStudioController.php`, `resources/js/support/learningAttachments.js`, `resources/js/Components/Learning/LearningLessonAttachments.vue`, `resources/js/Components/Learning/LearningLessonAttachmentsEditor.vue`, `resources/js/Pages/Guest/LearningCourseShow.vue`, `resources/js/Pages/Auth/Dashboard/Learning/Studio.vue`, `mobile/airmius_mobile/lib/widgets/learning_lesson_attachments.dart`, `mobile/airmius_mobile/lib/screens/lesson_detail_screen.dart`, `mobile/airmius_mobile/lib/screens/learning_course_detail_screen.dart`, `mobile/airmius_mobile/lib/widgets/learning_lesson_upload_field.dart`, `mobile/airmius_mobile/lib/screens/learning_studio_course_suite_screen.dart`, `tests/Feature/LearningLessonUploadTest.php`, `tests/Frontend/learningAttachments.test.mjs`, `mobile/airmius_mobile/test/learning_lesson_attachments_test.dart`.
+- `php -l app/Http/Controllers/LearningStudioController.php` und `php -l tests/Feature/LearningLessonUploadTest.php`: **bestanden** (PHP 8.4).
+- `npm.cmd run build`: **bestanden** (1.265 Module, `✓ built in 19.04s`).
+- `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden** (`Vite manifest and all referenced assets verified.`).
+- `node --test tests/Frontend/learningAttachments.test.mjs tests/Deployment/buildManifest.test.mjs`: **7/7 bestanden**.
+- `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/LearningLessonUploadTest.php` (lokale PHP-CLI ohne `mbstring`-Erweiterung: `Call to undefined function Illuminate\Support\mb_split()`), `flutter test` / `flutter analyze` (Flutter-CLI lokal nicht installiert), manuelle Browser-/Viewportprüfung. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · CI-Fix für Hostinger-Deploy #324 (`1f2ff19`)
 
 - Hostinger-Lauf [#324](https://github.com/aminmasri123/airmius/actions/runs/50115142568) auf `1f2ff19` (`ubungsbibliothek ubung entfernen`) geprüft: `mysql-logistics` bestanden; `release` scheiterte in Schritt 8 (`Test backend against the complete build`) mit **1 fehlgeschlagen, 7 übersprungen, 4.601 bestanden (122.843 Assertions)**.

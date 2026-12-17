@@ -78,9 +78,13 @@ class _LearningLessonUploadFieldState extends State<LearningLessonUploadField> {
           widget.controller.text = url;
           _uploaded.clear();
         } else {
+          final rawName = '${asset['name'] ?? file.name}'.trim();
+          final urlBase = Uri.tryParse(url)?.pathSegments.lastOrNull ?? '';
+          final entryLine =
+              rawName.isNotEmpty && rawName != urlBase ? '$rawName | $url' : url;
           widget.controller.text = [
             widget.controller.text.trim(),
-            url,
+            entryLine,
           ].where((line) => line.isNotEmpty).join('\n');
         }
         setState(() => _uploaded[url] = file.name);
@@ -146,7 +150,11 @@ class _LearningLessonUploadFieldState extends State<LearningLessonUploadField> {
                           ? ''
                           : widget.controller.text
                                 .split('\n')
-                                .where((line) => line.trim() != file.key)
+                                .where((line) {
+                                  final trimmed = line.trim();
+                                  return trimmed != file.key &&
+                                      !trimmed.endsWith('| ${file.key}');
+                                })
                                 .join('\n');
                       setState(() => _uploaded.remove(file.key));
                     },

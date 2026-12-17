@@ -90,6 +90,8 @@ return [
         'enrollment_body' => 'سجّل :student في «:course».',
         'question_created_title' => 'سؤال جديد في الدورة',
         'question_created_body' => 'طرح :student سؤالًا في «:course».',
+        'note_created_title' => 'ملاحظة جديدة على الدرس',
+        'note_created_body' => 'أضاف :student ملاحظة على الدرس «:lesson» في «:course».',
         'question_answered_title' => 'رد على سؤالك في الدورة',
         'question_answered_body' => 'تمت الإجابة عن سؤالك في «:course».',
         'assignment_submitted_title' => 'تسليم واجب جديد',

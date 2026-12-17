@@ -90,6 +90,8 @@ return [
         'enrollment_body' => ':student enrolled in “:course”.',
         'question_created_title' => 'New course question',
         'question_created_body' => ':student asked a question in “:course”.',
+        'note_created_title' => 'New lesson note',
+        'note_created_body' => ':student added a note to lesson “:lesson” in “:course”.',
         'question_answered_title' => 'Reply to your course question',
         'question_answered_body' => 'Your question in “:course” has been answered.',
         'assignment_submitted_title' => 'New assignment submission',

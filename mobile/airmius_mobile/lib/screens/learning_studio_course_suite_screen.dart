@@ -2909,7 +2909,14 @@ String _attachmentLines(Object? value) {
   return value
       .map((item) {
         if (item is Map) {
-          return _text(item['url'] ?? item['path']);
+          final url = _text(item['url'] ?? item['path']);
+          final name = _text(item['name'] ?? item['title']);
+          if (url.isEmpty) return '';
+          final urlBase = Uri.tryParse(url)?.pathSegments.lastOrNull ?? '';
+          if (name.isNotEmpty && name != urlBase) {
+            return '$name | $url';
+          }
+          return url;
         }
         return _text(item);
       })

@@ -41,6 +41,45 @@ class LearningLessonUploadTest extends TestCase
         $this->putJson($url.'/lessons/'.$lesson, [...$data, 'title' => 'Updated files lesson', 'attachments_text' => implode("\n", [...$files, 'https://example.test/existing.pdf'])])->assertOk()->assertJsonCount(4, 'data.attachments')->assertJsonPath('data.attachments.0.url', $files[0]);
     }
 
+    #[DataProvider('platforms')]
+    public function test_lesson_attachments_preserve_custom_titles_and_filter_unsafe_urls(bool $api): void
+    {
+        [$course, $section] = $this->course();
+        $api ? Sanctum::actingAs($course->tutor) : $this->actingAs($course->tutor);
+        $url = $api ? '/api/v1/learning-studio/courses/'.$course->id : route('auth.learning.studio.courses.update', $course);
+
+        $created = $this->postJson($url.'/lessons', [
+            'title' => 'Media lesson',
+            'type' => 'lesson',
+            'learning_course_section_id' => $section->id,
+            'attachments' => [
+                ['name' => 'Startposition Sprint', 'url' => 'https://example.test/d7c80a04-b89c-4ab3-b8c7-6d773410845d.webp', 'mime_type' => 'image/webp'],
+                ['name' => 'Trainingsplan Woche 1', 'url' => 'https://example.test/a1b2c3d4-1111-2222-3333-444455556666.pdf', 'mime_type' => 'application/pdf'],
+                ['name' => 'Bad Link', 'url' => 'javascript:alert(1)'],
+            ],
+        ])->assertCreated();
+
+        $created
+            ->assertJsonCount(2, 'data.attachments')
+            ->assertJsonPath('data.attachments.0.name', 'Startposition Sprint')
+            ->assertJsonPath('data.attachments.0.mime_type', 'image/webp')
+            ->assertJsonPath('data.attachments.1.name', 'Trainingsplan Woche 1')
+            ->assertJsonPath('data.attachments.1.mime_type', 'application/pdf');
+
+        $lessonId = $created->json('data.id');
+
+        $this->putJson($url.'/lessons/'.$lessonId, [
+            'title' => 'Media lesson updated',
+            'type' => 'lesson',
+            'learning_course_section_id' => $section->id,
+            'attachments_text' => "Handout Technik | https://example.test/handout-uuid.pdf\nhttps://example.test/plain.webp",
+        ])->assertOk()
+            ->assertJsonCount(2, 'data.attachments')
+            ->assertJsonPath('data.attachments.0.name', 'Handout Technik')
+            ->assertJsonPath('data.attachments.0.url', 'https://example.test/handout-uuid.pdf')
+            ->assertJsonPath('data.attachments.1.name', 'plain.webp');
+    }
+
     public function test_saved_video_url_rechecks_course_membership_after_access_is_revoked(): void
     {
         Storage::fake('public');

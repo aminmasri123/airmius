@@ -10,6 +10,7 @@ import '../core/airmius_external_url.dart';
 import '../core/learning_experience_copy.dart';
 import '../widgets/learning_course_cover.dart';
 import '../widgets/airmius_inline_video.dart';
+import '../widgets/learning_lesson_attachments.dart';
 import '../widgets/learning_participation_confirmation.dart';
 import 'lesson_detail_screen.dart';
 import 'marketplace_screen.dart';
@@ -299,19 +300,11 @@ class _LearningCourseDetailScreenState
                             ),
                           ),
                         ),
-                        for (final file in _maps(lesson['attachments']))
-                          TextButton(
-                            onPressed: () {
-                              final uri = safeExternalHttpUrl('${file['url']}');
-                              if (uri != null) {
-                                launchUrl(
-                                  uri,
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              }
-                            },
-                            child: Text(
-                              '${file['name'] ?? file['title'] ?? file['url']}',
+                        if (_maps(lesson['attachments']).isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                            child: LearningLessonAttachments(
+                              attachments: _maps(lesson['attachments']),
                             ),
                           ),
                       ],
