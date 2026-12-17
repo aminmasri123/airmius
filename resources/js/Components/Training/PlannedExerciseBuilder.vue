@@ -12,6 +12,7 @@ const emit = defineEmits(['update:modelValue'])
 
 const { locale } = useI18n()
 const search = ref('')
+const expandedKeys = ref(new Set())
 
 const copy = {
     de: {
@@ -41,6 +42,11 @@ const copy = {
         notes: 'Hinweis zur Übung (optional)',
         notesPlaceholder: 'z. B. Tempo 3-1-1, RPE 8, saubere Technik',
         limitReached: 'Maximal 20 Übungen bzw. 40 Sätze pro Einheit.',
+        expandAll: 'Alle aufklappen',
+        collapseAll: 'Alle einklappen',
+        expand: 'Übung aufklappen',
+        collapse: 'Übung einklappen',
+        setsPlural: 'Sätze',
     },
     en: {
         title: 'Tasks & Exercises',
@@ -69,6 +75,11 @@ const copy = {
         notes: 'Exercise notes (optional)',
         notesPlaceholder: 'e.g. Tempo 3-1-1, RPE 8, controlled form',
         limitReached: 'Maximum 20 exercises or 40 sets per session.',
+        expandAll: 'Expand all',
+        collapseAll: 'Collapse all',
+        expand: 'Expand exercise',
+        collapse: 'Collapse exercise',
+        setsPlural: 'sets',
     },
     fr: {
         title: 'Exercices & Séries',
@@ -97,6 +108,11 @@ const copy = {
         notes: 'Note sur l’exercice (optionnel)',
         notesPlaceholder: 'ex. Tempo 3-1-1, RPE 8',
         limitReached: 'Maximum 20 exercices ou 40 séries par séance.',
+        expandAll: 'Tout déplier',
+        collapseAll: 'Tout replier',
+        expand: 'Déplier l’exercice',
+        collapse: 'Replier l’exercice',
+        setsPlural: 'séries',
     },
     ar: {
         title: 'التمارين والمجموعات',
@@ -125,6 +141,11 @@ const copy = {
         notes: 'ملاحظات التمرين (اختياري)',
         notesPlaceholder: 'مثال: إيقاع بطيء، RPE 8',
         limitReached: 'الحد الأقصى 20 تمريناً أو 40 مجموعة لكل جلسة.',
+        expandAll: 'عرض الكل',
+        collapseAll: 'طي الكل',
+        expand: 'عرض التمرين',
+        collapse: 'طي التمرين',
+        setsPlural: 'مجموعات',
     },
 }
 
@@ -134,6 +155,55 @@ const modeLabel = (mode) => (copy[locale.value]?.modes ?? copy.de.modes)[mode] ?
 const exercises = computed(() => Array.isArray(props.modelValue) ? props.modelValue : [])
 const totalSets = computed(() => exercises.value.reduce((sum, item) => sum + (item.sets?.length || 0), 0))
 const canAddExercise = computed(() => exercises.value.length < 20 && totalSets.value < 40)
+
+function keyFor(exercise, index) {
+    return exercise.exercise_key || `idx-${index}`
+}
+
+function isExpanded(exercise, index) {
+    return expandedKeys.value.has(keyFor(exercise, index))
+}
+
+function toggleExpanded(exercise, index) {
+    const key = keyFor(exercise, index)
+    const next = new Set(expandedKeys.value)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    expandedKeys.value = next
+}
+
+const allExpanded = computed(() =>
+    exercises.value.length > 0 && exercises.value.every((ex, idx) => expandedKeys.value.has(keyFor(ex, idx)))
+)
+
+function toggleAllExpanded() {
+    if (allExpanded.value) {
+        expandedKeys.value = new Set()
+    } else {
+        expandedKeys.value = new Set(exercises.value.map((ex, idx) => keyFor(ex, idx)))
+    }
+}
+
+function exerciseSummary(exercise) {
+    const sets = exercise.sets || []
+    const mode = exercise.tracking_mode || 'reps'
+    const first = sets[0] || {}
+    const parts = [`${sets.length} ${sets.length === 1 ? c('set') : c('setsPlural')}`]
+    if (mode === 'reps') {
+        if (first.reps != null) parts.push(`${first.reps} ${c('reps')}`)
+        if (first.weight_kg != null) parts.push(`${first.weight_kg} kg`)
+    } else if (mode === 'time') {
+        if (first.duration_minutes != null) parts.push(`${first.duration_minutes} min`)
+    } else if (mode === 'distance') {
+        if (first.distance_km != null) parts.push(`${first.distance_km} km`)
+        if (first.duration_minutes != null) parts.push(`${first.duration_minutes} min`)
+    } else if (mode === 'rounds') {
+        if (first.rounds != null) parts.push(`${first.rounds} ${c('rounds')}`)
+        if (first.duration_minutes != null) parts.push(`${first.duration_minutes} min`)
+    }
+    if (first.rest_seconds != null) parts.push(`${first.rest_seconds}s`)
+    return parts.join(' · ')
+}
 
 const filteredLibrary = computed(() => {
     const q = search.value.trim().toLowerCase()
@@ -166,10 +236,11 @@ function defaultSetForMode(mode) {
 function addFromInput() {
     const title = search.value.trim()
     if (!title || !canAddExercise.value) return
+    const key = `exercise-${Date.now()}-${exercises.value.length + 1}`
     const next = [
         ...exercises.value,
         {
-            exercise_key: `exercise-${Date.now()}-${exercises.value.length + 1}`,
+            exercise_key: key,
             title,
             tracking_mode: 'reps',
             notes: '',
@@ -177,6 +248,7 @@ function addFromInput() {
         },
     ]
     search.value = ''
+    expandedKeys.value = new Set([key])
     updateExercises(next)
 }
 
@@ -191,10 +263,12 @@ function addFromTemplate(template) {
         ...baseSet,
         set_index: i + 1,
     }))
+    const key = `exercise-${Date.now()}-${exercises.value.length + 1}`
+    expandedKeys.value = new Set([key])
     updateExercises([
         ...exercises.value,
         {
-            exercise_key: `exercise-${Date.now()}-${exercises.value.length + 1}`,
+            exercise_key: key,
             title: template.title,
             tracking_mode: mode,
             notes: template.focus ? `${template.focus}` : '',
@@ -215,13 +289,15 @@ function moveExercise(index, delta) {
 function duplicateExercise(index) {
     const source = exercises.value[index]
     if (!source || exercises.value.length >= 20 || totalSets.value + source.sets.length > 40) return
+    const key = `exercise-${Date.now()}-${exercises.value.length + 1}`
     const clone = {
         ...source,
-        exercise_key: `exercise-${Date.now()}-${exercises.value.length + 1}`,
+        exercise_key: key,
         sets: source.sets.map((s) => ({ ...s })),
     }
     const next = [...exercises.value]
     next.splice(index + 1, 0, clone)
+    expandedKeys.value = new Set([key])
     updateExercises(next)
 }
 
@@ -305,9 +381,19 @@ function updateSetField(exIndex, setIndex, field, value) {
                 <h4 class="text-base font-semibold text-primary">{{ c('title') }}</h4>
                 <p class="mt-0.5 text-xs text-secondary">{{ c('subtitle') }}</p>
             </div>
-            <span class="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-semibold text-secondary">
-                {{ exercises.length }}/20 · {{ totalSets }}/40 {{ c('set') }}
-            </span>
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    v-if="exercises.length > 0"
+                    type="button"
+                    class="rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-primary transition hover:border-air-blue"
+                    @click="toggleAllExpanded"
+                >
+                    {{ allExpanded ? c('collapseAll') : c('expandAll') }}
+                </button>
+                <span class="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-semibold text-secondary">
+                    {{ exercises.length }}/20 · {{ totalSets }}/40 {{ c('set') }}
+                </span>
+            </div>
         </div>
 
         <div class="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -352,35 +438,55 @@ function updateSetField(exIndex, setIndex, field, value) {
             {{ c('empty') }}
         </div>
 
-        <ol v-else class="mt-4 space-y-3">
+        <ol v-else class="mt-4 space-y-2.5">
             <li
                 v-for="(exercise, i) in exercises"
-                :key="exercise.exercise_key || i"
-                class="rounded-2xl border border-border bg-card p-3.5 shadow-sm"
+                :key="keyFor(exercise, i)"
+                class="rounded-2xl border border-border bg-card p-3 shadow-sm"
             >
                 <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        :aria-expanded="isExpanded(exercise, i)"
+                        :aria-label="isExpanded(exercise, i) ? c('collapse') : c('expand')"
+                        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-inputBg text-xs font-bold text-primary transition hover:border-air-blue"
+                        @click="toggleExpanded(exercise, i)"
+                    >
+                        <i :class="isExpanded(exercise, i) ? 'las la-angle-up' : 'las la-angle-down'"></i>
+                    </button>
                     <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-air-blue/15 text-xs font-bold text-readable-accent">
                         {{ i + 1 }}
                     </span>
-                    <input
-                        :value="exercise.title"
-                        type="text"
-                        maxlength="160"
-                        required
-                        class="min-w-0 flex-1 rounded-lg border border-border bg-inputBg px-2.5 py-1.5 text-sm font-semibold text-primary"
-                        @input="updateField(i, 'title', $event.target.value)"
-                    />
-                    <select
-                        :value="exercise.tracking_mode || 'reps'"
-                        :aria-label="c('mode')"
-                        class="rounded-lg border border-border bg-inputBg px-2.5 py-1.5 text-xs font-semibold text-primary"
-                        @change="changeMode(i, $event.target.value)"
+                    <button
+                        v-if="!isExpanded(exercise, i)"
+                        type="button"
+                        class="min-w-0 flex-1 text-left"
+                        @click="toggleExpanded(exercise, i)"
                     >
-                        <option value="reps">{{ modeLabel('reps') }}</option>
-                        <option value="time">{{ modeLabel('time') }}</option>
-                        <option value="distance">{{ modeLabel('distance') }}</option>
-                        <option value="rounds">{{ modeLabel('rounds') }}</option>
-                    </select>
+                        <span class="block truncate text-sm font-semibold text-primary">{{ exercise.title || '–' }}</span>
+                        <span class="block truncate text-xs text-secondary">{{ exerciseSummary(exercise) }}</span>
+                    </button>
+                    <template v-else>
+                        <input
+                            :value="exercise.title"
+                            type="text"
+                            maxlength="160"
+                            required
+                            class="min-w-0 flex-1 rounded-lg border border-border bg-inputBg px-2.5 py-1.5 text-sm font-semibold text-primary"
+                            @input="updateField(i, 'title', $event.target.value)"
+                        />
+                        <select
+                            :value="exercise.tracking_mode || 'reps'"
+                            :aria-label="c('mode')"
+                            class="rounded-lg border border-border bg-inputBg px-2.5 py-1.5 text-xs font-semibold text-primary"
+                            @change="changeMode(i, $event.target.value)"
+                        >
+                            <option value="reps">{{ modeLabel('reps') }}</option>
+                            <option value="time">{{ modeLabel('time') }}</option>
+                            <option value="distance">{{ modeLabel('distance') }}</option>
+                            <option value="rounds">{{ modeLabel('rounds') }}</option>
+                        </select>
+                    </template>
                     <div class="flex items-center gap-1">
                         <button type="button" :title="c('moveUp')" :aria-label="c('moveUp')" :disabled="i === 0" class="rounded-lg border border-border px-2 py-1 text-xs text-primary disabled:opacity-35" @click="moveExercise(i, -1)">↑</button>
                         <button type="button" :title="c('moveDown')" :aria-label="c('moveDown')" :disabled="i === exercises.length - 1" class="rounded-lg border border-border px-2 py-1 text-xs text-primary disabled:opacity-35" @click="moveExercise(i, 1)">↓</button>
@@ -389,6 +495,7 @@ function updateSetField(exIndex, setIndex, field, value) {
                     </div>
                 </div>
 
+                <template v-if="isExpanded(exercise, i)">
                 <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
                     <span class="text-secondary">{{ c('restQuick') }}:</span>
                     <button
@@ -488,6 +595,7 @@ function updateSetField(exIndex, setIndex, field, value) {
                         @input="updateField(i, 'notes', $event.target.value)"
                     />
                 </div>
+                </template>
             </li>
         </ol>
     </div>

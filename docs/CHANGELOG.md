@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Einklappbare Übungskarten im Trainingsplan-Builder (Web)
+
+Im `PlannedExerciseBuilder` (sowohl beim Anlegen unter `/training/plans/create` als auch beim Bearbeiten von Einheiten) starten bestehende Übungen jetzt standardmäßig eingeklappt als kompakte Zeile mit Zusammenfassung (Sätze, Zielwerte, Pausenzeit). Neu hinzugefügte oder duplizierte Übungen klappen automatisch einzeln auf; oben steht zusätzlich ein Button **„Alle aufklappen“ / „Alle einklappen“** (DE/EN/FR/AR) bereit.
+
 ## 17.12.2026 · Moderne Trainingsplan-Erstellung & Aufgaben-Builder (Web)
 
 Der Wizard unter `/training/plans/create` wurde auf 4 Schritte verdichtet (`Basis & Ziel` → `Freigabe` → `Einheit & Aufgaben` → `Prüfung`). Statt flacher Einheiten-Metriken und Todo-Liste gibt es jetzt für Erstellen und Bearbeiten den gemeinsamen `PlannedExerciseBuilder` mit Sätzen, Messarten (`Wiederholungen`, `Zeit`, `Distanz`, `Runden`), Gewicht (kg), Pausenzeit-Quick-Chips (30s/60s/90s/120s), „Alle wie Satz 1“ und Übungsbibliothek-Suche.

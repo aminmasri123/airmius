@@ -19,7 +19,7 @@ test('web plan creation wizard uses 4 streamlined steps without flat unit todos'
 })
 
 test('PlannedExerciseBuilder supports sets, modes, weight, rest quick-chips, and shared item editing', () => {
-    for (const token of ['reps', 'time', 'distance', 'rounds', 'weight_kg', 'rest_seconds', 'copyFirstSetToAll', 'setAllRestSeconds']) {
+    for (const token of ['reps', 'time', 'distance', 'rounds', 'weight_kg', 'rest_seconds', 'copyFirstSetToAll', 'setAllRestSeconds', 'expandedKeys', 'toggleAllExpanded', 'exerciseSummary']) {
         assert.match(builderSource, new RegExp(token))
     }
     assert.match(itemFormSource, /PlannedExerciseBuilder/)

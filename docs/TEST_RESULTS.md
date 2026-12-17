@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Einklappbare Übungskarten im Trainingsplan-Builder (Web)
+
+- Geändert: `resources/js/Components/Training/PlannedExerciseBuilder.vue` klappt bestehende Übungen beim Anlegen und Bearbeiten standardmäßig kompakt ein (mit Zusammenfassung zu Sätzen, Zielwerten und Pausenzeit), öffnet neu hinzugefügte/duplizierte Übungen einzeln und bietet „Alle aufklappen“ / „Alle einklappen“ (DE/EN/FR/AR).
+- `node --test tests/Frontend/trainingPlanBuilder.test.mjs tests/Deployment/buildManifest.test.mjs`: **6/6 bestanden**.
+- `npm.cmd run build` und `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden**.
+- Browser-/Viewportprüfung nicht ausgeführt.
+
 ## 17.12.2026 · Trainingsplan-Erstellung & Aufgaben-Builder (Web)
 
 - Geändert: Gemeinsame Validierung/Normalisierung `App\Support\PlannedExerciseSupport` für Web (`TrainingController`) und API (`Api\V1\TrainingController`). Neue Komponente `PlannedExerciseBuilder.vue` (Sätze, Tracking-Modi `reps`/`time`/`distance`/`rounds`, Gewicht, Pausenzeit-Quick-Chips, „Alle wie Satz 1“, Duplizieren, Bibliothek-Suche) eingebunden in `TrainingPlanCreateModal.vue` (auf 4 Schritte verdichtet, ohne flache Satz-Metriken/Todo-Liste) und `TrainingPlanItemForm.vue` / `PlanItemEdit.vue`.
