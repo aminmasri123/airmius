@@ -8,6 +8,7 @@ use App\Models\User;
 use Database\Seeders\RolesPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
@@ -281,6 +282,33 @@ class ClubNameUniquenessAndClaimTest extends TestCase
         $this->actingAs($manager)
             ->get(route('auth.clubs.settings.deletion', $club))
             ->assertForbidden();
+    }
+
+    public function test_club_registration_in_app_notifications_still_arrive_when_mail_delivery_fails(): void
+    {
+        $applicant = User::factory()->create();
+        $applicant->givePermissionTo(['club.create']);
+        $admin = User::factory()->create();
+        $admin->givePermissionTo(['system.manage']);
+
+        Notification::shouldReceive('send')
+            ->andThrow(new \RuntimeException('Simulated SMTP failure'));
+
+        $this->actingAs($applicant)
+            ->post(route('auth.clubs.store'), [
+                'name' => 'Mail-Resilienter Verein',
+                'country' => 'DE',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('app_notifications', [
+            'user_id' => $applicant->id,
+            'type' => 'club.registration_submitted',
+        ]);
+        $this->assertDatabaseHas('app_notifications', [
+            'user_id' => $admin->id,
+            'type' => 'club.registration_review_requested',
+        ]);
     }
 
     /**

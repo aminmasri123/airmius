@@ -250,8 +250,6 @@ class ClubService
     private function sendRegistrationNotifications(Club $club, User $user): void
     {
         try {
-            $user->notify(new ClubRegistrationSubmitted($club));
-
             AppNotification::send($user, 'club.registration_submitted', [
                 'title' => 'Vereinsbereich aktiviert',
                 'body' => 'Dein Vereinsbereich ist sofort aktiv. Airmius prüft den Vereinsantrag und informiert dich über das Ergebnis.',
@@ -260,20 +258,36 @@ class ClubService
                 'club_name' => $club->name,
                 'verification_status' => $club->verification_status,
             ]);
-
-            $reviewers = User::permission('system.manage')->get();
-            if ($reviewers->isNotEmpty()) {
-                Notification::send($reviewers, new ClubRegistrationReviewRequested($club, $user));
-                $reviewers->each(fn (User $reviewer) => AppNotification::send($reviewer, 'club.registration_review_requested', [
-                    'title' => 'Neuer Vereinsantrag',
-                    'body' => $user->name.' hat den Verein „'.$club->name.'“ registriert.',
-                    'url' => route('admin.club-verifications.index'),
-                    'club_id' => $club->id,
-                    'verification_status' => $club->verification_status,
-                ]));
-            }
         } catch (Throwable $exception) {
             report($exception);
+        }
+
+        $reviewers = collect();
+        try {
+            $reviewers = User::permission('system.manage')->get();
+            $reviewers->each(fn (User $reviewer) => AppNotification::send($reviewer, 'club.registration_review_requested', [
+                'title' => 'Neuer Vereinsantrag',
+                'body' => $user->name.' hat den Verein „'.$club->name.'“ registriert.',
+                'url' => route('admin.club-verifications.index'),
+                'club_id' => $club->id,
+                'verification_status' => $club->verification_status,
+            ]));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        try {
+            $user->notify(new ClubRegistrationSubmitted($club));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        if ($reviewers->isNotEmpty()) {
+            try {
+                Notification::send($reviewers, new ClubRegistrationReviewRequested($club, $user));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
     }
 }

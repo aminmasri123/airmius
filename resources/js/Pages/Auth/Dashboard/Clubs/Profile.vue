@@ -754,13 +754,68 @@ const syncMemberCardVisibility = () => {
     if (props.viewer.is_member || props.viewer.can_manage) return loadMemberCard()
 }
 
+const activeProfileTab = ref('overview')
+const hasOrganizationContent = computed(() =>
+    (organization.value.departments?.length || 0) > 0
+    || (organization.value.locations?.length || 0) > 0
+    || (organization.value.training_groups?.length || 0) > 0
+    || (organization.value.team_assignments?.length || 0) > 0,
+)
+const canManageAnyOrganization = computed(() =>
+    canEditOrganization.value
+    || canDeleteOrganization.value
+    || canEditTeamAssignments.value
+    || canCreateOrganizationItem('departments')
+    || canCreateOrganizationItem('locations')
+    || canCreateOrganizationItem('training-groups'),
+)
+const showOrganizationCard = computed(() =>
+    hasOrganizationContent.value || canManageAnyOrganization.value || Boolean(organizationError.value),
+)
+const clubMetaParts = computed(() => [
+    props.clubProfile?.sport_type,
+    [props.clubProfile?.city, props.clubProfile?.country].filter(Boolean).join(', '),
+].filter(Boolean))
+const hasPrimaryMembershipCta = computed(() =>
+    !props.viewer.is_member
+    && !props.viewer.can_manage
+    && Boolean(props.clubProfile.membership_requests_enabled)
+    && !props.viewer.has_pending_membership_request,
+)
+const hasMemberTab = computed(() => Boolean(props.viewer.is_member || props.viewer.can_manage))
+const hasOrganizationTab = computed(() =>
+    Boolean(props.viewer.is_member || props.viewer.can_manage || hasOrganizationContent.value),
+)
+const hasManagementTab = computed(() =>
+    Boolean(canEditAnyClubData.value || props.viewer.can_view_finance || props.viewer.can_view_metadata),
+)
+const profileTabs = computed(() => [
+    { key: 'overview', label: tAuto('Übersicht'), icon: 'las la-home' },
+    hasMemberTab.value ? { key: 'member', label: tAuto('Mitgliedschaft'), icon: 'las la-id-card' } : null,
+    hasOrganizationTab.value ? { key: 'organization', label: tAuto('Organisation'), icon: 'las la-sitemap' } : null,
+    hasManagementTab.value ? { key: 'management', label: tAuto('Verwaltung'), icon: 'las la-sliders-h' } : null,
+].filter(Boolean))
+const hasMoreActions = computed(() =>
+    Boolean(
+        (props.clubProfile.owner_id && (props.viewer.social?.has_blocked || !props.viewer.social?.is_blocked))
+        || props.viewer.can_delete_club
+    ),
+)
+
+watch(profileTabs, (tabs) => {
+    if (!tabs.some((tab) => tab.key === activeProfileTab.value)) {
+        activeProfileTab.value = 'overview'
+    }
+}, { immediate: true })
+
 onMounted(() => {
     document.addEventListener('visibilitychange', syncMemberCardVisibility)
     window.addEventListener('pagehide', suspendMemberCard)
     window.addEventListener('pageshow', syncMemberCardVisibility)
     memberCardTimer = window.setInterval(updateMemberCardCountdown, 1000)
     if (window.location.hash === '#member-card' && (props.viewer.is_member || props.viewer.can_manage)) {
-        document.getElementById('member-card')?.scrollIntoView({ block: 'start' })
+        activeProfileTab.value = 'member'
+        window.setTimeout(() => document.getElementById('member-card')?.scrollIntoView({ block: 'start' }), 50)
         loadMemberCard()
     }
 })
@@ -946,9 +1001,19 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
 
         <div class="mx-auto max-w-5xl space-y-6">
             <ClubWorkspaceNav
+                v-if="viewer.is_member || viewer.can_manage"
                 active="structure"
                 :description="tAuto('Vereinsprofil, Teams, Rollen und sichtbare Vereinsbeiträge.')"
             />
+            <div v-else class="flex items-center justify-between gap-3">
+                <Link
+                    :href="route('guest.vereine')"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-inputBg"
+                >
+                    <i class="las la-arrow-left rtl:rotate-180" aria-hidden="true"></i>
+                    <span>{{ tAuto('Vereine entdecken') }}</span>
+                </Link>
+            </div>
 
             <section class="overflow-hidden rounded-lg border border-border bg-card">
                 <div class="relative h-40 bg-gradient-to-r from-buttonPrimary to-borderHover">
@@ -980,12 +1045,47 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                                     @change="uploadImage('logo', $event)" />
                             </div>
                             <div class="min-w-0 break-words">
-                                <h1 class="text-2xl font-bold text-primary [overflow-wrap:anywhere]" dir="auto">{{ clubProfile.name }}</h1>
-                                <p class="text-sm text-secondary">{{ tAuto('Verein') }} · {{ viewer.is_member ? tAuto('Mitglied') : tAuto('Profil') }}</p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h1 class="text-2xl font-bold text-primary [overflow-wrap:anywhere]" dir="auto">{{ clubProfile.name }}</h1>
+                                    <span
+                                        v-if="clubProfile.is_official"
+                                        class="inline-flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-readable-emerald"
+                                    >
+                                        <i class="las la-check-circle" aria-hidden="true"></i>
+                                        {{ tAuto('Offizieller Verein') }}
+                                    </span>
+                                </div>
+                                <p class="mt-0.5 text-sm text-secondary">
+                                    {{ tAuto('Verein') }} · {{ viewer.can_manage ? tAuto('Verwaltung') : (viewer.is_member ? tAuto('Mitglied') : tAuto('Öffentliches Profil')) }}
+                                    <template v-if="clubMetaParts.length"> · {{ clubMetaParts.join(' · ') }}</template>
+                                </p>
                             </div>
                         </div>
 
-                        <div class="flex min-w-0 max-w-full flex-wrap gap-2 [overflow-wrap:anywhere] lg:justify-end [&>*]:max-w-full">
+                        <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2 [overflow-wrap:anywhere] lg:justify-end [&>*]:max-w-full">
+                            <button
+                                v-if="hasPrimaryMembershipCta"
+                                type="button"
+                                class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover"
+                                @click="openMembershipRequest"
+                            >
+                                {{ tAuto('Mitgliedschaft anfragen') }}
+                            </button>
+                            <Link
+                                v-if="viewer.can_manage"
+                                :href="route('auth.club-cockpit.index', { club_id: clubProfile.id })"
+                                class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover"
+                            >
+                                <i class="las la-tachometer-alt" aria-hidden="true"></i> {{ tAuto('Vereins-Cockpit') }}
+                            </Link>
+                            <button
+                                v-if="hasManagementTab && activeProfileTab !== 'management'"
+                                type="button"
+                                class="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-inputBg"
+                                @click="activeProfileTab = 'management'"
+                            >
+                                <i class="las la-sliders-h" aria-hidden="true"></i> {{ tAuto('Bearbeiten') }}
+                            </button>
                             <Link
                                 v-if="viewer.can_manage"
                                 :href="route('auth.clubs.newsletter.show', clubProfile.id)"
@@ -996,7 +1096,9 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             <button
                                 v-if="clubProfile.owner_id && viewer.social?.can_send_message"
                                 type="button"
-                                class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover"
+                                :class="hasPrimaryMembershipCta || viewer.can_manage
+                                    ? 'rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-inputBg'
+                                    : 'rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover'"
                                 @click="messageClubOwner"
                             >
                                 <i class="las la-comment"></i> {{ tAuto('Nachricht') }}
@@ -1009,23 +1111,6 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             >
                                 <i :class="viewer.social.is_following ? 'las la-user-minus' : 'las la-plus'"></i>
                                 {{ viewer.social.is_following ? tAuto('Entfolgen') : tAuto('Folgen') }}
-                            </button>
-                            <button
-                                v-if="clubProfile.owner_id && (viewer.social?.has_blocked || !viewer.social?.is_blocked)"
-                                type="button"
-                                class="rounded-lg border border-error/40 px-4 py-2 text-sm font-semibold text-readable-red hover:bg-error/10"
-                                @click="toggleClubOwnerBlock"
-                            >
-                                <i :class="viewer.social?.has_blocked ? 'las la-unlock' : 'las la-ban'"></i>
-                                {{ viewer.social?.has_blocked ? tAuto('Entblockieren') : tAuto('Blockieren') }}
-                            </button>
-                            <button
-                                v-if="!viewer.is_member && !viewer.can_manage && clubProfile.membership_requests_enabled && !viewer.has_pending_membership_request"
-                                type="button"
-                                class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover"
-                                @click="openMembershipRequest"
-                            >
-                                {{ tAuto('Mitgliedschaft anfragen') }}
                             </button>
                             <span
                                 v-if="!viewer.is_member && viewer.has_pending_membership_request"
@@ -1054,8 +1139,11 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             >
                                 {{ tAuto('Anfrage zurückziehen') }}
                             </button>
-                            <Link :href="route('auth.teams.index')"
-                                class="rounded-lg border border-border px-4 py-2 text-sm text-primary hover:bg-inputBg">
+                            <Link
+                                v-if="viewer.is_member || viewer.can_manage"
+                                :href="route('auth.teams.index', { club_id: clubProfile.id })"
+                                class="rounded-lg border border-border px-4 py-2 text-sm text-primary hover:bg-inputBg"
+                            >
                                 {{ tAuto('Teams ansehen') }}
                             </Link>
                             <button
@@ -1088,27 +1176,76 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                             >
                                 {{ tAuto('Austritt zurückziehen') }}
                             </button>
+
+                            <details v-if="hasMoreActions" class="relative">
+                                <summary
+                                    class="inline-flex min-h-9 cursor-pointer list-none items-center justify-center rounded-lg border border-border px-3 py-2 text-sm font-semibold text-secondary hover:bg-inputBg hover:text-primary"
+                                    :aria-label="tAuto('Weitere Aktionen')"
+                                >
+                                    <i class="las la-ellipsis-h text-lg" aria-hidden="true"></i>
+                                </summary>
+                                <div class="absolute end-0 top-full z-30 mt-2 w-56 rounded-xl border border-border bg-card p-1.5 shadow-xl">
+                                    <button
+                                        v-if="clubProfile.owner_id && (viewer.social?.has_blocked || !viewer.social?.is_blocked)"
+                                        type="button"
+                                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-semibold text-readable-red hover:bg-error/10"
+                                        @click="toggleClubOwnerBlock"
+                                    >
+                                        <i :class="viewer.social?.has_blocked ? 'las la-unlock' : 'las la-ban'" aria-hidden="true"></i>
+                                        <span>{{ viewer.social?.has_blocked ? tAuto('Entblockieren') : tAuto('Blockieren') }}</span>
+                                    </button>
+                                    <Link
+                                        v-if="viewer.can_delete_club"
+                                        :href="route('auth.clubs.settings.deletion', clubProfile.id)"
+                                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-semibold text-readable-red hover:bg-error/10"
+                                    >
+                                        <i class="las la-trash-alt" aria-hidden="true"></i>
+                                        <span>{{ tAuto('Verein löschen') }}</span>
+                                    </Link>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-3 text-sm">
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="font-bold text-primary">{{ clubProfile.users_count }}</span>
+                            <span class="text-secondary">{{ tAuto('Mitglieder') }}</span>
+                        </div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="font-bold text-primary">{{ clubProfile.teams_count }}</span>
+                            <span class="text-secondary">{{ tAuto('Teams') }}</span>
+                        </div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="font-bold text-primary">{{ clubProfile.posts_count }}</span>
+                            <span class="text-secondary">{{ tAuto('Beiträge') }}</span>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <section class="grid gap-4 sm:grid-cols-3">
-                <div class="rounded-lg border border-border bg-card p-4">
-                    <div class="text-2xl font-semibold text-primary">{{ clubProfile.users_count }}</div>
-                    <div class="text-sm text-secondary">{{ tAuto('Mitglieder') }}</div>
-                </div>
-                <div class="rounded-lg border border-border bg-card p-4">
-                    <div class="text-2xl font-semibold text-primary">{{ clubProfile.teams_count }}</div>
-                    <div class="text-sm text-secondary">{{ tAuto('Teams') }}</div>
-                </div>
-                <div class="rounded-lg border border-border bg-card p-4">
-                    <div class="text-2xl font-semibold text-primary">{{ clubProfile.posts_count }}</div>
-                    <div class="text-sm text-secondary">{{ tAuto('Beiträge') }}</div>
-                </div>
-            </section>
+            <nav
+                v-if="profileTabs.length > 1"
+                class="surface-card flex flex-wrap gap-2 p-2"
+                :aria-label="tAuto('Profilbereiche')"
+            >
+                <button
+                    v-for="tab in profileTabs"
+                    :key="tab.key"
+                    type="button"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition"
+                    :class="activeProfileTab === tab.key
+                        ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary'
+                        : 'border-transparent bg-transparent text-secondary hover:bg-inputBg hover:text-primary'"
+                    :aria-current="activeProfileTab === tab.key ? 'page' : undefined"
+                    @click="activeProfileTab = tab.key"
+                >
+                    <i :class="tab.icon" aria-hidden="true"></i>
+                    <span>{{ tab.label }}</span>
+                </button>
+            </nav>
 
-            <section v-if="viewer.is_member" class="rounded-lg border border-border bg-card p-5">
+            <section v-if="activeProfileTab === 'member' && viewer.is_member" class="rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-link">{{ tAuto('Ehrenamt') }}</p>
@@ -1141,7 +1278,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <section id="member-card" v-if="viewer.is_member || viewer.can_manage" class="scroll-mt-24 overflow-hidden rounded-xl border border-border bg-card">
+            <section id="member-card" v-if="activeProfileTab === 'member' && (viewer.is_member || viewer.can_manage)" class="scroll-mt-24 overflow-hidden rounded-xl border border-border bg-card">
                 <div class="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="text-lg font-semibold text-primary">{{ tAuto('Digitale Mitgliedskarte') }}</h2>
@@ -1277,7 +1414,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <section v-if="viewer.is_member && clubProfile.member_pause_requests_enabled && !viewer.can_manage" class="rounded-lg border border-border bg-card p-5">
+            <section v-if="activeProfileTab === 'member' && viewer.is_member && clubProfile.member_pause_requests_enabled && !viewer.can_manage" class="rounded-lg border border-border bg-card p-5">
                 <h2 class="text-lg font-semibold text-primary">{{ tAuto('Mitgliedschaft pausieren') }}</h2>
                 <p class="mt-1 text-sm text-secondary">
                     {{ tAuto('Dein Verein erlaubt Pausen-Anfragen. Die Pause wird erst nach Freigabe durch die Vereinsverwaltung aktiv.') }}
@@ -1292,7 +1429,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </form>
             </section>
 
-            <section v-if="viewer.is_member && !viewer.can_manage && (viewer.membership_type_id || viewer.club_department_id || viewer.member_number || canRequestMembershipChange || viewer.has_pending_membership_change_request)" class="rounded-lg border border-border bg-card p-5">
+            <section v-if="activeProfileTab === 'member' && viewer.is_member && !viewer.can_manage && (viewer.membership_type_id || viewer.club_department_id || viewer.member_number || canRequestMembershipChange || viewer.has_pending_membership_change_request)" class="rounded-lg border border-border bg-card p-5">
                 <h2 class="text-lg font-semibold text-primary">{{ mct('summary') }}</h2>
                 <div v-if="viewer.member_number || viewer.membership_status === 'active'" class="mt-2 flex flex-wrap items-center gap-2 text-sm text-secondary">
                     <span v-if="viewer.member_number" class="break-all">{{ lt('memberNumber') }} · {{ viewer.member_number }}</span>
@@ -1340,7 +1477,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </form>
             </section>
 
-            <section v-if="clubProfile.brand_primary_color || clubProfile.brand_secondary_color || clubProfile.brand_accent_color" class="rounded-lg border border-border bg-card p-5">
+            <section v-if="activeProfileTab === 'overview' && (clubProfile.brand_primary_color || clubProfile.brand_secondary_color || clubProfile.brand_accent_color)" class="rounded-lg border border-border bg-card p-5">
                 <h2 class="text-lg font-semibold text-primary">{{ bt('palette') }}</h2>
                 <div class="mt-3 flex flex-wrap gap-3">
                     <div v-for="(color, key) in { primary: clubProfile.brand_primary_color, secondary: clubProfile.brand_secondary_color, accent: clubProfile.brand_accent_color }" v-show="color" :key="key" class="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm text-secondary">
@@ -1350,7 +1487,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <section v-if="clubProfile.contact_email || clubProfile.contact_phone || clubProfile.website_url || clubProfile.contact_persons?.length" class="rounded-lg border border-border bg-card p-5">
+            <section v-if="activeProfileTab === 'overview' && (clubProfile.contact_email || clubProfile.contact_phone || clubProfile.website_url || clubProfile.contact_persons?.length)" class="rounded-lg border border-border bg-card p-5">
                 <h2 class="text-lg font-semibold text-primary">{{ ct('publicTitle') }}</h2>
                 <div class="mt-3 grid gap-3 text-sm md:grid-cols-3">
                     <a v-if="clubProfile.contact_email" :href="`mailto:${clubProfile.contact_email}`" class="text-link hover:underline">{{ clubProfile.contact_email }}</a>
@@ -1367,7 +1504,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <section class="rounded-lg border border-border bg-card p-5">
+            <section v-if="activeProfileTab === 'organization' && showOrganizationCard" class="rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 class="text-lg font-semibold text-primary">{{ ot('title') }}</h2>
@@ -1451,14 +1588,14 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <ClubGovernanceSection :club-id="clubProfile.id" />
+            <ClubGovernanceSection v-if="activeProfileTab === 'organization'" :club-id="clubProfile.id" />
 
-            <ClubYearPeriodsSection v-if="viewer.is_member || viewer.can_manage" :club-id="clubProfile.id" />
-            <ClubFinanceWorkspace v-if="viewer.can_view_finance" :club-id="clubProfile.id" accounts-only />
+            <ClubYearPeriodsSection v-if="activeProfileTab === 'organization' && (viewer.is_member || viewer.can_manage)" :club-id="clubProfile.id" />
+            <ClubFinanceWorkspace v-if="activeProfileTab === 'management' && viewer.can_view_finance" :club-id="clubProfile.id" accounts-only />
 
-            <ClubPolicyDocumentsSection :club-id="clubProfile.id" />
+            <ClubPolicyDocumentsSection v-if="activeProfileTab === 'organization'" :club-id="clubProfile.id" />
 
-            <section v-if="openJobs.length" class="rounded-lg border border-border bg-card p-5">
+            <section v-if="activeProfileTab === 'overview' && openJobs.length" class="rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-link">{{ tAuto('Offene Stellen') }}</p>
@@ -1495,9 +1632,9 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </div>
             </section>
 
-            <ClubMetadataSection v-if="viewer.can_view_metadata" :club-id="clubProfile.id" />
+            <ClubMetadataSection v-if="activeProfileTab === 'management' && viewer.can_view_metadata" :club-id="clubProfile.id" />
 
-            <section v-if="canEditAnyClubData" class="rounded-lg border border-border bg-card p-5">
+            <section v-if="activeProfileTab === 'management' && canEditAnyClubData" class="rounded-lg border border-border bg-card p-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 class="text-lg font-semibold text-primary">{{ tAuto('Vereinsdaten') }}</h2>
                     <Link v-if="viewer.can_delete_club" :href="route('auth.clubs.settings.deletion', clubProfile.id)" class="inline-flex items-center gap-2 text-sm font-semibold text-secondary hover:text-primary">
@@ -1771,7 +1908,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                 </form>
             </section>
 
-            <div class="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div v-if="activeProfileTab === 'overview'" class="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <section class="space-y-4">
                     <article v-for="post in posts" :key="post.id" class="rounded-lg border border-border bg-card p-4">
                         <div class="flex items-center gap-3">
