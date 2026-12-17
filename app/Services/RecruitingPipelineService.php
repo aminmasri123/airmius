@@ -456,7 +456,7 @@ class RecruitingPipelineService
                         'apply_membership' => 1,
                         'recruiting_interest_id' => $interest->id,
                     ])
-                    : route('auth.jobs.index'),
+                    : route('guest.jobs', ['job_id' => $interest->organization_job_id]),
                 'mobile_url' => ($isOffer || $isHired)
                     ? 'airmius://clubs/'.$interest->job->club_id
                     : 'airmius://notifications',
