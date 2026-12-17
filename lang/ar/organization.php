@@ -375,6 +375,8 @@ return [
         'sponsor_withdrawn_title' => 'تم سحب طلب الرعاية',
         'sponsor_withdrawn_body' => 'سحب :user طلب الرعاية.',
         'sponsor_withdrawn' => 'تم سحب طلب الرعاية الخاص بك.',
+        'trainer_role_revoked' => 'تم سحب دور المدرب.',
+        'trainer_role_revoke_requires_approved' => 'لا يمكن سحب إلا طلبات المدرب التي تمت الموافقة عليها.',
         'club_changed_title' => 'تم تغيير بيانات النادي',
         'club_changed_body' => 'حدّثت إدارة المنصة بيانات :club: :fields.',
         'receipt_reviewed' => 'تم فحص المستند. يرجى مراجعة اقتراح OCR وتأكيد تخصيص القيد.',

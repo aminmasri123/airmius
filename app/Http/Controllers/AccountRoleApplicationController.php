@@ -219,7 +219,11 @@ class AccountRoleApplicationController extends Controller
 
         $application = DB::transaction(function () use ($request, $application, $data) {
             $locked = UserRoleApplication::query()->lockForUpdate()->findOrFail($application->id);
-            abort_unless($locked->status === UserRoleApplication::STATUS_APPROVED, 409, 'Nur freigegebene Traineranträge können widerrufen werden.');
+            abort_unless(
+                $locked->status === UserRoleApplication::STATUS_APPROVED,
+                409,
+                __('organization.runtime_copy.trainer_role_revoke_requires_approved'),
+            );
 
             $locked->loadMissing('user');
             $locked->update([
@@ -243,7 +247,7 @@ class AccountRoleApplicationController extends Controller
         $this->notifyApplicant($application, revoked: true);
 
         return $this->response($request, [
-            'message' => 'Trainerrolle wurde entzogen.',
+            'message' => __('organization.runtime_copy.trainer_role_revoked'),
             'application' => $this->applicationPayload($application),
         ]);
     }

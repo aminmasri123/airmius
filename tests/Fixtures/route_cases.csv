@@ -205,6 +205,7 @@ GET;;admin/trainer-applications;admin.trainer-applications.index;App\Http\Contro
 HEAD;;admin/trainer-applications;admin.trainer-applications.index;App\Http\Controllers\AccountRoleApplicationController@index;T33-08
 PUT;;admin/trainer-applications/{application}/approve;admin.trainer-applications.approve;App\Http\Controllers\AccountRoleApplicationController@approve;T33-08
 PUT;;admin/trainer-applications/{application}/reject;admin.trainer-applications.reject;App\Http\Controllers\AccountRoleApplicationController@reject;T33-08
+PUT;;admin/trainer-applications/{application}/revoke;admin.trainer-applications.revoke;App\Http\Controllers\AccountRoleApplicationController@revoke;R30-51
 POST;;admin/user-subscriptions/{subscription}/cancel;admin.user-subscriptions.cancel;App\Http\Controllers\SubscriptionPlanController@cancelUser;T33-13
 POST;;admin/user-subscriptions/{subscription}/renew;admin.user-subscriptions.renew;App\Http\Controllers\SubscriptionPlanController@renewUser;T33-13
 GET;;admin/users;users.index;App\Http\Controllers\MemberController@index;T33-05
@@ -396,6 +397,7 @@ GET;;api/v1/admin/trainer-applications;api.v1.admin.trainer-applications;App\Htt
 HEAD;;api/v1/admin/trainer-applications;api.v1.admin.trainer-applications;App\Http\Controllers\AccountRoleApplicationController@adminIndex;T33-08
 PUT;;api/v1/admin/trainer-applications/{application}/approve;api.v1.admin.trainer-applications.approve;App\Http\Controllers\AccountRoleApplicationController@approve;T33-08
 PUT;;api/v1/admin/trainer-applications/{application}/reject;api.v1.admin.trainer-applications.reject;App\Http\Controllers\AccountRoleApplicationController@reject;T33-08
+PUT;;api/v1/admin/trainer-applications/{application}/revoke;api.v1.admin.trainer-applications.revoke;App\Http\Controllers\AccountRoleApplicationController@revoke;R30-51
 GET;;api/v1/ads/active;api.v1.ads.active;App\Http\Controllers\CommerceCheckoutController@activeAd;T29-09,T47-04
 HEAD;;api/v1/ads/active;api.v1.ads.active;App\Http\Controllers\CommerceCheckoutController@activeAd;T29-09,T47-04
 POST;;api/v1/ads/click;api.v1.ads.click;App\Http\Controllers\CommerceCheckoutController@clickDeliveredAd;T29-09

@@ -375,6 +375,8 @@ return [
         'sponsor_withdrawn_title' => 'Sponsor application withdrawn',
         'sponsor_withdrawn_body' => ':user has withdrawn the sponsor application.',
         'sponsor_withdrawn' => 'Your sponsor application has been withdrawn.',
+        'trainer_role_revoked' => 'Trainer role revoked.',
+        'trainer_role_revoke_requires_approved' => 'Only approved trainer applications can be revoked.',
         'club_changed_title' => 'Club details changed',
         'club_changed_body' => 'The platform administrators have updated the details of :club: :fields.',
         'receipt_reviewed' => 'Receipt checked. Review the OCR suggestion and confirm the accounting allocation.',

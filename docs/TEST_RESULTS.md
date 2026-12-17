@@ -8,6 +8,14 @@
 - `php -d memory_limit=1024M -d "extension=$ext\php_mbstring.dll" -d "extension=$ext\php_pdo_sqlite.dll" -d "extension=$ext\php_sqlite3.dll" -d "extension=$ext\php_openssl.dll" vendor/bin/phpunit --do-not-cache-result --filter "RoleApplicationTest|MobilePlatformAdminApiTest"`: **blockiert** (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum).
 - `flutter analyze`: **nicht ausgeführt** (Flutter-CLI lokal nicht installiert). Browser-/Geräteprüfungen ebenfalls nicht ausgeführt. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
 
+## 17.12.2026 · CI-Blocker beim Trainerrollenwiderruf
+
+- Hostinger-Lauf [#317](https://github.com/aminmasri123/airmius/actions/runs/50060210975) auf `613c26e15`: MariaDB-Logistikprüfung, Web-Build und Deployment-Erhaltungstest bestanden. Im Backendlauf **4.598 bestanden, 2 fehlgeschlagen, 7 übersprungen (122.797 Assertions)**. `LocalizationIntegrityTest` fand einen nicht lokalisierten PHP-Erfolgstext in `AccountRoleApplicationController`; `RouteCaseInventoryTest` fand die zwei neuen Widerrufsrouten nicht im Routeninventar. Paketierung und Hostinger-Veröffentlichung wurden übersprungen; Deploy-Schritt nicht erreicht.
+- Korrektur: Erfolgs- und Konfliktmeldungen sind in DE/EN/FR/AR lokalisiert. Beide Routen sind unter R30-51 erfasst; API-Tests prüfen die Meldungen und den Konflikt beim wiederholten Widerruf.
+- Lokale Prüfung auf `613c26e15` unter Windows, PHP 8.4.28, PHPUnit 11.5.56. `phpunit.xml` geprüft: `APP_ENV=testing`, SQLite `:memory:`, Array-Treiber für Cache, Sitzung und Mail, synchrone Queue; keine produktive Datenbank oder Provider verwendet.
+- PowerShell mit den lokalen Erweiterungen `mbstring`, `pdo_sqlite`, `sqlite3` und `openssl`: `vendor/bin/phpunit --do-not-cache-result --filter "LocalizationIntegrityTest|RouteCaseInventoryTest|MobilePlatformAdminApiTest|RoleApplicationTest"`: **35 Tests, 11.995 Assertions bestanden**. `--filter "ServerLocalizationContractTest"`: **6 Tests, 1.528 Assertions bestanden**.
+- `php artisan airmius:i18n-audit --json`: **0 Vue- und 0 PHP-Kandidaten**. `php -l` für Controller, Test und vier Sprachdateien sowie `git diff --check`: bestanden. Vollständige lokale PHP-Suite nicht erneut ausgeführt; erneute vollständige CI-Prüfung läuft nach dem Push.
+
 ## 17.12.2026 · Teamtermine privat freigeben
 
 - Stand: lokaler Arbeitsbaum auf `e6b4db079`, Windows, PHP 8.4.28, PHPUnit 11.5.56, Node 26.13.1. PHPUnit-Konfiguration vor dem Lauf geprüft: `APP_ENV=testing`, SQLite `:memory:`, Array-Mail/Cache/Session und synchrone Queue; keine produktive Datenbank oder Provider verwendet. Die fehlenden PHP-Erweiterungen wurden nur für den PHPUnit-Prozess aus dem lokalen PHP-`ext`-Ordner geladen.

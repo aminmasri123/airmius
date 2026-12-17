@@ -375,6 +375,8 @@ return [
         'sponsor_withdrawn_title' => 'Sponsor-Antrag zurückgezogen',
         'sponsor_withdrawn_body' => ':user hat den Sponsor-Antrag zurückgezogen.',
         'sponsor_withdrawn' => 'Dein Sponsor-Antrag wurde zurückgezogen.',
+        'trainer_role_revoked' => 'Trainerrolle wurde entzogen.',
+        'trainer_role_revoke_requires_approved' => 'Nur freigegebene Traineranträge können widerrufen werden.',
         'club_changed_title' => 'Vereinsdaten geändert',
         'club_changed_body' => 'Die Plattformverwaltung hat die Daten von :club geändert: :fields.',
         'receipt_reviewed' => 'Beleg geprüft. Bitte OCR-Vorschlag prüfen und die Buchungszuordnung bestätigen.',

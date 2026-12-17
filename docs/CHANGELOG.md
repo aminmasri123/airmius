@@ -2,7 +2,7 @@
 
 ## 17.12.2026 · Trainerrolle über Admin-Traineranträge entziehen
 
-Plattformadministratoren (`system.manage`) können die Trainerrolle (`coach`) bei bereits freigegebenen Traineranträgen jetzt direkt unter `/admin/trainer-applications` sowie in der Flutter-App unter Admin-Traineranträge mit Begründung widerrufen. Der Antrag wechselt auf abgelehnt (`rejected`), `role_activated` wird zurückgesetzt, die Rolle `coach` wird entfernt (sofern kein weiterer freigegebener Trainerantrag besteht) und die betroffene Person erhält eine Benachrichtigung.
+Plattformadministratoren (`system.manage`) können die Trainerrolle (`coach`) bei bereits freigegebenen Traineranträgen jetzt direkt unter `/admin/trainer-applications` sowie in der Flutter-App unter Admin-Traineranträge mit Begründung widerrufen. Der Antrag wechselt auf abgelehnt (`rejected`), `role_activated` wird zurückgesetzt, die Rolle `coach` wird entfernt (sofern kein weiterer freigegebener Trainerantrag besteht) und die betroffene Person erhält eine Benachrichtigung. Die API-Erfolgs- und Konfliktmeldungen sind in DE/EN/FR/AR lokalisiert; beide Widerrufswege sind im Routeninventar unter R30-51 erfasst.
 
 ## 17.12.2026 · Teamtermine privat freigeben
 

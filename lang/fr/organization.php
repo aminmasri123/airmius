@@ -375,6 +375,8 @@ return [
         'sponsor_withdrawn_title' => 'Demande de sponsor retirée',
         'sponsor_withdrawn_body' => ':user a retiré sa demande de sponsor.',
         'sponsor_withdrawn' => 'Votre demande de sponsor a été retirée.',
+        'trainer_role_revoked' => 'Le rôle d’entraîneur a été retiré.',
+        'trainer_role_revoke_requires_approved' => 'Seules les demandes d’entraîneur approuvées peuvent être retirées.',
         'club_changed_title' => 'Informations du club modifiées',
         'club_changed_body' => 'L’administration de la plateforme a modifié les informations de :club : :fields.',
         'receipt_reviewed' => 'Justificatif vérifié. Examinez la proposition OCR et confirmez l’affectation comptable.',
