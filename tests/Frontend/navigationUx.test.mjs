@@ -142,8 +142,8 @@ test('ordinary athletes can discover clubs without team management permissions',
     const organization = navigation.groups.value.find(group => group.key === 'organization')
     const discover = navigation.groups.value.find(group => group.key === 'discover')
     assert.ok(discover.items.some(item => item.key === 'club-discovery' && item.href === '/guest.vereine'))
-    assert.ok(discover.items.some(item => item.key === 'jobs' && item.href === '/auth.jobs.index?type=professional'))
-    assert.ok(discover.items.some(item => item.key === 'volunteer' && item.href === '/auth.jobs.index?type=volunteer'))
+    assert.ok(discover.items.some(item => item.key === 'jobs' && item.href === '/guest.jobs?type=professional'))
+    assert.ok(discover.items.some(item => item.key === 'volunteer' && item.href === '/guest.jobs?type=volunteer'))
     assert.ok(!organization.items.some(item => item.key === 'teams'))
 })
 
