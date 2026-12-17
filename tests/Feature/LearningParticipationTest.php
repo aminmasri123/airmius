@@ -145,13 +145,12 @@ class LearningParticipationTest extends TestCase
         $path = $api ? $detail.'/lessons/'.$lesson->id.'/notes' : route('auth.learning.lessons.notes.store', [$course, $lesson]);
         $result = $this->postJson($path, ['body' => 'Second personal note']);
         $api ? $result->assertCreated() : $result->assertRedirect();
-        $noteNotification = Notification::query()
-            ->where('user_id', $course->user_id)
-            ->where('type', 'learning.note.created')
-            ->latest('id')
-            ->first();
-        $this->assertNotNull($noteNotification);
-        $this->assertStringNotContainsString('Second personal note', json_encode($noteNotification->data) ?: '');
+        $this->assertFalse(
+            Notification::query()
+                ->where('user_id', $course->user_id)
+                ->where('type', 'learning.note.created')
+                ->exists(),
+        );
         foreach ([[$user, ['Second personal note', 'First personal note']], [$second, ['Other personal note']], [$course->tutor, []]] as [$reader, $expected]) {
             $view = $open($reader);
             $this->assertSame($expected, array_column($view['notes'], 'body'));

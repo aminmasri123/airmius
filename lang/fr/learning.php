@@ -90,8 +90,6 @@ return [
         'enrollment_body' => ':student s’est inscrit à « :course ».',
         'question_created_title' => 'Nouvelle question de cours',
         'question_created_body' => ':student a posé une question dans « :course ».',
-        'note_created_title' => 'Nouvelle note de leçon',
-        'note_created_body' => ':student a ajouté une note à la leçon « :lesson » dans « :course ».',
         'question_answered_title' => 'Réponse à ta question de cours',
         'question_answered_body' => 'Ta question dans « :course » a reçu une réponse.',
         'assignment_submitted_title' => 'Nouveau devoir remis',

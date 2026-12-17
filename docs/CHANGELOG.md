@@ -10,11 +10,6 @@
 
 In `tests/Feature/TrainingExerciseLibraryTest.php` (`test_global_exercises_are_visible_to_everyone_but_only_manageable_by_admins`) wird vor `$admin->assignRole('admin')` jetzt `Role::findOrCreate('admin', 'web')` aufgerufen, damit der `RefreshDatabase`-Test in CI nicht mit `RoleDoesNotExist` abbricht.
 
-## 17.12.2026 · Benachrichtigung an Kurs-Ersteller bei Lektionsnotizen (Web & API)
-
-- Beim Erstellen einer Lektionsnotiz (`PublicLearningController::storeNote` und `Api\V1\LearningController::storeNote`) erhält der Kurs-Ersteller (`$course->user_id`, sofern nicht selbst Verfasser) jetzt eine lokalisierte In-App-Benachrichtigung (`learning.note.created`, DE/EN/FR/AR) mit Verlinkung ins Kurs-Studio.
-- **Datenschutz:** Der private Notiztext selbst wird dabei nicht in der Benachrichtigung ausgegeben.
-
 ## 17.12.2026 · Kurs-Medien & Anhänge: Inline-Bilder, PDF-Karten und frei benennbare Titel (Web & Flutter)
 
 - **Lernraum (Web & Flutter):** Hochgeladene oder verlinkte Bilder in Lektionen werden jetzt direkt **inline** angezeigt (inkl. Klick-zum-Vergrößern / Lightbox im Web und Zoom-Dialog in Flutter), statt als kryptischer UUID-Link. PDFs und Dokumente erscheinen als strukturierte Karten mit Datei-Icon, Typ-Badge (`PDF`, `DOCX`, …) und vergebenem Titel; Audiodateien erhalten im Web direkt einen Audio-Player. In `lesson_detail_screen.dart` (Flutter) werden Lektionsanhänge jetzt ebenfalls gerendert.

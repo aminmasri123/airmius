@@ -22,10 +22,10 @@
 - Lokale Prüfungen (Windows, PHP 8.4.28): `php -l tests/Feature/TrainingExerciseLibraryTest.php` und `git diff --check`: **bestanden**.
 - Nicht ausgeführt / blockiert: `vendor/bin/phpunit` (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum). Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
 
-## 17.12.2026 · Benachrichtigung an Kurs-Ersteller bei Lektionsnotizen
+## 17.12.2026 · Private Lektionsnotizen ohne Benachrichtigung an Kursinhaber
 
-- Geändert: `app/Http/Controllers/PublicLearningController.php`, `app/Http/Controllers/Api/V1/LearningController.php`, `lang/{de,en,fr,ar}/learning.php`, `tests/Feature/LearningParticipationTest.php`.
-- `php -l` für alle 7 geänderten PHP-Dateien und `git diff --check`: **bestanden** (PHP 8.4).
+- Geändert: `app/Http/Controllers/PublicLearningController.php`, `app/Http/Controllers/Api/V1/LearningController.php`, `lang/{de,en,fr,ar}/learning.php`, `tests/Feature/LearningParticipationTest.php` (Regressionstest prüft, dass bei privaten Lektionsnotizen keine `learning.note.created`-Benachrichtigung an den Kursinhaber ausgelöst wird).
+- `php -l` für alle geänderten PHP-Dateien und `git diff --check`: **bestanden** (PHP 8.4).
 - Nicht ausgeführt / blockiert: `php artisan test tests/Feature/LearningParticipationTest.php` (lokale PHP-CLI ohne `mbstring`-Erweiterung: `Call to undefined function Illuminate\Support\mb_split()`). Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
 
 ## 17.12.2026 · Kurs-Medien & Anhänge (Inline-Bilder, PDF-Karten, Titel im Studio)
