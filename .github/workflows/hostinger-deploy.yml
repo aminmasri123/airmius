@@ -13,6 +13,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build-assets:
+    if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, intl
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Build web assets from this commit
+        env:
+          VITE_APP_NAME: ${{ vars.HOSTINGER_VITE_APP_NAME }}
+          VITE_ECHO_ENABLED: ${{ vars.HOSTINGER_VITE_ECHO_ENABLED }}
+          VITE_REVERB_APP_KEY: ${{ vars.HOSTINGER_VITE_REVERB_APP_KEY }}
+          VITE_REVERB_HOST: ${{ vars.HOSTINGER_VITE_REVERB_HOST }}
+          VITE_REVERB_PORT: ${{ vars.HOSTINGER_VITE_REVERB_PORT }}
+          VITE_REVERB_SCHEME: ${{ vars.HOSTINGER_VITE_REVERB_SCHEME }}
+          VITE_PUSHER_APP_KEY: ${{ vars.HOSTINGER_VITE_PUSHER_APP_KEY }}
+          VITE_PUSHER_APP_CLUSTER: ${{ vars.HOSTINGER_VITE_PUSHER_APP_CLUSTER }}
+          VITE_PUSHER_HOST: ${{ vars.HOSTINGER_VITE_PUSHER_HOST }}
+          VITE_PUSHER_PORT: ${{ vars.HOSTINGER_VITE_PUSHER_PORT }}
+          VITE_PUSHER_SCHEME: ${{ vars.HOSTINGER_VITE_PUSHER_SCHEME }}
+        run: |
+          npm ci
+          npm run build
+          node --test tests/Deployment/buildManifest.test.mjs
+          php scripts/deploy/verify-build.php public/build/manifest.json
+      - name: Test direct deployment preservation
+        run: bash tests/Deployment/hostingerRelease.test.sh
+      - name: Upload built web assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build-${{ github.sha }}
+          path: public/build
+          retention-days: 1
+          overwrite: true
+
   mysql-logistics:
     if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
@@ -51,6 +94,12 @@ jobs:
           php-version: '8.2'
           extensions: mbstring, pdo_mysql, intl, gd, zip
           coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
       - name: Validate inventory migration and checkout on MariaDB
         env:
           DB_CONNECTION: mysql
@@ -64,12 +113,12 @@ jobs:
           cp .env.example .env
           php artisan key:generate
           vendor/bin/phpunit --filter 'MarketplaceLogisticsTest|MobileCommerceProductVariantsTest'
-  release:
-    needs: mysql-logistics
-    # Enable only after the production paths and SSH access have been verified.
+
+  fast-gates:
+    needs: build-assets
     if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -77,36 +126,23 @@ jobs:
           php-version: '8.2'
           extensions: mbstring, pdo_sqlite, sqlite3, intl, gd, zip
           coverage: none
-      - uses: actions/setup-node@v4
+      - name: Cache Composer packages
+        uses: actions/cache@v4
         with:
-          node-version: '22'
-          cache: npm
+          path: ~/.composer/cache/files
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+      - name: Download built web assets
+        uses: actions/download-artifact@v4
+        with:
+          name: web-build-${{ github.sha }}
+          path: public/build
       - name: Install backend dependencies
         run: |
           composer install --prefer-dist --no-interaction --no-progress
           cp .env.example .env
           php artisan key:generate
-      - name: Build web assets from this commit
-        env:
-          VITE_APP_NAME: ${{ vars.HOSTINGER_VITE_APP_NAME }}
-          VITE_ECHO_ENABLED: ${{ vars.HOSTINGER_VITE_ECHO_ENABLED }}
-          VITE_REVERB_APP_KEY: ${{ vars.HOSTINGER_VITE_REVERB_APP_KEY }}
-          VITE_REVERB_HOST: ${{ vars.HOSTINGER_VITE_REVERB_HOST }}
-          VITE_REVERB_PORT: ${{ vars.HOSTINGER_VITE_REVERB_PORT }}
-          VITE_REVERB_SCHEME: ${{ vars.HOSTINGER_VITE_REVERB_SCHEME }}
-          VITE_PUSHER_APP_KEY: ${{ vars.HOSTINGER_VITE_PUSHER_APP_KEY }}
-          VITE_PUSHER_APP_CLUSTER: ${{ vars.HOSTINGER_VITE_PUSHER_APP_CLUSTER }}
-          VITE_PUSHER_HOST: ${{ vars.HOSTINGER_VITE_PUSHER_HOST }}
-          VITE_PUSHER_PORT: ${{ vars.HOSTINGER_VITE_PUSHER_PORT }}
-          VITE_PUSHER_SCHEME: ${{ vars.HOSTINGER_VITE_PUSHER_SCHEME }}
-        run: |
-          npm ci
-          npm run build
-          node --test tests/Deployment/buildManifest.test.mjs
-          php scripts/deploy/verify-build.php public/build/manifest.json
-      - name: Test direct deployment preservation
-        run: bash tests/Deployment/hostingerRelease.test.sh
-      - name: Test backend against the complete build
+      - name: Run fast contract gates
         env:
           DB_CONNECTION: sqlite
           DB_DATABASE: database/database.sqlite
@@ -117,14 +153,85 @@ jobs:
           BROADCAST_CONNECTION: log
         run: |
           touch database/database.sqlite
-          php artisan test --log-junit backend-results.xml
+          php artisan test --filter 'RouteCaseInventoryTest|LocalizationIntegrityTest|CriticalJourneyContractTest|ReleasePreflightTest'
+
+  backend-tests:
+    needs: build-assets
+    if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, sqlite3, intl, gd, zip
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+      - name: Download built web assets
+        uses: actions/download-artifact@v4
+        with:
+          name: web-build-${{ github.sha }}
+          path: public/build
+      - name: Install backend dependencies
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate
+      - name: Test backend shard ${{ matrix.shard }}/4 against the complete build
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: database/database.sqlite
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+          MAIL_MAILER: array
+          BROADCAST_CONNECTION: log
+        run: |
+          touch database/database.sqlite
+          php scripts/ci/build-phpunit-shard-config.php ${{ matrix.shard }} 4 phpunit.shard.xml
+          php artisan test --configuration=phpunit.shard.xml --log-junit backend-results-shard-${{ matrix.shard }}.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: backend-results-${{ github.sha }}
-          path: backend-results.xml
+          name: backend-results-${{ github.sha }}-shard-${{ matrix.shard }}
+          path: backend-results-shard-${{ matrix.shard }}.xml
           if-no-files-found: ignore
           overwrite: true
+
+  release:
+    needs: [build-assets, mysql-logistics, fast-gates, backend-tests]
+    # Enable only after the production paths and SSH access have been verified.
+    if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, sqlite3, intl, gd, zip
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+      - name: Download built web assets
+        uses: actions/download-artifact@v4
+        with:
+          name: web-build-${{ github.sha }}
+          path: public/build
       - name: Package complete application
         env:
           RELEASE_SHA: ${{ github.sha }}

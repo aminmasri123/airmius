@@ -1635,8 +1635,12 @@ HEAD;;club-cockpit;auth.club-cockpit.index;App\Http\Controllers\ClubCockpitContr
 POST;;club-external-members/{externalMember}/invite;auth.club-memberships.email-members.invite;App\Http\Controllers\ClubMembershipController@inviteEmailMember;T18-03
 GET;;club-inventory;auth.club-inventory.index;App\Http\Controllers\ClubInventoryPageController@index;T27-01
 HEAD;;club-inventory;auth.club-inventory.index;App\Http\Controllers\ClubInventoryPageController@index;T27-01
+GET;;club-member-invitations/token/{token};auth.club-member-invitations.show;App\Http\Controllers\ClubMembershipController@showExternalInvitation;T18-04,T08-06
+HEAD;;club-member-invitations/token/{token};auth.club-member-invitations.show;App\Http\Controllers\ClubMembershipController@showExternalInvitation;T18-04,T08-06
 GET;;club-member-invitations/token/{token}/accept;auth.club-member-invitations.accept;App\Http\Controllers\ClubMembershipController@acceptExternalInvitation;T18-04,T08-06
 HEAD;;club-member-invitations/token/{token}/accept;auth.club-member-invitations.accept;App\Http\Controllers\ClubMembershipController@acceptExternalInvitation;T18-04,T08-06
+POST;;club-member-invitations/token/{token}/accept;auth.club-member-invitations.accept.store;App\Http\Controllers\ClubMembershipController@acceptExternalInvitation;T18-04,T08-06
+POST;;club-member-invitations/token/{token}/decline;auth.club-member-invitations.decline;App\Http\Controllers\ClubMembershipController@declineExternalInvitation;T18-04,T08-06
 POST;;club-membership-requests/{membershipRequest}/approve;auth.club-membership-requests.approve;App\Http\Controllers\ClubMembershipController@approveClubRequest;T18-11
 POST;;club-membership-requests/{membershipRequest}/decline;auth.club-membership-requests.decline;App\Http\Controllers\ClubMembershipController@declineClubRequest;T18-11
 POST;;club-membership-requests/{membershipRequest}/request-information;auth.club-membership-requests.request-information;App\Http\Controllers\ClubMembershipController@requestClubRequestInformation;T18-11

@@ -1939,7 +1939,7 @@ class ClubMembershipController extends Controller
                 $data['action_unavailable'] = true;
 
                 $notification->forceFill([
-                    'read_at' => $notification->read_at ?? now(),
+                    'read' => true,
                     'data' => $data,
                 ])->save();
             });
