@@ -18,6 +18,7 @@ use App\Support\ClubPermissions;
 use App\Support\TeamRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class TrainingExerciseLibraryTest extends TestCase
@@ -445,6 +446,7 @@ class TrainingExerciseLibraryTest extends TestCase
 
     public function test_global_exercises_are_visible_to_everyone_but_only_manageable_by_admins(): void
     {
+        Role::findOrCreate('admin', 'web');
         $admin = User::factory()->create();
         $admin->assignRole('admin');
         $athlete = User::factory()->create();
