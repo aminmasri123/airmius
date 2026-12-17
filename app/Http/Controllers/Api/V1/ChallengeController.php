@@ -407,8 +407,15 @@ class ChallengeController extends Controller
 
     private function recentComments(Challenge $challenge): Collection
     {
-        return $challenge->comments()->with('user:id,name,profile_photo_path')
+        $comments = $challenge->comments()->with('user:id,name,profile_photo_path')
             ->latest('id')->limit(200)->get()->reverse()->values();
+        $targetId = request()->integer('comment_id');
+        if ($targetId && ! $comments->contains('id', $targetId)) {
+            $target = $challenge->comments()->with('user:id,name,profile_photo_path')->find($targetId);
+            if ($target) $comments->push($target);
+        }
+
+        return $comments->sortBy('id')->values();
     }
 
     public function comment(Request $request, Challenge $challenge)
@@ -442,7 +449,7 @@ class ChallengeController extends Controller
                 'challenges.notifications.comment_title',
                 'challenges.notifications.comment_body',
                 ['user' => $request->user()->name, 'challenge' => $challenge->title],
-                ['url' => route('auth.challenges.index'), 'deep_link' => 'airmius://challenges/'.$challenge->id, 'challenge_id' => $challenge->id],
+                ['url' => route('auth.challenges.index', ['challenge_id' => $challenge->id, 'comment_id' => $comment->id]), 'deep_link' => 'airmius://challenges/'.$challenge->id.'?comment_id='.$comment->id, 'challenge_id' => $challenge->id, 'comment_id' => $comment->id],
             ));
 
         return response()->json(['data' => $this->commentData($comment)], 201);

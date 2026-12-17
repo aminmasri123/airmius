@@ -198,6 +198,7 @@ class AirmiusDeepLinkNavigator {
       ),
       AirmiusDeepLinkTargetType.challenge => ChallengeDetailScreen(
         challengeId: target.id ?? 0,
+        commentId: int.tryParse(target.query['comment_id'] ?? ''),
       ),
       AirmiusDeepLinkTargetType.post => AirmiusDeepLinkedPostScreen(
         target: target,
