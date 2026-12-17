@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Activity;
 use App\Models\Club;
+use App\Models\FamilyCalendarEntry;
 use App\Models\Notification;
 use App\Models\Post;
 use App\Models\Team;
 use App\Models\User;
 use App\Notifications\AccountSecurityNotice;
+use App\Services\UserPrivacyExportService;
+use App\Services\UserPrivacyRetentionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification as Notifications;
 use Laravel\Sanctum\Sanctum;
@@ -42,6 +45,14 @@ class PrivacyRightsProcessTest extends TestCase
             'content' => 'Intervalltraining erfolgreich beendet.',
             'visibility' => 'team',
         ]);
+        FamilyCalendarEntry::create([
+            'user_id' => $user->id,
+            'team_id' => $team->id,
+            'shared_with_team' => true,
+            'title' => 'Eigener Vereinstermin',
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
         Notification::create([
             'user_id' => $user->id,
             'type' => 'training.reminder',
@@ -62,12 +73,84 @@ class PrivacyRightsProcessTest extends TestCase
         $this->assertSame('Airmius SC', $payload['clubs'][0]['name']);
         $this->assertSame('U18 Sprint', $payload['teams'][0]['name']);
         $this->assertSame('Intervalltraining erfolgreich beendet.', $payload['content']['posts'][0]['content']);
+        $this->assertSame('Eigener Vereinstermin', $payload['content']['family_calendar_entries'][0]['title']);
+        $this->assertTrue($payload['content']['family_calendar_entries'][0]['shared_with_team']);
         $this->assertSame('auth.settings.privacy.export', $payload['rights']['export']['web_route']);
         $this->assertSame('airmius.privacy-rights-process.v1', $payload['rights']['process']['schema']);
         $this->assertSame(30, $payload['rights']['process']['cases']['access']['deadline_days']);
         $this->assertSame('email_code_bound_to_selected_categories', $payload['rights']['process']['cases']['erasure']['identity_check']);
         $this->assertContains('current-user.destroy', $payload['rights']['deletion']['web_routes']);
         $this->assertSame('legal.data-erasure', $payload['rights']['partial_data_erasure']['public_information_route']);
+    }
+
+    public function test_calendar_export_includes_only_entries_owned_by_or_about_the_data_subject(): void
+    {
+        $child = User::factory()->create();
+        $guardian = User::factory()->create();
+        $otherAthlete = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => User::factory()->create()->id]);
+        $team = Team::factory()->create(['club_id' => $club->id]);
+        FamilyCalendarEntry::create([
+            'user_id' => $child->id,
+            'title' => 'Child private appointment',
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
+        FamilyCalendarEntry::create([
+            'user_id' => $guardian->id,
+            'child_user_id' => $child->id,
+            'club_id' => $club->id,
+            'title' => 'Guardian appointment for child',
+            'starts_at' => now()->addDays(2),
+            'ends_at' => now()->addDays(2)->addHour(),
+        ]);
+        FamilyCalendarEntry::create([
+            'user_id' => $otherAthlete->id,
+            'shared_with_team' => true,
+            'team_id' => $team->id,
+            'title' => 'Another athlete shared appointment',
+            'starts_at' => now()->addDays(3),
+            'ends_at' => now()->addDays(3)->addHour(),
+        ]);
+
+        $entries = app(UserPrivacyExportService::class)->export($child)['content']['family_calendar_entries'];
+
+        $this->assertSame(
+            ['Child private appointment', 'Guardian appointment for child'],
+            collect($entries)->pluck('title')->all(),
+        );
+    }
+
+    public function test_privacy_anonymization_removes_calendar_entries_owned_by_or_about_the_user(): void
+    {
+        $user = User::factory()->create();
+        $guardian = User::factory()->create();
+        $other = User::factory()->create();
+        $owned = FamilyCalendarEntry::create([
+            'user_id' => $user->id,
+            'title' => 'Private appointment',
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addHour(),
+        ]);
+        $aboutUser = FamilyCalendarEntry::create([
+            'user_id' => $guardian->id,
+            'child_user_id' => $user->id,
+            'title' => 'Guardian appointment',
+            'starts_at' => now()->addDays(2),
+            'ends_at' => now()->addDays(2)->addHour(),
+        ]);
+        $otherEntry = FamilyCalendarEntry::create([
+            'user_id' => $other->id,
+            'title' => 'Other user appointment',
+            'starts_at' => now()->addDays(3),
+            'ends_at' => now()->addDays(3)->addHour(),
+        ]);
+
+        app(UserPrivacyRetentionService::class)->anonymize($user);
+
+        $this->assertDatabaseMissing('family_calendar_entries', ['id' => $owned->id]);
+        $this->assertDatabaseMissing('family_calendar_entries', ['id' => $aboutUser->id]);
+        $this->assertDatabaseHas('family_calendar_entries', ['id' => $otherEntry->id]);
     }
 
     public function test_mobile_user_can_read_privacy_rights_process_matrix(): void

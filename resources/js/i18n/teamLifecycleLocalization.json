@@ -1,7 +1,8 @@
 {
   "de": {
-    "tabs": { "roster": "Kader", "invitations": "Einladungen", "competition": "Wettbewerb" },
+    "tabs": { "roster": "Kader", "invitations": "Einladungen", "competition": "Wettbewerb", "appointments": "Alle Termine verwalten" },
     "tab_label": "Teambeteiligung für {name}",
+    "appointments_description": "Eigene und für dich freigegebene Termine sowie Termine, an denen du teilnimmst.",
     "competition": {
       "title": "Teamstatus & Wettbewerb", "intro": "Nächster Termin, Rückmeldungen, Saisonplanung und offene Aufgaben auf einen Blick.",
       "loading": "Wettbewerbsdaten werden geladen …", "retry": "Erneut laden", "empty": "Noch keine Wettbewerbsdaten vorhanden.",
@@ -18,8 +19,9 @@
     }
   },
   "en": {
-    "tabs": { "roster": "Roster", "invitations": "Invitations", "competition": "Competition" },
+    "tabs": { "roster": "Roster", "invitations": "Invitations", "competition": "Competition", "appointments": "Manage all appointments" },
     "tab_label": "Team participation for {name}",
+    "appointments_description": "Your own and shared appointments, plus events you participate in.",
     "competition": {
       "title": "Team status & competition", "intro": "Next event, responses, season planning and open tasks at a glance.",
       "loading": "Loading competition data …", "retry": "Load again", "empty": "No competition data yet.",
@@ -36,8 +38,9 @@
     }
   },
   "fr": {
-    "tabs": { "roster": "Effectif", "invitations": "Invitations", "competition": "Compétition" },
+    "tabs": { "roster": "Effectif", "invitations": "Invitations", "competition": "Compétition", "appointments": "Gérer tous les rendez-vous" },
     "tab_label": "Participation de l’équipe {name}",
+    "appointments_description": "Vos rendez-vous et ceux partagés avec vous, ainsi que les événements auxquels vous participez.",
     "competition": {
       "title": "État de l’équipe et compétition", "intro": "Prochain événement, réponses, planification de la saison et tâches ouvertes en un coup d’œil.",
       "loading": "Chargement des données de compétition…", "retry": "Recharger", "empty": "Aucune donnée de compétition.",
@@ -54,8 +57,9 @@
     }
   },
   "ar": {
-    "tabs": { "roster": "القائمة", "invitations": "الدعوات", "competition": "المنافسة" },
+    "tabs": { "roster": "القائمة", "invitations": "الدعوات", "competition": "المنافسة", "appointments": "إدارة جميع المواعيد" },
     "tab_label": "مشاركة فريق {name}",
+    "appointments_description": "مواعيدك والمواعيد التي تمت مشاركتها معك، بالإضافة إلى الفعاليات التي تشارك فيها.",
     "competition": {
       "title": "حالة الفريق والمنافسة", "intro": "الموعد القادم والردود وتخطيط الموسم والمهام المفتوحة في مكان واحد.",
       "loading": "جارٍ تحميل بيانات المنافسة…", "retry": "إعادة التحميل", "empty": "لا توجد بيانات منافسة بعد.",

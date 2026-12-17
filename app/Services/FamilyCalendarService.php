@@ -4,8 +4,11 @@ namespace App\Services;
 
 use App\Models\Event;
 use App\Models\GuardianChildRelationship;
+use App\Models\Team;
 use App\Models\User;
+use App\Support\ClubPermissions;
 use App\Support\MinorSafety;
+use App\Support\TeamRoles;
 use Illuminate\Support\Facades\DB;
 
 class FamilyCalendarService
@@ -36,6 +39,40 @@ class FamilyCalendarService
                         ->whereHas('club.users', fn ($members) => $members->where('users.id', $user->id));
                 });
         });
+    }
+
+    public function shareableTeams(User $user)
+    {
+        return Team::query()->visibleTo($user)
+            ->whereHas('users', fn ($query) => $query->where('users.id', $user->id))
+            ->with('club:id,name')
+            ->orderBy('name')
+            ->get();
+    }
+
+    public function teamsAllowedToViewSharedEntries(User $user, $teamIds)
+    {
+        return Team::query()->visibleTo($user)
+            ->whereIn('id', $teamIds)
+            ->with('club')
+            ->get()
+            ->filter(fn (Team $team) => $this->canViewSharedEntries($team, $user))
+            ->values();
+    }
+
+    public function canViewSharedEntries(Team $team, User $user): bool
+    {
+        if (! Team::query()->visibleTo($user)->whereKey($team->id)->exists()) {
+            return false;
+        }
+
+        if (ClubPermissions::allowsForTeam($team, $user, ClubPermissions::EVENTS_MANAGE)
+            || ClubPermissions::allowsForTeam($team, $user, ClubPermissions::TRAINER_COCKPIT_VIEW)) {
+            return true;
+        }
+
+        return TeamRoles::hasAnyRole($team, $user, [TeamRoles::COACH])
+            && ! ClubPermissions::explicitlyDenies($team->club, $user, ClubPermissions::EVENTS_MANAGE);
     }
 
     public function authorizeChild(User $guardian, int $childId, int $clubId): User

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ClubMemberTimelineEntry;
 use App\Models\CommerceOrder;
+use App\Models\FamilyCalendarEntry;
 use App\Models\GuardianChildRelationship;
 use App\Models\NutritionMeal;
 use App\Models\OrganizationJobInterest;
@@ -46,6 +47,10 @@ class UserPrivacyExportService
             ->orderBy('club_id')
             ->orderByDesc('is_primary')
             ->orderBy('id')
+            ->get();
+        $familyCalendarEntries = FamilyCalendarEntry::query()
+            ->where(fn ($query) => $query->where('user_id', $user->id)->orWhere('child_user_id', $user->id))
+            ->orderBy('starts_at')
             ->get();
 
         // A caller may already have loaded payment records with extra attributes.
@@ -224,6 +229,21 @@ class UserPrivacyExportService
                         'moderation_status' => $post->moderation_status,
                         'created_at' => $post->created_at?->toJSON(),
                         'updated_at' => $post->updated_at?->toJSON(),
+                    ])
+                    ->values(),
+                'family_calendar_entries' => $familyCalendarEntries
+                    ->map(fn (FamilyCalendarEntry $entry) => [
+                        'id' => $entry->id,
+                        'child_user_id' => $entry->child_user_id,
+                        'club_id' => $entry->club_id,
+                        'team_id' => $entry->team_id,
+                        'shared_with_team' => (bool) $entry->shared_with_team,
+                        'title' => $entry->title,
+                        'location' => $entry->location,
+                        'starts_at' => $entry->starts_at?->toJSON(),
+                        'ends_at' => $entry->ends_at?->toJSON(),
+                        'created_at' => $entry->created_at?->toJSON(),
+                        'updated_at' => $entry->updated_at?->toJSON(),
                     ])
                     ->values(),
             ],

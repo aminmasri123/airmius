@@ -13,7 +13,8 @@ Die Antworten haben `Cache-Control: private, no-store`. Die Datei kann persönli
 - Web: `GET /settings/privacy/export` (`auth.settings.privacy.export`)
 - API: `GET /api/v1/privacy/export` (`api.v1.privacy.export`)
 - Format: JSON, Schema `airmius.privacy-export.v1`
-- Inhalt: Account-Metadaten, Profil, Adresse, Privacy-Settings, Guardian-Status, Rollen, Vereine, Teams, Sportprofile, eigene Posts, Dateien-Metadaten, Notifications, Integrationen, Billing-Metadaten und eine Routenuebersicht fuer Betroffenenrechte.
+- Inhalt: Account-Metadaten, Profil, Adresse, Privacy-Settings, Guardian-Status, Rollen, Vereine, Teams, Sportprofile, eigene Posts und persoenliche Familienkalendertermine, Dateien-Metadaten, Notifications, Integrationen, Billing-Metadaten und eine Routenuebersicht fuer Betroffenenrechte. Kalendertermine werden aufgenommen, wenn das Konto sie angelegt hat oder sie fuer das Konto als Kind angelegt wurden. Geteilte Termine anderer Personen werden nicht exportiert, auch wenn sie im Team sichtbar sind; der Export enthaelt den Freigabestatus der eigenen Termine.
+- Retention: Bei der Anonymisierung werden Familienkalendertermine geloescht, die das Konto angelegt hat oder die fuer dieses Konto als Kind angelegt wurden. Bei einer Kontoloeschung greifen zusaetzlich die Fremdschluessel-Kaskaden der Kalendertabelle.
 - Prozessnachweis: `rights.process` enthaelt die versionierte Fallmatrix `airmius.privacy-rights-process.v1` mit Frist, Identitaetspruefung, Endpunkten, Status und Evidenzen.
 
 ## Berichtigung

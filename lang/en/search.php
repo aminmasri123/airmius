@@ -44,7 +44,7 @@ return [
         'roles' => 'Roles & permissions',
         'commerce' => 'Commerce & payments',
         'rides' => 'Carpooling',
-        'family_calendar' => 'Family calendar',
+        'family_calendar' => 'Manage all appointments',
         'notifications' => 'Notifications',
         'exercises' => 'Exercise library',
         'availability' => 'Training availability',

@@ -22,11 +22,11 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
   int generation = 0;
   String t(String key) => planningText(context, key);
   String typeLabel(String value) => switch (value) {
-        'training' => 'Training',
-        'competition' => 'Wettkampf',
-        'season' => 'Saison',
-        _ => 'Sonstige',
-      };
+    'training' => 'Training',
+    'competition' => 'Wettkampf',
+    'season' => 'Saison',
+    _ => 'Sonstige',
+  };
   String eventCategory(AirmiusJson event) {
     final value = '${event['type'] ?? ''}'.toLowerCase();
     if (value == 'training') return 'training';
@@ -34,6 +34,7 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
     if (value == 'season') return 'season';
     return 'event';
   }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -98,6 +99,8 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
         'starts_at': planningApiTime(month.add(const Duration(hours: 9))),
         'ends_at': planningApiTime(month.add(const Duration(hours: 10))),
         ...?row,
+        'share_with_team': row?['shared_with_team'] == true,
+        'team_id': row?['team_id'],
         'person': row?['child_user_id'] == null
             ? 'self'
             : '${row!['child_user_id']}:${row['club_id']}',
@@ -107,14 +110,39 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
       fields: (f) => [
         f.text('title', required: true),
         f.options('person', people, label: t('person')),
+        if (f.values['person'] == 'self' &&
+            (planningRows(data['teams']).isNotEmpty ||
+                row?['shared_with_team'] == true)) ...[
+          f.check('share_with_team', t('shareWithTeam')),
+          if (f.values['share_with_team'] == true) ...[
+            Text(t('shareHint')),
+            if (planningRows(data['teams']).isEmpty)
+              Text(t('teamUnavailable'))
+            else
+              f.options('team_id', [
+                for (final team in planningRows(data['teams']))
+                  {
+                    'id': team['id'],
+                    'name': '${team['name']} (${team['club_name']})',
+                  },
+              ], label: t('team')),
+          ],
+        ],
         f.text('location'),
         f.date('starts_at', time: true),
         f.date('ends_at', time: true),
       ],
-      validate: (v) =>
-          planningDate(v['ends_at'])!.isBefore(planningDate(v['starts_at'])!)
-          ? t('dateOrder')
-          : null,
+      validate: (v) {
+        if (v['share_with_team'] == true &&
+            planningRows(data['teams']).isEmpty) {
+          return t('teamUnavailable');
+        }
+        return planningDate(v['ends_at'])!.isBefore(
+          planningDate(v['starts_at'])!,
+        )
+            ? t('dateOrder')
+            : null;
+      },
       save: (v) {
         final child = planningRows(
           data['children'],
@@ -126,6 +154,11 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
           'ends_at': planningDate(v['ends_at'])!.toUtc().toIso8601String(),
           'child_user_id': child?['id'],
           'club_id': child?['club_id'],
+          'share_with_team':
+              v['person'] == 'self' && v['share_with_team'] == true,
+          'team_id': v['person'] == 'self' && v['share_with_team'] == true
+              ? v['team_id']
+              : null,
         }, id: planningId(row?['id']));
       },
     ),
@@ -254,9 +287,9 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
 
   bool visibleEvent(AirmiusJson e) =>
       (person == null ||
-      (person == 'self'
-          ? e['person_id'] == (data['self'] as Map)['id']
-          : '${e['person_id']}' == person!.split(':').first)) &&
+          (person == 'self'
+              ? e['person_id'] == (data['self'] as Map)['id']
+              : '${e['person_id']}' == person!.split(':').first)) &&
       (type == null || eventCategory(e) == type);
   bool visibleEntry(AirmiusJson e) =>
       person == null ||
@@ -292,7 +325,7 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Termine'),
+      title: Text(t('family')),
       actions: [
         IconButton(
           tooltip: t('refresh'),
@@ -372,8 +405,16 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Terminart'),
             items: [
-              const DropdownMenuItem(value: null, child: Text('Alle Terminarten')),
-              for (final value in ['training', 'competition', 'season', 'event'])
+              const DropdownMenuItem(
+                value: null,
+                child: Text('Alle Terminarten'),
+              ),
+              for (final value in [
+                'training',
+                'competition',
+                'season',
+                'event',
+              ])
                 DropdownMenuItem(value: value, child: Text(typeLabel(value))),
             ],
             onChanged: loading || busy ? null : (v) => setState(() => type = v),
@@ -397,7 +438,9 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
                   '${event['ends_at'] == null ? '' : ' – ${planningTime(event['ends_at'])}'}'
                   '\n${event['location'] ?? ''}\n${event['status'] == 'cancelled' ? t('cancelled') : t('${event['response_status'] ?? event['status']}')}',
                 ),
-                trailing: event['status'] != 'cancelled' && event['can_respond'] == true
+                trailing:
+                    event['status'] != 'cancelled' &&
+                        event['can_respond'] == true
                     ? IconButton(
                         tooltip: t('response'),
                         onPressed: busy || blocked
@@ -455,22 +498,25 @@ class _FamilyCalendarScreenState extends State<FamilyCalendarScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: Text('${row['title']}'),
                 subtitle: Text(
-                  '${planningTime(row['starts_at'])} – ${planningTime(row['ends_at'])}\n${row['location'] ?? ''}',
+                  '${row['shared_with_team'] == true ? '${t('sharedBy')}: ${row['owner_name'] ?? ''}\n' : ''}${planningTime(row['starts_at'])} – ${planningTime(row['ends_at'])}\n${row['location'] ?? ''}',
                 ),
-                trailing: IconButton(
-                  tooltip: t('edit'),
-                  onPressed: busy || blocked ? null : () => entry(row),
-                  icon: const Icon(Icons.edit_outlined),
-                ),
+                trailing: row['can_edit'] == true
+                    ? IconButton(
+                        tooltip: t('edit'),
+                        onPressed: busy || blocked ? null : () => entry(row),
+                        icon: const Icon(Icons.edit_outlined),
+                      )
+                    : null,
               ),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: IconButton(
-                  tooltip: t('delete'),
-                  onPressed: busy || blocked ? null : () => remove(row),
-                  icon: const Icon(Icons.delete_outline),
+              if (row['can_edit'] == true)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: IconButton(
+                    tooltip: t('delete'),
+                    onPressed: busy || blocked ? null : () => remove(row),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
                 ),
-              ),
             ],
           ],
         ],

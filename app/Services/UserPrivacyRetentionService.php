@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\FamilyCalendarEntry;
 use App\Models\File;
 use App\Models\User;
 use App\Support\UploadStorage;
@@ -22,6 +23,9 @@ class UserPrivacyRetentionService
             $this->deletePostMedia($user);
             $this->deleteMessageMedia($user);
             $this->deleteLooseFiles($user);
+            FamilyCalendarEntry::query()
+                ->where(fn ($query) => $query->where('user_id', $user->id)->orWhere('child_user_id', $user->id))
+                ->delete();
 
             $user->posts()->update([
                 'content' => '[Konto anonymisiert]',

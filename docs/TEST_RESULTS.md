@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Teamtermine privat freigeben
+
+- Stand: lokaler Arbeitsbaum auf `e6b4db079`, Windows, PHP 8.4.28, PHPUnit 11.5.56, Node 26.13.1. PHPUnit-Konfiguration vor dem Lauf geprüft: `APP_ENV=testing`, SQLite `:memory:`, Array-Mail/Cache/Session und synchrone Queue; keine produktive Datenbank oder Provider verwendet. Die fehlenden PHP-Erweiterungen wurden nur für den PHPUnit-Prozess aus dem lokalen PHP-`ext`-Ordner geladen.
+- In PowerShell: `$ext = Join-Path (Split-Path (Get-Command php).Source) 'ext'`, danach `php -d memory_limit=1024M -d "extension=$ext\php_mbstring.dll" -d "extension=$ext\php_pdo_sqlite.dll" -d "extension=$ext\php_sqlite3.dll" -d "extension=$ext\php_openssl.dll" vendor/bin/phpunit --do-not-cache-result --filter "PlanningWorkflowsTest|PrivacyRightsProcessTest"`: **33 Tests, 412 Assertions bestanden**. Abgedeckt sind private Voreinstellung, Teamfreigabe, Trainer- und Berechtigungsrollen, verweigerte Team-/Vereinszugriffe, schreibgeschützte Empfänger, Kinderschutz sowie Export und Anonymisierung.
+- `node --test tests/Frontend/planningWorkflows.test.mjs`: **17/17 bestanden**, einschließlich des Rechtewechsel-Falls. VS-Code-Testcontroller für `mobile/airmius_mobile/test/planning_mobile_test.dart`: **14/14 bestanden**; geprüft wird, dass der Besitzer nach Verlust des Teamzugriffs die Freigabe deaktivieren und den Termin privat speichern kann. Die Problemdiagnose meldet keine Fehler in den geänderten Dart- und Vue-Dateien.
+- `npm.cmd run build -- --outDir 'tmp\calendar-validation-build-20261217'`: erfolgreich, 1.261 Module, Build in 15,63 Sekunden. Nicht blockierende Hinweise: veraltete Browserslist-Daten und ein zur Laufzeit aufzulösender Login-Bildpfad. Die isolierten Build-Artefakte wurden anschließend entfernt.
+- `php -l` für geänderte PHP-Dateien: bestanden. `Pint --test` ist nicht sauber und meldet Formatierer für `FamilyCalendarController`, `TeamController`, `UserPrivacyExportService` und `UserPrivacyRetentionService`; es wurden keine unbeteiligten Bereiche automatisch umformatiert. `git diff --check`: bestanden.
+- Nicht ausgeführt: vollständige PHP-/Node-/Flutter-Suite, Browser-/Viewportprüfung, physische Android-/iOS-Geräte und MariaDB/MySQL-Migrationstest. Flutter-CLI ist lokal nicht verfügbar; der gezielte Widgettest lief über den VS-Code-Testcontroller. Browser- und Datenbankprüfungen sind im [Backlog](BACKLOG.md) festgehalten. Kein Deployment, Push oder produktiver Datenbankzugriff.
+
 ## 17.12.2026 · Datumsformat im Trainer-Cockpit
 
 - Datumswerte und Zeitstempel im Web- und Flutter-Cockpit auf numerisches `dd.MM.yyyy` vereinheitlicht. Ein Regressionstest prüft Web-Formatierung und date-only Werte; ein Flutter-Widgettest prüft Perioden, Sitzungs-/Verlaufsdaten und Eventzeit.

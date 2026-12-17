@@ -207,7 +207,9 @@ void main() {
     },
   );
 
-  testWidgets('cancelled event overrides child RSVP after reload', (tester) async {
+  testWidgets('cancelled event overrides child RSVP after reload', (
+    tester,
+  ) async {
     final transport = _PlanningTransport()..childResponse = 'yes';
     await _pump(tester, transport, const FamilyCalendarScreen());
     expect(find.byTooltip('Response'), findsOneWidget);
@@ -275,6 +277,67 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('athlete can explicitly share an appointment with their team', (
+    tester,
+  ) async {
+    final transport = _PlanningTransport();
+    await _pump(tester, transport, const FamilyCalendarScreen());
+    await tester.tap(find.byTooltip('Create'));
+    await tester.pumpAndSettle();
+    await _enter(tester, 'Title', 'Club appointment');
+    await tester.tap(
+      find.text('Share with this team’s coaches and authorized staff'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<dynamic>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Team (Club)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save'));
+    await tester.pumpAndSettle();
+    expect(transport.entries.single['share_with_team'], isTrue);
+    expect(transport.entries.single['team_id'], 8);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('owner can end sharing after losing access to the shared team', (
+    tester,
+  ) async {
+    final transport = _PlanningTransport()..teams.clear();
+    final starts = DateTime.now().toUtc();
+    transport.entries.add({
+      'id': 15,
+      'title': 'Old shared appointment',
+      'starts_at': starts.toIso8601String(),
+      'ends_at': starts.add(const Duration(hours: 1)).toIso8601String(),
+      'shared_with_team': true,
+      'team_id': 8,
+      'can_edit': true,
+    });
+    await _pump(tester, transport, const FamilyCalendarScreen());
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'The previously shared team is no longer available. '
+        'Turn off sharing to save this appointment privately.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.text('Share with this team’s coaches and authorized staff'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save'));
+    await tester.pumpAndSettle();
+    final update = transport.requests.lastWhere(
+      (request) => request.method == 'PUT',
+    );
+    expect(update.body!['share_with_team'], isFalse);
+    expect(update.body!['team_id'], isNull);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'read-only planning hides mutation controls and forbidden GET retries',
@@ -565,6 +628,9 @@ class _PlanningTransport implements AirmiusApiTransport {
       plans = <AirmiusJson>[],
       entries = <AirmiusJson>[],
       venues = <AirmiusJson>[];
+  final teams = <AirmiusJson>[
+    {'id': 8, 'name': 'Team', 'club_id': 7, 'club_name': 'Club'},
+  ];
   int? failure;
   bool readOnly = false;
   bool finance = false;
@@ -692,6 +758,7 @@ class _PlanningTransport implements AirmiusApiTransport {
     } else if (r.path == '/api/v1/family-calendar') {
       result = {
         'self': {'id': 7, 'name': 'Parent'},
+        'teams': teams,
         'children': [
           {'id': 12, 'name': 'Child', 'club_id': 7},
         ],
@@ -715,12 +782,14 @@ class _PlanningTransport implements AirmiusApiTransport {
       };
     } else if (r.path == '/api/v1/family-calendar/entries' &&
         r.method == 'POST') {
-      final row = <String, dynamic>{...r.body!, 'id': 15};
+      final row = <String, dynamic>{...r.body!, 'id': 15, 'can_edit': true};
+      row['shared_with_team'] = row['share_with_team'] == true;
       entries.add(row);
       result = row;
     } else if (r.path == '/api/v1/family-calendar/entries/15' &&
         r.method == 'PUT') {
       entries[0].addAll(r.body!);
+      entries[0]['shared_with_team'] = entries[0]['share_with_team'] == true;
       result = entries[0];
     }
     return AirmiusApiResponse(

@@ -48,8 +48,8 @@ const club = { id: 1, name: 'Club', can_edit_competitions: false, can_delete_com
 const competition = { id: 7, name: 'Meet', status: 'open', can_edit: false, can_pay_fees: false, can_confirm: false, can_view_finance: false,
     classes: [], venues: [], roster_entries: [{ id: 8, display_name: 'Runner' }], registrations: [{ id: 9, status: 'pending_confirmation' }], tournament_matches: [], standings: [], lineups: [], games: [], eligible_roster_ids: [] }
 const seedCompetition = (detail = competition, selectedClub = club) => `clubs.value = ${JSON.stringify([selectedClub])}; clubId.value = 1; detail.value = ${JSON.stringify(detail)};`
-const family = { self: { id: 1, name: 'Parent' }, children: [{ id: 2, name: 'Child', club_id: 3 }],
-    entries: [{ id: 4, title: '<script>private</script>', starts_at: '2026-10-13T10:00:00Z', ends_at: '2026-10-13T11:00:00Z', child_user_id: 2, club_id: 3 }],
+const family = { self: { id: 1, name: 'Parent' }, children: [{ id: 2, name: 'Child', club_id: 3 }], teams: [{ id: 9, name: 'Team', club_id: 3, club_name: 'Club' }],
+    entries: [{ id: 4, title: '<script>private</script>', starts_at: '2026-10-13T10:00:00Z', ends_at: '2026-10-13T11:00:00Z', child_user_id: 2, club_id: 3, can_edit: true }],
     events: [{ id: 5, person_id: 2, person_name: 'Child', title: 'Training', starts_at: '2026-10-13T12:00:00Z', ends_at: '2026-10-13T13:00:00Z', can_respond: true }] }
 const response = (data) => ({ data: { data } })
 
@@ -119,7 +119,39 @@ test('private family edit preserves approved child and club and reloads after sa
     assert.equal(calls[0].method, 'put'); assert.equal(calls[0].url, '/api/v1/family-calendar/entries/4')
     assert.equal(calls[0].data.child_user_id, 2); assert.equal(calls[0].data.club_id, 3)
     assert.equal(calls[0].data.starts_at, '2026-10-13T10:00:00.000Z')
+    assert.equal(calls[0].data.share_with_team, false)
+    assert.equal(calls[0].data.team_id, null)
     assert.equal(s.entryForm.value, null); assert.equal(s.calendar.value.entries.length, 1)
+})
+
+test('athlete appointments remain private by default and can be shared with a selected team', async () => {
+    const calls = [], s = state('FamilyCalendar', async (request) => { calls.push(request); return response(request.method === 'get' ? family : {}) })
+    s.calendar.value = family; s.editEntry()
+    assert.equal(s.entryForm.value.share_with_team, false)
+    s.entryForm.value.title = 'Club appointment'
+    s.entryForm.value.share_with_team = true; s.entryForm.value.team_id = 9
+    await s.saveEntry()
+    assert.equal(calls[0].data.share_with_team, true)
+    assert.equal(calls[0].data.team_id, 9)
+})
+
+test('owner can end team sharing after losing access to the shared team', async () => {
+    const entry = { id: 12, title: 'Club appointment', starts_at: '2026-10-13T10:00:00Z', ends_at: '2026-10-13T11:00:00Z', shared_with_team: true, team_id: 9, can_edit: true }
+    const unavailable = { ...family, teams: [], entries: [entry] }
+    const html = await render('FamilyCalendar', `calendar.value = ${JSON.stringify(unavailable)}; editEntry(calendar.value.entries[0]);`)
+    assert.match(html, /The previously shared team is no longer available/)
+    assert.match(html, /Share with this team’s coaches and authorized staff/)
+    assert.match(html, /disabled[^>]*>.*Save/)
+
+    const calls = [], s = state('FamilyCalendar', async (request) => {
+        calls.push(request)
+        return response(request.method === 'get' ? unavailable : { id: entry.id })
+    })
+    s.calendar.value = unavailable; s.editEntry(entry); s.entryForm.value.share_with_team = false
+    await s.saveEntry()
+    assert.equal(calls[0].method, 'put')
+    assert.equal(calls[0].data.share_with_team, false)
+    assert.equal(calls[0].data.team_id, null)
 })
 
 test('family RSVP sends the child identity and explicit accepted versions, then reloads', async () => {
@@ -151,6 +183,14 @@ test('family calendar escapes private titles and respects backend RSVP controls'
     assert.doesNotMatch(cancelled, /Attending|Respond to Event/)
     const camp = await render('FamilyCalendar', `calendar.value = ${JSON.stringify(family)}; editResponse(${JSON.stringify({ ...family.events[0], requires_camp_details: true, participation_requirements: ['License required'], participation_consent_required: true, participation_consent_version: 'v2', camp_privacy_notice_version: 'v3', camp_travel_consent_required: true })});`)
     assert.match(camp, /License required/); assert.match(camp, /Participation Consent v2/); assert.match(camp, /Privacy Notice Accepted v3/); assert.match(camp, /Travel Consent/)
+})
+
+test('shared calendar entries are read-only to recipients and the page has its new title', async () => {
+    const shared = { id: 12, title: 'Club appointment', starts_at: '2026-10-13T10:00:00Z', ends_at: '2026-10-13T11:00:00Z', shared_with_team: true, owner_name: 'Athlete', can_edit: false }
+    const html = await render('FamilyCalendar', `calendar.value = ${JSON.stringify({ ...family, entries: [shared] })}`)
+    assert.match(html, /Manage all appointments/)
+    assert.match(html, /Shared by: Athlete/)
+    assert.doesNotMatch(html, /aria-label="Edit: Club appointment"|aria-label="Delete: Club appointment"/)
 })
 
 test('datetime edits roundtrip server instants and month navigation crosses years', () => {

@@ -3,6 +3,8 @@ import '../widgets/airmius_form.dart';
 import 'package:intl/intl.dart';
 
 import '../core/airmius_api_client.dart';
+import '../core/airmius_l10n.dart';
+import '../core/planning_labels.dart';
 import '../core/airmius_services_scope.dart';
 import '../core/airmius_theme.dart';
 import '../widgets/airmius_widgets.dart';
@@ -1724,7 +1726,9 @@ class _ShiftCard extends StatelessWidget {
             if (serving != null)
               TextButton.icon(
                 icon: const Icon(Icons.calendar_month),
-                label: const Text('Familienkalender'),
+                label: Text(
+                  planningLabel(AirmiusScope.of(context).language, 'family'),
+                ),
                 onPressed: busy ? null : () => onCalendar(serving),
               ),
             if (serving != null && own == null)

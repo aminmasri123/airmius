@@ -143,6 +143,160 @@ class PlanningWorkflowsTest extends TestCase
         $this->getJson('/api/v1/family-calendar?month=invalid')->assertUnprocessable();
     }
 
+    public function test_shared_team_appointments_are_private_by_default_and_visible_only_to_authorized_staff(): void
+    {
+        [, $club, $team] = $this->fixture();
+        $athlete = User::factory()->create(['name' => 'Athlete']);
+        $coach = User::factory()->create(['name' => 'Coach']);
+        $manager = User::factory()->create(['name' => 'Team manager']);
+        $member = User::factory()->create(['name' => 'Other athlete']);
+        $restrictedCoach = User::factory()->create(['name' => 'Restricted coach']);
+        foreach ([$athlete, $coach, $manager, $member, $restrictedCoach] as $user) {
+            $club->users()->attach($user, [
+                'role' => 'member',
+                'membership_status' => 'active',
+                'permission_overrides' => $user->is($manager)
+                    ? [ClubPermissions::EVENTS_MANAGE => true]
+                    : ($user->is($restrictedCoach) ? [ClubPermissions::EVENTS_MANAGE => false] : []),
+            ]);
+        }
+        $team->users()->attach($athlete, ['role' => 'Player']);
+        $team->users()->attach($coach, ['role' => 'Coach']);
+        $team->users()->attach($manager, ['role' => 'Manager']);
+        $team->users()->attach($member, ['role' => 'Player']);
+        $team->users()->attach($restrictedCoach, ['role' => 'Coach']);
+        $otherTeam = Team::factory()->create(['club_id' => $club->id]);
+        $startsAt = now()->addDay()->toISOString();
+        $endsAt = now()->addDay()->addHour()->toISOString();
+
+        Sanctum::actingAs($athlete);
+        $privateId = $this->postJson('/api/v1/family-calendar/entries', [
+            'title' => 'Private appointment',
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+        ])->assertCreated()->json('data.id');
+        $sharedId = $this->postJson('/api/v1/family-calendar/entries', [
+            'title' => 'Shared club appointment',
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'share_with_team' => true,
+            'team_id' => $team->id,
+        ])->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('family_calendar_entries', ['id' => $privateId, 'shared_with_team' => false, 'team_id' => null]);
+        $this->assertDatabaseHas('family_calendar_entries', ['id' => $sharedId, 'shared_with_team' => true, 'team_id' => $team->id]);
+        $this->postJson('/api/v1/family-calendar/entries', [
+            'title' => 'Wrong team',
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'share_with_team' => true,
+            'team_id' => $otherTeam->id,
+        ])->assertForbidden();
+        $this->getJson('/api/v1/family-calendar')->assertOk()
+            ->assertJsonCount(2, 'data.entries')
+            ->assertJsonPath('data.teams.0.id', $team->id);
+
+        Sanctum::actingAs($coach);
+        $this->getJson('/api/v1/family-calendar')->assertOk()
+            ->assertJsonCount(1, 'data.entries')
+            ->assertJsonPath('data.entries.0.title', 'Shared club appointment')
+            ->assertJsonPath('data.entries.0.can_edit', false)
+            ->assertJsonPath('data.entries.0.owner_name', 'Athlete');
+        $this->putJson("/api/v1/family-calendar/entries/$sharedId", [
+            'title' => 'Coach edit attempt',
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+        ])->assertNotFound();
+
+        Sanctum::actingAs($manager);
+        $this->getJson('/api/v1/family-calendar')->assertOk()
+            ->assertJsonCount(1, 'data.entries')
+            ->assertJsonPath('data.entries.0.title', 'Shared club appointment');
+
+        Sanctum::actingAs($member);
+        $this->getJson('/api/v1/family-calendar')->assertOk()
+            ->assertJsonCount(0, 'data.entries')
+            ->assertJsonMissing(['title' => 'Shared club appointment']);
+
+        Sanctum::actingAs($restrictedCoach);
+        $this->getJson('/api/v1/family-calendar')->assertOk()
+            ->assertJsonCount(0, 'data.entries')
+            ->assertJsonMissing(['title' => 'Shared club appointment']);
+
+        $foreignOwner = User::factory()->create();
+        $foreignClub = Club::factory()->create(['owner_id' => $foreignOwner->id]);
+        $foreignCoach = User::factory()->create();
+        $foreignClub->users()->attach($foreignCoach, [
+            'role' => 'member',
+            'membership_status' => 'active',
+            'permission_overrides' => [ClubPermissions::EVENTS_MANAGE => true],
+        ]);
+        $foreignTeam = Team::factory()->create(['club_id' => $foreignClub->id]);
+        $foreignTeam->users()->attach($foreignCoach, ['role' => 'Coach']);
+        Sanctum::actingAs($foreignCoach);
+        $this->getJson('/api/v1/family-calendar')->assertOk()
+            ->assertJsonCount(0, 'data.entries')
+            ->assertJsonMissing(['title' => 'Shared club appointment']);
+    }
+
+    public function test_child_calendar_entries_cannot_be_shared_with_a_team(): void
+    {
+        [$guardian, $club, $team] = $this->fixture();
+        $child = User::factory()->create(['birth_date' => now()->subYears(10), 'guardian_consent_at' => now()]);
+        $club->users()->attach($child, ['role' => 'member', 'membership_status' => 'active']);
+        $team->users()->attach($child, ['role' => 'Player']);
+        GuardianChildRelationship::create([
+            'club_id' => $club->id,
+            'child_user_id' => $child->id,
+            'guardian_user_id' => $guardian->id,
+            'status' => 'accepted',
+        ]);
+        Sanctum::actingAs($guardian);
+
+        $this->postJson('/api/v1/family-calendar/entries', [
+            'title' => 'Child appointment',
+            'starts_at' => now()->addDay()->toISOString(),
+            'ends_at' => now()->addDay()->addHour()->toISOString(),
+            'child_user_id' => $child->id,
+            'club_id' => $club->id,
+            'share_with_team' => true,
+            'team_id' => $team->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['share_with_team']);
+    }
+
+    public function test_team_calendar_entry_is_available_to_players_while_planning_links_are_permission_scoped(): void
+    {
+        [, $club, $team] = $this->fixture();
+        $player = User::factory()->create();
+        $coach = User::factory()->create();
+        $club->users()->attach($player, ['role' => 'member', 'membership_status' => 'active']);
+        $club->users()->attach($coach, [
+            'role' => 'member',
+            'membership_status' => 'active',
+            'permission_overrides' => [
+                ClubPermissions::EVENTS_EDIT => true,
+                ClubPermissions::TRAINER_COCKPIT_VIEW => true,
+            ],
+        ]);
+        $team->users()->attach($player, ['role' => 'Player']);
+        $team->users()->attach($coach, ['role' => 'Coach']);
+
+        Sanctum::actingAs($player);
+        $this->get(route('auth.teams.show', $team))->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('viewer.is_member', true)
+                ->where('viewer.can_view_planning', false));
+        $this->get(route('auth.teams.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('clubs.0.teams.0.viewer_is_member', true)
+                ->where('clubs.0.teams.0.can_view_competition_insights', false));
+
+        Sanctum::actingAs($coach);
+        $this->get(route('auth.teams.show', $team))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('viewer.can_view_planning', true));
+        $this->get(route('auth.teams.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('clubs.0.teams.0.can_view_competition_insights', true));
+    }
+
     public function test_pending_club_member_and_foreign_team_reader_cannot_access_planning(): void
     {
         [$owner, $club, $team] = $this->fixture();

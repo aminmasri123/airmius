@@ -1,12 +1,42 @@
 import 'airmius_l10n.dart';
 
 String planningLabel(AirmiusLanguage language, String key) =>
-    (language == AirmiusLanguage.de ? _de[key] : null) ?? _en[key] ?? key;
+    switch (language) {
+      AirmiusLanguage.de => _de[key] ?? _en[key] ?? key,
+      AirmiusLanguage.fr => _fr[key] ?? _en[key] ?? key,
+      AirmiusLanguage.ar => _ar[key] ?? _en[key] ?? key,
+      AirmiusLanguage.en => _en[key] ?? key,
+    };
+
+const _fr = {
+  'family': 'Gérer tous les rendez-vous',
+  'title': 'Titre',
+  'entries': 'Mes rendez-vous et ceux partagés',
+  'shareWithTeam':
+      'Partager avec les entraîneurs et le personnel autorisé de cette équipe',
+  'shareHint':
+      'Les rendez-vous sont privés par défaut. Seuls les entraîneurs concernés et le personnel autorisé de cette équipe peuvent voir un rendez-vous partagé.',
+  'sharedBy': 'Partagé par',
+  'teamUnavailable':
+      'L’équipe partagée n’est plus disponible. Désactivez le partage pour enregistrer ce rendez-vous en privé.',
+};
+
+const _ar = {
+  'family': 'إدارة جميع المواعيد',
+  'title': 'العنوان',
+  'entries': 'مواعيدي والمواعيد التي تمت مشاركتها',
+  'shareWithTeam': 'مشاركة الموعد مع مدربي هذا الفريق والأشخاص المصرح لهم',
+  'shareHint':
+      'المواعيد خاصة افتراضيًا. لا يمكن رؤية الموعد المشترك إلا للمدربين المعنيين والموظفين المصرح لهم في هذا الفريق.',
+  'sharedBy': 'تمت المشاركة بواسطة',
+  'teamUnavailable':
+      'الفريق الذي تمت المشاركة معه غير متاح الآن. أوقف المشاركة لحفظ الموعد بشكل خاص.',
+};
 
 const _en = {
   'competitions': 'Competition planning',
   'seasons': 'Season planning',
-  'family': 'Family calendar',
+  'family': 'Manage all appointments',
   'club': 'Club',
   'team': 'Team',
   'allTeams': 'All teams',
@@ -179,6 +209,12 @@ const _en = {
   'location': 'Location',
   'person': 'Person',
   'entries': 'Private appointments',
+  'shareWithTeam': 'Share with this team’s coaches and authorized staff',
+  'shareHint':
+      'Appointments are private by default. Only this team’s coaches and staff with the right permission can see a shared appointment.',
+  'sharedBy': 'Shared by',
+  'teamUnavailable':
+      'The previously shared team is no longer available. Turn off sharing to save this appointment privately.',
   'response': 'Response',
   'response_reason': 'Response reason',
   'requirements': 'I accept the participation requirements',
@@ -210,7 +246,7 @@ const _en = {
 const _de = {
   'competitions': 'Wettkampfplanung',
   'seasons': 'Saisonplanung',
-  'family': 'Familienkalender',
+  'family': 'Alle Termine verwalten',
   'club': 'Verein',
   'team': 'Team',
   'allTeams': 'Alle Teams',
@@ -385,7 +421,13 @@ const _de = {
   'substitute': 'Ersatz',
   'location': 'Ort',
   'person': 'Person',
-  'entries': 'Private Termine',
+  'entries': 'Eigene und geteilte Termine',
+  'shareWithTeam': 'Für Trainer und berechtigte Personen dieses Teams freigeben',
+  'shareHint':
+      'Standardmäßig bleibt der Termin privat. Nur zuständige Trainer und Personen mit passender Berechtigung dieses Teams können ihn sehen.',
+  'sharedBy': 'Freigegeben von',
+  'teamUnavailable':
+      'Das bisherige Team ist nicht mehr verfügbar. Deaktiviere die Freigabe, um den Termin privat zu speichern.',
   'response': 'Rückmeldung',
   'response_reason': 'Begründung',
   'requirements': 'Ich akzeptiere die Teilnahmebedingungen',

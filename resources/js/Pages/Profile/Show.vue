@@ -28,7 +28,7 @@ defineProps({
         <div>
             <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
                 <nav class="mb-6 border-b border-border pb-4 text-sm">
-                    <Link :href="route('auth.family-calendar.index')" class="text-link"><i class="las la-calendar-alt" /> {{ locale === 'de' ? 'Familienkalender' : 'Family Calendar' }}</Link>
+                    <Link :href="route('auth.family-calendar.index')" class="text-link"><i class="las la-calendar-alt" /> {{ t('shell.items.family_calendar') }}</Link>
                 </nav>
                 <div v-if="$page.props.jetstream.canUpdateProfileInformation">
                     <UpdateProfileInformationForm :user="$page.props.auth.user" />

@@ -44,7 +44,7 @@ return [
         'roles' => 'الأدوار والصلاحيات',
         'commerce' => 'التجارة والمدفوعات',
         'rides' => 'مشاركة الرحلات',
-        'family_calendar' => 'تقويم العائلة',
+        'family_calendar' => 'إدارة جميع المواعيد',
         'notifications' => 'الإشعارات',
         'exercises' => 'مكتبة التمارين',
         'availability' => 'أوقات التفرغ للتدريب',

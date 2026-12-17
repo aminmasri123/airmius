@@ -44,7 +44,7 @@ return [
         'roles' => 'Rollen & Rechte',
         'commerce' => 'Commerce & Zahlungen',
         'rides' => 'Mitfahrten',
-        'family_calendar' => 'Familienkalender',
+        'family_calendar' => 'Alle Termine verwalten',
         'notifications' => 'Benachrichtigungen',
         'exercises' => 'Übungsbibliothek',
         'availability' => 'Trainingsverfügbarkeit',

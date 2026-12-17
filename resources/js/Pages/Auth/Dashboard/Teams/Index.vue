@@ -176,7 +176,8 @@ const selectTeamTab = (team, tab) => {
 const teamTabItems = (team) => [
     { key: 'roster', label: tl('tabs.roster'), count: team.users?.length || 0 },
     { key: 'invitations', label: tl('tabs.invitations'), count: team.pending_join_requests?.length || 0 },
-    { key: 'competition', label: tl('tabs.competition'), count: teamInsights.value[team.id]?.events?.upcoming ?? null },
+    ...(team.viewer_is_member || team.can_manage ? [{ key: 'appointments', label: tl('tabs.appointments') }] : []),
+    ...(team.can_view_competition_insights ? [{ key: 'competition', label: tl('tabs.competition'), count: teamInsights.value[team.id]?.events?.upcoming ?? null }] : []),
 ]
 const formatTeamPercent = (value) => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(Number(value || 0))
 const formatTeamDate = (value) => value
@@ -1161,6 +1162,17 @@ onMounted(() => {
                     >
                         {{ inviteNotices[team.id].message }}
                     </p>
+                    </section>
+
+                    <section
+                        v-if="teamTabFor(team) === 'appointments'"
+                        class="space-y-3"
+                        role="tabpanel"
+                    >
+                        <p class="text-sm text-secondary">{{ tl('appointments_description') }}</p>
+                        <Link :href="route('auth.family-calendar.index')" class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary">
+                            <i class="las la-calendar-check" /> {{ tl('tabs.appointments') }}
+                        </Link>
                     </section>
 
                     <section

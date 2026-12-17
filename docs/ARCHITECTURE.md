@@ -1,6 +1,6 @@
 # Airmius – Architektur
 
-Stand: 12. Dezember 2026. Die Beziehungen und Tabellen sind aus dem lokalen Quellstand abgeleitet. Der tatsächliche Migrationsstand einer laufenden Datenbank wurde nicht abgefragt.
+Stand: 17. Dezember 2026. Die Beziehungen und Tabellen sind aus dem lokalen Quellstand abgeleitet. Der tatsächliche Migrationsstand einer laufenden Datenbank wurde nicht abgefragt.
 
 ## Anwendungs- und Auslieferungspfade
 
@@ -11,14 +11,14 @@ Stand: 12. Dezember 2026. Die Beziehungen und Tabellen sind aus dem lokalen Quel
 
 ## Relationales Datenmodell
 
-Der Stand enthält 513 PHP-Migrationen und 316 PHP-Dateien unter `app/Models` einschließlich Modell-Concerns. Stichtag und Pfade sind die Bezugsgröße der Zählung. Beim Ändern eines Modells die Erstellungs- und Folgemigrationen sowie die fachlichen Indizes, Fremdschlüssel und Eindeutigkeitsregeln prüfen. [Migrationen](../database/migrations), [Modelle](../app/Models), [Factories](../database/factories), [Seeder](../database/seeders).
+Der Stand enthält 514 PHP-Migrationen und 316 PHP-Dateien unter `app/Models` einschließlich Modell-Concerns. Stichtag und Pfade sind die Bezugsgröße der Zählung. Beim Ändern eines Modells die Erstellungs- und Folgemigrationen sowie die fachlichen Indizes, Fremdschlüssel und Eindeutigkeitsregeln prüfen. [Migrationen](../database/migrations), [Modelle](../app/Models), [Factories](../database/factories), [Seeder](../database/seeders).
 
 | Domäne | Zentrale Tabellen und Beziehungen |
 | --- | --- |
 | Konten und Berechtigungen | `users`, `personal_access_tokens` und Spatie-Tabellen `roles`, `permissions` und Zuordnungen. `guardian_child_relationships` verknüpft Eltern bzw. Erziehungsberechtigte mit Kindern. |
 | Vereine und Teams | `clubs`, `club_user` und `teams`, `team_user` bilden Organisation und Mitgliedschaften ab. `club_departments` strukturiert Vereine. `club_membership_requests` und `club_external_members` sind eigene Datensätze. `club_role_definitions`, `club_role_assignments` und `club_permission_delegations` ergänzen Mitgliedschaftsrollen. |
 | Verwaltung und Finanzen | `club_contribution_rules`, `invoices`, `payments`, `bank_transactions`, `club_payment_allocations`, `club_sepa_batches` und Positionen bilden verschiedene Schritte ab. `club_year_periods`, `club_finance_entries` und `club_accounting_accounts` gehören zur Vereinsbuchhaltung. Aufgaben, Inventar und Gremien haben eigene Tabellenfamilien. |
-| Kalender, Training und Wettkampf | `events` mit Teilnehmern, Serien, Ausnahmen und Check-in-Tokens. `training_plans` mit Positionen, Zuweisungen und Übergaben. `training_sessions` und `training_logs` mit Einträgen und Feedback. `competitions` mit Wettbewerbsregistrierungen, Aufstellungen und Ergebnissen. |
+| Kalender, Training und Wettkampf | `events` mit Teilnehmern, Serien, Ausnahmen und Check-in-Tokens. `family_calendar_entries` speichert persönliche oder guardian-verwaltete Termine; Teamfreigabe ist optional und standardmäßig deaktiviert. `training_plans` mit Positionen, Zuweisungen und Übergaben. `training_sessions` und `training_logs` mit Einträgen und Feedback. `competitions` mit Wettbewerbsregistrierungen, Aufstellungen und Ergebnissen. |
 | Community, Dateien und Lokales | `posts`, `post_publications`, `conversations`, `conversation_users`, `messages`, `folders`, `files`, `file_shares`, `sport_matchings` und Bewerbungen, `sport_routes` und Tracks sowie `rides` und `ride_users`. |
 | Lernen, Handel und Partner | `learning_courses`, Abschnitte, Lektionen, Einschreibungen, Fortschritt, Assessments und Zertifikate. `marketplace_products`, `commerce_orders`, Positionen, Retouren und Erstattungen. `user_subscriptions` und `club_subscriptions`. `sponsors` mit eigenen Mitgliedschaften, Anfragen, Partnerschaften und Leistungen. |
 | Verarbeitung und Zustellung | `api_idempotency_keys`, `provider_webhook_events`, `domain_outbox_events`, `jobs`, `mail_deliveries` und `mobile_push_deliveries`. Bei Änderungen an wiederholbaren Schreibvorgängen Idempotenz, Transaktionsgrenzen und Fehlerszenarien prüfen. |
@@ -34,6 +34,8 @@ Der Stand enthält 513 PHP-Migrationen und 316 PHP-Dateien unter `app/Models` ei
 | Objekt und Tarif | [EventPolicy](../app/Policies/EventPolicy.php), [FilePolicy](../app/Policies/FilePolicy.php), [FolderPolicy](../app/Policies/FolderPolicy.php) und [TrainingLogAccessService](../app/Services/Training/TrainingLogAccessService.php) sind Beispiele für fachbezogene Sichtbarkeit. [AccountAccess](../app/Support/AccountAccess.php) und [Subscription-Entitlements](../app/Models/Concerns/HasSubscriptionEntitlements.php) sind zusätzliche Prüfstellen. |
 
 Die aktuelle [technische Rollenmatrix](../app/Support/AirmiusRoleMatrix.php) ordnet Sportler, Trainer, Vereinsadmin, Elternteil, Sponsor und Plattformadmin als sechs Personas ein. Sie wird über `/api/v1/meta` ausgeliefert. Die ältere [MVP-Rollenmatrix](AIRMIUS_ROLE_MATRIX_MVP.md) dokumentiert einen früheren Stand mit fünf Personas. Für effektive Rechte pro Aktion sind die Serverregeln maßgeblich.
+
+Für persönliche Teamtermine prüft [FamilyCalendarService](../app/Services/FamilyCalendarService.php) den Teamkontext serverseitig. Eigene Einträge bleiben privat, solange die Person sie nicht ausdrücklich teilt. Empfänger benötigen `events.manage`, `trainer_cockpit.view` oder die direkte Trainerrolle ohne ausdrückliche Sperre für `events.manage`; sie können den Eintrag nicht bearbeiten. Datenauskunft und Anonymisierung berücksichtigen Einträge, die dem betroffenen Konto gehören oder für dieses Kind angelegt wurden.
 
 [WorkspaceContextService](../app/Services/WorkspaceContextService.php) verwaltet die Auswahl des Arbeitsbereichs. Jede Fachaktion muss den konkreten Mandanten und die Zugehörigkeit des Objekts unabhängig von der UI-Auswahl prüfen. Für Listen, Suche, Detailansicht, Download, Export und Schreibaktionen jeweils prüfen, was eigene und fremde Kontexte sehen oder ändern dürfen. Die [externe Mitglieder-API](EXTERNAL_API_V1.md) verlangt zusätzlich passende Sanctum-Tokenfähigkeiten für den Verein im Pfad.
 

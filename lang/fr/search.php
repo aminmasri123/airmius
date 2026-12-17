@@ -44,7 +44,7 @@ return [
         'roles' => 'Rôles & autorisations',
         'commerce' => 'Commerce & paiements',
         'rides' => 'Covoiturage',
-        'family_calendar' => 'Calendrier familial',
+        'family_calendar' => 'Gérer tous les rendez-vous',
         'notifications' => 'Notifications',
         'exercises' => 'Bibliothèque d’exercices',
         'availability' => 'Disponibilités pour l’entraînement',

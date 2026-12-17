@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Teamtermine privat freigeben
+
+Der Familienkalender heißt in Web und App jetzt **Alle Termine verwalten**. Sportler können persönliche Termine standardmäßig privat anlegen und einzelne Termine gezielt für ihr Team freigeben. Berechtigte Trainer und Teamverantwortliche sehen diese Einträge nur lesend; normale Teammitglieder und andere Vereine nicht. Eine bestehende Freigabe lässt sich auch nach Verlust des Teamzugriffs beenden und der Termin wieder privat speichern. Saison- und Wettkampfplanung bleiben für Berechtigte erhalten, sind aber aus dem Sportler-Einstieg ausgeblendet. Die Datenauskunft exportiert eigene bzw. dem Konto zugeordnete Termine; bei Anonymisierung werden diese entfernt.
+
 ## 17.12.2026 · Datumsformat im Trainer-Cockpit
 
 Datumswerte im Web- und Flutter-Trainer-Cockpit verwenden jetzt `dd.MM.yyyy`. Zeitstempel zeigen weiterhin zusätzlich die Uhrzeit. Das native Datums-Eingabefeld im Web bleibt browser- und betriebssystemgesteuert.

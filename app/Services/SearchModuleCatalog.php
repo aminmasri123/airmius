@@ -106,7 +106,7 @@ final class SearchModuleCatalog
         return [
             ...$modules,
             $this->definition('rides', 'auth.rides.index', 'las la-car', 'mitfahrten mitfahrgelegenheit fahrgemeinschaft carpool rides covoiturage مشاركة الرحلات', fn (): bool => Gate::forUser($user)->allows('viewAny', Ride::class)),
-            $this->definition('family_calendar', 'auth.family-calendar.index', 'las la-calendar-alt', 'familienkalender familien kalender family calendar calendrier familial تقويم العائلة', $always),
+            $this->definition('family_calendar', 'auth.family-calendar.index', 'las la-calendar-alt', 'alle termine verwalten termine familienkalender familien kalender manage appointments family calendar rendez-vous calendrier familial إدارة المواعيد', $always),
             $this->definition('notifications', 'auth.notifications.index', 'las la-bell', 'benachrichtigungen glocke notifications alerts إشعارات', $always),
             $this->definition('exercises', 'auth.training.exercises.index', 'las la-dumbbell', 'übungen übungsbibliothek exercise library exercices تمارين مكتبة التمارين', $always),
             $this->definition('availability', 'auth.training.availability', 'las la-calendar-check', 'verfügbarkeit abwesenheit availability absences disponibilités التوفر الغياب', $always),

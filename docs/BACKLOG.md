@@ -5,6 +5,12 @@
 - [ ] SSH-Zeitüberschreitung im Hostinger-Veröffentlichungsschritt nachweisen und beheben: Erreichbarkeit, Port, Firewall und freigegebene Runner-Adressen mit dem Hostingzugang abgleichen. Danach einen erfolgreichen Release-SHA bestätigen.
 - [ ] UI-Inventarabweichung (99 erwartet, 100 vorhanden) und Flutter-Golden-Abweichung des Trainingsbildschirms getrennt reproduzieren. Testdaten nur nach geprüftem Sollstand aktualisieren.
 
+## 17.12.2026 · Teamtermine vor Geräteabnahme
+
+- [ ] Die Freigabe und schreibgeschützte Anzeige mit synthetischen Konten im Browser auf Desktop, Tablet und Smartphone sowie in FR/AR mit RTL prüfen. Auf physischen Android- und iOS-Geräten die Flutter-Eingabe und Teamwahl abnehmen.
+- [ ] Die neue Team-Fremdschlüssel-Migration mit bestehenden Kalendereinträgen in einer isolierten MariaDB/MySQL-Testdatenbank einschließlich Rollback prüfen. Keine produktive Migration ohne ausdrückliche Zustimmung.
+- [ ] Die Teamseiten-Navigation für Saison- und Wettkampfplanung mit den API-Leserechten abgleichen: `TeamController::show` blendet die Links ohne `EVENTS_EDIT`/`TRAINING_PLANS_EDIT` aus; `SeasonPlanningController::authorizeRead` prüft Teamzugriff, `CompetitionPlanningController::index` dagegen den Clubzugriff über `PlanningWorkspaceService::authorizeClub`. Klären, ob lesende Coaches die Links erhalten oder die Scoped Grants maßgeblich bleiben sollen; danach mit getrennten Rollen testen.
+
 ## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
 
 Noch 12 teilweise belegte Webfälle sowie T01-14 mit echter externer Anmeldung. Die nächsten lokalen Vergleiche betreffen die Bearbeitung von Länderpreisen, weitere Exportwege und Eingaben in vier Sprachen. Die [Aufstellung der Restfälle](qa/runde-49.md) trennt externe Abhängigkeiten und lokale Prüfungen.

@@ -1,5 +1,9 @@
 # Airmius – Funktionen und Geschäftslogik
 
+## 17.12.2026 · Teamtermine und persönliche Freigabe
+
+Im Bereich **Alle Termine verwalten** legen Sportler eigene Termine standardmäßig privat an. Sie können einen Termin freiwillig einem Team zuordnen und für dieses Team freigeben. Zuständige Trainer sowie Personen mit `events.manage` oder `trainer_cockpit.view` im Teamkontext sehen freigegebene Termine schreibgeschützt; andere Teammitglieder und fremde Vereine erhalten sie nicht. Termine von Kindern lassen sich nicht für ein Team freigeben. Saison- und Wettkampfplanung bleiben für Berechtigte bestehen, sind aber kein Sportler-Einstieg. Betroffene persönliche Termine gehören zur Datenauskunft und werden bei der Anonymisierung entfernt.
+
 ## 15.12.2026 · Runde 49 · Kontozuordnung, Zahlungen und Verwaltung
 
 Für Datensätze mit Kontonummer gilt die Kontozuordnung. Nur Gastdatensätze ohne Kontozuordnung können über eine bestätigte E-Mail-Adresse einbezogen werden. Nach einem noch unbestätigten Zahlungsvorgang bleibt der Auftrag offen. Abos, Sponsoring und Mailcenter unterstützen das Wiederfinden von Treffern auf späteren Seiten. [Fachfälle und Ausnahmen](qa/runde-49.md).

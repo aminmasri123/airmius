@@ -1,5 +1,9 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 17.12.2026 · Familienkalender in Datenauskunft und Anonymisierung
+
+**Bestätigte Datenschutzlücke, lokal behoben:** Der JSON-Export enthielt persönliche Familienkalendereinträge nicht. Die Inaktivitätsanonymisierung entfernte sie ebenfalls nicht, sodass private Titel, Orte oder freigegebene Termine erhalten bleiben konnten. Der Export enthält jetzt ausschließlich Einträge, die das Konto angelegt hat oder die für das Konto als Kind angelegt wurden. Die Anonymisierung löscht genau diese Einträge. Regressionstests prüfen zusätzlich, dass geteilte Termine anderer Teammitglieder nicht in die Datenauskunft gelangen und fremde Kalendereinträge bei der Anonymisierung erhalten bleiben.
+
 ## 17.12.2026 · Datumsformat im Trainer-Cockpit
 
 **Bestätigter Darstellungsfehler, lokal korrigiert:** Das Web-Cockpit verwendete lokalisierte ausgeschriebene Monatsnamen, während Flutter einzelne Perioden-, Sitzungs- und Verlaufstermine ungefiltert als ISO-Datum anzeigte. Beide Oberflächen formatieren angezeigte Daten jetzt numerisch als `dd.MM.yyyy`; Uhrzeiten bleiben bei Zeitstempeln erhalten. Ausnahme: Das native Web-`input[type=date]` wird vom Browser und Betriebssystem formatiert und kann daher abhängig von deren Spracheinstellungen abweichen.

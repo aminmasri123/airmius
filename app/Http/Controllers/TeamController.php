@@ -169,6 +169,11 @@ class TeamController extends Controller
                     $pendingJoinRequest = $team->joinRequests->firstWhere('user_id', $user->id);
                     $canHandleJoinRequests = $user->can('manageMembers', $team);
                     $team->setAttribute('can_manage_members', $canHandleJoinRequests);
+                    $team->setAttribute('can_view_competition_insights',
+                        ClubPermissions::allowsForTeam($team, $user, ClubPermissions::TRAINER_COCKPIT_VIEW)
+                        || (! ClubPermissions::explicitlyDenies($team->club, $user, ClubPermissions::TRAINER_COCKPIT_VIEW)
+                            && ($user->can('update', $team)
+                                || TeamRoles::hasAnyRole($team, $user, TeamRoles::TEAM_STAFF_ROLES))));
 
                     $team->setAttribute('role_offers', app(TeamRoleOfferService::class)->visible($team, $user));
                     $team->setAttribute('can_update_member_roles', $user->can('updateMemberRole', $team));
@@ -338,6 +343,8 @@ class TeamController extends Controller
             ->where('status', 'pending')
             ->exists();
         $canManage = $viewer->can('update', $team);
+        $canViewPlanning = ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::EVENTS_EDIT)
+            || ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::TRAINING_PLANS_EDIT);
 
         $team->loadCount(['users', 'events', 'files']);
         $team->load([
@@ -404,6 +411,7 @@ class TeamController extends Controller
                 'is_member' => $isMember,
                 'has_pending_join_request' => $hasPendingJoinRequest,
                 'can_manage' => $canManage,
+                'can_view_planning' => $canViewPlanning,
                 'can_view_finance' => ClubPermissions::allowsForTeam($team, $viewer, ClubPermissions::FINANCE_VIEW),
             ],
         ]);

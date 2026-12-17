@@ -85,10 +85,10 @@ const attendanceDays = ref('')
 const attendanceLoading = ref(false)
 const attendanceError = ref('')
 const profileLabels = {
-    de: { period: 'Zeitraum', all: 'Gesamt', days: 'Tage', logo: 'Teamlogo ändern', error: 'Trainingsbeteiligung konnte nicht geladen werden.' },
-    en: { period: 'Period', all: 'All time', days: 'days', logo: 'Change team logo', error: 'Could not load training attendance.' },
-    fr: { period: 'Période', all: 'Tout', days: 'jours', logo: 'Modifier le logo de l’équipe', error: 'Impossible de charger les présences.' },
-    ar: { period: 'الفترة', all: 'الكل', days: 'أيام', logo: 'تغيير شعار الفريق', error: 'تعذّر تحميل الحضور.' },
+    de: { period: 'Zeitraum', all: 'Gesamt', days: 'Tage', logo: 'Teamlogo ändern', error: 'Trainingsbeteiligung konnte nicht geladen werden.', appointments: 'Alle Termine verwalten', season: 'Saisonplanung', competition: 'Wettkampfplanung' },
+    en: { period: 'Period', all: 'All time', days: 'days', logo: 'Change team logo', error: 'Could not load training attendance.', appointments: 'Manage all appointments', season: 'Season planning', competition: 'Competition planning' },
+    fr: { period: 'Période', all: 'Tout', days: 'jours', logo: 'Modifier le logo de l’équipe', error: 'Impossible de charger les présences.', appointments: 'Gérer tous les rendez-vous', season: 'Planification de la saison', competition: 'Planification des compétitions' },
+    ar: { period: 'الفترة', all: 'الكل', days: 'أيام', logo: 'تغيير شعار الفريق', error: 'تعذّر تحميل الحضور.', appointments: 'إدارة جميع المواعيد', season: 'تخطيط الموسم', competition: 'تخطيط المنافسات' },
 }
 const profileText = computed(() => profileLabels[locale.value] || profileLabels.en)
 
@@ -451,8 +451,11 @@ const uploadImage = (field, event) => {
             <TeamDailyHomeWidget :team-id="teamProfile.id" />
 
             <nav v-if="teamProfile.club && (viewer.is_member || viewer.can_manage)" class="flex flex-wrap gap-4 border-y border-border py-3 text-sm" aria-label="Planung">
-                <Link :href="`${route('auth.planning.index')}?tab=season&club_id=${teamProfile.club.id}&team_id=${teamProfile.id}`" class="text-link"><i class="las la-calendar-alt" /> {{ locale === 'de' ? 'Saisonplanung' : 'Season Planning' }}</Link>
-                <Link :href="`${route('auth.planning.index')}?club_id=${teamProfile.club.id}&team_id=${teamProfile.id}`" class="text-link"><i class="las la-trophy" /> {{ locale === 'de' ? 'Wettkampfplanung' : 'Competition Planning' }}</Link>
+                <Link :href="route('auth.family-calendar.index')" class="text-link"><i class="las la-calendar-check" /> {{ profileText.appointments }}</Link>
+                <template v-if="viewer.can_view_planning">
+                    <Link :href="`${route('auth.planning.index')}?tab=season&club_id=${teamProfile.club.id}&team_id=${teamProfile.id}`" class="text-link"><i class="las la-calendar-alt" /> {{ profileText.season }}</Link>
+                    <Link :href="`${route('auth.planning.index')}?club_id=${teamProfile.club.id}&team_id=${teamProfile.id}`" class="text-link"><i class="las la-trophy" /> {{ profileText.competition }}</Link>
+                </template>
             </nav>
 
             <section v-if="teamProfile.attendance_stats" :aria-busy="attendanceLoading" class="rounded-lg border border-border bg-card p-5">
