@@ -426,4 +426,59 @@ class RoleApplicationTest extends TestCase
             'reviewed_by' => null,
         ]);
     }
+
+    public function test_admin_can_revoke_an_approved_trainer_application_and_remove_coach_role(): void
+    {
+        $this->seed(RolesPermissionsSeeder::class);
+        $admin = User::factory()->create([
+            'two_factor_secret' => 'encrypted-test-secret',
+            'two_factor_confirmed_at' => now(),
+        ]);
+        $admin->assignRole('admin');
+
+        $coach = User::factory()->create();
+        $coach->assignRole('player');
+        $coach->assignRole('coach');
+
+        $application = UserRoleApplication::query()->create([
+            'user_id' => $coach->id,
+            'type' => UserRoleApplication::TYPE_TRAINER,
+            'status' => UserRoleApplication::STATUS_APPROVED,
+            'role_activated' => true,
+            'requested_at' => now()->subDay(),
+            'reviewed_at' => now()->subHour(),
+            'reviewed_by' => $admin->id,
+        ]);
+
+        // Missing review notes fails validation
+        $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->put(route('admin.trainer-applications.revoke', $application), ['review_notes' => ''])
+            ->assertSessionHasErrors('review_notes');
+        $this->assertTrue($coach->fresh()->hasRole('coach'));
+
+        // Valid revocation removes coach role and marks application rejected
+        $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->put(route('admin.trainer-applications.revoke', $application), [
+                'review_notes' => 'Trainerlizenz abgelaufen.',
+            ])
+            ->assertRedirect();
+
+        $application->refresh();
+        $this->assertSame(UserRoleApplication::STATUS_REJECTED, $application->status);
+        $this->assertFalse($application->role_activated);
+        $this->assertSame('Trainerlizenz abgelaufen.', $application->review_notes);
+        $this->assertFalse($coach->fresh()->hasRole('coach'));
+        $this->assertTrue($coach->fresh()->hasRole('player'));
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $coach->id,
+            'type' => 'role.application_status_updated',
+        ]);
+
+        // Revoking a non-approved application returns 409
+        $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->put(route('admin.trainer-applications.revoke', $application), [
+                'review_notes' => 'Erneut widerrufen',
+            ])
+            ->assertStatus(409);
+    }
 }

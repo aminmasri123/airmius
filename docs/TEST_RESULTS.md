@@ -1,5 +1,13 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Trainerrolle über Admin-Traineranträge entziehen
+
+- Geändert: Neuer Endpunkt `PUT /admin/trainer-applications/{application}/revoke` und `PUT /api/v1/admin/trainer-applications/{application}/revoke` (`AccountRoleApplicationController::revoke`), Web-Button **„Trainerrolle entziehen“** mit Pflichtbegründung unter `/admin/trainer-applications` sowie Flutter-Aktion in `AdminTrainerApplicationsScreen` (`adminRevokeTrainer`). Regressionstests in `tests/Feature/RoleApplicationTest.php` und `tests/Feature/MobilePlatformAdminApiTest.php` ergänzt.
+- `php -l` für `app/Http/Controllers/AccountRoleApplicationController.php`, `routes/admin.php`, `routes/api.php`, `tests/Feature/RoleApplicationTest.php` und `tests/Feature/MobilePlatformAdminApiTest.php`: **bestanden** (PHP 8.4.28).
+- `npm.cmd run build`: **bestanden** (1.261 Module, `✓ built in 19.90s`; nicht blockierende Hinweise zu veralteten Browserslist-Daten und dem Login-Bildpfad).
+- `php -d memory_limit=1024M -d "extension=$ext\php_mbstring.dll" -d "extension=$ext\php_pdo_sqlite.dll" -d "extension=$ext\php_sqlite3.dll" -d "extension=$ext\php_openssl.dll" vendor/bin/phpunit --do-not-cache-result --filter "RoleApplicationTest|MobilePlatformAdminApiTest"`: **blockiert** (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum).
+- `flutter analyze`: **nicht ausgeführt** (Flutter-CLI lokal nicht installiert). Browser-/Geräteprüfungen ebenfalls nicht ausgeführt. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · Teamtermine privat freigeben
 
 - Stand: lokaler Arbeitsbaum auf `e6b4db079`, Windows, PHP 8.4.28, PHPUnit 11.5.56, Node 26.13.1. PHPUnit-Konfiguration vor dem Lauf geprüft: `APP_ENV=testing`, SQLite `:memory:`, Array-Mail/Cache/Session und synchrone Queue; keine produktive Datenbank oder Provider verwendet. Die fehlenden PHP-Erweiterungen wurden nur für den PHPUnit-Prozess aus dem lokalen PHP-`ext`-Ordner geladen.

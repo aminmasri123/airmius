@@ -20,10 +20,10 @@ const { t, te, locale, messages } = useI18n({ useScope: 'global' })
 const { t: reviewLabel } = useI18n({
     useScope: 'local',
     messages: {
-        de: { trainerReview: 'Der Trainerzugang wird erst nach Freigabe aktiviert.', experience: 'Erfahrung', certification: 'Qualifikation', interests: 'Interessen', goals: 'Ziele', approved: 'Freigegeben', rejected: 'Abgelehnt', withdrawn: 'Zurückgezogen' },
-        en: { trainerReview: 'Trainer access starts only after approval.', experience: 'Experience', certification: 'Qualifications', interests: 'Interests', goals: 'Goals', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' },
-        fr: { trainerReview: 'L’accès entraîneur est activé après approbation.', experience: 'Expérience', certification: 'Qualifications', interests: 'Intérêts', goals: 'Objectifs', approved: 'Approuvé', rejected: 'Refusé', withdrawn: 'Retiré' },
-        ar: { trainerReview: 'يُفعّل وصول المدرب بعد الموافقة فقط.', experience: 'الخبرة', certification: 'المؤهلات', interests: 'الاهتمامات', goals: 'الأهداف', approved: 'مقبول', rejected: 'مرفوض', withdrawn: 'مسحوب' },
+        de: { trainerReview: 'Der Trainerzugang wird erst nach Freigabe aktiviert.', experience: 'Erfahrung', certification: 'Qualifikation', interests: 'Interessen', goals: 'Ziele', approved: 'Freigegeben', rejected: 'Abgelehnt', withdrawn: 'Zurückgezogen', revokeRole: 'Trainerrolle entziehen', revokeReason: 'Begründung für den Entzug (erforderlich)' },
+        en: { trainerReview: 'Trainer access starts only after approval.', experience: 'Experience', certification: 'Qualifications', interests: 'Interests', goals: 'Goals', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn', revokeRole: 'Revoke trainer role', revokeReason: 'Reason for revocation (required)' },
+        fr: { trainerReview: 'L’accès entraîneur est activé après approbation.', experience: 'Expérience', certification: 'Qualifications', interests: 'Intérêts', goals: 'Objectifs', approved: 'Approuvé', rejected: 'Refusé', withdrawn: 'Retiré', revokeRole: 'Retirer le rôle d’entraîneur', revokeReason: 'Motif du retrait (obligatoire)' },
+        ar: { trainerReview: 'يُفعّل وصول المدرب بعد الموافقة فقط.', experience: 'الخبرة', certification: 'المؤهلات', interests: 'الاهتمامات', goals: 'الأهداف', approved: 'مقبول', rejected: 'مرفوض', withdrawn: 'مسحوب', revokeRole: 'سحب دور المدرب', revokeReason: 'سبب السحب (مطلوب)' },
     },
 })
 const detailFields = computed(() => props.applicationType === 'sponsor' ? ['interests', 'goals'] : ['experience', 'certification'])
@@ -81,7 +81,10 @@ const dateLabel = (value) => value
 
 const submit = (application, action) => {
     const form = forms[application.id]
-    if (application.status !== 'pending' || form.processing) return
+    const canSubmit = action === 'revoke'
+        ? (props.applicationType === 'trainer' && application.status === 'approved')
+        : application.status === 'pending'
+    if (!canSubmit || form.processing) return
     form.processing = true
     notice.value = null
 
@@ -199,6 +202,15 @@ const submit = (application, action) => {
                                 {{ tAuto('Ablehnen') }}
                             </button>
                         </div>
+                    </div>
+                    <div v-else-if="applicationType === 'trainer' && application.status === 'approved'" class="min-w-0 space-y-3 rounded-xl border border-border bg-bg p-4">
+                        <label class="block">
+                            <span class="mb-2 block text-sm font-semibold text-primary">{{ tAuto('Prüfnotiz') }}</span>
+                            <textarea v-model="forms[application.id].review_notes" class="block min-h-24 w-full resize-y rounded-xl border border-border bg-inputBg p-3 text-sm text-primary" rows="3" :placeholder="reviewLabel('revokeReason')"></textarea>
+                        </label>
+                        <button type="button" class="w-full rounded-lg border border-error px-4 py-2 text-sm font-semibold text-readable-red disabled:opacity-50" :disabled="forms[application.id].processing" @click="submit(application, 'revoke')">
+                            {{ reviewLabel('revokeRole') }}
+                        </button>
                     </div>
                     <div v-else-if="application.review_notes" class="min-w-0 rounded-xl border border-border bg-bg p-4 text-sm">
                         <p class="font-semibold text-primary">{{ tAuto('Prüfnotiz') }}</p>

@@ -140,8 +140,13 @@ class MobilePlatformAdminApiTest extends TestCase
         $this->putJson("/api/v1/admin/trainer-applications/{$application->id}/approve", ['review_notes' => 'Checked'])
             ->assertOk()->assertJsonPath('data.application.status', 'approved');
         $this->assertTrue($applicant->fresh()->hasRole('coach'));
+        $this->putJson("/api/v1/admin/trainer-applications/{$application->id}/revoke", [])->assertUnprocessable();
+        $this->putJson("/api/v1/admin/trainer-applications/{$application->id}/revoke", ['review_notes' => 'Revoked'])
+            ->assertOk()->assertJsonPath('data.application.status', 'rejected');
+        $this->assertFalse($applicant->fresh()->hasRole('coach'));
         Sanctum::actingAs($applicant);
         $this->getJson('/api/v1/admin/trainer-applications')->assertForbidden();
+        $this->putJson("/api/v1/admin/trainer-applications/{$application->id}/revoke", ['review_notes' => 'Denied'])->assertForbidden();
     }
 
     public function test_native_analytics_keeps_privacy_suppression_and_permission_checks(): void

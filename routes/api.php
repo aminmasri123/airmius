@@ -1436,6 +1436,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('/admin/trainer-applications', [AccountRoleApplicationController::class, 'adminIndex'])->name('admin.trainer-applications');
             Route::put('/admin/trainer-applications/{application}/approve', [AccountRoleApplicationController::class, 'approve'])->name('admin.trainer-applications.approve');
             Route::put('/admin/trainer-applications/{application}/reject', [AccountRoleApplicationController::class, 'reject'])->name('admin.trainer-applications.reject');
+            Route::put('/admin/trainer-applications/{application}/revoke', [AccountRoleApplicationController::class, 'revoke'])->name('admin.trainer-applications.revoke');
             Route::get('/admin/sponsor-applications', [AccountRoleApplicationController::class, 'adminSponsorIndex'])->name('admin.sponsor-applications');
             Route::put('/admin/sponsor-applications/{application}/approve', [AccountRoleApplicationController::class, 'approve'])->name('admin.sponsor-applications.approve');
             Route::put('/admin/sponsor-applications/{application}/reject', [AccountRoleApplicationController::class, 'reject'])->name('admin.sponsor-applications.reject');

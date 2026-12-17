@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Trainerrolle über Admin-Traineranträge entziehen
+
+Plattformadministratoren (`system.manage`) können die Trainerrolle (`coach`) bei bereits freigegebenen Traineranträgen jetzt direkt unter `/admin/trainer-applications` sowie in der Flutter-App unter Admin-Traineranträge mit Begründung widerrufen. Der Antrag wechselt auf abgelehnt (`rejected`), `role_activated` wird zurückgesetzt, die Rolle `coach` wird entfernt (sofern kein weiterer freigegebener Trainerantrag besteht) und die betroffene Person erhält eine Benachrichtigung.
+
 ## 17.12.2026 · Teamtermine privat freigeben
 
 Der Familienkalender heißt in Web und App jetzt **Alle Termine verwalten**. Sportler können persönliche Termine standardmäßig privat anlegen und einzelne Termine gezielt für ihr Team freigeben. Berechtigte Trainer und Teamverantwortliche sehen diese Einträge nur lesend; normale Teammitglieder und andere Vereine nicht. Eine bestehende Freigabe lässt sich auch nach Verlust des Teamzugriffs beenden und der Termin wieder privat speichern. Saison- und Wettkampfplanung bleiben für Berechtigte erhalten, sind aber aus dem Sportler-Einstieg ausgeblendet. Die Datenauskunft exportiert eigene bzw. dem Konto zugeordnete Termine; bei Anonymisierung werden diese entfernt.

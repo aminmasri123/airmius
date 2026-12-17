@@ -27,31 +27,46 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
   final _search = TextEditingController();
   String _query = '';
 
-  ({String reviewed, String nameOrEmail, String reset, String total})
+  ({
+    String reviewed,
+    String nameOrEmail,
+    String reset,
+    String total,
+    String revokeRole,
+    String revoked,
+  })
   get _labels => switch (AirmiusScope.of(context).language) {
     AirmiusLanguage.de => (
       reviewed: 'Bearbeitet',
       nameOrEmail: 'Name oder E-Mail',
       reset: 'Filter zurücksetzen',
       total: 'Gesamt',
+      revokeRole: 'Trainerrolle entziehen',
+      revoked: 'Trainerrolle wurde entzogen.',
     ),
     AirmiusLanguage.en => (
       reviewed: 'Reviewed',
       nameOrEmail: 'Name or email',
       reset: 'Reset filters',
       total: 'Total',
+      revokeRole: 'Revoke trainer role',
+      revoked: 'Trainer role revoked.',
     ),
     AirmiusLanguage.fr => (
       reviewed: 'Traités',
       nameOrEmail: 'Nom ou e-mail',
       reset: 'Réinitialiser les filtres',
       total: 'Total',
+      revokeRole: 'Retirer le rôle d’entraîneur',
+      revoked: 'Rôle d’entraîneur retiré.',
     ),
     AirmiusLanguage.ar => (
       reviewed: 'تمت المراجعة',
       nameOrEmail: 'الاسم أو البريد الإلكتروني',
       reset: 'إعادة ضبط الفلاتر',
       total: 'الإجمالي',
+      revokeRole: 'سحب دور المدرب',
+      revoked: 'تم سحب دور المدرب.',
     ),
   };
 
@@ -104,7 +119,11 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
     });
   }
 
-  Future<void> _review(Map<String, dynamic> item, bool approve) async {
+  Future<void> _review(
+    Map<String, dynamic> item,
+    bool approve, {
+    bool revoke = false,
+  }) async {
     if (_busy) return;
     var text = '';
     final form = GlobalKey<FormState>();
@@ -112,7 +131,9 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          t(approve ? 'platformAdmin.approve' : 'platformAdmin.reject'),
+          revoke
+              ? _labels.revokeRole
+              : t(approve ? 'platformAdmin.approve' : 'platformAdmin.reject'),
         ),
         content: AirmiusForm(
           key: form,
@@ -170,6 +191,11 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
           approve: approve,
           notes: text,
         );
+      } else if (revoke) {
+        response = await _client.adminRevokeTrainer(
+          (item['id'] as num).toInt(),
+          notes: text,
+        );
       } else {
         response = await _client.adminReviewTrainer(
           (item['id'] as num).toInt(),
@@ -184,7 +210,7 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${payload?['message'] ?? t(approve ? 'adminNative.approved' : 'adminNative.rejected')}',
+            '${payload?['message'] ?? (revoke ? _labels.revoked : t(approve ? 'adminNative.approved' : 'adminNative.rejected'))}',
           ),
         ),
       );
@@ -410,6 +436,19 @@ class _ApplicationsState extends State<AdminTrainerApplicationsScreen> {
                               ListTile(
                                 title: Text(t('platformAdmin.reason')),
                                 subtitle: Text('${item['review_notes']}'),
+                              ),
+                            if (!widget.sponsor && item['status'] == 'approved')
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: OutlinedButton.icon(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _review(item, false, revoke: true),
+                                  icon: const Icon(Icons.person_remove_outlined),
+                                  label: Text(_labels.revokeRole),
+                                ),
                               ),
                             if (item['status'] == 'pending')
                               Padding(

@@ -11,6 +11,7 @@ use App\Services\SponsorOrganizationService;
 use App\Support\AdminListPages;
 use App\Support\AppNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -205,6 +206,48 @@ class AccountRoleApplicationController extends Controller
         return $this->response($request, ['message' => $application->type === UserRoleApplication::TYPE_SPONSOR ? 'Sponsor-Antrag wurde abgelehnt.' : 'Trainerantrag wurde abgelehnt.', 'application' => $this->applicationPayload($application)]);
     }
 
+    public function revoke(Request $request, UserRoleApplication $application)
+    {
+        abort_unless($request->user()->can('system.manage'), 403);
+        $this->ensureApplicationType($request, $application);
+        abort_unless($application->type === UserRoleApplication::TYPE_TRAINER, 404);
+        abort_if((int) $application->user_id === (int) $request->user()->id, 422, __('validation.approval_second_person'));
+
+        $data = $request->validate([
+            'review_notes' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $application = DB::transaction(function () use ($request, $application, $data) {
+            $locked = UserRoleApplication::query()->lockForUpdate()->findOrFail($application->id);
+            abort_unless($locked->status === UserRoleApplication::STATUS_APPROVED, 409, 'Nur freigegebene Traineranträge können widerrufen werden.');
+
+            $locked->loadMissing('user');
+            $locked->update([
+                'status' => UserRoleApplication::STATUS_REJECTED,
+                'role_activated' => false,
+                'review_notes' => $data['review_notes'],
+                'reviewed_at' => now(),
+                'reviewed_by' => $request->user()->id,
+            ]);
+
+            if (! $locked->user->roleApplications()
+                ->where('type', UserRoleApplication::TYPE_TRAINER)
+                ->where('status', UserRoleApplication::STATUS_APPROVED)
+                ->exists()) {
+                $locked->user->removeRole('coach');
+            }
+
+            return $locked->fresh('user');
+        });
+
+        $this->notifyApplicant($application, revoked: true);
+
+        return $this->response($request, [
+            'message' => 'Trainerrolle wurde entzogen.',
+            'application' => $this->applicationPayload($application),
+        ]);
+    }
+
     private function ensureApplicationType(Request $request, UserRoleApplication $application): void
     {
         $matches = match ($application->type) {
@@ -283,7 +326,7 @@ class AccountRoleApplicationController extends Controller
         ]);
     }
 
-    private function notifyApplicant(UserRoleApplication $application): void
+    private function notifyApplicant(UserRoleApplication $application, bool $revoked = false): void
     {
         $approved = $application->status === UserRoleApplication::STATUS_APPROVED;
         $isSponsor = $application->type === UserRoleApplication::TYPE_SPONSOR;
@@ -294,13 +337,18 @@ class AccountRoleApplicationController extends Controller
             ? ($approved ? 'airmius://sponsors' : 'airmius://sponsors/application')
             : ($approved ? 'airmius://training' : 'airmius://settings');
 
+        $title = $isSponsor
+            ? ($approved ? 'Sponsor-Antrag freigegeben' : 'Sponsor-Antrag abgelehnt')
+            : ($revoked ? 'Trainerrolle entzogen' : ($approved ? 'Trainerantrag freigegeben' : 'Trainerantrag abgelehnt'));
+        $body = $isSponsor
+            ? ($approved ? 'Dein Sponsor-Cockpit ist jetzt freigeschaltet.' : 'Dein Sponsor-Antrag wurde abgelehnt. Öffne den Antrag für weitere Hinweise.')
+            : ($revoked
+                ? 'Airmius hat deine Trainerrolle über deinen Trainerantrag entzogen. Öffne den Antrag für weitere Hinweise.'
+                : ($approved ? 'Airmius hat deinen Trainerantrag freigegeben.' : 'Airmius hat deinen Trainerantrag abgelehnt. Öffne den Antrag für weitere Hinweise.'));
+
         AppNotification::send($application->user, 'role.application_status_updated', [
-            'title' => $isSponsor
-                ? ($approved ? 'Sponsor-Antrag freigegeben' : 'Sponsor-Antrag abgelehnt')
-                : ($approved ? 'Trainerantrag freigegeben' : 'Trainerantrag abgelehnt'),
-            'body' => $isSponsor
-                ? ($approved ? 'Dein Sponsor-Cockpit ist jetzt freigeschaltet.' : 'Dein Sponsor-Antrag wurde abgelehnt. Öffne den Antrag für weitere Hinweise.')
-                : ($approved ? 'Airmius hat deinen Trainerantrag freigegeben.' : 'Airmius hat deinen Trainerantrag abgelehnt. Öffne den Antrag für weitere Hinweise.'),
+            'title' => $title,
+            'body' => $body,
             'url' => $applicationUrl,
             'action_url' => $applicationUrl,
             'mobile_url' => $mobileUrl,

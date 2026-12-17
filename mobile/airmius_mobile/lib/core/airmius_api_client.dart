@@ -5351,6 +5351,15 @@ class AirmiusApiClient {
     body: {'review_notes': notes},
   );
 
+  Future<AirmiusJson> adminRevokeTrainer(
+    int id, {
+    required String notes,
+  }) => _json(
+    'PUT',
+    '/api/v1/admin/trainer-applications/$id/revoke',
+    body: {'review_notes': notes},
+  );
+
   Future<AirmiusJson> adminSponsorApplications({
     int? applicationId,
     int page = 1,
