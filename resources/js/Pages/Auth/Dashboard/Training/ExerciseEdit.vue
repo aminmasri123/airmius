@@ -9,7 +9,7 @@ import ExerciseSportSelect from '@/Components/Training/ExerciseSportSelect.vue'
 import { exerciseCategories, exerciseSports, useSuitabilityCopy } from '@/support/exerciseSuitability'
 
 defineOptions({ layout: AppLayout })
-const props = defineProps({ exercise: { type: Object, default: null }, clubs: { type: Array, default: () => [] }, teams: { type: Array, default: () => [] }, sports: { type: Array, default: () => [] } })
+const props = defineProps({ exercise: { type: Object, default: null }, clubs: { type: Array, default: () => [] }, teams: { type: Array, default: () => [] }, sports: { type: Array, default: () => [] }, can_create_global: { type: Boolean, default: false } })
 const { t, locale } = useI18n()
 const ec = useExerciseCopy()
 const sc = useSuitabilityCopy()
@@ -77,7 +77,7 @@ const confirmDelete = () => {
             </div>
             <ExerciseSportSelect v-model="form.sport_types" :sports="sports" />
             <label class="block text-sm font-semibold text-primary">{{ sc('category') }}<select v-model="form.category" class="mt-2 w-full rounded-xl border-border bg-inputBg"><option value="">{{ sc('uncategorized') }}</option><option v-for="category in exerciseCategories" :key="category" :value="category">{{ sc(category) }}</option></select></label>
-            <label v-if="!source.id" class="block text-sm font-semibold text-primary">{{ t('Sichtbarkeit') }}<select v-model="form.scope" class="mt-2 w-full rounded-xl border-border bg-inputBg"><option value="personal">{{ ec('personal') }}</option><option v-for="club in clubs" :key="`club-${club.id}`" :value="`club:${club.id}`">{{ club.name }}</option><option v-for="team in teams" :key="`team-${team.id}`" :value="`team:${team.id}`">{{ team.name }}</option></select></label>
+            <label v-if="!source.id" class="block text-sm font-semibold text-primary">{{ t('Sichtbarkeit') }}<select v-model="form.scope" class="mt-2 w-full rounded-xl border-border bg-inputBg"><option value="personal">{{ ec('personal') }}</option><option v-if="can_create_global" value="global">{{ ec('global') }}</option><option v-for="club in clubs" :key="`club-${club.id}`" :value="`club:${club.id}`">{{ club.name }}</option><option v-for="team in teams" :key="`team-${team.id}`" :value="`team:${team.id}`">{{ team.name }}</option></select></label>
             <label class="block text-sm font-semibold text-primary">{{ t('Niveau') }}<select v-model="form.difficulty" class="mt-2 w-full rounded-xl border-border bg-inputBg"><option value="all">{{ t('Alle') }}</option><option value="beginner">{{ t('Einsteiger') }}</option><option value="intermediate">{{ t('Fortgeschritten') }}</option><option value="advanced">{{ t('Advanced') }}</option></select></label>
             <label class="block text-sm font-semibold text-primary">{{ t('Equipment') }}<textarea v-model="form.equipment" rows="3" class="mt-2 w-full rounded-xl border-border bg-inputBg" /></label>
             <label class="block text-sm font-semibold text-primary">{{ ec('muscles') }}<textarea v-model="form.muscle_groups" rows="3" class="mt-2 w-full rounded-xl border-border bg-inputBg" /></label>

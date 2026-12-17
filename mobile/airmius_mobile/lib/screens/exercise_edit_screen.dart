@@ -16,12 +16,14 @@ class ExerciseEditScreen extends StatefulWidget {
     this.clubs = const [],
     this.teams = const [],
     this.sports = const [],
+    this.canCreateGlobal = false,
     this.client,
   });
   final Map<String, dynamic>? exercise;
   final List<Map<String, dynamic>> clubs;
   final List<Map<String, dynamic>> teams;
   final List<Map<String, dynamic>> sports;
+  final bool canCreateGlobal;
   final AirmiusApiClient? client;
   @override
   State<ExerciseEditScreen> createState() => _ExerciseEditScreenState();
@@ -246,6 +248,11 @@ class _ExerciseEditScreenState extends State<ExerciseEditScreen> {
                       value: 'personal',
                       child: Text(t('exerciseLibrary.personal')),
                     ),
+                    if (widget.canCreateGlobal)
+                      DropdownMenuItem(
+                        value: 'global',
+                        child: Text(t('exerciseLibrary.global')),
+                      ),
                     ...widget.clubs.map(
                       (club) => DropdownMenuItem(
                         value: 'club:${club['id']}',

@@ -56,6 +56,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
     return _ExerciseLibraryData(
       exercises: _mapList(responses[0]['data']),
       sports: _mapList(responses[0]['sports']),
+      canCreateGlobal: responses[0]['can_create_global'] == true,
       clubs: _mapList(responses[1]['data'])
           .where(
             (club) =>
@@ -76,12 +77,17 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
   Future<void> _create(
     List<Map<String, dynamic>> clubs,
     List<Map<String, dynamic>> teams,
-    List<Map<String, dynamic>> sports,
-  ) async {
+    List<Map<String, dynamic>> sports, {
+    bool canCreateGlobal = false,
+  }) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            ExerciseEditScreen(clubs: clubs, teams: teams, sports: sports),
+        builder: (_) => ExerciseEditScreen(
+          clubs: clubs,
+          teams: teams,
+          sports: sports,
+          canCreateGlobal: canCreateGlobal,
+        ),
       ),
     );
     if (saved == true && mounted) _reload();
@@ -217,6 +223,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                     data?.clubs ?? const [],
                     data?.teams ?? const [],
                     data?.sports ?? const [],
+                    canCreateGlobal: data?.canCreateGlobal == true,
                   );
                 }
               },
@@ -492,11 +499,13 @@ class _ExerciseLibraryData {
     this.clubs = const [],
     this.teams = const [],
     this.sports = const [],
+    this.canCreateGlobal = false,
   });
   final List<Map<String, dynamic>> exercises;
   final List<Map<String, dynamic>> clubs;
   final List<Map<String, dynamic>> teams;
   final List<Map<String, dynamic>> sports;
+  final bool canCreateGlobal;
 }
 
 List<Map<String, dynamic>> _mapList(Object? value) => value is List

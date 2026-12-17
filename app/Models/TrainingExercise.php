@@ -14,6 +14,7 @@ class TrainingExercise extends Model
         'created_by',
         'club_id',
         'team_id',
+        'is_global',
         'name',
         'original_locale',
         'notes',
@@ -47,6 +48,7 @@ class TrainingExercise extends Model
             'muscle_groups' => 'array',
             'focus_areas' => 'array',
             'protected_media' => 'array',
+            'is_global' => 'boolean',
             'is_active' => 'boolean',
         ];
     }

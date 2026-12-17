@@ -13,6 +13,7 @@ use App\Services\Training\TrainingExerciseContentService;
 use App\Services\Training\TrainingExerciseSuitability;
 use App\Services\Training\TrainingResourceService;
 use App\Support\ClubPermissions;
+use App\Support\Roles;
 use App\Support\TeamRoles;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,8 @@ class TrainingExerciseController extends Controller
             ->where('is_active', true)
             ->where(function ($query) use ($user, $clubIds, $teamIds) {
                 $query
-                    ->where('created_by', $user->id)
+                    ->where('is_global', true)
+                    ->orWhere('created_by', $user->id)
                     ->orWhereIn('club_id', $clubIds)
                     ->orWhereIn('team_id', $teamIds);
             })
@@ -61,7 +63,8 @@ class TrainingExerciseController extends Controller
             ->get();
 
         return response()->json(['data' => $exercises->map(fn (TrainingExercise $exercise) => $this->payload($exercise, $user))->values(),
-            'sports' => app(TrainingExerciseSuitability::class)->sports()]);
+            'sports' => app(TrainingExerciseSuitability::class)->sports(),
+            'can_create_global' => $this->canManageGlobalExercises($user)]);
     }
 
     public function show(Request $request, TrainingExercise $trainingExercise)
@@ -77,6 +80,7 @@ class TrainingExerciseController extends Controller
 
         return [
             'sports' => app(TrainingExerciseSuitability::class)->sports(),
+            'can_create_global' => $this->canManageGlobalExercises($user),
             'clubs' => Club::query()->where(fn ($query) => $query->where('owner_id', $user->id)->orWhereHas('users', fn ($members) => $members->whereKey($user->id)))->get()->filter(fn ($club) => $this->canEditClub($club, $user))->map(fn ($club) => ['id' => $club->id, 'name' => $club->name])->values(),
             'teams' => Team::query()->with('club')->where(fn ($query) => $query->whereHas('users', fn ($members) => $members->whereKey($user->id))->orWhereHas('club', fn ($club) => $club->where('owner_id', $user->id)->orWhereHas('users', fn ($members) => $members->whereKey($user->id))))->get()->filter(fn ($team) => $this->canEditTeam($team, $user))->map(fn ($team) => ['id' => $team->id, 'name' => $team->name])->values(),
         ];
@@ -85,7 +89,7 @@ class TrainingExerciseController extends Controller
     public function store(Request $request)
     {
         $data = $this->validateExercise($request);
-        [$club, $team] = $this->resolveScope($request->user(), $data);
+        [$club, $team, $isGlobal] = $this->resolveScope($request->user(), $data);
 
         $exercise = TrainingExercise::query()->create([
             ...app(TrainingExerciseContentService::class)->payload($request, $data),
@@ -94,6 +98,7 @@ class TrainingExerciseController extends Controller
             'created_by' => $request->user()->id,
             'club_id' => $club?->id,
             'team_id' => $team?->id,
+            'is_global' => $isGlobal,
             'name' => $data['name'],
             ...app(TrainingExerciseSuitability::class)->payload($data),
             'target_age_group' => $data['target_age_group'] ?? null,
@@ -193,7 +198,7 @@ class TrainingExerciseController extends Controller
         app(TrainingExerciseContentService::class)->prepare($request);
 
         return $request->validate([
-            'scope' => ['required', Rule::in(['personal', 'club', 'team'])],
+            'scope' => ['required', Rule::in(['personal', 'club', 'team', 'global'])],
             'club_id' => ['nullable', 'integer', 'exists:clubs,id'],
             'team_id' => ['nullable', 'integer', 'exists:teams,id'],
             'name' => ['required', 'string', 'min:2', 'max:160'],
@@ -222,10 +227,17 @@ class TrainingExerciseController extends Controller
     private function resolveScope($user, array $data): array
     {
         $scope = $data['scope'];
+        if ($scope === 'global') {
+            abort_unless($this->canManageGlobalExercises($user), 403);
+            abort_if(isset($data['club_id']) || isset($data['team_id']), 422, 'Globale Übungen dürfen keinen Vereins- oder Teambezug haben.');
+
+            return [null, null, true];
+        }
+
         if ($scope === 'personal') {
             abort_if(isset($data['club_id']) || isset($data['team_id']), 422, 'Persönliche Übungen dürfen keinen Vereins- oder Teambezug haben.');
 
-            return [null, null];
+            return [null, null, false];
         }
 
         if ($scope === 'club') {
@@ -234,7 +246,7 @@ class TrainingExerciseController extends Controller
             abort_unless($this->canEditClub($club, $user), 403);
             $this->planFeatures->ensureAllows($club, 'exercise_library_custom');
 
-            return [$club, null];
+            return [$club, null, false];
         }
 
         abort_if(empty($data['team_id']), 422, 'Für Teamübungen ist ein Team erforderlich.');
@@ -243,7 +255,7 @@ class TrainingExerciseController extends Controller
         abort_unless($this->canEditTeam($team, $user), 403);
         $this->planFeatures->ensureAllows($team->club, 'exercise_library_custom');
 
-        return [$team->club, $team];
+        return [$team->club, $team, false];
     }
 
     public function explanationImage(Request $request, TrainingExercise $trainingExercise, string $imageId)
@@ -253,8 +265,18 @@ class TrainingExerciseController extends Controller
         return app(TrainingExerciseContentService::class)->imageResponse($trainingExercise, $imageId);
     }
 
+    private function canManageGlobalExercises(User $user): bool
+    {
+        return $user->hasAnyRole([...Roles::FULL_ACCESS, 'redaktor'])
+            || $user->can('system.manage');
+    }
+
     private function visibleTo(TrainingExercise $exercise, $user): bool
     {
+        if ($exercise->is_global) {
+            return true;
+        }
+
         if ((int) $exercise->created_by === (int) $user->id && ! $exercise->club_id && ! $exercise->team_id) {
             return true;
         }
@@ -270,6 +292,10 @@ class TrainingExerciseController extends Controller
 
     private function canEdit(TrainingExercise $exercise, User $user): bool
     {
+        if ($exercise->is_global) {
+            return $this->canManageGlobalExercises($user);
+        }
+
         if ((int) $exercise->created_by === (int) $user->id && ! $exercise->club_id && ! $exercise->team_id) {
             return true;
         }
@@ -285,6 +311,10 @@ class TrainingExerciseController extends Controller
 
     private function canDelete(TrainingExercise $exercise, User $user): bool
     {
+        if ($exercise->is_global) {
+            return $this->canManageGlobalExercises($user);
+        }
+
         if ((int) $exercise->created_by === (int) $user->id && ! $exercise->club_id && ! $exercise->team_id) {
             return true;
         }
@@ -385,7 +415,8 @@ class TrainingExerciseController extends Controller
             'focus_areas' => $exercise->focus_areas ?? [],
             'protected_media' => $this->mediaPayload($exercise),
             'difficulty' => $exercise->difficulty,
-            'scope' => $exercise->team_id ? 'team' : ($exercise->club_id ? 'club' : 'personal'),
+            'is_global' => (bool) $exercise->is_global,
+            'scope' => $exercise->is_global ? 'global' : ($exercise->team_id ? 'team' : ($exercise->club_id ? 'club' : 'personal')),
             'club' => $exercise->club ? ['id' => $exercise->club->id, 'name' => $exercise->club->name] : null,
             'team' => $exercise->team ? ['id' => $exercise->team->id, 'name' => $exercise->team->name] : null,
             'creator' => $exercise->creator ? ['id' => $exercise->creator->id, 'name' => $exercise->creator->name] : null,

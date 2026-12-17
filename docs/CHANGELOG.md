@@ -1,5 +1,11 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Globale Standard-Übungsbibliothek (Admin/Moderation) & Start-Übungen mit Bildern
+
+Die Übungsbibliothek unterstützt jetzt globale Standardübungen (`is_global`, `scope = global`):
+- **Berechtigungen:** Alle angemeldeten Nutzer sehen globale Übungen lesend in Web und Flutter und können sie in eigene Trainingspläne übernehmen. Nur Plattform-Administratoren (`super_admin`, `admin`, `system_admin`), Redaktion/Moderation (`redaktor`) und Nutzer mit `system.manage` dürfen globale Übungen anlegen, bearbeiten und löschen (`can_create_global`, `can_edit`, `can_delete`).
+- **Start-Katalog mit Erklärbildern (`GlobalTrainingExerciseSeeder`):** 6 idempotente, viersprachige (DE/EN/FR/AR) Standardübungen mit generierten Coaching-Erklärbildern unter `public/img/exercises/` für **Gym / Fitnessstudio** (Kniebeuge, Unterarmstütz), **Laufen** (Lauf-ABC Kniehebelauf, Intervalllauf 6 × 400 m) und **Fußball** (Hütchen-Slalom & enges Dribbling, Innenseitenpass & offene Mitnahme). `TrainingExerciseContentService` liefert statische Standard-Übungsbilder direkt aus `public/img/exercises/` aus und schützt sie vor Bereinigung.
+
 ## 17.12.2026 · Übung in der Web-Übungsbibliothek löschen
 
 In der Web-Übungsbibliothek (`/training/exercises`) sowie in der Bearbeitungsansicht (`/training/exercises/{id}/edit`) gibt es jetzt bei vorhandener Löschberechtigung (`can_delete`) einen **Löschen**-Button mit Bestätigungsdialog (`ConfirmationModal`, DE/EN/FR/AR). Im Backend wurde die Route `DELETE /training/exercises/{trainingExercise}` (`auth.training.exercises.destroy`) ergänzt, die an `Api\V1\TrainingExerciseController::destroy()` delegiert (`is_active = false`, bestehende Kopien in Trainingsplänen bleiben erhalten) und im Routeninventar unter `T15-08` erfasst ist.

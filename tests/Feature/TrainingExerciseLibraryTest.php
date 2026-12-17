@@ -442,6 +442,57 @@ class TrainingExerciseLibraryTest extends TestCase
         ]);
     }
 
+    public function test_global_exercises_are_visible_to_everyone_but_only_manageable_by_admins(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $athlete = User::factory()->create();
+
+        Sanctum::actingAs($athlete);
+        $this->postJson('/api/v1/training/exercises', [
+            'scope' => 'global',
+            'name' => 'Unbefugte globale Übung',
+            'difficulty' => 'all',
+        ])->assertForbidden();
+
+        Sanctum::actingAs($admin);
+        $created = $this->postJson('/api/v1/training/exercises', [
+            'scope' => 'global',
+            'name' => 'Globale Kniebeuge',
+            'sport_types' => ['Bodybuilding und Fitness', 'Gym'],
+            'difficulty' => 'intermediate',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.scope', 'global')
+            ->assertJsonPath('data.is_global', true)
+            ->assertJsonPath('data.can_edit', true)
+            ->assertJsonPath('data.can_delete', true);
+
+        $exerciseId = $created->json('data.id');
+
+        Sanctum::actingAs($athlete);
+        $this->getJson('/api/v1/training/exercises')
+            ->assertOk()
+            ->assertJsonPath('can_create_global', false)
+            ->assertJsonPath('data.0.id', $exerciseId)
+            ->assertJsonPath('data.0.scope', 'global')
+            ->assertJsonPath('data.0.can_edit', false)
+            ->assertJsonPath('data.0.can_delete', false);
+
+        $this->putJson("/api/v1/training/exercises/{$exerciseId}", [
+            'name' => 'Manipuliert',
+            'difficulty' => 'all',
+        ])->assertForbidden();
+
+        $this->deleteJson("/api/v1/training/exercises/{$exerciseId}")
+            ->assertForbidden();
+
+        $this->seed(\Database\Seeders\GlobalTrainingExerciseSeeder::class);
+        $this->seed(\Database\Seeders\GlobalTrainingExerciseSeeder::class);
+
+        $this->assertSame(7, TrainingExercise::query()->where('is_global', true)->count());
+    }
+
     private function teamExercise(User $owner, Team $team, string $name): TrainingExercise
     {
         return TrainingExercise::query()->create([

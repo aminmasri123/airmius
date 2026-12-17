@@ -51,7 +51,10 @@ const confirmDelete = () => {
         <article v-for="exercise in exercises" :key="exercise.id" class="space-y-4 rounded-2xl border border-border bg-card p-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
-                    <h2 class="text-lg font-semibold text-primary">{{ exercise.title }}</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-lg font-semibold text-primary">{{ exercise.title }}</h2>
+                        <span v-if="exercise.is_global || exercise.scope === 'global'" class="rounded-full border border-air-blue/40 bg-air-blue/10 px-2.5 py-0.5 text-xs font-semibold text-readable-accent">{{ ec('globalBadge') }}</span>
+                    </div>
                     <p class="text-sm text-secondary">{{ exerciseSports(exercise).join(', ') || sc('general') }}{{ exercise.category ? ` · ${sc(exercise.category)}` : '' }}{{ exercise.club ? ` · ${exercise.club.name}` : '' }}{{ exercise.team ? ` · ${exercise.team.name}` : '' }}</p>
                 </div>
                 <div v-if="exercise.can_edit || exercise.can_delete" class="flex flex-wrap gap-2">

@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 export const exerciseLanguages = { de: 'Deutsch', en: 'English', fr: 'Français', ar: 'العربية' }
 const messages = {
     de: {
-        library: 'Übungsbibliothek', personal: 'Persönlich', muscles: 'Muskelgruppen', empty: 'Noch keine Übungen vorhanden.', plan: 'Trainingsplan', addToPlan: 'Zum Trainingsplan hinzufügen',
+        library: 'Übungsbibliothek', personal: 'Persönlich', global: 'Global (für alle sichtbar)', globalBadge: 'Standard · für alle', muscles: 'Muskelgruppen', empty: 'Noch keine Übungen vorhanden.', plan: 'Trainingsplan', addToPlan: 'Zum Trainingsplan hinzufügen',
         create: 'Übung anlegen', edit: 'Übung bearbeiten', original: 'Originalsprache', language: 'Inhaltssprache',
         hint: 'Übersetzungen sind optional. Leere Felder verwenden den Originaltext.',
         title: 'Name der Übung', description: 'Beschreibung', instructions: 'Schritt-für-Schritt-Anleitung', notes: 'Wichtige Hinweise', todos: 'Aufgaben · eine pro Zeile',
@@ -15,7 +15,7 @@ const messages = {
         delete: 'Löschen', deleteTitle: 'Übung löschen?', deleteBody: 'Die Übung wird aus der Übungsbibliothek entfernt. Bereits in Trainingspläne übernommene Einheiten bleiben erhalten.', deleteConfirm: 'Übung löschen',
     },
     en: {
-        library: 'Exercise library', personal: 'Personal', muscles: 'Muscle groups', empty: 'No exercises yet.', plan: 'Training plan', addToPlan: 'Add to training plan',
+        library: 'Exercise library', personal: 'Personal', global: 'Global (visible to everyone)', globalBadge: 'Standard · everyone', muscles: 'Muscle groups', empty: 'No exercises yet.', plan: 'Training plan', addToPlan: 'Add to training plan',
         create: 'Create exercise', edit: 'Edit exercise', original: 'Original language', language: 'Content language',
         hint: 'Translations are optional. Empty fields use the original text.',
         title: 'Exercise name', description: 'Description', instructions: 'Step-by-step instructions', notes: 'Important notes', todos: 'Tasks · one per line',
@@ -27,7 +27,7 @@ const messages = {
         delete: 'Delete', deleteTitle: 'Delete exercise?', deleteBody: 'The exercise will be removed from the library. Sessions already copied into training plans remain unchanged.', deleteConfirm: 'Delete exercise',
     },
     fr: {
-        library: 'Bibliothèque d’exercices', personal: 'Personnel', muscles: 'Groupes musculaires', empty: 'Aucun exercice pour le moment.', plan: 'Plan d’entraînement', addToPlan: 'Ajouter au plan d’entraînement',
+        library: 'Bibliothèque d’exercices', personal: 'Personnel', global: 'Global (visible par tous)', globalBadge: 'Standard · tous', muscles: 'Groupes musculaires', empty: 'Aucun exercice pour le moment.', plan: 'Plan d’entraînement', addToPlan: 'Ajouter au plan d’entraînement',
         create: 'Créer un exercice', edit: 'Modifier l’exercice', original: 'Langue originale', language: 'Langue du contenu',
         hint: 'Les traductions sont facultatives. Les champs vides utilisent le texte original.',
         title: 'Nom de l’exercice', description: 'Description', instructions: 'Instructions étape par étape', notes: 'Consignes importantes', todos: 'Tâches · une par ligne',
@@ -39,7 +39,7 @@ const messages = {
         delete: 'Supprimer', deleteTitle: 'Supprimer l’exercice ?', deleteBody: 'L’exercice sera retiré de la bibliothèque. Les séances déjà copiées dans des plans d’entraînement restent intactes.', deleteConfirm: 'Supprimer l’exercice',
     },
     ar: {
-        library: 'مكتبة التمارين', personal: 'شخصي', muscles: 'المجموعات العضلية', empty: 'لا توجد تمارين بعد.', plan: 'خطة التدريب', addToPlan: 'إضافة إلى خطة التدريب',
+        library: 'مكتبة التمارين', personal: 'شخصي', global: 'عام (مرئي للجميع)', globalBadge: 'قياسي · للجميع', muscles: 'المجموعات العضلية', empty: 'لا توجد تمارين بعد.', plan: 'خطة التدريب', addToPlan: 'إضافة إلى خطة التدريب',
         create: 'إنشاء تمرين', edit: 'تعديل التمرين', original: 'اللغة الأصلية', language: 'لغة المحتوى',
         hint: 'الترجمات اختيارية. تستخدم الحقول الفارغة النص الأصلي.',
         title: 'اسم التمرين', description: 'الوصف', instructions: 'التعليمات خطوة بخطوة', notes: 'ملاحظات مهمة', todos: 'المهام · مهمة في كل سطر',

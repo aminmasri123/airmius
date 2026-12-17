@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Globale Standard-Übungsbibliothek & Start-Übungen mit Bildern
+
+- Geändert / neu: `database/migrations/2026_12_17_000001_add_is_global_to_training_exercises.php`, `app/Models/TrainingExercise.php`, `app/Http/Controllers/Api/V1/TrainingExerciseController.php`, `app/Services/Training/TrainingExerciseContentService.php`, `database/seeders/GlobalTrainingExerciseSeeder.php`, `database/seeders/DatabaseSeeder.php`, `public/img/exercises/global-*.jpg` (14 Erklärbilder: Ausführung, Bewegungsablauf/Muskel-Fokus & Falsch-vs.-Richtig), `resources/js/support/exerciseContent.js`, `resources/js/Pages/Auth/Dashboard/Training/ExerciseEdit.vue`, `resources/js/Pages/Auth/Dashboard/Training/ExerciseLibrary.vue`, `mobile/airmius_mobile/lib/core/airmius_l10n.dart`, `mobile/airmius_mobile/lib/screens/exercise_library_screen.dart`, `mobile/airmius_mobile/lib/screens/exercise_edit_screen.dart`, `tests/Feature/TrainingExerciseLibraryTest.php`, `tests/Frontend/trainingPlanBuilder.test.mjs`.
+- `php -l` für alle 7 geänderten/neuen PHP-Dateien: **bestanden**.
+- `node --test tests/Frontend/trainingPlanBuilder.test.mjs tests/Deployment/buildManifest.test.mjs`: **8/8 bestanden** (inkl. Prüfung von `can_create_global`, `globalBadge` und allen 14 Bilddateien unter `public/img/exercises/`).
+- `npm.cmd run build`: **bestanden** (1.262 Module, `✓ built in 16.84s`).
+- `php scripts/deploy/verify-build.php public/build/manifest.json` und `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `vendor/bin/phpunit` (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum), `flutter analyze` (Flutter-CLI lokal nicht installiert), Datenbank-Migration/Seeder-Lauf (erfordert Umgebung mit `vendor/` und freigegebener Ziel-DB). Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · Übung in der Web-Übungsbibliothek löschen
 
 - Geändert: `routes/auth.php`, `app/Http/Controllers/TrainingExercisePageController.php`, `tests/Fixtures/route_cases.csv`, `resources/js/support/exerciseContent.js`, `resources/js/Pages/Auth/Dashboard/Training/ExerciseLibrary.vue`, `resources/js/Pages/Auth/Dashboard/Training/ExerciseEdit.vue`, `tests/Feature/TrainingExerciseLibraryTest.php`, `tests/Frontend/trainingPlanBuilder.test.mjs`.

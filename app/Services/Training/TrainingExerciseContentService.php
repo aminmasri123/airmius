@@ -32,7 +32,10 @@ class TrainingExerciseContentService
 
     public function releaseUnusedImages(array $images): void
     {
-        $candidates = collect($images)->pluck('path')->filter()->unique();
+        $candidates = collect($images)
+            ->pluck('path')
+            ->filter(fn ($path) => is_string($path) && $path !== '' && ! str_starts_with($path, 'img/exercises/'))
+            ->unique();
         if ($candidates->isEmpty()) {
             return;
         }
@@ -120,6 +123,17 @@ class TrainingExerciseContentService
     {
         $path = $imageId === 'cover' ? $item->image_path
             : collect($item->explanation_images ?? [])->firstWhere('id', $imageId)['path'] ?? null;
+
+        if (is_string($path) && preg_match('#^img/exercises/[a-zA-Z0-9._-]+\.(?:jpe?g|png|webp)$#i', $path)) {
+            $fullPath = public_path($path);
+            abort_unless(is_file($fullPath), 404);
+
+            return response()->file($fullPath, [
+                'Cache-Control' => 'public, max-age=86400',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
         abort_unless(is_string($path) && preg_match('#^training-plans/(?:explanations/)?[a-zA-Z0-9._-]+\.(?:jpe?g|png|webp)$#i', $path), 404);
         abort_unless(Storage::disk('public')->exists($path), 404);
 

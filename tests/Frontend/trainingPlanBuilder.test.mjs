@@ -70,4 +70,27 @@ test('web exercise library and editor expose permission-gated delete confirmatio
 
     assert.equal((exerciseCopySource.match(/deleteTitle:/g) || []).length, 4)
     assert.equal((exerciseCopySource.match(/deleteBody:/g) || []).length, 4)
+    assert.equal((exerciseCopySource.match(/globalBadge:/g) || []).length, 4)
+    assert.match(librarySource, /globalBadge/)
+    assert.match(exerciseEditSource, /can_create_global/)
+    assert.match(exerciseEditSource, /value="global"/)
+
+    for (const file of [
+        'public/img/exercises/global-gym-squat.jpg',
+        'public/img/exercises/global-gym-squat-muscles.jpg',
+        'public/img/exercises/global-gym-squat-form.jpg',
+        'public/img/exercises/global-gym-plank.jpg',
+        'public/img/exercises/global-gym-plank-muscles.jpg',
+        'public/img/exercises/global-gym-plank-form.jpg',
+        'public/img/exercises/global-running-skippings.jpg',
+        'public/img/exercises/global-running-skippings-muscles.jpg',
+        'public/img/exercises/global-running-skippings-form.jpg',
+        'public/img/exercises/global-running-intervals.jpg',
+        'public/img/exercises/global-running-intervals-muscles.jpg',
+        'public/img/exercises/global-football-dribbling.jpg',
+        'public/img/exercises/global-football-dribbling-muscles.jpg',
+        'public/img/exercises/global-football-passing.jpg',
+    ]) {
+        assert.equal(fs.existsSync(file), true, `Missing global exercise image: ${file}`)
+    }
 })

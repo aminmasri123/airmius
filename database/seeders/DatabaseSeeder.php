@@ -31,6 +31,7 @@ class DatabaseSeeder extends Seeder
               GamificationBadgeSeeder::class,
               RolesPermissionsSeeder::class,
               ClubsTeamsUsersSeeder::class,
+              GlobalTrainingExerciseSeeder::class,
               FeedChatSeeder::class,
               MarketplaceDemoSeeder::class,
         ]);
