@@ -294,7 +294,7 @@ Freie Einheiten werden privat gespeichert. Die Flutter-Startaktion eines Plans b
 
 ## 13.12.2026 – Trainer-Cockpit T15-02
 
-Das Trainer-Cockpit unter /trainer-cockpit und in Flutter bietet Team-, Teamsport- und Personenfilter, Datumswahl für Montag bis Sonntag und eine Auswertung für 7, 30 oder 365 Tage mit Vorzeitraum. Balken zeigen Minuten je Woche mit Aktivität. Persönliche Historie bis 30 Einheiten. Die separate Planauswertung behält eigene Filter.
+Das Trainer-Cockpit unter /trainer-cockpit und in Flutter bietet Team-, Teamsport- und Personenfilter, Datumswahl für Montag bis Sonntag und eine Auswertung für 7, 30 oder 365 Tage mit Vorzeitraum. Balken zeigen Minuten je Woche mit Aktivität. Datumstexte in Web und App erscheinen numerisch als `dd.MM.yyyy`; Zeitstempel behalten zusätzlich ihre Uhrzeit. Das native Web-Datumsfeld bleibt browser- und betriebssystemgesteuert. Persönliche Historie bis 30 Einheiten. Die separate Planauswertung behält eigene Filter.
 
 ### Tutor-Studio im Web (13.12.2026)
 

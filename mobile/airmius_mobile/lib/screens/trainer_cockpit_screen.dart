@@ -253,7 +253,11 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
             children: [
               TextButton.icon(
                 icon: const Icon(Icons.date_range),
-                label: Text(_filters['week'] ?? labels[3]),
+                label: Text(
+                  _filters['week'] == null
+                      ? labels[3]
+                      : _coachDate(_filters['week']),
+                ),
                 onPressed: () async {
                   final d = await showDatePicker(
                     context: context,
@@ -283,7 +287,9 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
                 for (final log in sessions)
                   ListTile(
                     title: Text(_coachText(log['title'])),
-                    subtitle: Text("${log['date']} · ${log['minutes']} min"),
+                    subtitle: Text(
+                      "${_coachDate(log['date'])} · ${log['minutes']} min",
+                    ),
                   ),
               ],
             ),
@@ -296,7 +302,7 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
                   for (final row in history)
                     Row(
                       children: [
-                        Text('${row['date']}  '),
+                        Text('${_coachDate(row['date'])}  '),
                         Expanded(
                           child: LinearProgressIndicator(
                             value: _coachInt(row['minutes']) / peak,
@@ -518,9 +524,9 @@ class _TrainerCockpitScreenState extends State<TrainerCockpitScreen> {
           ],
         ),
         if (period['from'] != null) ...[
-          Text('${period['from']} – ${period['to']}'),
+          Text('${_coachDate(period['from'])} – ${_coachDate(period['to'])}'),
           Text(
-            '${copy('comparison')}: ${period['previous_from']} – ${period['previous_to']}',
+            '${copy('comparison')}: ${_coachDate(period['previous_from'])} – ${_coachDate(period['previous_to'])}',
           ),
         ],
         if (_coachInt(current['session_count']) == 0)
@@ -1236,7 +1242,7 @@ class _FeedbackCard extends StatelessWidget {
                       ].where((value) => value.isNotEmpty).join(' · '),
                     ),
                     const SizedBox(height: 7),
-                    Text(_coachDate(context, log['performed_at'])),
+                    Text(_coachDate(log['performed_at'])),
                   ],
                 ),
               ),
@@ -1302,10 +1308,7 @@ class _ScheduleCard extends StatelessWidget {
                   spacing: 7,
                   runSpacing: 7,
                   children: [
-                    StatusPill(
-                      _coachDate(context, item['scheduled_at']),
-                      color: color,
-                    ),
+                    StatusPill(_coachDate(item['scheduled_at']), color: color),
                     if (_coachInt(item['duration_minutes']) > 0)
                       StatusPill(
                         '${_coachInt(item['duration_minutes'])} ${t('coach.minutesShort')}',
@@ -1571,10 +1574,13 @@ String _coachNumber(Object? value) {
 String _coachInitial(String value) =>
     value.trim().isEmpty ? '?' : value.trim().substring(0, 1).toUpperCase();
 
-String _coachDate(BuildContext context, Object? value) {
+String _coachDate(Object? value) {
   final raw = _coachText(value);
-  final date = DateTime.tryParse(raw)?.toLocal();
+  final dateOnly = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw);
+  final parsed = DateTime.tryParse(raw);
+  final date = dateOnly ? parsed : parsed?.toLocal();
   if (date == null) return '–';
-  final locale = Localizations.localeOf(context).toLanguageTag();
-  return DateFormat.yMMMd(locale).add_Hm().format(date);
+  final formatter = DateFormat('dd.MM.yyyy', 'en_US');
+  if (dateOnly) return formatter.format(date);
+  return '${formatter.format(date)} ${DateFormat('HH:mm', 'en_US').format(date)}';
 }

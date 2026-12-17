@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Datumsformat im Trainer-Cockpit
+
+Datumswerte im Web- und Flutter-Trainer-Cockpit verwenden jetzt `dd.MM.yyyy`. Zeitstempel zeigen weiterhin zusätzlich die Uhrzeit. Das native Datums-Eingabefeld im Web bleibt browser- und betriebssystemgesteuert.
+
 ## 17.12.2026 · Traineranträge in der Web-Sidebar
 
 Plattformadministratoren finden unter „Verwaltung“ jetzt zusätzlich den Eintrag „Traineranträge“. Der Eintrag erscheint nur mit dem Recht `system.manage` und führt zur Prüfwarteschlange.

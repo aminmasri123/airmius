@@ -1,5 +1,9 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 17.12.2026 · Datumsformat im Trainer-Cockpit
+
+**Bestätigter Darstellungsfehler, lokal korrigiert:** Das Web-Cockpit verwendete lokalisierte ausgeschriebene Monatsnamen, während Flutter einzelne Perioden-, Sitzungs- und Verlaufstermine ungefiltert als ISO-Datum anzeigte. Beide Oberflächen formatieren angezeigte Daten jetzt numerisch als `dd.MM.yyyy`; Uhrzeiten bleiben bei Zeitstempeln erhalten. Ausnahme: Das native Web-`input[type=date]` wird vom Browser und Betriebssystem formatiert und kann daher abhängig von deren Spracheinstellungen abweichen.
+
 ## 17.12.2026 · Fehlender Traineranträge-Eintrag in der Web-Sidebar
 
 **Bestätigter Fehler, lokal korrigiert:** Die Verwaltungsroute `/admin/trainer-applications` und die App-Navigation waren vorhanden, der Eintrag fehlte jedoch in der Web-Sidebar. Die Desktop-Navigation zeigt ihn jetzt für Konten mit `system.manage` neben Vereinsprüfung und Sponsor-Anträgen.

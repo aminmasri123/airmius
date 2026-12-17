@@ -1,6 +1,7 @@
 <script setup>
 import PlanEvaluationPanel from '@/Components/Training/PlanEvaluationPanel.vue'
 import evaluationCopy from '@/lang/planEvaluation.json'
+import { formatCockpitDate, formatCockpitDateTime } from './dateFormatting.mjs'
 import { computed, nextTick, ref } from 'vue'
 import { openFeedback } from './openFeedback.mjs'
 import { Head, Link, router, usePage, useForm } from '@inertiajs/vue3'
@@ -29,10 +30,6 @@ const { t } = useI18n()
 const activeTab = ref('overview')
 
 const locale = computed(() => page.props.locale || 'de')
-const dateTimeFormat = computed(() => new Intl.DateTimeFormat(locale.value, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-}))
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
 
 const tabs = computed(() => [
@@ -83,7 +80,8 @@ const focusItems = computed(() => [
 ])
 
 const formatNumber = (value) => numberFormat.value.format(Number(value || 0))
-const formatDateTime = (value) => value ? dateTimeFormat.value.format(new Date(value)) : t('trainerCockpit.notScheduled')
+const formatDate = (value) => formatCockpitDate(value)
+const formatDateTime = (value) => formatCockpitDateTime(value, locale.value) || t('trainerCockpit.notScheduled')
 const formatDistance = (meters) => {
     const value = Number(meters || 0)
 
@@ -171,16 +169,16 @@ const switchTab = (tab) => {
                 <Link class="rounded-xl bg-buttonPrimary px-4 py-2 font-bold text-buttonTextPrimary" :href="route('auth.training.plans.create')">{{ labels[8] }}</Link>
             </div>
             <div aria-live="polite">
-                <strong>{{ coachPeriod.from }} – {{ coachPeriod.to }} · {{ t('trainerCockpit.sessionsShort') }} {{ coachPeriod.current.session_count }} · {{ coachPeriod.current.duration_minutes }} {{ t('Minuten') }}</strong>
-                <p class="text-sm text-secondary">{{ labels[10] }} · {{ coachPeriod.previous_from }} – {{ coachPeriod.previous_to }} · {{ t('trainerCockpit.sessionsShort') }} {{ coachPeriod.previous.session_count }} · {{ coachPeriod.previous.duration_minutes }} {{ t('Minuten') }}</p>
+                <strong>{{ formatDate(coachPeriod.from) }} – {{ formatDate(coachPeriod.to) }} · {{ t('trainerCockpit.sessionsShort') }} {{ coachPeriod.current.session_count }} · {{ coachPeriod.current.duration_minutes }} {{ t('Minuten') }}</strong>
+                <p class="text-sm text-secondary">{{ labels[10] }} · {{ formatDate(coachPeriod.previous_from) }} – {{ formatDate(coachPeriod.previous_to) }} · {{ t('trainerCockpit.sessionsShort') }} {{ coachPeriod.previous.session_count }} · {{ coachPeriod.previous.duration_minutes }} {{ t('Minuten') }}</p>
             </div>
             <details v-if="coachPeriod.sessions.length">
                 <summary class="cursor-pointer font-semibold">{{ t('trainerCockpit.athlete') }} · {{ coachPeriod.sessions.length }}</summary>
-                <Link v-for="log in coachPeriod.sessions" :key="log.id" class="block border-b border-border py-3" :href="route('auth.training.logs.show', log.id)">{{ log.date }} · {{ log.title }} · {{ log.minutes }} {{ t('Minuten') }}</Link>
+                <Link v-for="log in coachPeriod.sessions" :key="log.id" class="block border-b border-border py-3" :href="route('auth.training.logs.show', log.id)">{{ formatDate(log.date) }} · {{ log.title }} · {{ log.minutes }} {{ t('Minuten') }}</Link>
             </details>
             <div class="max-h-44 space-y-2 overflow-auto">
                 <div v-for="row in coachPeriod.history" :key="row.date" class="flex items-center gap-3 text-xs tabular-nums">
-                    {{ row.date }} <div class="h-2 flex-1 rounded-full bg-muted"><div class="h-full rounded-full bg-air-blue" :style="{width: row.minutes/peak*100+'%'}"></div></div>{{ row.minutes }} min
+                    {{ formatDate(row.date) }} <div class="h-2 flex-1 rounded-full bg-muted"><div class="h-full rounded-full bg-air-blue" :style="{width: row.minutes/peak*100+'%'}"></div></div>{{ row.minutes }} min
                 </div>
             </div>
         </section>

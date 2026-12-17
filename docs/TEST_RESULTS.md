@@ -1,5 +1,14 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Datumsformat im Trainer-Cockpit
+
+- Datumswerte und Zeitstempel im Web- und Flutter-Cockpit auf numerisches `dd.MM.yyyy` vereinheitlicht. Ein Regressionstest prüft Web-Formatierung und date-only Werte; ein Flutter-Widgettest prüft Perioden, Sitzungs-/Verlaufsdaten und Eventzeit.
+- `node --test tests/Frontend/trainerCockpitDates.test.mjs`: **2/2 bestanden**.
+- VS-Code-Testlauf für `mobile/airmius_mobile/test/trainer_cockpit_recovery_test.dart`: **2/2 bestanden**. Problemdiagnose für die geänderten Vue-, JavaScript- und Dart-Dateien: **keine Fehler**.
+- `npm.cmd run build`: erfolgreich (`✓ built in 16.08s`). Nicht blockierende Warnungen: Browserslist-Daten veraltet; Login-Bildpfad konnte während des Builds nicht aufgelöst werden.
+- `git diff --check`: bestanden. Keine produktiven Datenbank- oder Providerzugriffe.
+- Kein verbundener Browser-/Viewport- oder physischer Geräteabnahmelauf. Das native Web-`input[type=date]` bleibt durch Browser und Betriebssystem formatiert; alle übrigen sichtbaren Datumswerte sind explizit formatiert.
+
 ## 17.12.2026 · Web-Sidebar für Traineranträge
 
 - Geändert: Die Desktop-Sidebar enthält für Berechtigungen mit `system.manage` den Eintrag „Traineranträge“ mit Ziel `/admin/trainer-applications`.
