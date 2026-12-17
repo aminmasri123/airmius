@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Benachrichtigungen bei Recruiting-Statuswechseln
+
+Verknüpfte Bewerberkonten erhalten jetzt bei jedem tatsächlichen Statuswechsel einen lokalisierten Hinweis in Web und App. Angebote und Zusagen behalten ihre bisherigen spezifischen Benachrichtigungen; interne Notizen werden nicht offengelegt.
+
 ## 16.12.2026 · Gemeinsame Demo-Produktquelle
 
 Der Marktplatz-Demo-Seeder und der sichere CLI-Befehl zum Ausblenden geprüfter Testdaten nutzen jetzt dieselbe zentrale Produktquelle. Der CI-Regressionstest prüft gezielt ein unverändertes Fußballprodukt.

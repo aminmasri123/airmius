@@ -1,5 +1,9 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 17.12.2026 · Recruiting-Statusbenachrichtigungen
+
+**Bestätigter Fehler, Korrektur implementiert:** Vorher wurden verknüpfte Bewerberkonten nur bei den Statuswechseln „Angebot“ und „Eingestellt“ benachrichtigt, nicht bei Prüfung, Kontakt, Vorstellungsgespräch oder Ablehnung. Jetzt erzeugt jeder tatsächliche Statuswechsel eine lokalisierte Web-/App-Benachrichtigung; gezielte Laufzeittests sind lokal wegen fehlender Composer-Abhängigkeiten nicht ausgeführt. Bewerbungen ohne verknüpftes Benutzerkonto können keine kontobasierte Web-/App-Benachrichtigung empfangen; E-Mail-Versand ist nicht Teil dieser Änderung.
+
 ## 16.12.2026 · Fehlender Seeder-Produktkatalog-Helper
 
 **Bestätigt und durch CI behoben:** `MarketplaceDemoSeeder::products()` fehlte, obwohl `PublicTestDataTest` und `HidePublicTestData` darauf zugreifen. Der Test und die Laravel-Suite bestehen jetzt in CI-Lauf 49930421340.

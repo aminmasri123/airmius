@@ -164,6 +164,48 @@ class RecruitingOpportunityContextTest extends TestCase
         $this->assertDatabaseCount('club_membership_requests', 0);
     }
 
+    public function test_status_changes_notify_candidates_for_web_and_app_updates_without_internal_notes(): void
+    {
+        $owner = $this->manager();
+        $candidate = User::factory()->create(['language' => 'de']);
+        $club = Club::factory()->create(['owner_id' => $owner->id, 'name' => 'Club Horizon']);
+        $job = $this->job($club, $this->sport(), 'intermediate');
+        $interest = $this->interest($job, $candidate);
+
+        $this->actingAs($owner)->put("/recruiting-pipeline/applications/{$interest->id}", [
+            'status' => 'reviewing',
+            'internal_note' => 'Nur intern sichtbar',
+        ])->assertRedirect();
+
+        $webNotification = AppNotification::query()
+            ->where('user_id', $candidate->id)
+            ->where('type', 'recruiting.reviewing')
+            ->firstOrFail();
+        $this->assertSame('Status deiner Bewerbung aktualisiert', $webNotification->data['title']);
+        $this->assertSame(
+            'Club Horizon hat den Status deiner Bewerbung für „Athletik-Coach“ auf „In Prüfung“ geändert.',
+            $webNotification->data['body'],
+        );
+        $this->assertSame(route('auth.jobs.index'), $webNotification->data['url']);
+        $this->assertSame('airmius://notifications', $webNotification->data['mobile_url']);
+        $this->assertStringNotContainsString('Nur intern sichtbar', json_encode($webNotification->data, JSON_THROW_ON_ERROR));
+
+        Sanctum::actingAs($owner);
+        $this->putJson("/api/v1/recruiting-pipeline/applications/{$interest->id}", [
+            'status' => 'contacted',
+        ])->assertOk();
+        $this->putJson("/api/v1/recruiting-pipeline/applications/{$interest->id}", [
+            'status' => 'contacted',
+            'internal_note' => 'Nur intern sichtbar',
+        ])->assertOk();
+
+        $this->assertSame(1, AppNotification::query()
+            ->where('user_id', $candidate->id)
+            ->where('type', 'recruiting.contacted')
+            ->count());
+        $this->assertSame(2, AppNotification::query()->where('user_id', $candidate->id)->count());
+    }
+
     public function test_recruiting_chat_requires_opt_in_is_scoped_and_reuses_the_existing_chat_domain(): void
     {
         $owner = $this->manager();

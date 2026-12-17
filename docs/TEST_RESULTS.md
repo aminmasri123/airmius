@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Recruiting-Statusbenachrichtigungen
+
+- Codepfad geprüft: Web- und API-Statusänderungen verwenden denselben `RecruitingPipelineService`; dort wurden bislang nur „offered“ und „hired“ versendet. Die Aktualisierung sendet für jeden tatsächlichen Statuswechsel eine lokalisierte Kontobenachrichtigung; die bestehenden Spezialtexte für Angebot und Einstellung bleiben erhalten.
+- Regressionstest ergänzt: Web- und API-Änderungen werden abgedeckt, Statuslabels und Web-/App-Ziele geprüft, interne Notizen ausgeschlossen und unveränderte Statuswiederholung auf doppelte Benachrichtigung geprüft.
+- `php -l` für Service, Test und vier Sprachdateien sowie `git diff --check`: bestanden. `php artisan test --filter=RecruitingOpportunityContextTest` lokal blockiert, da `vendor/autoload.php` fehlt; Flutter ist lokal nicht installiert. Kein Deployment oder Zugriff auf Produktivdaten.
+
 ## 17.12.2026 · Web-CI-Nachprüfung
 
 - GitHub Actions [MVP-CI-Lauf 49930421340, Versuch 2](https://github.com/aminmasri123/airmius/actions/runs/49930421340/job/153906843393): Laravel-Suite und Inertia/Vite-Build bestanden; der Browserjob startete 1.206 Playwright-Tests mit einem Worker und wurde nach dem 20-Minuten-Joblimit abgebrochen. Es gibt keinen abgeschlossenen E2E-Testbericht.
