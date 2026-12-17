@@ -164,14 +164,13 @@ jobs:
           php artisan test --filter 'RouteCaseInventoryTest|LocalizationIntegrityTest|CriticalJourneyContractTest|ReleasePreflightTest'
 
   backend-tests:
-    needs: build-assets
     if: vars.HOSTINGER_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: true
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -185,17 +184,12 @@ jobs:
           path: ~/.composer/cache/files
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
           restore-keys: ${{ runner.os }}-composer-
-      - name: Download built web assets
-        uses: actions/download-artifact@v4
-        with:
-          name: web-build-${{ github.sha }}
-          path: public/build
       - name: Install backend dependencies
         run: |
           composer install --prefer-dist --no-interaction --no-progress
           cp .env.example .env
           php artisan key:generate
-      - name: Test backend shard ${{ matrix.shard }}/4 against the complete build
+      - name: Test backend shard ${{ matrix.shard }}/6
         env:
           DB_CONNECTION: sqlite
           DB_DATABASE: database/database.sqlite
@@ -206,7 +200,7 @@ jobs:
           BROADCAST_CONNECTION: log
         run: |
           touch database/database.sqlite
-          php scripts/ci/build-phpunit-shard-config.php ${{ matrix.shard }} 4 phpunit.shard.xml
+          php scripts/ci/build-phpunit-shard-config.php ${{ matrix.shard }} 6 phpunit.shard.xml
           vendor/bin/phpunit -c phpunit.shard.xml --log-junit backend-results-shard-${{ matrix.shard }}.xml
       - uses: actions/upload-artifact@v4
         if: always()

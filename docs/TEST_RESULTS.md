@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · Externe Mitglieder ohne Verknüpfung im Web entfernen (`ClubMemberships/Index.vue`)
+
+- Geändert: `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue` (`removeExternalMember`, Entfernen-Button im Bereich „Externe Mitglieder ohne Verknüpfung“, angebunden an `DELETE /api/v1/clubs/{club}/external-members/{externalMember}` mit `selectedClub.can_remove_members`, Bestätigungs- und Begründungsdialog).
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 24.73s`).
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/ClubMemberRemovalTest.php` (`Call to undefined function Illuminate\Support\mb_split()` – der lokalen PHP-Installation fehlt `mbstring`), manuelle Browserprüfung. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · Datenbank-Übungsbibliothek im Plan- & Einheiten-Builder
 
 - Geändert: `app/Http/Controllers/Api/V1/TrainingExerciseController.php` (`visibleForBuilder`), `app/Http/Controllers/TrainingController.php` (`libraryExercises` für `Index`, `PlanCreate`, `PlanItemEdit`), `resources/js/composables/useTrainingWorkspace.js` (`mergedExerciseLibrary`), `resources/js/Pages/Auth/Dashboard/Training/PlanCreate.vue`, `resources/js/Pages/Auth/Dashboard/Training/Index.vue`, `resources/js/Pages/Auth/Dashboard/Training/PlanItemEdit.vue`, `resources/js/Components/Training/PlannedExerciseBuilder.vue`, `tests/Frontend/trainingPlanBuilder.test.mjs`.

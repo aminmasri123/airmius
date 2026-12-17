@@ -2628,6 +2628,55 @@ const saveExternalMember = async () => {
         externalMemberForm.processing = false
     }
 }
+
+const removingExternalMemberId = ref(null)
+
+const removeExternalMember = async (member) => {
+    if (!selectedClub.value || removingExternalMemberId.value === member.id) return
+
+    const label = member.name || member.email
+    const confirmed = await confirmDialog({
+        title: tx('club_memberships.workspace.remove_external_title', 'Externes Mitglied entfernen'),
+        message: tx('club_memberships.workspace.remove_external_confirm', 'Möchtest du {name} wirklich aus dem Verein entfernen? Da kein Airmius-Konto verknüpft ist, erfolgt die Entfernung sofort.', { name: label }),
+        confirmLabel: tx('club_memberships.workspace.remove', 'Entfernen'),
+        danger: true,
+    })
+
+    if (!confirmed) return
+
+    const reason = await promptDialog({
+        title: tx('club_memberships.workspace.removal_reason_title', 'Grund für die Entfernung'),
+        message: tx('club_memberships.workspace.removal_reason_external_message', 'Bitte gib an, warum dieses externe Mitglied aus dem Verein entfernt wird. Die Begründung wird im Vereinsprotokoll gespeichert.'),
+        inputLabel: tx('club_memberships.workspace.removal_reason_label', 'Begründung'),
+        placeholder: tx('club_memberships.workspace.removal_reason_placeholder', 'Begründung eingeben'),
+        multiline: true,
+        required: true,
+        minLength: 3,
+        minLengthMessage: tx('club_memberships.workspace.removal_reason_min', 'Mindestens 3 Zeichen.'),
+        confirmLabel: tx('club_memberships.workspace.remove', 'Entfernen'),
+        danger: true,
+    })
+
+    if (!reason?.trim()) return
+
+    removingExternalMemberId.value = member.id
+    try {
+        const response = await window.axios.delete(
+            route('api.v1.clubs.external-members.destroy', [selectedClub.value.id, member.id]),
+            {
+                data: { reason: reason.trim() },
+                headers: { Accept: 'application/json' },
+            },
+        )
+        applyMembershipManagement(response.data?.data)
+        selection.value = selection.value.filter((item) => item !== `e${member.id}`)
+        if (invoiceMemberId.value === `external-${member.id}`) {
+            invoiceMemberId.value = null
+        }
+    } finally {
+        removingExternalMemberId.value = null
+    }
+}
 </script>
 
 <template>
@@ -4210,6 +4259,15 @@ const saveExternalMember = async () => {
                                 @click="inviteExternalMember(member)"
                             >
                                 {{ tx('club_memberships.workspace.invite_link', 'Einladung/Verknüpfung') }}
+                            </button>
+                            <button
+                                v-if="selectedClub.can_remove_members"
+                                type="button"
+                                class="rounded-lg border border-error/40 px-3 py-2 text-sm font-semibold text-readable-red hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-50"
+                                :disabled="removingExternalMemberId === member.id"
+                                @click="removeExternalMember(member)"
+                            >
+                                {{ tx('club_memberships.workspace.remove', 'Entfernen') }}
                             </button>
                             </div>
                         </div>

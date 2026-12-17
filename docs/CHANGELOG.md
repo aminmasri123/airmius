@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 18.12.2026 · Externe Mitglieder ohne Verknüpfung im Web direkt entfernen
+
+Im Bereich „Externe Mitglieder ohne Verknüpfung“ auf `/club-memberships` (`resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`) steht Berechtigten (`can_remove_members`) jetzt der Button **Entfernen** zur Verfügung. Analog zu regulären Mitgliedern öffnet er einen Bestätigungs- sowie Begründungsdialog (mind. 3 Zeichen) und ruft den bestehenden Backend-Endpunkt `DELETE /api/v1/clubs/{club}/external-members/{externalMember}` auf.
+
 ## 17.12.2026 · Datenbank-Übungsbibliothek direkt im Plan- & Einheiten-Builder eingebunden
 
 `TrainingController` liefert über `TrainingExerciseController::visibleForBuilder()` jetzt alle für den jeweiligen Nutzer sichtbaren Datenbank-Übungen (`libraryExercises`: globale Standardübungen + eigene, Team- und Vereinsübungen) direkt an `Training/Index.vue`, `Training/PlanCreate.vue` und `Training/PlanItemEdit.vue`. Im `PlannedExerciseBuilder` erscheinen echte Bibliotheksübungen jetzt zuerst vor den statischen Fallback-Vorlagen, lassen sich nach Titel, Sportart, Beschreibung und Equipment durchsuchen und übernehmen beim Klick auch hinterlegte Hinweise (`notes`).

@@ -24,7 +24,15 @@ if ($xml === false) {
     exit(1);
 }
 
-$files = [];
+// Executed in the dedicated `fast-gates` job against the freshly built web assets.
+$fastGateFiles = [
+    'tests/Feature/RouteCaseInventoryTest.php' => true,
+    'tests/Feature/LocalizationIntegrityTest.php' => true,
+    'tests/Feature/CriticalJourneyContractTest.php' => true,
+    'tests/Feature/ReleasePreflightTest.php' => true,
+];
+
+$weightedFiles = [];
 foreach (['tests/Unit', 'tests/Feature'] as $dir) {
     $fullDir = $root.'/'.$dir;
     if (! is_dir($fullDir)) {
@@ -35,21 +43,49 @@ foreach (['tests/Unit', 'tests/Feature'] as $dir) {
         new RecursiveDirectoryIterator($fullDir, FilesystemIterator::SKIP_DOTS),
     );
     foreach ($iterator as $file) {
-        if ($file->isFile() && str_ends_with($file->getFilename(), 'Test.php')) {
-            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
-            $files[] = $relative;
+        if (! $file->isFile() || ! str_ends_with($file->getFilename(), 'Test.php')) {
+            continue;
+        }
+
+        $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+        if (isset($fastGateFiles[$relative])) {
+            continue;
+        }
+
+        $contents = file_get_contents($file->getPathname()) ?: '';
+        $testMethods = preg_match_all('/function\s+test_|@test\b|#\[Test\]/', $contents) ?: 1;
+        $usesDatabase = str_contains($contents, 'RefreshDatabase') || str_contains($contents, 'DatabaseTransactions');
+        $sizeScore = max(1, (int) ceil($file->getSize() / 1024));
+        $weight = ($testMethods * 10 + $sizeScore) * ($usesDatabase ? 3 : 1);
+
+        $weightedFiles[] = [
+            'path' => $relative,
+            'weight' => $weight,
+        ];
+    }
+}
+
+usort($weightedFiles, static function (array $a, array $b): int {
+    return ($b['weight'] <=> $a['weight']) ?: strcmp($a['path'], $b['path']);
+});
+
+$shardFiles = array_fill(1, $totalShards, []);
+$shardWeights = array_fill(1, $totalShards, 0);
+
+foreach ($weightedFiles as $entry) {
+    $targetShard = 1;
+    for ($s = 2; $s <= $totalShards; $s++) {
+        if ($shardWeights[$s] < $shardWeights[$targetShard]) {
+            $targetShard = $s;
         }
     }
+
+    $shardFiles[$targetShard][] = $entry['path'];
+    $shardWeights[$targetShard] += $entry['weight'];
 }
 
-sort($files, SORT_STRING);
-
-$selected = [];
-foreach ($files as $idx => $relativePath) {
-    if (($idx % $totalShards) === ($shardIndex - 1)) {
-        $selected[] = $relativePath;
-    }
-}
+$selected = $shardFiles[$shardIndex];
+sort($selected, SORT_STRING);
 
 if ($selected === []) {
     fwrite(STDERR, "Shard {$shardIndex}/{$totalShards} matched zero test files.\n");
@@ -75,4 +111,15 @@ if ($dom->save($outputPath) === false) {
     exit(1);
 }
 
-fwrite(STDOUT, sprintf("Generated %s with %d/%d test files (shard %d of %d).\n", $outputPath, count($selected), count($files), $shardIndex, $totalShards));
+fwrite(
+    STDOUT,
+    sprintf(
+        "Generated %s with %d/%d test files (weight %d, shard %d of %d).\n",
+        $outputPath,
+        count($selected),
+        count($weightedFiles),
+        $shardWeights[$shardIndex],
+        $shardIndex,
+        $totalShards,
+    ),
+);
