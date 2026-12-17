@@ -22,8 +22,16 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: mbstring, intl
+          extensions: mbstring, intl, gd, zip
           coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+      - name: Install Composer packages needed for Vite build (Ziggy)
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
