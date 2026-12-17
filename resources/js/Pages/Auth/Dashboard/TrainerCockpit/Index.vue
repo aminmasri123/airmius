@@ -344,10 +344,11 @@ const switchTab = (tab) => {
                 </div>
 
                 <div v-if="coachWeekly.team_cards?.length" class="mt-5 flex gap-3 overflow-x-auto pb-1">
-                    <article
+                    <Link
                         v-for="team in coachWeekly.team_cards"
                         :key="team.team_id"
-                        class="min-w-[240px] rounded-lg border border-border bg-inputBg p-4"
+                        :href="route('auth.teams.show', team.team_id)"
+                        class="block min-w-[240px] rounded-lg border border-border bg-inputBg p-4 transition hover:border-borderHover focus-visible:outline"
                     >
                         <div class="flex items-start justify-between gap-3">
                             <div>
@@ -372,7 +373,7 @@ const switchTab = (tab) => {
                                 <p class="text-[11px] text-secondary">{{ t('trainerCockpit.riskShort') }}</p>
                             </div>
                         </div>
-                    </article>
+                    </Link>
                 </div>
             </div>
 

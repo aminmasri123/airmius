@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Klickbare Team-Karten in der Trainer-Cockpit-Übersicht
+
+Im Tab „Übersicht“ auf `/trainer-cockpit` verlinken die Team-Karten (`coachWeekly.team_cards`) jetzt direkt auf die jeweilige Team-Detailseite (`/teams/{id}`).
+
 ## 17.12.2026 · Abgelehnte Traineranträge nachträglich freigeben
 
 Plattformadministratoren (`system.manage`) können auf `/admin/trainer-applications` sowie in der Flutter-App unter Admin-Traineranträge auch bereits abgelehnte (`rejected`) Traineranträge nachträglich über **„Nachträglich freigeben“** annehmen. Dabei wird die Rolle `coach` zugewiesen, der Status auf `approved` gesetzt und die antragstellende Person benachrichtigt.

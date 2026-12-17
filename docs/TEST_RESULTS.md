@@ -1,5 +1,13 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Klickbare Team-Karten in der Trainer-Cockpit-Übersicht
+
+- Geändert: Team-Karten (`coachWeekly.team_cards`) in `resources/js/Pages/Auth/Dashboard/TrainerCockpit/Index.vue` (Tab „Übersicht“) von `<article>` auf `<Link :href="route('auth.teams.show', team.team_id)">` umgestellt.
+- `npm.cmd run build`: **bestanden** (`✓ built in 20.26s`).
+- `node --test tests/Frontend/trainerCockpitDates.test.mjs tests/Deployment/buildManifest.test.mjs`: **6/6 bestanden**.
+- `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden**.
+- Browser-/Viewportprüfung nicht ausgeführt.
+
 ## 17.12.2026 · Abgelehnte Traineranträge nachträglich freigeben
 
 - Geändert: `AccountRoleApplicationController::approve` erlaubt für `type = trainer` jetzt neben `pending` auch `rejected`. In `TrainerApplications/Index.vue` und `AdminTrainerApplicationsScreen` erscheint bei abgelehnten Traineranträgen der Button **„Nachträglich freigeben“** (DE/EN/FR/AR). Regressionstests in `tests/Feature/RoleApplicationTest.php` und `tests/Feature/MobilePlatformAdminApiTest.php` ergänzt; keine neuen Routen und keine neuen unlokalisierten PHP-Strings eingeführt.
