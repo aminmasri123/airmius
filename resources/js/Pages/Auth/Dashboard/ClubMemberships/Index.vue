@@ -63,7 +63,10 @@ const receiptText = key => (receiptLabels[locale.value] || receiptLabels.en)[key
 const ledgerText = key => (ledgerTranslations[locale.value] || ledgerTranslations.en)[key]
 const tx = (key, fallback = key, values = {}) => {
     const translated = t(key, values)
-    return translated === key ? fallback : translated
+    if (translated !== key) return translated
+    return String(fallback).replace(/\{(\w+)\}/g, (match, token) => (
+        Object.prototype.hasOwnProperty.call(values, token) ? String(values[token]) : match
+    ))
 }
 const initialQuery = new URLSearchParams(String(page.url || '').split('?')[1] || '')
 const { changeClub, switching, chooseClub } = useClubSwitch()

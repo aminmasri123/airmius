@@ -18,11 +18,17 @@ export const useAirmiusShellNavigation = (notificationsAvailable = null) => {
     const page = usePage()
     const { can, hasAny, hasAnyRole } = usePermissions()
 
-    const enabledModules = computed(() => page.props.auth?.user?.navigation_modules?.enabled || [])
+    const configuredModules = computed(() => page.props.auth?.user?.navigation_modules?.enabled)
+    const hasConfiguredModules = computed(() => Array.isArray(configuredModules.value))
+    const enabledModules = computed(() => (hasConfiguredModules.value ? configuredModules.value : []))
     const moduleEnabled = (module) => enabledModules.value.includes(module)
     const isPlatform = computed(() => hasAnyRole(PLATFORM_ROLES))
-    const isCoach = computed(() => !isPlatform.value && (moduleEnabled('coach') || can('trainer-cockpit.view')))
-    const isClub = computed(() => !isPlatform.value && (moduleEnabled('club') || hasAnyRole(CLUB_ROLES) || can('club-cockpit.view')))
+    const isCoach = computed(() => hasConfiguredModules.value
+        ? moduleEnabled('coach')
+        : (!isPlatform.value && can('trainer-cockpit.view')))
+    const isClub = computed(() => hasConfiguredModules.value
+        ? moduleEnabled('club')
+        : (!isPlatform.value && (hasAnyRole(CLUB_ROLES) || can('club-cockpit.view'))))
     const hasClubMembership = computed(() => Boolean(page.props.workspaceContext?.clubs?.length || page.props.auth?.user?.clubs?.length || page.props.auth?.user?.club_count))
     const isSponsor = computed(() => !isPlatform.value && (hasAnyRole(SPONSOR_ROLES) || can('sponsor.workspace.view')))
     const isAthlete = computed(() => Boolean(page.props.auth?.user))

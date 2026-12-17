@@ -219,6 +219,42 @@ test('mobile web footer hides unavailable role destinations and keeps at least t
     assert.deepEqual(keys, ['feed', 'training', 'teams'])
 })
 
+test('super_admin respects enabled sidebar areas for club and coach navigation', () => {
+    const page = reactive({
+        url: '/settings',
+        props: {
+            auth: {
+                user: {
+                    navigation_modules: {
+                        available: ['athlete', 'coach', 'club'],
+                        enabled: ['athlete', 'coach', 'club'],
+                    },
+                },
+            },
+        },
+    })
+    const navigation = runInNewContext(`${shell.replace(/^import .*$/gm, '').replace('export const', 'const')}; useAirmiusShellNavigation()`, {
+        computed, matchesNavigation, usePage: () => page,
+        usePermissions: () => ({ can: () => true, hasAny: () => true, hasAnyRole: roles => roles.includes('super_admin') }),
+        route: name => `/${name}`,
+    })
+
+    const itemKeys = () => navigation.groups.value.flatMap(group => group.items.map(item => item.key))
+
+    assert.equal(navigation.workspace.value.label, 'shell.workspace.platform')
+    assert.equal(navigation.roleHome.value, '/auth.dashboard')
+    assert.ok(itemKeys().includes('coach_cockpit'))
+    assert.ok(itemKeys().includes('club-cockpit'))
+    assert.ok(itemKeys().includes('club-calendar'))
+    assert.ok(itemKeys().includes('members'))
+
+    page.props.auth.user.navigation_modules.enabled = ['athlete', 'coach']
+    assert.ok(itemKeys().includes('coach_cockpit'))
+    assert.equal(itemKeys().includes('club-cockpit'), false)
+    assert.equal(itemKeys().includes('club-calendar'), false)
+    assert.equal(itemKeys().includes('members'), false)
+})
+
 test('section matching preserves nested routes and ignores unrelated query filters', () => {
     assert.equal(matchesNavigation('/teams/42?search=test', ['https://airmius.com/teams']), true)
     assert.equal(matchesNavigation('/teams-extra', ['/teams']), false)
