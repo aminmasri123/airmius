@@ -8,6 +8,7 @@ import AppEmptyState from "@/Components/UI/AppEmptyState.vue"
 import Modal from "@/Components/Modal.vue"
 import SearchableSelect from "@/Components/SearchableSelect.vue"
 import { useTeamsWorkspace } from "@/composables/useTeamsWorkspace"
+import { useClubSwitch } from "@/composables/useClubSwitch"
 import { usePermissions } from "@/composables/usePermissions"
 import { communicationLabel } from "@/Pages/Auth/Dashboard/Clubs/communicationLabels"
 import teamLifecycleLocalization from "@/i18n/teamLifecycleLocalization.json"
@@ -48,6 +49,12 @@ const {
     user,
     tx,
     showClubModal,
+    showNameClaimModal,
+    clubNameTaken,
+    nameClaimForm,
+    openNameClaimModal,
+    closeNameClaimModal,
+    submitNameClaim,
     showTeamModal,
     showFilterModal,
     showDeleteModal,
@@ -155,6 +162,21 @@ const {
     deleteTeam,
 } = useTeamsWorkspace({ props, t, te })
 
+const { switching: switchingClub, switchClub } = useClubSwitch()
+const clubVerificationLabel = (status) => ({
+    verified: tAuto('Verifiziert'),
+    pending_verification: tAuto('Prüfung offen'),
+    rejected: tAuto('Abgelehnt'),
+}[status] || tAuto('Prüfung offen'))
+const clubVerificationBadgeClass = (status) => ({
+    verified: 'bg-success/15 text-readable-emerald',
+    pending_verification: 'bg-warning/15 text-readable-amber',
+    rejected: 'bg-error/15 text-readable-red',
+}[status] || 'bg-muted text-secondary')
+const onClaimProofChange = (event) => {
+    nameClaimForm.proof = event.target?.files?.[0] || null
+}
+
 const workspaceClub = computed(() => {
     const params = new URLSearchParams(page.url.split('?')[1])
     return params.has('club_id') ? params.get('club_id') : page.props.workspaceContext?.current?.id
@@ -238,6 +260,71 @@ onMounted(() => {
             active="structure"
             :description="tAuto('Verwalte Vereinsstruktur, Teams, Rollen und Einladungen')"
         />
+
+        <section
+            v-if="props.clubs?.length"
+            class="surface-card space-y-3 p-4"
+            aria-label="Deine Vereine"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-secondary">
+                        {{ tAuto('Deine Vereine') }} ({{ props.clubs.length }})
+                    </p>
+                    <p class="mt-0.5 text-xs text-secondary">
+                        {{ workspaceClub == null
+                            ? tAuto('Alle deine Vereine sind sichtbar. Wähle einen Verein zum Fokussieren.')
+                            : tAuto('Aktuell gefiltert auf den ausgewählten Verein. Wähle „Alle Vereine“, um alle anzuzeigen.') }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition"
+                    :class="workspaceClub == null
+                        ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary'
+                        : 'border-border bg-card text-primary hover:bg-inputBg'"
+                    :aria-pressed="workspaceClub == null"
+                    :disabled="switchingClub"
+                    @click="switchClub(null)"
+                >
+                    <i class="las la-layer-group" aria-hidden="true"></i>
+                    <span>{{ tAuto('Alle Vereine') }}</span>
+                    <span
+                        class="rounded-full px-1.5 py-0.5 text-[11px] font-bold"
+                        :class="workspaceClub == null ? 'bg-white/20 text-buttonTextPrimary' : 'bg-muted text-secondary'"
+                    >
+                        {{ props.clubs.length }}
+                    </span>
+                </button>
+
+                <button
+                    v-for="club in props.clubs"
+                    :key="`switcher-${club.id}`"
+                    type="button"
+                    class="inline-flex min-h-10 max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition"
+                    :class="String(workspaceClub) === String(club.id)
+                        ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary'
+                        : 'border-border bg-card text-primary hover:bg-inputBg'"
+                    :aria-pressed="String(workspaceClub) === String(club.id)"
+                    :disabled="switchingClub"
+                    @click="switchClub(club.id)"
+                >
+                    <i class="las la-building shrink-0" aria-hidden="true"></i>
+                    <span class="truncate">{{ club.name }}</span>
+                    <span
+                        class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        :class="String(workspaceClub) === String(club.id)
+                            ? 'bg-white/20 text-buttonTextPrimary'
+                            : clubVerificationBadgeClass(club.verification_status)"
+                    >
+                        {{ clubVerificationLabel(club.verification_status) }}
+                    </span>
+                </button>
+            </div>
+        </section>
 
         <div
             v-if="actionNotice"
@@ -1817,6 +1904,26 @@ onMounted(() => {
                                 required
                             >
                             <p v-if="clubForm.errors.name" class="mt-1 text-xs text-readable-red">{{ clubForm.errors.name }}</p>
+
+                            <div
+                                v-if="clubNameTaken"
+                                class="mt-3 space-y-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-primary"
+                            >
+                                <p class="font-semibold">
+                                    {{ tAuto('Gehört dieser Vereinsname rechtlich eurem Verein?') }}
+                                </p>
+                                <p class="text-secondary">
+                                    {{ tAuto('Melde einen Namensanspruch mit Begründung und optionalem Nachweis (z. B. Vereinsregisterauszug). Admins und Moderatoren prüfen den Fall.') }}
+                                </p>
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover"
+                                    @click="openNameClaimModal(clubForm.name)"
+                                >
+                                    <i class="las la-flag" aria-hidden="true"></i>
+                                    <span>{{ tAuto('Namensanspruch melden') }}</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div>
@@ -2367,6 +2474,176 @@ onMounted(() => {
                 </button>
             </div>
         </div>
+    </Modal>
+
+    <!-- CLUB NAME CLAIM MODAL -->
+    <Modal :show="showNameClaimModal" max-width="2xl" @close="closeNameClaimModal">
+        <form class="space-y-4 p-5 sm:p-6" @submit.prevent="submitNameClaim">
+            <div class="flex items-start justify-between gap-4 border-b border-border pb-3">
+                <div>
+                    <h2 class="text-lg font-bold text-primary">
+                        {{ tAuto('Namensanspruch für Verein melden') }}
+                    </h2>
+                    <p class="mt-1 text-sm text-secondary">
+                        {{ tAuto('Beschreibe kurz, warum dieser Vereinsname rechtlich zu eurem Verein gehört. Admins und Moderatoren prüfen deine Meldung.') }}
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    class="rounded-lg p-2 text-secondary hover:bg-muted hover:text-primary"
+                    :aria-label="tAuto('Schließen')"
+                    @click="closeNameClaimModal"
+                >
+                    <i class="las la-times text-xl"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-primary">
+                        {{ tAuto('Beanspruchter Vereinsname') }} *
+                    </label>
+                    <input
+                        v-model="nameClaimForm.claimed_name"
+                        type="text"
+                        required
+                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2.5 text-sm text-primary"
+                    >
+                    <p v-if="nameClaimForm.errors.claimed_name" class="mt-1 text-xs text-readable-red">
+                        {{ nameClaimForm.errors.claimed_name }}
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-primary">
+                        {{ tAuto('Begründung / Sachverhalt') }} *
+                    </label>
+                    <textarea
+                        v-model="nameClaimForm.reason"
+                        rows="4"
+                        required
+                        minlength="10"
+                        :placeholder="tAuto('z. B. Wir sind der eingetragene Verein laut Vereinsregister, Vorstand/Vertretungsberechtigung liegt vor ...')"
+                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2.5 text-sm text-primary"
+                    ></textarea>
+                    <p v-if="nameClaimForm.errors.reason" class="mt-1 text-xs text-readable-red">
+                        {{ nameClaimForm.errors.reason }}
+                    </p>
+                </div>
+
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label class="block text-xs font-medium text-secondary">
+                            {{ tAuto('Registergericht / Behörde (optional)') }}
+                        </label>
+                        <input
+                            v-model="nameClaimForm.registry_authority"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                        >
+                        <p v-if="nameClaimForm.errors.registry_authority" class="mt-1 text-xs text-readable-red">
+                            {{ nameClaimForm.errors.registry_authority }}
+                        </p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-secondary">
+                            {{ tAuto('Vereinsregisternummer (optional)') }}
+                        </label>
+                        <input
+                            v-model="nameClaimForm.registry_number"
+                            type="text"
+                            placeholder="z. B. VR 1234"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                        >
+                        <p v-if="nameClaimForm.errors.registry_number" class="mt-1 text-xs text-readable-red">
+                            {{ nameClaimForm.errors.registry_number }}
+                        </p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-secondary">
+                            {{ tAuto('Offizielle Vereinsnummer (optional)') }}
+                        </label>
+                        <input
+                            v-model="nameClaimForm.official_club_number"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-secondary">
+                            {{ tAuto('Website (optional)') }}
+                        </label>
+                        <input
+                            v-model="nameClaimForm.website_url"
+                            type="url"
+                            placeholder="https://..."
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                        >
+                        <p v-if="nameClaimForm.errors.website_url" class="mt-1 text-xs text-readable-red">
+                            {{ nameClaimForm.errors.website_url }}
+                        </p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-secondary">
+                            {{ tAuto('Kontakt-E-Mail (optional)') }}
+                        </label>
+                        <input
+                            v-model="nameClaimForm.contact_email"
+                            type="email"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                        >
+                        <p v-if="nameClaimForm.errors.contact_email" class="mt-1 text-xs text-readable-red">
+                            {{ nameClaimForm.errors.contact_email }}
+                        </p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-secondary">
+                            {{ tAuto('Telefon (optional)') }}
+                        </label>
+                        <input
+                            v-model="nameClaimForm.contact_phone"
+                            type="text"
+                            class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
+                        >
+                        <p v-if="nameClaimForm.errors.contact_phone" class="mt-1 text-xs text-readable-red">
+                            {{ nameClaimForm.errors.contact_phone }}
+                        </p>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-secondary">
+                        {{ tAuto('Nachweis hochladen (optional, PDF/JPG/PNG/WEBP, max. 8 MB)') }}
+                    </label>
+                    <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp"
+                        class="mt-1 block w-full text-sm text-secondary file:mr-3 file:rounded-lg file:border file:border-border file:bg-card file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary hover:file:bg-inputBg"
+                        @change="onClaimProofChange"
+                    >
+                    <p v-if="nameClaimForm.errors.proof" class="mt-1 text-xs text-readable-red">
+                        {{ nameClaimForm.errors.proof }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+                <button
+                    type="button"
+                    class="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-primary hover:bg-muted"
+                    @click="closeNameClaimModal"
+                >
+                    {{ tAuto('Abbrechen') }}
+                </button>
+                <button
+                    type="submit"
+                    class="rounded-lg bg-buttonPrimary px-4 py-2.5 text-sm font-semibold text-buttonTextPrimary hover:bg-buttonPrimaryHover disabled:opacity-50"
+                    :disabled="nameClaimForm.processing"
+                >
+                    {{ nameClaimForm.processing ? tAuto('Wird gesendet …') : tAuto('Namensanspruch einreichen') }}
+                </button>
+            </div>
+        </form>
     </Modal>
 </template>
 

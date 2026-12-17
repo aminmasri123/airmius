@@ -18,6 +18,16 @@ class Club extends Model
 
     protected static function booted(): void
     {
+        static::saving(function (Club $club): void {
+            if ($club->verification_status === 'rejected') {
+                $club->normalized_name = null;
+
+                return;
+            }
+
+            $club->normalized_name = self::normalizeName($club->name);
+        });
+
         static::created(function (Club $club) {
             if (! $club->owner_id) {
                 return;
@@ -169,6 +179,21 @@ class Club extends Model
                     ->whereRaw("LOWER(TRIM(membership_status)) = 'active'"))
                 ->orWhereHas('teams.users', fn ($userQuery) => $userQuery->where('users.id', $user->id));
         });
+    }
+
+    public static function normalizeName(?string $name): ?string
+    {
+        $collapsed = preg_replace('/\s+/u', ' ', trim((string) $name));
+        if ($collapsed === null || $collapsed === '') {
+            return null;
+        }
+
+        return mb_strtolower($collapsed, 'UTF-8');
+    }
+
+    public function nameClaims()
+    {
+        return $this->hasMany(ClubNameClaim::class, 'existing_club_id');
     }
 
     public function owner()

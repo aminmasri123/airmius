@@ -2,6 +2,7 @@
 
 namespace App\Support\Validation;
 
+use App\Models\Club;
 use Illuminate\Validation\Rule;
 
 class ClubProfileRules
@@ -14,10 +15,10 @@ class ClubProfileRules
         ];
     }
 
-    public static function update(): array
+    public static function update(?Club $club = null): array
     {
         $rules = [
-            ...self::profile(),
+            ...self::profile($club),
             ...self::legalMasterData(),
             ...self::contactMasterData(),
             ...self::branding(),
@@ -31,10 +32,32 @@ class ClubProfileRules
         return $rules;
     }
 
-    private static function profile(): array
+    public static function isNameTaken(?string $name, ?Club $ignore = null): bool
+    {
+        $normalized = Club::normalizeName($name);
+        if ($normalized === null) {
+            return false;
+        }
+
+        return Club::query()
+            ->where('normalized_name', $normalized)
+            ->when($ignore?->exists, fn ($query) => $query->whereKeyNot($ignore->getKey()))
+            ->exists();
+    }
+
+    private static function profile(?Club $club = null): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail) use ($club): void {
+                    if (self::isNameTaken(is_string($value) ? $value : '', $club)) {
+                        $fail(__('organization.club.name_taken'));
+                    }
+                },
+            ],
             'sport_type' => ['nullable', 'string', 'max:120'],
             'official_club_number' => ['nullable', 'string', 'max:120'],
             'country' => ['required', 'string', 'size:2'],

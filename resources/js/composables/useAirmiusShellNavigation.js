@@ -259,7 +259,11 @@ export const useAirmiusShellNavigation = (notificationsAvailable = null) => {
             operations.items.push(
                     can('admin.operations.view') ? item('operations-overview', 'shell.items.operations', 'las la-stream', route('admin.operations.index'), ['/admin/operations']) : null,
                     can('system.manage') ? item('club-administration', 'guest.sports.clubs', 'las la-building', route('admin.clubs.index'), ['/admin/clubs']) : null,
-                    can('system.manage') ? item('club-verifications', 'Vereinsprüfung', 'las la-clipboard-check', route('admin.club-verifications.index'), ['/admin/club-verifications']) : null,
+                    can('system.manage')
+                        ? item('club-verifications', 'Vereinsprüfung', 'las la-clipboard-check', route('admin.club-verifications.index'), ['/admin/club-verifications'])
+                        : (can('admin.moderation.view')
+                            ? item('club-name-claims', 'Namensansprüche', 'las la-flag', `${route('admin.club-verifications.index')}?tab=claims`, ['/admin/club-verifications'])
+                            : null),
                     can('system.manage') ? item('trainer-applications', 'Traineranträge', 'las la-chalkboard-teacher', route('admin.trainer-applications.index'), ['/admin/trainer-applications']) : null,
                     can('system.manage') ? item('sponsor-applications', 'Sponsor-Anträge', 'las la-handshake', route('admin.sponsor-applications.index'), ['/admin/sponsor-applications']) : null,
                     can('users.view') ? item('users', 'shell.items.users', 'las la-users-cog', route('members.index'), ['/admin/users', '/admin/members']) : null,

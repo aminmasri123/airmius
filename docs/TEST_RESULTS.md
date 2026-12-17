@@ -1,5 +1,17 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Vereins-Umschalter, eindeutige Vereinsnamen, Namensansprüche & Löschen im Club-Cockpit
+
+- Geändert / neu: `database/migrations/2026_12_17_210000_add_unique_normalized_name_and_club_name_claims.php`, `app/Models/Club.php`, `app/Models/ClubNameClaim.php`, `app/Support/Validation/ClubProfileRules.php`, `app/Services/ClubNameClaimService.php`, `app/Http/Controllers/ClubController.php`, `app/Http/Controllers/Api/V1/ClubController.php`, `app/Http/Controllers/ClubVerificationController.php`, `app/Http/Controllers/ClubNameClaimController.php`, `app/Http/Controllers/Api/V1/ClubNameClaimController.php`, `routes/{auth,admin,api}.php`, `lang/{de,en,fr,ar}/organization.php`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/composables/useAirmiusShellNavigation.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Pages/Auth/Dashboard/Admin/ClubVerifications/Index.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `mobile/airmius_mobile/lib/screens/clubs_screen.dart`, `tests/Feature/ClubNameUniquenessAndClaimTest.php`, `public/build/*`.
+- `php -l` auf alle 18 neuen/geänderten PHP-Dateien: **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build`: **bestanden** (1.266 Module, `✓ built in 28.92s`).
+- `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden** (`Vite manifest and all referenced assets verified.`).
+- `node --test tests/Deployment/buildManifest.test.mjs`: **4/4 bestanden**.
+- Nicht ausgeführt / blockiert:
+  - `php artisan test tests/Feature/ClubNameUniquenessAndClaimTest.php` (lokale Windows-PHP-CLI ohne aktivierte `mbstring`-Erweiterung: `Call to undefined function Illuminate\Support\mb_split()`).
+  - `flutter analyze lib/screens/clubs_screen.dart` / `flutter test` (Flutter-CLI lokal nicht installiert).
+  - Manuelle Browser-/Viewportprüfung (360–390 px, 768 px, 1280 px): noch ausstehend. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · Landingpage-Modernisierung (Scroll-Animationen & Higgsfield-Visuals)
 
 - Geändert / neu: `resources/js/composables/useScrollReveal.js`, `resources/js/Pages/Welcome.vue`, `resources/js/Components/Guest/WelcomeShowcase.vue`, `public/img/landing/{hero-stadium,team-training,coach-tactics,runner-focus,club-community,indoor-sports}.webp`, `public/build/*`.

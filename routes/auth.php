@@ -13,6 +13,7 @@ use App\Http\Controllers\ClubDeletionController;
 use App\Http\Controllers\ClubInventoryPageController;
 use App\Http\Controllers\ClubMemberRemovalController;
 use App\Http\Controllers\ClubMembershipController;
+use App\Http\Controllers\ClubNameClaimController;
 use App\Http\Controllers\ClubMemberTimelineController;
 use App\Http\Controllers\ClubCommunicationPageController;
 use App\Http\Controllers\ClubNewsletterPageController;
@@ -403,6 +404,11 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
         ->middleware('throttle:5,1')
         ->name('auth.clubs.newsletter.send');
     Route::post('/clubs', [ClubController::class, 'store'])->name('auth.clubs.store');
+    Route::post('/club-name-claims', [ClubNameClaimController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('auth.club-name-claims.store');
+    Route::get('/club-name-claims/{claim}/proof', [ClubNameClaimController::class, 'proof'])
+        ->name('auth.club-name-claims.proof');
     Route::put('/clubs/{club}', [ClubController::class, 'update'])->middleware('club')->name('auth.clubs.update');
     Route::post('/clubs/{club}/sponsors', [ClubController::class, 'storeSponsor'])->middleware('club')->name('auth.clubs.sponsors.store');
     Route::put('/clubs/{club}/sponsors/{sponsor}', [ClubController::class, 'updateSponsor'])->middleware('club')->name('auth.clubs.sponsors.update');

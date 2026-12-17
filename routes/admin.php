@@ -8,6 +8,7 @@ use App\Http\Controllers\AdminOutfitSubscriptionPlanController;
 use App\Http\Controllers\BadgeController;
 use App\Http\Controllers\BlogCategoryController;
 use App\Http\Controllers\BlogPostController;
+use App\Http\Controllers\ClubNameClaimController;
 use App\Http\Controllers\ClubVerificationController;
 use App\Http\Controllers\GamificationRuleController;
 use App\Http\Controllers\InvoiceController;
@@ -89,10 +90,12 @@ Route::middleware([
     Route::put('/admin/sports/{sport}', [SportAdminController::class, 'update'])->middleware('can:system.manage')->name('admin.sports.update');
     Route::delete('/admin/sports/{sport}', [SportAdminController::class, 'destroy'])->middleware('can:system.manage')->name('admin.sports.destroy');
 
-    // CLUB VERIFICATION
-    Route::get('/admin/club-verifications', [ClubVerificationController::class, 'index'])->middleware('can:system.manage')->name('admin.club-verifications.index');
+    // CLUB VERIFICATION & NAME CLAIMS
+    Route::get('/admin/club-verifications', [ClubVerificationController::class, 'index'])->name('admin.club-verifications.index');
     Route::put('/admin/club-verifications/{club}/approve', [ClubVerificationController::class, 'approve'])->middleware('can:system.manage')->name('admin.club-verifications.approve');
     Route::put('/admin/club-verifications/{club}/reject', [ClubVerificationController::class, 'reject'])->middleware('can:system.manage')->name('admin.club-verifications.reject');
+    Route::put('/admin/club-name-claims/{claim}', [ClubNameClaimController::class, 'review'])->name('admin.club-name-claims.review');
+    Route::put('/admin/club-name-claims/{claim}/rename-club', [ClubNameClaimController::class, 'renameClub'])->middleware('can:system.manage')->name('admin.club-name-claims.rename-club');
 
     // TRAINER APPLICATIONS
     Route::get('/admin/trainer-applications', [AccountRoleApplicationController::class, 'index'])->middleware('can:system.manage')->name('admin.trainer-applications.index');

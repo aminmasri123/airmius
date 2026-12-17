@@ -12,6 +12,8 @@ const user = page.props.auth?.user
 const tx = (key, fallback, params = {}) => te(`teams_workspace.${key}`) ? t(`teams_workspace.${key}`, params) : fallback
 
 const showClubModal = ref(false)
+const showNameClaimModal = ref(false)
+const clubNameTaken = ref(false)
 const showTeamModal = ref(false)
 const showFilterModal = ref(false)
 const showDeleteModal = ref(false)
@@ -63,6 +65,20 @@ const defaultClubForm = () => ({
 })
 
 const clubForm = useForm(defaultClubForm())
+
+const defaultNameClaimForm = () => ({
+    claimed_name: '',
+    reason: '',
+    registry_authority: '',
+    registry_number: '',
+    official_club_number: '',
+    website_url: '',
+    contact_email: user?.email || '',
+    contact_phone: '',
+    proof: null,
+})
+
+const nameClaimForm = useForm(defaultNameClaimForm())
 
 const inviteForms = ref({})
 const teamMemberForms = ref({})
@@ -133,6 +149,7 @@ const setClubEditTab = (club, tab) => {
 const openClubModal = () => {
     clubCreateStep.value = 1
     clubModalNotice.value = null
+    clubNameTaken.value = false
     clubForm.clearErrors()
     showClubModal.value = true
 }
@@ -141,6 +158,37 @@ const closeClubModal = () => {
     showClubModal.value = false
     clubCreateStep.value = 1
     clubModalNotice.value = null
+    clubNameTaken.value = false
+}
+
+const openNameClaimModal = (initialName = '') => {
+    nameClaimForm.defaults({
+        ...defaultNameClaimForm(),
+        claimed_name: String(initialName || clubForm.name || '').trim(),
+        official_club_number: String(clubForm.official_club_number || '').trim(),
+    })
+    nameClaimForm.reset()
+    nameClaimForm.clearErrors()
+    showClubModal.value = false
+    showNameClaimModal.value = true
+}
+
+const closeNameClaimModal = () => {
+    showNameClaimModal.value = false
+    nameClaimForm.clearErrors()
+}
+
+const submitNameClaim = () => {
+    actionNotice.value = null
+    nameClaimForm.post(route('auth.club-name-claims.store'), {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            closeNameClaimModal()
+            resetClubForm()
+            setActionNotice('success', tx('messages.club_name_claim_submitted', 'Dein Namensanspruch wurde eingereicht. Admins und Moderatoren prüfen den Fall und melden sich bei dir.'))
+        },
+    })
 }
 
 const nextClubStep = () => {
@@ -160,6 +208,7 @@ const resetClubForm = () => {
     clubForm.reset()
     clubForm.clearErrors()
     clubModalNotice.value = null
+    clubNameTaken.value = false
 
     clubCreateStep.value = 1
 }
@@ -385,6 +434,7 @@ const confirmDelete = () => {
 const createClub = () => {
     actionNotice.value = null
     clubModalNotice.value = null
+    clubNameTaken.value = false
 
     clubForm.post(route('auth.clubs.store'), {
         preserveScroll: true,
@@ -394,7 +444,8 @@ const createClub = () => {
             setActionNotice('success', tx('messages.club_registered', 'Verein wurde registriert.'))
         },
         onError: (errors) => {
-            const firstMessage = Object.values(errors)[0]
+            clubNameTaken.value = Boolean(errors.club_name_taken)
+            const firstMessage = errors.name || Object.entries(errors).find(([key]) => key !== 'club_name_taken')?.[1]
             clubModalNotice.value = firstMessage || tx('messages.club_register_error', 'Verein konnte nicht registriert werden. Bitte prüfe die markierten Eingaben.')
 
             if (errors.name || errors.sport_type || errors.country || errors.official_club_number) {
@@ -774,6 +825,12 @@ const deleteTeam = (team) => {
         user,
         tx,
         showClubModal,
+        showNameClaimModal,
+        clubNameTaken,
+        nameClaimForm,
+        openNameClaimModal,
+        closeNameClaimModal,
+        submitNameClaim,
         showTeamModal,
         showFilterModal,
         showDeleteModal,

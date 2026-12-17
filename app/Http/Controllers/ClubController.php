@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class ClubController extends Controller
@@ -84,7 +85,20 @@ class ClubController extends Controller
     {
         Gate::authorize('create', Club::class);
 
-        $club = $this->service->create(auth()->user(), $request->validate(ClubProfileRules::store()));
+        try {
+            $validated = $request->validate(ClubProfileRules::store());
+        } catch (ValidationException $exception) {
+            if (ClubProfileRules::isNameTaken(is_string($request->input('name')) ? $request->input('name') : null)) {
+                throw ValidationException::withMessages([
+                    ...$exception->errors(),
+                    'club_name_taken' => ['1'],
+                ]);
+            }
+
+            throw $exception;
+        }
+
+        $club = $this->service->create(auth()->user(), $validated);
 
         session(['club_id' => $club->id]);
 
@@ -105,7 +119,7 @@ class ClubController extends Controller
     {
         ClubProfilePermissions::authorizeUpdate($club, $request->user(), array_keys($request->all()));
 
-        $this->service->update($club, $request->validate(ClubProfileRules::update()), $request->user());
+        $this->service->update($club, $request->validate(ClubProfileRules::update($club)), $request->user());
 
         return back()->with('success', 'Club aktualisiert');
     }

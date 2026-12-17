@@ -1,5 +1,12 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Vereins-Übersicht auf `/teams`, eindeutige Vereinsnamen, Namensansprüche & Verein löschen im Club-Cockpit
+
+- **Alle eigenen Vereine auf `/teams` sichtbar (`Teams/Index.vue`):** Neue Leiste „Deine Vereine (N)“ oberhalb der Vereinsliste mit „Alle Vereine“ und allen eigenen Vereinen inkl. Verifizierungsstatus. Nach dem Registrieren eines zweiten Vereins bleibt der neue Verein direkt geöffnet, während alle bestehenden Vereine sichtbar bleiben und mit einem Klick erreichbar sind.
+- **Eindeutige Vereinsnamen (`clubs.normalized_name`, `ClubProfileRules`):** Vereinsnamen sind jetzt case-insensitive und leerzeichen-normalisiert eindeutig für aktive und wartende Vereine (`pending_verification` & `verified`). Abgelehnte (`rejected`) oder gelöschte Vereine geben den Namen automatisch wieder frei. Bei Konflikt liefern Web (`errors.club_name_taken`) und API (`422`, `code: club_name_taken`) ein maschinenlesbares Signal ohne Preisgabe privater Daten des bestehenden Vereins.
+- **Namensanspruch melden & Admin-/Moderatoren-Prüfung (`club_name_claims`, `ClubNameClaimService`, `ClubNameClaimController`, `ClubVerifications/Index.vue`, `clubs_screen.dart`):** Nutzer können bei belegtem Vereinsnamen direkt aus der Registrierung (Web & Flutter) einen Namensanspruch inkl. Begründung, Register-/Kontaktdaten und optionalem geschütztem Nachweis-Upload (PDF/Bild) einreichen. Admins (`system.manage`) und Moderatoren (`admin.moderation.view`) prüfen und beantworten Ansprüche im neuen Tab „Namensansprüche“ unter `/admin/club-verifications`. Admins mit `system.manage` können den bestehenden Verein direkt umbenennen, um den beanspruchten Namen freizugeben (inkl. Audit-Log und Benachrichtigung erst bei tatsächlicher Maßnahme).
+- **Verein löschen im Club-Cockpit unter „Einrichtung“ (`ClubCockpit/Index.vue`):** Im Tab `Einrichtung` (`panel=setup`) wird Vereins-Ownern (`can_delete === true`) jetzt eine Gefahrenzone-Karte mit direktem Einstieg auf `/clubs/{club}/settings/deletion` angezeigt.
+
 ## 17.12.2026 · Landingpage modernisiert: Scroll-Animationen, Theme-Konsistenz & Higgsfield-Sportvisuals
 
 - **Scroll-Animationen & Barrierefreiheit (`resources/js/composables/useScrollReveal.js`, `Welcome.vue`):** Neues leichtgewichtiges Scroll-Reveal- und Parallax-System (staggered `IntersectionObserver`-Übergänge, rAF-gedrosselter Parallax-Effekt, oberer Scroll-Fortschrittsbalken, Ken-Burns-Hero-Bewegung) mit strikter `prefers-reduced-motion`-Unterstützung, manuellem Pause-/Play-Toggle im Hero und RTL-Kompatibilität.

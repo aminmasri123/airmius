@@ -116,7 +116,21 @@ class ClubController extends Controller
     {
         Gate::authorize('create', Club::class);
 
-        $club = $this->clubService->create($request->user(), $request->validate(ClubProfileRules::store()));
+        try {
+            $validated = $request->validate(ClubProfileRules::store());
+        } catch (ValidationException $exception) {
+            if (ClubProfileRules::isNameTaken(is_string($request->input('name')) ? $request->input('name') : null)) {
+                return response()->json([
+                    'message' => __('organization.club.name_taken'),
+                    'code' => 'club_name_taken',
+                    'errors' => $exception->errors(),
+                ], 422);
+            }
+
+            throw $exception;
+        }
+
+        $club = $this->clubService->create($request->user(), $validated);
 
         $club->loadCount(['users', 'teams']);
 

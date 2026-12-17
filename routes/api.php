@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\V1\ClubMemberQualificationController;
 use App\Http\Controllers\Api\V1\ClubMemberRelationshipController;
 use App\Http\Controllers\Api\V1\ClubMembershipProspectController;
 use App\Http\Controllers\Api\V1\ClubMetadataController;
+use App\Http\Controllers\Api\V1\ClubNameClaimController as ApiClubNameClaimController;
 use App\Http\Controllers\Api\V1\ClubNewsletterController;
 use App\Http\Controllers\Api\V1\ClubOrganizationController;
 use App\Http\Controllers\Api\V1\ClubPermissionDelegationController;
@@ -702,6 +703,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('/clubs', [ClubController::class, 'index'])->name('clubs.index');
         Route::post('/clubs', [ClubController::class, 'store'])->name('clubs.store');
+        Route::get('/club-name-claims', [ApiClubNameClaimController::class, 'index'])->name('club-name-claims.index');
+        Route::post('/club-name-claims', [ApiClubNameClaimController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('club-name-claims.store');
         Route::get('/clubs/{club}', [ClubController::class, 'show'])->name('clubs.show');
         Route::post('/clubs/{club}/images', [ClubController::class, 'updateImages'])->name('clubs.images.update');
         Route::get('/clubs/{club}/jobs', [ClubJobController::class, 'index'])->name('clubs.jobs.index');
@@ -711,7 +716,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/clubs/{club}', function (Request $request, Club $club, ClubService $clubs) {
             ClubProfilePermissions::authorizeUpdate($club, $request->user(), array_keys($request->all()));
 
-            $data = $request->validate(ClubProfileRules::update());
+            $data = $request->validate(ClubProfileRules::update($club));
 
             $clubs->update($club, $data, $request->user());
             $club->refresh()->loadCount(['users', 'teams']);

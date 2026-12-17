@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../widgets/airmius_form.dart';
@@ -430,6 +432,7 @@ class _ClubCreateWizardScreenState extends State<ClubCreateWizardScreen> {
   int _step = 1;
   bool _official = false;
   bool _saving = false;
+  bool _nameTaken = false;
   bool _showAddressFields = false;
   bool _showBankFields = false;
   String _country = 'DE';
@@ -502,6 +505,7 @@ class _ClubCreateWizardScreenState extends State<ClubCreateWizardScreen> {
     setState(() {
       _saving = true;
       _notice = null;
+      _nameTaken = false;
     });
 
     try {
@@ -529,13 +533,308 @@ class _ClubCreateWizardScreenState extends State<ClubCreateWizardScreen> {
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
-        setState(
-          () => _notice =
-              '${AirmiusScope.of(context).t('clubs.dataSaveFailed')}: ${_safeClubError(context, error)}',
-        );
+        final isNameTaken = _isClubNameTakenError(error);
+        setState(() {
+          _nameTaken = isNameTaken;
+          if (isNameTaken) _step = 1;
+          _notice =
+              '${AirmiusScope.of(context).t('clubs.dataSaveFailed')}: ${_safeClubError(context, error)}';
+        });
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  bool _isClubNameTakenError(Object error) {
+    if (error is! AirmiusApiException || error.statusCode != 422) {
+      return false;
+    }
+    try {
+      final decoded = jsonDecode(error.body);
+      return decoded is Map && decoded['code'] == 'club_name_taken';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _openNameClaimDialog() async {
+    final claimedName = TextEditingController(text: _name.text.trim());
+    final reason = TextEditingController();
+    final registryAuthority = TextEditingController();
+    final registryNumber = TextEditingController();
+    final website = TextEditingController();
+    final contactEmail = TextEditingController();
+    final contactPhone = TextEditingController();
+    PlatformFile? proofFile;
+    bool submitting = false;
+    String? dialogError;
+
+    try {
+      final submitted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: const Text('Namensanspruch melden'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Falls dieser Vereinsname rechtlich zu eurem Verein gehört, schildere kurz den Sachverhalt. Admins und Moderatoren prüfen die Meldung.',
+                    ),
+                    const SizedBox(height: 12),
+                    if (dialogError != null) ...[
+                      Text(
+                        dialogError!,
+                        style: TextStyle(
+                          color: Theme.of(dialogContext).colorScheme.error,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    TextField(
+                      controller: claimedName,
+                      decoration: const InputDecoration(
+                        labelText: 'Beanspruchter Vereinsname *',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: reason,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Begründung / Sachverhalt *',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: registryAuthority,
+                      decoration: const InputDecoration(
+                        labelText: 'Registergericht / Behörde (optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: registryNumber,
+                      decoration: const InputDecoration(
+                        labelText: 'Vereinsregisternummer (optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: website,
+                      decoration: const InputDecoration(
+                        labelText: 'Website (optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: contactEmail,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Kontakt-E-Mail (optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: contactPhone,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Telefon (optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              final selection = await FilePicker.platform
+                                  .pickFiles(
+                                    type: FileType.custom,
+                                    allowedExtensions: const [
+                                      'pdf',
+                                      'jpg',
+                                      'jpeg',
+                                      'png',
+                                      'webp',
+                                    ],
+                                    withData: true,
+                                  );
+                              if (selection != null &&
+                                  selection.files.isNotEmpty) {
+                                setDialogState(
+                                  () => proofFile = selection.files.first,
+                                );
+                              }
+                            },
+                      icon: const Icon(Icons.attach_file_rounded),
+                      label: Text(
+                        proofFile == null
+                            ? 'Nachweis anhängen (optional)'
+                            : proofFile!.name,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting
+                      ? null
+                      : () => Navigator.pop(dialogContext, false),
+                  child: const Text('Abbrechen'),
+                ),
+                FilledButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          if (claimedName.text.trim().isEmpty ||
+                              reason.text.trim().length < 10) {
+                            setDialogState(
+                              () => dialogError =
+                                  'Bitte Vereinsname und Begründung (mind. 10 Zeichen) angeben.',
+                            );
+                            return;
+                          }
+                          setDialogState(() {
+                            submitting = true;
+                            dialogError = null;
+                          });
+                          try {
+                            final services = AirmiusServicesScope.of(context);
+                            final session = services.authState.session;
+                            if (session == null) {
+                              throw StateError('Nicht angemeldet.');
+                            }
+                            final base = Uri.parse(
+                              services.clientForSession(session).baseUrl,
+                            );
+                            final rootPath = base.path.endsWith('/')
+                                ? base.path
+                                : '${base.path}/';
+                            final request =
+                                http.MultipartRequest(
+                                    'POST',
+                                    base.replace(
+                                      path: '${rootPath}api/v1/club-name-claims',
+                                      query: null,
+                                      fragment: null,
+                                    ),
+                                  )
+                                  ..headers['Authorization'] =
+                                      'Bearer ${session.token}'
+                                  ..headers['Accept'] = 'application/json'
+                                  ..headers['Accept-Language'] = AirmiusScope.of(
+                                    context,
+                                  ).language.locale.languageCode
+                                  ..fields['claimed_name'] = claimedName.text
+                                      .trim()
+                                  ..fields['reason'] = reason.text.trim();
+
+                            if (registryAuthority.text.trim().isNotEmpty) {
+                              request.fields['registry_authority'] =
+                                  registryAuthority.text.trim();
+                            }
+                            if (registryNumber.text.trim().isNotEmpty) {
+                              request.fields['registry_number'] = registryNumber
+                                  .text
+                                  .trim();
+                            }
+                            if (_officialNumber.text.trim().isNotEmpty) {
+                              request.fields['official_club_number'] =
+                                  _officialNumber.text.trim();
+                            }
+                            if (website.text.trim().isNotEmpty) {
+                              request.fields['website_url'] = website.text
+                                  .trim();
+                            }
+                            if (contactEmail.text.trim().isNotEmpty) {
+                              request.fields['contact_email'] = contactEmail
+                                  .text
+                                  .trim();
+                            }
+                            if (contactPhone.text.trim().isNotEmpty) {
+                              request.fields['contact_phone'] = contactPhone
+                                  .text
+                                  .trim();
+                            }
+                            if (proofFile != null) {
+                              if (proofFile!.bytes != null) {
+                                request.files.add(
+                                  http.MultipartFile.fromBytes(
+                                    'proof',
+                                    proofFile!.bytes!,
+                                    filename: proofFile!.name,
+                                  ),
+                                );
+                              } else if (proofFile!.path != null) {
+                                request.files.add(
+                                  await http.MultipartFile.fromPath(
+                                    'proof',
+                                    proofFile!.path!,
+                                    filename: proofFile!.name,
+                                  ),
+                                );
+                              }
+                            }
+
+                            final response = await http.Response.fromStream(
+                              await request.send(),
+                            );
+                            if (response.statusCode < 200 ||
+                                response.statusCode >= 300) {
+                              throw AirmiusApiException(
+                                statusCode: response.statusCode,
+                                body: response.body,
+                                path: '/api/v1/club-name-claims',
+                              );
+                            }
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext, true);
+                            }
+                          } catch (error) {
+                            setDialogState(() {
+                              submitting = false;
+                              dialogError = error is AirmiusApiException
+                                  ? error.userMessage
+                                  : error.toString();
+                            });
+                          }
+                        },
+                  child: Text(submitting ? 'Sende …' : 'Einreichen'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+
+      if (submitted == true && mounted) {
+        setState(() {
+          _nameTaken = false;
+          _notice = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Dein Namensanspruch wurde eingereicht. Admins und Moderatoren prüfen den Fall.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      claimedName.dispose();
+      reason.dispose();
+      registryAuthority.dispose();
+      registryNumber.dispose();
+      website.dispose();
+      contactEmail.dispose();
+      contactPhone.dispose();
     }
   }
 
@@ -557,6 +856,33 @@ class _ClubCreateWizardScreenState extends State<ClubCreateWizardScreen> {
                 children: [
                   if (_notice != null) ...[
                     _NoticeBox(text: _notice!),
+                    const SizedBox(height: 14),
+                  ],
+                  if (_nameTaken) ...[
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'Gehört dieser Vereinsname rechtlich eurem Verein?',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Melde einen Namensanspruch mit Begründung und optionalem Nachweis an Admins und Moderatoren.',
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton.icon(
+                              onPressed: _saving ? null : _openNameClaimDialog,
+                              icon: const Icon(Icons.flag_outlined),
+                              label: const Text('Namensanspruch melden'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 14),
                   ],
                   if (_step == 1) _basisdaten(),

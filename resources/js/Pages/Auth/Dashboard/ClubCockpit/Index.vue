@@ -1198,7 +1198,29 @@ async function uploadClubTaskAttachments(task, event) {
                 </div>
             </section>
 
-
+            <section v-if="activeCockpitView === 'setup' && selectedClub.can_delete" class="surface-card border-error/40 p-5">
+                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-error/10 text-readable-red">
+                            <i class="las la-trash-alt text-2xl" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <p class="text-xs font-bold uppercase text-readable-red">{{ t('Gefahrenzone') }}</p>
+                            <h2 class="mt-1 text-lg font-bold text-primary">{{ t('Verein löschen') }}</h2>
+                            <p class="mt-1 text-sm leading-6 text-secondary">
+                                {{ t('Starte den geschützten Löschvorgang für diesen Verein inkl. Finanzexport-Prüfung, Bestätigungscode und Widerrufsfrist.') }}
+                            </p>
+                        </div>
+                    </div>
+                    <Link
+                        :href="route('auth.clubs.settings.deletion', selectedClub.id)"
+                        class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-error bg-error/10 px-4 py-2 text-sm font-bold text-readable-red transition hover:bg-error/20"
+                    >
+                        <i class="las la-trash-alt" aria-hidden="true"></i>
+                        {{ t('Verein löschen') }}
+                    </Link>
+                </div>
+            </section>
 
             <section v-if="activeCockpitView !== 'overview' && activeCockpitView !== 'setup'" class="surface-card p-4 sm:p-5 [overflow-wrap:anywhere]">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
