@@ -266,6 +266,7 @@ class ClubNameUniquenessAndClaimTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('clubs.0.can_delete', true)
+                ->where('clubs.0.verification_status', $club->verification_status)
             );
 
         $this->actingAs($owner)

@@ -197,6 +197,11 @@ class ClubCockpitController extends Controller
             'can_manage_advertising' => ClubPermissions::allows($club, request()->user(), ClubPermissions::ADVERTISING_EDIT),
             'can_request_website' => ClubPermissions::allows($club, request()->user(), ClubPermissions::WEBSITE_REQUEST_CREATE),
             'name' => $club->name,
+            'verification_status' => $club->verification_status,
+            'is_official' => (bool) $club->is_official,
+            'official_club_number' => $club->official_club_number,
+            'requested_official_club_number' => $club->requested_official_club_number,
+            'verification_notes' => $club->verification_notes,
             'plan' => [
                 'name' => $plan?->name,
                 'slug' => $plan?->slug,

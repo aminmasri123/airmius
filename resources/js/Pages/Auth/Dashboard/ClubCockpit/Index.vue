@@ -883,8 +883,59 @@ async function uploadClubTaskAttachments(task, event) {
             <div v-if="selectedClub && activeCockpitView === 'overview'" class="border-t border-border px-4 py-2">
                 <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
-                        <h2 class="text-lg font-bold text-primary">{{ selectedClub.name }}</h2>
-                        <p class="text-sm text-secondary">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-lg font-bold text-primary">{{ selectedClub.name }}</h2>
+                            <span
+                                v-if="selectedClub.verification_status"
+                                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                :class="selectedClub.verification_status === 'verified'
+                                    ? 'bg-success/15 text-readable-emerald'
+                                    : selectedClub.verification_status === 'rejected'
+                                        ? 'bg-error/15 text-readable-red'
+                                        : 'bg-warning/15 text-readable-amber'"
+                            >
+                                <i
+                                    :class="selectedClub.verification_status === 'verified'
+                                        ? 'las la-check-circle'
+                                        : selectedClub.verification_status === 'rejected'
+                                            ? 'las la-times-circle'
+                                            : 'las la-clock'"
+                                    aria-hidden="true"
+                                ></i>
+                                {{ selectedClub.verification_status === 'verified'
+                                    ? t('Freigegeben')
+                                    : selectedClub.verification_status === 'rejected'
+                                        ? t('Abgelehnt')
+                                        : t('Wartet auf Prüfung') }}
+                            </span>
+                            <span
+                                v-if="selectedClub.is_official"
+                                class="inline-flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-readable-emerald"
+                            >
+                                <i class="las la-certificate" aria-hidden="true"></i>
+                                {{ t('Offizieller Verein') }}
+                            </span>
+                        </div>
+                        <p
+                            v-if="selectedClub.verification_status === 'pending_verification'"
+                            class="mt-1 text-xs text-readable-amber"
+                        >
+                            {{ t('Die Admin-Prüfung läuft noch.') }}
+                            <template v-if="selectedClub.requested_official_club_number">
+                                · {{ t('Beantragte Vereinsnummer') }}: {{ selectedClub.requested_official_club_number }}
+                            </template>
+                        </p>
+                        <p
+                            v-else-if="selectedClub.verification_status === 'rejected'"
+                            class="mt-1 text-xs text-readable-red"
+                        >
+                            {{ t('Die Vereinsprüfung wurde abgelehnt.') }}
+                            <template v-if="selectedClub.verification_notes"> · {{ selectedClub.verification_notes }}</template>
+                            <Link :href="route('auth.clubs.show', selectedClub.id)" class="ms-1 underline">
+                                {{ t('Vereinsdaten prüfen') }}
+                            </Link>
+                        </p>
+                        <p class="mt-1 text-sm text-secondary">
                             {{ t('Aktueller Plan') }}: {{ selectedClub.plan?.name || t('Free') }}
                             <span v-if="selectedClub.subscription_term?.status"> · {{ t(subscriptionStatuses[selectedClub.subscription_term.status] || selectedClub.subscription_term.status) }}</span>
                         </p>
