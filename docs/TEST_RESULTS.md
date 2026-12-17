@@ -1,5 +1,9 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Recruiting-Statusbenachrichtigungen
+
+- Am 17.12.2026 im Worktree auf `origin/main` plus Recruiting-Änderung geprüft: Web- und API-Statusänderungen verwenden denselben `RecruitingPipelineService`; zuvor wurden nur „offered“ und „hired“ versendet. Regressionstest ergänzt für Web-/API-Änderungen, lokalisierte Statusmeldungen, Ziel-URLs, Ausschluss interner Notizen und keine Doppelbenachrichtigung bei Statuswiederholung.
+- `php -l` für Service, Test und vier Sprachdateien: bestanden (PHP 8.4.28). `git diff --check`: nach Konfliktauflösung bestanden. `php artisan test --filter=RecruitingOpportunityContextTest`: blockiert, da `vendor/autoload.php` fehlt. Flutter nicht ausgeführt; für diesen Web-/Backend-Deploy nicht relevant. Kein produktiver Datenbankzugriff.
 ## 16.12.2026 · Event-Datumsformat
 
 - Statische Prüfung der Event-Detailansicht: Start-/Endzeit verwenden lokalisierte numerische Datums- und Zeitfelder; Sportjahr-Daten werden nicht mehr als rohe ISO-Werte ausgegeben.
