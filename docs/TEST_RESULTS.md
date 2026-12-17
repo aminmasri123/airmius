@@ -1,5 +1,13 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · CI-Fix für Hostinger-Deploy #324 (`1f2ff19`)
+
+- Hostinger-Lauf [#324](https://github.com/aminmasri123/airmius/actions/runs/50115142568) auf `1f2ff19` (`ubungsbibliothek ubung entfernen`) geprüft: `mysql-logistics` bestanden; `release` scheiterte in Schritt 8 (`Test backend against the complete build`) mit **1 fehlgeschlagen, 7 übersprungen, 4.601 bestanden (122.843 Assertions)**.
+- Ursache: `Tests\Feature\TrainingExerciseLibraryTest::test_web_exercise_library_destroy_removes_own_exercise_and_forbids_outsider` (`tests/Feature/TrainingExerciseLibraryTest.php:428`) erwartete `403` (`assertForbidden()`) auf `DELETE /training/exercises/{trainingExercise}`. Der globale Web-Exception-Handler in `bootstrap/app.php` wandelt 403-Fehler bei Nicht-GET-Web-Requests bewusst in `302` (`back()->withErrors(['authorization' => ...])->with('upgrade_required', ...)`) um.
+- Korrektur: Assertion in `tests/Feature/TrainingExerciseLibraryTest.php` analog zu `AdminAreaSecurityTest` und `GuardianAccessFlowTest` auf `->assertRedirect()->assertSessionHasErrors('authorization')` umgestellt.
+- Lokale Prüfungen (Windows, PHP 8.4.28): `php -l tests/Feature/TrainingExerciseLibraryTest.php` und `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `vendor/bin/phpunit` (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum). Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · Globale Standard-Übungsbibliothek & Start-Übungen mit Bildern
 
 - Geändert / neu: `database/migrations/2026_12_17_000001_add_is_global_to_training_exercises.php`, `app/Models/TrainingExercise.php`, `app/Http/Controllers/Api/V1/TrainingExerciseController.php`, `app/Services/Training/TrainingExerciseContentService.php`, `database/seeders/GlobalTrainingExerciseSeeder.php`, `database/seeders/DatabaseSeeder.php`, `public/img/exercises/global-*.jpg` (14 Erklärbilder: Ausführung, Bewegungsablauf/Muskel-Fokus & Falsch-vs.-Richtig), `resources/js/support/exerciseContent.js`, `resources/js/Pages/Auth/Dashboard/Training/ExerciseEdit.vue`, `resources/js/Pages/Auth/Dashboard/Training/ExerciseLibrary.vue`, `mobile/airmius_mobile/lib/core/airmius_l10n.dart`, `mobile/airmius_mobile/lib/screens/exercise_library_screen.dart`, `mobile/airmius_mobile/lib/screens/exercise_edit_screen.dart`, `tests/Feature/TrainingExerciseLibraryTest.php`, `tests/Frontend/trainingPlanBuilder.test.mjs`.

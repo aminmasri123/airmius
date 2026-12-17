@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 17.12.2026 · CI-Fix: Web-Berechtigungs-Assertion beim Löschen einer Übung
+
+In `tests/Feature/TrainingExerciseLibraryTest.php` (`test_web_exercise_library_destroy_removes_own_exercise_and_forbids_outsider`) erwartet der unbefugte Web-`DELETE`-Aufruf jetzt `assertRedirect()->assertSessionHasErrors('authorization')` statt `assertForbidden()`, passend zum globalen Web-Exception-Handler in `bootstrap/app.php` (302-Redirect mit `authorization`-Fehler für Nicht-GET-Web-Requests).
+
 ## 17.12.2026 · Globale Standard-Übungsbibliothek (Admin/Moderation) & Start-Übungen mit Bildern
 
 Die Übungsbibliothek unterstützt jetzt globale Standardübungen (`is_global`, `scope = global`):

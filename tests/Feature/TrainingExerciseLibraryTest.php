@@ -425,7 +425,8 @@ class TrainingExerciseLibraryTest extends TestCase
 
         $this->actingAs($outsider)
             ->delete(route('auth.training.exercises.destroy', $exercise))
-            ->assertForbidden();
+            ->assertRedirect()
+            ->assertSessionHasErrors('authorization');
 
         $this->assertDatabaseHas('training_exercises', [
             'id' => $exercise->id,
