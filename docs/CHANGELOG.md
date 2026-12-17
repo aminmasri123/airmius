@@ -796,3 +796,5 @@ Die authentifizierte Sidebar öffnet Jobs und Ehrenamtsangebote jetzt über die 
 
 Angemeldete Nutzer sehen in der Sidebar unter „Entdecken“ jetzt getrennte Links für professionelle Jobs und Ehrenamtsangebote. Beide Links öffnen das bestehende Verzeichnis bereits mit dem passenden Filter; die Navigation bleibt bei direkter URL-Nutzung korrekt markiert. Übersetzungen für Deutsch, Englisch, Französisch und Arabisch wurden ergänzt.
 
+## 17.12.2026
+- Öffentliche Challenges: Ersteller können ihre Challenge weiterhin bearbeiten und eine abgebrochene Challenge löschen; geschlossene Challenges bleiben nicht bearbeitbar.

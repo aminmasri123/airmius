@@ -1,5 +1,9 @@
 # Airmius – Bekannte Fehler und Verdachtsfälle
 
+## 17.12.2026 · Öffentliche Challenge durch Ersteller löschbar
+
+**Bestätigter Fehler, lokal korrigiert:** Der Ersteller einer öffentlichen Challenge erhielt trotz vorhandener Autorenschaft keine Löschfreigabe, weil `canEdit` für öffentliche Challenges nur Moderatoren berücksichtigte. Jetzt zählt der Ersteller zusätzlich als berechtigter Editor/Owner. Nach dem Abbrechen bleibt Bearbeitung gesperrt, das Löschen ist für den Ersteller weiterhin möglich.
+
 ## 17.12.2026 · Recruiting-Statusbenachrichtigungen
 
 **Bestätigter Fehler, Korrektur implementiert; Deployment-Prüfung offen:** Vorher wurden verknüpfte Bewerberkonten nur bei den Statuswechseln „Angebot“ und „Eingestellt“ benachrichtigt, nicht bei Prüfung, Kontakt, Vorstellungsgespräch oder Ablehnung. Jetzt erzeugt jeder tatsächliche Statuswechsel eine lokalisierte Web-/App-Benachrichtigung mit Link zur Stellenanzeige. Die Hostinger-CI fand anschließend eine veraltete Routenerwartung im Regressionstest; Korrektur und erneuter CI-Lauf stehen aus. Bewerbungen ohne verknüpftes Benutzerkonto können keine kontobasierte Web-/App-Benachrichtigung empfangen; E-Mail-Versand ist nicht Teil dieser Änderung.

@@ -672,7 +672,7 @@ class ChallengeController extends Controller
         return match ($challenge->visibility) {
             'club' => $this->canPublishPublic($user) || ($challenge->club_id && $this->canManageClub($user, (int) $challenge->club_id)),
             'team' => $this->canPublishPublic($user) || ($challenge->team_id && $this->canManageTeam($user, (int) $challenge->team_id)),
-            'public' => $this->canPublishPublic($user),
+            'public' => $this->canPublishPublic($user) || (int) $challenge->creator_id === (int) $user->id,
             'official' => false,
             default => (int) $challenge->creator_id === (int) $user->id,
         };

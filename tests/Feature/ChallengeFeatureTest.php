@@ -215,6 +215,42 @@ class ChallengeFeatureTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_cancelled_public_challenge_remains_editable_before_closure_and_deletable_by_creator(): void
+    {
+        $creator = User::factory()->create();
+        $challenge = Challenge::create([
+            'title' => 'Öffentliche Challenge', 'creator_id' => $creator->id,
+            'visibility' => 'public', 'metric' => 'steps', 'target_value' => 10000,
+            'unit' => 'Schritte', 'frequency' => 'daily', 'verification' => 'manual',
+            'status' => 'published', 'starts_on' => today(), 'ends_on' => today()->addWeek(),
+        ]);
+        $challenge->participants()->create([
+            'user_id' => $creator->id,
+            'status' => 'accepted',
+            'responded_at' => now(),
+            'joined_at' => now(),
+        ]);
+
+        Sanctum::actingAs($creator);
+        $url = "/api/v1/challenges/{$challenge->id}";
+
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.can_edit', true)
+            ->assertJsonPath('data.can_delete', true);
+        $this->postJson($url.'/cancel')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.can_edit', false)
+            ->assertJsonPath('data.can_delete', true);
+        $this->deleteJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+        $this->assertDatabaseMissing('challenges', ['id' => $challenge->id]);
+    }
+
     public function test_invitee_responses_stay_private_and_new_comments_remain_visible_on_long_threads(): void
     {
         [$creator, $friend, $viewer] = User::factory()->count(3)->create();

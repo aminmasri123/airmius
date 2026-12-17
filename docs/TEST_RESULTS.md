@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Challenge-Rechte
+- Geändert: Öffentliche Challenges berücksichtigen den Ersteller bei Bearbeiten und Löschen. Abgebrochene Challenges bleiben gesperrt für Änderungen, können aber vom Ersteller gelöscht werden.
+- `php -l` für Controller und Regressionstest: bestanden (PHP 8.4.28).
+- `git diff --check`: bestanden.
+- Der gezielte Laravel-Test `test_cancelled_public_challenge_remains_editable_before_closure_and_deletable_by_creator` ist am 17.12.2026 lokal blockiert: Beim Laravel-Bootstrap fehlt die PHP-Funktion `Illuminate\Support\mb_split()`; die verfügbare Laufzeit enthält die benötigte mbstring-Funktionalität nicht vollständig. Kein produktiver Datenbankzugriff.
+
 ## 17.12.2026 · Recruiting-Statusbenachrichtigungen
 
 - Am 17.12.2026 im Worktree auf `origin/main` plus Recruiting-Änderung geprüft: Web- und API-Statusänderungen verwenden denselben `RecruitingPipelineService`; zuvor wurden nur „offered“ und „hired“ versendet. Regressionstest ergänzt für Web-/API-Änderungen, lokalisierte Statusmeldungen, Ziel-URLs, Ausschluss interner Notizen und keine Doppelbenachrichtigung bei Statuswiederholung.
