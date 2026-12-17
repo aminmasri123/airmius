@@ -1,5 +1,15 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Landingpage modernisiert: Scroll-Animationen, Theme-Konsistenz & Higgsfield-Sportvisuals
+
+- **Scroll-Animationen & Barrierefreiheit (`resources/js/composables/useScrollReveal.js`, `Welcome.vue`):** Neues leichtgewichtiges Scroll-Reveal- und Parallax-System (staggered `IntersectionObserver`-Übergänge, rAF-gedrosselter Parallax-Effekt, oberer Scroll-Fortschrittsbalken, Ken-Burns-Hero-Bewegung) mit strikter `prefers-reduced-motion`-Unterstützung, manuellem Pause-/Play-Toggle im Hero und RTL-Kompatibilität.
+- **Higgsfield-KI-Sportvisuals (`public/img/landing/*.webp`):** 6 kohärente 16:9-WebP-Motive (2048×1152, 91–387 KB) über Higgsfield `z_image` generiert (`hero-stadium.webp`, `team-training.webp`, `coach-tactics.webp`, `runner-focus.webp`, `club-community.webp`, `indoor-sports.webp`) und im Hero, als dynamisches Zielgruppen-Banner bei Tab-Wechsel (`Sportler`, `Trainer`, `Vereine`, `Sponsoren`), als Multi-Sport-Galerie in `#sportarten`, als Blog-Cover, im CTA-Banner sowie in `WelcomeShowcase.vue` eingebunden.
+- **Einheitliches Theme-System & UX-Bereinigung (`Welcome.vue`, `WelcomeShowcase.vue`):** Hartcodierte helle/dunkle Hero- und Sektionsfarben auf CSS-Theme-Variablen (`--bg`, `--card`, `--primary`, `--secondary`, `--border`, `--accent*`) umgestellt, Hero-Visual jetzt auch auf Mobilgeräten sichtbar, `#app` auf `overflow-x-clip` umgestellt und irreführende Social-Icons unter `#kontakt` durch passende Abschnitts-Sprung-Icons ersetzt. Alle Anchor-IDs, A/B-Hero-Varianten, JSON-LD-SEO-Schemas, ARIA-Tabs und das Kontaktformular bleiben erhalten.
+
+## 17.12.2026 · CI-Fix: Admin-Rolle im Test für globale Übungen anlegen
+
+In `tests/Feature/TrainingExerciseLibraryTest.php` (`test_global_exercises_are_visible_to_everyone_but_only_manageable_by_admins`) wird vor `$admin->assignRole('admin')` jetzt `Role::findOrCreate('admin', 'web')` aufgerufen, damit der `RefreshDatabase`-Test in CI nicht mit `RoleDoesNotExist` abbricht.
+
 ## 17.12.2026 · Benachrichtigung an Kurs-Ersteller bei Lektionsnotizen (Web & API)
 
 - Beim Erstellen einer Lektionsnotiz (`PublicLearningController::storeNote` und `Api\V1\LearningController::storeNote`) erhält der Kurs-Ersteller (`$course->user_id`, sofern nicht selbst Verfasser) jetzt eine lokalisierte In-App-Benachrichtigung (`learning.note.created`, DE/EN/FR/AR) mit Verlinkung ins Kurs-Studio.

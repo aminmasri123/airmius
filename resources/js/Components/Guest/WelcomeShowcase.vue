@@ -68,7 +68,7 @@ const exerciseIcons = ['la-walking', 'la-dumbbell', 'la-running']
                         <div class="preview-top"><strong>{{ copy.world }}</strong><span class="demo-label">{{ copy.example }}</span></div>
                         <article class="preview-post">
                             <div class="post-author"><span class="avatar">{{ copy.teamInitials }}</span><div><strong>{{ copy.team }}</strong><small>{{ copy.postTime }}</small></div><i class="las la-ellipsis-h" aria-hidden="true"></i></div>
-                            <img class="post-photo" src="/img/login/airmius-auth-community-events.png" :alt="copy.photoAlt" width="941" height="1672" loading="lazy" decoding="async">
+                            <img class="post-photo" src="/img/landing/team-training.webp" :alt="copy.photoAlt" width="2048" height="1152" loading="lazy" decoding="async">
                             <div class="post-copy"><strong>{{ copy.post }}</strong><p>{{ copy.postText }}</p></div>
                             <div class="post-actions"><span><i class="las la-heart" aria-hidden="true"></i> 24</span><span><i class="las la-comment" aria-hidden="true"></i> 3</span><i class="las la-share" aria-hidden="true"></i></div>
                         </article>
@@ -90,7 +90,7 @@ const exerciseIcons = ['la-walking', 'la-dumbbell', 'la-running']
 
             <div v-else-if="variant === 'community'" class="community-grid">
                 <article class="community-card" data-reveal>
-                    <div class="community-visual shared-moment"><img src="/img/login/airmius-auth-community-events.png" :alt="copy.photoAlt" width="941" height="1672" loading="lazy" decoding="async"><span class="photo-caption"><i class="las la-heart" aria-hidden="true"></i>{{ copy.together }}</span></div>
+                    <div class="community-visual shared-moment"><img src="/img/landing/club-community.webp" :alt="copy.photoAlt" width="2048" height="1152" loading="lazy" decoding="async"><span class="photo-caption"><i class="las la-heart" aria-hidden="true"></i>{{ copy.together }}</span></div>
                     <div class="community-copy"><span class="feature-number">01</span><h3>{{ copy.community.cards[0].title }}</h3><p>{{ copy.community.cards[0].text }}</p></div>
                 </article>
                 <article class="community-card" data-reveal>
@@ -123,7 +123,7 @@ const exerciseIcons = ['la-walking', 'la-dumbbell', 'la-running']
 <style scoped>
 .welcome-showcase {
     padding:clamp(3.5rem,7vw,6rem) 1rem;
-    border-top:1px solid rgb(var(--color-border,220 230 238)/.45);
+    border-top:1px solid color-mix(in srgb, var(--border, #dce6ee) 55%, transparent);
     color:inherit;
     overflow:clip
 }
@@ -185,10 +185,11 @@ const exerciseIcons = ['la-walking', 'la-dumbbell', 'la-running']
     isolation:isolate;
     min-height:570px;
     padding:36px 145px 65px 40px;
-    background:linear-gradient(125deg,#eaf7ff,#f4fbfb 70%,#e5f6f0);
-    border:1px solid #dceaf0;
+    background:linear-gradient(125deg, color-mix(in srgb, var(--accent, #0ea5e9) 14%, var(--card, #eaf7ff)), color-mix(in srgb, var(--card, #f4fbfb) 92%, var(--bg, #fff)) 68%, color-mix(in srgb, var(--accent-2, #10b981) 14%, var(--card, #e5f6f0)));
+    border:1px solid color-mix(in srgb, var(--border, #dceaf0) 80%, transparent);
     border-radius:28px;
-    color:#152d3d
+    color:#152d3d;
+    box-shadow:var(--soft-shadow, 0 18px 50px rgba(14, 74, 116, .12))
 }
 .desktop-preview {
     display:grid;

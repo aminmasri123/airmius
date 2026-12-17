@@ -1,5 +1,27 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Landingpage-Modernisierung (Scroll-Animationen & Higgsfield-Visuals)
+
+- Geändert / neu: `resources/js/composables/useScrollReveal.js`, `resources/js/Pages/Welcome.vue`, `resources/js/Components/Guest/WelcomeShowcase.vue`, `public/img/landing/{hero-stadium,team-training,coach-tactics,runner-focus,club-community,indoor-sports}.webp`, `public/build/*`.
+- `npm.cmd run build`: **bestanden** (1.266 Module, `Welcome-KfAgicKz.js` 19,75 kB gzip, `Welcome-C8HT5zFx.css` 5,15 kB gzip, `✓ built in 21.70s`).
+- `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden** (`Vite manifest and all referenced assets verified.`).
+- `node --test tests/Deployment/buildManifest.test.mjs`: **4/4 bestanden**.
+- `node --test tests/Frontend/*.test.mjs`: **308/309 bestanden** (inkl. Theme-Kontrast- und Air-Button-Tests; einzige Abweichung ist der vorbestehende, in `KNOWN_BUGS.md` dokumentierte `uiInventory.test.mjs`-Test).
+- `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert:
+  - `php artisan test tests/Feature/WelcomePublicTest.php tests/Feature/PublicSeoTest.php tests/Feature/LocalizedGuestSeoTest.php` (lokale Windows-PHP-CLI ohne aktivierte `mbstring`-Erweiterung in Subprozessen bzw. `vendor/autoload.php`-Pfad im PHPUnit-Lauf).
+  - Higgsfield-Video-Generierung (`kling3_0_turbo`, `seedance_2_5`) und `gpt_image_2_6`: vom Higgsfield-Free-Plan blockiert (`job_minimum_basic_plan_required`); stattdessen 6 hochauflösende WebP-Motive mit Higgsfield `z_image` generiert (Restguthaben > 9 Credits).
+  - Hugging Face Modell-Aufruf: lokal kein `HF_TOKEN` / `HUGGINGFACE_HUB_TOKEN` konfiguriert.
+  - Manuelle Browser-/Viewport-Abnahme (360–390 px, 768 px, 1280 px, Dark/Air, RTL): noch ausstehend. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
+## 17.12.2026 · CI-Fix für Hostinger-Deploy #325 (`d53b0ba`)
+
+- Hostinger-Lauf [#325](https://github.com/aminmasri123/airmius/actions/runs/50120367667) auf `d53b0ba` geprüft: `mysql-logistics` und der zuvor korrigierte Test `test_web_exercise_library_destroy_removes_own_exercise_and_forbids_outsider` bestanden; `release` scheiterte in Schritt 8 (`Test backend against the complete build`) mit **1 fehlgeschlagen, 7 übersprungen, 4.602 bestanden (122.849 Assertions)**.
+- Ursache: `Tests\Feature\TrainingExerciseLibraryTest::test_global_exercises_are_visible_to_everyone_but_only_manageable_by_admins` (`tests/Feature/TrainingExerciseLibraryTest.php:449`, aus Commit `56b43af59`) wies `$admin->assignRole('admin')` zu, ohne die Spatie-Rolle zuvor im `RefreshDatabase`-Test anzulegen (`RoleDoesNotExist: There is no role named 'admin' for guard 'web'`).
+- Korrektur: `Role::findOrCreate('admin', 'web')` (analog zu `SupportInboxNotificationTest`) in `tests/Feature/TrainingExerciseLibraryTest.php` ergänzt.
+- Lokale Prüfungen (Windows, PHP 8.4.28): `php -l tests/Feature/TrainingExerciseLibraryTest.php` und `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `vendor/bin/phpunit` (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum). Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · Benachrichtigung an Kurs-Ersteller bei Lektionsnotizen
 
 - Geändert: `app/Http/Controllers/PublicLearningController.php`, `app/Http/Controllers/Api/V1/LearningController.php`, `lang/{de,en,fr,ar}/learning.php`, `tests/Feature/LearningParticipationTest.php`.

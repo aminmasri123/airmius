@@ -7,6 +7,7 @@ import Subnav from '@/Components/Guest/Subnav.vue'
 import Footer from '@/Components/Guest/Footer.vue'
 import SeoHead from '@/Components/Guest/SeoHead.vue'
 import WelcomeShowcase from '@/Components/Guest/WelcomeShowcase.vue'
+import { useScrollReveal } from '@/composables/useScrollReveal'
 import { canTrackMarketingEvent } from '@/services/privacyConsent'
 import { readLocalPreference, writeLocalPreference } from '@/services/localPreferences'
 
@@ -17,6 +18,15 @@ const props = defineProps({
 
 const { t } = useI18n()
 const page = usePage()
+const landingRoot = ref(null)
+
+const {
+    motionEnabled,
+    motionPaused,
+    revealReady,
+    scrollProgress,
+    toggleMotion,
+} = useScrollReveal(landingRoot)
 
 const safeRoute = (name, fallback = '') => {
     try {
@@ -39,10 +49,12 @@ onMounted(() => {
     writeLocalPreference('airmius_hero_variant', resolvedVariant)
     trackLandingEvent('landing_view', { hero_variant: resolvedVariant, section: 'hero' })
 })
+
 // ========================
 // STATE
 // ========================
 const activeTab = ref('sportler')
+
 const trackLandingEvent = (eventName, payload = {}) => {
     if (typeof window === 'undefined') {
         return
@@ -110,6 +122,57 @@ const tabs = [
     { key: 'sponsoren', labelKey: 'guest.welcome.audiences.sponsors' },
 ]
 
+const audienceMedia = {
+    sportler: {
+        image: '/img/landing/runner-focus.webp',
+        accentClass: 'from-air-blue/80 via-air-blue/25 to-transparent',
+        badgeClass: 'bg-air-blue text-on-accent',
+        icon: 'las la-running',
+    },
+    trainer: {
+        image: '/img/landing/coach-tactics.webp',
+        accentClass: 'from-air-green/80 via-air-green/25 to-transparent',
+        badgeClass: 'bg-air-green text-slate-950',
+        icon: 'las la-clipboard-list',
+    },
+    vereine: {
+        image: '/img/landing/club-community.webp',
+        accentClass: 'from-air-orange/80 via-air-orange/25 to-transparent',
+        badgeClass: 'bg-air-orange text-slate-950',
+        icon: 'las la-landmark',
+    },
+    sponsoren: {
+        image: '/img/landing/indoor-sports.webp',
+        accentClass: 'from-violet-600/80 via-violet-500/25 to-transparent',
+        badgeClass: 'bg-violet-500 text-white',
+        icon: 'las la-handshake',
+    },
+}
+
+const activeAudienceMedia = computed(() => audienceMedia[activeTab.value] || audienceMedia.sportler)
+const activeTabMeta = computed(() => tabs.find((tab) => tab.key === activeTab.value) || tabs[0])
+
+const sportsGallery = [
+    {
+        key: 'track',
+        image: '/img/landing/runner-focus.webp',
+        labelKey: 'guest.welcome.sports.items.fitness',
+        icon: 'las la-running',
+    },
+    {
+        key: 'pitch',
+        image: '/img/landing/team-training.webp',
+        labelKey: 'guest.welcome.sports.items.football',
+        icon: 'las la-futbol',
+    },
+    {
+        key: 'arena',
+        image: '/img/landing/indoor-sports.webp',
+        labelKey: 'guest.welcome.sports.items.volleyball',
+        icon: 'las la-volleyball-ball',
+    },
+]
+
 const heroTrustItems = [
     {
         key: 'start',
@@ -175,7 +238,7 @@ const mockupCards = [
         key: 'chat',
         icon: 'las la-comment',
         bgClass: 'bg-air-blue/10',
-        borderClass: 'border-air-blue/20',
+        borderClass: 'border-air-blue/25',
         iconBgClass: 'bg-air-blue/20',
         iconTextClass: 'text-readable-accent',
         titleKey: 'guest.welcome.mockup.chat.title',
@@ -185,7 +248,7 @@ const mockupCards = [
         key: 'game',
         icon: 'las la-calendar',
         bgClass: 'bg-air-green/10',
-        borderClass: 'border-air-green/20',
+        borderClass: 'border-air-green/25',
         iconBgClass: 'bg-air-green/20',
         iconTextClass: 'text-readable-emerald',
         titleKey: 'guest.welcome.mockup.game.title',
@@ -195,7 +258,7 @@ const mockupCards = [
         key: 'stats',
         icon: 'las la-chart-bar',
         bgClass: 'bg-air-orange/10',
-        borderClass: 'border-air-orange/20',
+        borderClass: 'border-air-orange/25',
         iconBgClass: 'bg-air-orange/20',
         iconTextClass: 'text-readable-orange',
         titleKey: 'guest.welcome.mockup.stats.title',
@@ -289,16 +352,16 @@ const aboutBadges = [
 ]
 
 const blogCards = [
-    ['las la-brain', 'air-blue', 'guest.welcome.blog.cards.training.category', 'guest.welcome.blog.cards.training.title', 'guest.welcome.blog.cards.training.text'],
-    ['las la-fire', 'air-green', 'guest.welcome.blog.cards.motivation.category', 'guest.welcome.blog.cards.motivation.title', 'guest.welcome.blog.cards.motivation.text'],
-    ['las la-laptop-code', 'air-orange', 'guest.welcome.blog.cards.digital.category', 'guest.welcome.blog.cards.digital.title', 'guest.welcome.blog.cards.digital.text'],
+    ['las la-brain', 'air-blue', 'guest.welcome.blog.cards.training.category', 'guest.welcome.blog.cards.training.title', 'guest.welcome.blog.cards.training.text', '/img/landing/coach-tactics.webp'],
+    ['las la-fire', 'air-green', 'guest.welcome.blog.cards.motivation.category', 'guest.welcome.blog.cards.motivation.title', 'guest.welcome.blog.cards.motivation.text', '/img/landing/runner-focus.webp'],
+    ['las la-laptop-code', 'air-orange', 'guest.welcome.blog.cards.digital.category', 'guest.welcome.blog.cards.digital.title', 'guest.welcome.blog.cards.digital.text', '/img/landing/club-community.webp'],
 ]
 
 // Inertia Form für Validation + Loading State
 const form = useForm({
     name: '',
     email: '',
-    message: ''
+    message: '',
 })
 const heroVariant = ref('A')
 const heroCopy = computed(() => {
@@ -477,7 +540,7 @@ const submitForm = () => {
             trackLandingEvent('contact_form_submit_success', {
                 hero_variant: heroVariant.value,
             })
-            setTimeout(() => formSuccess.value = false, 3000)
+            setTimeout(() => { formSuccess.value = false }, 3000)
         },
         onError: () => {
             formSuccess.value = false
@@ -521,11 +584,9 @@ const onBannerSecondaryCtaClick = () => {
     })
     scrollTo('funktionen')
 }
-
 </script>
 
 <template>
-
     <SeoHead
         :title="t('guest.welcome.seo.title')"
         :description="t('guest.welcome.seo.description')"
@@ -535,96 +596,188 @@ const onBannerSecondaryCtaClick = () => {
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-card focus:px-4 focus:py-2 focus:rounded-lg focus:border focus:border-border">
         {{ t('guest.welcome.skip_to_content') }}
     </a>
-    <div id="app" class="w-full h-full bg-bg text-primary overflow-auto">
+
+    <div
+        id="app"
+        ref="landingRoot"
+        class="landing-root w-full min-h-screen bg-bg text-primary overflow-x-clip"
+        :class="{
+            'reveal-ready': revealReady && motionEnabled && !motionPaused,
+            'motion-paused': motionPaused || !motionEnabled,
+        }"
+    >
+        <!-- SCROLL PROGRESS BAR -->
+        <div class="scroll-progress-track" aria-hidden="true">
+            <div class="scroll-progress-bar" :style="{ transform: `scaleX(${scrollProgress})` }"></div>
+        </div>
+
         <!-- NAV -->
         <Nav :canLogin="canLogin" :canRegister="canRegister" />
 
         <!-- SUB NAV -->
-         <Subnav />
+        <Subnav />
 
         <!-- MAIN CONTENT -->
         <main id="main-content">
 
         <!-- HERO -->
-        <section id="hero" class="landing-hero relative isolate pt-16 pb-14 sm:pt-36 sm:pb-20 px-4 min-h-[calc(100dvh-5rem)] sm:min-h-[calc(100dvh-7rem)] flex items-center">
-            <div class="landing-hero__backdrop" aria-hidden="true"></div>
-            <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-12 lg:gap-32 relative z-10">
-                <div class="flex-1 text-center lg:text-left landing-hero__copy">
-                    <div
-                        class="anim-fade inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 text-xs font-medium text-readable-emerald mb-6">
-                        <span class="pulse-dot bg-air-green"></span> {{ heroCopy.badge }}
+        <section id="hero" class="landing-hero relative isolate pt-20 pb-16 sm:pt-36 sm:pb-24 px-4 min-h-[calc(100dvh-5rem)] sm:min-h-[calc(100dvh-7rem)] flex items-center">
+            <!-- Cinematic Higgsfield Backdrop with Ken-Burns + Parallax -->
+            <div class="landing-hero__media" aria-hidden="true" data-parallax="0.16">
+                <img
+                    src="/img/landing/hero-stadium.webp"
+                    alt=""
+                    width="2048"
+                    height="1152"
+                    fetchpriority="high"
+                    decoding="async"
+                    class="landing-hero__bg-image"
+                >
+                <div class="landing-hero__scrim"></div>
+                <div class="landing-hero__orb landing-hero__orb--blue"></div>
+                <div class="landing-hero__orb landing-hero__orb--green"></div>
+            </div>
+
+            <div class="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12 relative z-10">
+                <div class="lg:col-span-7 text-center lg:text-start landing-hero__copy">
+                    <div class="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-6">
+                        <div class="anim-fade inline-flex items-center gap-2 rounded-full border border-border bg-card/85 backdrop-blur px-4 py-1.5 text-xs font-semibold text-readable-emerald shadow-sm">
+                            <span class="pulse-dot bg-air-green"></span>
+                            {{ heroCopy.badge }}
+                        </div>
+                        <button
+                            v-if="motionEnabled"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/75 backdrop-blur px-3 py-1.5 text-xs font-medium text-secondary hover:text-primary hover:border-air-blue/50 transition"
+                            :aria-pressed="motionPaused"
+                            @click="toggleMotion"
+                        >
+                            <i :class="['las', motionPaused ? 'la-play' : 'la-pause']" aria-hidden="true"></i>
+                            <span class="sr-only">{{ motionPaused ? 'Play' : 'Pause' }}</span>
+                        </button>
                     </div>
-                    <h1 id="hero-title"
-                        class="anim-fade-d1 font-heading font-900 text-4xl sm:text-5xl lg:text-6xl leading-tight tracking-tight">
+
+                    <h1
+                        id="hero-title"
+                        class="anim-fade-d1 font-heading font-900 text-4xl sm:text-5xl lg:text-6xl leading-[1.08] tracking-tight text-primary"
+                    >
                         {{ heroCopy.title }} <br>
-                        <span class="text-readable-accent">{{ heroCopy.highlight }}</span>
+                        <span class="hero-gradient-text">{{ heroCopy.highlight }}</span>
                     </h1>
-                    <p id="hero-subtitle"
-                        class="anim-fade-d2 mt-5 text-secondary text-lg sm:text-xl max-w-xl mx-auto lg:mx-0 leading-relaxed">
+
+                    <p
+                        id="hero-subtitle"
+                        class="anim-fade-d2 mt-5 text-secondary text-lg sm:text-xl max-w-xl mx-auto lg:mx-0 leading-relaxed"
+                    >
                         {{ heroCopy.subtitle }}
                     </p>
+
                     <div class="anim-fade-d2 mt-6 flex flex-wrap justify-center lg:justify-start gap-2" :aria-label="t('guest.welcome.hero.audience_label')">
-                        <span v-for="tab in tabs.slice(0, 3)" :key="tab.key" class="audience-pill">
+                        <button
+                            v-for="tab in tabs"
+                            :key="tab.key"
+                            type="button"
+                            class="audience-pill"
+                            @click="switchTab(tab.key); scrollTo('vorteile')"
+                        >
                             {{ t(tab.labelKey) }}
-                        </span>
+                        </button>
                     </div>
+
                     <div class="anim-fade-d3 mt-8 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
-                        <a :href="heroPrimaryCta" :aria-label="heroPrimaryCtaLabel" @click="onHeroPrimaryCtaClick"
-                            class="bg-air-blue hover:bg-blue-600 glow-blue text-on-accent font-bold px-8 py-3.5 rounded-full text-center transition hover:text-white">
+                        <a
+                            :href="heroPrimaryCta"
+                            :aria-label="heroPrimaryCtaLabel"
+                            @click="onHeroPrimaryCtaClick"
+                            class="bg-air-blue hover:bg-blue-600 glow-blue text-on-accent font-bold px-8 py-3.5 rounded-full text-center transition hover:text-white hover:-translate-y-0.5"
+                        >
                             {{ heroPrimaryCtaLabel }}
                         </a>
-                        <button type="button" @click="onHeroSecondaryCtaClick"
-                            class="border border-border bg-card text-primary shadow-sm hover:border-air-blue/50 hover:bg-muted font-semibold px-8 py-3.5 rounded-full text-center transition">
+                        <button
+                            type="button"
+                            @click="onHeroSecondaryCtaClick"
+                            class="border border-border bg-card/90 backdrop-blur text-primary shadow-sm hover:border-air-blue/50 hover:bg-muted font-semibold px-8 py-3.5 rounded-full text-center transition hover:-translate-y-0.5"
+                        >
                             {{ heroCopy.secondaryCta }}
                         </button>
                     </div>
-                    <div
-                        class="anim-fade-d4 mt-8 flex flex-wrap items-center gap-4 justify-center lg:justify-start text-sm text-secondary">
+
+                    <div class="anim-fade-d4 mt-7 flex flex-wrap items-center gap-4 justify-center lg:justify-start text-sm text-secondary">
                         <span v-for="item in heroTrustItems" :key="item.key" class="flex items-center gap-1.5">
                             <i class="las la-check-circle text-readable-emerald" aria-hidden="true"></i>{{ t(item.titleKey) }}
                         </span>
                     </div>
+
                     <div class="anim-fade-d4 mt-6 hidden sm:grid sm:grid-cols-3 gap-3 max-w-2xl mx-auto lg:mx-0">
-                        <div v-for="item in heroTrustItems" :key="item.key"
-                            class="rounded-2xl border border-border bg-card p-4 text-left">
-                            <i :class="[item.icon, 'text-readable-emerald text-xl mb-2']" aria-hidden="true"></i>
+                        <div
+                            v-for="item in heroTrustItems"
+                            :key="item.key"
+                            class="rounded-2xl border border-border bg-card/85 backdrop-blur-md p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-air-blue/40"
+                        >
+                            <i :class="[item.icon, 'text-readable-emerald text-xl mb-2 block']" aria-hidden="true"></i>
                             <div class="font-heading font-700 text-sm text-primary">{{ t(item.titleKey) }}</div>
                             <p class="mt-1 text-xs text-secondary leading-snug">{{ t(item.textKey) }}</p>
                         </div>
                     </div>
                 </div>
 
-
-
-
-
-                <!-- Mockup: mobil ausblenden -->
-                <div class="hidden lg:block flex-1 max-w-lg w-full">
-                    <div class="mockup-screen float-loop">
-                        <div class="flex items-center gap-2 mb-4">
-                            <span class="w-3 h-3 rounded-full bg-red-500/80"></span>
-                            <span class="w-3 h-3 rounded-full bg-yellow-500/80"></span>
-                            <span class="w-3 h-3 rounded-full bg-green-500/80"></span>
+                <!-- Cinematic Sport Visual + Live Airmius Activity Overlay (Desktop & Mobile) -->
+                <div class="lg:col-span-5 w-full max-w-xl mx-auto lg:max-w-none" data-parallax="-0.12">
+                    <div class="hero-visual-stage mockup-screen float-loop">
+                        <div class="hero-visual-photo-wrap">
+                            <img
+                                src="/img/landing/team-training.webp"
+                                :alt="heroCopy.highlight"
+                                width="2048"
+                                height="1152"
+                                decoding="async"
+                                class="hero-visual-photo"
+                            >
+                            <div class="hero-visual-photo-overlay" aria-hidden="true"></div>
+                            <div class="hero-visual-topbar">
+                                <div class="flex items-center gap-1.5" aria-hidden="true">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-red-400/90"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-300/90"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/90"></span>
+                                </div>
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-950/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                                    Airmius Live
+                                </span>
+                            </div>
                         </div>
-                        <div class="space-y-3">
+
+                        <div class="mt-4 space-y-2.5">
                             <div
                                 v-for="(card, index) in mockupCards"
                                 :key="card.key"
                                 :class="[`card-item item-${index + 1}`, card.bgClass, card.borderClass]"
-                                class="border rounded-xl p-3 flex items-center gap-3">
-                                <div :class="card.iconBgClass" class="w-10 h-10 rounded-lg flex items-center justify-center">
-                                    <i :class="[card.icon, card.iconTextClass]"></i>
+                                class="border rounded-xl p-3 flex items-center gap-3 transition hover:scale-[1.01]"
+                            >
+                                <div :class="card.iconBgClass" class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center">
+                                    <i :class="[card.icon, card.iconTextClass, 'text-lg']" aria-hidden="true"></i>
                                 </div>
-                                <div>
-                                    <div class="text-xs text-gray-400">{{ t(card.titleKey) }}</div>
-                                    <div class="text-sm font-medium">{{ t(card.textKey) }}</div>
+                                <div class="min-w-0">
+                                    <div class="text-xs text-secondary truncate">{{ t(card.titleKey) }}</div>
+                                    <div class="text-sm font-semibold text-primary truncate">{{ t(card.textKey) }}</div>
                                 </div>
                             </div>
 
-                            <div class="flex gap-2 mt-2 card-item item-4">
-                                <div v-for="(stat, index) in mockupStats" :key="stat.key" class="flex-1 bg-white/5 rounded-lg p-2 text-center">
-                                    <div :class="['text-2xl font-heading font-bold', index === 0 ? 'text-readable-accent' : index === 1 ? 'text-readable-emerald' : 'text-readable-orange']">{{ stat.value }}</div>
-                                    <div class="text-[10px] text-gray-500">{{ t(stat.labelKey) }}</div>
+                            <div class="grid grid-cols-3 gap-2 pt-1 card-item item-4">
+                                <div
+                                    v-for="(stat, index) in mockupStats"
+                                    :key="stat.key"
+                                    class="rounded-xl border border-border bg-bg/75 p-2.5 text-center"
+                                >
+                                    <div
+                                        :class="[
+                                            'text-xl sm:text-2xl font-heading font-800',
+                                            index === 0 ? 'text-readable-accent' : index === 1 ? 'text-readable-emerald' : 'text-readable-orange',
+                                        ]"
+                                    >
+                                        {{ stat.value }}
+                                    </div>
+                                    <div class="text-[11px] text-secondary truncate">{{ t(stat.labelKey) }}</div>
                                 </div>
                             </div>
                         </div>
@@ -632,37 +785,52 @@ const onBannerSecondaryCtaClick = () => {
                 </div>
             </div>
         </section>
-        <!-- PROBLEM LÖSUNG -->
+
+        <!-- PLATFORM SHOWCASE -->
         <WelcomeShowcase variant="platform" :join-url="heroPrimaryCta" />
 
-        <section class="py-16 sm:py-24 px-4 border-t border-white/5 min-h-screen sm:h-dvh flex items-center">
+        <!-- PROBLEM / LÖSUNG -->
+        <section class="py-16 sm:py-24 px-4 border-t border-border/60">
             <div class="max-w-6xl mx-auto">
-                <div class="text-center mb-14">
+                <div class="text-center mb-12 sm:mb-14" data-reveal>
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl">
                         {{ t('guest.welcome.problem.title_before') }}
                         <span class="text-readable-red">{{ t('guest.welcome.problem.title_bad') }}</span>
                         {{ t('guest.welcome.problem.title_middle') }}
                         <span class="text-readable-emerald">{{ t('guest.welcome.problem.title_good') }}</span>
                     </h2>
-                    <p class="text-gray-400 mt-3 max-w-2xl mx-auto">{{ t('guest.welcome.problem.subtitle') }}</p>
-                    <p class="text-gray-400 mt-2">{{ t('guest.welcome.problem.description') }}</p>
+                    <p class="text-secondary mt-3 max-w-2xl mx-auto">{{ t('guest.welcome.problem.subtitle') }}</p>
+                    <p class="text-secondary mt-2">{{ t('guest.welcome.problem.description') }}</p>
                 </div>
+
                 <div class="grid sm:grid-cols-3 gap-6">
-                    <div v-for="card in problemCards" :key="card.key" class="grad-card rounded-2xl p-6 text-center">
+                    <div
+                        v-for="(card, index) in problemCards"
+                        :key="card.key"
+                        data-reveal
+                        :data-reveal-delay="index * 90"
+                        class="grad-card interactive-card rounded-2xl p-6 text-center"
+                    >
                         <div class="w-14 h-14 mx-auto rounded-xl bg-red-500/10 flex items-center justify-center mb-4">
-                            <i :class="[card.icon, 'text-readable-red text-3xl']"></i>
+                            <i :class="[card.icon, 'text-readable-red text-3xl']" aria-hidden="true"></i>
                         </div>
                         <h3 class="font-heading font-700 text-lg mb-2">{{ t(card.titleKey) }}</h3>
-                        <p class="text-sm text-gray-400">{{ t(card.textKey) }}</p>
-                        <div class="mt-4 pt-4 border-t border-white/5">
+                        <p class="text-sm text-secondary">{{ t(card.textKey) }}</p>
+                        <div class="mt-4 pt-4 border-t border-border/60">
                             <span class="text-readable-emerald text-sm font-semibold">→ {{ t(card.solutionKey) }}</span>
                         </div>
                     </div>
                 </div>
+
                 <div class="mt-10 grid sm:grid-cols-3 gap-4">
-                    <div v-for="point in proofPoints" :key="point.value"
-                        class="rounded-2xl border border-border bg-card/85 px-5 py-4 text-center shadow-sm backdrop-blur">
-                        <div class="font-heading font-800 text-2xl text-primary">{{ point.value }}</div>
+                    <div
+                        v-for="(point, index) in proofPoints"
+                        :key="point.value"
+                        data-reveal
+                        :data-reveal-delay="index * 80"
+                        class="rounded-2xl border border-border bg-card/85 px-5 py-5 text-center shadow-sm backdrop-blur transition hover:-translate-y-0.5"
+                    >
+                        <div class="font-heading font-800 text-2xl sm:text-3xl text-primary">{{ point.value }}</div>
                         <p class="mt-1 text-xs font-semibold text-secondary">{{ point.label }}</p>
                     </div>
                 </div>
@@ -670,237 +838,374 @@ const onBannerSecondaryCtaClick = () => {
         </section>
 
         <!-- VORTEILE -->
-        <section id="vorteile" class="py-16 sm:py-24 px-4 border-t border-white/5">
+        <section id="vorteile" class="py-16 sm:py-24 px-4 border-t border-border/60">
             <div class="max-w-6xl mx-auto">
-                <div class="text-center mb-8 sm:mb-10 px-2">
-                    <span
-                        class="text-readable-accent text-xs sm:text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.benefits') }}</span>
+                <div class="text-center mb-8 sm:mb-10 px-2" data-reveal>
+                    <span class="text-readable-accent text-xs sm:text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.benefits') }}</span>
                     <h2 class="font-heading font-800 text-2xl sm:text-3xl lg:text-4xl mt-2 leading-tight">
                         {{ t('guest.welcome.benefits.title_before') }}
                         <span class="bg-gradient-to-r from-air-blue to-air-green bg-clip-text text-transparent">{{ t('guest.welcome.benefits.title_highlight') }}</span>
                     </h2>
-                    <p class="text-gray-400 mt-3 text-sm sm:text-base max-w-xl mx-auto">{{ t('guest.welcome.benefits.subtitle') }}</p>
+                    <p class="text-secondary mt-3 text-sm sm:text-base max-w-xl mx-auto">{{ t('guest.welcome.benefits.subtitle') }}</p>
                 </div>
 
-                <!-- Tabs: Mobil nur Icons, horizontal scroll -->
-                <div class="mb-8 sm:mb-10 flex justify-center px-4">
-                    <div class="inline-flex bg-white/5 rounded-full p-1 gap-1 flex-wrap justify-center" role="tablist"
-                        :aria-label="t('guest.welcome.benefits.audience_label')">
-                        <button v-for="tab in tabs" :key="tab.key" type="button" role="tab" :id="`tab-${tab.key}`"
-                            :aria-controls="`tabpanel-${tab.key}`" :aria-selected="activeTab === tab.key"
-                            :tabindex="activeTab === tab.key ? 0 : -1" @click="switchTab(tab.key)"
-                            @keydown="onTabKeydown" :class="[
-                            'rounded-full px-4 sm:px-5 py-2.5 text-sm font-semibold transition-all flex items-center gap-2 whitespace-nowrap',
-                            activeTab === tab.key ? 'tab-active' : 'text-gray-400 hover:text-white'
-                        ]">
+                <!-- Tabs -->
+                <div class="mb-8 flex justify-center px-2" data-reveal data-reveal-delay="60">
+                    <div
+                        class="inline-flex bg-card border border-border rounded-full p-1 gap-1 flex-wrap justify-center shadow-sm"
+                        role="tablist"
+                        :aria-label="t('guest.welcome.benefits.audience_label')"
+                    >
+                        <button
+                            v-for="tab in tabs"
+                            :key="tab.key"
+                            type="button"
+                            role="tab"
+                            :id="`tab-${tab.key}`"
+                            :aria-controls="`tabpanel-${tab.key}`"
+                            :aria-selected="activeTab === tab.key"
+                            :tabindex="activeTab === tab.key ? 0 : -1"
+                            @click="switchTab(tab.key)"
+                            @keydown="onTabKeydown"
+                            :class="[
+                                'rounded-full px-4 sm:px-5 py-2.5 text-sm font-semibold transition-all flex items-center gap-2 whitespace-nowrap',
+                                activeTab === tab.key ? 'tab-active' : 'text-secondary hover:text-primary',
+                            ]"
+                        >
                             {{ t(tab.labelKey) }}
                         </button>
                     </div>
                 </div>
 
-                <div v-if="activeTab === 'sportler'" id="tabpanel-sportler" role="tabpanel" aria-labelledby="tab-sportler"
-                    class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <!-- Dynamic Higgsfield Audience Visual Banner -->
+                <div class="mb-8" data-reveal data-reveal-delay="100">
+                    <Transition name="audience-fade" mode="out-in">
+                        <div :key="activeTab" class="audience-spotlight relative overflow-hidden rounded-3xl border border-border shadow-lg">
+                            <img
+                                :src="activeAudienceMedia.image"
+                                :alt="t(activeTabMeta.labelKey)"
+                                width="2048"
+                                height="1152"
+                                loading="lazy"
+                                decoding="async"
+                                class="audience-spotlight__img"
+                            >
+                            <div :class="['absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r', activeAudienceMedia.accentClass]" aria-hidden="true"></div>
+                            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent" aria-hidden="true"></div>
+                            <div class="relative z-10 flex min-h-[190px] sm:min-h-[240px] flex-col justify-end p-6 sm:p-8 text-white">
+                                <span :class="['inline-flex w-fit items-center gap-2 rounded-full px-3.5 py-1 text-xs font-bold shadow-sm', activeAudienceMedia.badgeClass]">
+                                    <i :class="activeAudienceMedia.icon" aria-hidden="true"></i>
+                                    {{ t(activeTabMeta.labelKey) }}
+                                </span>
+                                <p class="mt-3 max-w-xl text-sm sm:text-base font-medium text-white/95 drop-shadow-sm">
+                                    {{ t('guest.welcome.benefits.subtitle') }}
+                                </p>
+                            </div>
+                        </div>
+                    </Transition>
+                </div>
+
+                <div
+                    v-if="activeTab === 'sportler'"
+                    id="tabpanel-sportler"
+                    role="tabpanel"
+                    aria-labelledby="tab-sportler"
+                    class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+                >
                     <div
-                        v-for="(card, index) in benefitCards.sportler"
+                        v-for="card in benefitCards.sportler"
                         :key="card[1]"
                         :class="card[3] || ''"
-                        class="benefit-card grad-card rounded-xl sm:rounded-2xl p-3 sm:p-5"
+                        class="benefit-card grad-card interactive-card rounded-xl sm:rounded-2xl p-3.5 sm:p-5"
                     >
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-air-blue/15 flex items-center justify-center mb-2 sm:mb-3">
-                            <i :class="[card[0], 'text-readable-accent text-lg sm:text-xl']"></i>
+                            <i :class="[card[0], 'text-readable-accent text-lg sm:text-xl']" aria-hidden="true"></i>
                         </div>
                         <h4 class="font-heading font-600 text-xs sm:text-sm mb-1 leading-tight">{{ t(card[1]) }}</h4>
-                        <p class="text-xs text-gray-400 leading-snug">{{ t(card[2]) }}</p>
+                        <p class="text-xs text-secondary leading-snug">{{ t(card[2]) }}</p>
                     </div>
                 </div>
 
-                <div v-if="activeTab === 'trainer'" id="tabpanel-trainer" role="tabpanel" aria-labelledby="tab-trainer"
-                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                <div
+                    v-if="activeTab === 'trainer'"
+                    id="tabpanel-trainer"
+                    role="tabpanel"
+                    aria-labelledby="tab-trainer"
+                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+                >
                     <div
                         v-for="card in benefitCards.trainer"
                         :key="card[1]"
-                        class="benefit-card grad-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
+                        class="benefit-card grad-card interactive-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
                     >
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-air-green/15 flex items-center justify-center mb-2 sm:mb-3">
-                            <i :class="[card[0], 'text-readable-emerald text-lg sm:text-xl']"></i>
+                            <i :class="[card[0], 'text-readable-emerald text-lg sm:text-xl']" aria-hidden="true"></i>
                         </div>
                         <h4 class="font-heading font-600 text-sm mb-1">{{ t(card[1]) }}</h4>
-                        <p class="text-xs text-gray-400">{{ t(card[2]) }}</p>
+                        <p class="text-xs text-secondary">{{ t(card[2]) }}</p>
                     </div>
-                    <Link :href="route('register', { account: 'coach' })" class="col-span-full mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-air-green px-6 py-3 text-sm font-bold text-slate-950">
-                        <i class="las la-arrow-right"></i>{{ t('Als Trainer starten') }}
+                    <Link
+                        :href="route('register', { account: 'coach' })"
+                        class="col-span-full mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-air-green px-6 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105"
+                    >
+                        <i class="las la-arrow-right" aria-hidden="true"></i>{{ t('Als Trainer starten') }}
                     </Link>
                 </div>
 
-                <div v-if="activeTab === 'vereine'" id="tabpanel-vereine" role="tabpanel" aria-labelledby="tab-vereine"
-                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                <div
+                    v-if="activeTab === 'vereine'"
+                    id="tabpanel-vereine"
+                    role="tabpanel"
+                    aria-labelledby="tab-vereine"
+                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4"
+                >
                     <div
                         v-for="card in benefitCards.vereine"
                         :key="card[1]"
-                        class="benefit-card grad-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
+                        class="benefit-card grad-card interactive-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
                     >
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-air-orange/15 flex items-center justify-center mb-2 sm:mb-3">
-                            <i :class="[card[0], 'text-readable-orange text-lg sm:text-xl']"></i>
+                            <i :class="[card[0], 'text-readable-orange text-lg sm:text-xl']" aria-hidden="true"></i>
                         </div>
                         <h4 class="font-heading font-600 text-sm mb-1">{{ t(card[1]) }}</h4>
-                        <p class="text-xs text-gray-400">{{ t(card[2]) }}</p>
+                        <p class="text-xs text-secondary">{{ t(card[2]) }}</p>
                     </div>
-                    <Link :href="route('register', { account: 'club' })" class="col-span-full mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-air-orange px-6 py-3 text-sm font-bold text-slate-950">
-                        <i class="las la-arrow-right"></i>{{ t('Verein registrieren') }}
+                    <Link
+                        :href="route('register', { account: 'club' })"
+                        class="col-span-full mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-air-orange px-6 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105"
+                    >
+                        <i class="las la-arrow-right" aria-hidden="true"></i>{{ t('Verein registrieren') }}
                     </Link>
                 </div>
 
-                <div v-if="activeTab === 'sponsoren'" id="tabpanel-sponsoren" role="tabpanel" aria-labelledby="tab-sponsoren"
-                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                <div
+                    v-if="activeTab === 'sponsoren'"
+                    id="tabpanel-sponsoren"
+                    role="tabpanel"
+                    aria-labelledby="tab-sponsoren"
+                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4"
+                >
                     <div
                         v-for="card in benefitCards.sponsoren"
                         :key="card[1]"
-                        class="benefit-card grad-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
+                        class="benefit-card grad-card interactive-card rounded-xl sm:rounded-2xl p-4 sm:p-5"
                     >
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-violet-500/15 flex items-center justify-center mb-2 sm:mb-3">
-                            <i :class="[card[0], 'text-readable-violet text-lg sm:text-xl']"></i>
+                            <i :class="[card[0], 'text-readable-violet text-lg sm:text-xl']" aria-hidden="true"></i>
                         </div>
                         <h4 class="font-heading font-600 text-sm mb-1">{{ t(card[1]) }}</h4>
-                        <p class="text-xs text-gray-400">{{ t(card[2]) }}</p>
+                        <p class="text-xs text-secondary">{{ t(card[2]) }}</p>
                     </div>
-                    <Link :href="route('register', { account: 'sponsor' })" class="col-span-full mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-violet-500 px-6 py-3 text-sm font-bold text-black">
-                        <i class="las la-arrow-right"></i>{{ t('Als Sponsor starten') }}
+                    <Link
+                        :href="route('register', { account: 'sponsor' })"
+                        class="col-span-full mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-violet-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-violet-600"
+                    >
+                        <i class="las la-arrow-right" aria-hidden="true"></i>{{ t('Als Sponsor starten') }}
                     </Link>
                 </div>
             </div>
         </section>
 
+        <!-- COMMUNITY SHOWCASE -->
         <WelcomeShowcase variant="community" :join-url="heroPrimaryCta" />
 
         <!-- FUNKTIONEN -->
-        <section id="funktionen" class="py-16 sm:py-24 px-4 border-t border-white/5"
-            style="background: radial-gradient(ellipse 60% 40% at 50% 100%, rgba(0,102,255,.08) 0%, transparent 60%);">
+        <section
+            id="funktionen"
+            class="py-16 sm:py-24 px-4 border-t border-border/60"
+            style="background: radial-gradient(ellipse 60% 40% at 50% 100%, color-mix(in srgb, var(--accent) 10%, transparent) 0%, transparent 65%);"
+        >
             <div class="max-w-6xl mx-auto">
-                <div class="text-center mb-14">
+                <div class="text-center mb-14" data-reveal>
                     <span class="text-readable-emerald text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.features') }}</span>
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.features.title') }}</h2>
-                    <p class="text-gray-400 mt-3 max-w-xl mx-auto">{{ t('guest.welcome.features.subtitle') }}</p>
+                    <p class="text-secondary mt-3 max-w-xl mx-auto">{{ t('guest.welcome.features.subtitle') }}</p>
                 </div>
                 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     <div
-                        v-for="card in featureCards"
+                        v-for="(card, index) in featureCards"
                         :key="card[2]"
-                        :class="card[1] === 'air-blue' ? 'hover:border-air-blue/30' : card[1] === 'air-green' ? 'hover:border-air-green/30' : 'hover:border-air-orange/30'"
-                        class="grad-card rounded-2xl p-6 transition group"
+                        data-reveal
+                        :data-reveal-delay="(index % 3) * 85"
+                        :class="card[1] === 'air-blue' ? 'hover:border-air-blue/40' : card[1] === 'air-green' ? 'hover:border-air-green/40' : 'hover:border-air-orange/40'"
+                        class="grad-card interactive-card rounded-2xl p-6 transition group"
                     >
                         <div
                             :class="card[1] === 'air-blue' ? 'bg-air-blue/15 group-hover:glow-blue' : card[1] === 'air-green' ? 'bg-air-green/15 group-hover:glow-green' : 'bg-air-orange/15 group-hover:glow-orange'"
                             class="w-12 h-12 rounded-xl flex items-center justify-center mb-4 transition"
                         >
-                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-readable-accent' : card[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange', 'text-2xl']"></i>
+                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-readable-accent' : card[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange', 'text-2xl']" aria-hidden="true"></i>
                         </div>
                         <h3 class="font-heading font-700 mb-2">{{ t(card[2]) }}</h3>
-                        <p class="text-sm text-gray-400">{{ t(card[3]) }}</p>
+                        <p class="text-sm text-secondary">{{ t(card[3]) }}</p>
                     </div>
                 </div>
             </div>
         </section>
 
+        <!-- TOOLS SHOWCASE -->
         <WelcomeShowcase variant="tools" :join-url="heroPrimaryCta" />
 
         <!-- SPORTARTEN -->
-        <section id="sportarten" class="py-16 sm:py-24 px-4 border-t border-white/5">
+        <section id="sportarten" class="py-16 sm:py-24 px-4 border-t border-border/60">
             <div class="max-w-6xl mx-auto text-center">
-                <span class="text-readable-orange text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.sports') }}</span>
-                <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.sports.title') }}</h2>
-                <p class="text-gray-400 mt-3 max-w-xl mx-auto">{{ t('guest.welcome.sports.subtitle') }}</p>
-                <div class="mt-12 flex flex-wrap justify-center gap-4">
+                <div data-reveal>
+                    <span class="text-readable-orange text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.sports') }}</span>
+                    <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.sports.title') }}</h2>
+                    <p class="text-secondary mt-3 max-w-xl mx-auto">{{ t('guest.welcome.sports.subtitle') }}</p>
+                </div>
+
+                <!-- Higgsfield Editorial Multi-Sport Ribbon -->
+                <div class="mt-10 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                    <figure
+                        v-for="(item, index) in sportsGallery"
+                        :key="item.key"
+                        data-reveal
+                        :data-reveal-delay="index * 90"
+                        class="sport-gallery-card group relative overflow-hidden rounded-2xl border border-border shadow-md"
+                    >
+                        <img
+                            :src="item.image"
+                            :alt="t(item.labelKey)"
+                            width="2048"
+                            height="1152"
+                            loading="lazy"
+                            decoding="async"
+                            class="sport-gallery-card__img"
+                        >
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" aria-hidden="true"></div>
+                        <figcaption class="absolute bottom-3 start-3 end-3 flex items-center gap-2 text-start text-sm font-heading font-700 text-white">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 backdrop-blur-md">
+                                <i :class="item.icon" aria-hidden="true"></i>
+                            </span>
+                            {{ t(item.labelKey) }}
+                        </figcaption>
+                    </figure>
+                </div>
+
+                <div class="mt-8 flex flex-wrap justify-center gap-3 sm:gap-4" data-reveal data-reveal-delay="120">
                     <div
                         v-for="(sport, index) in sportChips"
                         :key="sport[0]"
-                        :class="index % 3 === 0 ? 'hover:border-air-blue/30' : index % 3 === 1 ? 'hover:border-air-green/30' : index % 3 === 2 ? 'hover:border-air-orange/30' : 'hover:border-white/10'"
-                        class="grad-card rounded-2xl px-6 py-5 flex items-center gap-3 transition"
+                        :class="index % 3 === 0 ? 'hover:border-air-blue/40' : index % 3 === 1 ? 'hover:border-air-green/40' : 'hover:border-air-orange/40'"
+                        class="grad-card interactive-card rounded-2xl px-5 py-3.5 flex items-center gap-3 transition"
                     >
-                        <span class="text-3xl">{{ sport[1] }}</span>
-                        <span :class="sport[0] === 'more' ? 'text-gray-400' : ''" class="font-heading font-600">{{ t(sport[2]) }}</span>
+                        <span class="text-2xl sm:text-3xl" aria-hidden="true">{{ sport[1] }}</span>
+                        <span :class="sport[0] === 'more' ? 'text-secondary' : 'text-primary'" class="font-heading font-600 text-sm sm:text-base">{{ t(sport[2]) }}</span>
                     </div>
                 </div>
             </div>
         </section>
 
         <!-- ÜBER UNS -->
-        <section id="ueber" class="py-16 sm:py-24 px-4 border-t border-white/5"
-            style="background: radial-gradient(ellipse 50% 40% at 20% 50%, rgba(0,200,83,.06) 0%, transparent 50%);">
+        <section
+            id="ueber"
+            class="py-16 sm:py-24 px-4 border-t border-border/60"
+            style="background: radial-gradient(ellipse 50% 40% at 20% 50%, color-mix(in srgb, var(--accent-2) 9%, transparent) 0%, transparent 55%);"
+        >
             <div class="max-w-5xl mx-auto">
-                <div class="text-center mb-14">
+                <div class="text-center mb-14" data-reveal>
                     <span class="text-readable-accent text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.about') }}</span>
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.about.title') }}</h2>
                 </div>
 
                 <div class="grid md:grid-cols-2 gap-8">
-                    <div v-for="card in aboutCards" :key="card[2]" class="grad-card rounded-2xl p-8">
+                    <div
+                        v-for="(card, index) in aboutCards"
+                        :key="card[2]"
+                        data-reveal
+                        :data-reveal-delay="index * 100"
+                        class="grad-card interactive-card rounded-2xl p-8"
+                    >
                         <div
                             :class="card[1] === 'air-blue' ? 'bg-air-blue/15' : 'bg-air-green/15'"
                             class="w-12 h-12 rounded-xl flex items-center justify-center mb-4"
                         >
-                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-readable-accent' : 'text-readable-emerald', 'text-2xl']"></i>
+                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-readable-accent' : 'text-readable-emerald', 'text-2xl']" aria-hidden="true"></i>
                         </div>
                         <h3 class="font-heading font-700 text-xl mb-3">{{ t(card[2]) }}</h3>
-                        <p class="text-gray-400 leading-relaxed">{{ t(card[3]) }}</p>
+                        <p class="text-secondary leading-relaxed">{{ t(card[3]) }}</p>
                     </div>
                 </div>
 
                 <div class="mt-8 grid sm:grid-cols-3 gap-4">
-                    <div v-for="badge in aboutBadges" :key="badge[2]" class="grad-card rounded-xl p-5 text-center">
+                    <div
+                        v-for="(badge, index) in aboutBadges"
+                        :key="badge[2]"
+                        data-reveal
+                        :data-reveal-delay="index * 80"
+                        class="grad-card interactive-card rounded-xl p-5 text-center"
+                    >
                         <div class="flex items-center justify-center gap-2 mb-2">
-                            <i :class="[badge[0], badge[1] === 'air-blue' ? 'text-readable-accent' : badge[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange']"></i>
+                            <i :class="[badge[0], badge[1] === 'air-blue' ? 'text-readable-accent' : badge[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange']" aria-hidden="true"></i>
                             <span class="font-heading font-600">{{ t(badge[2]) }}</span>
                         </div>
-                        <p class="text-xs text-gray-500">{{ t(badge[3]) }}</p>
+                        <p class="text-xs text-secondary">{{ t(badge[3]) }}</p>
                     </div>
                 </div>
             </div>
         </section>
 
         <!-- BLOG -->
-        <section id="blog" class="py-16 sm:py-24 px-4 border-t border-white/5">
+        <section id="blog" class="py-16 sm:py-24 px-4 border-t border-border/60">
             <div class="max-w-6xl mx-auto">
-                <div class="text-center mb-14">
+                <div class="text-center mb-14" data-reveal>
                     <span class="text-readable-emerald text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.blog') }}</span>
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.blog.title') }}</h2>
                 </div>
                 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <div
-                        v-for="card in blogCards"
+                    <article
+                        v-for="(card, index) in blogCards"
                         :key="card[3]"
-                        :class="card[1] === 'air-blue' ? 'hover:border-air-blue/20' : card[1] === 'air-green' ? 'hover:border-air-green/20' : 'hover:border-air-orange/20'"
-                        class="grad-card rounded-2xl overflow-hidden group transition"
+                        data-reveal
+                        :data-reveal-delay="index * 90"
+                        :class="card[1] === 'air-blue' ? 'hover:border-air-blue/40' : card[1] === 'air-green' ? 'hover:border-air-green/40' : 'hover:border-air-orange/40'"
+                        class="grad-card interactive-card rounded-2xl overflow-hidden group transition"
                     >
-                        <div
-                            :class="card[1] === 'air-blue' ? 'from-air-blue/20 to-air-blue/5' : card[1] === 'air-green' ? 'from-air-green/20 to-air-green/5' : 'from-air-orange/20 to-air-orange/5'"
-                            class="h-40 bg-gradient-to-br flex items-center justify-center"
-                        >
-                            <i :class="[card[0], card[1] === 'air-blue' ? 'text-readable-accent' : card[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange', 'text-5xl opacity-60']"></i>
+                        <div class="relative h-48 overflow-hidden">
+                            <img
+                                :src="card[5]"
+                                :alt="t(card[3])"
+                                width="2048"
+                                height="1152"
+                                loading="lazy"
+                                decoding="async"
+                                class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                            >
+                            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" aria-hidden="true"></div>
+                            <span class="absolute bottom-3 start-3 inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white backdrop-blur-md">
+                                <i :class="card[0]" aria-hidden="true"></i>
+                                {{ t(card[2]) }}
+                            </span>
                         </div>
                         <div class="p-5">
-                            <span :class="card[1] === 'air-blue' ? 'text-readable-accent' : card[1] === 'air-green' ? 'text-readable-emerald' : 'text-readable-orange'" class="text-xs uppercase tracking-wider font-semibold">{{ t(card[2]) }}</span>
-                            <h3 :class="card[1] === 'air-blue' ? 'group-hover:text-readable-accent' : card[1] === 'air-green' ? 'group-hover:text-readable-emerald' : 'group-hover:text-readable-orange'" class="font-heading font-600 mt-2 mb-2 transition">{{ t(card[3]) }}</h3>
-                            <p class="text-xs text-gray-500">{{ t(card[4]) }}</p>
+                            <h3 :class="card[1] === 'air-blue' ? 'group-hover:text-readable-accent' : card[1] === 'air-green' ? 'group-hover:text-readable-emerald' : 'group-hover:text-readable-orange'" class="font-heading font-700 text-base mb-2 transition">{{ t(card[3]) }}</h3>
+                            <p class="text-xs sm:text-sm text-secondary leading-relaxed">{{ t(card[4]) }}</p>
                         </div>
-                    </div>
+                    </article>
                 </div>
             </div>
         </section>
 
         <!-- FAQ -->
-        <section id="faq" class="py-16 sm:py-24 px-4 border-t border-white/5">
+        <section id="faq" class="py-16 sm:py-24 px-4 border-t border-border/60">
             <div class="max-w-3xl mx-auto">
-                <div class="text-center mb-10">
+                <div class="text-center mb-10" data-reveal>
                     <span class="text-readable-accent text-xs sm:text-sm font-semibold uppercase tracking-wider">{{ t('guest.welcome.faq.eyebrow') }}</span>
                     <h2 class="font-heading font-800 text-2xl sm:text-3xl mt-2">{{ t('guest.welcome.faq.title') }}</h2>
-                    <p class="text-gray-400 mt-3 text-sm sm:text-base">{{ t('guest.welcome.faq.subtitle') }}</p>
+                    <p class="text-secondary mt-3 text-sm sm:text-base">{{ t('guest.welcome.faq.subtitle') }}</p>
                 </div>
                 <div class="space-y-3">
-                    <details v-for="faq in faqItems" :key="faq.question" class="grad-card rounded-2xl p-4 sm:p-5">
-                        <summary
-                            class="cursor-pointer list-none text-sm sm:text-base font-heading font-600 text-primary flex justify-between items-center">
+                    <details
+                        v-for="(faq, index) in faqItems"
+                        :key="faq.question"
+                        data-reveal
+                        :data-reveal-delay="index * 60"
+                        class="grad-card rounded-2xl p-4 sm:p-5 transition hover:border-air-blue/40"
+                    >
+                        <summary class="cursor-pointer list-none text-sm sm:text-base font-heading font-600 text-primary flex justify-between items-center">
                             {{ faq.question }}
-                            <span aria-hidden="true" class="ml-4 text-xs text-readable-emerald">+</span>
+                            <span aria-hidden="true" class="ms-4 text-sm font-bold text-readable-emerald transition-transform duration-200">+</span>
                         </summary>
                         <p class="text-sm text-secondary mt-3 leading-relaxed">{{ faq.answer }}</p>
                     </details>
@@ -909,51 +1214,91 @@ const onBannerSecondaryCtaClick = () => {
         </section>
 
         <!-- KONTAKT -->
-        <section id="kontakt" class="py-16 sm:py-24 px-4 border-t border-white/5"
-            style="background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(0,102,255,.08) 0%, transparent 50%);">
-            <div class="max-w-3xl mx-auto">
+        <section
+            id="kontakt"
+            class="py-16 sm:py-24 px-4 border-t border-border/60"
+            style="background: radial-gradient(ellipse 60% 50% at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent) 0%, transparent 55%);"
+        >
+            <div class="max-w-3xl mx-auto" data-reveal>
                 <div class="text-center mb-10">
                     <span class="text-readable-accent text-sm font-semibold uppercase tracking-wider">{{ t('guest.nav.contact') }}</span>
                     <h2 class="font-heading font-800 text-3xl sm:text-4xl mt-2">{{ t('guest.welcome.contact.title') }}</h2>
-                    <p class="text-gray-400 mt-3">{{ t('guest.welcome.contact.subtitle') }}</p>
+                    <p class="text-secondary mt-3">{{ t('guest.welcome.contact.subtitle') }}</p>
                 </div>
                 <h3 id="kontakt-form-title" class="font-heading font-700 text-lg sm:text-xl text-primary mb-2">
-                    {{ t('guest.welcome.contact.form_title') }}</h3>
-                <p id="kontakt-form-hinweis" class="text-xs text-gray-400 mb-2">
-                    {{ t('guest.welcome.contact.form_hint') }}</p>
-                <form novalidate data-feedback-success="silent" @submit.prevent="submitForm" class="grad-card rounded-2xl p-6 sm:p-8 space-y-5"
-                    aria-labelledby="kontakt-form-title" aria-describedby="kontakt-form-hinweis">
+                    {{ t('guest.welcome.contact.form_title') }}
+                </h3>
+                <p id="kontakt-form-hinweis" class="text-xs text-secondary mb-3">
+                    {{ t('guest.welcome.contact.form_hint') }}
+                </p>
+                <form
+                    novalidate
+                    data-feedback-success="silent"
+                    @submit.prevent="submitForm"
+                    class="grad-card rounded-2xl p-6 sm:p-8 space-y-5"
+                    aria-labelledby="kontakt-form-title"
+                    aria-describedby="kontakt-form-hinweis"
+                >
                     <div class="grid sm:grid-cols-2 gap-5">
                         <div>
                             <label for="cf-name" class="block text-sm font-medium text-primary mb-1.5">{{ t('guest.welcome.contact.name_label') }}</label>
-                            <input id="cf-name" v-model="form.name" name="name" autocomplete="name" required maxlength="100"
-                                aria-describedby="cf-name-help" type="text"
-                                ref="nameInputRef" :placeholder="t('guest.welcome.contact.name_placeholder')" @input="clearFieldError('name')"
-                                class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition">
-                            <p id="cf-name-help" class="sr-only text-gray-500 text-xs mt-1">{{ t('guest.welcome.contact.name_help') }}</p>
+                            <input
+                                id="cf-name"
+                                v-model="form.name"
+                                name="name"
+                                autocomplete="name"
+                                required
+                                maxlength="100"
+                                aria-describedby="cf-name-help"
+                                type="text"
+                                ref="nameInputRef"
+                                :placeholder="t('guest.welcome.contact.name_placeholder')"
+                                @input="clearFieldError('name')"
+                                class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition"
+                            >
+                            <p id="cf-name-help" class="sr-only text-secondary text-xs mt-1">{{ t('guest.welcome.contact.name_help') }}</p>
                         </div>
                         <div>
                             <label for="cf-email" class="block text-sm font-medium text-primary mb-1.5">{{ t('guest.welcome.contact.email_label') }}</label>
-                            <input id="cf-email" v-model="form.email" name="email" autocomplete="email" required maxlength="150"
-                                aria-describedby="cf-email-help" type="email"
+                            <input
+                                id="cf-email"
+                                v-model="form.email"
+                                name="email"
+                                autocomplete="email"
+                                required
+                                maxlength="150"
+                                aria-describedby="cf-email-help"
+                                type="email"
                                 ref="emailInputRef"
                                 @input="clearFieldError('email')"
                                 :placeholder="t('guest.welcome.contact.email_placeholder')"
-                                class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition">
-                            <p id="cf-email-help" class="sr-only text-gray-500 text-xs mt-1">{{ t('guest.welcome.contact.email_help') }}</p>
+                                class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition"
+                            >
+                            <p id="cf-email-help" class="sr-only text-secondary text-xs mt-1">{{ t('guest.welcome.contact.email_help') }}</p>
                         </div>
                     </div>
                     <div>
                         <label for="cf-msg" class="block text-sm font-medium text-primary mb-1.5">{{ t('guest.welcome.contact.message_label') }}</label>
-                        <textarea id="cf-msg" v-model="form.message" name="message" required rows="4" maxlength="2000"
+                        <textarea
+                            id="cf-msg"
+                            v-model="form.message"
+                            name="message"
+                            required
+                            rows="4"
+                            maxlength="2000"
                             aria-describedby="cf-msg-help"
                             :placeholder="t('guest.welcome.contact.message_placeholder')"
-                            ref="messageInputRef" @input="clearFieldError('message')"
-                            class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition resize-none"></textarea>
-                            <p id="cf-msg-help" class="sr-only text-gray-500 text-xs mt-1">{{ t('guest.welcome.contact.message_help') }}</p>
+                            ref="messageInputRef"
+                            @input="clearFieldError('message')"
+                            class="w-full bg-inputBg border border-border rounded-xl px-4 py-3 text-sm text-primary placeholder:text-secondary focus:border-buttonPrimary transition resize-none"
+                        ></textarea>
+                        <p id="cf-msg-help" class="sr-only text-secondary text-xs mt-1">{{ t('guest.welcome.contact.message_help') }}</p>
                     </div>
-                    <button type="submit" :disabled="form.processing"
-                        class="w-full bg-air-blue hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-on-accent font-bold py-3.5 rounded-full transition hover:text-white">
+                    <button
+                        type="submit"
+                        :disabled="form.processing"
+                        class="w-full bg-air-blue hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-on-accent font-bold py-3.5 rounded-full transition hover:text-white"
+                    >
                         <span v-if="form.processing">{{ t('guest.welcome.contact.sending') }}</span>
                         <span v-else>{{ t('guest.welcome.contact.submit') }}</span>
                     </button>
@@ -961,29 +1306,43 @@ const onBannerSecondaryCtaClick = () => {
                         {{ t('guest.welcome.contact.success') }}
                     </div>
                 </form>
-                <div class="mt-8 flex justify-center gap-5">
-                    <button type="button" @click="scrollTo('blog')"
+
+                <!-- Quick Section Jump Links -->
+                <div class="mt-8 flex justify-center gap-4">
+                    <button
+                        type="button"
+                        @click="scrollTo('blog')"
                         :aria-label="t('guest.welcome.contact.social.blog_aria')"
-                        class="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:border-air-blue/50 transition">
-                        <i class="lab la-instagram text-gray-400" aria-hidden="true"></i>
+                        class="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center text-secondary hover:text-primary hover:border-air-blue/50 transition"
+                    >
+                        <i class="las la-newspaper" aria-hidden="true"></i>
                         <span class="sr-only">{{ t('guest.welcome.contact.social.blog') }}</span>
                     </button>
-                    <button type="button" @click="scrollTo('funktionen')"
+                    <button
+                        type="button"
+                        @click="scrollTo('funktionen')"
                         :aria-label="t('guest.welcome.contact.social.features_aria')"
-                        class="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:border-air-blue/50 transition">
-                        <i class="lab la-twitter text-gray-400" aria-hidden="true"></i>
+                        class="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center text-secondary hover:text-primary hover:border-air-blue/50 transition"
+                    >
+                        <i class="las la-layer-group" aria-hidden="true"></i>
                         <span class="sr-only">{{ t('guest.welcome.contact.social.features') }}</span>
                     </button>
-                    <button type="button" @click="scrollTo('ueber')"
+                    <button
+                        type="button"
+                        @click="scrollTo('ueber')"
                         :aria-label="t('guest.welcome.contact.social.about_aria')"
-                        class="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:border-air-blue/50 transition">
-                        <i class="lab la-linkedin text-gray-400" aria-hidden="true"></i>
+                        class="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center text-secondary hover:text-primary hover:border-air-blue/50 transition"
+                    >
+                        <i class="las la-info-circle" aria-hidden="true"></i>
                         <span class="sr-only">{{ t('guest.welcome.contact.social.about') }}</span>
                     </button>
-                    <button type="button" @click="scrollTo('kontakt')"
+                    <button
+                        type="button"
+                        @click="scrollTo('hero')"
                         :aria-label="t('guest.welcome.contact.social.contact_aria')"
-                        class="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:border-air-blue/50 transition">
-                        <i class="lab la-facebook text-gray-400" aria-hidden="true"></i>
+                        class="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center text-secondary hover:text-primary hover:border-air-blue/50 transition"
+                    >
+                        <i class="las la-arrow-up" aria-hidden="true"></i>
                         <span class="sr-only">{{ t('guest.welcome.contact.social.contact') }}</span>
                     </button>
                 </div>
@@ -991,20 +1350,41 @@ const onBannerSecondaryCtaClick = () => {
         </section>
 
         <!-- CTA BANNER -->
-        <section class="py-16 px-4 border-t border-white/5">
-            <div class="max-w-4xl mx-auto text-center grad-card rounded-3xl p-10 sm:p-14"
-                style="background: linear-gradient(135deg, rgba(0,102,255,.15), rgba(0,200,83,.1), rgba(255,109,0,.08)); border-color: rgba(0,102,255,.2);">
-                <h2 class="font-heading font-800 text-3xl sm:text-4xl">{{ t('guest.welcome.cta.title') }}</h2>
-                <p class="text-secondary mt-3 max-w-lg mx-auto">{{ t('guest.welcome.cta.subtitle') }}</p>
-                <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-                    <a :href="heroPrimaryCta" @click="onBannerPrimaryCtaClick"
-                        class="bg-air-blue hover:bg-blue-600 glow-blue text-on-accent font-bold px-8 py-3.5 rounded-full transition hover:text-white">
-                        {{ heroCopy.primaryCta }}
-                    </a>
-                    <button type="button" @click="onBannerSecondaryCtaClick"
-                        class="border border-border bg-card text-primary shadow-sm hover:border-air-blue/50 hover:bg-muted font-semibold px-8 py-3.5 rounded-full transition">
-                        {{ heroCopy.secondaryCta }}
-                    </button>
+        <section class="py-16 px-4 border-t border-border/60">
+            <div
+                data-reveal
+                class="cta-banner max-w-5xl mx-auto relative overflow-hidden text-center rounded-3xl border border-border p-10 sm:p-14 shadow-xl"
+            >
+                <img
+                    src="/img/landing/hero-stadium.webp"
+                    alt=""
+                    width="2048"
+                    height="1152"
+                    loading="lazy"
+                    decoding="async"
+                    aria-hidden="true"
+                    class="cta-banner__bg"
+                >
+                <div class="cta-banner__scrim" aria-hidden="true"></div>
+                <div class="relative z-10">
+                    <h2 class="font-heading font-800 text-3xl sm:text-4xl text-primary">{{ t('guest.welcome.cta.title') }}</h2>
+                    <p class="text-secondary mt-3 max-w-lg mx-auto">{{ t('guest.welcome.cta.subtitle') }}</p>
+                    <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
+                        <a
+                            :href="heroPrimaryCta"
+                            @click="onBannerPrimaryCtaClick"
+                            class="bg-air-blue hover:bg-blue-600 glow-blue text-on-accent font-bold px-8 py-3.5 rounded-full transition hover:text-white hover:-translate-y-0.5"
+                        >
+                            {{ heroCopy.primaryCta }}
+                        </a>
+                        <button
+                            type="button"
+                            @click="onBannerSecondaryCtaClick"
+                            class="border border-border bg-card/90 backdrop-blur text-primary shadow-sm hover:border-air-blue/50 hover:bg-muted font-semibold px-8 py-3.5 rounded-full transition hover:-translate-y-0.5"
+                        >
+                            {{ heroCopy.secondaryCta }}
+                        </button>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1015,134 +1395,303 @@ const onBannerSecondaryCtaClick = () => {
         <Footer />
     </div>
 </template>
+
 <style scoped>
-.landing-hero {
-    overflow: hidden;
-    background: linear-gradient(110deg, rgba(247, 251, 255, .98) 0%, rgba(247, 251, 255, .92) 52%, rgba(247, 251, 255, .72) 100%);
+/* Scroll Progress Bar */
+.scroll-progress-track {
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    height: 3px;
+    z-index: 60;
+    pointer-events: none;
+    background: transparent;
 }
 
-.landing-hero__backdrop {
+.scroll-progress-bar {
+    height: 100%;
+    width: 100%;
+    transform-origin: left center;
+    background: linear-gradient(90deg, var(--accent, #0ea5e9), var(--accent-2, #10b981), var(--accent-3, #f97316));
+    will-change: transform;
+}
+
+:global(html[dir="rtl"]) .scroll-progress-bar {
+    transform-origin: right center;
+}
+
+/* Theme-Aware Hero Stage */
+.landing-hero {
+    overflow: hidden;
+    background: var(--bg);
+}
+
+.landing-hero__media {
+    position: absolute;
+    inset: -48px 0;
+    z-index: -1;
+    overflow: hidden;
+    transform: translate3d(0, var(--parallax-y, 0px), 0);
+    will-change: transform;
+}
+
+.landing-hero__bg-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 45%;
+    opacity: 0.36;
+    animation: heroKenBurns 26s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+.landing-hero__scrim {
     position: absolute;
     inset: 0;
-    z-index: -1;
-    background-image: linear-gradient(90deg, rgba(247, 251, 255, .96) 0%, rgba(247, 251, 255, .82) 48%, rgba(247, 251, 255, .3) 100%), url('/img/login/airmius-auth-team-platform.png');
-    background-position: center, right center;
-    background-size: cover;
-    opacity: .48;
+    background:
+        linear-gradient(105deg, color-mix(in srgb, var(--bg) 96%, transparent) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 48%, color-mix(in srgb, var(--bg) 62%, transparent) 100%),
+        linear-gradient(180deg, color-mix(in srgb, var(--bg) 45%, transparent) 0%, transparent 35%, var(--bg) 100%);
+}
+
+:global(html[dir="rtl"]) .landing-hero__scrim {
+    background:
+        linear-gradient(255deg, color-mix(in srgb, var(--bg) 96%, transparent) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 48%, color-mix(in srgb, var(--bg) 62%, transparent) 100%),
+        linear-gradient(180deg, color-mix(in srgb, var(--bg) 45%, transparent) 0%, transparent 35%, var(--bg) 100%);
+}
+
+.landing-hero__orb {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(80px);
+    opacity: 0.24;
+    pointer-events: none;
+}
+
+.landing-hero__orb--blue {
+    width: 34rem;
+    height: 34rem;
+    top: -8rem;
+    inset-inline-start: -8rem;
+    background: var(--accent, #0ea5e9);
+}
+
+.landing-hero__orb--green {
+    width: 28rem;
+    height: 28rem;
+    bottom: -6rem;
+    inset-inline-end: -6rem;
+    background: var(--accent-2, #10b981);
 }
 
 .landing-hero__copy {
     max-width: 700px;
 }
 
+.hero-gradient-text {
+    background: linear-gradient(110deg, var(--accent, #0ea5e9) 0%, var(--accent-2, #10b981) 60%, var(--accent-3, #f97316) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
 .audience-pill {
     display: inline-flex;
     align-items: center;
-    border: 1px solid rgba(148, 163, 184, .45);
+    border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
     border-radius: 9999px;
-    background: rgba(255, 255, 255, .78);
-    color: #334155;
-    font-size: .875rem;
+    background: color-mix(in srgb, var(--card) 86%, transparent);
+    color: var(--primary);
+    font-size: 0.85rem;
     font-weight: 600;
-    padding: .5rem .85rem;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, .05);
+    padding: 0.45rem 0.9rem;
+    backdrop-filter: blur(10px);
+    transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
 }
 
-@media (max-width: 639px) {
-    .landing-hero {
-        background: rgba(247, 251, 255, .96);
+.audience-pill:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent, #0ea5e9);
+}
+
+/* Hero Visual Card */
+.hero-visual-stage {
+    position: relative;
+    overflow: hidden;
+    padding: 1rem;
+    border-radius: 1.75rem;
+}
+
+.hero-visual-photo-wrap {
+    position: relative;
+    border-radius: 1.15rem;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+}
+
+.hero-visual-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-visual-stage:hover .hero-visual-photo {
+    transform: scale(1.04);
+}
+
+.hero-visual-photo-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, transparent 45%, rgba(15, 23, 42, 0.45) 100%);
+}
+
+.hero-visual-topbar {
+    position: absolute;
+    top: 0.75rem;
+    inset-inline: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* Audience Spotlight Banner */
+.audience-spotlight__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 35%;
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.audience-spotlight:hover .audience-spotlight__img {
+    transform: scale(1.03);
+}
+
+.audience-fade-enter-active,
+.audience-fade-leave-active {
+    transition: opacity 0.32s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.audience-fade-enter-from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+}
+
+.audience-fade-leave-to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+}
+
+/* Sports Gallery Ribbon */
+.sport-gallery-card {
+    aspect-ratio: 16 / 10;
+}
+
+.sport-gallery-card__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sport-gallery-card:hover .sport-gallery-card__img {
+    transform: scale(1.06);
+}
+
+/* Interactive Cards */
+.interactive-card {
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.32s ease;
+}
+
+.interactive-card:hover {
+    transform: translateY(-4px);
+}
+
+/* CTA Banner */
+.cta-banner {
+    background: var(--card);
+}
+
+.cta-banner__bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.24;
+}
+
+.cta-banner__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--bg) 86%, var(--accent) 14%),
+        color-mix(in srgb, var(--bg) 82%, var(--accent-2) 12%),
+        color-mix(in srgb, var(--bg) 88%, var(--accent-3) 10%)
+    );
+}
+
+/* Smooth Scroll Reveal System */
+@media (prefers-reduced-motion: no-preference) {
+    .reveal-ready [data-reveal] {
+        opacity: 0;
+        transform: translate3d(0, 28px, 0);
+        transition:
+            opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+            transform 0.78s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+        will-change: opacity, transform;
     }
 
-    .landing-hero__backdrop {
-        background-image: linear-gradient(180deg, rgba(247, 251, 255, .94), rgba(247, 251, 255, .98)), url('/img/login/airmius-auth-team-platform.png');
-        background-position: center;
-        opacity: .3;
-    }
-
-    .audience-pill {
-        font-size: .8rem;
-        padding: .4rem .7rem;
+    .reveal-ready [data-reveal].is-visible {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
     }
 }
 
-/* 1. Mockup schwebt dauerhaft */
+/* Ambient Motion */
+@keyframes heroKenBurns {
+    0% {
+        transform: scale(1) translate3d(0, 0, 0);
+    }
+    100% {
+        transform: scale(1.08) translate3d(-1.5%, -1%, 0);
+    }
+}
+
 @keyframes floatLoop {
-
     0%,
     100% {
         transform: translateY(0px);
     }
-
     50% {
-        transform: translateY(-12px);
+        transform: translateY(-8px);
     }
 }
 
 .float-loop {
-    animation: floatLoop 6s ease-in-out infinite;
+    animation: floatLoop 7s ease-in-out infinite;
 }
 
-/* 2. Items verschwinden und listen sich neu auf - 10s Loop */
-@keyframes listLoop {
-
-    /* Start: alle da */
-    0% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
-
-    /* 60%: alle verschwinden */
-    60% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
-
-    65% {
-        opacity: 0;
-        transform: translateY(-10px) scale(0.95);
-    }
-
-    /* 70%: noch weg */
-    70% {
-        opacity: 0;
-        transform: translateY(10px) scale(0.95);
-    }
-
-    /* 100%: wieder da */
-    100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+/* Pause / Reduced Motion Overrides */
+.motion-paused .landing-hero__bg-image,
+.motion-paused .float-loop,
+.motion-paused .card-item {
+    animation: none !important;
 }
 
-.card-item {
-    animation: listLoop 10s ease-in-out infinite;
+.motion-paused .landing-hero__media {
+    transform: none !important;
 }
 
-/* Nacheinander einblenden mit delay */
-.item-1 {
-    animation-delay: 0s;
-}
-
-.item-2 {
-    animation-delay: 0.15s;
-}
-
-.item-3 {
-    animation-delay: 0.3s;
-}
-
-.item-4 {
-    animation-delay: 0.45s;
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-    display: none;
-}
-
-.scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+.motion-paused [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
 }
 
 details[open] summary span {
@@ -1157,15 +1706,21 @@ details summary {
     list-style: none;
 }
 
+@media (max-width: 639px) {
+    .audience-pill {
+        font-size: 0.78rem;
+        padding: 0.38rem 0.72rem;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .float-loop,
-    .card-item {
+    .landing-hero__bg-image,
+    .float-loop {
         animation: none;
+    }
+
+    .landing-hero__media {
+        transform: none;
     }
 }
 </style>
-
-
-
-
-
