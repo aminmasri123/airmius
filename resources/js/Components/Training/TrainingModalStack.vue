@@ -352,6 +352,7 @@ onBeforeUnmount(() => {
             <TrainingPlanEditForm
                 v-if="activeModal === 'edit'"
                 :form="editForm"
+                :personal-plan-only="personalPlanOnly"
                 :people="people"
                 :private-people="privatePeople"
                 :selected-team-members="selectedEditTeamMembers"
@@ -359,7 +360,7 @@ onBeforeUnmount(() => {
                 :toggle-plan-user="togglePlanUser"
                 :set-plan-target-type="setPlanTargetType"
                 :set-plan-team-mode="setPlanTeamMode"
-                :can-submit="editPlanAudienceCanSubmit"
+                :can-submit="personalPlanOnly || editPlanAudienceCanSubmit"
                 @submit="updatePlan"
             />
 

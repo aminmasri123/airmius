@@ -3349,15 +3349,6 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                   const SizedBox(height: 16),
                   if (!_quickPersonalPlan || _cadence != 'single')
                     TextField(
-                      controller: _weeks,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: t('trainingHub.weeks'),
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  if (!_quickPersonalPlan || _cadence != 'single')
-                    TextField(
                       controller: _weeklySessions,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
@@ -3366,58 +3357,26 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                     ),
                   const SizedBox(height: 16),
                   if (!_quickPersonalPlan)
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      childrenPadding: const EdgeInsets.only(bottom: 8),
-                      leading: const Icon(Icons.timeline_outlined),
-                      title: Text(
-                        t('trainingHub.periodization'),
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate:
+                              _competitionDate ?? _endsOn ?? _startsOn,
+                          firstDate: _startsOn,
+                          lastDate: DateTime(2100),
+                        );
+                        if (picked != null) {
+                          setState(() => _competitionDate = picked);
+                        }
+                      },
+                      icon: const Icon(Icons.emoji_events_outlined),
+                      label: Text(
+                        _competitionDate == null
+                            ? t('trainingHub.chooseCompetitionDate')
+                            : '${t('trainingHub.competitionDate')}: '
+                                  '${_shortDate(_competitionDate)}',
                       ),
-                      subtitle: Text(t('trainingHub.periodizationHint')),
-                      children: [
-                        TextField(
-                          controller: _macrocycle,
-                          decoration: InputDecoration(
-                            labelText: t('trainingHub.macrocycle'),
-                          ),
-                        ),
-                        TextField(
-                          controller: _mesocycle,
-                          decoration: InputDecoration(
-                            labelText: t('trainingHub.mesocycle'),
-                          ),
-                        ),
-                        TextField(
-                          controller: _deloadWeek,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: t('trainingHub.deloadWeek'),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate:
-                                  _competitionDate ?? _endsOn ?? _startsOn,
-                              firstDate: _startsOn,
-                              lastDate: DateTime(2100),
-                            );
-                            if (picked != null) {
-                              setState(() => _competitionDate = picked);
-                            }
-                          },
-                          icon: const Icon(Icons.emoji_events_outlined),
-                          label: Text(
-                            _competitionDate == null
-                                ? t('trainingHub.chooseCompetitionDate')
-                                : '${t('trainingHub.competitionDate')}: '
-                                      '${_shortDate(_competitionDate)}',
-                          ),
-                        ),
-                      ],
                     ),
                 ],
                 if (_step == 2) ...[
@@ -3571,23 +3530,25 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                         }).toList(),
                       ),
                   ],
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    initialValue: _permission,
-                    decoration: InputDecoration(
-                      labelText: t('trainingHub.permission'),
+                  if (_targetType != 'self') ...[
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      initialValue: _permission,
+                      decoration: InputDecoration(
+                        labelText: t('trainingHub.permission'),
+                      ),
+                      items: ['read', 'write']
+                          .map(
+                            (value) => DropdownMenuItem(
+                              value: value,
+                              child: Text(t('trainingHub.permission.$value')),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) =>
+                          setState(() => _permission = value ?? _permission),
                     ),
-                    items: ['read', 'write']
-                        .map(
-                          (value) => DropdownMenuItem(
-                            value: value,
-                            child: Text(t('trainingHub.permission.$value')),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) =>
-                        setState(() => _permission = value ?? _permission),
-                  ),
+                  ],
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _status,
@@ -3777,16 +3738,22 @@ class _PlanFormPageState extends State<_PlanFormPage> {
                         'goal': _goal.text.trim(),
                         'phase': _phase,
                         'level': _level,
-                        'weeks': int.tryParse(_weeks.text),
+                        'weeks': _endsOn != null && !_endsOn!.isBefore(_startsOn)
+                            ? ((_endsOn!.difference(_startsOn).inDays + 1) / 7)
+                                  .ceil()
+                                  .clamp(1, 104)
+                            : int.tryParse(_weeks.text),
                         'weekly_sessions': int.tryParse(_weeklySessions.text),
-                        'macrocycle': _macrocycle.text.trim(),
-                        'mesocycle': _mesocycle.text.trim(),
-                        'deload_week': int.tryParse(_deloadWeek.text),
+                        'macrocycle': null,
+                        'mesocycle': null,
+                        'deload_week': null,
                         'competition_date': _competitionDate == null
                             ? null
                             : _dateApi(_competitionDate!),
                         'status': widget.publishOnSave ? 'published' : _status,
-                        'share_permission': _permission,
+                        'share_permission': _targetType == 'self'
+                            ? 'read'
+                            : _permission,
                         'target_type': _targetType,
                         'team_mode': _targetType == 'team' ? _teamMode : null,
                         'team_id': _teamId,

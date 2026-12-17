@@ -4,18 +4,42 @@ import test from 'node:test'
 import { planWizardSteps } from '../../resources/js/support/trainingOptions.js'
 
 const modalSource = fs.readFileSync('resources/js/Components/Training/TrainingPlanCreateModal.vue', 'utf8')
+const editFormSource = fs.readFileSync('resources/js/Components/Training/TrainingPlanEditForm.vue', 'utf8')
+const modalStackSource = fs.readFileSync('resources/js/Components/Training/TrainingModalStack.vue', 'utf8')
 const builderSource = fs.readFileSync('resources/js/Components/Training/PlannedExerciseBuilder.vue', 'utf8')
 const itemFormSource = fs.readFileSync('resources/js/Components/Training/TrainingPlanItemForm.vue', 'utf8')
 const editPageSource = fs.readFileSync('resources/js/Pages/Auth/Dashboard/Training/PlanItemEdit.vue', 'utf8')
 
-test('web plan creation wizard uses 4 streamlined steps without flat unit todos', () => {
+test('web plan creation wizard uses 4 streamlined steps without redundant fields', () => {
     assert.equal(planWizardSteps.length, 4)
     assert.match(modalSource, /PlannedExerciseBuilder/)
     assert.doesNotMatch(modalSource, /v-model="planForm\.item_todos"/)
     assert.doesNotMatch(modalSource, /v-for="metric in planSport\.metrics"/)
+    assert.doesNotMatch(modalSource, /planForm\.cadence/)
+    assert.doesNotMatch(modalSource, /planForm\.weeks/)
+    assert.doesNotMatch(modalSource, /planForm\.macrocycle/)
+    assert.doesNotMatch(modalSource, /planForm\.mesocycle/)
+    assert.doesNotMatch(modalSource, /planForm\.deload_week/)
+    assert.doesNotMatch(modalSource, /planForm\.item_session_block/)
+    assert.doesNotMatch(modalSource, /planForm\.item_goal/)
+    assert.doesNotMatch(modalSource, /planForm\.item_level/)
+    assert.match(modalSource, /visibleSteps/)
+    assert.match(modalSource, /planWizardStep === 1 && !personalPlanOnly/)
     assert.match(modalSource, /planWizardStep === 3/)
     assert.doesNotMatch(modalSource, /planWizardStep === 4/)
     assert.doesNotMatch(modalSource, /planWizardStep === 5/)
+})
+
+test('web plan edit form enforces personalPlanOnly, shows errors, and omits removed fields', () => {
+    assert.match(modalStackSource, /:personal-plan-only="personalPlanOnly"/)
+    assert.match(editFormSource, /personalPlanOnly/)
+    assert.match(editFormSource, /role="alert"/)
+    assert.match(editFormSource, /form\.errors/)
+    assert.doesNotMatch(editFormSource, /form\.cadence/)
+    assert.doesNotMatch(editFormSource, /form\.weeks/)
+    assert.doesNotMatch(editFormSource, /form\.macrocycle/)
+    assert.doesNotMatch(editFormSource, /form\.mesocycle/)
+    assert.doesNotMatch(editFormSource, /form\.deload_week/)
 })
 
 test('PlannedExerciseBuilder supports sets, modes, weight, rest quick-chips, and shared item editing', () => {
@@ -24,5 +48,10 @@ test('PlannedExerciseBuilder supports sets, modes, weight, rest quick-chips, and
     }
     assert.match(itemFormSource, /PlannedExerciseBuilder/)
     assert.match(itemFormSource, /form\.planned_exercises/)
+    assert.doesNotMatch(itemFormSource, /form\.calories/)
+    assert.doesNotMatch(itemFormSource, /form\.session_block/)
+    assert.doesNotMatch(itemFormSource, /form\.goal/)
+    assert.doesNotMatch(itemFormSource, /form\.level/)
     assert.match(editPageSource, /planned_exercises:/)
+    assert.match(editPageSource, /<details/)
 })

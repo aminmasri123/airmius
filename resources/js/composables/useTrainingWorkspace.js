@@ -535,12 +535,13 @@ export function useTrainingWorkspace(props) {
     }).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== ''))
 
     const enrichItemFormMetrics = (form) => {
+        const nextMetrics = { ...form.metrics }
+        delete nextMetrics.Abschnitt
+        delete nextMetrics.Trainingsziel
+        delete nextMetrics.Niveau
         form.metrics = {
-            ...form.metrics,
+            ...nextMetrics,
             ...structuredMetricsFor({
-                sessionBlock: form.session_block,
-                goal: form.goal,
-                level: form.level,
                 equipment: form.equipment,
             }),
         }
@@ -570,7 +571,26 @@ export function useTrainingWorkspace(props) {
             && (editForm.team_mode === 'all' || editForm.user_ids.length > 0)
     })
 
+    const deriveWeeksFromDates = (startsOn, endsOn) => {
+        if (!startsOn || !endsOn) return null
+        const start = Date.parse(startsOn)
+        const end = Date.parse(endsOn)
+        if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null
+        return Math.max(1, Math.min(104, Math.ceil((end - start + 86400000) / (7 * 86400000))))
+    }
+
+    const deriveWeekNumber = (startsOn, scheduledAt) => {
+        if (!startsOn || !scheduledAt) return null
+        const start = Date.parse(startsOn)
+        const scheduled = Date.parse(scheduledAt)
+        if (Number.isNaN(start) || Number.isNaN(scheduled) || scheduled < start) return null
+        return Math.max(1, Math.min(104, Math.floor((scheduled - start) / (7 * 86400000)) + 1))
+    }
+
+    const isPersonalPlanOnly = computed(() => !props.canManageTrainingPlans)
+
     const canOpenPlanWizardStep = (index) => {
+        if (isPersonalPlanOnly.value && index === 1) return false
         if (index === 0) return true
         if (!planForm.title?.trim()) return false
         if (index >= 2) return planAudienceCanContinue.value
@@ -590,11 +610,15 @@ export function useTrainingWorkspace(props) {
 
     const nextPlanWizardStep = () => {
         if (!planWizardCanContinue.value) return
-        planWizardStep.value = Math.min(planWizardStep.value + 1, planWizardSteps.length - 1)
+        let next = Math.min(planWizardStep.value + 1, planWizardSteps.length - 1)
+        if (isPersonalPlanOnly.value && next === 1) next = 2
+        planWizardStep.value = next
     }
 
     const previousPlanWizardStep = () => {
-        planWizardStep.value = Math.max(planWizardStep.value - 1, 0)
+        let prev = Math.max(planWizardStep.value - 1, 0)
+        if (isPersonalPlanOnly.value && prev === 1) prev = 0
+        planWizardStep.value = prev
     }
 
     const resetPlanForm = () => {
@@ -848,7 +872,7 @@ export function useTrainingWorkspace(props) {
         })
     }
 
-    const submitPlan = () => {
+    const submitPlan = (statusOverride = null) => {
         if (planWizardStep.value < planWizardSteps.length - 1) {
             nextPlanWizardStep()
             return
@@ -858,22 +882,40 @@ export function useTrainingWorkspace(props) {
             return
         }
         if (!planAudienceCanContinue.value) {
-            planWizardStep.value = 1
+            planWizardStep.value = isPersonalPlanOnly.value ? 0 : 1
             return
         }
+
+        const resolvedStatus = isPersonalPlanOnly.value
+            ? 'published'
+            : (statusOverride === 'draft' || statusOverride === 'published'
+                ? statusOverride
+                : (planForm.target_type === 'self' ? 'published' : planForm.status || 'draft'))
+        const derivedWeeks = deriveWeeksFromDates(planForm.starts_on, planForm.ends_on)
+        const derivedItemWeek = planForm.item_scheduled_at
+            ? deriveWeekNumber(planForm.starts_on, planForm.item_scheduled_at)
+            : (planForm.item_week || null)
 
         planForm.item_metrics = {
             ...planForm.item_metrics,
             ...structuredMetricsFor({
-                sessionBlock: planForm.item_session_block,
-                goal: planForm.item_goal,
-                level: planForm.item_level,
                 equipment: planForm.item_equipment,
             }),
             _training_type: planForm.item_training_type,
         }
 
-        planForm.transform(data => ({ ...data, item_title: data.item_title?.trim() || data.title.trim() })).post(route('auth.training.plans.store'), {
+        planForm.transform(data => ({
+            ...data,
+            cadence: data.cadence || 'weekly',
+            status: resolvedStatus,
+            share_permission: data.target_type === 'self' || isPersonalPlanOnly.value ? 'read' : (data.share_permission || 'read'),
+            weeks: derivedWeeks ?? (data.weeks || null),
+            macrocycle: null,
+            mesocycle: null,
+            deload_week: null,
+            item_week: derivedItemWeek,
+            item_title: data.item_title?.trim() || data.title.trim(),
+        })).post(route('auth.training.plans.store'), {
             preserveScroll: true,
             forceFormData: true,
             onSuccess: closeModal,
@@ -882,8 +924,21 @@ export function useTrainingWorkspace(props) {
 
     const updatePlan = () => {
         if (!selectedPlan.value) return
-        if (!editPlanAudienceCanSubmit.value) return
-        editForm.put(route('auth.training.plans.update', selectedPlan.value.id), {
+        if (!isPersonalPlanOnly.value && !editPlanAudienceCanSubmit.value) return
+        const derivedWeeks = deriveWeeksFromDates(editForm.starts_on, editForm.ends_on)
+        editForm.transform(data => ({
+            ...data,
+            cadence: data.cadence || 'weekly',
+            weeks: derivedWeeks ?? (data.weeks || null),
+            macrocycle: null,
+            mesocycle: null,
+            deload_week: null,
+            target_type: isPersonalPlanOnly.value ? 'self' : data.target_type,
+            team_mode: isPersonalPlanOnly.value ? null : data.team_mode,
+            team_id: isPersonalPlanOnly.value ? '' : data.team_id,
+            user_ids: isPersonalPlanOnly.value ? [] : data.user_ids,
+            share_permission: isPersonalPlanOnly.value || data.target_type === 'self' ? 'read' : (data.share_permission || 'read'),
+        })).put(route('auth.training.plans.update', selectedPlan.value.id), {
             preserveScroll: true,
             onSuccess: closeModal,
         })

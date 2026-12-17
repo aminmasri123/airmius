@@ -41,7 +41,9 @@ const form = useForm({
 })
 const contentLanguage = ref(form.original_locale)
 const content = computed(() => contentLanguage.value === form.original_locale ? form : form.translations[contentLanguage.value])
-const contentFields = ['title', 'description', 'instructions', 'notes', 'todos']
+const contentFields = ['title', 'description']
+const extraContentFields = ['instructions', 'notes', 'todos']
+const hasExtraContent = computed(() => extraContentFields.some((field) => String(content.value?.[field] || '').trim() !== ''))
 const fieldLimits = { title: 160, description: 3000, instructions: 10000, notes: 3000, todos: 3000 }
 const choices = computed(() => sports.map((sport) => ({ ...sport, label: t(sport.label) })))
 const sport = computed(() => choices.value.find((choice) => choice.key === form.sport_type) || choices.value[1])
@@ -99,7 +101,7 @@ const submit = () => {
         translations: Object.fromEntries(Object.entries(data.translations).filter(([code]) => code !== data.original_locale)),
         // Multipart sends no entry for an empty array; mark explicit removal separately.
         explanation_images_empty: data.explanation_images.length === 0 ? '1' : '0',
-        metrics: { ...data.metrics, Abschnitt: trainingSessionBlocks.find((block) => block.key === data.session_block)?.label || data.session_block, Trainingsziel: data.goal, Niveau: levelLabels[data.level] || data.level, Equipment: data.equipment },
+        metrics: { ...data.metrics, ...(data.equipment ? { Equipment: data.equipment } : {}) },
     })).post(item.id ? route('auth.training.plans.items.update', [props.plan.id, item.id]) : route('auth.training.plans.items.store', props.plan.id), {
         forceFormData: true,
         onSuccess: () => { saved = true },
@@ -119,17 +121,30 @@ const submit = () => {
         <TrainingPlanItemForm class="rounded-2xl border border-border bg-card" :content-editor="true" :form="form" :exercise-library="exerciseLibrary" :sports="choices" :sport="sport" :sport-label="(key) => choices.find((choice) => choice.key === key)?.label || key" :training-session-blocks="trainingSessionBlocks.map((block) => ({ ...block, label: t(block.label) }))" :training-goals="trainingGoals.map((goal) => ({ ...goal, label: t(goal.label) }))" :equipment-presets="equipmentPresets.map((value) => t(value))" :sport-routes="sportRoutes" :submit-label="ec('save')" @apply-template="applyTemplate" @submit="submit">
             <template #content>
                 <section class="space-y-4 rounded-xl border border-border p-4 md:col-span-2">
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <label class="text-sm font-semibold text-primary">{{ ec('original') }}<select v-model="form.original_locale" class="mt-2 w-full rounded-xl border-border bg-inputBg" @change="contentLanguage = form.original_locale"><option v-for="(label, code) in exerciseLanguages" :key="code" :value="code">{{ label }}</option></select></label>
-                        <label class="text-sm font-semibold text-primary">{{ ec('language') }}<select v-model="contentLanguage" class="mt-2 w-full rounded-xl border-border bg-inputBg"><option v-for="(label, code) in exerciseLanguages" :key="code" :value="code">{{ label }}{{ code === form.original_locale ? ` · ${ec('original')}` : '' }}</option></select></label>
-                    </div>
-                    <p class="text-sm text-secondary">{{ ec('hint') }}</p>
                     <div :dir="contentLanguage === 'ar' ? 'rtl' : 'ltr'" :lang="contentLanguage" class="space-y-4">
                         <label v-for="field in contentFields" :key="field" class="block text-sm font-semibold text-primary">{{ ec(field) }}
                             <input v-if="field === 'title'" v-model="content[field]" :required="contentLanguage === form.original_locale" :maxlength="fieldLimits[field]" :placeholder="contentLanguage !== form.original_locale ? form[field] : ''" class="mt-2 w-full rounded-xl border-border bg-inputBg" />
-                            <textarea v-else v-model="content[field]" :rows="field === 'instructions' ? 6 : 3" :maxlength="fieldLimits[field]" :placeholder="contentLanguage !== form.original_locale ? form[field] : ''" class="mt-2 w-full rounded-xl border-border bg-inputBg" />
+                            <textarea v-else v-model="content[field]" rows="3" :maxlength="fieldLimits[field]" :placeholder="contentLanguage !== form.original_locale ? form[field] : ''" class="mt-2 w-full rounded-xl border-border bg-inputBg" />
                         </label>
                     </div>
+                    <details :open="hasExtraContent" class="rounded-xl border border-border bg-inputBg/40 p-3">
+                        <summary class="cursor-pointer text-sm font-semibold text-primary">{{ ec('instructions') }} &amp; {{ ec('notes') }}</summary>
+                        <div :dir="contentLanguage === 'ar' ? 'rtl' : 'ltr'" :lang="contentLanguage" class="mt-3 space-y-4">
+                            <label v-for="field in extraContentFields" :key="field" class="block text-sm font-semibold text-primary">{{ ec(field) }}
+                                <textarea v-model="content[field]" :rows="field === 'instructions' ? 5 : 3" :maxlength="fieldLimits[field]" :placeholder="contentLanguage !== form.original_locale ? form[field] : ''" class="mt-2 w-full rounded-xl border-border bg-inputBg" />
+                            </label>
+                        </div>
+                    </details>
+                    <details class="rounded-xl border border-border bg-inputBg/40 p-3">
+                        <summary class="cursor-pointer text-sm font-semibold text-primary">{{ ec('language') }} ({{ exerciseLanguages[contentLanguage] }})</summary>
+                        <div class="mt-3 space-y-3">
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <label class="text-sm font-semibold text-primary">{{ ec('original') }}<select v-model="form.original_locale" class="mt-2 w-full rounded-xl border-border bg-inputBg" @change="contentLanguage = form.original_locale"><option v-for="(label, code) in exerciseLanguages" :key="code" :value="code">{{ label }}</option></select></label>
+                                <label class="text-sm font-semibold text-primary">{{ ec('language') }}<select v-model="contentLanguage" class="mt-2 w-full rounded-xl border-border bg-inputBg"><option v-for="(label, code) in exerciseLanguages" :key="code" :value="code">{{ label }}{{ code === form.original_locale ? ` · ${ec('original')}` : '' }}</option></select></label>
+                            </div>
+                            <p class="text-sm text-secondary">{{ ec('hint') }}</p>
+                        </div>
+                    </details>
                 </section>
             </template>
             <template #media>

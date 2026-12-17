@@ -1,5 +1,20 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · Trainingsplan anlegen & bearbeiten entschlackt (Web & Flutter)
+
+- Geändert: `resources/js/Components/Training/TrainingPlanCreateModal.vue`, `resources/js/Components/Training/TrainingPlanEditForm.vue`, `resources/js/Components/Training/TrainingModalStack.vue`, `resources/js/Components/Training/TrainingPlanItemForm.vue`, `resources/js/Pages/Auth/Dashboard/Training/PlanItemEdit.vue`, `resources/js/composables/useTrainingWorkspace.js`, `mobile/airmius_mobile/lib/screens/training_plans_logs_screen.dart`, `tests/Frontend/trainingPlanBuilder.test.mjs`, `tests/Unit/TrainingModalArchitectureContractTest.php`.
+- `node --test tests/Frontend/trainingPlanBuilder.test.mjs tests/Deployment/buildManifest.test.mjs`: **7/7 bestanden** (inkl. neuer Regressionstests für `personalPlanOnly`, Fehleranzeige in `TrainingPlanEditForm.vue` und entfernte Felder).
+- `npm.cmd run build`: **bestanden** (1.262 Module, `✓ built in 20.11s`).
+- `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden**.
+- `php -l tests/Unit/TrainingModalArchitectureContractTest.php`: **bestanden**; `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `vendor/bin/phpunit` (`vendor/autoload.php` fehlt im lokalen Arbeitsbaum), `flutter analyze` (Flutter-CLI lokal nicht installiert), manuelle Browser-/Viewportprüfung. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
+## 17.12.2026 · Hostinger-Deploy #322 & SSH-Härtung
+
+- Run #322 (`5170250`) auf GitHub geprüft: `mysql-logistics`, `Test direct deployment preservation` und `Test backend against the complete build` bestanden; `Connect and publish release` scheiterte an `ssh: connect to host *** port ***: Connection timed out` / `scp: Connection closed` (Exit-Code `255`).
+- Run #322 über **Re-run failed jobs** neu gestartet (Status: `Queued`, Attempt `#2`).
+- `.github/workflows/hostinger-deploy.yml` um SSH-Keepalive, `ConnectTimeout=30`, `ConnectionAttempts=3` und `retry_ssh` erweitert. Kein ungefragter Git-Push durchgeführt.
+
 ## 17.12.2026 · Einklappbare Übungskarten im Trainingsplan-Builder (Web)
 
 - Geändert: `resources/js/Components/Training/PlannedExerciseBuilder.vue` klappt bestehende Übungen beim Anlegen und Bearbeiten standardmäßig kompakt ein (mit Zusammenfassung zu Sätzen, Zielwerten und Pausenzeit), öffnet neu hinzugefügte/duplizierte Übungen einzeln und bietet „Alle aufklappen“ / „Alle einklappen“ (DE/EN/FR/AR).

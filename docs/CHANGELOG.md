@@ -1,5 +1,16 @@
 # Airmius – Changelog
 
+## 17.12.2026 · Trainingsplan anlegen & bearbeiten entschlackt (Web & Flutter)
+
+Die Formulare zum Anlegen und Bearbeiten von Trainingsplänen und -einheiten wurden aus Trainer-, Sportler- und UX/UI-Sicht bereinigt:
+- **Entfernte unnötige Felder:** `Rhythmus (cadence)`, `Wochen (weeks)` (wird jetzt automatisch aus `Start` und `Ende` berechnet), `Makrozyklus`, `Mesozyklus`, `Deload-Woche` sowie auf Einheiten-Ebene `Kalorien`, `Abschnitt`, `Trainingsziel` und `Niveau`. `Woche` erscheint auf Einheiten-Ebene nur noch bei terminlosen Vorlagen.
+- **Rollen- & Bugfix für Sportler (`personalPlanOnly`):** Im Create-Wizard überspringen Sportler Schritt 2 („Freigabe“) komplett (3-Schritte-Flow). In `TrainingPlanEditForm.vue` wird `personalPlanOnly` jetzt korrekt durchgereicht (blendet Team-/Privat-Freigabe für Sportler aus) und `form.errors` wird sichtbar mit `role="alert"` ausgegeben.
+- **Konsistenz & UX:** `TrainingPlanCreateModal.vue` ersetzt das Status-Dropdown durch klare Buttons („Als Entwurf speichern“ / „Speichern & freigeben“) und das Berechtigungs-Dropdown bei geteilten Plänen durch eine kompakte Checkbox („Empfänger dürfen Plan bearbeiten“). `TrainingPlanEditForm.vue` bündelt Trainer-Saisonfelder (`Einheiten pro Woche`, `Wettkampfdatum`, `Phase`, `Niveau`) wie beim Anlegen in einem eingeklappten „Erweiterte Planung“-Bereich. In `PlanItemEdit.vue` sind Sprachauswahl/Übersetzungen sowie `Anleitung`/`Notizen`/`Todo-Liste` eingeklappt. In Flutter (`training_plans_logs_screen.dart`) wurden `Wochen`, `Makrozyklus`, `Mesozyklus` und `Deload-Woche` ebenfalls entfernt und `Berechtigung` bei persönlichen Plänen ausgeblendet.
+
+## 17.12.2026 · Stabilere SSH-Verbindung beim Hostinger-Deployment
+
+Im Workflow `.github/workflows/hostinger-deploy.yml` nutzen `ssh`, `scp` und `rsync` jetzt Keepalive (`ServerAliveInterval=30`, `ServerAliveCountMax=6`), `ConnectTimeout=30`, `ConnectionAttempts=3` sowie automatische Wiederholungen bei transienten Verbindungsabbrüchen (`exit 255`, `scp exit 1`, `rsync exit 12`).
+
 ## 17.12.2026 · Einklappbare Übungskarten im Trainingsplan-Builder (Web)
 
 Im `PlannedExerciseBuilder` (sowohl beim Anlegen unter `/training/plans/create` als auch beim Bearbeiten von Einheiten) starten bestehende Übungen jetzt standardmäßig eingeklappt als kompakte Zeile mit Zusammenfassung (Sätze, Zielwerte, Pausenzeit). Neu hinzugefügte oder duplizierte Übungen klappen automatisch einzeln auf; oben steht zusätzlich ein Button **„Alle aufklappen“ / „Alle einklappen“** (DE/EN/FR/AR) bereit.

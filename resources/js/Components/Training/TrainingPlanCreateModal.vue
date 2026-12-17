@@ -409,6 +409,40 @@ Object.assign(copy.ar, {
 
 const labels = computed(() => copy[locale.value] || copy.de)
 const c = (key) => labels.value[key] || copy.de[key] || key
+const extraCopy = {
+    de: {
+        allowEdit: 'Empfänger dürfen Plan bearbeiten',
+        allowEditHint: 'Standardmäßig können Empfänger den Plan lesen und ihre Einheiten dokumentieren.',
+        equipmentMedia: 'Equipment & Medien',
+        saveDraft: 'Als Entwurf speichern',
+        saveAndPublish: 'Speichern & freigeben',
+    },
+    en: {
+        allowEdit: 'Recipients can edit this plan',
+        allowEditHint: 'By default, recipients can view the plan and log their sessions.',
+        equipmentMedia: 'Equipment & media',
+        saveDraft: 'Save as draft',
+        saveAndPublish: 'Save & publish',
+    },
+    fr: {
+        allowEdit: 'Les destinataires peuvent modifier le plan',
+        allowEditHint: 'Par défaut, les destinataires peuvent consulter le plan et enregistrer leurs séances.',
+        equipmentMedia: 'Équipement et médias',
+        saveDraft: 'Enregistrer en brouillon',
+        saveAndPublish: 'Enregistrer et publier',
+    },
+    ar: {
+        allowEdit: 'السماح للمستلمين بتعديل الخطة',
+        allowEditHint: 'افتراضياً يمكن للمستلمين قراءة الخطة وتوثيق جلساتهم فقط.',
+        equipmentMedia: 'المعدات والوسائط',
+        saveDraft: 'حفظ كمسودة',
+        saveAndPublish: 'حفظ ونشر',
+    },
+}
+const ec = (key) => (extraCopy[locale.value] || extraCopy.de)[key] || extraCopy.de[key] || key
+const visibleSteps = computed(() => props.planWizardSteps
+    .map((step, index) => ({ ...step, index }))
+    .filter((step) => !(props.personalPlanOnly && step.index === 1)))
 const formatExerciseSummary = (exercise) => {
     const mode = exercise.tracking_mode || 'reps'
     const sets = (exercise.sets || []).map((set) => {
@@ -430,32 +464,26 @@ const formatExerciseSummary = (exercise) => {
     })
     return `${exercise.sets?.length || 0}× (${sets.join(' / ')})`
 }
-const cadenceOptions = computed(() => [
-    { value: 'single', label: c('single'), icon: 'las la-calendar-day' },
-    { value: 'daily', label: c('daily'), icon: 'las la-redo' },
-    { value: 'weekly', label: c('weekly'), icon: 'las la-calendar-week' },
-    { value: 'monthly', label: c('monthly'), icon: 'las la-calendar-alt' },
-])
 </script>
 
 <template>
-    <form class="space-y-4 p-4" @submit.prevent="submitPlan">
-        <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+    <form class="space-y-4 p-4" @submit.prevent="submitPlan()">
+        <div class="grid gap-2" :class="visibleSteps.length === 3 ? 'grid-cols-3' : 'grid-cols-2 md:grid-cols-4'">
             <button
-                v-for="(step, index) in planWizardSteps"
+                v-for="(step, displayIndex) in visibleSteps"
                 :key="step.label"
                 type="button"
                 class="rounded-2xl border p-3 text-left transition"
                 :class="[
-                    planWizardStep === index ? 'border-air-blue bg-air-blue text-on-accent shadow-lg shadow-air-blue/20' : 'border-border bg-card text-primary hover:bg-muted',
-                    !canOpenPlanWizardStep(index) ? 'cursor-not-allowed opacity-50' : '',
+                    planWizardStep === step.index ? 'border-air-blue bg-air-blue text-on-accent shadow-lg shadow-air-blue/20' : 'border-border bg-card text-primary hover:bg-muted',
+                    !canOpenPlanWizardStep(step.index) ? 'cursor-not-allowed opacity-50' : '',
                 ]"
-                :disabled="!canOpenPlanWizardStep(index)"
-                @click="goToPlanWizardStep(index)"
+                :disabled="!canOpenPlanWizardStep(step.index)"
+                @click="goToPlanWizardStep(step.index)"
             >
-                <span class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide" :class="planWizardStep === index ? 'text-on-accent' : 'text-secondary'">
+                <span class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide" :class="planWizardStep === step.index ? 'text-on-accent' : 'text-secondary'">
                     <i :class="step.icon"></i>
-                    {{ c('step') }} {{ index + 1 }}
+                    {{ c('step') }} {{ displayIndex + 1 }}
                 </span>
                 <span class="mt-2 block text-sm font-semibold">{{ step.label }}</span>
                 <span class="hidden text-xs opacity-80 sm:block">{{ step.hint }}</span>
@@ -465,31 +493,15 @@ const cadenceOptions = computed(() => [
         <section v-if="planWizardStep === 0" class="rounded-2xl border border-border bg-card p-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('step1') }}</p>
             <h3 class="mt-1 text-lg font-semibold text-primary">{{ c('basis') }} &amp; {{ c('goalTime') }}</h3>
-            <p class="mt-1 text-sm text-secondary">{{ c('basisHelp') }}</p>
+            <p class="mt-1 text-sm text-secondary">{{ c('goalTimeHelp') }}</p>
 
             <div class="mt-4 space-y-4">
                 <label class="block text-sm font-semibold text-primary">{{ c('planName') }}
                     <input v-model="planForm.title" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="c('planNamePlaceholder')" required />
                 </label>
 
-                <div>
-                    <p class="text-sm font-semibold text-primary">{{ c('cadence') }}</p>
-                    <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        <button
-                            v-for="option in cadenceOptions"
-                            :key="option.value"
-                            type="button"
-                            class="rounded-xl border px-3 py-3 text-left text-sm font-semibold transition"
-                            :class="planForm.cadence === option.value ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-inputBg text-primary hover:bg-muted'"
-                            @click="planForm.cadence = option.value"
-                        >
-                            <i :class="option.icon" class="mr-2"></i>{{ option.label }}
-                        </button>
-                    </div>
-                </div>
-
-                <div class="grid gap-4 md:grid-cols-3">
-                    <label class="block text-sm font-semibold text-primary md:col-span-3">{{ c('planGoal') }}
+                <div class="grid gap-4 md:grid-cols-2">
+                    <label class="block text-sm font-semibold text-primary md:col-span-2">{{ c('planGoal') }}
                         <input v-model="planForm.goal" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary" :placeholder="c('planGoalPlaceholder')" />
                     </label>
                     <label class="block text-sm font-semibold text-primary">{{ c('start') }}
@@ -498,20 +510,23 @@ const cadenceOptions = computed(() => [
                     <label class="block text-sm font-semibold text-primary">{{ c('end') }}
                         <input v-model="planForm.ends_on" type="date" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary" />
                     </label>
-                    <label class="block text-sm font-semibold text-primary">{{ c('weeklySessions') }}
-                        <input v-model="planForm.weekly_sessions" type="number" min="1" max="21" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary" />
+                    <label class="block text-sm font-semibold text-primary md:col-span-2">{{ c('description') }}
+                        <textarea v-model="planForm.description" rows="2" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary" />
                     </label>
                 </div>
             </div>
 
-            <details class="mt-4 rounded-2xl border border-border bg-inputBg/40 p-3">
+            <details v-if="!personalPlanOnly" class="mt-4 rounded-2xl border border-border bg-inputBg/40 p-3">
                 <summary class="cursor-pointer text-sm font-semibold text-primary">
                     {{ c('advancedPlanning') }}
                     <span class="mt-1 block text-xs font-normal text-secondary">{{ c('advancedPlanningHint') }}</span>
                 </summary>
                 <div class="mt-4 grid gap-4 md:grid-cols-2">
-                    <label class="block text-sm font-semibold text-primary">{{ c('weeks') }}
-                        <input v-model="planForm.weeks" type="number" min="1" max="104" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" />
+                    <label class="block text-sm font-semibold text-primary">{{ c('weeklySessions') }}
+                        <input v-model="planForm.weekly_sessions" type="number" min="1" max="21" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" />
+                    </label>
+                    <label class="block text-sm font-semibold text-primary">{{ c('competitionDate') }}
+                        <input v-model="planForm.competition_date" type="date" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" />
                     </label>
                     <label class="block text-sm font-semibold text-primary">{{ c('phase') }}
                         <select v-model="planForm.phase" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary">
@@ -530,61 +545,31 @@ const cadenceOptions = computed(() => [
                             <option value="elite">{{ c('elite') }}</option>
                         </select>
                     </label>
-                    <label class="block text-sm font-semibold text-primary">{{ c('macrocycle') }}
-                        <input v-model="planForm.macrocycle" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="c('macrocyclePlaceholder')" />
-                    </label>
-                    <label class="block text-sm font-semibold text-primary">{{ c('mesocycle') }}
-                        <input v-model="planForm.mesocycle" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" :placeholder="c('mesocyclePlaceholder')" />
-                    </label>
-                    <label class="block text-sm font-semibold text-primary">{{ c('deloadWeek') }}
-                        <input v-model="planForm.deload_week" type="number" min="1" max="104" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" />
-                    </label>
-                    <label class="block text-sm font-semibold text-primary">{{ c('competitionDate') }}
-                        <input v-model="planForm.competition_date" type="date" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" />
-                    </label>
-                    <label class="block text-sm font-semibold text-primary md:col-span-2">{{ c('description') }}
-                        <textarea v-model="planForm.description" rows="3" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary" />
-                    </label>
                 </div>
             </details>
         </section>
 
-        <section v-if="planWizardStep === 1" class="rounded-2xl border border-border bg-card p-4">
+        <section v-if="planWizardStep === 1 && !personalPlanOnly" class="rounded-2xl border border-border bg-card p-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('step2') }}</p>
             <h3 class="mt-1 text-lg font-semibold text-primary">{{ c('release') }}</h3>
             <p class="mt-1 text-sm text-secondary">{{ c('releaseHelp') }}</p>
-
-            <div class="mt-4 grid gap-4 md:grid-cols-2">
-                <label class="block text-sm font-semibold text-primary">{{ c('status') }}
-                    <select v-model="planForm.status" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary">
-                        <option value="published">{{ c('publishNow') }}</option>
-                        <option value="draft">{{ c('draft') }}</option>
-                    </select>
-                </label>
-                <label class="block text-sm font-semibold text-primary">{{ c('permission') }}
-                    <select v-model="planForm.share_permission" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-3 text-primary">
-                        <option value="read">{{ c('readOnly') }}</option>
-                        <option value="write">{{ c('write') }}</option>
-                    </select>
-                </label>
-            </div>
 
             <div class="mt-4 rounded-2xl border border-border bg-inputBg/40 p-4">
                 <p class="text-sm font-semibold text-primary">{{ t('training_workspace.plan_audience.title') }}</p>
                 <p class="mt-1 text-xs text-secondary">{{ t('training_workspace.plan_audience.intro') }}</p>
 
-                <div class="mt-3 grid gap-2" :class="personalPlanOnly ? 'grid-cols-1' : 'md:grid-cols-3'">
+                <div class="mt-3 grid gap-2 md:grid-cols-3">
                     <button type="button" :aria-pressed="planForm.target_type === 'self'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'self' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('self')">
                         <i class="las la-user text-lg"></i>
                         <span class="mt-1 block text-sm font-semibold">{{ t('training_workspace.plan_audience.self_title') }}</span>
                         <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.self_hint') }}</span>
                     </button>
-                    <button v-if="!personalPlanOnly" type="button" :aria-pressed="planForm.target_type === 'private'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'private' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('private')">
+                    <button type="button" :aria-pressed="planForm.target_type === 'private'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'private' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('private')">
                         <i class="las la-user-friends text-lg"></i>
                         <span class="mt-1 block text-sm font-semibold">{{ t('training_workspace.plan_audience.private_title') }}</span>
                         <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.private_hint') }}</span>
                     </button>
-                    <button v-if="!personalPlanOnly" type="button" :aria-pressed="planForm.target_type === 'team'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'team' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('team')">
+                    <button type="button" :aria-pressed="planForm.target_type === 'team'" class="rounded-xl border p-3 text-start transition" :class="planForm.target_type === 'team' ? 'border-air-blue bg-air-blue/10 text-readable-accent' : 'border-border bg-bg/40 text-primary hover:bg-muted'" @click="setPlanTargetType('team')">
                         <i class="las la-users text-lg"></i>
                         <span class="mt-1 block text-sm font-semibold">{{ t('training_workspace.plan_audience.team_title') }}</span>
                         <span class="mt-1 block text-xs text-secondary">{{ t('training_workspace.plan_audience.team_hint') }}</span>
@@ -644,12 +629,25 @@ const cadenceOptions = computed(() => [
                     <p v-else-if="!planForm.team_id" class="mt-3 rounded-xl border border-dashed border-border p-3 text-sm text-secondary">{{ t('training_workspace.plan_audience.choose_team_first') }}</p>
                     <p v-else class="mt-3 text-xs text-secondary">{{ t('training_workspace.plan_audience.team_selected', { count: selectedTeamMembers.length }) }}</p>
                 </template>
+
+                <label v-if="planForm.target_type !== 'self'" class="mt-4 flex items-start gap-3 rounded-xl border border-border bg-bg/40 p-3 text-sm text-primary">
+                    <input
+                        type="checkbox"
+                        class="mt-0.5 rounded border-border bg-inputBg"
+                        :checked="planForm.share_permission === 'write'"
+                        @change="planForm.share_permission = $event.target.checked ? 'write' : 'read'"
+                    />
+                    <span>
+                        <span class="block font-semibold">{{ ec('allowEdit') }}</span>
+                        <span class="block text-xs text-secondary">{{ ec('allowEditHint') }}</span>
+                    </span>
+                </label>
             </div>
         </section>
 
         <section v-if="planWizardStep === 2" class="space-y-4 rounded-2xl border border-border bg-card p-4">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ c('step3') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-readable-accent">{{ personalPlanOnly ? c('step2') : c('step3') }}</p>
                 <h3 class="mt-1 text-lg font-semibold text-primary">{{ c('firstSession') }}</h3>
                 <p class="mt-1 text-sm text-secondary">{{ c('firstSessionHelp') }}</p>
             </div>
@@ -704,7 +702,7 @@ const cadenceOptions = computed(() => [
                 <label v-if="['laufen', 'cycling', 'schwimmen', 'fussball'].includes(planForm.item_sport_type)" class="block text-sm font-semibold text-primary">{{ c('distanceKm') }}
                     <input v-model="planForm.item_distance_km" type="number" min="0" step="0.01" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary" />
                 </label>
-                <label class="block text-sm font-semibold text-primary">{{ c('week') }}
+                <label v-if="!planForm.item_scheduled_at" class="block text-sm font-semibold text-primary">{{ c('week') }}
                     <input v-model="planForm.item_week" type="number" min="1" max="104" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary" />
                 </label>
             </div>
@@ -716,27 +714,9 @@ const cadenceOptions = computed(() => [
             />
 
             <details class="rounded-2xl border border-border bg-inputBg/40 p-3">
-                <summary class="cursor-pointer text-sm font-semibold text-primary">{{ c('sessionStructure') }} &amp; {{ c('mediaTasks') }}</summary>
+                <summary class="cursor-pointer text-sm font-semibold text-primary">{{ ec('equipmentMedia') }}</summary>
                 <div class="mt-4 grid gap-4 md:grid-cols-2">
-                    <label class="block text-sm font-semibold text-primary">{{ c('sessionBlock') }}
-                        <select v-model="planForm.item_session_block" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary">
-                            <option v-for="block in trainingSessionBlocks" :key="block.key" :value="block.key">{{ block.label }}</option>
-                        </select>
-                    </label>
-                    <label class="block text-sm font-semibold text-primary">{{ c('trainingGoal') }}
-                        <select v-model="planForm.item_goal" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary">
-                            <option v-for="goal in trainingGoals" :key="goal.key" :value="goal.label">{{ goal.label }}</option>
-                        </select>
-                    </label>
-                    <label class="block text-sm font-semibold text-primary">{{ c('level') }}
-                        <select v-model="planForm.item_level" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary">
-                            <option value="beginner">{{ c('beginner') }}</option>
-                            <option value="intermediate">{{ c('intermediate') }}</option>
-                            <option value="advanced">{{ c('advanced') }}</option>
-                            <option value="elite">{{ c('elite') }}</option>
-                        </select>
-                    </label>
-                    <label class="block text-sm font-semibold text-primary">{{ c('equipment') }}
+                    <label class="block text-sm font-semibold text-primary md:col-span-2">{{ c('equipment') }}
                         <input v-model="planForm.item_equipment" class="mt-2 w-full rounded-xl border border-border bg-inputBg px-3 py-2.5 text-primary" :placeholder="c('equipmentPlaceholder')" />
                     </label>
                     <div class="flex flex-wrap gap-2 md:col-span-2">
@@ -765,7 +745,6 @@ const cadenceOptions = computed(() => [
             <p v-if="planForm.goal" class="text-sm text-secondary">{{ planForm.goal }}</p>
             <div class="grid gap-2 text-sm sm:grid-cols-2">
                 <p><span class="text-secondary">{{ c('firstSession') }}:</span> <strong class="text-primary">{{ planForm.item_title?.trim() || planForm.title }}</strong></p>
-                <p><span class="text-secondary">{{ c('status') }}:</span> <strong class="text-primary">{{ planForm.status === 'draft' ? c('draft') : c('publishNow') }}</strong></p>
             </div>
             <ol v-if="planForm.item_exercises.length" class="list-inside list-decimal space-y-1 text-sm text-primary">
                 <li v-for="(exercise, i) in planForm.item_exercises" :key="i">
@@ -790,16 +769,32 @@ const cadenceOptions = computed(() => [
             </fieldset>
         </section>
         <p v-for="(error, field) in planForm.errors" :key="field" role="alert" class="text-danger">{{ error }}</p>
-        <div class="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 border-t border-border bg-bg/95 p-4 backdrop-blur">
+        <div class="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-bg/95 p-4 backdrop-blur">
             <button type="button" class="rounded-xl border border-border px-4 py-3 text-sm font-semibold text-primary disabled:opacity-40" :disabled="planWizardStep === 0" @click="previousPlanWizardStep">
                 {{ c('back') }}
             </button>
             <button v-if="planWizardStep < planWizardSteps.length - 1" type="button" class="rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="!planWizardCanContinue" @click="nextPlanWizardStep">
                 {{ c('next') }}
             </button>
-            <button v-else type="submit" class="rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="planForm.processing || !planWizardCanContinue">
-                {{ c('savePlan') }}
-            </button>
+            <div v-else class="flex flex-wrap items-center gap-2">
+                <button
+                    v-if="!personalPlanOnly && planForm.target_type !== 'self'"
+                    type="button"
+                    class="rounded-xl border border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-muted disabled:opacity-60"
+                    :disabled="planForm.processing || !planWizardCanContinue"
+                    @click="submitPlan('draft')"
+                >
+                    {{ ec('saveDraft') }}
+                </button>
+                <button
+                    type="button"
+                    class="rounded-xl bg-buttonPrimary px-5 py-3 text-sm font-semibold text-buttonTextPrimary disabled:opacity-60"
+                    :disabled="planForm.processing || !planWizardCanContinue"
+                    @click="submitPlan('published')"
+                >
+                    {{ !personalPlanOnly && planForm.target_type !== 'self' ? ec('saveAndPublish') : c('savePlan') }}
+                </button>
+            </div>
         </div>
     </form>
 </template>

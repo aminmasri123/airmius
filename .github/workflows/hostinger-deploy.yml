@@ -165,24 +165,43 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          SSH=(ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          SSH_OPTS=(-i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ConnectionAttempts=3 -o ServerAliveInterval=30 -o ServerAliveCountMax=6)
+          SCP_OPTS=(-i ~/.ssh/deploy_key -P "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ConnectionAttempts=3 -o ServerAliveInterval=30 -o ServerAliveCountMax=6)
+          SSH=(ssh "${SSH_OPTS[@]}")
+          RSYNC_SSH="ssh -i $HOME/.ssh/deploy_key -p $SSH_PORT -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ConnectionAttempts=3 -o ServerAliveInterval=30 -o ServerAliveCountMax=6"
+          retry_ssh() {
+            local allowed_codes="$1"
+            shift
+            local attempt=1
+            local max_attempts=3
+            local status=0
+            while true; do
+              "$@" && return 0 || status=$?
+              if [[ ",$allowed_codes," != *",$status,"* ]] || [ "$attempt" -ge "$max_attempts" ]; then
+                return "$status"
+              fi
+              echo "SSH/transfer failed (exit $status), retrying ($attempt/$max_attempts)..." >&2
+              attempt=$((attempt + 1))
+              sleep 15
+            done
+          }
           cleanup() {
             "${SSH[@]}" "$SSH_USER@$SSH_HOST" "cd '$WEB_ROOT' && php artisan up" || true
             rm -f ~/.ssh/deploy_key
           }
           trap cleanup EXIT
           # Update only the schema-independent backup command before backing up the old release.
-          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+          retry_ssh "1,255" scp "${SCP_OPTS[@]}" \
             release/app/Console/Commands/CreateDatabaseBackup.php \
             "$SSH_USER@$SSH_HOST:$WEB_ROOT/app/Console/Commands/CreateDatabaseBackup.php"
-          "${SSH[@]}" "$SSH_USER@$SSH_HOST" "test -d '$DEPLOY_BASE' && test -f '$WEB_ROOT/artisan' && cd '$WEB_ROOT' && php artisan down --retry=30 && php artisan airmius:backup-database"
+          retry_ssh "255" "${SSH[@]}" "$SSH_USER@$SSH_HOST" "test -d '$DEPLOY_BASE' && test -f '$WEB_ROOT/artisan' && cd '$WEB_ROOT' && php artisan down --retry=30 && php artisan airmius:backup-database"
           # rsync compares both trees and transfers only changed/new files.
           # Production configuration and runtime data never come from GitHub.
-          rsync -az --checksum --delete --delay-updates \
-            -e "ssh -i $HOME/.ssh/deploy_key -p $SSH_PORT -o BatchMode=yes -o StrictHostKeyChecking=yes" \
+          retry_ssh "12,255" rsync -az --checksum --delete --delay-updates \
+            -e "$RSYNC_SSH" \
             --exclude=/.env \
             --exclude=/storage \
             --exclude=/public/storage \
             --exclude=/bootstrap/cache \
             release/ "$SSH_USER@$SSH_HOST:$WEB_ROOT/"
-          "${SSH[@]}" "$SSH_USER@$SSH_HOST" "bash -s -- '$DEPLOY_BASE' '$WEB_ROOT' '$SITE_URL' '$RELEASE_SHA'" < scripts/deploy/hostinger-release.sh
+          retry_ssh "255" "${SSH[@]}" "$SSH_USER@$SSH_HOST" "bash -s -- '$DEPLOY_BASE' '$WEB_ROOT' '$SITE_URL' '$RELEASE_SHA'" < scripts/deploy/hostinger-release.sh
