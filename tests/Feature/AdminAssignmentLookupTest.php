@@ -59,7 +59,7 @@ class AdminAssignmentLookupTest extends TestCase
         $invoice = $this->invoice($club, $payer, 'QA-OLD');
         for ($i = 1; $i <= 250; $i++) {
             User::factory()->create(['name' => 'Earlier Client', 'email' => "early-{$i}@example.test"]);
-            Club::factory()->create(['owner_id' => $admin->id, 'name' => 'Earlier Club']);
+            Club::factory()->create(['owner_id' => $admin->id, 'name' => "Earlier Club {$i}"]);
             $this->invoice($club, $payer, 'QA-'.$i);
         }
         foreach ([

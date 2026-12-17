@@ -29,6 +29,14 @@ GET;;admin/club-verifications;admin.club-verifications.index;App\Http\Controller
 HEAD;;admin/club-verifications;admin.club-verifications.index;App\Http\Controllers\ClubVerificationController@index;T33-03
 PUT;;admin/club-verifications/{club}/approve;admin.club-verifications.approve;App\Http\Controllers\ClubVerificationController@approve;T33-03
 PUT;;admin/club-verifications/{club}/reject;admin.club-verifications.reject;App\Http\Controllers\ClubVerificationController@reject;T33-03
+PUT;;admin/club-name-claims/{claim};admin.club-name-claims.review;App\Http\Controllers\ClubNameClaimController@review;T33-03
+PUT;;admin/club-name-claims/{claim}/rename-club;admin.club-name-claims.rename-club;App\Http\Controllers\ClubNameClaimController@renameClub;T33-03
+POST;;club-name-claims;auth.club-name-claims.store;App\Http\Controllers\ClubNameClaimController@store;T33-03
+GET;;club-name-claims/{claim}/proof;auth.club-name-claims.proof;App\Http\Controllers\ClubNameClaimController@proof;T33-03
+HEAD;;club-name-claims/{claim}/proof;auth.club-name-claims.proof;App\Http\Controllers\ClubNameClaimController@proof;T33-03
+GET;;api/v1/club-name-claims;api.v1.club-name-claims.index;App\Http\Controllers\Api\V1\ClubNameClaimController@index;T33-03
+HEAD;;api/v1/club-name-claims;api.v1.club-name-claims.index;App\Http\Controllers\Api\V1\ClubNameClaimController@index;T33-03
+POST;;api/v1/club-name-claims;api.v1.club-name-claims.store;App\Http\Controllers\Api\V1\ClubNameClaimController@store;T33-03
 GET;;admin/clubs;admin.clubs.index;App\Http\Controllers\AdminClubController@index;T33-02
 HEAD;;admin/clubs;admin.clubs.index;App\Http\Controllers\AdminClubController@index;T33-02
 DELETE;;admin/clubs/{club};admin.clubs.destroy;App\Http\Controllers\AdminClubController@destroy;T33-04

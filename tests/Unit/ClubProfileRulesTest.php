@@ -34,6 +34,15 @@ class ClubProfileRulesTest extends TestCase
             $expected = in_array($field, ['name', 'country'], true)
                 ? ['sometimes', ...$storeRules[$field]]
                 : $storeRules[$field];
+
+            if ($field === 'name') {
+                $this->assertCount(count($expected), $updateRules[$field], 'Rule count mismatch for name.');
+                $this->assertSame(array_slice($expected, 0, -1), array_slice($updateRules[$field], 0, -1), 'Rule mismatch for name.');
+                $this->assertInstanceOf(\Closure::class, end($expected));
+                $this->assertInstanceOf(\Closure::class, end($updateRules[$field]));
+                continue;
+            }
+
             $this->assertSame($expected, $updateRules[$field], "Rule mismatch for {$field}.");
         }
 

@@ -116,7 +116,7 @@ class AdminCommerceListsExportTest extends TestCase
             for ($i = 0; $i < 4; $i++) {
                 $prefix = $i === 3 ? 'haystack' : 'needle';
                 $user = User::factory()->create(['email' => "$prefix-user-email-$key-$i@example.test"]);
-                $club = Club::factory()->create(['name' => "$prefix-club-name", 'owner_id' => $user->id]);
+                $club = Club::factory()->create(['name' => "$prefix-club-name-$key-$i", 'owner_id' => $user->id]);
                 $attributes = [];
                 foreach ($columns as $column) {
                     if (! str_contains($column, '.')) {

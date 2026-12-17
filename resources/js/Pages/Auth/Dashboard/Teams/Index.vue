@@ -264,7 +264,7 @@ onMounted(() => {
         <section
             v-if="props.clubs?.length"
             class="surface-card space-y-3 p-4"
-            aria-label="Deine Vereine"
+            :aria-label="tAuto('Deine Vereine')"
         >
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -794,11 +794,11 @@ onMounted(() => {
                             </div>
                             <label class="block md:col-span-1 xl:col-span-3">
                                 <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Logo für helle Flächen') }}</span>
-                                <input v-model="sponsorFormFor(club).logo_light" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="sponsors/logo-light.webp oder https://...">
+                                <input v-model="sponsorFormFor(club).logo_light" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="tAuto('sponsors/logo-light.webp oder https://...')">
                             </label>
                             <label class="block md:col-span-1 xl:col-span-3">
                                 <span class="text-xs font-semibold uppercase text-secondary">{{ tAuto('Logo für dunkle Flächen') }}</span>
-                                <input v-model="sponsorFormFor(club).logo_dark" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" placeholder="sponsors/logo-dark.webp oder https://...">
+                                <input v-model="sponsorFormFor(club).logo_dark" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="tAuto('sponsors/logo-dark.webp oder https://...')">
                             </label>
                         </div>
 
@@ -2552,7 +2552,7 @@ onMounted(() => {
                         <input
                             v-model="nameClaimForm.registry_number"
                             type="text"
-                            placeholder="z. B. VR 1234"
+                            :placeholder="tAuto('z. B. VR 1234')"
                             class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                         >
                         <p v-if="nameClaimForm.errors.registry_number" class="mt-1 text-xs text-readable-red">

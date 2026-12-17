@@ -5636,6 +5636,48 @@ void main() {
     expect(find.text('Weitere Bereiche anzeigen'), findsOneWidget);
   });
 
+  testWidgets('completed onboarding steps keep action label and remain tappable', (
+    WidgetTester tester,
+  ) async {
+    _setTestViewport(tester, const Size(390, 900));
+    final transport = _SequencedTransport([
+      const AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"data":[{"id":4,"owner_id":1,"name":"Aktiver Verein","city":"Berlin","members_count":5,"teams_count":1,"can_manage":true}]}',
+      ),
+      const AirmiusApiResponse(
+        statusCode: 200,
+        body:
+            '{"data":{"id":4,"owner_id":1,"name":"Aktiver Verein","city":"Berlin","sport_type":"running","members_count":5,"teams_count":1,"can_manage":true,"verification_status":"pending_verification","management":{"can_manage":true,"onboarding":{"title":"Verein startklar machen","subtitle":"Fortschritt","completion_percent":50,"progress_label":"1 von 2 Schritten abgeschlossen","steps":[{"key":"profile","done":true,"title":"Vereinsprofil vervollständigen","description":"Basisdaten","action":"profile","action_label":"Profil öffnen"},{"key":"verification","done":false,"title":"Verein verifizieren","description":"Prüfung","action":"verification","action_label":"Prüfung öffnen"}]}}}}',
+      ),
+    ], responsesByPath: _clubCockpitAuxiliaryResponses);
+
+    await _pumpAirmiusWidget(
+      tester,
+      _widgetTestContainer(transport: transport),
+      const ClubCockpitScreen(initialClubId: 4),
+    );
+    await tester.pumpAndSettle();
+
+    final showAll = find.text('Alle Schritte anzeigen');
+    if (showAll.evaluate().isNotEmpty) {
+      await tester.ensureVisible(showAll);
+      await tester.tap(showAll);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Vereinsprofil vervollständigen'), findsOneWidget);
+    expect(find.text('Profil öffnen'), findsOneWidget);
+    final doneInkWell = tester.widget<InkWell>(
+      find.ancestor(
+        of: find.text('Profil öffnen'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    expect(doneInkWell.onTap, isNotNull);
+  });
+
   testWidgets('club overview shows only supplied live values', (
     WidgetTester tester,
   ) async {

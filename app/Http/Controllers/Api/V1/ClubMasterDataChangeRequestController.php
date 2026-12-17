@@ -33,7 +33,7 @@ class ClubMasterDataChangeRequestController extends Controller
 
     public function store(Request $request, Club $club)
     {
-        $data = $request->validate(ClubProfileRules::update());
+        $data = $request->validate(ClubProfileRules::update($club));
         $change = $this->changes->create($club, $request->user(), $data);
 
         return (new ClubMasterDataChangeRequestResource($change->load(['requester:id,name,email', 'reviewer:id,name,email'])))

@@ -1,5 +1,16 @@
 # Airmius – Changelog
 
+## 17.12.2026 · CI-Fix: Vereinsnamen-Eindeutigkeit, Namensanspruch-Berechtigungen, Routeninventar & Vue-i18n
+
+- `AdminClubWorkspaceController` und `Api\V1\ClubMasterDataChangeRequestController` schließen den eigenen Verein bei `ClubProfileRules::update($club)` jetzt korrekt aus.
+- `ClubNameClaimController`, `ClubVerificationController` und `ClubNameClaimService::notifyReviewers` prüfen sicher auf `moderation.manage` / `system.manage` ohne `PermissionDoesNotExist`.
+- `PlatformModuleRegistry` (`club-name-claims` im Modul `members`), `tests/Fixtures/route_cases.csv` (8 neue `club-name-claims`-Routen), `Teams/Index.vue` (`tAuto(...)` für `aria-label`/`placeholder`) sowie betroffene Unit-/Feature-Tests (`ClubProfileRulesTest`, `ClubNameUniquenessAndClaimTest` und 4 Tests mit eindeutigen Vereinsnamen) korrigiert.
+
+## 17.12.2026 · Vereins-Cockpit: Profil-Tab in der Navigationsleiste & Einrichtungs-Buttons auch bei erledigten Aufgaben (Web & Flutter)
+
+- **Vereins-Cockpit Navigation (`resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`):** Neben `Übersicht`, `To-dos`, `Kalender` und `Einrichtung` gibt es in der oberen Tab-Leiste jetzt den direkten Tab **Profil** (`auth.clubs.show` für den aktuell gewählten Verein, DE/EN/FR/AR). In Flutter (`club_cockpit_screen.dart`) ist der direkte Profil-Einstieg (`clubHub.clubProfile`) bereits vorhanden.
+- **Vereins-Cockpit Einrichtung (`resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `mobile/airmius_mobile/lib/screens/club_cockpit_screen.dart`):** Einrichtungsaufgaben unter „Verein startklar machen“ (z. B. *Vereinsprofil vervollständigen*, *Verein verifizieren*, *Vertretung absichern*, *Erstes Team anlegen* usw.) behalten ihren Aktionsbutton bzw. ihre Tipp-Aktion (z. B. `Profil öffnen →`) jetzt auch dann, wenn der Schritt bereits als `Erledigt` markiert ist. Regressionstests in `tests/Frontend/clubWorkspace.test.mjs`, `tests/Frontend/club-cockpit-context.test.cjs` und `mobile/airmius_mobile/test/widget_test.dart` ergänzt.
+
 ## 17.12.2026 · Vereins-Übersicht auf `/teams`, eindeutige Vereinsnamen, Namensansprüche & Verein löschen im Club-Cockpit
 
 - **Alle eigenen Vereine auf `/teams` sichtbar (`Teams/Index.vue`):** Neue Leiste „Deine Vereine (N)“ oberhalb der Vereinsliste mit „Alle Vereine“ und allen eigenen Vereinen inkl. Verifizierungsstatus. Nach dem Registrieren eines zweiten Vereins bleibt der neue Verein direkt geöffnet, während alle bestehenden Vereine sichtbar bleiben und mit einem Klick erreichbar sind.

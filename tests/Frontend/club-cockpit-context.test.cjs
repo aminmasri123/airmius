@@ -47,8 +47,9 @@ test('cockpit isolates drafts, late tasks and revoked access across clubs', asyn
             window.axios = { get: path => new Promise(resolve => { pending[path] = resolve }) }
             const clubs = [{ id: 1, name: 'Alpha' }, { id: 2, name: 'Beta', stats: {}, upcoming_events: [], onboarding: {
                 title: 'Setup Beta', steps: [
-                    { key: 'first', title: 'First step', action_path: '/beta', action_label: 'Start Beta' },
-                    { key: 'next', title: 'Later step' },
+                    { key: 'profile', done: true, title: 'Vereinsprofil vervollständigen', action_path: '/clubs/2', action_label: 'Profil öffnen' },
+                    { key: 'first', done: false, title: 'First step', action_path: '/beta', action_label: 'Start Beta' },
+                    { key: 'next', done: false, title: 'Later step' },
                 ],
             } }]
             eval(source + '\nconst app = Vue.createApp(Cockpit, { clubs }); app.config.globalProperties.route = window.route; app.mount("#app")')
@@ -103,6 +104,7 @@ test('cockpit isolates drafts, late tasks and revoked access across clubs', asyn
         assert.equal(await page.getByText('Later step').count(), 0)
         await toggle.press('Enter')
         await page.getByText('Later step').waitFor()
+        assert.equal(await page.getByText('Profil öffnen').getAttribute('href'), '/clubs/2')
         assert.deepEqual(errors, [])
     } finally {
         await browser.close()

@@ -1242,6 +1242,9 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
           ...visibleSteps.asMap().entries.map((entry) {
             final step = entry.value;
             final done = step['done'] == true;
+            final action = '${step['action'] ?? ''}'.trim();
+            final actionLabel = '${step['action_label'] ?? ''}'.trim();
+            final hasAction = action.isNotEmpty;
             return Padding(
               padding: const EdgeInsets.only(bottom: 9),
               child: Material(
@@ -1249,12 +1252,9 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
                 borderRadius: BorderRadius.circular(15),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(15),
-                  onTap: done
-                      ? null
-                      : () => _openOnboardingAction(
-                          club,
-                          '${step['action'] ?? ''}',
-                        ),
+                  onTap: hasAction
+                      ? () => _openOnboardingAction(club, action)
+                      : null,
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Row(
@@ -1293,10 +1293,10 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
                                 '${step['description'] ?? ''}',
                                 style: theme.textTheme.bodySmall,
                               ),
-                              if (!done) ...[
+                              if (actionLabel.isNotEmpty) ...[
                                 const SizedBox(height: 6),
                                 Text(
-                                  '${step['action_label'] ?? ''}',
+                                  actionLabel,
                                   style: theme.textTheme.labelLarge?.copyWith(
                                     color: theme.colorScheme.primary,
                                     fontWeight: FontWeight.w900,
@@ -1306,7 +1306,7 @@ class _ClubCockpitScreenState extends State<ClubCockpitScreen> {
                             ],
                           ),
                         ),
-                        if (!done) const Icon(Icons.chevron_right),
+                        if (hasAction) const Icon(Icons.chevron_right),
                       ],
                     ),
                   ),

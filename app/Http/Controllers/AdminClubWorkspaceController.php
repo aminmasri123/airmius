@@ -61,7 +61,7 @@ class AdminClubWorkspaceController extends Controller
     public function update(Request $request, Club $club, ClubService $service)
     {
         abort_unless($request->user()->can('system.manage'), 403);
-        $rules = array_intersect_key(ClubProfileRules::update(), self::FIELDS);
+        $rules = array_intersect_key(ClubProfileRules::update($club), self::FIELDS);
         $data = $request->validate($rules);
         DB::transaction(function () use ($request, $club, $service, $data) {
             $club = Club::query()->lockForUpdate()->findOrFail($club->id);

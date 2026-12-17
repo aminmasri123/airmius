@@ -254,14 +254,26 @@ class ClubNameClaimService
 
     private function notifyReviewers(ClubNameClaim $claim, User $requester): void
     {
-        $reviewers = User::query()
-            ->where(function ($query): void {
-                $query->permission('system.manage')
-                    ->orWhere(fn ($nested) => $nested->permission('admin.moderation.view'));
-            })
-            ->whereKeyNot($requester->id)
-            ->get()
-            ->unique('id');
+        $existingPermissions = \Spatie\Permission\Models\Permission::query()
+            ->whereIn('name', ['system.manage', 'moderation.manage', 'admin.moderation.view'])
+            ->pluck('name')
+            ->all();
+
+        $reviewers = $existingPermissions === []
+            ? collect()
+            : User::query()
+                ->where(function ($query) use ($existingPermissions): void {
+                    foreach ($existingPermissions as $index => $permissionName) {
+                        if ($index === 0) {
+                            $query->permission($permissionName);
+                        } else {
+                            $query->orWhere(fn ($nested) => $nested->permission($permissionName));
+                        }
+                    }
+                })
+                ->whereKeyNot($requester->id)
+                ->get()
+                ->unique('id');
 
         foreach ($reviewers as $reviewer) {
             AppNotification::sendLocalized(

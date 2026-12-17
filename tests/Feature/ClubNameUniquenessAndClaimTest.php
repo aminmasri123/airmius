@@ -11,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class ClubNameUniquenessAndClaimTest extends TestCase
@@ -26,7 +27,7 @@ class ClubNameUniquenessAndClaimTest extends TestCase
     public function test_registering_two_clubs_keeps_both_available_on_teams_page(): void
     {
         $owner = User::factory()->create();
-        $owner->givePermissionTo(['club.create', 'team.index']);
+        $owner->givePermissionTo(['clubs.create', 'teams.view']);
 
         $this->actingAs($owner)
             ->post(route('auth.clubs.store'), [
@@ -56,11 +57,10 @@ class ClubNameUniquenessAndClaimTest extends TestCase
     public function test_club_name_is_unique_case_insensitively_across_web_and_api_and_released_when_rejected(): void
     {
         $ownerA = User::factory()->create();
-        $ownerA->givePermissionTo(['club.create']);
+        $ownerA->givePermissionTo(['clubs.create']);
         $ownerB = User::factory()->create();
-        $ownerB->givePermissionTo(['club.create']);
-        $admin = User::factory()->create();
-        $admin->givePermissionTo(['system.manage']);
+        $ownerB->givePermissionTo(['clubs.create']);
+        $admin = $this->hardenedStaff(['system.manage']);
 
         $existing = Club::factory()->create([
             'name' => 'Laufgemeinschaft Saarbrücken',
@@ -88,6 +88,7 @@ class ClubNameUniquenessAndClaimTest extends TestCase
 
         // Rejecting the existing club releases the name
         $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => now()->timestamp])
             ->put(route('admin.club-verifications.reject', $existing), [
                 'verification_notes' => 'Nicht nachgewiesen.',
             ])
@@ -105,6 +106,7 @@ class ClubNameUniquenessAndClaimTest extends TestCase
 
         // Admin cannot re-approve the rejected club while another active/pending club holds the name
         $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => now()->timestamp])
             ->put(route('admin.club-verifications.approve', $existing), [
                 'verification_notes' => 'Versuch',
             ])
@@ -117,12 +119,10 @@ class ClubNameUniquenessAndClaimTest extends TestCase
 
         $existingOwner = User::factory()->create();
         $claimant = User::factory()->create();
-        $claimant->givePermissionTo(['club.create']);
+        $claimant->givePermissionTo(['clubs.create']);
         $bystander = User::factory()->create();
-        $moderator = User::factory()->create();
-        $moderator->givePermissionTo(['admin.moderation.view']);
-        $admin = User::factory()->create();
-        $admin->givePermissionTo(['system.manage']);
+        $moderator = $this->hardenedStaff(['moderation.manage']);
+        $admin = $this->hardenedStaff(['system.manage']);
 
         $existingClub = Club::factory()->create([
             'name' => 'Laufgemeinschaft Saarbrücken',
@@ -148,16 +148,16 @@ class ClubNameUniquenessAndClaimTest extends TestCase
         Storage::disk('local')->assertExists($claim->proof_path);
 
         // Existing owner is NOT notified on unreviewed claim submission
-        $this->assertDatabaseMissing('app_notifications', [
+        $this->assertDatabaseMissing('notifications', [
             'user_id' => $existingOwner->id,
             'type' => 'club.name_claim.submitted',
         ]);
         // Moderator & admin ARE notified
-        $this->assertDatabaseHas('app_notifications', [
+        $this->assertDatabaseHas('notifications', [
             'user_id' => $moderator->id,
             'type' => 'club.name_claim.submitted',
         ]);
-        $this->assertDatabaseHas('app_notifications', [
+        $this->assertDatabaseHas('notifications', [
             'user_id' => $admin->id,
             'type' => 'club.name_claim.submitted',
         ]);
@@ -191,6 +191,7 @@ class ClubNameUniquenessAndClaimTest extends TestCase
             );
 
         $this->actingAs($moderator)
+            ->withSession(['auth.password_confirmed_at' => now()->timestamp])
             ->put(route('admin.club-name-claims.review', $claim), [
                 'status' => ClubNameClaim::STATUS_IN_REVIEW,
                 'decision_reason' => 'Wir prüfen euren Registerauszug.',
@@ -203,12 +204,13 @@ class ClubNameUniquenessAndClaimTest extends TestCase
             'status' => ClubNameClaim::STATUS_IN_REVIEW,
             'reviewed_by' => $moderator->id,
         ]);
-        $this->assertDatabaseHas('app_notifications', [
+        $this->assertDatabaseHas('notifications', [
             'user_id' => $claimant->id,
             'type' => 'club.name_claim.updated',
         ]);
 
         $this->actingAs($moderator)
+            ->withSession(['auth.password_confirmed_at' => now()->timestamp])
             ->put(route('admin.club-name-claims.rename-club', $claim), [
                 'new_name' => 'Alter Verein Temp',
             ])
@@ -217,6 +219,7 @@ class ClubNameUniquenessAndClaimTest extends TestCase
 
         // Admin renames existing club -> frees name & notifies existing owner
         $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => now()->timestamp])
             ->put(route('admin.club-name-claims.rename-club', $claim), [
                 'new_name' => 'Laufgruppe Saarbrücken (Alt)',
                 'decision_reason' => 'Registerauszug bestätigt.',
@@ -227,7 +230,7 @@ class ClubNameUniquenessAndClaimTest extends TestCase
         $claim->refresh();
         $this->assertSame('Laufgruppe Saarbrücken (Alt)', $existingClub->name);
         $this->assertSame(ClubNameClaim::STATUS_RESOLVED, $claim->status);
-        $this->assertDatabaseHas('app_notifications', [
+        $this->assertDatabaseHas('notifications', [
             'user_id' => $existingOwner->id,
             'type' => 'club.name_claim.club_renamed',
         ]);
@@ -278,5 +281,23 @@ class ClubNameUniquenessAndClaimTest extends TestCase
         $this->actingAs($manager)
             ->get(route('auth.clubs.settings.deletion', $club))
             ->assertForbidden();
+    }
+
+    /**
+     * @param  array<int, string>  $permissions
+     */
+    private function hardenedStaff(array $permissions): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill([
+            'two_factor_secret' => encrypt('test-secret'),
+            'two_factor_confirmed_at' => now(),
+        ])->save();
+
+        foreach ($permissions as $permission) {
+            $user->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+        }
+
+        return $user;
     }
 }

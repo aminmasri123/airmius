@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { resolveWorkspaceClubId, workspaceTransition } from '../../resources/js/support/clubWorkspace.js'
 
 const clubs = [{ id: 8 }, { id: 12 }]
@@ -24,4 +25,31 @@ test('switches preserve only the selected module view, never an old record or te
     })
     assert.deepEqual(workspaceTransition('/club-staff-scheduling?shift_id=8&tab=/unsafe'), { workspace_page: 'club-staff-scheduling' })
     assert.deepEqual(workspaceTransition('/settings?tab=profile'), {})
+})
+
+test('club setup steps keep their action links available after completion in web and Flutter', () => {
+    const webCockpit = readFileSync('resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue', 'utf8')
+    const setupSection = webCockpit.slice(
+        webCockpit.indexOf('id="club-setup-details"'),
+        webCockpit.indexOf('</section>', webCockpit.indexOf('id="club-setup-details"')),
+    )
+    assert.match(setupSection, /v-if="step\.action_path && step\.action_label"/)
+    assert.doesNotMatch(setupSection, /v-if="!step\.done"/)
+
+    const flutterCockpit = readFileSync('mobile/airmius_mobile/lib/screens/club_cockpit_screen.dart', 'utf8')
+    const onboardingBlock = flutterCockpit.slice(
+        flutterCockpit.indexOf('...visibleSteps.asMap().entries.map'),
+        flutterCockpit.indexOf('if (steps.length > visibleSteps.length)'),
+    )
+    assert.match(onboardingBlock, /onTap:\s*hasAction/)
+    assert.doesNotMatch(onboardingBlock, /onTap:\s*done\s*\?\s*null/)
+    assert.match(onboardingBlock, /if \(actionLabel\.isNotEmpty\)/)
+    assert.match(onboardingBlock, /if \(hasAction\) const Icon\(Icons\.chevron_right\)/)
+
+    const cockpitNav = webCockpit.slice(
+        webCockpit.indexOf('<nav'),
+        webCockpit.indexOf('</nav>', webCockpit.indexOf('<nav')),
+    )
+    assert.match(cockpitNav, /:href="route\('auth\.clubs\.show', selectedClub\.id\)"/)
+    assert.match(cockpitNav, /t\('Profil'\)/)
 })

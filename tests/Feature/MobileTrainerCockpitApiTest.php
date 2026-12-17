@@ -422,7 +422,7 @@ class MobileTrainerCockpitApiTest extends TestCase
         $owner = User::factory()->create();
         $club = Club::query()->create([
             'owner_id' => $owner->id,
-            'name' => 'Airmius Club',
+            'name' => 'Airmius Club '.$owner->id,
         ]);
         $team = Team::factory()->create([
             'club_id' => $club->id,

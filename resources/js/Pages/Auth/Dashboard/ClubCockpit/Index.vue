@@ -942,6 +942,13 @@ async function uploadClubTaskAttachments(task, event) {
                 <i :class="[view.icon, 'text-lg']" aria-hidden="true"></i>
                 {{ t(view.label) }}
             </button>
+            <Link
+                :href="route('auth.clubs.show', selectedClub.id)"
+                class="inline-flex min-h-11 min-w-max flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-secondary transition hover:bg-inputBg hover:text-primary"
+            >
+                <i class="las la-id-card text-lg" aria-hidden="true"></i>
+                {{ t('Profil') }}
+            </Link>
         </nav>
 
 
@@ -1140,7 +1147,7 @@ async function uploadClubTaskAttachments(task, event) {
                             </div>
                         </div>
                         <Link
-                            v-if="!step.done"
+                            v-if="step.action_path && step.action_label"
                             :href="step.action_path"
                             class="mt-3 inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg border border-border px-3 py-2 text-xs font-bold text-primary transition hover:border-borderHover"
                         >

@@ -17,7 +17,7 @@ class ClubVerificationController extends Controller
     {
         $user = $request->user();
         $canManageVerifications = $user->can('system.manage');
-        $canReviewNameClaims = $canManageVerifications || $user->can('admin.moderation.view');
+        $canReviewNameClaims = $canManageVerifications || $user->can('moderation.manage') || $user->can('admin.moderation.view');
 
         abort_unless($canReviewNameClaims, 403);
 

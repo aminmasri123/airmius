@@ -37,6 +37,7 @@ class ClubNameClaimController extends Controller
         $user = $request->user();
         $canView = (int) $claim->requester_id === (int) $user->id
             || $user->can('system.manage')
+            || $user->can('moderation.manage')
             || $user->can('admin.moderation.view');
 
         abort_unless($canView, 403);
@@ -57,7 +58,7 @@ class ClubNameClaimController extends Controller
     public function review(Request $request, ClubNameClaim $claim)
     {
         $user = $request->user();
-        abort_unless($user->can('system.manage') || $user->can('admin.moderation.view'), 403);
+        abort_unless($user->can('system.manage') || $user->can('moderation.manage') || $user->can('admin.moderation.view'), 403);
 
         $data = $request->validate([
             'status' => ['required', Rule::in(ClubNameClaim::ALL_STATUSES)],

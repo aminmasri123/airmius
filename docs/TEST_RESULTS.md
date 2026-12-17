@@ -1,5 +1,32 @@
 # Airmius – Testergebnisse
 
+## 17.12.2026 · CI-Fix für Hostinger-Deploy #328 (`d900dfd`)
+
+- Hostinger-Lauf [#328](https://github.com/aminmasri123/airmius/actions/runs/50145971588) auf `d900dfd` (`vereine regestrieren`) geprüft: `mysql-logistics` bestanden; `release` scheiterte in Schritt 8 (`Test backend against the complete build`) mit **14 fehlgeschlagen, 7 übersprungen, 4.595 bestanden (120.942 Assertions)**.
+- Behobene Ursachen:
+  1. `AdminClubWorkspaceController::update` und `Api\V1\ClubMasterDataChangeRequestController::store` übergeben jetzt `$club` an `ClubProfileRules::update($club)`.
+  2. `ClubProfileRulesTest` vergleicht für `name` die statischen Regeln und prüft die Closure-Regel per `assertInstanceOf(\Closure::class, ...)`.
+  3. Eindeutige Test-Vereinsnamen für `clubs.normalized_name` in `AdminAssignmentLookupTest`, `AdminCommerceListsExportTest`, `AdminSponsorNavigationSamples` und `MobileTrainerCockpitApiTest`.
+  4. `ClubNameClaimController`, `ClubVerificationController` und `ClubNameClaimService::notifyReviewers` unterstützen `moderation.manage` sicher ohne `PermissionDoesNotExist`; `ClubNameUniquenessAndClaimTest` nutzt `clubs.create`, `teams.view`, `moderation.manage`, gehärtete Admin/Moderator-2FA+Step-Up-Sessions und Tabelle `notifications`.
+  5. `PlatformModuleRegistry`: `club-name-claims` unter Modul `members` registriert.
+  6. `tests/Fixtures/route_cases.csv`: alle 8 neuen `club-name-claims`-Routen unter `T33-03` ergänzt.
+  7. `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`: statische `aria-label`-/`placeholder`-Attribute mit `tAuto(...)` lokalisiert (löst `LocalizationIntegrityTest` und `ReleasePreflightTest`).
+- Lokale Prüfungen (Windows, PHP 8.4.28): `php -l` für alle 12 geänderten PHP-Dateien, `npm.cmd run build` (1.266 Module, `✓ built in 16.21s`), `php scripts/deploy/verify-build.php public/build/manifest.json`, `node --test tests/Deployment/buildManifest.test.mjs tests/Frontend/clubWorkspace.test.mjs` (**7/7 bestanden**) und `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `vendor/bin/phpunit` (`vendor/autoload.php` fehlt lokal), `club-cockpit-context.test.cjs` (Playwright Chromium lokal nicht installiert).
+
+## 17.12.2026 · Vereins-Cockpit: Profil-Tab in der Kopfleiste & Einrichtungs-Buttons auch bei erledigten Schritten (Web & Flutter)
+
+- Geändert: `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `mobile/airmius_mobile/lib/screens/club_cockpit_screen.dart`, `tests/Frontend/clubWorkspace.test.mjs`, `tests/Frontend/club-cockpit-context.test.cjs`, `mobile/airmius_mobile/test/widget_test.dart`, `public/build/*`.
+- `npm.cmd run build`: **bestanden** (1.266 Module, `✓ built in 16.21s`).
+- `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden** (`Vite manifest and all referenced assets verified.`).
+- `node --test tests/Frontend/clubWorkspace.test.mjs tests/Deployment/buildManifest.test.mjs`: **7/7 bestanden** (inkl. Regressionstests für den `Profil`-Tab in der Vereins-Cockpit-Navigation sowie Web-/Flutter-Einrichtungsschritte).
+- `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert:
+  - `node --test tests/Frontend/club-cockpit-context.test.cjs`: blockiert (Playwright Chromium nicht installiert; Headless-Edge-Start in der Sandbox mit `CoCreateInstance of Elevator failed; hr =80070005` abgebrochen).
+  - `php artisan test tests/Feature/ClubCockpitGovernanceTest.php`: blockiert (lokale Windows-PHP-CLI ohne aktivierte `mbstring`-Erweiterung: `Call to undefined function Illuminate\Support\mb_split()`).
+  - `flutter test test/widget_test.dart --plain-name "completed onboarding steps keep action label and remain tappable"`: blockiert (Flutter-CLI lokal nicht installiert).
+  - Manuelle Browser-/Viewportprüfung: noch ausstehend. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 17.12.2026 · Vereins-Umschalter, eindeutige Vereinsnamen, Namensansprüche & Löschen im Club-Cockpit
 
 - Geändert / neu: `database/migrations/2026_12_17_210000_add_unique_normalized_name_and_club_name_claims.php`, `app/Models/Club.php`, `app/Models/ClubNameClaim.php`, `app/Support/Validation/ClubProfileRules.php`, `app/Services/ClubNameClaimService.php`, `app/Http/Controllers/ClubController.php`, `app/Http/Controllers/Api/V1/ClubController.php`, `app/Http/Controllers/ClubVerificationController.php`, `app/Http/Controllers/ClubNameClaimController.php`, `app/Http/Controllers/Api/V1/ClubNameClaimController.php`, `routes/{auth,admin,api}.php`, `lang/{de,en,fr,ar}/organization.php`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/composables/useAirmiusShellNavigation.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Pages/Auth/Dashboard/Admin/ClubVerifications/Index.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `mobile/airmius_mobile/lib/screens/clubs_screen.dart`, `tests/Feature/ClubNameUniquenessAndClaimTest.php`, `public/build/*`.
