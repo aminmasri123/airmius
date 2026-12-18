@@ -381,6 +381,29 @@
     max-width: 100%;
   }
 
+  /* Keep checkboxes and radios clearly distinguishable across all themes.
+     Without an explicit accent color, @tailwindcss/forms uses currentColor
+     (var(--primary), which is near-white in dark mode) as the checked fill,
+     making the white checkmark invisible. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    color: var(--accent, var(--buttonPrimary, #0ea5e9));
+    background-color: var(--inputBg, transparent);
+    border-color: var(--border);
+  }
+
+  input[type="checkbox"]:checked,
+  input[type="radio"]:checked,
+  input[type="checkbox"]:indeterminate {
+    border-color: transparent;
+    background-color: currentColor;
+  }
+
+  input[type="checkbox"]:hover:not(:disabled):not(:checked),
+  input[type="radio"]:hover:not(:disabled):not(:checked) {
+    border-color: var(--accent, var(--borderHover));
+  }
+
   img,
   video,
   canvas,

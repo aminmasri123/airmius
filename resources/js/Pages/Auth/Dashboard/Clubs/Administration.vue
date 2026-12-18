@@ -759,7 +759,7 @@ onMounted(() => {
                         </div>
                     </template>
 
-                    <label class="inline-flex items-center gap-2 text-sm text-primary">
+                    <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-primary">
                         <input v-model="structureForm.is_public" type="checkbox" class="rounded border-border" />
                         <span>{{ tAuto('Öffentlich im Vereinsprofil anzeigen') }}</span>
                     </label>
