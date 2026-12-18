@@ -274,10 +274,13 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          SSH_OPTS=(-i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ConnectionAttempts=3 -o ServerAliveInterval=30 -o ServerAliveCountMax=6)
-          SCP_OPTS=(-i ~/.ssh/deploy_key -P "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ConnectionAttempts=3 -o ServerAliveInterval=30 -o ServerAliveCountMax=6)
+          CONTROL_PATH="$HOME/.ssh/cm-hostinger"
+          SSH_COMMON=(-4 -i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o ControlMaster=auto -o "ControlPath=$CONTROL_PATH" -o ControlPersist=10m)
+          SSH_OPTS=(-p "$SSH_PORT" "${SSH_COMMON[@]}")
+          SCP_OPTS=(-P "$SSH_PORT" "${SSH_COMMON[@]}")
           SSH=(ssh "${SSH_OPTS[@]}")
-          RSYNC_SSH="ssh -i $HOME/.ssh/deploy_key -p $SSH_PORT -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ConnectionAttempts=3 -o ServerAliveInterval=30 -o ServerAliveCountMax=6"
+          RSYNC_SSH="ssh -4 -i $HOME/.ssh/deploy_key -p $SSH_PORT -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o ControlMaster=auto -o ControlPath=$CONTROL_PATH -o ControlPersist=10m"
+          MAINTENANCE_ENABLED=0
           retry_ssh() {
             local allowed_codes="$1"
             shift
@@ -289,21 +292,29 @@ jobs:
               if [[ ",$allowed_codes," != *",$status,"* ]] || [ "$attempt" -ge "$max_attempts" ]; then
                 return "$status"
               fi
-              echo "SSH/transfer failed (exit $status), retrying ($attempt/$max_attempts)..." >&2
+              local delay=$((attempt * 15))
+              echo "SSH/transfer failed (exit $status), retrying ($attempt/$max_attempts) in ${delay}s..." >&2
               attempt=$((attempt + 1))
-              sleep 15
+              sleep "$delay"
             done
           }
           cleanup() {
-            "${SSH[@]}" "$SSH_USER@$SSH_HOST" "cd '$WEB_ROOT' && php artisan up" || true
-            rm -f ~/.ssh/deploy_key
+            if [ "$MAINTENANCE_ENABLED" -eq 1 ]; then
+              "${SSH[@]}" "$SSH_USER@$SSH_HOST" "cd '$WEB_ROOT' && php artisan up" || true
+            fi
+            ssh -S "$CONTROL_PATH" -O exit "$SSH_USER@$SSH_HOST" >/dev/null 2>&1 || true
+            rm -f ~/.ssh/deploy_key "$CONTROL_PATH"
           }
           trap cleanup EXIT
+          # Establish a single multiplexed SSH connection for all transfer & release commands
+          # to avoid triggering Hostinger SSH rate-limits with multiple rapid handshakes.
+          retry_ssh "255" "${SSH[@]}" "$SSH_USER@$SSH_HOST" "test -d '$DEPLOY_BASE' && test -f '$WEB_ROOT/artisan'"
           # Update only the schema-independent backup command before backing up the old release.
           retry_ssh "1,255" scp "${SCP_OPTS[@]}" \
             release/app/Console/Commands/CreateDatabaseBackup.php \
             "$SSH_USER@$SSH_HOST:$WEB_ROOT/app/Console/Commands/CreateDatabaseBackup.php"
-          retry_ssh "255" "${SSH[@]}" "$SSH_USER@$SSH_HOST" "test -d '$DEPLOY_BASE' && test -f '$WEB_ROOT/artisan' && cd '$WEB_ROOT' && php artisan down --retry=30 && php artisan airmius:backup-database"
+          MAINTENANCE_ENABLED=1
+          retry_ssh "255" "${SSH[@]}" "$SSH_USER@$SSH_HOST" "cd '$WEB_ROOT' && php artisan down --retry=30 && php artisan airmius:backup-database"
           # rsync compares both trees and transfers only changed/new files.
           # Production configuration and runtime data never come from GitHub.
           retry_ssh "12,255" rsync -az --checksum --delete --delay-updates \
