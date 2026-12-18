@@ -30,6 +30,13 @@ export const useAirmiusShellNavigation = (notificationsAvailable = null) => {
         ? moduleEnabled('club')
         : (!isPlatform.value && (hasAnyRole(CLUB_ROLES) || can('club-cockpit.view'))))
     const hasClubMembership = computed(() => Boolean(page.props.workspaceContext?.clubs?.length || page.props.auth?.user?.clubs?.length || page.props.auth?.user?.club_count))
+    const activeClubId = computed(() => (
+        page.props.workspaceContext?.current?.id
+        ?? page.props.workspaceContext?.clubs?.[0]?.id
+        ?? page.props.auth?.user?.clubs?.[0]?.id
+        ?? null
+    ))
+    const canManageClubWorkspace = computed(() => Boolean(isClub.value || can('club-memberships.view') || can('club-cockpit.view')))
     const isSponsor = computed(() => !isPlatform.value && (hasAnyRole(SPONSOR_ROLES) || can('sponsor.workspace.view')))
     const isAthlete = computed(() => Boolean(page.props.auth?.user))
     const workspaceCount = computed(() => [isCoach.value, isClub.value, isSponsor.value].filter(Boolean).length)
@@ -213,9 +220,18 @@ export const useAirmiusShellNavigation = (notificationsAvailable = null) => {
                 icon: 'las la-users',
                 items: [
                     isClub.value && can('club-cockpit.view') ? item('club-cockpit', 'shell.items.club_cockpit', 'las la-tachometer-alt', route('auth.club-cockpit.index'), ['/club-cockpit'], null, { panel: null }) : null,
+                    activeClubId.value && (canManageClubWorkspace.value || hasClubMembership.value)
+                        ? item(
+                            'club-organization',
+                            canManageClubWorkspace.value ? 'Vereinsverwaltung' : 'Mein Verein',
+                            canManageClubWorkspace.value ? 'las la-building' : 'las la-landmark',
+                            `${route('auth.clubs.show', activeClubId.value)}?tab=organization`,
+                            ['/clubs'],
+                        )
+                        : null,
                     (isClub.value || hasClubMembership.value) ? item('club-todos', 'shell.items.club_todos', 'las la-tasks', `${route('auth.club-cockpit.index')}?panel=tasks${page.props.workspaceContext?.current?.id ? '' : '&task_scope=all'}`, ['/club-cockpit'], null, { panel: 'tasks' }) : null,
                     isClub.value && can('club-cockpit.view') ? item('club-calendar', 'shell.items.club_calendar', 'las la-calendar-alt', `${route('auth.club-cockpit.index')}?panel=calendar`, ['/club-cockpit'], null, { panel: 'calendar' }) : null,
-                    (isCoach.value || isClub.value || hasClubMembership.value) && can('team.index') ? item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams', '/clubs']) : null,
+                    (isCoach.value || isClub.value || hasClubMembership.value) && can('team.index') ? item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams']) : null,
                     isClub.value && can('club-memberships.view') ? item('members', 'shell.items.members', 'las la-id-card', route('auth.club-memberships.index'), ['/club-memberships'], null, { tab: [null, 'members', 'prospects', 'requests', 'rules', 'surveys', 'audit'] }) : null,
                     page.props.clubFinanceAvailable ? item('club-finance', 'Finanzen', 'las la-university', `${route('auth.club-memberships.index')}?tab=payments`, ['/club-memberships'], null, { tab: ['payments', 'cashbook', 'bank', 'invoices', 'schedule', 'exports'] }) : null,
                     item('family-calendar', 'shell.items.family_calendar', 'las la-calendar-alt', route('auth.family-calendar.index'), ['/family-calendar']),
