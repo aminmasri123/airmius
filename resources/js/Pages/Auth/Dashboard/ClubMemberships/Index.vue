@@ -4611,7 +4611,7 @@ const removeExternalMember = async (member) => {
                                 <td class="py-3 pr-4 text-secondary">{{ paymentMethodLabel(item.form.payment_method) || tx('auto.Offen', 'Offen') }}</td>
                                 <td class="py-3 pr-4">
                                     <div class="flex flex-wrap gap-2">
-                                        <button type="button" class="rounded bg-buttonPrimary px-2 py-1 text-xs font-semibold text-buttonTextPrimary" @click="openInvoice(item.member)">
+                                        <button type="button" class="rounded bg-buttonPrimary px-2 py-1 text-xs font-semibold text-buttonTextPrimary" @click="openInvoice(item.member); activeTab = 'members'">
                                             {{ tx('club_memberships.workspace.create_invoice', 'Rechnung erstellen') }}
                                         </button>
                                         <button type="button" class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary" @click="editMember(item.member); activeTab = 'members'">
