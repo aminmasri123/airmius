@@ -904,10 +904,13 @@ const tabs = computed(() => [
     { key: 'exports', label: 'SEPA & DATEV', count: sepaReadyMembersCount.value, icon: 'las la-file-export' },
 ].filter(tab => tabAllowed(selectedClub.value, tab.key)))
 
-watch([selectedClub, activeTab, tabs], ([club, tab, allowedTabs]) => {
-    if (!allowedTabs.length) return
-    if (!tabAllowed(club, tab) || !allowedTabs.some(item => item.key === tab)) {
-        const fallback = allowedTabs[0].key
+const ALL_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'schedule', 'invoices', 'payments', 'surveys', 'audit', 'exports']
+const allowedTabKeys = computed(() => ALL_TAB_KEYS.filter(key => tabAllowed(selectedClub.value, key)))
+
+watch([selectedClub, activeTab, allowedTabKeys], ([club, tab, allowed]) => {
+    if (!allowed.length) return
+    if (!tabAllowed(club, tab) || !allowed.includes(tab)) {
+        const fallback = allowed[0]
         activeTab.value = fallback
         syncTabToUrl(fallback)
     }
@@ -916,7 +919,7 @@ watch([selectedClub, activeTab, tabs], ([club, tab, allowedTabs]) => {
 watch(() => page.url, (url) => {
     const params = new URLSearchParams(String(url || '').split('?')[1] || '')
     const nextTab = params.get('tab')
-    if (nextTab && tabs.value.some(item => item.key === nextTab) && activeTab.value !== nextTab) {
+    if (nextTab && allowedTabKeys.value.includes(nextTab) && activeTab.value !== nextTab) {
         activeTab.value = nextTab
     }
 })

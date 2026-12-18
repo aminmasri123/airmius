@@ -510,7 +510,13 @@ POST;;api/v1/clubs/{club}/announcements/{announcement}/read;api.v1.clubs.announc
 POST;;api/v1/clubs/{club}/announcements/{announcement}/withdraw;api.v1.clubs.announcements.withdraw;App\Http\Controllers\Api\V1\ClubAnnouncementController@withdraw;T26-02
 POST;;api/v1/clubs/{club}/bank-transactions/import;api.v1.clubs.bank-transactions.import;App\Http\Controllers\Api\V1\ClubController@importBankTransactions;T21-04
 POST;;api/v1/clubs/{club}/bank-transactions/preview;api.v1.clubs.bank-transactions.preview;App\Http\Controllers\Api\V1\ClubController@previewBankTransactions;T21-03
+POST;;api/v1/clubs/{club}/bank-transactions/bulk-confirm;api.v1.clubs.bank-transactions.bulk-confirm;App\Http\Controllers\Api\V1\ClubController@bulkConfirmBankTransactions;T21-04
 POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/confirm;api.v1.clubs.bank-transactions.confirm;App\Http\Controllers\Api\V1\ClubController@confirmBankTransaction;T21-04
+POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/allocate;api.v1.clubs.bank-transactions.allocate;App\Http\Controllers\Api\V1\ClubController@allocateBankTransaction;T21-04
+POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/finance-entry;api.v1.clubs.bank-transactions.finance-entry;App\Http\Controllers\Api\V1\ClubController@bookBankTransactionAsFinanceEntry;T21-04
+POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/chargeback;api.v1.clubs.bank-transactions.chargeback;App\Http\Controllers\Api\V1\ClubController@bookBankTransactionChargeback;T21-04
+POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/ignore;api.v1.clubs.bank-transactions.ignore;App\Http\Controllers\Api\V1\ClubController@ignoreBankTransaction;T21-04
+POST;;api/v1/clubs/{club}/bank-transactions/{bankTransaction}/reverse;api.v1.clubs.bank-transactions.reverse;App\Http\Controllers\Api\V1\ClubController@reverseBankTransaction;T21-04
 GET;;api/v1/clubs/{club}/billing;api.v1.clubs.billing;App\Http\Controllers\Api\V1\ClubController@billing;T20-13
 HEAD;;api/v1/clubs/{club}/billing;api.v1.clubs.billing;App\Http\Controllers\Api\V1\ClubController@billing;T20-13
 GET;;api/v1/clubs/{club}/billing/invoices/{invoice};api.v1.clubs.billing.invoice;App\Http\Controllers\Api\V1\ClubController@billingInvoice;T20-13
@@ -1694,6 +1700,7 @@ POST;;clubs/{club}/membership-requests;auth.club-membership-requests.store;App\H
 DELETE;;clubs/{club}/membership-requests;auth.club-membership-requests.destroy;App\Http\Controllers\ClubMembershipController@withdrawMembershipRequest;T08-05
 POST;;clubs/{club}/membership-termination-requests;auth.club-membership-termination-requests.store;App\Http\Controllers\ClubMembershipController@storeTerminationRequest;T08-09
 POST;;clubs/{club}/membership/bank-transactions/import;auth.club-memberships.bank-transactions.import;App\Http\Controllers\ClubMembershipController@importBankTransactions;T21-04
+POST;;clubs/{club}/membership/bank-transactions/bulk-confirm;auth.club-memberships.bank-transactions.bulk-confirm;App\Http\Controllers\ClubMembershipController@bulkConfirmBankTransactions;T21-04
 POST;;clubs/{club}/membership/contribution-rules;auth.club-memberships.contribution-rules.store;App\Http\Controllers\ClubMembershipController@storeContributionRule;T19-02,T19-03,T19-04
 PUT;;clubs/{club}/membership/contribution-rules/{contributionRule};auth.club-memberships.contribution-rules.update;App\Http\Controllers\ClubMembershipController@updateContributionRule;T19-02,T19-03,T19-04
 DELETE;;clubs/{club}/membership/contribution-rules/{contributionRule};auth.club-memberships.contribution-rules.destroy;App\Http\Controllers\ClubMembershipController@destroyContributionRule;T19-02,T19-03,T19-04
@@ -2010,6 +2017,11 @@ GET;;member-removals/{removal};auth.member-removals.show;App\Http\Controllers\Cl
 HEAD;;member-removals/{removal};auth.member-removals.show;App\Http\Controllers\ClubMemberRemovalController@show;T08-11
 POST;;member-removals/{removal};auth.member-removals.respond;App\Http\Controllers\ClubMemberRemovalController@respond;T08-11
 POST;;membership-bank-transactions/{bankTransaction}/confirm;auth.club-memberships.bank-transactions.confirm;App\Http\Controllers\ClubMembershipController@confirmBankTransaction;T21-04
+POST;;membership-bank-transactions/{bankTransaction}/allocate;auth.club-memberships.bank-transactions.allocate;App\Http\Controllers\ClubMembershipController@allocateBankTransaction;T21-04
+POST;;membership-bank-transactions/{bankTransaction}/finance-entry;auth.club-memberships.bank-transactions.finance-entry;App\Http\Controllers\ClubMembershipController@bookBankTransactionAsFinanceEntry;T21-04
+POST;;membership-bank-transactions/{bankTransaction}/chargeback;auth.club-memberships.bank-transactions.chargeback;App\Http\Controllers\ClubMembershipController@bookBankTransactionChargeback;T21-04
+POST;;membership-bank-transactions/{bankTransaction}/ignore;auth.club-memberships.bank-transactions.ignore;App\Http\Controllers\ClubMembershipController@ignoreBankTransaction;T21-04
+POST;;membership-bank-transactions/{bankTransaction}/reverse;auth.club-memberships.bank-transactions.reverse;App\Http\Controllers\ClubMembershipController@reverseBankTransaction;T21-04
 PUT;;membership-invoices/{invoice};auth.club-memberships.invoices.update;App\Http\Controllers\ClubMembershipController@updateInvoiceStatus;T20-12
 POST;;membership-invoices/{invoice}/payments;auth.club-memberships.invoices.payments.store;App\Http\Controllers\ClubMembershipController@recordPayment;T20-05,T20-06,T20-07,T20-08
 POST;;membership-invoices/{invoice}/reminder;auth.club-memberships.invoices.reminder;App\Http\Controllers\ClubMembershipController@sendReminder;T20-10

@@ -1,6 +1,10 @@
 ﻿<script setup>
 import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
+import { useI18n } from 'vue-i18n'
+
+const { t, te, locale, messages } = useI18n()
+const tAuto = (source) => messages.value?.[locale.value]?.auto?.[source] || (te(source) ? t(source) : source)
 
 const props = defineProps({
     clubId: { type: [Number, String], default: null },
@@ -226,9 +230,9 @@ const submitReverse = () => {
     <section class="surface-card p-5">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-                <h2 class="text-lg font-semibold text-primary">Bankabgleich</h2>
+                <h2 class="text-lg font-semibold text-primary">{{ tAuto('Bankabgleich') }}</h2>
                 <p class="mt-1 text-sm text-secondary">
-                    CSV-, CAMT.053- &amp; MT940-Umsätze importieren, Sammelzahlungen &amp; Rücklastschriften zuordnen oder als Finanzbuchung erfassen.
+                    {{ tAuto('CSV-, CAMT.053- & MT940-Umsätze importieren, Sammelzahlungen & Rücklastschriften zuordnen oder als Finanzbuchung erfassen.') }}
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -239,35 +243,35 @@ const submitReverse = () => {
                     :disabled="busy || capabilities.bank_reconciliation === false"
                     @click="bulkConfirmExact"
                 >
-                    Alle {{ kpis.exactSuggested }} eindeutigen Treffer bestätigen
+                    {{ tAuto('Alle eindeutigen Treffer bestätigen') }} ({{ kpis.exactSuggested }})
                 </button>
                 <button
                     type="button"
                     class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:cursor-not-allowed disabled:opacity-50"
                     :disabled="capabilities.bank_reconciliation === false"
-                    :title="capabilities.bank_reconciliation === false ? 'Bankabgleich ist ab Pro verfügbar' : ''"
+                    :title="capabilities.bank_reconciliation === false ? tAuto('Bankabgleich ist ab Pro verfügbar') : ''"
                     @click="openBankImportModal"
                 >
-                    Bankdatei importieren
+                    {{ tAuto('Bankdatei importieren') }}
                 </button>
             </div>
         </div>
 
         <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div class="rounded-xl border border-border bg-bg p-3">
-                <p class="text-xs text-secondary">Vorschläge</p>
+                <p class="text-xs text-secondary">{{ tAuto('Vorschläge') }}</p>
                 <p class="mt-1 text-lg font-semibold text-readable-accent">{{ kpis.suggested }}</p>
             </div>
             <div class="rounded-xl border border-border bg-bg p-3">
-                <p class="text-xs text-secondary">Offen</p>
+                <p class="text-xs text-secondary">{{ tAuto('Offen') }}</p>
                 <p class="mt-1 text-lg font-semibold text-primary">{{ kpis.unmatched }}</p>
             </div>
             <div class="rounded-xl border border-border bg-bg p-3">
-                <p class="text-xs text-secondary">Verbucht</p>
+                <p class="text-xs text-secondary">{{ tAuto('Verbucht') }}</p>
                 <p class="mt-1 text-lg font-semibold text-readable-emerald">{{ kpis.matched }}</p>
             </div>
             <div class="rounded-xl border border-border bg-bg p-3">
-                <p class="text-xs text-secondary">Ignoriert</p>
+                <p class="text-xs text-secondary">{{ tAuto('Ignoriert') }}</p>
                 <p class="mt-1 text-lg font-semibold text-secondary">{{ kpis.ignored }}</p>
             </div>
         </div>
@@ -277,7 +281,7 @@ const submitReverse = () => {
                 <input
                     v-model="searchQuery"
                     type="search"
-                    placeholder="Suchen nach Name, Verwendungszweck, Rechnung, Betrag..."
+                    :placeholder="tAuto('Suchen nach Name, Verwendungszweck, Rechnung, Betrag...')"
                     class="w-full max-w-sm rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                 >
                 <button
@@ -285,21 +289,21 @@ const submitReverse = () => {
                     class="rounded-lg border border-border px-3 py-2 text-xs font-medium text-secondary hover:text-primary"
                     @click="showFullIban = !showFullIban"
                 >
-                    {{ showFullIban ? 'IBAN maskieren' : 'IBAN anzeigen' }}
+                    {{ showFullIban ? tAuto('IBAN maskieren') : tAuto('IBAN anzeigen') }}
                 </button>
             </div>
             <div class="flex items-center gap-3">
-                <p class="text-xs text-secondary">{{ visibleTransactions.length }} von {{ bankTransactions.length }} Umsätzen</p>
+                <p class="text-xs text-secondary">{{ visibleTransactions.length }} / {{ bankTransactions.length }} {{ tAuto('Umsätze') }}</p>
                 <select
                     :value="transactionStatusFilter"
                     class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                     @change="setTransactionStatusFilter($event.target.value)"
                 >
-                    <option value="all">Alle Status</option>
-                    <option value="suggested">Vorschlag</option>
-                    <option value="unmatched">Offen</option>
-                    <option value="matched">Verbucht</option>
-                    <option value="ignored">Ignoriert</option>
+                    <option value="all">{{ tAuto('Alle Status') }}</option>
+                    <option value="suggested">{{ tAuto('Vorschlag') }}</option>
+                    <option value="unmatched">{{ tAuto('Offen') }}</option>
+                    <option value="matched">{{ tAuto('Verbucht') }}</option>
+                    <option value="ignored">{{ tAuto('Ignoriert') }}</option>
                 </select>
             </div>
         </div>
@@ -308,12 +312,12 @@ const submitReverse = () => {
             <table class="min-w-full text-left text-sm">
                 <thead class="text-xs uppercase text-secondary">
                     <tr>
-                        <th class="py-2 pr-4">Datum</th>
-                        <th class="py-2 pr-4">Zahler &amp; Verwendungszweck</th>
-                        <th class="py-2 pr-4">Betrag</th>
-                        <th class="py-2 pr-4">Rechnung</th>
-                        <th class="py-2 pr-4">Status</th>
-                        <th class="py-2 pr-4">Aktion</th>
+                        <th class="py-2 pr-4">{{ tAuto('Datum') }}</th>
+                        <th class="py-2 pr-4">{{ tAuto('Zahler & Verwendungszweck') }}</th>
+                        <th class="py-2 pr-4">{{ tAuto('Betrag') }}</th>
+                        <th class="py-2 pr-4">{{ tAuto('Rechnung') }}</th>
+                        <th class="py-2 pr-4">{{ tAuto('Status') }}</th>
+                        <th class="py-2 pr-4">{{ tAuto('Aktion') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border">
@@ -337,7 +341,7 @@ const submitReverse = () => {
                                 'bg-air-blue/15 text-readable-accent': transaction.status === 'suggested',
                                 'bg-muted text-secondary': transaction.status === 'unmatched' || transaction.status === 'ignored',
                             }">
-                                {{ transaction.status === 'matched' ? 'Verbucht' : transaction.status === 'suggested' ? 'Vorschlag' : transaction.status === 'ignored' ? 'Ignoriert' : 'Offen' }}
+                                {{ transaction.status === 'matched' ? tAuto('Verbucht') : transaction.status === 'suggested' ? tAuto('Vorschlag') : transaction.status === 'ignored' ? tAuto('Ignoriert') : tAuto('Offen') }}
                             </span>
                             <div class="mt-1 text-xs text-secondary">{{ transaction.match_reason }}</div>
                         </td>
@@ -350,7 +354,7 @@ const submitReverse = () => {
                                     :disabled="busy"
                                     @click="confirmBankTransaction(transaction)"
                                 >
-                                    Bestätigen
+                                    {{ tAuto('Bestätigen') }}
                                 </button>
                                 <button
                                     v-if="(transaction.status === 'unmatched' || transaction.status === 'suggested') && Number(transaction.amount) > 0"
@@ -359,7 +363,7 @@ const submitReverse = () => {
                                     :disabled="busy"
                                     @click="openAllocateDialog(transaction)"
                                 >
-                                    Zuordnen
+                                    {{ tAuto('Zuordnen') }}
                                 </button>
                                 <button
                                     v-if="(transaction.status === 'unmatched' || transaction.status === 'suggested') && Number(transaction.amount) < 0"
@@ -368,7 +372,7 @@ const submitReverse = () => {
                                     :disabled="busy"
                                     @click="openChargebackDialog(transaction)"
                                 >
-                                    Rücklastschrift
+                                    {{ tAuto('Rücklastschrift') }}
                                 </button>
                                 <button
                                     v-if="transaction.status === 'unmatched' || transaction.status === 'suggested'"
@@ -377,7 +381,7 @@ const submitReverse = () => {
                                     :disabled="busy"
                                     @click="openFinanceDialog(transaction)"
                                 >
-                                    {{ Number(transaction.amount) < 0 ? 'Als Ausgabe' : 'Als Einnahme' }}
+                                    {{ Number(transaction.amount) < 0 ? tAuto('Als Ausgabe') : tAuto('Als Einnahme') }}
                                 </button>
                                 <button
                                     v-if="transaction.status === 'unmatched' || transaction.status === 'suggested'"
@@ -386,7 +390,7 @@ const submitReverse = () => {
                                     :disabled="busy"
                                     @click="ignoreTx(transaction)"
                                 >
-                                    Ignorieren
+                                    {{ tAuto('Ignorieren') }}
                                 </button>
                                 <button
                                     v-if="transaction.status === 'matched' || transaction.status === 'ignored'"
@@ -395,50 +399,50 @@ const submitReverse = () => {
                                     :disabled="busy"
                                     @click="openReverseDialog(transaction)"
                                 >
-                                    Stornieren
+                                    {{ tAuto('Stornieren') }}
                                 </button>
                             </div>
                         </td>
                     </tr>
                 </tbody>
             </table>
-            <p v-if="!visibleTransactions.length" class="py-6 text-sm text-secondary">Keine passenden Bankumsätze.</p>
+            <p v-if="!visibleTransactions.length" class="py-6 text-sm text-secondary">{{ tAuto('Keine passenden Bankumsätze.') }}</p>
         </div>
 
         <!-- Allocate Modal (1:1 & 1:n Sammelzahlung + Overpayment) -->
         <div v-if="activeDialog === 'allocate' && activeTx" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-xl">
-                <h3 class="text-base font-semibold text-primary">Bankumsatz zuordnen (1:1 / Sammelzahlung)</h3>
+                <h3 class="text-base font-semibold text-primary">{{ tAuto('Bankumsatz zuordnen (1:1 / Sammelzahlung)') }}</h3>
                 <p class="mt-1 text-xs text-secondary">
-                    {{ activeTx.debtor_name || 'Unbekannt' }} · {{ formatMoney(activeTx.amount) }} · {{ activeTx.purpose || '-' }}
+                    {{ activeTx.debtor_name || tAuto('Unbekannt') }} · {{ formatMoney(activeTx.amount) }} · {{ activeTx.purpose || '-' }}
                 </p>
 
                 <div class="mt-4 space-y-2">
                     <div v-for="(row, idx) in allocationRows" :key="idx" class="flex items-center gap-2">
                         <select v-model="row.invoice_id" class="flex-1 rounded-lg border border-border bg-inputBg px-2.5 py-2 text-sm text-primary">
-                            <option value="">Rechnung wählen...</option>
+                            <option value="">{{ tAuto('Rechnung wählen...') }}</option>
                             <option v-for="inv in openInvoices" :key="inv.id" :value="inv.id">
                                 {{ inv.number }} – {{ inv.user?.name || inv.title }} ({{ formatMoney(inv.amount) }})
                             </option>
                         </select>
-                        <input v-model="row.amount" type="number" step="0.01" min="0.01" placeholder="Betrag" class="w-28 rounded-lg border border-border bg-inputBg px-2.5 py-2 text-sm text-primary">
+                        <input v-model="row.amount" type="number" step="0.01" min="0.01" :placeholder="tAuto('Betrag')" class="w-28 rounded-lg border border-border bg-inputBg px-2.5 py-2 text-sm text-primary">
                         <button v-if="allocationRows.length > 1" type="button" class="text-xs text-readable-red" @click="removeAllocationRow(idx)">✕</button>
                     </div>
-                    <button type="button" class="text-xs font-semibold text-readable-accent" @click="addAllocationRow">+ Weitere Rechnung hinzufügen (Sammelzahlung)</button>
+                    <button type="button" class="text-xs font-semibold text-readable-accent" @click="addAllocationRow">{{ tAuto('+ Weitere Rechnung hinzufügen (Sammelzahlung)') }}</button>
                 </div>
 
                 <label class="mt-4 flex items-center gap-2 text-xs text-secondary">
                     <input v-model="overpaymentAsFinanceEntry" type="checkbox" class="rounded border-border">
-                    Restbetrag (Überzahlung) als Spende / Einnahme verbuchen
+                    {{ tAuto('Restbetrag (Überzahlung) als Spende / Einnahme verbuchen') }}
                 </label>
                 <div v-if="overpaymentAsFinanceEntry" class="mt-2 grid grid-cols-2 gap-2">
-                    <input v-model="overpaymentCategory" type="text" placeholder="Kategorie" class="rounded-lg border border-border bg-inputBg px-2.5 py-1.5 text-xs text-primary">
-                    <input v-model="overpaymentTitle" type="text" placeholder="Titel" class="rounded-lg border border-border bg-inputBg px-2.5 py-1.5 text-xs text-primary">
+                    <input v-model="overpaymentCategory" type="text" :placeholder="tAuto('Kategorie')" class="rounded-lg border border-border bg-inputBg px-2.5 py-1.5 text-xs text-primary">
+                    <input v-model="overpaymentTitle" type="text" :placeholder="tAuto('Titel')" class="rounded-lg border border-border bg-inputBg px-2.5 py-1.5 text-xs text-primary">
                 </div>
 
                 <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-sm text-primary" @click="activeDialog = null">Abbrechen</button>
-                    <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-1.5 text-sm font-semibold text-buttonTextPrimary" :disabled="busy" @click="submitAllocation">Verbuchen</button>
+                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-sm text-primary" @click="activeDialog = null">{{ tAuto('Abbrechen') }}</button>
+                    <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-1.5 text-sm font-semibold text-buttonTextPrimary" :disabled="busy" @click="submitAllocation">{{ tAuto('Verbuchen') }}</button>
                 </div>
             </div>
         </div>
@@ -446,16 +450,16 @@ const submitReverse = () => {
         <!-- Finance Entry Modal -->
         <div v-if="activeDialog === 'finance' && activeTx" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
-                <h3 class="text-base font-semibold text-primary">Als Finanzbuchung erfassen</h3>
+                <h3 class="text-base font-semibold text-primary">{{ tAuto('Als Finanzbuchung erfassen') }}</h3>
                 <p class="mt-1 text-xs text-secondary">{{ formatMoney(activeTx.amount) }} · {{ activeTx.debtor_name || '-' }}</p>
                 <div class="mt-4 space-y-3">
-                    <input v-model="financeCategory" type="text" placeholder="Kategorie (z. B. Hallenmiete, Spende)" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                    <input v-model="financeTitle" type="text" placeholder="Titel" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                    <textarea v-model="financeNotes" rows="2" placeholder="Notiz" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
+                    <input v-model="financeCategory" type="text" :placeholder="tAuto('Kategorie (z. B. Hallenmiete, Spende)')" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                    <input v-model="financeTitle" type="text" :placeholder="tAuto('Titel')" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                    <textarea v-model="financeNotes" rows="2" :placeholder="tAuto('Notiz')" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" />
                 </div>
                 <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-sm text-primary" @click="activeDialog = null">Abbrechen</button>
-                    <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-1.5 text-sm font-semibold text-buttonTextPrimary" :disabled="busy" @click="submitFinanceEntry">Verbuchen</button>
+                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-sm text-primary" @click="activeDialog = null">{{ tAuto('Abbrechen') }}</button>
+                    <button type="button" class="rounded-lg bg-buttonPrimary px-4 py-1.5 text-sm font-semibold text-buttonTextPrimary" :disabled="busy" @click="submitFinanceEntry">{{ tAuto('Verbuchen') }}</button>
                 </div>
             </div>
         </div>
@@ -463,23 +467,23 @@ const submitReverse = () => {
         <!-- Chargeback Modal -->
         <div v-if="activeDialog === 'chargeback' && activeTx" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
-                <h3 class="text-base font-semibold text-primary">SEPA-Rücklastschrift verbuchen</h3>
+                <h3 class="text-base font-semibold text-primary">{{ tAuto('SEPA-Rücklastschrift verbuchen') }}</h3>
                 <p class="mt-1 text-xs text-secondary">{{ formatMoney(activeTx.amount) }} · {{ activeTx.purpose || '-' }}</p>
                 <div class="mt-4 space-y-3">
                     <select v-model="chargebackInvoiceId" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
-                        <option value="">Betroffene Rechnung wählen...</option>
+                        <option value="">{{ tAuto('Betroffene Rechnung wählen...') }}</option>
                         <option v-for="inv in paidInvoices" :key="inv.id" :value="inv.id">
                             {{ inv.number }} – {{ inv.user?.name || inv.title }} ({{ formatMoney(inv.amount) }})
                         </option>
                     </select>
                     <label class="block text-xs text-secondary">
-                        Optional: Bankgebühr (EUR)
+                        {{ tAuto('Optional: Bankgebühr (EUR)') }}
                         <input v-model="chargebackFee" type="number" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
                     </label>
                 </div>
                 <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-sm text-primary" @click="activeDialog = null">Abbrechen</button>
-                    <button type="button" class="rounded-lg bg-readable-red px-4 py-1.5 text-sm font-semibold text-white" :disabled="busy || !chargebackInvoiceId" @click="submitChargeback">Rücklastschrift buchen</button>
+                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-sm text-primary" @click="activeDialog = null">{{ tAuto('Abbrechen') }}</button>
+                    <button type="button" class="rounded-lg bg-readable-red px-4 py-1.5 text-sm font-semibold text-white" :disabled="busy || !chargebackInvoiceId" @click="submitChargeback">{{ tAuto('Rücklastschrift buchen') }}</button>
                 </div>
             </div>
         </div>
@@ -487,12 +491,12 @@ const submitReverse = () => {
         <!-- Reverse / Undo Modal -->
         <div v-if="activeDialog === 'reverse' && activeTx" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
-                <h3 class="text-base font-semibold text-primary">Zuordnung stornieren</h3>
-                <p class="mt-1 text-xs text-secondary">Die verknüpfte Zahlung bzw. Finanzbuchung wird zurückgesetzt (nur bei offenem Geschäftsjahr).</p>
-                <input v-model="reverseReason" type="text" placeholder="Pflichtgrund (mind. 3 Zeichen)..." class="mt-4 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                <h3 class="text-base font-semibold text-primary">{{ tAuto('Zuordnung stornieren') }}</h3>
+                <p class="mt-1 text-xs text-secondary">{{ tAuto('Die verknüpfte Zahlung bzw. Finanzbuchung wird zurückgesetzt (nur bei offenem Geschäftsjahr).') }}</p>
+                <input v-model="reverseReason" type="text" :placeholder="tAuto('Pflichtgrund (mind. 3 Zeichen)...')" class="mt-4 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
                 <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-sm text-primary" @click="activeDialog = null">Abbrechen</button>
-                    <button type="button" class="rounded-lg bg-readable-red px-4 py-1.5 text-sm font-semibold text-white" :disabled="busy || reverseReason.trim().length < 3" @click="submitReverse">Stornieren</button>
+                    <button type="button" class="rounded-lg border border-border px-3 py-1.5 text-sm text-primary" @click="activeDialog = null">{{ tAuto('Abbrechen') }}</button>
+                    <button type="button" class="rounded-lg bg-readable-red px-4 py-1.5 text-sm font-semibold text-white" :disabled="busy || reverseReason.trim().length < 3" @click="submitReverse">{{ tAuto('Stornieren') }}</button>
                 </div>
             </div>
         </div>
