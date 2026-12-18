@@ -439,9 +439,7 @@ class ClubMembershipController extends Controller
                     ])->values(),
                     'donor_options' => $canViewFinance
                         ? app(ClubDonationDonorService::class)->options($club) : [],
-                    'audit_logs' => ($canViewAudit || $canViewFinance)
-                        ? ClubAuditLog::forClub($club, includeFinance: $canViewFinance)
-                        : [],
+                    'audit_logs' => ClubAuditLog::forClub($club, includeFinance: $canViewFinance),
                     'finance_entries' => $club->financeEntries->map(fn (ClubFinanceEntry $entry) => [
                         'receipt_file' => $entry->receiptFile?->club_id === $club->id
                             ? [
