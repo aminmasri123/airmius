@@ -137,9 +137,14 @@ class FileController extends Controller
 
         if ($request->filled('folder_id')) {
             $currentFolder = Folder::query()
-                ->with('parent:id,name,parent_id')
+                ->with('parent:id,name,system_key,is_custom_name,audience,parent_id')
                 ->where($scope)
                 ->findOrFail($request->integer('folder_id'));
+
+            if ($currentFolder->club_id) {
+                $currentFolder->loadMissing('club');
+                abort_unless(ClubFileAudience::allowsFolder($currentFolder, $request->user()), 403);
+            }
         }
 
         $fileQuery = File::query()
@@ -157,13 +162,9 @@ class FileController extends Controller
             ->where('folder_id', $currentFolder?->id)
             ->whereDoesntHave('messages');
 
-        if (! empty($scope['club_id'])) {
-            $club = Club::find($scope['club_id']);
-            if ($club && ! ClubFileAudience::isBoardMember($club, $request->user())) {
-                $fileQuery->where(fn (Builder $query) => $query
-                    ->whereNull('audience')
-                    ->orWhere('audience', ClubFileAudience::MEMBERS));
-            }
+        $club = ! empty($scope['club_id']) ? Club::find($scope['club_id']) : null;
+        if ($club) {
+            ClubFileAudience::scopeQueryForClubUser($fileQuery, $club, $request->user());
         }
 
         if ($search !== '') {
@@ -173,10 +174,14 @@ class FileController extends Controller
         $this->applyFileSort($fileQuery, $fileSort);
 
         $folderQuery = Folder::query()
-            ->with('parent:id,name')
+            ->with('parent:id,name,system_key,is_custom_name,audience')
             ->withCount('files')
             ->where($scope)
             ->where('parent_id', $currentFolder?->id);
+
+        if ($club) {
+            ClubFileAudience::scopeQueryForClubUser($folderQuery, $club, $request->user());
+        }
 
         if ($search !== '') {
             $this->applyFolderNameSearch($folderQuery, $search);

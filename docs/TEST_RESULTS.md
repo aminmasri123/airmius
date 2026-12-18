@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · Automatische mehrsprachige Standard-Ordnerstruktur für Vereine und Trainer im Dateimanager
+
+- Geändert / neu: `database/migrations/2026_12_18_000001_add_system_key_and_audience_to_folders_table.php`, `app/Models/Folder.php`, `app/Support/ClubFileAudience.php`, `app/Services/DefaultFolderStructureService.php`, `app/Services/ClubService.php`, `app/Services/UserRoleAssignmentService.php`, `app/Http/Controllers/AccountRoleApplicationController.php`, `app/Http/Controllers/FileController.php`, `app/Http/Controllers/FolderController.php`, `app/Policies/FolderPolicy.php`, `app/Console/Commands/ProvisionDefaultFoldersCommand.php`, `lang/{de,en,fr,ar}/file_manager.php`, `tests/Feature/DefaultFolderStructureTest.php`.
+- `php -l` für alle 16 geänderten/neuen PHP-Dateien: **bestanden** (keine Syntaxfehler).
+- `git diff --check`: **bestanden**.
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/DefaultFolderStructureTest.php` und `php artisan migrate` (lokale Windows-PHP-CLI ohne `mbstring`, `Call to undefined function Illuminate\Support\mb_split()`; Migration und Feature-Tests müssen auf einer Umgebung mit `mbstring` ausgeführt werden). Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 18.12.2026 · Kassenbuch-Belege direkt in Buchungstabelle und Modal öffnen/herunterladen (Web)
 
 - Geändert: `app/Http/Controllers/ClubMembershipController.php`, `resources/js/i18n/clubReceiptUpload.json`, `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`, `tests/Frontend/clubWorkspace.test.mjs`, `public/build/*`.

@@ -1,5 +1,11 @@
 # Airmius – Changelog
 
+## 18.12.2026 · Automatische mehrsprachige Standard-Ordnerstruktur für Vereine & Trainer im Dateimanager
+
+- **Datenmodell & Mehrsprachigkeit (`folders`, `Folder.php`, `lang/{de,en,fr,ar}/file_manager.php`):** Ordner unterstützen jetzt `system_key`, `is_custom_name` und `audience` (`club_members`, `trainers`, `board`). Standardordner werden dynamisch in der App-Sprache des Nutzers (DE, EN, FR, AR) angezeigt; nach manuellem Umbenennen bleibt der eigene Name fix (`is_custom_name = true`), während `system_key` für Idempotenz erhalten bleibt.
+- **Automatische Anlage (`DefaultFolderStructureService`, `ClubService`, `AccountRoleApplicationController`, `UserRoleAssignmentService`):** Bei Vereinsgründung werden 7 Hauptordner + 20 Unterordner mit rollenbasierter Standard-Sichtbarkeit angelegt (Finanzen, Mitglieder & Teilnehmer, Organisation & Vorstand, Verträge & Sponsoren für `board`; Training & Sportbetrieb für `trainers`; Events & Wettkämpfe sowie Medien & Öffentlichkeitsarbeit für `club_members`). Bei Freigabe/Zuweisung der Rolle `coach` (Trainer) werden 6 Hauptordner + 18 Unterordner im persönlichen Dateimanager angelegt.
+- **Sichtbarkeit & Nachrüstung (`ClubFileAudience`, `FileController`, `FolderController`, `FolderPolicy`, `airmius:provision-default-folders`):** Serverseitige Durchsetzung der Ordner-Sichtbarkeit (`board`, `trainers`, `club_members`) sowie idempotenter Artisan-Command `php artisan airmius:provision-default-folders` zum optionalen Nachrüsten bestehender Vereine und Trainer.
+
 ## 18.12.2026 · Kassenbuch-Belege direkt an der Buchung öffnen & herunterladen (Web)
 
 - **Vereinsbuchhaltung (`ClubMembershipController.php`, `ClubMemberships/Index.vue`, `clubReceiptUpload.json`):** Hochgeladene Belege (`receipt_file`) liefern im Web-Payload jetzt neben `display_name` auch die serverseitig autorisierten Links `preview_url` (`auth.files.preview`) und `download_url` (`auth.files.download`, strikt auf `receiptFile->club_id === $club->id` geprüft). In der Buchungstabelle sowie beim Bearbeiten einer Buchung lässt sich der Beleg direkt anklicken (Vorschau im neuen Tab) und herunterladen (DE/EN/FR/AR).

@@ -10,6 +10,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\FileService;
 use App\Support\AppNotification;
+use App\Support\ClubFileAudience;
 use App\Support\ClubPermissions;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -79,6 +80,7 @@ class FolderController extends Controller
             'team_id' => ['nullable', 'required_if:scope,team', 'exists:teams,id'],
             'event_id' => ['nullable', 'required_if:scope,event', 'exists:events,id'],
             'parent_id' => ['nullable', 'exists:folders,id'],
+            'audience' => ['nullable', Rule::in(ClubFileAudience::ALL)],
             'name' => [
                 'required',
                 'string',
@@ -100,12 +102,17 @@ class FolderController extends Controller
             403,
         );
 
+        $parent = null;
         if (! empty($data['parent_id'])) {
             $parent = Folder::findOrFail($data['parent_id']);
             abort_unless($parent->user_id === ($scope['user_id'] ?? null)
                 && $parent->club_id === ($scope['club_id'] ?? null)
                 && $parent->team_id === ($scope['team_id'] ?? null)
                 && $parent->event_id === ($scope['event_id'] ?? null), 422);
+            if ($parent->club_id) {
+                $parent->loadMissing('club');
+                abort_unless(ClubFileAudience::allowsFolder($parent, $request->user()), 403);
+            }
         }
 
         $normalizedName = trim((string) $data['name']);
@@ -118,9 +125,16 @@ class FolderController extends Controller
 
         $this->assertSafeFolderName($normalizedName);
 
+        $audience = $data['audience'] ?? $parent?->audience ?? ClubFileAudience::MEMBERS;
+        if (! empty($scope['club_id']) && $audience !== ClubFileAudience::MEMBERS) {
+            $club = Club::findOrFail($scope['club_id']);
+            abort_unless(ClubFileAudience::allowsAudience($club, $request->user(), $audience), 403);
+        }
+
         Folder::create(array_merge($scope, [
             'name' => $normalizedName,
             'parent_id' => $data['parent_id'] ?? null,
+            'audience' => $audience,
         ]));
 
         return back()->with('success', __('file_manager.folder_created'));
@@ -151,6 +165,7 @@ class FolderController extends Controller
 
         $data = $request->validate([
             'name' => [
+                'sometimes',
                 'required',
                 'string',
                 'max:'.self::MAX_FOLDER_NAME_LENGTH,
@@ -158,23 +173,38 @@ class FolderController extends Controller
                 'not_regex:/[\\x00-\\x1F\\x7F]/',
                 'not_regex:/^\\.{1,2}$/',
             ],
+            'audience' => ['sometimes', 'required', Rule::in(ClubFileAudience::ALL)],
         ]);
 
-        $normalizedName = trim((string) $data['name']);
+        $updates = [];
 
-        if ($normalizedName === '') {
-            throw ValidationException::withMessages([
-                'name' => __('file_manager.folder_name_required'),
-            ]);
+        if (array_key_exists('name', $data)) {
+            $normalizedName = trim((string) $data['name']);
+
+            if ($normalizedName === '') {
+                throw ValidationException::withMessages([
+                    'name' => __('file_manager.folder_name_required'),
+                ]);
+            }
+
+            $this->assertSafeFolderName($normalizedName);
+            $updates['name'] = $normalizedName;
+            $updates['is_custom_name'] = true;
         }
 
-        $this->assertSafeFolderName($normalizedName);
+        if (array_key_exists('audience', $data) && $folder->club_id) {
+            $folder->loadMissing('club');
+            abort_unless(ClubFileAudience::isBoardMember($folder->club, $request->user()), 403);
+            $updates['audience'] = $data['audience'];
+        }
 
-        $folder->update([
-            'name' => $normalizedName,
-        ]);
+        if ($updates !== []) {
+            $folder->update($updates);
+        }
 
-        return back()->with('success', __('file_manager.folder_renamed'));
+        return back()->with('success', array_key_exists('name', $updates)
+            ? __('file_manager.folder_renamed')
+            : __('file_manager.folder_audience_updated'));
     }
 
     /**

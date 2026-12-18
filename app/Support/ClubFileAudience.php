@@ -6,16 +6,20 @@ use App\Models\Club;
 use App\Models\ClubGovernanceAssignment;
 use App\Models\ClubRoleAssignment;
 use App\Models\File;
+use App\Models\Folder;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Schema;
 
 final class ClubFileAudience
 {
     public const MEMBERS = 'club_members';
 
+    public const TRAINERS = 'trainers';
+
     public const BOARD = 'board';
 
-    public const ALL = [self::MEMBERS, self::BOARD];
+    public const ALL = [self::MEMBERS, self::TRAINERS, self::BOARD];
 
     public static function allows(File $file, User $user): bool
     {
@@ -27,8 +31,81 @@ final class ClubFileAudience
             return false;
         }
 
-        return ($file->audience ?: self::MEMBERS) !== self::BOARD
-            || self::isBoardMember($file->club, $user);
+        return self::allowsAudience($file->club, $user, $file->audience ?: self::MEMBERS);
+    }
+
+    public static function allowsFolder(Folder $folder, User $user): bool
+    {
+        if (! $folder->club_id || ! $folder->club) {
+            return true;
+        }
+
+        if (! ClubActiveMembership::allows($folder->club, $user)) {
+            return false;
+        }
+
+        return self::allowsAudience($folder->club, $user, $folder->audience ?: self::MEMBERS);
+    }
+
+    public static function allowsAudience(Club $club, User $user, string $audience): bool
+    {
+        return match ($audience) {
+            self::BOARD => self::isBoardMember($club, $user),
+            self::TRAINERS => self::isTrainerOrBoard($club, $user),
+            default => true,
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function visibleAudiencesFor(Club $club, User $user): array
+    {
+        if (self::isBoardMember($club, $user)) {
+            return self::ALL;
+        }
+
+        if (self::isTrainerOrBoard($club, $user)) {
+            return [self::MEMBERS, self::TRAINERS];
+        }
+
+        return [self::MEMBERS];
+    }
+
+    public static function scopeQueryForClubUser(Builder $query, Club $club, User $user): Builder
+    {
+        $visible = self::visibleAudiencesFor($club, $user);
+
+        if (count($visible) === count(self::ALL)) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $builder) use ($visible): void {
+            $builder->whereNull('audience')
+                ->orWhereIn('audience', $visible);
+        });
+    }
+
+    public static function isTrainerOrBoard(Club $club, User $user): bool
+    {
+        if (self::isBoardMember($club, $user)) {
+            return true;
+        }
+
+        if (! ClubActiveMembership::allows($club, $user)) {
+            return false;
+        }
+
+        $member = $club->users()->whereKey($user->id)->first();
+        $roles = $member
+            ? ClubRoles::normalize($member->pivot?->role, $member->pivot?->roles ?? [])
+            : [];
+
+        if (array_intersect($roles, ['coach', 'trainer', 'head_coach', 'assistant_coach']) !== []) {
+            return true;
+        }
+
+        return $user->hasRole('coach');
     }
 
     public static function isBoardMember(Club $club, User $user): bool

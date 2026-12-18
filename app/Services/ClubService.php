@@ -50,6 +50,8 @@ class ClubService
 
             $this->assignClubOwnerRole($user);
 
+            app(DefaultFolderStructureService::class)->provisionForClub($club, $user);
+
             $this->gamification->grantToClub($user, $club, 'club_profile_completed', $club, [
                 'created_by' => $user->id,
             ]);

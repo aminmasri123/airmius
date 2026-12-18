@@ -5,8 +5,9 @@ namespace App\Policies;
 use App\Models\Event;
 use App\Models\Folder;
 use App\Models\User;
-use App\Support\ClubPermissions;
 use App\Support\ClubActiveMembership;
+use App\Support\ClubFileAudience;
+use App\Support\ClubPermissions;
 
 class FolderPolicy extends BasePolicy
 {
@@ -34,6 +35,10 @@ class FolderPolicy extends BasePolicy
         }
 
         if ($this->explicitlyDeniesScopedAction($user, $folder, ClubPermissions::FILES_VIEW)) {
+            return false;
+        }
+
+        if ($folder->club_id && ! ClubFileAudience::allowsFolder($folder, $user)) {
             return false;
         }
 

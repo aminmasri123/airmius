@@ -172,6 +172,8 @@ class AccountRoleApplicationController extends Controller
 
         if ($application->type === UserRoleApplication::TYPE_SPONSOR) {
             $sponsorOrganizations->createForApprovedApplication($application->fresh(['user']));
+        } elseif ($application->type === UserRoleApplication::TYPE_TRAINER) {
+            app(\App\Services\DefaultFolderStructureService::class)->provisionForTrainer($application->user);
         }
 
         $this->notifyApplicant($application);

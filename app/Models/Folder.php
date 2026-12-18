@@ -9,7 +9,38 @@ class Folder extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id','club_id','team_id','event_id','name','parent_id'];
+    protected $fillable = [
+        'user_id',
+        'club_id',
+        'team_id',
+        'event_id',
+        'name',
+        'system_key',
+        'is_custom_name',
+        'audience',
+        'parent_id',
+    ];
+
+    protected $casts = [
+        'is_custom_name' => 'boolean',
+    ];
+
+    public function getNameAttribute(?string $value): string
+    {
+        $systemKey = $this->attributes['system_key'] ?? null;
+        $isCustomName = (bool) ($this->attributes['is_custom_name'] ?? false);
+
+        if (! $isCustomName && filled($systemKey)) {
+            $translationKey = 'file_manager.default_folders.'.$systemKey;
+            $translated = __($translationKey);
+
+            if (is_string($translated) && $translated !== $translationKey) {
+                return $translated;
+            }
+        }
+
+        return (string) ($value ?? '');
+    }
 
     public function user()
     {

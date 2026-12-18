@@ -55,6 +55,9 @@ class UserRoleAssignmentService
                 return;
             }
             $target->syncRoles(Role::where('guard_name', 'web')->whereIn('name', $names)->get());
+            if (in_array('coach', $names, true)) {
+                app(DefaultFolderStructureService::class)->provisionForTrainer($target);
+            }
             $this->notifyChange($target, $before);
         });
     }
