@@ -189,7 +189,7 @@ class ClubMembershipController extends Controller
                     || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_CLOSE)
                     || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_DELETE)
                     || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE);
-                $canViewAudit = ClubPermissions::editableBy($club, $user);
+                $canViewAudit = ClubPermissions::editableBy($club, $user) || $canViewFinance;
 
                 $pendingRequests = $canViewRequests
                     ? $club->teams
