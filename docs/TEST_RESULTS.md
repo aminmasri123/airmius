@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · Admin-Step-Up: Rücksprung auf ursprüngliche Admin-Seite nach Passwortbestätigung
+
+- Geändert: `app/Http/Middleware/HardenAdminArea.php`, `tests/Feature/AdminAreaSecurityTest.php`.
+- `php -l app/Http/Middleware/HardenAdminArea.php` und `php -l tests/Feature/AdminAreaSecurityTest.php`: **bestanden** (keine Syntaxfehler).
+- `git diff --check app/Http/Middleware/HardenAdminArea.php tests/Feature/AdminAreaSecurityTest.php`: **bestanden**.
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/AdminAreaSecurityTest.php` (lokale Windows-PHP-CLI ohne `mbstring`, `Call to undefined function Illuminate\Support\mb_split()`). Regressionstests (`test_platform_admin_returns_to_previous_admin_page_after_password_step_up`, `test_platform_admin_password_step_up_ignores_external_referer`) müssen auf einer Umgebung mit `mbstring` ausgeführt werden. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 18.12.2026 · Automatische mehrsprachige Standard-Ordnerstruktur für Vereine und Trainer im Dateimanager
 
 - Geändert / neu: `database/migrations/2026_12_18_000001_add_system_key_and_audience_to_folders_table.php`, `app/Models/Folder.php`, `app/Support/ClubFileAudience.php`, `app/Services/DefaultFolderStructureService.php`, `app/Services/ClubService.php`, `app/Services/UserRoleAssignmentService.php`, `app/Http/Controllers/AccountRoleApplicationController.php`, `app/Http/Controllers/FileController.php`, `app/Http/Controllers/FolderController.php`, `app/Policies/FolderPolicy.php`, `app/Console/Commands/ProvisionDefaultFoldersCommand.php`, `lang/{de,en,fr,ar}/file_manager.php`, `tests/Feature/DefaultFolderStructureTest.php`.

@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 18.12.2026 · Admin-Step-Up: Rücksprung auf vorherige Admin-Seite nach Passwortbestätigung
+
+- **Admin-Sicherheit (`HardenAdminArea.php`, `AdminAreaSecurityTest.php`):** Bevor ein Plattform-Admin bei abgelaufenem Step-Up-Fenster auf `password.confirm` umgeleitet wird, speichert die Middleware jetzt die vorherige same-origin Admin-URL (`Referer` bzw. Session-`previousUrl`) über `redirect()->setIntendedUrl(...)` (externe Domains und `password.confirm` selbst werden als Schutz vor Open-Redirects/Loops ignoriert). Nach der Passwort-Bestätigung landet der Admin wieder direkt auf seiner ursprünglichen Seite statt auf `/home`.
+
 ## 18.12.2026 · Automatische mehrsprachige Standard-Ordnerstruktur für Vereine & Trainer im Dateimanager
 
 - **Datenmodell & Mehrsprachigkeit (`folders`, `Folder.php`, `lang/{de,en,fr,ar}/file_manager.php`):** Ordner unterstützen jetzt `system_key`, `is_custom_name` und `audience` (`club_members`, `trainers`, `board`). Standardordner werden dynamisch in der App-Sprache des Nutzers (DE, EN, FR, AR) angezeigt; nach manuellem Umbenennen bleibt der eigene Name fix (`is_custom_name = true`), während `system_key` für Idempotenz erhalten bleibt.

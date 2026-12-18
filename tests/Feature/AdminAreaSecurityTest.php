@@ -150,6 +150,54 @@ class AdminAreaSecurityTest extends TestCase
             ->assertSessionHas('error', AdminTwoFactor::STEP_UP_MESSAGE);
     }
 
+    public function test_platform_admin_returns_to_previous_admin_page_after_password_step_up(): void
+    {
+        [$user] = $this->platformAdmin([
+            'password' => bcrypt('secret-admin-pass'),
+            'two_factor_secret' => 'encrypted-test-secret',
+            'two_factor_confirmed_at' => now(),
+        ]);
+
+        $originUrl = route('admin.sports.index');
+
+        $this
+            ->actingAs($user)
+            ->from($originUrl)
+            ->post(route('admin.sports.store'), [
+                'name' => 'Sensitive Sport',
+                'slug' => 'sensitive-sport',
+                'category' => 'team',
+            ])
+            ->assertRedirect(route('password.confirm'))
+            ->assertSessionHas('url.intended', $originUrl);
+
+        $this
+            ->actingAs($user)
+            ->post(route('password.confirm.store'), [
+                'password' => 'secret-admin-pass',
+            ])
+            ->assertRedirect($originUrl);
+    }
+
+    public function test_platform_admin_password_step_up_ignores_external_referer(): void
+    {
+        [$user] = $this->platformAdmin([
+            'two_factor_secret' => 'encrypted-test-secret',
+            'two_factor_confirmed_at' => now(),
+        ]);
+
+        $this
+            ->actingAs($user)
+            ->withHeader('Referer', 'https://evil.example/phish')
+            ->post(route('admin.sports.store'), [
+                'name' => 'Sensitive Sport',
+                'slug' => 'sensitive-sport',
+                'category' => 'team',
+            ])
+            ->assertRedirect(route('password.confirm'))
+            ->assertSessionMissing('url.intended');
+    }
+
     public function test_platform_admin_can_create_product_without_password_step_up(): void
     {
         [$user] = $this->platformAdmin([

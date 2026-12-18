@@ -45,6 +45,10 @@ class HardenAdminArea
                 ], 403);
             }
 
+            if ($intendedUrl = $this->resolveIntendedUrl($request)) {
+                redirect()->setIntendedUrl($intendedUrl);
+            }
+
             return redirect()
                 ->route('password.confirm')
                 ->with('error', AdminTwoFactor::STEP_UP_MESSAGE);
@@ -71,5 +75,44 @@ class HardenAdminArea
         }
 
         return $response;
+    }
+
+    private function resolveIntendedUrl(Request $request): ?string
+    {
+        $candidate = $request->headers->get('referer') ?: $request->session()->previousUrl();
+
+        if (! is_string($candidate) || trim($candidate) === '') {
+            return null;
+        }
+
+        $candidate = trim($candidate);
+        $confirmPath = parse_url(route('password.confirm'), PHP_URL_PATH);
+
+        if (str_starts_with($candidate, '/')) {
+            if (str_starts_with($candidate, '//')) {
+                return null;
+            }
+
+            return parse_url($candidate, PHP_URL_PATH) === $confirmPath ? null : $candidate;
+        }
+
+        $parsed = parse_url($candidate);
+
+        if (! is_array($parsed)) {
+            return null;
+        }
+
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+
+        if (! in_array($scheme, ['http', 'https'], true) || $host !== strtolower($request->getHost())) {
+            return null;
+        }
+
+        if (($parsed['path'] ?? null) === $confirmPath) {
+            return null;
+        }
+
+        return $candidate;
     }
 }
