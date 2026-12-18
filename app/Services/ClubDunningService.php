@@ -2,12 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\ClubAuditLog;
+use App\Models\Activity;
 use App\Models\ClubDunningRule;
 use App\Models\Invoice;
 use App\Models\User;
 use App\Notifications\ClubInvoiceReminder;
 use App\Support\AppNotification;
+use App\Support\ClubAuditLog;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -130,11 +131,11 @@ class ClubDunningService
 
     private function feeAlreadyApplied(Invoice $invoice, int $level): bool
     {
-        return ClubAuditLog::query()
+        return Activity::query()
             ->where('club_id', $invoice->club_id)
-            ->where('action', 'club.invoice.dunning_fee_applied')
+            ->where('type', 'club.invoice.dunning_fee_applied')
             ->where('subject_id', $invoice->id)
-            ->get(['metadata'])
-            ->contains(fn (ClubAuditLog $log) => (int) ($log->metadata['level'] ?? 0) === $level);
+            ->get(['data'])
+            ->contains(fn (Activity $log) => (int) ($log->data['level'] ?? 0) === $level);
     }
 }

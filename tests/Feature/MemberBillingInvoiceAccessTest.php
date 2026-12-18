@@ -87,7 +87,7 @@ class MemberBillingInvoiceAccessTest extends TestCase
             ->getContent();
 
         $this->assertStringContainsString('/Encoding /WinAnsiEncoding', $pdf);
-        $this->assertStringContainsString(iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', 'Rechnungsempfänger'), $pdf);
+        $this->assertStringContainsString(iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', 'RECHNUNGSEMPFÄNGER'), $pdf);
         $this->assertStringContainsString(iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', 'Fällig am'), $pdf);
         $this->assertStringContainsString(iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', 'März-Gebühr'), $pdf);
         $this->assertStringContainsString(iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', 'Jörg Müller'), $pdf);
