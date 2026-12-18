@@ -31,7 +31,7 @@ defineEmits(['create'])
                         <option v-for="[value, label] in levels" :key="value" :value="value">{{ label }}</option>
                     </select>
                 </div>
-                <SportSelect v-model="newCourseForm.sport_type" :sports="sports" placeholder="Sportart auswählen …" aria-label="Sportart" />
+                <SportSelect v-model="newCourseForm.sport_type" :sports="sports" placeholder="Sportart" aria-label="Sportart" />
                 <textarea v-model="newCourseForm.description" rows="4" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Worum geht es in diesem Kurs?"></textarea>
                 <textarea v-model="newCourseForm.learning_goals_text" rows="3" class="rounded-lg border-border bg-inputBg text-sm text-primary" placeholder="Lernziele, je Zeile eins"></textarea>
                 <button class="rounded-lg bg-buttonPrimary px-4 py-2 text-sm font-semibold text-buttonTextPrimary disabled:opacity-50" :disabled="newCourseForm.processing">
