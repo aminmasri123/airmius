@@ -1,5 +1,11 @@
 # Airmius – Changelog
 
+## 18.12.2026 · Mitgliedschaftspausen: Kalenderjahres-Limit (01.01.–31.12.), Pausen-Historie & automatischer Rechnungsabzug
+
+- **Pausen-Historie (`club_membership_pauses`, `ClubMembershipPause`, `ClubMembershipPauseService`):** Jede genehmigte oder vom Vereinsverwalter mit Zeitraum (`Pause von` / `Pause bis`) erfasste Pause wird dauerhaft als eigener Zeitraum gespeichert und an der Mitgliedsakte angezeigt.
+- **Kalenderjahres-Kontingent (01.01.–31.12.):** `ClubMembershipLifecycleService::requestPause` prüft das Vereinslimit (`member_pause_max_months`) jetzt summiert über alle Pausen im jeweiligen Kalenderjahr (z. B. `4 × 1 Monat` möglich, darüber hinaus blockiert mit Resttage-Hinweis).
+- **Automatischer Rechnungsabzug (`ClubContributionInvoiceRunService`, `ClubMemberships/Index.vue`):** Wenn ein Verein Pausen erlaubt (`member_pause_requests_enabled`), werden in den Abrechnungszeitraum fallende Pausentage sowohl bei automatischen Rechnungsläufen als auch bei der manuellen Rechnungserstellung (inkl. Zeitraum-Neuberechnung) standardmäßig anteilig abgezogen und im Rechnungstext ausgewiesen.
+
 ## 18.12.2026 · ClubMemberships: Dokumente-Tab aufgeräumt & Beitragsregeln löschbar
 
 - **Dokumente & Bestätigungen (`resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`):** Die eigentliche Dokumentenliste steht jetzt direkt oben im Fokus. Der mehrsprachige Bereich „Dokument-Kategorien verwalten“ ist standardmäßig eingeklappt und wird sauber über den Button *„Kategorien verwalten (N)“* auf- und zugeklappt (zuvor legte der Button fälschlich eine neue Kategorie an). Zusätzlich gibt es einen direkten *„Dokumente speichern“*-Button und einen klaren Leerzustand mit *„Dokument hinzufügen“*.

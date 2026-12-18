@@ -1301,6 +1301,8 @@ const formFor = (member) => {
         sepa_mandate_active: Boolean(member.pivot.sepa_mandate_active),
         joined_on: member.pivot.joined_on || '',
         membership_ends_on: member.pivot.membership_ends_on || '',
+        paused_from: member.pivot.paused_from ? String(member.pivot.paused_from).slice(0, 10) : '',
+        paused_until: member.pivot.paused_until ? String(member.pivot.paused_until).slice(0, 10) : '',
         membership_notes: member.pivot.membership_notes || '',
     }
 
@@ -2019,6 +2021,35 @@ const removeMember = async (member) => {
 
 const activeInvoiceMember = ref(null)
 
+const pausedDaysInRange = (member, startDate, endDate) => {
+    if (!selectedClub.value?.member_pause_requests_enabled) return 0
+    const pauses = Array.isArray(member?.pauses) ? member.pauses : []
+    if (!pauses.length || !startDate || !endDate || endDate < startDate) return 0
+
+    const clipped = []
+    for (const pause of pauses) {
+        const pStart = dateOnly(pause.paused_from)
+        const pEnd = dateOnly(pause.paused_until)
+        if (!pStart || !pEnd || pEnd < startDate || pStart > endDate) continue
+        clipped.push([pStart > startDate ? pStart : startDate, pEnd < endDate ? pEnd : endDate])
+    }
+    if (!clipped.length) return 0
+
+    clipped.sort((a, b) => a[0].getTime() - b[0].getTime())
+    const merged = [clipped[0]]
+    for (let i = 1; i < clipped.length; i += 1) {
+        const prev = merged[merged.length - 1]
+        const cur = clipped[i]
+        const nextDay = new Date(prev[1].getFullYear(), prev[1].getMonth(), prev[1].getDate() + 1)
+        if (cur[0] <= nextDay) {
+            if (cur[1] > prev[1]) prev[1] = cur[1]
+        } else {
+            merged.push(cur)
+        }
+    }
+    return merged.reduce((sum, [s, e]) => sum + inclusiveDays(s, e), 0)
+}
+
 const calculateAmountForPeriod = (member, startStr, endStr) => {
     const form = member.is_external ? member : formFor(member)
     const rule = matchingContributionRuleForType(form.club_membership_type_id)
@@ -2028,31 +2059,43 @@ const calculateAmountForPeriod = (member, startStr, endStr) => {
     const endDate = dateOnly(endStr)
 
     if (!baseAmount || !startDate || !endDate || endDate < startDate) return null
-    if (!['monthly', 'quarterly', 'half_yearly', 'yearly'].includes(interval)) {
-        return baseAmount.toFixed(2)
-    }
-
     let totalCents = 0
-    let cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())
-    let guard = 0
-    while (cursor <= endDate && guard < 120) {
-        guard += 1
-        const periodEnd = addPeriod(cursor, interval)
-        if (!periodEnd) break
-        if (periodEnd <= endDate) {
-            totalCents += Math.round(baseAmount * 100)
-            cursor = new Date(periodEnd.getFullYear(), periodEnd.getMonth(), periodEnd.getDate() + 1)
-        } else {
-            const fullDays = inclusiveDays(cursor, periodEnd)
-            const activeDays = inclusiveDays(cursor, endDate)
-            if (fullDays > 0 && activeDays > 0) {
-                totalCents += Math.round(Math.round(baseAmount * 100) * activeDays / fullDays)
+    if (!['monthly', 'quarterly', 'half_yearly', 'yearly'].includes(interval)) {
+        totalCents = Math.round(baseAmount * 100)
+    } else {
+        let cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())
+        let guard = 0
+        while (cursor <= endDate && guard < 120) {
+            guard += 1
+            const periodEnd = addPeriod(cursor, interval)
+            if (!periodEnd) break
+            if (periodEnd <= endDate) {
+                totalCents += Math.round(baseAmount * 100)
+                cursor = new Date(periodEnd.getFullYear(), periodEnd.getMonth(), periodEnd.getDate() + 1)
+            } else {
+                const fullDays = inclusiveDays(cursor, periodEnd)
+                const activeDays = inclusiveDays(cursor, endDate)
+                if (fullDays > 0 && activeDays > 0) {
+                    totalCents += Math.round(Math.round(baseAmount * 100) * activeDays / fullDays)
+                }
+                break
             }
-            break
         }
     }
 
-    return (totalCents / 100).toFixed(2)
+    const totalDays = inclusiveDays(startDate, endDate)
+    const pausedDays = pausedDaysInRange(member, startDate, endDate)
+    let note = null
+    if (pausedDays > 0 && totalDays > 0) {
+        const billableDays = Math.max(0, totalDays - pausedDays)
+        totalCents = Math.round(totalCents * billableDays / totalDays)
+        note = `Abzüglich ${pausedDays} Pausentage (${billableDays} von ${totalDays} Tagen berechnet).`
+    }
+
+    return {
+        amount: (totalCents / 100).toFixed(2),
+        note,
+    }
 }
 
 watch(
@@ -2063,7 +2106,10 @@ watch(
         if (!prevStart && !prevEnd) return
         const calculated = calculateAmountForPeriod(activeInvoiceMember.value, start, end)
         if (calculated !== null) {
-            invoiceForm.amount = calculated
+            invoiceForm.amount = calculated.amount
+            if (calculated.note) {
+                invoiceForm.description = calculated.note
+            }
         }
     },
 )
@@ -4383,6 +4429,26 @@ const removeExternalMember = async (member) => {
                             <div>
                                 <label :for="`club-member-${member.id}-membership-end`" class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Ende der Mitgliedschaft', 'Ende der Mitgliedschaft') }}</label>
                                 <input :id="`club-member-${member.id}-membership-end`" v-model="formFor(member).membership_ends_on" type="date" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                            </div>
+
+                            <template v-if="formFor(member).membership_status === 'paused'">
+                                <div>
+                                    <label :for="`club-member-${member.id}-paused-from`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.paused_from', 'Pause von') }}</label>
+                                    <input :id="`club-member-${member.id}-paused-from`" v-model="formFor(member).paused_from" type="date" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                </div>
+                                <div>
+                                    <label :for="`club-member-${member.id}-paused-until`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.paused_until', 'Pause bis') }}</label>
+                                    <input :id="`club-member-${member.id}-paused-until`" v-model="formFor(member).paused_until" type="date" :min="formFor(member).paused_from || undefined" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                </div>
+                            </template>
+
+                            <div v-if="member.pauses?.length" class="rounded-lg border border-border bg-card p-3 md:col-span-3">
+                                <p class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.pause_history', 'Erfasste Pausen') }}</p>
+                                <ul class="mt-1.5 flex flex-wrap gap-2 text-xs text-primary">
+                                    <li v-for="pause in member.pauses" :key="pause.id || `${pause.paused_from}-${pause.paused_until}`" class="rounded-full border border-border bg-bg px-2.5 py-1">
+                                        {{ formatDate(pause.paused_from) }} – {{ formatDate(pause.paused_until) }}
+                                    </li>
+                                </ul>
                             </div>
 
                             <div class="md:col-span-2">

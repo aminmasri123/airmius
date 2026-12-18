@@ -245,6 +245,22 @@ class ClubContributionInvoiceRunService
         $periodStart = Carbon::parse($row['contribution_next_invoice_on'])->startOfDay();
         $periodEnd = $this->periodEnd($periodStart, $row['contribution_interval']);
         $snapshot = $this->snapshot($club, $row, $periodStart, $periodEnd);
+        $pauseNote = null;
+        if ($club->member_pause_requests_enabled && $periodEnd && ! ($snapshot['skip_invoice'] ?? false) && (float) $snapshot['amount'] > 0) {
+            $deduction = app(ClubMembershipPauseService::class)->deductPausedDaysFromAmount(
+                $club,
+                (float) $snapshot['amount'],
+                $periodStart,
+                $periodEnd,
+                $row['member_type'] === 'member' ? (int) $row['member_id'] : null,
+                $row['member_type'] === 'external' ? (int) $row['member_id'] : null,
+            );
+            if ($deduction['paused_days'] > 0) {
+                $snapshot['amount'] = number_format($deduction['amount'], 2, '.', '');
+                $snapshot['paused_days'] = $deduction['paused_days'];
+                $pauseNote = $deduction['note'];
+            }
+        }
         $duplicate = $this->duplicateExists($club, [
             ...$row,
             'billing_period_start' => $periodStart->toDateString(),
@@ -262,6 +278,10 @@ class ClubContributionInvoiceRunService
             && ! $duplicate
             && (float) $snapshot['amount'] > 0;
 
+        $baseDescription = $paymentFlow === 'direct_debit'
+            ? 'Beitragsrechnung mit vorgesehener SEPA-Lastschrift.'
+            : 'Beitragsrechnung mit Zahlungsaufforderung per Überweisung.';
+
         return [
             'member_type' => $row['member_type'],
             'club_id' => $club->id,
@@ -270,9 +290,7 @@ class ClubContributionInvoiceRunService
             'member_name' => $row['member_name'],
             'member_email' => $row['member_email'],
             'title' => $options['title'] ?? $this->titleFor($periodStart, $row['contribution_interval']),
-            'description' => $paymentFlow === 'direct_debit'
-                ? 'Beitragsrechnung mit vorgesehener SEPA-Lastschrift.'
-                : 'Beitragsrechnung mit Zahlungsaufforderung per Überweisung.',
+            'description' => $pauseNote ? "{$baseDescription} {$pauseNote}" : $baseDescription,
             'amount' => $snapshot['amount'],
             'full_amount' => $snapshot['full_amount'] ?? $snapshot['amount'],
             'billing_period_start' => $periodStart->toDateString(),

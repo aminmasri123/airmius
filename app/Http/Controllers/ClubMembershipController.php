@@ -267,6 +267,7 @@ class ClubMembershipController extends Controller
                         'pivot' => $member->pivot,
                         'invoices_count' => $member->invoices_count,
                         'payments_count' => $member->payments_count,
+                        'pauses' => app(\App\Services\ClubMembershipPauseService::class)->pausesForMember($club, $member->id)->values(),
                         'has_guardian_assignments' => $guardianAssignmentChildren->contains($member->id),
                     ])->values(),
                     'membership_types' => $club->membershipTypes->map(fn (ClubMembershipType $type) => [
@@ -382,6 +383,7 @@ class ClubMembershipController extends Controller
                         'invitation_expires_at_timezone' => LocalDateTime::timezoneFor($user, $request),
                         'linked_at' => $externalMember->linked_at,
                         'linked_user' => $externalMember->linkedUser,
+                        'pauses' => app(\App\Services\ClubMembershipPauseService::class)->pausesForMember($club, null, $externalMember->id)->values(),
                         'duplicate_candidate' => ClubMemberDuplicates::candidate($club, $externalMember),
                     ])->values(),
                     'member_timeline_entries' => $club->memberTimelineEntries
@@ -618,6 +620,8 @@ class ClubMembershipController extends Controller
             ...\App\Support\SepaData::mandateRules(''),
             'joined_on' => ['nullable', 'date'],
             'membership_ends_on' => ['nullable', 'date', Rule::when($request->filled('joined_on'), 'after_or_equal:joined_on')],
+            'paused_from' => ['nullable', 'date'],
+            'paused_until' => ['nullable', 'date', Rule::when($request->filled('paused_from'), 'after_or_equal:paused_from')],
             'membership_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -688,6 +692,8 @@ class ClubMembershipController extends Controller
                 'sepa_mandate_active' => (bool) ($data['sepa_mandate_active'] ?? false),
                 'joined_on' => $data['joined_on'] ?? null,
                 'membership_ends_on' => $data['membership_ends_on'] ?? null,
+                'paused_from' => $data['membership_status'] === 'paused' ? ($data['paused_from'] ?? null) : null,
+                'paused_until' => $data['membership_status'] === 'paused' ? ($data['paused_until'] ?? null) : null,
                 'membership_end_notified_at' => null,
                 'membership_ended_at' => null,
                 'membership_notes' => $data['membership_notes'] ?? null,
@@ -703,6 +709,19 @@ class ClubMembershipController extends Controller
                 $allowed['membership_end_notified_at'] = $allowed['membership_ended_at'] = true;
             }
             $club->users()->updateExistingPivot($user->id, array_intersect_key($changes, $allowed));
+
+            if ($data['membership_status'] === 'paused' && filled($data['paused_from'] ?? null) && filled($data['paused_until'] ?? null)) {
+                app(\App\Services\ClubMembershipPauseService::class)->recordPause(
+                    $club,
+                    \Carbon\Carbon::parse($data['paused_from']),
+                    \Carbon\Carbon::parse($data['paused_until']),
+                    $user->id,
+                    null,
+                    null,
+                    $data['membership_notes'] ?? null,
+                    $request->user()?->id,
+                );
+            }
 
             if (in_array('owner', $roles, true)) {
                 $this->clubService->assignClubOwnerRole($user);

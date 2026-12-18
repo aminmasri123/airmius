@@ -158,6 +158,8 @@ final class ClubMembershipLifecycleService
             ]);
         }
 
+        app(ClubMembershipPauseService::class)->assertWithinAnnualLimit($club, $pauseFrom, $pauseUntil, $member->id);
+
         $membershipRequest = DB::transaction(function () use ($club, $member, $data): ClubMembershipRequest {
             $membershipRequest = ClubMembershipRequest::query()->updateOrCreate(
                 [
@@ -753,6 +755,17 @@ final class ClubMembershipLifecycleService
                 'pause_requested_at' => null,
                 'contribution_next_invoice_on' => $nextInvoiceOn,
             ]);
+
+            app(ClubMembershipPauseService::class)->recordPause(
+                $club,
+                $pauseStart,
+                $pauseEnd,
+                $membershipRequest->user_id,
+                null,
+                $membershipRequest->id,
+                $membershipRequest->message,
+                $actor->id ?? null,
+            );
 
             return;
         }

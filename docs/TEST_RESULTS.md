@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · Mitgliedschaftspausen: Kalenderjahres-Kontingent, Pausen-Historie & automatischer Rechnungsabzug
+
+- Geändert / neu: `database/migrations/2026_12_18_000001_create_club_membership_pauses_table.php`, `app/Models/ClubMembershipPause.php`, `app/Services/ClubMembershipPauseService.php`, `app/Services/ClubMembershipLifecycleService.php`, `app/Services/ClubContributionInvoiceRunService.php`, `app/Http/Controllers/ClubMembershipController.php`, `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`.
+- `php -l` für alle 6 geänderten/neuen PHP-Dateien: **bestanden**.
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 16.52s`).
+- Nicht ausgeführt / blockiert: `php artisan migrate` / PHPUnit-Feature-Tests (`mbstring` fehlt in der lokalen PHP-Installation; Migration wird auf dem Zielsystem per `php artisan migrate` ausgeführt), manuelle Browserprüfung. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 18.12.2026 · ClubMemberships: Dokumente-Tab UX-Optimierung & Beitragsregeln entfernen
 
 - Geändert: `routes/auth.php` (`DELETE /clubs/{club}/membership/contribution-rules/{contributionRule}`), `app/Http/Controllers/ClubMembershipController.php` (`destroyContributionRule` mit `FINANCE_EDIT`- und Vereins-Check), `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue` (Dokumente-Liste im Tab „Dokumente & Bestätigungen“ nach oben gezogen, „Kategorien verwalten“ einklappbar statt dauerhaft offen / Fehlklick behoben, direkter „Dokumente speichern“-Button, leerer Zustand mit CTA; „Entfernen“-Button mit Bestätigungsdialog an jeder Beitragsregel).
