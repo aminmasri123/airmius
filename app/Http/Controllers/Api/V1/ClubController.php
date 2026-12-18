@@ -946,6 +946,8 @@ class ClubController extends Controller
             'notes' => $notes ?: null,
         ], $request->user());
 
+        app(\App\Services\ClubInvoiceCreditService::class)->applyForMember($club, $member, $request->user());
+
         AppNotification::sendLocalized(
             $member,
             'prepayment.recorded',

@@ -217,6 +217,7 @@ export const useAirmiusShellNavigation = (notificationsAvailable = null) => {
                     isClub.value && can('club-cockpit.view') ? item('club-calendar', 'shell.items.club_calendar', 'las la-calendar-alt', `${route('auth.club-cockpit.index')}?panel=calendar`, ['/club-cockpit'], null, { panel: 'calendar' }) : null,
                     (isCoach.value || isClub.value || hasClubMembership.value) && can('team.index') ? item('teams', 'shell.items.teams', 'las la-users', route('auth.teams.index'), ['/teams', '/clubs']) : null,
                     isClub.value && can('club-memberships.view') ? item('members', 'shell.items.members', 'las la-id-card', route('auth.club-memberships.index'), ['/club-memberships']) : null,
+                    page.props.clubFinanceAvailable ? item('club-finance', 'Finanzen', 'las la-university', `${route('auth.club-memberships.index')}?tab=payments`, ['/club-memberships'], null, { tab: 'payments' }) : null,
                     item('family-calendar', 'shell.items.family_calendar', 'las la-calendar-alt', route('auth.family-calendar.index'), ['/family-calendar']),
                     page.props.workAutomationAvailable ? item('work-automation', 'shell.items.work_automation', 'las la-cogs', route('auth.work-automation.index'), ['/club-work-automation']) : null,
                     can('file.index') ? item('files', 'shell.items.files', 'las la-folder-open', route('auth.files.index'), ['/files']) : null,

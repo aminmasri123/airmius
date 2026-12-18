@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · Vorauszahlungen automatisch auf offene & künftige Monatsrechnungen anrechnen (Web & App)
+
+- Geändert: `app/Services/ClubInvoiceCreditService.php`, `app/Http/Controllers/Api/V1/ClubController.php`, `tests/Feature/ClubInvoiceLedgerRegressionTest.php`.
+- `php -l` für alle 3 geänderten PHP-Dateien: **bestanden** (keine Syntaxfehler).
+- `git diff --check app/Services/ClubInvoiceCreditService.php app/Http/Controllers/Api/V1/ClubController.php tests/Feature/ClubInvoiceLedgerRegressionTest.php`: **bestanden**.
+- Nicht ausgeführt / blockiert: `php artisan test tests/Feature/ClubInvoiceLedgerRegressionTest.php` (lokale Windows-PHP-CLI ohne `mbstring`, `Call to undefined function Illuminate\Support\mb_split()`). Regressionstest (`test_manual_prepayment_settles_open_and_future_monthly_invoices_for_member_only`) muss auf einer Umgebung mit `mbstring` ausgeführt werden. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 18.12.2026 · Admin-Step-Up: Rücksprung auf ursprüngliche Admin-Seite nach Passwortbestätigung
 
 - Geändert: `app/Http/Middleware/HardenAdminArea.php`, `tests/Feature/AdminAreaSecurityTest.php`.
@@ -108,9 +115,9 @@
 
 ## 17.12.2026 · Vereins-Umschalter, eindeutige Vereinsnamen, Namensansprüche & Löschen im Club-Cockpit
 
-- Geändert / neu: `database/migrations/2026_12_17_210000_add_unique_normalized_name_and_club_name_claims.php`, `app/Models/Club.php`, `app/Models/ClubNameClaim.php`, `app/Support/Validation/ClubProfileRules.php`, `app/Services/ClubService.php`, `app/Services/ClubNameClaimService.php`, `app/Http/Controllers/ClubController.php`, `app/Http/Controllers/ClubCockpitController.php`, `app/Http/Controllers/ClubMembershipController.php`, `app/Http/Controllers/Api/V1/ClubController.php`, `app/Http/Controllers/ClubVerificationController.php`, `app/Http/Controllers/ClubNameClaimController.php`, `app/Http/Controllers/Api/V1/ClubNameClaimController.php`, `routes/{auth,admin,api}.php`, `lang/{de,en,fr,ar}/organization.php`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/composables/useAirmiusShellNavigation.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/ExternalInvitation.vue`, `resources/js/Pages/Auth/Dashboard/Notifications/Index.vue`, `resources/js/Pages/Auth/Dashboard/Admin/ClubVerifications/Index.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `mobile/airmius_mobile/lib/screens/clubs_screen.dart`, `tests/Feature/ClubNameUniquenessAndClaimTest.php`, `tests/Feature/ClubMemberInvitationFlowTest.php`, `public/build/*`.
-- `php -l` auf alle 22 neuen/geänderten PHP-Dateien: **bestanden** (keine Syntaxfehler).
-- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 21.51s`).
+- Geändert / neu: `database/migrations/2026_12_17_210000_add_unique_normalized_name_and_club_name_claims.php`, `app/Models/Club.php`, `app/Models/ClubNameClaim.php`, `app/Support/Validation/ClubProfileRules.php`, `app/Services/ClubService.php`, `app/Services/ClubNameClaimService.php`, `app/Http/Controllers/ClubController.php`, `app/Http/Controllers/ClubCockpitController.php`, `app/Http/Controllers/ClubMembershipController.php`, `app/Http/Controllers/Api/V1/ClubController.php`, `app/Http/Controllers/ClubVerificationController.php`, `app/Http/Controllers/ClubNameClaimController.php`, `app/Http/Controllers/Api/V1/ClubNameClaimController.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `routes/{auth,admin,api}.php`, `lang/{de,en,fr,ar}/organization.php`, `resources/js/composables/useTeamsWorkspace.js`, `resources/js/composables/useAirmiusShellNavigation.js`, `resources/js/Pages/Auth/Dashboard/Teams/Index.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/Profile.vue`, `resources/js/Pages/Auth/Dashboard/Clubs/ExternalInvitation.vue`, `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`, `resources/js/Pages/Auth/Dashboard/Notifications/Index.vue`, `resources/js/Pages/Auth/Dashboard/Admin/ClubVerifications/Index.vue`, `resources/js/Pages/Auth/Dashboard/ClubCockpit/Index.vue`, `mobile/airmius_mobile/lib/screens/clubs_screen.dart`, `tests/Feature/ClubNameUniquenessAndClaimTest.php`, `tests/Feature/ClubMemberInvitationFlowTest.php`, `public/build/*`.
+- `php -l` auf alle 23 neuen/geänderten PHP-Dateien: **bestanden** (keine Syntaxfehler).
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 30.12s`).
 - `php scripts/deploy/verify-build.php public/build/manifest.json`: **bestanden** (`Vite manifest and all referenced assets verified.`).
 - `node --test tests/Deployment/buildManifest.test.mjs`: **4/4 bestanden**.
 - Nicht ausgeführt / blockiert:

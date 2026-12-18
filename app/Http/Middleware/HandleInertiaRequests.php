@@ -136,6 +136,7 @@ class HandleInertiaRequests extends Middleware
 
             'workspaceContext' => $workspaceContext,
             'workAutomationAvailable' => fn () => $user && \App\Support\WorkAutomationAccess::clubs($user)->isNotEmpty(),
+            'clubFinanceAvailable' => fn () => $user && \App\Support\ClubPermissions::allowsAnyClub($user, [\App\Support\ClubPermissions::FINANCE_VIEW]),
 
             'privacyConsent' => [
                 'ads_personalization_consent' => (bool) $user?->ads_personalization_consent,

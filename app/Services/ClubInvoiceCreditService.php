@@ -30,6 +30,32 @@ final class ClubInvoiceCreditService
         });
     }
 
+    public function applyForMember(Club $club, User $member, ?User $actor = null): void
+    {
+        if (! Schema::hasTable('club_payment_allocations')) {
+            return;
+        }
+
+        DB::transaction(function () use ($club, $member, $actor) {
+            self::lockClub((int) $club->id);
+            $invoices = Invoice::query()
+                ->where('club_id', $club->id)
+                ->whereNull('club_external_member_id')
+                ->whereNotIn('status', ['paid', 'cancelled', 'waived'])
+                ->where(fn ($q) => $q
+                    ->where('membership_user_id', $member->id)
+                    ->orWhere(fn ($legacy) => $legacy->whereNull('membership_user_id')->where('user_id', $member->id)))
+                ->orderBy('due_date')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($invoices as $invoice) {
+                $this->allocate($invoice, $actor);
+            }
+        });
+    }
+
     private function allocate(Invoice $invoice, ?User $actor): void
     {
         if (in_array($invoice->status, ['paid', 'cancelled', 'waived'], true)) {
@@ -50,6 +76,9 @@ final class ClubInvoiceCreditService
                 if ($legacy) {
                     $beneficiary = self::beneficiary($legacy);
                 }
+            }
+            if (! $beneficiary) {
+                $beneficiary = self::paymentBeneficiary($payment);
             }
             if ($beneficiary !== self::beneficiary($invoice)) {
                 continue;
@@ -78,6 +107,15 @@ final class ClubInvoiceCreditService
     {
         return $invoice->club_external_member_id ? 'external:'.$invoice->club_external_member_id
             : 'member:'.($invoice->membership_user_id ?: $invoice->user_id);
+    }
+
+    public static function paymentBeneficiary(Payment $payment): ?string
+    {
+        if ($payment->club_external_member_id) {
+            return 'external:'.$payment->club_external_member_id;
+        }
+
+        return $payment->user_id ? 'member:'.$payment->user_id : null;
     }
 
     public static function lockClub(int $clubId): void

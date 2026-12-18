@@ -802,10 +802,31 @@ onMounted(() => {
     void invoiceSavedViews.load()
 })
 
-const needsFinance = key => ['payments', 'invoices', 'exports', 'schedule'].includes(key)
-watch([selectedClub, activeTab], ([club, tab]) => {
-    if (club?.can_view_finance === false && needsFinance(tab)) activeTab.value = 'members'
-}, { immediate: true })
+const tabAllowed = (club, key) => {
+    if (!club) return true
+    if (['members', 'prospects'].includes(key)) return club.can_view_members !== false
+    if (key === 'requests') return club.can_view_requests !== false
+    if (key === 'rules') return club.can_view_rules !== false
+    if (['payments', 'invoices', 'exports', 'schedule'].includes(key)) return club.can_view_finance !== false
+    if (key === 'surveys') return club.can_view_surveys !== false
+    if (key === 'audit') return club.can_view_audit !== false
+    return true
+}
+
+const syncTabToUrl = (tab) => {
+    if (typeof window === 'undefined' || !tab) return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('tab') === tab) return
+    url.searchParams.set('tab', tab)
+    if (tab !== 'payments') url.searchParams.delete('finance_view')
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+}
+
+const selectTab = (tab) => {
+    if (!tabAllowed(selectedClub.value, tab)) return
+    activeTab.value = tab
+    syncTabToUrl(tab)
+}
 
 const tabs = computed(() => [
     { key: 'members', label: tx('auto.Mitglieder', 'Mitglieder'), count: members.value.length + externalMembers.value.length, icon: 'las la-users' },
@@ -818,7 +839,24 @@ const tabs = computed(() => [
     { key: 'surveys', label: tx('auto.Umfragen', 'Umfragen'), count: surveys.value.length, icon: 'las la-poll' },
     { key: 'audit', label: tx('club_memberships.workspace.audit_log', 'Audit'), count: auditLogs.value.length, icon: 'las la-history' },
     { key: 'exports', label: 'SEPA & DATEV', count: sepaReadyMembersCount.value, icon: 'las la-file-export' },
-].filter(tab => selectedClub.value?.can_view_finance !== false || !needsFinance(tab.key)))
+].filter(tab => tabAllowed(selectedClub.value, tab.key)))
+
+watch([selectedClub, activeTab, tabs], ([club, tab, allowedTabs]) => {
+    if (!allowedTabs.length) return
+    if (!tabAllowed(club, tab) || !allowedTabs.some(item => item.key === tab)) {
+        const fallback = allowedTabs[0].key
+        activeTab.value = fallback
+        syncTabToUrl(fallback)
+    }
+}, { immediate: true })
+
+watch(() => page.url, (url) => {
+    const params = new URLSearchParams(String(url || '').split('?')[1] || '')
+    const nextTab = params.get('tab')
+    if (nextTab && tabs.value.some(item => item.key === nextTab) && activeTab.value !== nextTab) {
+        activeTab.value = nextTab
+    }
+})
 
 const surveyErrorMessage = (error, fallback) => {
     const validationErrors = error.response?.data?.errors
@@ -3142,7 +3180,7 @@ const removeExternalMember = async (member) => {
                         :class="activeTab === tab.key
                             ? 'border-buttonPrimary bg-buttonPrimary text-buttonTextPrimary'
                             : 'border-border bg-card text-secondary hover:bg-inputBg hover:text-primary'"
-                        @click="activeTab = tab.key"
+                        @click="selectTab(tab.key)"
                     >
                         <i :class="tab.icon"></i>
                         <span>{{ tab.label }}</span>

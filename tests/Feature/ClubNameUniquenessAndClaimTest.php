@@ -359,6 +359,46 @@ class ClubNameUniquenessAndClaimTest extends TestCase
         ]);
     }
 
+    public function test_club_memberships_exposes_tab_permissions_and_minimizes_data_for_partial_roles(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('club_owner');
+        $financeOnly = User::factory()->create();
+        $financeOnly->assignRole('financial_controller');
+
+        $club = Club::factory()->create([
+            'owner_id' => $owner->id,
+            'name' => 'Rechte-Test Verein',
+        ]);
+        $club->users()->attach($financeOnly->id, [
+            'role' => 'financial_controller',
+            'roles' => ['financial_controller'],
+            'membership_status' => 'active',
+        ]);
+
+        // Owner sees all tabs including audit and finance sidebar flag
+        $this->actingAs($owner)
+            ->get(route('auth.club-memberships.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('clubFinanceAvailable', true)
+                ->where('clubs.0.can_view_members', true)
+                ->where('clubs.0.can_view_finance', true)
+                ->where('clubs.0.can_view_audit', true)
+            );
+
+        // Finance-only staff sees finance tabs, has clubFinanceAvailable=true, but no audit logs
+        $this->actingAs($financeOnly)
+            ->get(route('auth.club-memberships.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('clubFinanceAvailable', true)
+                ->where('clubs.0.can_view_finance', true)
+                ->where('clubs.0.can_view_audit', false)
+                ->where('clubs.0.audit_logs', [])
+            );
+    }
+
     /**
      * @param  array<int, string>  $permissions
      */

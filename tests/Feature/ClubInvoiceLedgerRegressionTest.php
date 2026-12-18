@@ -416,4 +416,49 @@ class ClubInvoiceLedgerRegressionTest extends TestCase
         $this->assertSame(2000, $next->fresh()->outstandingCents());
         $this->assertDatabaseCount('payments', 1);
     }
+
+    public function test_manual_prepayment_settles_open_and_future_monthly_invoices_for_member_only(): void
+    {
+        $this->invoice->update(['amount' => 30, 'due_date' => '2026-01-10']);
+
+        $otherMember = User::factory()->create();
+        $this->club->users()->attach($otherMember, ['role' => 'member', 'roles' => ['member'], 'membership_status' => 'active']);
+        $otherInvoice = $this->newInvoice([
+            'user_id' => $otherMember->id,
+            'membership_user_id' => $otherMember->id,
+            'amount' => 30,
+            'due_date' => '2026-01-10',
+        ]);
+
+        // Member pays 3 monthly fees (90 EUR) in advance via the shared Web/App API endpoint.
+        $this->postJson("/api/v1/clubs/{$this->club->id}/prepayments", [
+            'user_id' => $this->member->id,
+            'amount' => '90.00',
+            'method' => 'bank_transfer',
+            'coverage_note' => 'Januar bis März 2026',
+        ])->assertOk();
+
+        // Month 1 (already open) is immediately settled; other member's invoice stays open.
+        $this->assertSame('paid', $this->invoice->fresh()->status);
+        $this->assertSame(0, $this->invoice->fresh()->outstandingCents());
+        $this->assertSame('open', $otherInvoice->fresh()->status);
+        $this->assertSame(3000, $otherInvoice->fresh()->outstandingCents());
+
+        // Month 2 and Month 3 are automatically settled when created.
+        $month2 = $this->newInvoice(['amount' => 30, 'due_date' => '2026-02-10']);
+        $this->applyCredit($month2);
+        $this->assertSame('paid', $month2->fresh()->status);
+        $this->assertSame(0, $month2->fresh()->outstandingCents());
+
+        $month3 = $this->newInvoice(['amount' => 30, 'due_date' => '2026-03-10']);
+        $this->applyCredit($month3);
+        $this->assertSame('paid', $month3->fresh()->status);
+        $this->assertSame(0, $month3->fresh()->outstandingCents());
+
+        // Month 4 exceeds the 90 EUR prepayment and remains open.
+        $month4 = $this->newInvoice(['amount' => 30, 'due_date' => '2026-04-10']);
+        $this->applyCredit($month4);
+        $this->assertSame('open', $month4->fresh()->status);
+        $this->assertSame(3000, $month4->fresh()->outstandingCents());
+    }
 }

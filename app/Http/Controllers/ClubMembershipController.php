@@ -178,23 +178,40 @@ class ClubMembershipController extends Controller
             ->get()
             ->filter(fn (Club $club) => $hasFullClubAccess || $this->canOpenMembershipWorkspace($club, $user))
             ->map(function (Club $club) use ($user, $request) {
-                $pendingRequests = $club->teams
-                    ->flatMap(fn (Team $team) => $team->joinRequests->map(fn (TeamJoinRequest $joinRequest) => [
-                        'id' => $joinRequest->id,
-                        'team' => [
-                            'id' => $team->id,
-                            'name' => $team->name,
-                        ],
-                        'user' => $joinRequest->user,
-                        'created_at' => $joinRequest->created_at,
-                    ]))
-                    ->values();
+                $canViewMembers = ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_VIEW)
+                    || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
+                    || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_ROLES);
+                $canViewRequests = ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
+                    || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_APPROVE);
+                $canViewFinance = ClubPermissions::allows($club, $user, ClubPermissions::FINANCE_VIEW);
+                $canViewRules = $canViewMembers || $canViewFinance;
+                $canViewSurveys = ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_EDIT)
+                    || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_CLOSE)
+                    || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_DELETE)
+                    || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE);
+                $canViewAudit = ClubPermissions::editableBy($club, $user);
 
-                if (! ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
-                    && ! ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_APPROVE)) {
+                $pendingRequests = $canViewRequests
+                    ? $club->teams
+                        ->flatMap(fn (Team $team) => $team->joinRequests->map(fn (TeamJoinRequest $joinRequest) => [
+                            'id' => $joinRequest->id,
+                            'team' => [
+                                'id' => $team->id,
+                                'name' => $team->name,
+                            ],
+                            'user' => $joinRequest->user,
+                            'created_at' => $joinRequest->created_at,
+                        ]))
+                        ->values()
+                    : collect();
+
+                if (! $canViewRequests) {
                     $club->setRelation('membershipRequests', collect());
                 }
-                $canViewFinance = ClubPermissions::allows($club, $user, ClubPermissions::FINANCE_VIEW);
+                if (! $canViewMembers) {
+                    $club->setRelation('users', collect());
+                    $club->setRelation('externalMembers', collect());
+                }
                 if (! $canViewFinance) {
                     foreach (['invoices', 'payments', 'financeEntries', 'bankTransactions'] as $relation) {
                         $club->setRelation($relation, collect());
@@ -214,6 +231,11 @@ class ClubMembershipController extends Controller
                     'id' => $club->id,
                     'owner_id' => $club->owner_id,
                     'name' => $club->name,
+                    'can_view_members' => $canViewMembers,
+                    'can_view_requests' => $canViewRequests,
+                    'can_view_rules' => $canViewRules,
+                    'can_view_surveys' => $canViewSurveys,
+                    'can_view_audit' => $canViewAudit,
                     'can_view_finance' => $canViewFinance,
                     'can_manage_finance' => ClubPermissions::allows($club, $user, ClubPermissions::FINANCE_MANAGE),
                     'can_manage_access' => ClubPermissions::editableBy($club, $user),
@@ -417,7 +439,9 @@ class ClubMembershipController extends Controller
                     ])->values(),
                     'donor_options' => $canViewFinance
                         ? app(ClubDonationDonorService::class)->options($club) : [],
-                    'audit_logs' => ClubAuditLog::forClub($club, includeFinance: $canViewFinance),
+                    'audit_logs' => $canViewAudit
+                        ? ClubAuditLog::forClub($club, includeFinance: $canViewFinance)
+                        : [],
                     'finance_entries' => $club->financeEntries->map(fn (ClubFinanceEntry $entry) => [
                         'receipt_file' => $entry->receiptFile?->club_id === $club->id
                             ? [
@@ -484,9 +508,14 @@ class ClubMembershipController extends Controller
 
     private function canOpenMembershipWorkspace(Club $club, User $user): bool
     {
-        return ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
+        return ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_VIEW)
+            || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
+            || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_APPROVE)
             || ClubPermissions::allows($club, $user, ClubPermissions::FINANCE_VIEW)
-            || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_ROLES);
+            || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_ROLES)
+            || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_EDIT)
+            || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_CLOSE)
+            || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_DELETE);
     }
 
     private function validatedFinanceEntryData(Request $request, Club $club): array
