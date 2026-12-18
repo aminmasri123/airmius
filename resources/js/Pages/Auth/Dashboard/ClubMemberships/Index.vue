@@ -73,7 +73,10 @@ const { changeClub, switching, chooseClub } = useClubSwitch()
 const requestedTab = initialQuery.get('tab')
 const requestedFinanceView = initialQuery.get('finance_view') || ''
 const selectedClubId = ref(resolveWorkspaceClubId(props.clubs, initialQuery, page.props.workspaceContext))
-const activeTab = ref(['members', 'prospects', 'requests', 'rules', 'schedule', 'invoices', 'payments', 'cashbook', 'bank', 'surveys', 'audit', 'exports'].includes(requestedTab) ? requestedTab : 'members')
+const resolvedInitialTab = requestedTab === 'payments' && requestedFinanceView
+    ? 'budgets'
+    : requestedTab
+const activeTab = ref(['members', 'prospects', 'requests', 'rules', 'schedule', 'invoices', 'payments', 'cashbook', 'bank', 'budgets', 'surveys', 'audit', 'exports'].includes(resolvedInitialTab) ? resolvedInitialTab : 'members')
 const rulesWizardStep = ref(0)
 const membershipTypeMode = ref('choose')
 const memberSearch = ref('')
@@ -870,7 +873,7 @@ const tabAllowed = (club, key) => {
     if (['members', 'prospects'].includes(key)) return club.can_view_members !== false
     if (key === 'requests') return club.can_view_requests !== false
     if (key === 'rules') return club.can_view_rules !== false
-    if (['payments', 'cashbook', 'bank', 'invoices', 'exports', 'schedule'].includes(key)) return club.can_view_finance !== false
+    if (['payments', 'cashbook', 'bank', 'invoices', 'budgets', 'exports', 'schedule'].includes(key)) return club.can_view_finance !== false
     if (key === 'surveys') return club.can_view_surveys !== false
     if (key === 'audit') return club.can_view_audit !== false
     return true
@@ -881,7 +884,7 @@ const syncTabToUrl = (tab) => {
     const url = new URL(window.location.href)
     if (url.searchParams.get('tab') === tab) return
     url.searchParams.set('tab', tab)
-    if (tab !== 'payments') url.searchParams.delete('finance_view')
+    if (tab !== 'budgets') url.searchParams.delete('finance_view')
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
 }
 
@@ -901,13 +904,14 @@ const tabs = computed(() => [
     { key: 'bank', label: tx('club_memberships.workspace.bank_reconciliation', 'Bankabgleich'), count: bankTransactions.value.length, icon: 'las la-exchange-alt' },
     { key: 'invoices', label: tx('auto.Rechnungen', 'Rechnungen'), count: openInvoices.value.length, icon: 'las la-file-invoice' },
     { key: 'schedule', label: tx('club_memberships.workspace.payment_schedule', 'Fälligkeiten'), count: paymentSchedule.value.length, icon: 'las la-calendar-check' },
+    { key: 'budgets', label: tx('club_memberships.workspace.budgets_and_accounts', 'Budgets & Kassen'), count: financeOptions.value.budgets?.length || null, icon: 'las la-wallet' },
     { key: 'surveys', label: tx('auto.Umfragen', 'Umfragen'), count: surveys.value.length, icon: 'las la-poll' },
     { key: 'audit', label: tx('club_memberships.workspace.audit_log', 'Audit'), count: auditLogs.value.length, icon: 'las la-history' },
     { key: 'exports', label: 'SEPA & DATEV', count: sepaReadyMembersCount.value, icon: 'las la-file-export' },
 ].filter(tab => tabAllowed(selectedClub.value, tab.key)))
 
-const ALL_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'payments', 'cashbook', 'bank', 'invoices', 'schedule', 'surveys', 'audit', 'exports']
-const FINANCE_TAB_KEYS = ['payments', 'cashbook', 'bank', 'invoices', 'schedule', 'exports']
+const ALL_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'payments', 'cashbook', 'bank', 'invoices', 'schedule', 'budgets', 'surveys', 'audit', 'exports']
+const FINANCE_TAB_KEYS = ['payments', 'cashbook', 'bank', 'invoices', 'schedule', 'budgets', 'exports']
 const MEMBER_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'surveys', 'audit']
 const allowedTabKeys = computed(() => ALL_TAB_KEYS.filter(key => tabAllowed(selectedClub.value, key)))
 const isFinanceWorkspace = computed(() => FINANCE_TAB_KEYS.includes(activeTab.value))
@@ -5255,7 +5259,7 @@ const removeExternalMember = async (member) => {
                     </div>
                 </dl>
             </section>
-            <ClubFinanceWorkspace v-if="isFinanceWorkspace && selectedClub" v-show="activeTab === 'payments'" ref="financeWorkspace" :club-id="selectedClub.id" :initial-view="requestedFinanceView" :invoices="invoices" :payments="payments" @options="financeOptions = $event" @changed="router.reload({ only: ['clubs'] })" />
+            <ClubFinanceWorkspace v-if="isFinanceWorkspace && selectedClub" v-show="activeTab === 'budgets'" ref="financeWorkspace" :club-id="selectedClub.id" :initial-view="requestedFinanceView" :invoices="invoices" :payments="payments" @options="financeOptions = $event" @changed="router.reload({ only: ['clubs'] })" />
 
             <section v-if="activeTab === 'payments'" class="surface-card p-5">
                 <div>
@@ -5324,6 +5328,21 @@ const removeExternalMember = async (member) => {
                     </div>
                 </div>
                 <p v-if="receiptFeedback" class="mt-2 text-sm text-primary" role="status">{{ receiptFeedback }}</p>
+
+                <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-border bg-inputBg/60 px-4 py-2.5 text-sm">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.cash_balance', 'Barbestand') }}:</span>
+                        <span class="font-bold tabular-nums text-primary">{{ formatMoney(cashBalance) }}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.bank_balance', 'Bankbestand') }}:</span>
+                        <span class="font-bold tabular-nums text-primary">{{ formatMoney(bankBalance) }}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Gesamt', 'Gesamt') }}:</span>
+                        <span class="font-bold tabular-nums text-primary">{{ formatMoney(totalBalance) }}</span>
+                    </div>
+                </div>
 
                 <div class="mt-4 overflow-x-auto">
                     <table v-if="financeEntries.length" class="min-w-full text-left text-sm">
@@ -5415,7 +5434,13 @@ const removeExternalMember = async (member) => {
                 </div>
 
                 <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex flex-wrap items-center gap-3">
                         <p class="text-sm text-secondary">{{ tx('club_memberships.workspace.visible_transactions', '{visible} von {total} Umsätzen sichtbar.', { visible: filteredBankTransactions.length, total: bankTransactions.length }) }}</p>
+                        <span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-inputBg/60 px-3 py-1 text-xs font-semibold text-secondary">
+                            <span>{{ tx('club_memberships.workspace.bank_balance', 'Bankbestand') }}:</span>
+                            <span class="font-bold tabular-nums text-primary">{{ formatMoney(bankBalance) }}</span>
+                        </span>
+                    </div>
                     <select v-model="transactionStatusFilter" :aria-label="tx('club_memberships.workspace.transaction_status_filter', 'Bankumsatzstatus filtern')" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
                         <option value="all">{{ tx('auto.Alle Status', 'Alle Status') }}</option>
                         <option value="matched">{{ tx('club_memberships.workspace.matched', 'Verbucht') }}</option>
