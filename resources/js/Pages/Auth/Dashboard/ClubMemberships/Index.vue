@@ -4720,9 +4720,9 @@ const removeExternalMember = async (member) => {
                         <label class="text-xs font-semibold text-primary">
                             {{ tx('club_memberships.workspace.dunning_level', 'Mahnstufe') }}
                             <select v-model.number="dunningRuleForm.level" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary">
-                                <option :value="1">Stufe 1 (Zahlungserinnerung)</option>
-                                <option :value="2">Stufe 2 (1. Mahnung)</option>
-                                <option :value="3">Stufe 3 (Letzte Mahnung)</option>
+                                <option :value="1">{{ tAuto('Stufe 1 (Zahlungserinnerung)') }}</option>
+                                <option :value="2">{{ tAuto('Stufe 2 (1. Mahnung)') }}</option>
+                                <option :value="3">{{ tAuto('Stufe 3 (Letzte Mahnung)') }}</option>
                             </select>
                         </label>
                         <label class="text-xs font-semibold text-primary">
@@ -4758,7 +4758,7 @@ const removeExternalMember = async (member) => {
                             <div>
                                 <p class="text-sm font-semibold text-primary">
                                     {{ rule.name }}
-                                    <span class="ms-2 rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold text-secondary">Stufe {{ rule.level }}</span>
+                                    <span class="ms-2 rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold text-secondary">{{ tAuto('Stufe') }} {{ rule.level }}</span>
                                     <span class="ms-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="rule.is_active ? 'bg-air-green/15 text-readable-emerald' : 'bg-muted text-secondary'">{{ rule.is_active ? 'aktiv' : 'inaktiv' }}</span>
                                 </p>
                                 <p class="mt-0.5 text-xs text-secondary">

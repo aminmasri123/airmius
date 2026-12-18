@@ -1697,6 +1697,9 @@ POST;;clubs/{club}/membership/bank-transactions/import;auth.club-memberships.ban
 POST;;clubs/{club}/membership/contribution-rules;auth.club-memberships.contribution-rules.store;App\Http\Controllers\ClubMembershipController@storeContributionRule;T19-02,T19-03,T19-04
 PUT;;clubs/{club}/membership/contribution-rules/{contributionRule};auth.club-memberships.contribution-rules.update;App\Http\Controllers\ClubMembershipController@updateContributionRule;T19-02,T19-03,T19-04
 DELETE;;clubs/{club}/membership/contribution-rules/{contributionRule};auth.club-memberships.contribution-rules.destroy;App\Http\Controllers\ClubMembershipController@destroyContributionRule;T19-02,T19-03,T19-04
+POST;;clubs/{club}/membership/dunning-rules;auth.club-memberships.dunning-rules.store;App\Http\Controllers\ClubMembershipController@storeDunningRule;T19-07
+PUT;;clubs/{club}/membership/dunning-rules/{dunningRule};auth.club-memberships.dunning-rules.update;App\Http\Controllers\ClubMembershipController@updateDunningRule;T19-07
+DELETE;;clubs/{club}/membership/dunning-rules/{dunningRule};auth.club-memberships.dunning-rules.destroy;App\Http\Controllers\ClubMembershipController@destroyDunningRule;T19-07
 GET;;clubs/{club}/membership/datev-export;auth.club-memberships.datev-export;App\Http\Controllers\ClubMembershipController@exportDatev;T21-16
 HEAD;;clubs/{club}/membership/datev-export;auth.club-memberships.datev-export;App\Http\Controllers\ClubMembershipController@exportDatev;T21-16
 PUT;;clubs/{club}/membership/datev-settings;auth.club-memberships.datev-settings.update;App\Http\Controllers\ClubMembershipController@updateDatevSettings;T21-16
