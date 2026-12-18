@@ -181,6 +181,20 @@ const closeStructureModal = () => {
     structureEditingId.value = null
 }
 
+const selectedTrainingGroupDepartment = computed(() => {
+    if (structureModalType.value !== 'training-groups' || !structureForm.value.club_department_id) return null
+    return (organization.value.departments || []).find(
+        (dept) => Number(dept.id) === Number(structureForm.value.club_department_id)
+    ) || null
+})
+
+const onTrainingGroupDepartmentChange = () => {
+    const dept = selectedTrainingGroupDepartment.value
+    if (dept?.sport_type) {
+        structureForm.value.sport_type = dept.sport_type
+    }
+}
+
 const structureModalTitle = computed(() => {
     const isEdit = Boolean(structureEditingId.value)
     if (structureModalType.value === 'departments') return isEdit ? 'Abteilung bearbeiten' : 'Abteilung anlegen'
@@ -695,6 +709,9 @@ onMounted(() => {
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Sportart') }}</label>
                             <SportSelect v-model="structureForm.sport_type" :sports="sports" :aria-label="tAuto('Sportart')" />
+                            <p v-if="selectedTrainingGroupDepartment?.sport_type" class="mt-1 text-xs text-secondary">
+                                {{ tAuto('Wird automatisch von der Abteilung übernommen, kann aber bei Bedarf angepasst werden.') }}
+                            </p>
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Beschreibung') }}</label>
@@ -737,7 +754,7 @@ onMounted(() => {
                         <div class="grid gap-3 sm:grid-cols-2">
                             <div>
                                 <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Abteilung') }}</label>
-                                <select v-model="structureForm.club_department_id" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                                <select v-model="structureForm.club_department_id" class="w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" @change="onTrainingGroupDepartmentChange">
                                     <option :value="null">{{ tAuto('Nicht zugeordnet') }}</option>
                                     <option v-for="dept in organization.departments" :key="dept.id" :value="dept.id">{{ dept.name }}</option>
                                 </select>
@@ -753,6 +770,9 @@ onMounted(() => {
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Sportart') }}</label>
                             <SportSelect v-model="structureForm.sport_type" :sports="sports" :aria-label="tAuto('Sportart')" />
+                            <p v-if="selectedTrainingGroupDepartment?.sport_type" class="mt-1 text-xs text-secondary">
+                                {{ tAuto('Wird automatisch von der Abteilung übernommen, kann aber bei Bedarf angepasst werden.') }}
+                            </p>
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-secondary">{{ tAuto('Beschreibung') }}</label>

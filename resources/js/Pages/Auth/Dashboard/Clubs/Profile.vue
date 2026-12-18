@@ -179,6 +179,14 @@ const editOrganizationItem = (type, item) => {
     if (type === 'locations') locationForm.value = { ...item }
     if (type === 'training-groups') trainingGroupForm.value = { ...item }
 }
+const onTrainingGroupDepartmentChange = () => {
+    const dept = (organization.value.departments || []).find(
+        (item) => Number(item.id) === Number(trainingGroupForm.value.club_department_id)
+    )
+    if (dept?.sport_type) {
+        trainingGroupForm.value.sport_type = dept.sport_type
+    }
+}
 const saveOrganizationItem = async (type, form) => {
     organizationSaving.value = true
     organizationError.value = ''
@@ -1606,7 +1614,7 @@ const formatMoney = (value) => new Intl.NumberFormat(localeCode.value, {
                         </div>
                         <form v-if="canCreateOrganizationItem('training-groups') || trainingGroupForm.id" class="mt-4 grid gap-2 rounded-lg border border-border p-3" @submit.prevent="saveOrganizationItem('training-groups', trainingGroupForm)">
                             <input v-model="trainingGroupForm.name" required maxlength="160" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ot('name')" :aria-label="`${ot('trainingGroup')}: ${ot('name')}`">
-                            <div class="grid grid-cols-2 gap-2"><select v-model="trainingGroupForm.club_department_id" :aria-label="ot('department')" class="rounded-lg border border-border bg-inputBg px-2 py-2 text-sm text-primary"><option v-if="organization.can_create_departments" :value="null">{{ ot('department') }}: {{ ot('unassigned') }}</option><option v-for="item in editableOrganizationDepartments" :key="item.id" :value="item.id">{{ item.name }}</option></select><select v-model="trainingGroupForm.club_location_id" :aria-label="ot('location')" class="rounded-lg border border-border bg-inputBg px-2 py-2 text-sm text-primary"><option :value="null">{{ ot('location') }}: {{ ot('unassigned') }}</option><option v-for="item in organization.locations" :key="item.id" :value="item.id">{{ item.name }}</option></select></div>
+                            <div class="grid grid-cols-2 gap-2"><select v-model="trainingGroupForm.club_department_id" :aria-label="ot('department')" class="rounded-lg border border-border bg-inputBg px-2 py-2 text-sm text-primary" @change="onTrainingGroupDepartmentChange"><option v-if="organization.can_create_departments" :value="null">{{ ot('department') }}: {{ ot('unassigned') }}</option><option v-for="item in editableOrganizationDepartments" :key="item.id" :value="item.id">{{ item.name }}</option></select><select v-model="trainingGroupForm.club_location_id" :aria-label="ot('location')" class="rounded-lg border border-border bg-inputBg px-2 py-2 text-sm text-primary"><option :value="null">{{ ot('location') }}: {{ ot('unassigned') }}</option><option v-for="item in organization.locations" :key="item.id" :value="item.id">{{ item.name }}</option></select></div>
                             <SportSelect v-model="trainingGroupForm.sport_type" :sports="sports" :placeholder="ot('sport')" :aria-label="ot('sport')" /><textarea v-model="trainingGroupForm.description" maxlength="2000" rows="2" class="rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary" :placeholder="ot('description')" :aria-label="ot('description')"></textarea>
                             <label class="flex items-center gap-2 text-xs text-secondary"><input v-model="trainingGroupForm.is_public" type="checkbox" class="rounded border-border bg-inputBg">{{ ot('public') }}</label>
                             <div class="flex gap-2"><button class="rounded-lg bg-buttonPrimary px-3 py-2 text-xs font-semibold text-buttonTextPrimary" :disabled="organizationSaving">{{ trainingGroupForm.id ? ot('save') : ot('add') }}</button><button v-if="trainingGroupForm.id" type="button" class="px-3 py-2 text-xs font-semibold text-secondary" @click="resetOrganizationForm('training-groups')">{{ ot('cancel') }}</button></div>

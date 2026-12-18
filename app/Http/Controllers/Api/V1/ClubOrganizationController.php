@@ -285,7 +285,18 @@ class ClubOrganizationController extends Controller
             ...$this->planningRules(),
         ]);
 
-        return $this->trim($data, ['name', 'sport_type', 'description', 'performance_level']);
+        $data = $this->trim($data, ['name', 'sport_type', 'description', 'performance_level']);
+
+        if (($data['sport_type'] ?? null) === null && ! empty($data['club_department_id'])) {
+            $departmentSport = $club->departments()
+                ->whereKey($data['club_department_id'])
+                ->value('sport_type');
+            if (is_string($departmentSport) && trim($departmentSport) !== '') {
+                $data['sport_type'] = trim($departmentSport);
+            }
+        }
+
+        return $data;
     }
 
     private function trim(array $data, array $fields): array
