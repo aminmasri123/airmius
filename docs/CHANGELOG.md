@@ -1,5 +1,10 @@
 # Airmius – Changelog
 
+## 18.12.2026 · ClubMemberships: Mahnregeln (T19-07) & Fälligkeiten-Rechnungsbutton
+
+- **Mahnregeln (`club_dunning_rules`, `ClubDunningRule`, `ClubMembershipController`, `ClubMemberships/Index.vue`):** Im Tab **Rechnungen** auf `/club-memberships` gibt es jetzt den aufklappbaren Bereich **„Mahnregeln (N)“**. Vereinsverwalter mit `FINANCE_EDIT` können dort Mahnregeln mit Name, Mahnstufe (1–3), Frist nach Fälligkeit (Tage), Zahlungsfrist (Tage), optionaler Mahngebühr (€), Aktiv-Status und optionalem Mahntext anlegen, bearbeiten und entfernen.
+- **Tab „Fälligkeiten“:** Ein Klick auf **„Rechnung erstellen“** wechselt jetzt automatisch in den Tab *Mitglieder* und öffnet direkt das Rechnungsformular.
+
 ## 18.12.2026 · Mitgliedschaftspausen: Kalenderjahres-Limit (01.01.–31.12.), Pausen-Historie & automatischer Rechnungsabzug
 
 - **Pausen-Historie (`club_membership_pauses`, `ClubMembershipPause`, `ClubMembershipPauseService`):** Jede genehmigte oder vom Vereinsverwalter mit Zeitraum (`Pause von` / `Pause bis`) erfasste Pause wird dauerhaft als eigener Zeitraum gespeichert und an der Mitgliedsakte angezeigt.

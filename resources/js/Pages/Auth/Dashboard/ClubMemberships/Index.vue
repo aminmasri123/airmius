@@ -349,6 +349,69 @@ const pendingRequests = computed(() => selectedClub.value?.pending_requests || [
 const clubRequests = computed(() => selectedClub.value?.club_requests || [])
 const membershipTypes = computed(() => selectedClub.value?.membership_types || [])
 const contributionRules = computed(() => selectedClub.value?.contribution_rules || [])
+const dunningRules = computed(() => selectedClub.value?.dunning_rules || [])
+const showDunningRulesPanel = ref(false)
+const editingDunningRuleId = ref(null)
+const dunningRuleForm = useForm({
+    name: '',
+    level: 1,
+    days_overdue: 7,
+    grace_days: 7,
+    fee_amount: '0.00',
+    is_active: true,
+    message_template: '',
+})
+
+const resetDunningRuleForm = () => {
+    editingDunningRuleId.value = null
+    dunningRuleForm.reset()
+    dunningRuleForm.clearErrors()
+}
+
+const editDunningRule = (rule) => {
+    editingDunningRuleId.value = rule.id
+    showDunningRulesPanel.value = true
+    dunningRuleForm.name = rule.name || ''
+    dunningRuleForm.level = rule.level || 1
+    dunningRuleForm.days_overdue = rule.days_overdue ?? 7
+    dunningRuleForm.grace_days = rule.grace_days ?? 7
+    dunningRuleForm.fee_amount = rule.fee_amount != null ? Number(rule.fee_amount).toFixed(2) : '0.00'
+    dunningRuleForm.is_active = rule.is_active !== false
+    dunningRuleForm.message_template = rule.message_template || ''
+    dunningRuleForm.clearErrors()
+}
+
+const saveDunningRule = () => {
+    if (!selectedClub.value) return
+    const options = {
+        preserveScroll: true,
+        only: ['clubs', 'flash'],
+        onSuccess: () => resetDunningRuleForm(),
+    }
+    if (editingDunningRuleId.value) {
+        dunningRuleForm.put(route('auth.club-memberships.dunning-rules.update', [selectedClub.value.id, editingDunningRuleId.value]), options)
+    } else {
+        dunningRuleForm.post(route('auth.club-memberships.dunning-rules.store', selectedClub.value.id), options)
+    }
+}
+
+const removeDunningRule = async (rule) => {
+    if (!selectedClub.value || !rule?.id) return
+    const confirmed = await confirmDialog({
+        title: tx('club_memberships.workspace.remove_dunning_rule_title', 'Mahnregel entfernen'),
+        message: tx('club_memberships.workspace.remove_dunning_rule_confirm', 'Möchtest du die Mahnregel „{name}“ wirklich entfernen?', { name: rule.name }),
+        confirmLabel: tx('club_memberships.workspace.remove', 'Entfernen'),
+        danger: true,
+    })
+    if (!confirmed) return
+    router.delete(route('auth.club-memberships.dunning-rules.destroy', [selectedClub.value.id, rule.id]), {
+        preserveScroll: true,
+        only: ['clubs', 'flash'],
+        onSuccess: () => {
+            if (editingDunningRuleId.value === rule.id) resetDunningRuleForm()
+        },
+    })
+}
 const contributionPolicyDocuments = computed(() => selectedClub.value?.contribution_policy_documents || [])
 const applicationFieldDefinitions = computed(() => selectedClub.value?.membership_application_fields || [])
 const capabilities = computed(() => selectedClub.value?.capabilities || {})
@@ -4627,7 +4690,88 @@ const removeExternalMember = async (member) => {
             </section>
 
             <section v-if="activeTab === 'invoices'" class="surface-card p-5">
-                <h2 class="text-lg font-semibold text-primary">{{ tx('auto.Rechnungen', 'Rechnungen') }}</h2>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="text-lg font-semibold text-primary">{{ tx('auto.Rechnungen', 'Rechnungen') }}</h2>
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary hover:bg-inputBg"
+                        :aria-expanded="showDunningRulesPanel"
+                        @click="showDunningRulesPanel = !showDunningRulesPanel"
+                    >
+                        <i class="las la-bell text-sm" aria-hidden="true"></i>
+                        {{ tx('club_memberships.workspace.dunning_rules', 'Mahnregeln') }} ({{ dunningRules.length }})
+                        <i class="las text-sm text-secondary" :class="showDunningRulesPanel ? 'la-angle-up' : 'la-angle-down'" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <div v-if="showDunningRulesPanel" class="mt-4 rounded-xl border border-border bg-bg p-4">
+                    <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold text-primary">{{ tx('club_memberships.workspace.dunning_rules_title', 'Mahnregeln & Mahngebühren') }}</h3>
+                            <p class="text-xs text-secondary">{{ tx('club_memberships.workspace.dunning_rules_hint', 'Lege Fristen nach Fälligkeit, Zahlungsfristen und optionale Mahngebühren je Mahnstufe fest.') }}</p>
+                        </div>
+                    </div>
+
+                    <form class="mt-4 grid gap-3 md:grid-cols-3" @submit.prevent="saveDunningRule">
+                        <label class="text-xs font-semibold text-primary">
+                            {{ tx('club_memberships.workspace.name', 'Name') }}
+                            <input v-model.trim="dunningRuleForm.name" maxlength="120" required :placeholder="tx('club_memberships.workspace.dunning_name_placeholder', 'z. B. 1. Mahnung')" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary">
+                        </label>
+                        <label class="text-xs font-semibold text-primary">
+                            {{ tx('club_memberships.workspace.dunning_level', 'Mahnstufe') }}
+                            <select v-model.number="dunningRuleForm.level" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary">
+                                <option :value="1">Stufe 1 (Zahlungserinnerung)</option>
+                                <option :value="2">Stufe 2 (1. Mahnung)</option>
+                                <option :value="3">Stufe 3 (Letzte Mahnung)</option>
+                            </select>
+                        </label>
+                        <label class="text-xs font-semibold text-primary">
+                            {{ tx('club_memberships.workspace.dunning_days_overdue', 'Überfällig ab (Tage)') }}
+                            <input v-model.number="dunningRuleForm.days_overdue" type="number" min="1" max="365" required class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary">
+                        </label>
+                        <label class="text-xs font-semibold text-primary">
+                            {{ tx('club_memberships.workspace.dunning_grace_days', 'Zahlungsfrist (Tage)') }}
+                            <input v-model.number="dunningRuleForm.grace_days" type="number" min="1" max="90" required class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary">
+                        </label>
+                        <label class="text-xs font-semibold text-primary">
+                            {{ tx('club_memberships.workspace.dunning_fee', 'Mahngebühr (€ optional)') }}
+                            <input v-model="dunningRuleForm.fee_amount" type="number" min="0" max="9999.99" step="0.01" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary">
+                        </label>
+                        <label class="flex items-center gap-2 self-end rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary">
+                            <input v-model="dunningRuleForm.is_active" type="checkbox" class="rounded border-border bg-bg">
+                            {{ tx('auto.aktiv', 'aktiv') }}
+                        </label>
+                        <label class="text-xs font-semibold text-primary md:col-span-3">
+                            {{ tx('club_memberships.workspace.dunning_message', 'Hinweistext / Mahntext (optional)') }}
+                            <textarea v-model="dunningRuleForm.message_template" rows="2" maxlength="2000" :placeholder="tx('club_memberships.workspace.dunning_message_placeholder', 'Bitte überweise den offenen Betrag innerhalb der genannten Frist.')" class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm font-normal text-primary"></textarea>
+                        </label>
+                        <div class="flex flex-wrap items-center justify-end gap-2 md:col-span-3">
+                            <button v-if="editingDunningRuleId" type="button" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary" @click="resetDunningRuleForm">{{ tx('auto.Abbrechen', 'Abbrechen') }}</button>
+                            <button type="submit" class="rounded-lg bg-buttonPrimary px-4 py-2 text-xs font-semibold text-buttonTextPrimary disabled:opacity-60" :disabled="dunningRuleForm.processing">
+                                {{ editingDunningRuleId ? tx('club_memberships.workspace.update_dunning_rule', 'Mahnregel aktualisieren') : tx('club_memberships.workspace.save_dunning_rule', 'Mahnregel speichern') }}
+                            </button>
+                        </div>
+                    </form>
+
+                    <div v-if="dunningRules.length" class="mt-4 space-y-2 border-t border-border pt-3">
+                        <article v-for="rule in dunningRules" :key="rule.id" class="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <p class="text-sm font-semibold text-primary">
+                                    {{ rule.name }}
+                                    <span class="ms-2 rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold text-secondary">Stufe {{ rule.level }}</span>
+                                    <span class="ms-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="rule.is_active ? 'bg-air-green/15 text-readable-emerald' : 'bg-muted text-secondary'">{{ rule.is_active ? 'aktiv' : 'inaktiv' }}</span>
+                                </p>
+                                <p class="mt-0.5 text-xs text-secondary">
+                                    Ab {{ rule.days_overdue }} Tagen überfällig · Zahlungsfrist {{ rule.grace_days }} Tage · Mahngebühr {{ formatMoney(rule.fee_amount) }}
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" class="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-inputBg" @click="editDunningRule(rule)">{{ tx('club_memberships.workspace.edit', 'Bearbeiten') }}</button>
+                                <button type="button" class="rounded-lg border border-error/40 px-2.5 py-1.5 text-xs font-semibold text-readable-red hover:bg-error/10" @click="removeDunningRule(rule)">{{ tx('club_memberships.workspace.remove', 'Entfernen') }}</button>
+                            </div>
+                        </article>
+                    </div>
+                </div>
                 <p v-if="invoiceActionFeedback" class="mt-3 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-readable-emerald" aria-live="polite">{{ invoiceActionFeedback }}</p>
                 <p v-if="invoiceActionError" class="mt-3 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm font-semibold text-readable-red" role="alert">{{ invoiceActionError }}</p>
                 <div class="mt-4 rounded-xl border border-border bg-bg p-4">

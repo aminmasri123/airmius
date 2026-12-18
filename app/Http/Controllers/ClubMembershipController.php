@@ -280,6 +280,24 @@ class ClubMembershipController extends Controller
                         'sort_order' => $type->sort_order,
                         'application_fields' => $type->application_fields,
                     ])->values(),
+                    'dunning_rules' => \Illuminate\Support\Facades\Schema::hasTable('club_dunning_rules')
+                        ? \App\Models\ClubDunningRule::query()
+                            ->where('club_id', $club->id)
+                            ->orderBy('level')
+                            ->orderBy('days_overdue')
+                            ->get()
+                            ->map(fn (\App\Models\ClubDunningRule $rule) => [
+                                'id' => $rule->id,
+                                'name' => $rule->name,
+                                'level' => $rule->level,
+                                'days_overdue' => $rule->days_overdue,
+                                'grace_days' => $rule->grace_days,
+                                'fee_amount' => (float) $rule->fee_amount,
+                                'is_active' => (bool) $rule->is_active,
+                                'message_template' => $rule->message_template,
+                            ])
+                            ->values()
+                        : [],
                     'contribution_rules' => $club->contributionRules->map(fn (ClubContributionRule $rule) => [
                         'id' => $rule->id,
                         'club_membership_type_id' => $rule->club_membership_type_id,
@@ -1144,6 +1162,63 @@ class ClubMembershipController extends Controller
         $contributionRule->delete();
 
         return back()->with('success', 'Beitragsregel entfernt.');
+    }
+
+    public function storeDunningRule(Request $request, Club $club)
+    {
+        abort_unless(ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+
+        $data = $this->validatedDunningRuleData($request);
+        \App\Models\ClubDunningRule::query()->create([
+            ...$data,
+            'club_id' => $club->id,
+            'created_by' => $request->user()?->id,
+        ]);
+
+        return back()->with('success', 'Mahnregel gespeichert.');
+    }
+
+    public function updateDunningRule(Request $request, Club $club, \App\Models\ClubDunningRule $dunningRule)
+    {
+        abort_unless(ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        abort_unless((int) $dunningRule->club_id === (int) $club->id, 404);
+
+        $dunningRule->update($this->validatedDunningRuleData($request));
+
+        return back()->with('success', 'Mahnregel aktualisiert.');
+    }
+
+    public function destroyDunningRule(Request $request, Club $club, \App\Models\ClubDunningRule $dunningRule)
+    {
+        abort_unless(ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        abort_unless((int) $dunningRule->club_id === (int) $club->id, 404);
+
+        $dunningRule->delete();
+
+        return back()->with('success', 'Mahnregel entfernt.');
+    }
+
+    private function validatedDunningRuleData(Request $request): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'level' => ['required', 'integer', 'between:1,3'],
+            'days_overdue' => ['required', 'integer', 'between:1,365'],
+            'grace_days' => ['required', 'integer', 'between:1,90'],
+            'fee_amount' => ['nullable', 'numeric', 'min:0', 'max:9999.99'],
+            'is_active' => ['sometimes', 'boolean'],
+            'message_template' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        return [
+            'name' => trim($data['name']),
+            'level' => (int) $data['level'],
+            'days_overdue' => (int) $data['days_overdue'],
+            'grace_days' => (int) $data['grace_days'],
+            'fee_amount' => round((float) ($data['fee_amount'] ?? 0), 2),
+            'is_active' => (bool) ($data['is_active'] ?? true),
+            'message_template' => filled($data['message_template'] ?? null) ? trim((string) $data['message_template']) : null,
+        ];
     }
 
     public function storeMembershipRequest(Request $request, Club $club)

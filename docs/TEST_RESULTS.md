@@ -1,5 +1,12 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · ClubMemberships: Mahnregeln (T19-07) & Fälligkeiten-Button
+
+- Geändert / neu: `database/migrations/2026_12_18_000002_create_club_dunning_rules_table.php`, `app/Models/ClubDunningRule.php`, `routes/auth.php` (`dunning-rules.store/update/destroy`), `app/Http/Controllers/ClubMembershipController.php` (`storeDunningRule`, `updateDunningRule`, `destroyDunningRule`, `dunning_rules` im Club-Payload), `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue` (Mahnregeln-Bereich im Tab „Rechnungen“ mit Fristen, Mahnstufe, optionaler Mahngebühr & Mahntext; Tab-Wechsel `activeTab = 'members'` beim Button „Rechnung erstellen“ im Tab „Fälligkeiten“).
+- `php -l` für alle 4 geänderten/neuen PHP-Dateien: **bestanden**.
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 36.13s`).
+- Nicht ausgeführt / blockiert: `php artisan migrate` / PHPUnit-Feature-Tests (`mbstring` fehlt in der lokalen PHP-Installation; Migration wird auf dem Zielsystem per `php artisan migrate` ausgeführt), manuelle Browserprüfung. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 18.12.2026 · Mitgliedschaftspausen: Kalenderjahres-Kontingent, Pausen-Historie & automatischer Rechnungsabzug
 
 - Geändert / neu: `database/migrations/2026_12_18_000001_create_club_membership_pauses_table.php`, `app/Models/ClubMembershipPause.php`, `app/Services/ClubMembershipPauseService.php`, `app/Services/ClubMembershipLifecycleService.php`, `app/Services/ClubContributionInvoiceRunService.php`, `app/Http/Controllers/ClubMembershipController.php`, `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`.
