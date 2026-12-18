@@ -1,0 +1,1 @@
+import{b as r}from"./app-mFrHonkv.js";import{q as a,A as s,j as o,s as p}from"./vendor-vue-Dr8mQgIG.js";const _={__name:"PrimaryButton",props:{type:{type:String,default:"submit"}},setup(t){return(e,n)=>(a(),s(r,{type:t.type,variant:"primary"},{default:o(()=>[p(e.$slots,"default")]),_:3},8,["type"]))}};export{_};
