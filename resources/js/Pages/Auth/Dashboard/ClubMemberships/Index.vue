@@ -73,7 +73,7 @@ const { changeClub, switching, chooseClub } = useClubSwitch()
 const requestedTab = initialQuery.get('tab')
 const requestedFinanceView = initialQuery.get('finance_view') || ''
 const selectedClubId = ref(resolveWorkspaceClubId(props.clubs, initialQuery, page.props.workspaceContext))
-const activeTab = ref(['members', 'prospects', 'requests', 'rules', 'schedule', 'invoices', 'payments', 'surveys', 'audit', 'exports'].includes(requestedTab) ? requestedTab : 'members')
+const activeTab = ref(['members', 'prospects', 'requests', 'rules', 'schedule', 'invoices', 'payments', 'cashbook', 'bank', 'surveys', 'audit', 'exports'].includes(requestedTab) ? requestedTab : 'members')
 const rulesWizardStep = ref(0)
 const membershipTypeMode = ref('choose')
 const memberSearch = ref('')
@@ -870,7 +870,7 @@ const tabAllowed = (club, key) => {
     if (['members', 'prospects'].includes(key)) return club.can_view_members !== false
     if (key === 'requests') return club.can_view_requests !== false
     if (key === 'rules') return club.can_view_rules !== false
-    if (['payments', 'invoices', 'exports', 'schedule'].includes(key)) return club.can_view_finance !== false
+    if (['payments', 'cashbook', 'bank', 'invoices', 'exports', 'schedule'].includes(key)) return club.can_view_finance !== false
     if (key === 'surveys') return club.can_view_surveys !== false
     if (key === 'audit') return club.can_view_audit !== false
     return true
@@ -896,16 +896,18 @@ const tabs = computed(() => [
     { key: 'prospects', label: prospectText('tab'), count: null, icon: 'las la-user-clock' },
     { key: 'requests', label: tx('auto.Anfragen', 'Anfragen'), count: pendingRequests.value.length + clubRequests.value.length, icon: 'las la-user-plus' },
     { key: 'rules', label: tx('auto.Beitragsregeln', 'Beitragsregeln'), count: contributionRules.value.length, icon: 'las la-sliders-h' },
-    { key: 'schedule', label: tx('club_memberships.workspace.payment_schedule', 'Fälligkeiten'), count: paymentSchedule.value.length, icon: 'las la-calendar-check' },
+    { key: 'payments', label: tx('auto.Übersicht', 'Übersicht'), count: payments.value.length, icon: 'las la-university' },
+    { key: 'cashbook', label: tx('club_memberships.workspace.cashbook', 'Kassenbuch'), count: financeEntries.value.length, icon: 'las la-book' },
+    { key: 'bank', label: tx('club_memberships.workspace.bank_reconciliation', 'Bankabgleich'), count: bankTransactions.value.length, icon: 'las la-exchange-alt' },
     { key: 'invoices', label: tx('auto.Rechnungen', 'Rechnungen'), count: openInvoices.value.length, icon: 'las la-file-invoice' },
-    { key: 'payments', label: tx('auto.Finanzen', 'Finanzen'), count: payments.value.length + financeEntries.value.length, icon: 'las la-university' },
+    { key: 'schedule', label: tx('club_memberships.workspace.payment_schedule', 'Fälligkeiten'), count: paymentSchedule.value.length, icon: 'las la-calendar-check' },
     { key: 'surveys', label: tx('auto.Umfragen', 'Umfragen'), count: surveys.value.length, icon: 'las la-poll' },
     { key: 'audit', label: tx('club_memberships.workspace.audit_log', 'Audit'), count: auditLogs.value.length, icon: 'las la-history' },
     { key: 'exports', label: 'SEPA & DATEV', count: sepaReadyMembersCount.value, icon: 'las la-file-export' },
 ].filter(tab => tabAllowed(selectedClub.value, tab.key)))
 
-const ALL_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'schedule', 'invoices', 'payments', 'surveys', 'audit', 'exports']
-const FINANCE_TAB_KEYS = ['payments', 'invoices', 'schedule', 'exports']
+const ALL_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'payments', 'cashbook', 'bank', 'invoices', 'schedule', 'surveys', 'audit', 'exports']
+const FINANCE_TAB_KEYS = ['payments', 'cashbook', 'bank', 'invoices', 'schedule', 'exports']
 const MEMBER_TAB_KEYS = ['members', 'prospects', 'requests', 'rules', 'surveys', 'audit']
 const allowedTabKeys = computed(() => ALL_TAB_KEYS.filter(key => tabAllowed(selectedClub.value, key)))
 const isFinanceWorkspace = computed(() => FINANCE_TAB_KEYS.includes(activeTab.value))
@@ -5245,7 +5247,7 @@ const removeExternalMember = async (member) => {
                     </div>
                 </dl>
             </section>
-            <ClubFinanceWorkspace v-if="activeTab === 'payments' && selectedClub" ref="financeWorkspace" :club-id="selectedClub.id" :initial-view="requestedFinanceView" :invoices="invoices" :payments="payments" @options="financeOptions = $event" @changed="router.reload({ only: ['clubs'] })" />
+            <ClubFinanceWorkspace v-if="isFinanceWorkspace && selectedClub" v-show="activeTab === 'payments'" ref="financeWorkspace" :club-id="selectedClub.id" :initial-view="requestedFinanceView" :invoices="invoices" :payments="payments" @options="financeOptions = $event" @changed="router.reload({ only: ['clubs'] })" />
 
             <section v-if="activeTab === 'payments'" class="surface-card p-5">
                 <div>
@@ -5291,7 +5293,7 @@ const removeExternalMember = async (member) => {
                 </div>
             </section>
 
-            <section v-if="activeTab === 'payments'" class="surface-card p-5">
+            <section v-if="activeTab === 'cashbook'" class="surface-card p-5">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="text-lg font-semibold text-primary">{{ tx('club_memberships.workspace.cashbook', 'Kassenbuch') }}</h2>
@@ -5385,7 +5387,7 @@ const removeExternalMember = async (member) => {
                 </div>
             </section>
 
-            <section v-if="activeTab === 'payments'" class="surface-card p-5">
+            <section v-if="activeTab === 'bank'" class="surface-card p-5">
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div>
                         <h2 class="text-lg font-semibold text-primary">{{ tx('club_memberships.workspace.bank_reconciliation', 'Bankabgleich') }}</h2>
