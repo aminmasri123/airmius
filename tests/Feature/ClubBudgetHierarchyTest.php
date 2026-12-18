@@ -130,6 +130,35 @@ class ClubBudgetHierarchyTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('planned_expense_cents');
     }
 
+    public function test_budget_deletion_checks_permissions_and_child_budgets(): void
+    {
+        $owner = User::factory()->create();
+        $editor = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $this->assignRole($club, $editor, [ClubPermissions::FINANCE_VIEW, ClubPermissions::FINANCE_EDIT], $owner);
+        $period = $this->businessPeriod($club);
+        $url = "/api/v1/clubs/{$club->id}/budgets";
+
+        Sanctum::actingAs($owner);
+        $parentId = $this->postJson($url, $this->payload($period, ['name' => 'Parent', 'planned_expense_cents' => 10000]))->assertCreated()->json('data.id');
+        $childId = $this->postJson($url, $this->payload($period, ['parent_id' => $parentId, 'name' => 'Child', 'planned_expense_cents' => 4000]))->assertCreated()->json('data.id');
+        $approvedId = $this->postJson($url, $this->payload($period, ['name' => 'Approved', 'approval_status' => 'approved']))->assertCreated()->json('data.id');
+
+        $this->deleteJson("$url/$parentId")->assertUnprocessable()->assertJsonValidationErrors('budget');
+
+        Sanctum::actingAs($editor);
+        $this->deleteJson("$url/$approvedId")->assertForbidden();
+        $this->deleteJson("$url/$childId")->assertOk()->assertJsonPath('data.deleted', true);
+
+        Sanctum::actingAs($owner);
+        $this->deleteJson("$url/$parentId")->assertOk()->assertJsonPath('data.deleted', true);
+        $this->deleteJson("$url/$approvedId")->assertOk()->assertJsonPath('data.deleted', true);
+
+        $this->assertDatabaseMissing('club_budgets', ['id' => $parentId]);
+        $this->assertDatabaseMissing('club_budgets', ['id' => $childId]);
+        $this->assertDatabaseHas('activities', ['type' => 'club.budget.deleted']);
+    }
+
     public function test_finance_approval_permission_is_separate_from_edit_permission(): void
     {
         $owner = User::factory()->create();

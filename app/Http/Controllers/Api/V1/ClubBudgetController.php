@@ -11,6 +11,8 @@ use App\Support\ClubFinanceWorkspaceReadiness;
 use App\Support\ClubPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -76,6 +78,35 @@ class ClubBudgetController extends Controller
         $this->audit($club, $request, 'club.budget.approval_updated', $budget);
 
         return response()->json(['data' => $this->payload($budget->refresh()->load(['yearPeriod', 'department', 'team', 'responsible']))]);
+    }
+
+    public function destroy(Request $request, Club $club, ClubBudget $budget)
+    {
+        $this->authorizeExistingBudget($request, $club, $budget, ClubPermissions::FINANCE_EDIT);
+
+        if (in_array($budget->approval_status, ['approved', 'archived'], true)) {
+            $this->authorizeBudget($request, $club, ClubPermissions::FINANCE_APPROVE);
+        }
+
+        if ($budget->children()->exists()) {
+            throw ValidationException::withMessages([
+                'budget' => __('Das Budget kann nicht gelöscht werden, solange noch Unterbudgets zugeordnet sind.'),
+            ]);
+        }
+
+        foreach (['club_procurement_requests', 'club_finance_entries', 'payments', 'invoices'] as $table) {
+            if (Schema::hasTable($table) && Schema::hasColumn($table, 'club_budget_id')
+                && DB::table($table)->where('club_budget_id', $budget->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'budget' => __('Das Budget kann nicht gelöscht werden, da bereits Buchungen, Zahlungen, Rechnungen oder Beschaffungen zugeordnet sind. Bitte stattdessen archivieren.'),
+                ]);
+            }
+        }
+
+        $this->audit($club, $request, 'club.budget.deleted', $budget);
+        $budget->delete();
+
+        return response()->json(['data' => ['deleted' => true]]);
     }
 
     private function validatedData(Request $request, Club $club, ?ClubBudget $budget = null): array

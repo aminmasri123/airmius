@@ -754,6 +754,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/clubs/{club}/budgets', [ClubBudgetController::class, 'store'])->name('clubs.budgets.store');
         Route::put('/clubs/{club}/budgets/{budget}', [ClubBudgetController::class, 'update'])->name('clubs.budgets.update');
         Route::put('/clubs/{club}/budgets/{budget}/approval', [ClubBudgetController::class, 'approve'])->name('clubs.budgets.approval.update');
+        Route::delete('/clubs/{club}/budgets/{budget}', [ClubBudgetController::class, 'destroy'])->name('clubs.budgets.destroy');
         Route::post('/clubs/{club}/dunning-rules', [ClubDunningController::class, 'storeRule'])->name('clubs.dunning-rules.store');
         Route::post('/clubs/{club}/invoices/{invoice}/dunning-events', [ClubDunningController::class, 'record'])->name('clubs.invoices.dunning-events.store');
         Route::post('/clubs/{club}/membership-invoices/{invoice}/dunning-events', [ClubDunningController::class, 'record'])->name('clubs.membership-invoices.dunning-events.store');
