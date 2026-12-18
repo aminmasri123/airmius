@@ -1,5 +1,5 @@
 <script setup>
-import AppLayout from '@/Layouts/AppLayout.vue'
+import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import AppLoadingState from '@/Components/UI/AppLoadingState.vue'
 import Modal from '@/Components/Modal.vue'
 import ClubAccessManager from '@/Components/ClubMemberships/ClubAccessManager.vue'
