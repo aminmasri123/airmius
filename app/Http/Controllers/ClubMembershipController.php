@@ -189,7 +189,7 @@ class ClubMembershipController extends Controller
                     || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_CLOSE)
                     || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_DELETE)
                     || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE);
-                $canViewAudit = ClubPermissions::editableBy($club, $user) || $canViewFinance;
+                $canViewAudit = ClubPermissions::editableBy($club, $user);
 
                 $pendingRequests = $canViewRequests
                     ? $club->teams
@@ -439,7 +439,7 @@ class ClubMembershipController extends Controller
                     ])->values(),
                     'donor_options' => $canViewFinance
                         ? app(ClubDonationDonorService::class)->options($club) : [],
-                    'audit_logs' => $canViewAudit
+                    'audit_logs' => ($canViewAudit || $canViewFinance)
                         ? ClubAuditLog::forClub($club, includeFinance: $canViewFinance)
                         : [],
                     'finance_entries' => $club->financeEntries->map(fn (ClubFinanceEntry $entry) => [
