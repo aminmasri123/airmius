@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 18.12.2026 · Mahnregeln: Versand per In-App + E-Mail & Schutz vor doppelten Mahngebühren (T19-07)
+
+- `ClubDunningService` ermittelt anhand der überfälligen Tage die passende aktive Mahnregel (`club_dunning_rules`), bucht die hinterlegte Mahngebühr maximal einmal pro Mahnstufe auf die Rechnung (Audit-Log `club.invoice.dunning_fee_applied`) und versendet sowohl die In-App-Benachrichtigung als auch die `ClubInvoiceReminder`-E-Mail (inkl. neuer Zahlungsfrist, Mahngebühr, Mahnstufe und individuellem Mahntext – auch für externe Mitglieder per E-Mail).
+
 ## 18.12.2026 · ClubMemberships: Mahnregeln (T19-07) & Fälligkeiten-Rechnungsbutton
 
 - **Mahnregeln (`club_dunning_rules`, `ClubDunningRule`, `ClubMembershipController`, `ClubMemberships/Index.vue`):** Im Tab **Rechnungen** auf `/club-memberships` gibt es jetzt den aufklappbaren Bereich **„Mahnregeln (N)“**. Vereinsverwalter mit `FINANCE_EDIT` können dort Mahnregeln mit Name, Mahnstufe (1–3), Frist nach Fälligkeit (Tage), Zahlungsfrist (Tage), optionaler Mahngebühr (€), Aktiv-Status und optionalem Mahntext anlegen, bearbeiten und entfernen.

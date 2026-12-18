@@ -1,5 +1,11 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · Mahnregeln mit E-Mail, In-App-Benachrichtigung & Mahngebühr verknüpft (T19-07)
+
+- Geändert / neu: `app/Services/ClubDunningService.php`, `app/Notifications/ClubInvoiceReminder.php`, `app/Http/Controllers/ClubMembershipController.php` (`sendReminder` nutzt `ClubDunningService::sendDunning` mit automatischer Stufen-Auswahl, einmaliger Mahngebühr pro Stufe ohne Doppelberechnung, In-App-Benachrichtigung + E-Mail auch für externe Mitglieder).
+- `php -l` für alle 3 geänderten/neuen PHP-Dateien: **bestanden**.
+- Nicht ausgeführt / blockiert: PHPUnit-Feature-Tests (`mbstring` fehlt lokal), manueller E-Mail-Versandtest. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 18.12.2026 · ClubMemberships: Mahnregeln (T19-07) & Fälligkeiten-Button
 
 - Geändert / neu: `database/migrations/2026_12_18_000002_create_club_dunning_rules_table.php`, `app/Models/ClubDunningRule.php`, `routes/auth.php` (`dunning-rules.store/update/destroy`), `app/Http/Controllers/ClubMembershipController.php` (`storeDunningRule`, `updateDunningRule`, `destroyDunningRule`, `dunning_rules` im Club-Payload), `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue` (Mahnregeln-Bereich im Tab „Rechnungen“ mit Fristen, Mahnstufe, optionaler Mahngebühr & Mahntext; Tab-Wechsel `activeTab = 'members'` beim Button „Rechnung erstellen“ im Tab „Fälligkeiten“).

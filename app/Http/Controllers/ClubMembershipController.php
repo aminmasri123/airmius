@@ -2638,33 +2638,7 @@ class ClubMembershipController extends Controller
         abort_if($invoice->status === 'paid', 422, __('organization.club.paid_invoice_reminder_forbidden'));
         $this->planFeatures->ensureAllows($invoice->club, 'payment_reminders');
 
-        $invoice->update([
-            'status' => 'overdue',
-            'reminder_sent_at' => now(),
-        ]);
-
-        ClubAuditLog::record($invoice->club, request()->user(), 'club.invoice.reminder_sent', $invoice, [
-            'invoice_number' => $invoice->number,
-            'member_id' => $invoice->user_id,
-        ]);
-
-        AppNotification::sendLocalized(
-            (int) $invoice->user_id,
-            'invoice.reminder',
-            'organization.notifications.invoice_reminder_title',
-            'organization.notifications.invoice_reminder_body',
-            ['invoice' => $invoice->number],
-            [
-                'url' => route('auth.club-memberships.index', [
-                    'tab' => 'payments',
-                    'club_id' => $invoice->club_id,
-                    'invoice_id' => $invoice->id,
-                ]),
-                'club_id' => $invoice->club_id,
-                'invoice_id' => $invoice->id,
-                'invoice_kind' => 'club_invoice',
-            ],
-        );
+        app(\App\Services\ClubDunningService::class)->sendDunning($invoice, request()->user());
 
         return back()->with('success', __('organization.club.reminder_sent'));
     }
