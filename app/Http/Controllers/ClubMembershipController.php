@@ -508,14 +508,9 @@ class ClubMembershipController extends Controller
 
     private function canOpenMembershipWorkspace(Club $club, User $user): bool
     {
-        return ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_VIEW)
-            || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
-            || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_APPROVE)
+        return ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_MANAGE)
             || ClubPermissions::allows($club, $user, ClubPermissions::FINANCE_VIEW)
-            || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_ROLES)
-            || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_EDIT)
-            || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_CLOSE)
-            || ClubPermissions::allowsAnyScope($club, $user, ClubPermissions::SURVEYS_DELETE);
+            || ClubPermissions::allows($club, $user, ClubPermissions::MEMBERS_ROLES);
     }
 
     private function validatedFinanceEntryData(Request $request, Club $club): array
