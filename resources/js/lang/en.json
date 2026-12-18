@@ -5428,6 +5428,8 @@
       "create_and_notify": "Create and notify",
       "replacement_created": "The replacement invoice was created and the member was informed.",
       "replacement_failed": "The replacement invoice could not be created.",
+      "replacement_invoice_badge": "Replacement invoice: {number}",
+      "replacement_invoice_exists": "Replacement invoice created",
       "rule_type": "Rule type",
       "valid_from": "Valid from",
       "valid_until": "Valid until",

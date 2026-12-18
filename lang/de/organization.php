@@ -93,6 +93,7 @@ return [
         'invoice_cancelled_credit_note' => 'Aus Storno der Rechnung :invoice als Mitgliedsguthaben übernommen.',
         'invoice_cancelled_payment_error_note' => 'Zahlung zur stornierten Rechnung :invoice als Erfassungsfehler zurückgenommen.',
         'invoice_replacement_only_cancelled' => 'Eine Ersatzrechnung kann nur für eine stornierte Rechnung erstellt werden.',
+        'invoice_replacement_already_exists' => 'Für diese stornierte Rechnung wurde bereits eine Ersatzrechnung erstellt.',
         'invoice_replacement_credit_note' => 'Guthaben auf Ersatzrechnung :invoice übertragen.',
         'invoice_replacement_created' => 'Ersatzrechnung wurde erstellt und das Mitglied wurde informiert.',
         'payment_marked' => 'Zahlung markiert.',

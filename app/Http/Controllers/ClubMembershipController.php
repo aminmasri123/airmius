@@ -2410,6 +2410,10 @@ class ClubMembershipController extends Controller
             'status' => $invoice->status,
             'status_label' => $invoice->statusLabel(),
             'source' => $invoice->source,
+            'replacement_invoice_id' => filled($invoice->contribution_snapshot['replacement_invoice_id'] ?? null)
+                ? (int) $invoice->contribution_snapshot['replacement_invoice_id']
+                : null,
+            'replacement_invoice_number' => $invoice->contribution_snapshot['replacement_invoice_number'] ?? null,
             'business_year_period_id' => $invoice->business_year_period_id,
             'business_year_period' => $this->yearPeriodReference($invoice->businessYearPeriod),
             'contribution_year_period_id' => $invoice->contribution_year_period_id,
@@ -2600,6 +2604,8 @@ class ClubMembershipController extends Controller
         $replacement = app(ClubInvoiceCancellationService::class)
             ->replaceAccidentalCancellation($invoice, $request->user())
             ->loadMissing(['club', 'user', 'externalMember']);
+
+        abort_unless($replacement->wasRecentlyCreated, 422, __('organization.club.invoice_replacement_already_exists'));
 
         if ($replacement->wasRecentlyCreated && $replacement->user) {
             AppNotification::sendLocalized(

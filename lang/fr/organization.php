@@ -47,6 +47,7 @@ return [
         'invoice_cancelled_credit_note' => 'Montant issu de l’annulation de la facture :invoice conservé comme avoir du membre.',
         'invoice_cancelled_payment_error_note' => 'Paiement de la facture annulée :invoice annulé comme erreur de saisie.',
         'invoice_replacement_only_cancelled' => 'Une facture de remplacement ne peut être créée que pour une facture annulée.',
+        'invoice_replacement_already_exists' => 'Une facture de remplacement a déjà été créée pour cette facture annulée.',
         'invoice_replacement_credit_note' => 'Avoir transféré vers la facture de remplacement :invoice.',
         'invoice_replacement_created' => 'La facture de remplacement a été créée et le membre a été informé.',
         'payment_exceeds_outstanding' => 'Le montant ne doit pas dépasser le solde restant dû.',

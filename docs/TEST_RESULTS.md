@@ -1,5 +1,13 @@
 # Airmius – Testergebnisse
 
+## 18.12.2026 · Ersatzrechnungen: Mehrfach-Auslösung im Web, in der API und in Flutter verhindert
+
+- Geändert: `app/Http/Controllers/ClubMembershipController.php`, `app/Http/Resources/Api/V1/InvoiceResource.php`, `lang/{de,en,fr,ar}/organization.php`, `resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue`, `resources/js/lang/{de,en}.json`, `mobile/airmius_mobile/lib/screens/club_membership_management_screen.dart`, `tests/Feature/ClubInvoiceLedgerRegressionTest.php`, `public/build/*`.
+- `php -l` für alle geänderten PHP-Dateien: **bestanden** (keine Syntaxfehler).
+- `git diff --check` für alle geänderten Quelldateien: **bestanden**.
+- `npm.cmd run build`: **bestanden** (1.267 Module, `✓ built in 20.19s`).
+- Nicht ausgeführt / blockiert: `php artisan test --filter=ClubInvoiceLedgerRegressionTest` (lokale Windows-PHP-CLI ohne `mbstring`, `Call to undefined function Illuminate\Support\mb_split()`) sowie `flutter analyze` / `flutter test` (nicht ausgeführt). Der neue Regressionstest (`test_replacement_invoice_endpoints_reject_duplicate_requests_and_expose_replacement_reference`) muss auf einer Umgebung mit `mbstring` ausgeführt werden. Kein produktiver Datenbankzugriff, kein Deployment, kein Push.
+
 ## 18.12.2026 · Vorauszahlungen automatisch auf offene & künftige Monatsrechnungen anrechnen (Web & App)
 
 - Geändert: `app/Services/ClubInvoiceCreditService.php`, `app/Http/Controllers/Api/V1/ClubController.php`, `tests/Feature/ClubInvoiceLedgerRegressionTest.php`.

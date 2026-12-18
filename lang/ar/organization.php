@@ -47,6 +47,7 @@ return [
         'invoice_cancelled_credit_note' => 'تم تحويل المبلغ الناتج عن إلغاء الفاتورة :invoice إلى رصيد للعضو.',
         'invoice_cancelled_payment_error_note' => 'تم التراجع عن دفعة الفاتورة الملغاة :invoice باعتبارها خطأ إدخال.',
         'invoice_replacement_only_cancelled' => 'لا يمكن إنشاء فاتورة بديلة إلا لفاتورة ملغاة.',
+        'invoice_replacement_already_exists' => 'تم بالفعل إنشاء فاتورة بديلة لهذه الفاتورة الملغاة.',
         'invoice_replacement_credit_note' => 'تم نقل الرصيد إلى الفاتورة البديلة :invoice.',
         'invoice_replacement_created' => 'تم إنشاء الفاتورة البديلة وإبلاغ العضو.',
         'payment_exceeds_outstanding' => 'يجب ألا يتجاوز المبلغ الرصيد المتبقي المستحق.',

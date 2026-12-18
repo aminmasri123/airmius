@@ -28,6 +28,10 @@ class InvoiceResource extends JsonResource
             'status' => $this->status,
             'status_label' => $this->statusLabel(),
             'source' => $this->source,
+            'replacement_invoice_id' => filled($this->contribution_snapshot['replacement_invoice_id'] ?? null)
+                ? (int) $this->contribution_snapshot['replacement_invoice_id']
+                : null,
+            'replacement_invoice_number' => $this->contribution_snapshot['replacement_invoice_number'] ?? null,
             'business_year_period_id' => $this->business_year_period_id,
             'business_year_period' => $this->whenLoaded('businessYearPeriod', fn () => $this->periodReference($this->businessYearPeriod)),
             'contribution_year_period_id' => $this->contribution_year_period_id,

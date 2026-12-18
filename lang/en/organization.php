@@ -93,6 +93,7 @@ return [
         'invoice_cancelled_credit_note' => 'Transferred from cancelled invoice :invoice to member credit.',
         'invoice_cancelled_payment_error_note' => 'Payment for cancelled invoice :invoice reversed as an entry error.',
         'invoice_replacement_only_cancelled' => 'A replacement invoice can only be created for a cancelled invoice.',
+        'invoice_replacement_already_exists' => 'A replacement invoice has already been created for this cancelled invoice.',
         'invoice_replacement_credit_note' => 'Credit transferred to replacement invoice :invoice.',
         'invoice_replacement_created' => 'The replacement invoice was created and the member was informed.',
         'payment_marked' => 'Payment marked.',

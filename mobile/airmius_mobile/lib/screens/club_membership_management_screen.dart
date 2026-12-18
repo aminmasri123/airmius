@@ -712,6 +712,11 @@ class _ClubMembershipManagementScreenState
             (double.tryParse('${invoice['overpaid_amount']}') ?? 0) > 0,
         hasRecordedPayment:
             (double.tryParse('${invoice['received_amount']}') ?? 0) > 0,
+        replacementInvoiceId: int.tryParse(
+          '${invoice['replacement_invoice_id'] ?? ''}',
+        ),
+        replacementInvoiceNumber: invoice['replacement_invoice_number']
+            ?.toString(),
         statusKey: rawStatus,
         status: status,
         color: color,
@@ -4099,7 +4104,8 @@ class _ClubMembershipManagementScreenState
               enabled: invoice.statusKey != 'cancelled',
               onTap: () => Navigator.pop(context, 'cancelled'),
             ),
-            if (invoice.statusKey == 'cancelled')
+            if (invoice.statusKey == 'cancelled' &&
+                invoice.replacementInvoiceId == null)
               ListTile(
                 leading: const Icon(Icons.restore_page_outlined),
                 title: Text(_tr('membership.accidentallyCancelled')),
@@ -14684,6 +14690,8 @@ class _InvoiceEntry {
     required this.isPartiallyPaid,
     required this.hasOverpayment,
     required this.hasRecordedPayment,
+    this.replacementInvoiceId,
+    this.replacementInvoiceNumber,
     required this.statusKey,
     required this.status,
     required this.color,
@@ -14707,6 +14715,8 @@ class _InvoiceEntry {
   final bool isPartiallyPaid;
   final bool hasOverpayment;
   final bool hasRecordedPayment;
+  final int? replacementInvoiceId;
+  final String? replacementInvoiceNumber;
   final String statusKey;
   final String status;
   final Color color;

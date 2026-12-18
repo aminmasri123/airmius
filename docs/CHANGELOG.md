@@ -1,5 +1,9 @@
 # Airmius – Changelog
 
+## 18.12.2026 · Ersatzrechnungen: Mehrfach-Auslösung im Web, in der API und in Flutter verhindert
+
+- **Vereinsfinanzen (`ClubMembershipController.php`, `InvoiceResource.php`, `lang/{de,en,fr,ar}/organization.php`, `ClubMemberships/Index.vue`, `resources/js/lang/{de,en}.json`, `club_membership_management_screen.dart`, `ClubInvoiceLedgerRegressionTest.php`):** Stornierte Rechnungen liefern nun `replacement_invoice_id` und `replacement_invoice_number` aus `contribution_snapshot` im Web- und API-Payload mit. In `/club-memberships?tab=invoices` wird der Button **„Ersatzrechnung erstellen“** ausgeblendet, sobald eine Ersatzrechnung existiert, und stattdessen ein Hinweis-Badge mit der Ersatzrechnungsnummer angezeigt; in der Flutter-App wird die Aktion ebenfalls nur noch angeboten, solange keine Ersatzrechnung existiert. Serverseitig weisen Web- und API-Endpunkt wiederholte Ersatzrechnungs-Anfragen für dieselbe stornierte Rechnung nun sauber mit `422` (`invoice_replacement_already_exists`) ab, während `ClubInvoiceCancellationService::replaceAccidentalCancellation` für direkte Service-Aufrufe idempotent bleibt.
+
 ## 18.12.2026 · Vorauszahlungen automatisch auf offene & künftige Monatsrechnungen anrechnen (Web & App)
 
 - **Vereinsfinanzen (`ClubInvoiceCreditService.php`, `Api/V1/ClubController.php`, `ClubInvoiceLedgerRegressionTest.php`):** Manuell über **„Vorauszahlung erfassen“** (`POST /api/v1/clubs/{club}/prepayments` – genutzt von Web und Flutter-App) gebuchte Vorauszahlungen werden nun über `ClubInvoiceCreditService::paymentBeneficiary()` dem jeweiligen Mitglied zugeordnet. Bereits offene Rechnungen des Mitglieds werden beim Erfassen sofort per `applyForMember()` (älteste Fälligkeit zuerst) ausgeglichen; das verbleibende Guthaben wird bei den nächsten Beitragsläufen bzw. neuen Monatsrechnungen automatisch verrechnet, ohne andere Mitglieder zu beeinflussen.

@@ -5409,6 +5409,8 @@
       "create_and_notify": "Erstellen und informieren",
       "replacement_created": "Ersatzrechnung wurde erstellt und das Mitglied wurde informiert.",
       "replacement_failed": "Die Ersatzrechnung konnte nicht erstellt werden.",
+      "replacement_invoice_badge": "Ersatzrechnung: {number}",
+      "replacement_invoice_exists": "Ersatzrechnung erstellt",
       "rule_type": "Regelart",
       "valid_from": "Gültig ab",
       "valid_until": "Gültig bis",

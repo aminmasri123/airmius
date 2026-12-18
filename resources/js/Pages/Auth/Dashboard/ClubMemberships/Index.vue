@@ -2556,7 +2556,7 @@ const confirmInvoiceCancellation = () => {
 
 const createReplacementInvoice = async () => {
     const invoice = replacementInvoice.value
-    if (!invoice || !selectedClub.value || processingInvoiceIds.value.has(invoice.id)) return
+    if (!invoice || invoice.replacement_invoice_id || !selectedClub.value || processingInvoiceIds.value.has(invoice.id)) return
     replacementInvoice.value = null
     processingInvoiceIds.value.add(invoice.id)
     invoiceActionFeedback.value = ''
@@ -5144,7 +5144,7 @@ const removeExternalMember = async (member) => {
                                             {{ tx('club_memberships.workspace.payment_reminder', 'Mahnung') }}
                                         </button>
                                         <button
-                                            v-if="invoice.status === 'cancelled'"
+                                            v-if="invoice.status === 'cancelled' && !invoice.replacement_invoice_id"
                                             type="button"
                                             class="rounded border border-border px-2 py-1 text-xs font-semibold text-primary disabled:cursor-wait disabled:opacity-60"
                                             :disabled="processingInvoiceIds.has(invoice.id)"
@@ -5152,6 +5152,14 @@ const removeExternalMember = async (member) => {
                                         >
                                             {{ tx('club_memberships.workspace.accidentally_cancelled', 'Ersatzrechnung erstellen') }}
                                         </button>
+                                        <span
+                                            v-else-if="invoice.status === 'cancelled' && invoice.replacement_invoice_id"
+                                            class="rounded border border-border bg-inputBg px-2 py-1 text-xs text-secondary"
+                                        >
+                                            {{ invoice.replacement_invoice_number
+                                                ? tx('club_memberships.workspace.replacement_invoice_badge', 'Ersatzrechnung: {number}', { number: invoice.replacement_invoice_number })
+                                                : tx('club_memberships.workspace.replacement_invoice_exists', 'Ersatzrechnung erstellt') }}
+                                        </span>
                                     </div>
                                 </td>
                             </tr>

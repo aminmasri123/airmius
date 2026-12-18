@@ -160,6 +160,31 @@ class ClubInvoiceLedgerRegressionTest extends TestCase
         $this->assertDatabaseHas('payment_booking_receipts', ['invoice_id' => $replacement->id, 'action' => 'transferred', 'claim_status_after' => 'paid']);
     }
 
+    public function test_replacement_invoice_endpoints_reject_duplicate_requests_and_expose_replacement_reference(): void
+    {
+        $this->cancel();
+
+        $apiUrl = "/api/v1/clubs/{$this->club->id}/membership-invoices/{$this->invoice->id}/replacement";
+        $response = $this->postJson($apiUrl)->assertOk();
+
+        $replacement = Invoice::query()
+            ->where('club_id', $this->club->id)
+            ->whereKeyNot($this->invoice->id)
+            ->firstOrFail();
+
+        $cancelledPayload = collect($response->json('data.invoices'))->firstWhere('id', $this->invoice->id);
+        $this->assertNotNull($cancelledPayload);
+        $this->assertSame($replacement->id, $cancelledPayload['replacement_invoice_id']);
+        $this->assertSame($replacement->number, $cancelledPayload['replacement_invoice_number']);
+
+        $this->postJson($apiUrl)->assertUnprocessable();
+        $this->actingAs($this->owner)
+            ->postJson(route('auth.club-memberships.invoices.replacement.store', $this->invoice))
+            ->assertUnprocessable();
+
+        $this->assertDatabaseCount('invoices', 2);
+    }
+
     public function test_manual_invoice_for_a_paid_or_overlapping_period_is_rejected(): void
     {
         $this->invoice->update(['billing_period_start' => '2027-01-01', 'billing_period_end' => '2027-12-31']);
