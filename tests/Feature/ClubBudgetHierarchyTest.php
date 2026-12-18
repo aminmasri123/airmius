@@ -135,6 +135,7 @@ class ClubBudgetHierarchyTest extends TestCase
         $owner = User::factory()->create();
         $editor = User::factory()->create();
         $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $club->users()->attach($editor->id, ['role' => 'member', 'roles' => ['member'], 'membership_status' => 'active']);
         $this->assignRole($club, $editor, [ClubPermissions::FINANCE_VIEW, ClubPermissions::FINANCE_EDIT], $owner);
         $period = $this->businessPeriod($club);
         $url = "/api/v1/clubs/{$club->id}/budgets";
