@@ -2460,3 +2460,11 @@ Windows, PHP 8.4, Node.js, lokaler Arbeitsstand. `php -l routes/auth.php` und `g
 
 Windows, Node.js, lokaler Arbeitsstand. `node --test tests/Frontend/navigationUx.test.mjs` bestand mit **12 Tests und 0 Fehlern**. Geprüft wurden die Sichtbarkeit beider Links für angemeldete Sportler, die getrennten Filterziele `professional` und `volunteer` sowie die aktive Markierung bei `/jobs?type=volunteer`. Kein produktiver Datenzugriff und kein Browserlauf gegen die Live-Seite.
 
+
+## 2026-12-18 – Bankabgleich 2.0 (CSV/CAMT.053/MT940, Sammelzahlungen, Rücklastschriften, Storno, Web & Mobile)
+- **Umgebung:** Lokal (Windows, PHP 8.4 WinGet mit `extension=mbstring`)
+- **Syntax-Checks (`php -l`):** `BankCsvMapper.php`, `ClubMembershipBankReconciliationService.php`, `ClubMembershipController.php`, `Api/V1/ClubController.php`, `2026_12_18_000001_extend_bank_reconciliation_fields.php` → **OK (0 Fehler)**.
+- **Unit-Tests (`tests/Unit/ClubMembershipBankReconciliationServiceTest.php`):** Alle 4 Prüffälle bestanden (`test_bank_transaction_rows_are_read_and_normalized`, `test_csv_with_metadata_headers_and_windows1252_umlauts_is_parsed`, `test_camt053_xml_parses_credit_and_debit_entries`, `test_mt940_parses_credit_and_debit_entries`).
+- **Nicht ausgeführt / Übersprungen:**
+  - `php artisan test` Feature-Tests: Standard-`php.ini` der WinGet-PHP-Installation hat `extension=mbstring` / `pdo_sqlite` nicht global aktiviert (Subprozess von `artisan test` übernimmt `-d`-Flags nicht). Empfohlen: in `php.ini` aktivieren und `php artisan test tests/Feature/ClubMembershipImportFlowTest.php` + Migration `php artisan migrate` ausführen.
+  - `flutter test` / `npm run build`: nicht ausgeführt in diesem Lauf.

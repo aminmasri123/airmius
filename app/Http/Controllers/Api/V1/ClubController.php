@@ -2053,6 +2053,65 @@ class ClubController extends Controller
         return $this->membershipManagementResponse($request, $club, __('organization.club.bank_transaction_booked'));
     }
 
+    public function bulkConfirmBankTransactions(Request $request, Club $club)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canManageFinance($request, $club), 403);
+        app(WebClubMembershipController::class)->bulkConfirmBankTransactions($request, $club);
+
+        return $this->membershipManagementResponse($request, $club, 'Eindeutige Bankumsätze verbucht.');
+    }
+
+    public function allocateBankTransaction(Request $request, Club $club, BankTransaction $bankTransaction)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canManageFinance($request, $club), 403);
+        abort_unless((int) $bankTransaction->club_id === (int) $club->id, 404);
+        app(WebClubMembershipController::class)->allocateBankTransaction($request, $bankTransaction);
+
+        return $this->membershipManagementResponse($request, $club, __('organization.club.bank_transaction_booked'));
+    }
+
+    public function bookBankTransactionAsFinanceEntry(Request $request, Club $club, BankTransaction $bankTransaction)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canManageFinance($request, $club), 403);
+        abort_unless((int) $bankTransaction->club_id === (int) $club->id, 404);
+        app(WebClubMembershipController::class)->bookBankTransactionAsFinanceEntry($request, $bankTransaction);
+
+        return $this->membershipManagementResponse($request, $club, 'Bankumsatz als Finanzbuchung verbucht.');
+    }
+
+    public function bookBankTransactionChargeback(Request $request, Club $club, BankTransaction $bankTransaction)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canManageFinance($request, $club), 403);
+        abort_unless((int) $bankTransaction->club_id === (int) $club->id, 404);
+        app(WebClubMembershipController::class)->bookBankTransactionChargeback($request, $bankTransaction);
+
+        return $this->membershipManagementResponse($request, $club, 'SEPA-Rücklastschrift verbucht.');
+    }
+
+    public function ignoreBankTransaction(Request $request, Club $club, BankTransaction $bankTransaction)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canManageFinance($request, $club), 403);
+        abort_unless((int) $bankTransaction->club_id === (int) $club->id, 404);
+        app(WebClubMembershipController::class)->ignoreBankTransaction($request, $bankTransaction);
+
+        return $this->membershipManagementResponse($request, $club, 'Bankumsatz ignoriert.');
+    }
+
+    public function reverseBankTransaction(Request $request, Club $club, BankTransaction $bankTransaction)
+    {
+        $this->authorizeVisible($request, $club);
+        abort_unless($this->canManageFinance($request, $club), 403);
+        abort_unless((int) $bankTransaction->club_id === (int) $club->id, 404);
+        app(WebClubMembershipController::class)->reverseBankTransaction($request, $bankTransaction);
+
+        return $this->membershipManagementResponse($request, $club, 'Bankzuordnung storniert.');
+    }
+
     public function updateDatevSettingsApi(Request $request, Club $club)
     {
         $this->authorizeVisible($request, $club);

@@ -1033,7 +1033,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/clubs/{club}/finance-entries/{financeEntry}', [ClubController::class, 'updateFinanceEntry'])->name('clubs.finance-entries.update');
         Route::post('/clubs/{club}/bank-transactions/preview', [ClubController::class, 'previewBankTransactions'])->name('clubs.bank-transactions.preview');
         Route::post('/clubs/{club}/bank-transactions/import', [ClubController::class, 'importBankTransactions'])->name('clubs.bank-transactions.import');
+        Route::post('/clubs/{club}/bank-transactions/bulk-confirm', [ClubController::class, 'bulkConfirmBankTransactions'])->name('clubs.bank-transactions.bulk-confirm');
         Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/confirm', [ClubController::class, 'confirmBankTransaction'])->name('clubs.bank-transactions.confirm');
+        Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/allocate', [ClubController::class, 'allocateBankTransaction'])->name('clubs.bank-transactions.allocate');
+        Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/finance-entry', [ClubController::class, 'bookBankTransactionAsFinanceEntry'])->name('clubs.bank-transactions.finance-entry');
+        Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/chargeback', [ClubController::class, 'bookBankTransactionChargeback'])->name('clubs.bank-transactions.chargeback');
+        Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/ignore', [ClubController::class, 'ignoreBankTransaction'])->name('clubs.bank-transactions.ignore');
+        Route::post('/clubs/{club}/bank-transactions/{bankTransaction}/reverse', [ClubController::class, 'reverseBankTransaction'])->name('clubs.bank-transactions.reverse');
         Route::get('/clubs/{club}/billing', [ClubController::class, 'billing'])->name('clubs.billing');
         Route::get('/clubs/{club}/billing/invoices/{invoice}', [ClubController::class, 'billingInvoice'])
             ->whereNumber('invoice')->name('clubs.billing.invoice');

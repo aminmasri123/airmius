@@ -2054,7 +2054,9 @@ class _ClubMembershipManagementScreenState
   Future<void> _uploadImport(ClubSummary club, {required bool bank}) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: bank ? const ['csv'] : const ['csv', 'xlsx', 'txt'],
+      allowedExtensions: bank
+          ? const ['csv', 'txt', 'xml', 'sta', 'mt940']
+          : const ['csv', 'xlsx', 'txt'],
       withData: true,
     );
     final file = result?.files.single;
@@ -2184,6 +2186,129 @@ class _ClubMembershipManagementScreenState
       if (mounted && club.id == _selectedClubId) _toast(_errorText(error));
     }
   }
+
+  Future<void> _postBankReconciliationAction(
+    ClubSummary club,
+    String path,
+    Map<String, dynamic> body,
+    String fallbackMessage,
+  ) async {
+    try {
+      final response = await http.post(
+        _apiUri(path),
+        headers: {..._apiHeaders(), 'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AirmiusApiException(
+          statusCode: response.statusCode,
+          body: response.body,
+          path: path,
+        );
+      }
+      if (!mounted || club.id != _selectedClubId) return;
+      final decoded = jsonDecode(response.body);
+      final responseData = decoded is Map ? decoded['data'] : null;
+      if (responseData is Map) {
+        _applyManagement(
+          club.id,
+          AirmiusClubManagement.fromJson(
+            Map<String, dynamic>.from(responseData),
+          ),
+        );
+      }
+      final message = decoded is Map ? decoded['message'] : null;
+      _toast(message is String && message.isNotEmpty ? message : fallbackMessage);
+    } catch (error) {
+      if (mounted && club.id == _selectedClubId) _toast(_errorText(error));
+    }
+  }
+
+  Future<void> _bulkConfirmBankTransactions(ClubSummary club) =>
+      _postBankReconciliationAction(
+        club,
+        '/api/v1/clubs/${club.id}/bank-transactions/bulk-confirm',
+        {'min_confidence': 100},
+        'Eindeutige Bankumsätze verbucht.',
+      );
+
+  Future<void> _allocateBankTransaction(
+    ClubSummary club,
+    int transactionId,
+    List<Map<String, dynamic>> allocations, {
+    bool overpaymentAsFinanceEntry = false,
+    String? overpaymentCategory,
+    String? overpaymentTitle,
+  }) =>
+      _postBankReconciliationAction(
+        club,
+        '/api/v1/clubs/${club.id}/bank-transactions/$transactionId/allocate',
+        {
+          'allocations': allocations,
+          'overpayment_as_finance_entry': overpaymentAsFinanceEntry,
+          if (overpaymentCategory != null)
+            'overpayment_category': overpaymentCategory,
+          if (overpaymentTitle != null) 'overpayment_title': overpaymentTitle,
+        },
+        'Bankumsatz zugeordnet.',
+      );
+
+  Future<void> _bookBankTransactionAsFinanceEntry(
+    ClubSummary club,
+    int transactionId, {
+    required String type,
+    required String category,
+    required String title,
+    String? notes,
+  }) =>
+      _postBankReconciliationAction(
+        club,
+        '/api/v1/clubs/${club.id}/bank-transactions/$transactionId/finance-entry',
+        {
+          'type': type,
+          'category': category,
+          'title': title,
+          if (notes != null) 'notes': notes,
+        },
+        'Als Finanzbuchung verbucht.',
+      );
+
+  Future<void> _bookBankTransactionChargeback(
+    ClubSummary club,
+    int transactionId,
+    int invoiceId, {
+    double feeAmount = 0,
+  }) =>
+      _postBankReconciliationAction(
+        club,
+        '/api/v1/clubs/${club.id}/bank-transactions/$transactionId/chargeback',
+        {'invoice_id': invoiceId, 'fee_amount': feeAmount},
+        'SEPA-Rücklastschrift verbucht.',
+      );
+
+  Future<void> _ignoreBankTransaction(
+    ClubSummary club,
+    int transactionId, {
+    String reason = 'Nicht beitragsrelevant',
+  }) =>
+      _postBankReconciliationAction(
+        club,
+        '/api/v1/clubs/${club.id}/bank-transactions/$transactionId/ignore',
+        {'reason': reason},
+        'Bankumsatz ignoriert.',
+      );
+
+  Future<void> _reverseBankTransaction(
+    ClubSummary club,
+    int transactionId,
+    String reason,
+  ) =>
+      _postBankReconciliationAction(
+        club,
+        '/api/v1/clubs/${club.id}/bank-transactions/$transactionId/reverse',
+        {'reason': reason},
+        'Bankzuordnung storniert.',
+      );
 
   Future<Map<String, dynamic>> _previewMembershipImport(
     ClubSummary club,

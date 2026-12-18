@@ -947,3 +947,12 @@ Angemeldete Nutzer sehen in der Sidebar unter „Entdecken“ jetzt getrennte Li
 
 ## 17.12.2026
 - Öffentliche Challenges: Ersteller können ihre Challenge weiterhin bearbeiten und eine abgebrochene Challenge löschen; geschlossene Challenges bleiben nicht bearbeitbar.
+
+## 2026-12-18 – Bankabgleich 2.0 (Web & Mobile)
+- **Bank-Parser ([BankCsvMapper.php](app/Services/BankCsvMapper.php)):** Unterstützung für **CAMT.053 (XML)** und **MT940 (STA)** zusätzlich zu CSV; Windows-1252/ISO-8859-1 → UTF-8-Konvertierung, robuste Trennzeichen-Erkennung bei Bank-Metadaten-Kopfzeilen sowie gespeicherte CSV-Spaltenprofile pro Vereinskonto (`club_money_accounts.csv_mapping`).
+- **Abgleich-Service & APIs ([ClubMembershipBankReconciliationService.php](app/Services/ClubMembershipBankReconciliationService.php), [ClubMembershipController.php](app/Http/Controllers/ClubMembershipController.php), [Api/V1/ClubController.php](app/Http/Controllers/Api/V1/ClubController.php)):**
+  - Negative Umsätze (Ausgaben & SEPA-Rücklastschriften) werden importiert statt übersprungen.
+  - Neue Endpunkte (Web & Mobile API v1): Massen-Bestätigung (`bulk-confirm`), manuelle 1:1 & 1:n Sammel-/Teil-/Überzahlungs-Zuordnung (`allocate`, inkl. Restbetrag als Spende/Einnahme), direkte Finanzbuchung (`finance-entry`), SEPA-Rücklastschrift (`chargeback`), Ignorieren (`ignore`) und revisionssicheres Storno/Entkoppeln mit Pflichtgrund & Geschäftsjahr-Sperre (`reverse`).
+  - Optionale Direktverbuchung eindeutiger 100%-Treffer beim Import (`auto_book_exact`).
+- **Web-UI ([ClubMembershipPaymentsPanel.vue](resources/js/Components/ClubMemberships/ClubMembershipPaymentsPanel.vue), [Index.vue](resources/js/Pages/Auth/Dashboard/ClubMemberships/Index.vue)):** KPI-Leiste, Suche, Verwendungszweck immer sichtbar, DSGVO-IBAN-Maskierung mit Admin-Toggle, Massen-Bestätigung sowie Modals für Sammel-Zuordnung, Finanzbuchung, Rücklastschrift und Storno.
+- **Flutter Mobile ([club_membership_management_screen.dart](mobile/airmius_mobile/lib/screens/club_membership_management_screen.dart)):** Dateiauswahl um `.xml/.sta/.mt940` erweitert und API-Aktionen für Bulk-Confirm, Allocate, Finance-Entry, Chargeback, Ignore und Reverse ergänzt.

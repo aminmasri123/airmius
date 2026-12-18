@@ -482,7 +482,13 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::post('/clubs/{club}/membership/finance-entries', [ClubMembershipController::class, 'storeFinanceEntry'])->name('auth.club-memberships.finance-entries.store');
     Route::put('/clubs/{club}/membership/finance-entries/{financeEntry}', [ClubMembershipController::class, 'updateFinanceEntry'])->name('auth.club-memberships.finance-entries.update');
     Route::post('/clubs/{club}/membership/bank-transactions/import', [ClubMembershipController::class, 'importBankTransactions'])->name('auth.club-memberships.bank-transactions.import');
+    Route::post('/clubs/{club}/membership/bank-transactions/bulk-confirm', [ClubMembershipController::class, 'bulkConfirmBankTransactions'])->name('auth.club-memberships.bank-transactions.bulk-confirm');
     Route::post('/membership-bank-transactions/{bankTransaction}/confirm', [ClubMembershipController::class, 'confirmBankTransaction'])->name('auth.club-memberships.bank-transactions.confirm');
+    Route::post('/membership-bank-transactions/{bankTransaction}/allocate', [ClubMembershipController::class, 'allocateBankTransaction'])->name('auth.club-memberships.bank-transactions.allocate');
+    Route::post('/membership-bank-transactions/{bankTransaction}/finance-entry', [ClubMembershipController::class, 'bookBankTransactionAsFinanceEntry'])->name('auth.club-memberships.bank-transactions.finance-entry');
+    Route::post('/membership-bank-transactions/{bankTransaction}/chargeback', [ClubMembershipController::class, 'bookBankTransactionChargeback'])->name('auth.club-memberships.bank-transactions.chargeback');
+    Route::post('/membership-bank-transactions/{bankTransaction}/ignore', [ClubMembershipController::class, 'ignoreBankTransaction'])->name('auth.club-memberships.bank-transactions.ignore');
+    Route::post('/membership-bank-transactions/{bankTransaction}/reverse', [ClubMembershipController::class, 'reverseBankTransaction'])->name('auth.club-memberships.bank-transactions.reverse');
     Route::put('/clubs/{club}/membership/datev-settings', [ClubMembershipController::class, 'updateDatevSettings'])->name('auth.club-memberships.datev-settings.update');
     Route::get('/clubs/{club}/membership/datev-export', [ClubMembershipController::class, 'exportDatev'])->name('auth.club-memberships.datev-export');
 

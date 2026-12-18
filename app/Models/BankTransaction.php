@@ -17,6 +17,7 @@ class BankTransaction extends Model
         'club_money_account_id',
         'invoice_id',
         'payment_id',
+        'finance_entry_id',
         'imported_by',
         'transaction_hash',
         'booking_date',
@@ -78,6 +79,11 @@ class BankTransaction extends Model
     public function payment()
     {
         return $this->belongsTo(Payment::class);
+    }
+
+    public function financeEntry()
+    {
+        return $this->belongsTo(ClubFinanceEntry::class, 'finance_entry_id');
     }
 
     public function importer()

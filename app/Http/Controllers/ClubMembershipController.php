@@ -2679,16 +2679,31 @@ class ClubMembershipController extends Controller
             'file' => ['required', 'file', 'max:10240'],
             'club_money_account_id' => ['nullable', 'integer'],
             'mapping' => ['nullable', 'json'],
+            'auto_book_exact' => ['nullable', 'boolean'],
         ]);
 
-        $mapper = app(\App\Services\BankCsvMapper::class);
-        $parsed = $mapper->inspect($data['file']->getRealPath(), $mapper->decodeMapping($data['mapping'] ?? null));
-        abort_if($parsed['needs_mapping'], 422, 'Bitte Datum und Betrag den CSV-Spalten zuordnen.');
-        $rows = $parsed['rows'];
         $accountId = app(ClubMoneyAccountService::class)->resolve(
             (int) $club->id, 'bank', $request->integer('club_money_account_id') ?: null, requireSelection: true,
         );
         abort_if($accountId && ! Schema::hasColumn('bank_transactions', 'club_money_account_id'), 503, 'Kontenmigration ist noch nicht aktiviert.');
+
+        $moneyAccount = $accountId ? \App\Models\ClubMoneyAccount::query()->where('club_id', $club->id)->find($accountId) : null;
+        $savedMapping = ($moneyAccount && Schema::hasColumn('club_money_accounts', 'csv_mapping') && is_array($moneyAccount->csv_mapping))
+            ? $moneyAccount->csv_mapping
+            : [];
+
+        $mapper = app(\App\Services\BankCsvMapper::class);
+        $requestedMapping = $mapper->decodeMapping($data['mapping'] ?? null);
+        $parsed = $mapper->inspect($data['file']->getRealPath(), $requestedMapping, $savedMapping);
+        abort_if($parsed['needs_mapping'], 422, 'Bitte Datum und Betrag den CSV-Spalten zuordnen.');
+
+        if ($moneyAccount && $parsed['format'] === 'csv' && $requestedMapping !== [] && Schema::hasColumn('club_money_accounts', 'csv_mapping')) {
+            $moneyAccount->update(['csv_mapping' => $parsed['mapping']]);
+        }
+
+        $rows = $parsed['rows'];
+        $autoBookExact = $request->boolean('auto_book_exact');
+        $service = app(ClubMembershipBankReconciliationService::class);
         $stats = [
             'imported' => 0,
             'auto_matched' => 0,
@@ -2699,9 +2714,9 @@ class ClubMembershipController extends Controller
         ];
 
         foreach ($rows as $row) {
-            $transaction = app(ClubMembershipBankReconciliationService::class)->transactionFromRow($row);
+            $transaction = $service->transactionFromRow($row);
 
-            if (! $transaction || blank($transaction['booking_date']) || (float) $transaction['amount'] <= 0 || $transaction['currency'] !== 'EUR') {
+            if (! $transaction || blank($transaction['booking_date']) || abs((float) $transaction['amount']) < 0.005 || $transaction['currency'] !== 'EUR') {
                 $stats['skipped']++;
 
                 continue;
@@ -2714,11 +2729,11 @@ class ClubMembershipController extends Controller
             }
             $transaction['transaction_hash'] = app(ClubMoneyAccountService::class)->transactionHash($transaction['transaction_hash'], $accountId);
 
-            $match = $this->findInvoiceMatchForBankTransaction($club, $transaction);
+            $match = $service->matchTransaction($club, $transaction);
             $status = $this->bankTransactionImportStatus($match);
 
-            DB::transaction(function () use ($club, $request, $transaction, $match, $status, $accountId) {
-                BankTransaction::create([
+            $bankTx = DB::transaction(function () use ($club, $request, $transaction, $match, $status, $accountId) {
+                return BankTransaction::create([
                     'club_id' => $club->id,
                     ...(Schema::hasColumn('bank_transactions', 'club_money_account_id')
                         ? ['club_money_account_id' => $accountId] : []),
@@ -2740,12 +2755,26 @@ class ClubMembershipController extends Controller
             });
 
             $stats['imported']++;
+
+            if ($autoBookExact && (float) $transaction['amount'] > 0 && ($match['confidence'] ?? 0) >= 100 && $match['invoice']) {
+                try {
+                    $allocs = ! empty($match['allocations'])
+                        ? array_map(fn (array $a) => ['invoice_id' => $a['invoice']->id, 'amount' => $a['amount_cents'] / 100], $match['allocations'])
+                        : [['invoice_id' => $match['invoice']->id, 'amount' => (float) $transaction['amount']]];
+                    $service->allocateExistingTransaction($bankTx, $allocs, null, $request->user());
+                    $stats['auto_matched']++;
+                    continue;
+                } catch (\Throwable) {
+                    // Fall back to suggested if auto-booking fails
+                }
+            }
+
             $stats[$status === 'suggested' ? 'suggested' : 'unmatched']++;
         }
 
         return back()->with(
             'success',
-            "Bankabgleich fertig: 0 automatisch bezahlt, {$stats['suggested']} Vorschläge zur manuellen Bestätigung, {$stats['unmatched']} offen, {$stats['duplicates']} Duplikate."
+            "Bankabgleich fertig: {$stats['auto_matched']} automatisch bezahlt, {$stats['suggested']} Vorschläge zur manuellen Bestätigung, {$stats['unmatched']} offen, {$stats['duplicates']} Duplikate."
         );
     }
 
@@ -2760,8 +2789,13 @@ class ClubMembershipController extends Controller
             'mapping' => ['nullable', 'json'],
         ]);
         $accountId = app(ClubMoneyAccountService::class)->resolve((int) $club->id, 'bank', $request->integer('club_money_account_id') ?: null, requireSelection: true);
+        $moneyAccount = $accountId ? \App\Models\ClubMoneyAccount::query()->where('club_id', $club->id)->find($accountId) : null;
+        $savedMapping = ($moneyAccount && Schema::hasColumn('club_money_accounts', 'csv_mapping') && is_array($moneyAccount->csv_mapping))
+            ? $moneyAccount->csv_mapping
+            : [];
         $mapper = app(\App\Services\BankCsvMapper::class);
-        $parsed = $mapper->inspect($data['file']->getRealPath(), $mapper->decodeMapping($data['mapping'] ?? null));
+        $parsed = $mapper->inspect($data['file']->getRealPath(), $mapper->decodeMapping($data['mapping'] ?? null), $savedMapping);
+        $service = app(ClubMembershipBankReconciliationService::class);
 
         $rows = [];
         $errors = [];
@@ -2778,9 +2812,9 @@ class ClubMembershipController extends Controller
         foreach ($parsed['rows'] as $index => $rawRow) {
             $rowNumber = $index + 2;
             $stats['total']++;
-            $transaction = app(ClubMembershipBankReconciliationService::class)->transactionFromRow($rawRow);
+            $transaction = $service->transactionFromRow($rawRow);
 
-            if (! $transaction || blank($transaction['booking_date']) || (float) $transaction['amount'] <= 0 || $transaction['currency'] !== 'EUR') {
+            if (! $transaction || blank($transaction['booking_date']) || abs((float) $transaction['amount']) < 0.005 || $transaction['currency'] !== 'EUR') {
                 $stats['invalid']++;
                 $errors[] = [
                     'row' => $rowNumber,
@@ -2793,7 +2827,7 @@ class ClubMembershipController extends Controller
             $duplicate = app(ClubMoneyAccountService::class)->isDuplicateTransaction((int) $club->id, $transaction['transaction_hash'], $accountId);
             $match = $duplicate
                 ? ['invoice' => null, 'status' => 'duplicate', 'confidence' => 100, 'reason' => __('organization.club.bank_preview_duplicate')]
-                : $this->findInvoiceMatchForBankTransaction($club, $transaction);
+                : $service->matchTransaction($club, $transaction);
 
             $stats[$match['status'] === 'duplicate' ? 'duplicates' : $match['status']]++;
             if (! $duplicate) {
@@ -2823,6 +2857,7 @@ class ClubMembershipController extends Controller
 
         return [
             'file_name' => $data['file']->getClientOriginalName(),
+            'format' => $parsed['format'] ?? 'csv',
             'can_import' => $stats['importable'] > 0,
             'columns' => $parsed['columns'],
             'mapping' => $parsed['mapping'],
@@ -2867,6 +2902,117 @@ class ClubMembershipController extends Controller
         });
 
         return back()->with('success', __('organization.club.bank_transaction_booked'));
+    }
+
+    public function bulkConfirmBankTransactions(Request $request, Club $club)
+    {
+        abort_unless(ClubPermissions::allows($club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        $this->planFeatures->ensureAllows($club, 'bank_reconciliation');
+
+        $minConfidence = max(50, min(100, $request->integer('min_confidence', 100)));
+        $result = app(ClubMembershipBankReconciliationService::class)->bulkConfirmSuggested($club, $minConfidence, $request->user());
+
+        return back()->with(
+            'success',
+            "{$result['confirmed']} eindeutige Bankumsätze verbucht".($result['skipped'] > 0 ? " ({$result['skipped']} übersprungen)." : '.')
+        );
+    }
+
+    public function allocateBankTransaction(Request $request, BankTransaction $bankTransaction)
+    {
+        abort_unless(ClubPermissions::allows($bankTransaction->club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        $this->planFeatures->ensureAllows($bankTransaction->club, 'bank_reconciliation');
+
+        $data = $request->validate([
+            'allocations' => ['required', 'array', 'min:1'],
+            'allocations.*.invoice_id' => ['required', 'integer'],
+            'allocations.*.amount' => ['required', 'numeric', 'gt:0'],
+            'overpayment_as_finance_entry' => ['nullable', 'boolean'],
+            'overpayment_category' => ['nullable', 'string', 'max:120'],
+            'overpayment_title' => ['nullable', 'string', 'max:180'],
+        ]);
+
+        $overpayment = $request->boolean('overpayment_as_finance_entry')
+            ? ['category' => $data['overpayment_category'] ?? 'Spende / Überzahlung', 'title' => $data['overpayment_title'] ?? null]
+            : null;
+
+        app(ClubMembershipBankReconciliationService::class)->allocateExistingTransaction(
+            $bankTransaction,
+            $data['allocations'],
+            $overpayment,
+            $request->user()
+        );
+
+        return back()->with('success', __('organization.club.bank_transaction_booked'));
+    }
+
+    public function bookBankTransactionAsFinanceEntry(Request $request, BankTransaction $bankTransaction)
+    {
+        abort_unless(ClubPermissions::allows($bankTransaction->club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        $this->planFeatures->ensureAllows($bankTransaction->club, 'bank_reconciliation');
+
+        $data = $request->validate([
+            'type' => ['nullable', Rule::in(['income', 'expense'])],
+            'category' => ['required', 'string', 'max:120'],
+            'title' => ['required', 'string', 'max:180'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        app(ClubMembershipBankReconciliationService::class)->bookAsFinanceEntry($bankTransaction, $data, $request->user());
+
+        return back()->with('success', 'Bankumsatz als Finanzbuchung verbucht.');
+    }
+
+    public function bookBankTransactionChargeback(Request $request, BankTransaction $bankTransaction)
+    {
+        abort_unless(ClubPermissions::allows($bankTransaction->club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        $this->planFeatures->ensureAllows($bankTransaction->club, 'bank_reconciliation');
+
+        $data = $request->validate([
+            'invoice_id' => ['required', 'integer'],
+            'fee_amount' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $invoice = Invoice::query()
+            ->where('club_id', $bankTransaction->club_id)
+            ->findOrFail((int) $data['invoice_id']);
+
+        app(ClubMembershipBankReconciliationService::class)->bookChargeback(
+            $bankTransaction,
+            $invoice,
+            (float) ($data['fee_amount'] ?? 0),
+            $request->user()
+        );
+
+        return back()->with('success', 'SEPA-Rücklastschrift verbucht und Rechnung wieder geöffnet.');
+    }
+
+    public function ignoreBankTransaction(Request $request, BankTransaction $bankTransaction)
+    {
+        abort_unless(ClubPermissions::allows($bankTransaction->club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        $this->planFeatures->ensureAllows($bankTransaction->club, 'bank_reconciliation');
+
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        app(ClubMembershipBankReconciliationService::class)->ignoreTransaction($bankTransaction, $data['reason'] ?? null, $request->user());
+
+        return back()->with('success', 'Bankumsatz als ignoriert markiert.');
+    }
+
+    public function reverseBankTransaction(Request $request, BankTransaction $bankTransaction)
+    {
+        abort_unless(ClubPermissions::allows($bankTransaction->club, $request->user(), ClubPermissions::FINANCE_EDIT), 403);
+        $this->planFeatures->ensureAllows($bankTransaction->club, 'bank_reconciliation');
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:255'],
+        ]);
+
+        app(ClubMembershipBankReconciliationService::class)->reverseTransaction($bankTransaction, $data['reason'], $request->user());
+
+        return back()->with('success', 'Bankzuordnung storniert und Umsatz zurückgesetzt.');
     }
 
     public function updateDatevSettings(Request $request, Club $club)

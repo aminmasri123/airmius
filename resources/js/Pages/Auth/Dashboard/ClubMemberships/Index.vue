@@ -220,6 +220,7 @@ const surveyForm = ref({
 const bankImportForm = useForm({
     file: null,
     club_money_account_id: null,
+    auto_book_exact: false,
 })
 const bankImportPreview = ref(null)
 const bankImportMapping = ref({})
@@ -2612,6 +2613,7 @@ const bankImportPayload = () => {
     const payload = new FormData()
     if (bankImportForm.file) payload.append('file', bankImportForm.file)
     if (bankImportForm.club_money_account_id) payload.append('club_money_account_id', bankImportForm.club_money_account_id)
+    if (bankImportForm.auto_book_exact) payload.append('auto_book_exact', '1')
     const mapping = Object.fromEntries(Object.entries(bankImportMapping.value).filter(([, index]) => Number.isInteger(index)))
     if (Object.keys(mapping).length) payload.append('mapping', JSON.stringify(mapping))
     return payload
@@ -6385,16 +6387,21 @@ const removeExternalMember = async (member) => {
                 <form class="mt-5 space-y-4" @submit.prevent="bankImportPreview && !bankImportPreview.needs_mapping ? importBankTransactions() : previewBankTransactions()">
                     <label v-if="financeOptions.accounts.some(a => a.type === 'bank')" class="block text-sm text-secondary">Bankkonto<select :disabled="bankImportPreviewLoading || bankImportSubmitting" v-model="bankImportForm.club_money_account_id" required class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" @change="bankImportPreview = null"><option :value="null" disabled>Auswählen</option><option v-for="a in financeOptions.accounts.filter(a => a.type === 'bank' && a.is_active !== false)" :key="a.id" :value="a.id">{{ a.name }}</option></select></label>
                     <div>
-                        <label for="bank-import-file" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.csv_file', 'CSV-Datei') }}</label>
+                        <label for="bank-import-file" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.csv_file', 'Bankdatei (CSV, CAMT.053 XML, MT940)') }}</label>
                         <input
                             id="bank-import-file" type="file" :disabled="bankImportPreviewLoading || bankImportSubmitting"
-                            accept=".csv,.txt"
+                            accept=".csv,.txt,.xml,.sta,.mt940"
                             required
                             class="mt-1 block w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
                             @input="resetBankImportPreview($event.target.files[0])"
                         >
                         <p v-if="bankImportForm.errors.file" class="mt-2 text-sm text-readable-red">{{ bankImportForm.errors.file }}</p>
                     </div>
+
+                    <label class="flex items-center gap-2 text-xs text-secondary">
+                        <input v-model="bankImportForm.auto_book_exact" type="checkbox" :disabled="bankImportPreviewLoading || bankImportSubmitting" class="rounded border-border">
+                        Eindeutige 100%-Treffer (Rechnungsnummer &amp; Betrag exakt) beim Import direkt verbuchen
+                    </label>
 
                     <p class="rounded-lg border border-border bg-bg p-3 text-xs text-secondary">
                         {{ tx('club_memberships.workspace.bank_import_hint', 'Die Vorschau schreibt noch nichts. Nach dem Import bleiben Treffer Vorschläge; eine Zahlung entsteht erst durch Bestätigung der Zuordnung.') }}
