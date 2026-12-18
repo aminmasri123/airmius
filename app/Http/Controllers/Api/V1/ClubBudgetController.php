@@ -127,6 +127,7 @@ class ClubBudgetController extends Controller
 
         $this->validateScope($data);
         $this->validateUniqueVersion($club, $data, $budget);
+        $this->validateExpenseAllocation($club, $data, $budget);
 
         $result = array_replace($data, [
             'club_department_id' => $data['scope_type'] === 'department' ? $data['club_department_id'] : null,
@@ -137,6 +138,48 @@ class ClubBudgetController extends Controller
         ]);
 
         return ClubFinanceWorkspaceReadiness::ready() ? $result : Arr::except($result, ['club_project_id']);
+    }
+
+    /**
+     * Die Ausgabenplanung der Unterbudgets darf das übergeordnete Budget nicht übersteigen.
+     * Archivierte und abgelehnte Budgets zählen nicht mit.
+     */
+    private function validateExpenseAllocation(Club $club, array $data, ?ClubBudget $budget): void
+    {
+        $inactive = ['archived', 'rejected'];
+        $expense = (int) $data['planned_expense_cents'];
+
+        if (! empty($data['parent_id']) && ! in_array($data['approval_status'], $inactive, true)) {
+            $parent = ClubBudget::query()->where('club_id', $club->id)->findOrFail($data['parent_id']);
+            $siblings = (int) ClubBudget::query()
+                ->where('club_id', $club->id)
+                ->where('parent_id', $parent->id)
+                ->whereNotIn('approval_status', $inactive)
+                ->when($budget, fn ($query) => $query->whereKeyNot($budget->id))
+                ->sum('planned_expense_cents');
+
+            if ($siblings + $expense > (int) $parent->planned_expense_cents) {
+                throw ValidationException::withMessages(['planned_expense_cents' => __('Die Ausgaben der Unterbudgets (:total) dürfen das übergeordnete Budget (:limit) nicht überschreiten. Noch verteilbar: :free.', [
+                    'total' => number_format(($siblings + $expense) / 100, 2, ',', '.').' €',
+                    'limit' => number_format($parent->planned_expense_cents / 100, 2, ',', '.').' €',
+                    'free' => number_format(max(0, $parent->planned_expense_cents - $siblings) / 100, 2, ',', '.').' €',
+                ])]);
+            }
+        }
+
+        if ($budget) {
+            $children = (int) ClubBudget::query()
+                ->where('club_id', $club->id)
+                ->where('parent_id', $budget->id)
+                ->whereNotIn('approval_status', $inactive)
+                ->sum('planned_expense_cents');
+
+            if ($children > $expense) {
+                throw ValidationException::withMessages(['planned_expense_cents' => __('Das Budget darf nicht kleiner sein als die Summe seiner Unterbudgets (:children).', [
+                    'children' => number_format($children / 100, 2, ',', '.').' €',
+                ])]);
+            }
+        }
     }
 
     private function validateScope(array $data): void

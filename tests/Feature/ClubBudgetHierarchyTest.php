@@ -106,6 +106,30 @@ class ClubBudgetHierarchyTest extends TestCase
         }
     }
 
+    public function test_child_budget_expenses_cannot_exceed_parent_budget(): void
+    {
+        $owner = User::factory()->create();
+        $club = Club::factory()->create(['owner_id' => $owner->id]);
+        $period = $this->businessPeriod($club);
+        Sanctum::actingAs($owner);
+        $url = "/api/v1/clubs/{$club->id}/budgets";
+
+        $parentId = $this->postJson($url, $this->payload($period, ['name' => 'Parent', 'planned_expense_cents' => 10000]))->assertCreated()->json('data.id');
+        $childId = $this->postJson($url, $this->payload($period, ['parent_id' => $parentId, 'name' => 'A', 'planned_expense_cents' => 6000]))->assertCreated()->json('data.id');
+
+        $this->postJson($url, $this->payload($period, ['parent_id' => $parentId, 'name' => 'Too large', 'planned_expense_cents' => 10001]))
+            ->assertUnprocessable()->assertJsonValidationErrors('planned_expense_cents');
+        $this->postJson($url, $this->payload($period, ['parent_id' => $parentId, 'name' => 'Sibling', 'planned_expense_cents' => 5000]))
+            ->assertUnprocessable();
+        $this->postJson($url, $this->payload($period, ['parent_id' => $parentId, 'name' => 'Sibling', 'planned_expense_cents' => 4000]))
+            ->assertCreated();
+
+        $this->putJson("$url/$childId", $this->payload($period, ['parent_id' => $parentId, 'name' => 'A', 'planned_expense_cents' => 7000]))
+            ->assertUnprocessable();
+        $this->putJson("$url/$parentId", $this->payload($period, ['name' => 'Parent', 'planned_expense_cents' => 9000]))
+            ->assertUnprocessable()->assertJsonValidationErrors('planned_expense_cents');
+    }
+
     public function test_finance_approval_permission_is_separate_from_edit_permission(): void
     {
         $owner = User::factory()->create();
