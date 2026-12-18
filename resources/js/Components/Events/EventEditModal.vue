@@ -1,4 +1,6 @@
 ﻿<script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
+
 defineProps({
     show: { type: Boolean, default: false },
     editForm: { type: Object, required: true },
@@ -143,8 +145,8 @@ defineEmits(['close'])
                                 <input id="edit-location-city" v-model="editForm.location_city" class="mt-1 w-full rounded-lg border-border bg-inputBg text-primary" />
                             </div>
                             <div>
-                                <label class="text-xs font-semibold uppercase text-secondary" for="edit-location-country">Land</label>
-                                <input id="edit-location-country" v-model="editForm.location_country" maxlength="2" class="mt-1 w-full rounded-lg border-border bg-inputBg uppercase text-primary" placeholder="DE" />
+                                <span class="text-xs font-semibold uppercase text-secondary">Land</span>
+                                <CountrySelect v-model="editForm.location_country" label="Land" />
                             </div>
                         </div>
                     </div>

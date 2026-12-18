@@ -1,4 +1,5 @@
 ﻿<script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
 import { eventsOnDay } from '@/Components/Events/calendarWindow.js'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import AppEmptyState from '@/Components/UI/AppEmptyState.vue'
@@ -1585,10 +1586,8 @@ const resetFilters = () => {
                                 </div>
 
                                 <div>
-                    <label for="event-location-country" class="block text-sm font-semibold text-primary">{{ $t('Land') }}</label>
-                                    <input id="event-location-country" v-model="form.location_country" maxlength="2"
-                                        class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 uppercase text-primary placeholder-secondary focus:border-borderHover focus:ring-borderHover"
-                                        :placeholder="$t('DE')">
+                    <span class="block text-sm font-semibold text-primary">{{ $t('Land') }}</span>
+                                    <CountrySelect v-model="form.location_country" :label="$t('Land')" />
                                 </div>
                             </div>
 

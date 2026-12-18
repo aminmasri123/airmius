@@ -1,4 +1,5 @@
 ﻿<script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
 import Modal from '@/Components/Modal.vue'
 import { computed } from 'vue'
 
@@ -158,13 +159,8 @@ const submitLabel = computed(() => {
                         </div>
 
                         <div>
-                            <label class="text-xs font-semibold uppercase tracking-wide text-secondary">Land</label>
-                            <input
-                                v-model="form.pickup_country"
-                                maxlength="2"
-                                class="mt-1 w-full rounded-lg border-border bg-inputBg uppercase text-primary"
-                                placeholder="DE"
-                            >
+                            <span class="text-xs font-semibold uppercase tracking-wide text-secondary">Land</span>
+                            <CountrySelect v-model="form.pickup_country" label="Land" />
                             <p v-if="form.errors.pickup_country" class="mt-1 text-xs text-readable-red">{{ form.errors.pickup_country }}</p>
                         </div>
 

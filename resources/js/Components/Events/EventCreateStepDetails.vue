@@ -1,4 +1,6 @@
 ﻿<script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
+
 defineProps({
     eventCreation: { type: Object, default: () => ({}) },
     form: { type: Object, required: true },
@@ -141,14 +143,8 @@ defineProps({
             </div>
 
             <div>
-                <label for="event-location-country" class="block text-sm font-semibold text-primary">Land</label>
-                <input
-                    id="event-location-country"
-                    v-model="form.location_country"
-                    maxlength="2"
-                    class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-3 uppercase text-primary placeholder-secondary focus:border-borderHover focus:ring-borderHover"
-                    placeholder="DE"
-                />
+                <span class="block text-sm font-semibold text-primary">Land</span>
+                <CountrySelect v-model="form.location_country" label="Land" />
             </div>
         </div>
 

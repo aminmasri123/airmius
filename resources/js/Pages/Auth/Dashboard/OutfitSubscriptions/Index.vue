@@ -1,4 +1,5 @@
 ﻿<script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import Modal from '@/Components/Modal.vue'
 import SearchableSelect from '@/Components/SearchableSelect.vue'
@@ -828,10 +829,10 @@ const submitIssue = async () => {
                             <span class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Hausnummer', 'Hausnummer') }}</span>
                             <input v-model="shippingHouseNumber" class="mt-1 w-full rounded-lg border-border bg-card text-sm text-primary" placeholder="12a">
                         </label>
-                        <label class="block">
+                        <div class="block">
                             <span class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.Land', 'Land') }}</span>
-                            <input v-model="shippingCountry" maxlength="2" class="mt-1 w-full rounded-lg border-border bg-card text-sm uppercase text-primary" placeholder="DE">
-                        </label>
+                            <CountrySelect v-model="shippingCountry" :label="tx('auto.Land', 'Land')" />
+                        </div>
                         <label class="block">
                             <span class="text-xs font-semibold uppercase text-secondary">{{ tx('auto.PLZ', 'PLZ') }}</span>
                             <input v-model="shippingPostalCode" class="mt-1 w-full rounded-lg border-border bg-card text-sm text-primary" placeholder="12345">

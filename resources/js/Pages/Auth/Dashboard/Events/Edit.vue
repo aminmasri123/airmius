@@ -1,4 +1,5 @@
 <script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
 import AppLayout from '@/Components/Auth/Layouts/AppLayout.vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import { computed, watch } from 'vue'
@@ -160,7 +161,7 @@ const submit = () => {
                     <label><span class="field-label">{{ $t('Nr.') }}</span><input v-model="form.location_house_number" class="field-input" /></label>
                     <label><span class="field-label">{{ $t('PLZ') }}</span><input v-model="form.location_postal_code" class="field-input" /></label>
                     <label><span class="field-label">{{ $t('Stadt') }}</span><input v-model="form.location_city" class="field-input" /></label>
-                    <label><span class="field-label">{{ $t('Land') }}</span><input v-model="form.location_country" maxlength="2" class="field-input uppercase" placeholder="DE" /></label>
+                    <div><span class="field-label">{{ $t('Land') }}</span><CountrySelect v-model="form.location_country" :label="$t('Land')" /></div>
                 </div>
             </section>
 

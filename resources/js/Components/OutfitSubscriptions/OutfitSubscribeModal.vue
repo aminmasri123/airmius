@@ -1,4 +1,5 @@
 ﻿<script setup>
+import CountrySelect from '@/Components/CountrySelect.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -115,10 +116,10 @@ const shippingNoteModel = model('shippingNote', 'update:shippingNote')
                         <span class="text-xs font-semibold uppercase text-secondary">Hausnummer</span>
                         <input v-model="shippingHouseNumberModel" class="mt-1 w-full rounded-lg border-border bg-card text-sm text-primary" placeholder="12a">
                     </label>
-                    <label class="block">
+                    <div class="block">
                         <span class="text-xs font-semibold uppercase text-secondary">Land</span>
-                        <input v-model="shippingCountryModel" maxlength="2" class="mt-1 w-full rounded-lg border-border bg-card text-sm uppercase text-primary" placeholder="DE">
-                    </label>
+                        <CountrySelect v-model="shippingCountryModel" label="Land" />
+                    </div>
                     <label class="block">
                         <span class="text-xs font-semibold uppercase text-secondary">PLZ</span>
                         <input v-model="shippingPostalCodeModel" class="mt-1 w-full rounded-lg border-border bg-card text-sm text-primary" placeholder="12345">
