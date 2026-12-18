@@ -1898,8 +1898,23 @@ const applyContributionRuleToMember = (member) => {
 }
 
 const activeContributionRules = computed(() => contributionRules.value.filter((rule) => rule.is_active !== false))
+const selectedMemberRuleIds = ref({})
+const selectedExternalRuleId = ref('')
+
+const matchedContributionRuleId = (form) => {
+    const typeId = normalizedMembershipTypeId(form.club_membership_type_id)
+    const amount = Number(form.contribution_amount)
+    const interval = form.contribution_interval || 'none'
+    const match = activeContributionRules.value.find((rule) => {
+        const ruleTypeId = normalizedMembershipTypeId(rule.club_membership_type_id)
+        const typeMatches = ruleTypeId === null || ruleTypeId === typeId
+        return typeMatches && Number(rule.amount) === amount && (rule.billing_interval || 'none') === interval
+    })
+    return match ? String(match.id) : ''
+}
 
 const applySelectedContributionRuleToMember = (member, ruleId) => {
+    selectedMemberRuleIds.value[member.id] = ruleId || ''
     const rule = activeContributionRules.value.find((item) => String(item.id) === String(ruleId))
     if (!rule) return
 
@@ -1912,6 +1927,7 @@ const applySelectedContributionRuleToMember = (member, ruleId) => {
 }
 
 const applySelectedContributionRuleToExternal = (ruleId) => {
+    selectedExternalRuleId.value = ruleId || ''
     const rule = activeContributionRules.value.find((item) => String(item.id) === String(ruleId))
     if (!rule) return
 
@@ -2001,8 +2017,60 @@ const removeMember = async (member) => {
     })
 }
 
+const activeInvoiceMember = ref(null)
+
+const calculateAmountForPeriod = (member, startStr, endStr) => {
+    const form = member.is_external ? member : formFor(member)
+    const rule = matchingContributionRuleForType(form.club_membership_type_id)
+    const baseAmount = Number(form.contribution_amount || rule?.amount || 0)
+    const interval = form.contribution_interval || rule?.billing_interval || 'none'
+    const startDate = dateOnly(startStr)
+    const endDate = dateOnly(endStr)
+
+    if (!baseAmount || !startDate || !endDate || endDate < startDate) return null
+    if (!['monthly', 'quarterly', 'half_yearly', 'yearly'].includes(interval)) {
+        return baseAmount.toFixed(2)
+    }
+
+    let totalCents = 0
+    let cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())
+    let guard = 0
+    while (cursor <= endDate && guard < 120) {
+        guard += 1
+        const periodEnd = addPeriod(cursor, interval)
+        if (!periodEnd) break
+        if (periodEnd <= endDate) {
+            totalCents += Math.round(baseAmount * 100)
+            cursor = new Date(periodEnd.getFullYear(), periodEnd.getMonth(), periodEnd.getDate() + 1)
+        } else {
+            const fullDays = inclusiveDays(cursor, periodEnd)
+            const activeDays = inclusiveDays(cursor, endDate)
+            if (fullDays > 0 && activeDays > 0) {
+                totalCents += Math.round(Math.round(baseAmount * 100) * activeDays / fullDays)
+            }
+            break
+        }
+    }
+
+    return (totalCents / 100).toFixed(2)
+}
+
+watch(
+    () => [invoiceForm.billing_period_start, invoiceForm.billing_period_end],
+    ([start, end], [prevStart, prevEnd]) => {
+        if (!activeInvoiceMember.value || invoiceForm.waived) return
+        if (!start || !end || (start === prevStart && end === prevEnd)) return
+        if (!prevStart && !prevEnd) return
+        const calculated = calculateAmountForPeriod(activeInvoiceMember.value, start, end)
+        if (calculated !== null) {
+            invoiceForm.amount = calculated
+        }
+    },
+)
+
 const openInvoice = (member) => {
     if (invoiceForm.processing) return
+    activeInvoiceMember.value = null
     invoiceForm.reset()
     invoiceForm.clearErrors()
     invoiceForm.paid_at = localDateString()
@@ -2016,6 +2084,7 @@ const openInvoice = (member) => {
     invoiceForm.due_date = suggestion.due_date
     invoiceForm.waived = false
     invoiceForm.waiver_reason = ''
+    activeInvoiceMember.value = member
 }
 
 const invoiceErrorMessage = (error, fallback) => surveyErrorMessage(error, fallback)
@@ -3300,12 +3369,12 @@ const removeExternalMember = async (member) => {
                         </label>
                         <label v-if="activeContributionRules.length" class="text-sm text-primary">{{ tx('club_memberships.workspace.apply_contribution_rule', 'Beitragsregel übernehmen') }}
                             <select
-                                value=""
+                                :value="selectedExternalRuleId || matchedContributionRuleId(externalMemberForm)"
                                 class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2"
-                                @change="applySelectedContributionRuleToExternal($event.target.value); $event.target.value = ''"
+                                @change="applySelectedContributionRuleToExternal($event.target.value)"
                             >
                                 <option value="">{{ tx('club_memberships.workspace.select_contribution_rule', 'Regel auswählen …') }}</option>
-                                <option v-for="rule in activeContributionRules" :key="rule.id" :value="rule.id">
+                                <option v-for="rule in activeContributionRules" :key="rule.id" :value="String(rule.id)">
                                     {{ rule.name }} · {{ formatMoney(rule.amount) }} / {{ intervalLabel(rule.billing_interval) }}
                                 </option>
                             </select>
@@ -4183,12 +4252,12 @@ const removeExternalMember = async (member) => {
                                 <label :for="`club-member-${member.id}-contribution-rule`" class="text-xs font-semibold uppercase text-secondary">{{ tx('club_memberships.workspace.apply_contribution_rule', 'Beitragsregel übernehmen') }}</label>
                                 <select
                                     :id="`club-member-${member.id}-contribution-rule`"
-                                    value=""
+                                    :value="selectedMemberRuleIds[member.id] ?? matchedContributionRuleId(formFor(member))"
                                     class="mt-1 w-full rounded-lg border border-border bg-inputBg px-3 py-2 text-sm text-primary"
-                                    @change="applySelectedContributionRuleToMember(member, $event.target.value); $event.target.value = ''"
+                                    @change="applySelectedContributionRuleToMember(member, $event.target.value)"
                                 >
                                     <option value="">{{ tx('club_memberships.workspace.select_contribution_rule', 'Regel auswählen …') }}</option>
-                                    <option v-for="rule in activeContributionRules" :key="rule.id" :value="rule.id">
+                                    <option v-for="rule in activeContributionRules" :key="rule.id" :value="String(rule.id)">
                                         {{ rule.name }} · {{ formatMoney(rule.amount) }} / {{ intervalLabel(rule.billing_interval) }}
                                     </option>
                                 </select>
